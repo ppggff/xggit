@@ -152,8 +152,13 @@ func TestApplicationSideOfAFeatureIsReviewed(t *testing.T) {
 		t.Fatal(err)
 	}
 	files, err := featureSideFiles(root)
-	if err != nil || !files["internal/app/tag_pages.go"] || files["internal/app/page_state.go"] {
-		t.Fatal(files, err)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, want := range map[string]bool{"tag_pages.go": true, "discussion_commands.go": true, "page_state.go": false} {
+		if files["internal/app/"+name] != want {
+			t.Errorf("%s: expected feature review = %t", name, want)
+		}
 	}
 }
 

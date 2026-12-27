@@ -38,10 +38,10 @@ var kinds = []string{"split", "mount", "coordination", "registry"}
 
 // Owners are the features, plus the parts shared by features: the pages, the
 // command kernel, text, and the application itself.
-var owners = strings.Fields(`about activity app avatars blame body browse catalog cli clipboard collaboration
-	compare connections detail export external favorites files history kernel keyboard logs
-	navigator operations page pages palette panels presentation repositories restart search sequence
-	settings sidebar tag tasks text theme undo updates versions workspace`)
+var owners = strings.Fields(`about activity app avatars blame body browse catalog cli clipboard compare
+	connections detail discussion export external favorites files history kernel keyboard
+	logs navigator operations page pages palette panels presentation restart search
+	sequence settings sidebar tag tasks text theme undo updates versions workspace`)
 
 // Classes of fields: chosen by the user, read from a source, computed from the
 // two, or belonging to a running task or component.

@@ -38910,6 +38910,146 @@
       "kind": "execution",
       "digest": "1175aea68d2d09e1de91dcc063fdecc7690cb636ca13842d1b5ffff6ebccd564",
       "reason": "侧栏只改变目标游标，前后引用均取相应状态值，命令所有者与事实形状保持不变。"
+    },
+    "internal/app/discussion_checkpoint.go:decodePageDiscussion": {
+      "kind": "execution",
+      "digest": "2bf532f1cc326f28b16363df0bb6f536847a173605f9a4cdea73b64567ef4648",
+      "reason": "从工作区记录重新构造并复制页面讨论视图，安装前与原记录分离，不打开编辑器。"
+    },
+    "internal/app/discussion_checkpoint.go:encodePageDiscussion": {
+      "kind": "execution",
+      "digest": "240ca79a1f6f24ec754cb782c1778cc33b55b26d6a4c7d0ee8d960da5e2c6370",
+      "reason": "编码时复制已保存的讨论视图，工作区转换不持有活动页面的集合。"
+    },
+    "internal/app/discussion_commands.go:*discussionHost.Coordinate": {
+      "kind": "execution",
+      "digest": "1831152123077e58d5edee7d6df068460c644fbe00b7267357b50e19a0a82ad7",
+      "reason": "只把已准备的讨论计划交回原执行，读请求走页面读取，状态改动走讨论提交。"
+    },
+    "internal/app/discussion_commands.go:*discussionHost.Editors": {
+      "kind": "execution",
+      "digest": "133c792b184c82a9e9d482b9eb5e941033882bac381e8d549d9fcd3301a08d5a",
+      "reason": "只枚举同一协作空间的编辑器，标明原来源、目标和当前页，仅为活动页采集原生输入。"
+    },
+    "internal/app/discussion_commands.go:*discussionHost.FindHits": {
+      "kind": "execution",
+      "digest": "ae2149e9690a84b0e00c3b1064fc4f45e9282a73aa95dfeb5399d806bfa6d1bc",
+      "reason": "按当前仓库的索引与页面列表计算 Todo 命中结果，此处不更改查找选择。"
+    },
+    "internal/app/discussion_commands.go:*discussionHost.Handoff": {
+      "kind": "execution",
+      "digest": "66c411ba22131762ef589a55ab784b62fb59bb4d8f89186990c074cabca02f7f",
+      "reason": "手动交接前从受理时绑定的仓库选择原页或其当前页，沿已有输入交接流程提交。"
+    },
+    "internal/app/discussion_commands.go:*discussionHost.Lookup": {
+      "kind": "execution",
+      "digest": "b0bfcb0ba0f5345483baef51ddae8a65ec2d74ad4d56ed17e290ea315d98a592",
+      "reason": "查询先核对仓库和页面，单个条目按目标取上下文，其余读取带编号的快照。"
+    },
+    "internal/app/discussion_commands.go:*discussionHost.Page": {
+      "kind": "execution",
+      "digest": "2f348622143d6dc4d75d0d5f85eb7b1bf65fdb0774a507b9f43622608c81816b",
+      "reason": "解析命令点名的仓库和页面，将标记编号核实到同一协作空间，把页面内容交给功能准备。"
+    },
+    "internal/app/discussion_commands.go:*discussionHost.Panel": {
+      "kind": "execution",
+      "digest": "730548fe04a2f232667158ac3f8b3777b6bd4da01bb922bc4b7518d6fe1a269e",
+      "reason": "读取屏幕上显示的行和锚点，仅在工作树页补入当前评论位置的核对状态。"
+    },
+    "internal/app/discussion_commands.go:*discussionHost.Resources": {
+      "kind": "execution",
+      "digest": "4237dfe88f30edd8aab4195d38f9d78d5863e90d6da4b5875acf681acc2ff380",
+      "reason": "将讨论存储、仓库目录、管理目标和当前 CLI 许可交给已登记的讨论功能，不发起写入。"
+    },
+    "internal/app/discussion_commands.go:*discussionHost.bind": {
+      "kind": "execution",
+      "digest": "af6936f4427bcef5a9799a0155ee87a452cc2a71f02dc93a23febd698124dc39",
+      "reason": "把准备好的改动连同原仓库和页面一起绑定到讨论执行，不能在调用时换成别的页面。"
+    },
+    "internal/app/page_collaboration_state.go:*page.collaborationValue": {
+      "kind": "execution",
+      "digest": "47de6c60857fec0ca670bfc72272592836072e910b3da0ac4d9b473dd1eccd9f",
+      "reason": "读取讨论功能提供的视图值，使用者不能从页面字段中直接修改编辑状态。"
+    },
+    "internal/app/page_collaboration_state.go:*page.finishEditor": {
+      "kind": "execution",
+      "digest": "1139f868fbb5fe938ee7a3fc070c3eeb5859086d527b9cb38d5eab991487b429",
+      "reason": "仅用功能按编辑标识结束编辑后返回的值替换页面讨论状态。"
+    },
+    "internal/app/page_collaboration_state.go:*page.replacesCollaborationMount": {
+      "kind": "execution",
+      "digest": "986b2db2d1d98aef3d08c4ca45379221c9f6d6e87d03cdcf6649fe95eb983ec8",
+      "reason": "将下一份讨论视图与当前值的挂载身份交给功能比较，不安装新值或触发交互。"
+    },
+    "internal/app/page_collaboration_state.go:*page.selectTodoComment": {
+      "kind": "execution",
+      "digest": "f97384d83ba8210156c7d23ddb025cc8078958cf75a062a47debe4ea9592fc0a",
+      "reason": "让功能一起选择 Todo 条目和评论，再整体安装同一份页面值。"
+    },
+    "internal/app/page_collaboration_state.go:*page.todoListValue": {
+      "kind": "execution",
+      "digest": "8257ee637a717a94370aa54217462e42cbe09acc8f70a398349d40bec87a16dc",
+      "reason": "只取当前讨论的列表视图，筛选和选择仍由功能计算。"
+    },
+    "internal/app/todo_item_navigation.go:*App.prepareTodoItemDestination": {
+      "kind": "execution",
+      "digest": "d6e5e4ae053bc0f7a481302211ce89ba0c21d1d690047b88e54c7b458a8d9c63",
+      "reason": "交接前核对条目可用性，Git 目标另查正文权限及来源身份，再填入待定位计划。"
+    },
+    "internal/app/todo_item_navigation.go:*App.resolveTodoItemOpen": {
+      "kind": "execution",
+      "digest": "29d460ff2d344b547077e5127da7bde8ce12d32b04000e8b0238bb845291baeb",
+      "reason": "只在原 Todo 页位于前台、选择仍有效且没有遮挡时，按条目版本准备同一次定位。"
+    },
+    "internal/app/todo_item_navigation.go:*App.todoItemDestinationCurrent": {
+      "kind": "execution",
+      "digest": "264d89f11c7e2850dc4ed5a428fc2cc23ba32065b6a990070ff886244b94c59d",
+      "reason": "按计划中的仓库读取已发布的协作数据，重新核对原条目、版本和目标。"
+    },
+    "internal/app/todo_list_find.go:*App.todoFindProjection": {
+      "kind": "execution",
+      "digest": "0562afb8b7605b345fdcd216747761361e20a021d9d580ad8e3cdc29de3e1c39",
+      "reason": "为当前仓库的 Todo 查找选择列表投影，只有按分支过滤时才附带分支索引键。"
+    },
+    "internal/app/todo_list_find.go:*page.todoFindResults": {
+      "kind": "execution",
+      "digest": "cd3bb97c3d7e77baee9b35a8c2a864cbcda69e205a3b466858047c9e3dc572af",
+      "reason": "将当前行、查找状态与索引键交给命中缓存，不在绘制时改变查询或移动选择。"
+    },
+    "internal/app/todo_list_find.go:*page.todoListRows": {
+      "kind": "execution",
+      "digest": "b0167fe9ed9eb519197bf025b705d56e74d6664ef18b918dcdd8fa93aeed5b29",
+      "reason": "通过讨论行缓存按列表条件和分支索引过滤本次投影，不修改原数据。"
+    },
+    "internal/app/working_comment_locations.go:*App.currentWorkingCommentRows": {
+      "kind": "execution",
+      "digest": "02bd03ab7953276933658159a93fa757753b21e1b743f287e778ce1d88fd99ba",
+      "reason": "正在刷新、外部变更未处理或缓存键已过期时不给出旧行，仅把当前索引交给只读定位和摘要。"
+    },
+    "internal/app/working_comment_locations.go:*App.verifyWorkingComment": {
+      "kind": "execution",
+      "digest": "0e6d8641192ebf2dba0a4fb8cffa6db74f439b9e78f443f2e815a791f9734460",
+      "reason": "后台按给定仓库和锚点核对位置，拒绝过期的行范围，单独报告为空的工作树范围。"
+    },
+    "internal/app/working_comment_locations.go:*App.workingCommentLocationKey": {
+      "kind": "execution",
+      "digest": "2cbf79857aef593f20129fc112bc603d2589c3d8e496b05ac78ab57c64001fef",
+      "reason": "位置缓存键同时包含仓库、提交、详情任务、工作树状态和讨论代次，不复用其他画面的位置。"
+    },
+    "internal/app/working_comment_locations.go:*App.workingCommentRow": {
+      "kind": "execution",
+      "digest": "77e010620db4cf8864e3c96a0e5eb307dd2de5235224d104df2bb93e030b1146",
+      "reason": "仅读取仍有效的评论位置，未命中时返回等待状态，不把缺失解释成定位成功。"
+    },
+    "internal/app/working_comment_locations.go:*App.workingCommentsUIState": {
+      "kind": "execution",
+      "digest": "d64b6576d73f74d1ad7eccc58824f0cc735b5983095e1304dc5a1570066057f1",
+      "reason": "工作树页打开讨论且有存储时才汇总当前锚点和位置，遵守调用方要求的详细程度。"
+    },
+    "internal/app/working_comment_locations.go:displayedWorkingCommentLine": {
+      "kind": "execution",
+      "digest": "9788c8797a5a35c2e5005984c414294f67ea7ccac27553a5d940e426dd635a48",
+      "reason": "只在工作树、来源、路径和上下文都与当前文档相符时返回显示行，使用已核实的行号校正位置。"
     }
   },
   "commands": {

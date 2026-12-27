@@ -63,6 +63,23 @@ func TestImportDirections(t *testing.T) {
 }
 
 func TestEveryHostFileHasAnOwner(t *testing.T) {
+	// The command audit uses the package name in the owner column to find
+	// every function a feature leaves in the host.
+	dirs, err := os.ReadDir(filepath.Join(root, "internal/feature"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"app", "kernel", "page", "text"}
+	for _, dir := range dirs {
+		if dir.IsDir() && dir.Name() != "testdata" {
+			want = append(want, dir.Name())
+		}
+	}
+	slices.Sort(want)
+	if !slices.Equal(owners, want) {
+		t.Errorf("host owners %q, want packages and shared owners %q", owners, want)
+	}
+
 	files, _ := tables(t)
 	for _, issue := range CheckFiles(files, hostFiles(t)) {
 		t.Error(issue)
