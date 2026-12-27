@@ -18948,8 +18948,8 @@
     },
     "internal/feature/catalog/submission.go:Settled.Save": {
       "kind": "execution",
-      "digest": "997827c14da6e202551c69c5087f97de6de85e46b52e6d3f9af5e7693bbe0534",
-      "reason": "工作区保存仍写入窗口和草稿快照，返回的重命名清单独立于之后的安装。"
+      "digest": "3ca38fe6aa5225c0151fa33edb463edb9ec2607a1a243128f98b92cf63edf964",
+      "reason": "在替换仓库来源时只更新待写工作区里所属窗口和草稿。没有创建过的草稿保持空值，已有草稿复制到独立对象，返回重命名清单的副本，不写运行中的窗口。"
     },
     "internal/feature/catalog/submission.go:Settled.install": {
       "kind": "execution",

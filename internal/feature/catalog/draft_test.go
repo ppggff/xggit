@@ -407,7 +407,11 @@ func TestAnotherSourceOfAnEntryIsShown(t *testing.T) {
 		}
 		settled := h.engine.afterMove(h.engine.submitting("a-main", saves), "alpha", "a-other")
 		var w SavedWindow
+		w.Drafts = map[string]*Draft{"previous": {}}
 		renames := settled.Save(&w)
+		if (w.Drafts != nil) != c.drafted || w.Drafts["previous"] != nil {
+			t.Error(name, "saved source change lost the distinction between absent and empty drafts", w.Drafts)
+		}
 		if w.Selected != c.want || len(renames) != c.renames || (w.Drafts["a-main"] == nil) != (c.dropped || !c.drafted) || (len(settled.Effects()) == 1) != (c.want != c.selected) {
 			t.Error(name, w, renames, settled.Effects())
 		}

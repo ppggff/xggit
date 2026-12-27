@@ -109,7 +109,12 @@ func (v Settled) Effects() []cmdkernel.Effect { return cmdkernel.CloneEffects(v.
 // Save puts the result into a workspace that is saved before it is installed,
 // and returns the inputs that change their names.
 func (v Settled) Save(w *SavedWindow) []Rename {
-	w.Window, w.Drafts = v.next.window, pointers(v.next.drafts)
+	// A source change writes the live drafts directly. An untouched window
+	// has no map, while consuming its last draft leaves an empty map.
+	w.Window, w.Drafts = v.next.window, nil
+	if v.next.drafts != nil {
+		w.Drafts = pointers(v.next.drafts)
+	}
 	return slices.Clone(v.renames)
 }
 

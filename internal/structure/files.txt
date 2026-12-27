@@ -269,6 +269,7 @@ palette_checkpoint.go palette coordination
 palette_host.go palette coordination
 panel_coordination.go app coordination
 panel_open_commands.go panels coordination
+preference_file.go app coordination
 presentation.go text mount
 query_failure.go page coordination
 read_lifecycle.go page coordination
