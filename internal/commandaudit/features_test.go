@@ -99,6 +99,30 @@ func TestEveryFunctionOfAFeatureIsReviewed(t *testing.T) {
 	t.Fatal("a file without commands escapes function review", r.Functions)
 }
 
+func TestCommandLiteralsBelongToTheMethodThatUsesThem(t *testing.T) {
+	const file = "internal/feature/sample/actions.go"
+	r, issues := scanFeature(t, map[string]string{file: `package sample
+type Button struct{}
+type Row struct{}
+func (Button) Action() string {return "sample.open"}
+func (*Row) Action() string {return "unregistered"}`})
+	if issues != "" {
+		t.Fatal(issues)
+	}
+	want := map[string][]string{file + ":Button.Action": {"sample.open"}, file + ":*Row.Action": nil}
+	for _, f := range r.Functions {
+		if commands, ok := want[f.Key]; ok {
+			if !slices.Equal(f.Commands, commands) {
+				t.Errorf("%s used %q, want %q", f.Key, f.Commands, commands)
+			}
+			delete(want, f.Key)
+		}
+	}
+	if len(want) != 0 {
+		t.Fatal("missing methods", want)
+	}
+}
+
 func TestFeatureCommandsCannotBypassTheListOrTheDeclaration(t *testing.T) {
 	declare := func(old, new string) string { return strings.Replace(sampleFeature, old, new, 1) }
 	for _, tc := range []struct{ file, source, want string }{

@@ -924,8 +924,13 @@ func Scan(root string) (Report, error) {
 				})
 			}
 
+			var literals []string
 			ast.Inspect(fn, func(n ast.Node) bool {
 				switch v := n.(type) {
+				case *ast.BasicLit:
+					if v.Kind == token.STRING && v.Pos() > fn.Body.Lbrace {
+						literals = append(literals, literal(v))
+					}
 				case *ast.Ident:
 					if taskSettlementCapability(v.Name) {
 						taskSettlementUses[v.Name] = true
@@ -1081,7 +1086,7 @@ func Scan(root string) (Report, error) {
 				if err != nil {
 					return r, err
 				}
-				r.Functions = append(r.Functions, Function{Key: key, Line: fset.Position(fn.Pos()).Line, Digest: digest, Boundary: boundary, Calls: sorted(calls), Writes: sorted(writes)})
+				r.Functions = append(r.Functions, Function{Key: key, Line: fset.Position(fn.Pos()).Line, Digest: digest, Boundary: boundary, Calls: sorted(calls), Writes: sorted(writes), Commands: literals})
 			}
 		}
 	}
@@ -1090,22 +1095,12 @@ func Scan(root string) (Report, error) {
 	slices.SortFunc(r.Commands, func(a, b Command) int { return strings.Compare(a.ID, b.ID) })
 	for i := range r.Functions {
 		used := map[string]bool{}
-		key := r.Functions[i].Key
-		// Exact command literals are useful navigation evidence; they do not
-		// establish that all branches use a command.
-		path, name, _ := strings.Cut(key, ":")
-		file, _ := parser.ParseFile(fset, filepath.Join(root, path), nil, 0)
-		for _, d := range file.Decls {
-			fn, ok := d.(*ast.FuncDecl)
-			if !ok || !strings.HasSuffix(name, "."+fn.Name.Name) && name != fn.Name.Name {
-				continue
+		// Literal IDs help locate an entry. They are not proof that every
+		// branch uses a command. Resolve them after the last declaration.
+		for _, id := range r.Functions[i].Commands {
+			if registry.ids[id] {
+				used[id] = true
 			}
-			ast.Inspect(fn.Body, func(n ast.Node) bool {
-				if lit, ok := n.(*ast.BasicLit); ok && registry.ids[literal(lit)] {
-					used[literal(lit)] = true
-				}
-				return true
-			})
 		}
 		r.Functions[i].Commands = sorted(used)
 	}
