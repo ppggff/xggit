@@ -6,7 +6,6 @@ import (
 	"slices"
 	"testing"
 
-	"xggit/internal/cmdexec"
 	"xggit/internal/collaboration"
 	"xggit/internal/gitread"
 	"xggit/internal/workingcommentread"
@@ -64,7 +63,7 @@ func TestFileTypeTransitionSelection(t *testing.T) {
 			if f.Status != "T" || f.Stats == nil {
 				t.Fatal(f)
 			}
-			readRun(t, a, wait, "file.select", cmdexec.Args{Path: f.Path})
+			readRun(t, a, wait, "file.select", fileSelectionInput{Path: f.Path})
 			if p.currentPath != f.Path {
 				t.Fatal(p.currentPath)
 			}
@@ -97,7 +96,7 @@ func TestFileTypeTransitionSelection(t *testing.T) {
 			}
 		})
 	}
-	readRun(t, a, wait, "file.select", cmdexec.Args{Path: "00-normal"})
+	readRun(t, a, wait, "file.select", fileSelectionInput{Path: "00-normal"})
 	if next, reason := listOf(p).Adjacent(false); reason != "" || next != p.files.Files()[1].Path {
 		t.Fatal(next, reason)
 	}

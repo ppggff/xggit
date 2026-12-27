@@ -128,7 +128,7 @@ func (a *App) beginManagementDraftRestore(d collaboration.Draft) error {
 	if current := a.current(); current != nil && d.Space == a.collaborationSpace(current) && !current.unavailable.Present() {
 		return a.restoreManagementDraft(current, d)
 	}
-	result := a.invokeCommand("catalog.activate", "button", cmdexec.Args{Repository: d.Space})
+	result := a.invokeCommand("catalog.activate", "button", cmdexec.Address{Repository: d.Space})
 	if err := managementCommandError(result); err != nil {
 		return err
 	}
@@ -153,24 +153,24 @@ func (a *App) settleManagementDraftRestore() {
 	a.noteManager = a.noteManager.Cleared()
 	if !ok || result.Status != "completed" {
 		if err := managementCommandError(result); err != nil {
-			a.managementError = err.Error()
+			a.managementRestoreFailed(err.Error())
 		} else {
-			a.managementError = "仓库未能打开，草稿仍在"
+			a.managementRestoreFailed("仓库未能打开，草稿仍在")
 		}
 		return
 	}
 	current := a.current()
 	if current == nil || current.unavailable.Present() || a.collaborationSpace(current) != pending.Draft.Space {
-		a.managementError = "当前仓库已变化，未恢复草稿"
+		a.managementRestoreFailed("当前仓库已变化，未恢复草稿")
 		return
 	}
 	d, exists := pending.LiveDraft(a.collaboration.store.Management(), a.collaboration.local)
 	if !exists {
-		a.managementError = "草稿已变化，请重新确认"
+		a.managementRestoreFailed("草稿已变化，请重新确认")
 		return
 	}
 	if err := a.restoreManagementDraft(current, d); err != nil {
-		a.managementError = err.Error()
+		a.managementRestoreFailed(err.Error())
 	}
 }
 
@@ -200,4 +200,8 @@ func (a *App) restoreManagementDraft(s *session, d collaboration.Draft) error {
 		return fmt.Errorf("%s", result.Error.Message)
 	}
 	return a.closeManagement("button")
+}
+
+func (a *App) clearDraftRestore() {
+	a.noteManager = a.noteManager.Cleared()
 }

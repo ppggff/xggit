@@ -104,7 +104,7 @@ func TestFavoriteMoveInFilteredOrderPreservesHiddenAndOtherRepository(t *testing
 	s.current().sidebar = s.current().sidebar.WithFilter("keep")
 	move := func(b bookmark.Bookmark, direction string) {
 		t.Helper()
-		preferenceRun(t, a, "favorite.move", cmdexec.Args{Kind: b.Kind, Target: b.Target, Direction: direction})
+		preferenceRun(t, a, "favorite.move", preferenceExample{Kind: b.Kind, Target: b.Target, Direction: direction})
 	}
 	move(xs[3], "first")
 	got := a.prefs.Stars[s.repo.Common]
@@ -163,7 +163,7 @@ func TestGroupOrderPersistsWithoutMutableSnapshot(t *testing.T) {
 	t.Setenv("XGGIT_STATE_DIR", t.TempDir())
 	a, s := orderFixture()
 	o := sidebar.Order{Order: "最近提交", FoldersFirst: true, StarredFirst: true}
-	preferenceRun(t, a, "sidebar.configure", cmdexec.Args{Group: "branches", Sort: "recent", FoldersFirst: cmdexec.Bool(true), StarredFirst: cmdexec.Bool(true)})
+	preferenceRun(t, a, "sidebar.configure", preferenceExample{Group: "branches", Sort: "recent", FoldersFirst: cmdexec.Bool(true), StarredFirst: cmdexec.Bool(true)})
 	data, e := json.Marshal(a.prefs)
 	if e != nil {
 		t.Fatal(e)

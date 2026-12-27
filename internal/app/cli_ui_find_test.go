@@ -15,7 +15,7 @@ import (
 
 func TestCLIUIFindSharesHistoryAndTodoListState(t *testing.T) {
 	a, history, wait, req, second := cliUIFixture(t)
-	readRun(t, a, wait, "history.search", cmdexec.Args{Query: cmdexec.Text("")})
+	readRun(t, a, wait, "history.search", historyMenuInput{Query: cmdexec.Text("")})
 	state := func(r automation.Request, page string) cliUIView {
 		t.Helper()
 		var out cliUIView
@@ -86,7 +86,7 @@ func TestCLIUIFindSharesHistoryAndTodoListState(t *testing.T) {
 		t.Fatal(prev)
 	}
 
-	readRun(t, a, waitReadQueue(a, queue, t), "todo.open", cmdexec.Args{})
+	readRun(t, a, waitReadQueue(a, queue, t), "todo.open", cmdexec.Empty{})
 	todo := a.current().current()
 	if v := state(req, history.id).Find; v.Availability != "view_not_foreground" || v.ViewToken != "" {
 		t.Fatal(v)
@@ -136,7 +136,7 @@ func TestCLIUIFindDoesNotReplaceNativeComposition(t *testing.T) {
 	} {
 		t.Run(test.page, func(t *testing.T) {
 			if test.page == "todo" {
-				readRun(t, a, wait, "todo.open", cmdexec.Args{})
+				readRun(t, a, wait, "todo.open", cmdexec.Empty{})
 				p = a.current().current()
 			}
 			tt := ui.NewTester(a.view, 1100, 740)
@@ -190,7 +190,7 @@ func TestCLIUIFindRejectsTokensAfterNativeListChanges(t *testing.T) {
 	selectMode("定位", "过滤")
 	set(old, "view_changed")
 
-	readRun(t, a, wait, "todo.open", cmdexec.Args{})
+	readRun(t, a, wait, "todo.open", cmdexec.Empty{})
 	s := a.current()
 	p := s.current()
 	for _, title := range []string{"First", "Second"} {

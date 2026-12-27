@@ -28,9 +28,9 @@ import (
 
 func TestActivityPanelTakesThePlaceOfTheCommandPanel(t *testing.T) {
 	a, _, _ := operationFixture(t)
-	openTestPanel(t, a, "commands.open", cmdexec.Args{Target: "layout.panel"})
-	if r := a.ExecuteUICommand(a.pageCommandRequest("activity.panel", `{"visible":true}`)); r.Status != "completed" || !a.activity.State.Open() || a.commands.panel.Open() {
-		t.Fatal(r, a.commands.panel.Open())
+	openTestPanel(t, a, "commands.open", formExample{Target: "layout.panel"})
+	if r := a.ExecuteUICommand(a.pageCommandRequest("activity.panel", `{"visible":true}`)); r.Status != "completed" || !a.activity.State.Open() || a.commandPanel.Open() {
+		t.Fatal(r, a.commandPanel.Open())
 	}
 }
 
@@ -71,7 +71,7 @@ func TestActivitySettingsAndPanelRestoreWithoutReplay(t *testing.T) {
 	b.load()
 	b.resume = &workspaceRuntime{panels: &saved.Panels}
 	b.restorePanels()
-	if !b.activity.State.Open() || !b.prefs.ActivityMotionDisabled || !*settingsForm(b).ActivityMotion || len(b.commands.order) != 0 || b.activityUI.Metrics().HasClock || b.updates.Task().Busy {
+	if !b.activity.State.Open() || !b.prefs.ActivityMotionDisabled || !*settingsForm(b).ActivityMotion || b.commands.Len() != 0 || b.activityUI.Metrics().HasClock || b.updates.Task().Busy {
 		t.Fatal("restore replayed an action or applied a draft")
 	}
 	if !b.prefs.With(preferences.Form{}).ActivityMotionDisabled {
@@ -145,7 +145,7 @@ func TestActivityDirectCancelTargetsBackgroundPageAndRejectsStale(t *testing.T) 
 	if len(jobs) != 2 || jobs[0].Cancel == nil || jobs[1].Cancel == nil {
 		t.Fatal(jobs)
 	}
-	var args cmdexec.Args
+	var args jobCancelInput
 	if err := json.Unmarshal(jobs[0].Cancel.Arguments, &args); err != nil || args.Page != p.id || args.Generation != "4" {
 		t.Fatal("background cancel lacks exact owner", args, err)
 	}
@@ -159,20 +159,20 @@ func TestActivityDirectCancelTargetsBackgroundPageAndRejectsStale(t *testing.T) 
 	if err := tt.Click("取消 · 读取文件"); err != nil {
 		t.Fatal(err)
 	}
-	last, _ := a.UICommandResult(a.commands.order[len(a.commands.order)-1])
+	last, _ := a.UICommandResult(a.commands.LatestID())
 	if p.fileJob.Busy || !q.fileJob.Busy || !a.activity.State.Open() || s.current() != q || last.CommandID != "task.cancel" || last.Status != "completed" || feature.TaskFact.In(last.Receipts[0].Effects[0].After).Owner != p.id {
 		t.Fatal("row canceled foreground instead of captured background task", last)
 	}
 	p.fileJob = cmdexec.Slot{Busy: true, Seq: 5}
-	count := len(a.commands.order)
+	count := a.commands.Len()
 	a.cancelTaskFromUI(offered(jobs[0].Cancel))
-	if len(a.commands.order) != count || a.error != "任务已变化，请重新查询" || !p.fileJob.Busy || !q.fileJob.Busy {
+	if a.commands.Len() != count || a.error != "任务已变化，请重新查询" || !p.fileJob.Busy || !q.fileJob.Busy {
 		t.Fatal("stale row canceled replacement", a.error)
 	}
 	// Queries return detached DTOs and don't operate on the tasks.
 	next := a.activityJobs()
 	next[0].Cancel.Arguments[0] = ' '
-	var valid cmdexec.Args
+	var valid jobCancelInput
 	if err := json.Unmarshal(a.activityJobs()[0].Cancel.Arguments, &valid); err != nil || valid.Generation != "5" {
 		t.Fatal("query aliases model", err)
 	}
@@ -204,7 +204,7 @@ func TestRepositoryReadCancelBannerAndActivityRestore(t *testing.T) {
 			if err := tt.Click(label); err != nil {
 				t.Fatal(err)
 			}
-			last, _ := a.UICommandResult(a.commands.order[len(a.commands.order)-1])
+			last, _ := a.UICommandResult(a.commands.LatestID())
 			if a.openJob.Busy || !p.fileJob.Busy || p.timeline.Draft().Text() != "unsubmitted" || p.currentPath != "README.md" || cmdkernel.Key(a.prefs) != settings || last.CommandID != "task.cancel" || last.Status != "completed" {
 				t.Fatal("cancel lost unrelated task, draft or setting", last)
 			}
@@ -221,7 +221,7 @@ func TestRepositoryReadCancelBannerAndActivityRestore(t *testing.T) {
 			}
 			b := &App{prefs: defaults(), resume: &workspaceRuntime{panels: &saved.Panels}}
 			b.restorePanels()
-			if b.activity.State.Open() != a.activity.State.Open() || len(b.activityJobs()) != 0 || len(b.commands.order) != 0 || saved.Sessions[0].Text != "unsubmitted" || saved.Sessions[0].Pages[0].CurrentPath != "README.md" {
+			if b.activity.State.Open() != a.activity.State.Open() || len(b.activityJobs()) != 0 || b.commands.Len() != 0 || saved.Sessions[0].Text != "unsubmitted" || saved.Sessions[0].Pages[0].CurrentPath != "README.md" {
 				t.Fatal("restoration replayed cancellation or lost reading")
 			}
 		})

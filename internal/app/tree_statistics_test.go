@@ -20,7 +20,7 @@ func TestTreeStatisticsLoadThroughCommandAndDoNotChangeSourceIdentity(t *testing
 	}
 	var model filetreeview.Snapshot
 	tt := ui.NewTester(func(c *ui.Context) {
-		model, _ = files.Rows(a.filesPage(p), files.Look{Text: func(key string) string { return tr(c, key) }, Icon: fileIconName, Status: a.paint(c).Status})
+		model, _ = files.Rows(a.filesPage(p), files.Look{Text: func(key string) string { return tr(c, key) }, Icon: files.FileIcon, Status: a.paint(c).Status})
 	}, 500, 300)
 	node, ok := model.Node("README.md")
 	if !ok || !node.Stats.Known || node.Stats.Added != 3 || node.Stats.Deleted != 1 || node.Status != "M" {

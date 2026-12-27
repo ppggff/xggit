@@ -1,9 +1,13 @@
 package app
 
+// Native mount. Restore the history list and graph viewport and capture their native
+// positions.
+
 import (
 	"fmt"
 	"math"
 	"slices"
+	"xggit/internal/feature"
 
 	"xggit/internal/historyui"
 	"xggit/internal/stdwidgets"
@@ -42,7 +46,7 @@ func (a *App) historyView(c *ui.Context, s *session, p *page) {
 	report := a.historyUI.Render(c, frame.model, commands)
 	a.requestAvatars(p)
 	if err := a.consumeHistoryReport(frame, bridge, report); err != nil {
-		a.error = err.Error()
+		a.reportError(err.Error())
 	}
 	if report.HasColumns {
 		current := tablecolumns.Of(tablecolumns.Columns(a.tabLayouts[p.kind].Primary))
@@ -97,3 +101,11 @@ func (p *page) captureHistoryComponentPose() {
 		p.timeline = p.timeline.WithConditionX(native.Reading.ConditionX).WithConditionY(native.Reading.ConditionY)
 	}
 }
+
+func historyTop(p *page) listTop {
+	return listTop{at: feature.PresentationSummary{Field: "history", Target: p.historyViewportPosition().Row, Serial: p.historyReadingVersion},
+		move: func() { p.restoreHistoryPosition(stdwidgets.ListPosition{}) }}
+}
+
+func (p *page) revealFirstCommit()   { p.revealHistoryRow(0, ui.Start) }
+func (p *page) revealVisitedCommit() { p.revealHistoryRow(p.timeline.Row(), 0) }

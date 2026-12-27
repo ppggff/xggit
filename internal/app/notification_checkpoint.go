@@ -1,5 +1,7 @@
-// Cross-feature coordination. Adapt the workspace record at the owner boundary.
 package app
+
+// Cross-feature coordination. Convert notification history and unread flags to the workspace
+// record.
 
 import (
 	"xggit/internal/workspacecodec"
@@ -27,11 +29,11 @@ func decodeAppNotificationRecord(v workspacesnapshot.AppNotificationRecord) noti
 }
 
 func captureNotificationHistory(a *App, v *workspaceRecord) {
-	v.Notifications = a.notices.history
+	v.Notifications = a.notices.Save()
 }
 
 func installNotificationHistory(a *App, v *workspaceRecord) {
-	a.notices.installHistory(v.Notifications)
+	a.notices = a.notices.Restore(v.Notifications)
 }
 
 func encodeNotificationHistory(v *workspaceRecord, out *workspacesnapshot.State) {

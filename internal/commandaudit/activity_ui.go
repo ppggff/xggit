@@ -164,12 +164,12 @@ func activityUISource(r *Report, rel string, file *ast.File) {
 				if _, ok := n.(*ast.FuncLit); ok {
 					r.Violations = append(r.Violations, "activity assembly captures business closure: "+key)
 				}
-				if call, ok := n.(*ast.CallExpr); ok && !slices.Contains([]string{"activityui.New", "activity.Jobs", "a.activityHost", "a.mountActivity", "a.activity.Mount", "a.activityFrame", "a.activityUI.Button", "a.consumeActivity", "err.Error"}, nodePublicationText(call.Fun)) {
+				if call, ok := n.(*ast.CallExpr); ok && !slices.Contains([]string{"activityui.New", "activity.Jobs", "a.activityHost", "a.mountActivity", "a.activity.Mount", "a.activityFrame", "a.activityUI.Button", "a.consumeActivity", "a.reportError", "err.Error"}, nodePublicationText(call.Fun)) {
 					r.Violations = append(r.Violations, "activity assembly executes unbounded helper: "+key)
 				}
 				if write, ok := n.(*ast.AssignStmt); ok && write.Tok != token.DEFINE {
 					for _, lhs := range write.Lhs {
-						if !slices.Contains([]string{"a.activityUI", "a.error"}, nodePublicationText(lhs)) {
+						if !slices.Contains([]string{"a.activityUI"}, nodePublicationText(lhs)) {
 							r.Violations = append(r.Violations, "activity assembly writes business state: "+key)
 						}
 					}

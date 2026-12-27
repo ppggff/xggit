@@ -1,5 +1,8 @@
 package app
 
+// Cross-feature coordination. Derive available reading actions from the page, selected file
+// and detail conditions.
+
 import (
 	"xggit/internal/feature/detail"
 	"xggit/internal/pagekind"

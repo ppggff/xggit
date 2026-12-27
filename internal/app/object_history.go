@@ -1,5 +1,6 @@
-// Cross-feature coordination. Join visible history rows, selection and object addresses.
 package app
+
+// Cross-feature coordination. Join visible history rows, selection and object addresses.
 
 import (
 	"strings"

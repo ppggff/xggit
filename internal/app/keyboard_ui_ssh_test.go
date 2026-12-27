@@ -5,7 +5,6 @@ import (
 	"maps"
 	"testing"
 
-	"xggit/internal/cmdexec"
 	"xggit/internal/workspacenav"
 )
 
@@ -33,7 +32,7 @@ func TestKeyboardUIRealSSHRefreshFocusDraftAndIndependentRestore(t *testing.T) {
 			a.bindingFactory.Close()
 		}
 	})
-	opened := waitReadLifecycle(t, a, q, a.ExecuteUICommand(a.pageExportRequest("repo.ssh.open", cmdexec.Args{Host: f.Host, Path: f.Repo, Git: dir + "/git", Adapter: "ssh-native"})))
+	opened := waitReadLifecycle(t, a, q, a.ExecuteUICommand(a.pageExportRequest("repo.ssh.open", sourceExample{Host: f.Host, Path: f.Repo, Git: dir + "/git", Adapter: "ssh-native"})))
 	if opened.Status != "completed" {
 		t.Fatal(opened.Status, opened.Error)
 	}
@@ -41,7 +40,7 @@ func TestKeyboardUIRealSSHRefreshFocusDraftAndIndependentRestore(t *testing.T) {
 	a.refreshTheme()
 	tt := ui.NewTester(a.view, 1100, 800)
 	tt.Key(ui.Cmd, ui.KeyR)
-	refresh := mustUICommandResult(t, a, a.commands.order[len(a.commands.order)-1])
+	refresh := mustUICommandResult(t, a, a.commands.LatestID())
 	if refresh.CommandID != "page.refresh" {
 		t.Fatal("global shortcut did not preserve semantic refresh", refresh.CommandID, a.error)
 	}
@@ -77,7 +76,7 @@ func TestKeyboardUIRealSSHRefreshFocusDraftAndIndependentRestore(t *testing.T) {
 	focus := a.resume.focus
 	positions := maps.Clone(a.resume.inputs)
 	serial := a.keyboard.Serial()
-	roots := len(a.commands.order)
+	roots := a.commands.Len()
 	rebuilt := newPage(p.repo, p.title, p.kind)
 	applyPageInputs(rebuilt, saved)
 	rebuilt.awaitRestore(&saved)
@@ -90,7 +89,7 @@ func TestKeyboardUIRealSSHRefreshFocusDraftAndIndependentRestore(t *testing.T) {
 		tt.Frame()
 	}
 	settleKeyboard(tt)
-	if rebuilt.timeline.Draft().Text() != "unsubmitted remote draft" || rebuilt.timeline.Query().Text == rebuilt.timeline.Draft().Text() || len(a.commands.order) != roots || a.keyboard.Serial() != serial || !tt.Focused("历史搜索") {
+	if rebuilt.timeline.Draft().Text() != "unsubmitted remote draft" || rebuilt.timeline.Query().Text == rebuilt.timeline.Draft().Text() || a.commands.Len() != roots || a.keyboard.Serial() != serial || !tt.Focused("历史搜索") {
 		t.Fatal("independent remote restore replayed/fresh-focused or lost draft", rebuilt.timeline.Draft().Text(), rebuilt.timeline.Query().Text, a.UIState().Focus, a.error)
 	}
 	t.Log("actual global/native SDK + real owned SSH: original refresh Binding, semantic focus, unsubmitted input, independent snapshot input/focus install without roots or fresh focus serial; remote Git unchanged")

@@ -1,5 +1,7 @@
-// Native mount. Bind window observations and editor lifetimes to the command controls.
 package app
+
+// Native mount. Validate command panel and library reports against their original native
+// frame.
 
 import (
 	"encoding/json"
@@ -19,41 +21,41 @@ func (a *App) commandFrameToken(library bool) string {
 	return a.commandPanelProjectionToken()
 }
 func (a *App) commandFrameValid(f commandFrame) bool {
-	if a.closing || a.commandRun() != f.run || a.commands.definitions.store != f.store {
+	if a.closing || a.commandRun() != f.run || a.commandBook.store != f.store {
 		return false
 	}
 	if f.library {
-		return a.commands.library.Open() && a.commands.library.Session() == f.session
+		return a.commandLibrary.Open() && a.commandLibrary.Session() == f.session
 	}
-	return a.commands.panel.Open() && a.commands.panel.Session() == f.session
+	return a.commandPanel.Open() && a.commandPanel.Session() == f.session
 }
 func (a *App) acceptCommandSource(f commandFrame, body commandui.BodyReading) error {
 	v := f.model.Values()
 	original := v.Source
-	if !f.library || !v.Definition.Visible || f.source == nil || !a.commands.definitions.SameDraft(v.Definition.ID, f.draft) || f.source != a.commands.definitions.texts[v.Definition.ID] || body.Identity != original.Identity || body.Lifetime != original.Lifetime || body.ReadingVersion != original.ReadingVersion {
+	if !f.library || !v.Definition.Visible || f.source == nil || !a.commandBook.SameDraft(v.Definition.ID, f.draft) || f.source != a.commandBook.texts[v.Definition.ID] || body.Identity != original.Identity || body.Lifetime != original.Lifetime || body.ReadingVersion != original.ReadingVersion {
 		return fmt.Errorf("原定义输入已失效")
 	}
 	reading, err := json.Marshal(definitionSourceReading{Identity: original.Identity, Reading: body.Reading})
 	if err != nil {
 		return err
 	}
-	result := a.invokeCommand("commands.definition.draft", "button", cmdexec.Args{Target: v.Definition.ID, ProjectionToken: v.Definition.Token, Fields: []cmdexec.FormField{{Name: "source", Value: body.Text}, {Name: "reading", Value: string(reading)}}})
+	result := a.invokeCommand("commands.definition.draft", "button", draftInput{Target: v.Definition.ID, ProjectionToken: v.Definition.Token, Fields: []cmdexec.FormField{{Name: "source", Value: body.Text}, {Name: "reading", Value: string(reading)}}})
 	if !a.commandFrameValid(f) {
 		return fmt.Errorf("原定义输入现场已变化")
 	}
-	current := a.commands.definitions.Draft(v.Definition.ID)
+	current := a.commandBook.Draft(v.Definition.ID)
 	if current == nil {
 		return fmt.Errorf("原定义已关闭")
 	}
 	accepted := result.Status == "completed" && result.Error == nil
-	ed := a.commands.definitions.texts[current.ID]
+	ed := a.commandBook.texts[current.ID]
 	mount, _, mountErr := a.commandBodyBinding("definition")
 	if mountErr != nil || ed == nil || mount.document != ed {
 		return fmt.Errorf("原定义正文已替换")
 	}
 	if !accepted {
-		a.commands.definitions.Book = a.commands.definitions.WithRejectedEdit(current.ID)
-		current = a.commands.definitions.Draft(current.ID)
+		a.commandBook.Book = a.commandBook.WithRejectedEdit(current.ID)
+		current = a.commandBook.Draft(current.ID)
 	}
 	outcome := commandview.SourceOutcome{Scene: v.Library.Scene, Lifetime: body.Lifetime, BeforeIdentity: body.Identity, Identity: mount.identity, Candidate: body.Text, InputVersion: body.InputVersion, Text: ed.index.String(), ReadingVersion: current.ReaderEpoch(), ResetSerial: current.RejectSerial(), Reading: mount.reading, DraftToken: a.definitionDraftToken(current), LibraryToken: a.commandLibraryToken(), Accepted: accepted}
 	a.commandUI.SourceOutcome(outcome)
@@ -102,7 +104,7 @@ func (a *App) consumeCommandReport(f commandFrame, report commandui.Report) erro
 				return err
 			}
 			expected = a.commandFrameToken(f.library)
-			draftToken = a.definitionDraftToken(a.commands.definitions.Draft(v.Definition.ID))
+			draftToken = a.definitionDraftToken(a.commandBook.Draft(v.Definition.ID))
 			m, _, err := a.commandBodyBinding(scope)
 			if err != nil {
 				return err
@@ -118,7 +120,7 @@ func (a *App) consumeCommandReport(f commandFrame, report commandui.Report) erro
 					folds = [][2]int{}
 				}
 				raw, _ := json.Marshal(folds)
-				result := a.invokeCommand("reader.control", "button", cmdexec.Args{Scope: scope, Source: body.Source, Target: "source", ProjectionToken: readerIdentity, Mode: "folds.set", Folds: string(raw)})
+				result := a.invokeCommand("reader.control", "button", readerInput{Scope: scope, Source: body.Source, Target: "source", ProjectionToken: readerIdentity, Mode: "folds.set", Folds: string(raw)})
 				if result.Error != nil {
 					return fmt.Errorf("%s", result.Error.Message)
 				}
@@ -127,26 +129,24 @@ func (a *App) consumeCommandReport(f commandFrame, report commandui.Report) erro
 				}
 				expected = a.commandFrameToken(f.library)
 				if f.library {
-					draftToken = a.definitionDraftToken(a.commands.definitions.Draft(v.Definition.ID))
+					draftToken = a.definitionDraftToken(a.commandBook.Draft(v.Definition.ID))
 				}
 			}
 		}
 	}
 	if f.library {
-		p := a.commands.library
+		p := a.commandLibrary
 		if !validCommandScroll(report.ListReading, p.ListVersion()) || !validCommandScroll(report.DetailReading, p.DetailsVersion()) {
 			return fmt.Errorf("无效命令库阅读位置")
 		}
-		a.commands.library = p.WithList(report.ListReading).WithDetails(report.DetailReading)
+		a.commandLibrary = p.WithList(report.ListReading).WithDetails(report.DetailReading)
 	} else {
 		if !validCommandScroll(report.PanelReading, v.Panel.Reading.Version) {
 			return fmt.Errorf("无效命令表单阅读位置")
 		}
-		a.commands.panel.State = a.commands.panel.WithScroll(report.PanelReading)
+		a.commandPanel.State = a.commandPanel.WithScroll(report.PanelReading)
 	}
-	if report.FocusConsumed != 0 && report.FocusConsumed == a.readerFocus.Serial && a.readerFocus.Token == report.FocusIdentity {
-		a.readerFocus.Token, a.readerFocus.Kind = "", ""
-	}
+	a.consumeReaderFocus(report.FocusConsumed, report.FocusIdentity)
 	ownFormEdits := false
 	for _, action := range report.Actions {
 		if !a.commandFrameValid(f) || action.Scene != scene || action.Token != token || a.commandFrameToken(f.library) != expected {
@@ -187,7 +187,7 @@ func (a *App) consumeCommandReport(f commandFrame, report commandui.Report) erro
 				return fmt.Errorf("原命令结果不可复制")
 			}
 			id = "clipboard.copy"
-			args["kind"], args["target"] = "command-result", a.commands.panel.result.RequestID
+			args["kind"], args["target"] = "command-result", a.commandPanel.result.RequestID
 		case commandview.SelectCommand:
 			if f.library || !slices.ContainsFunc(v.Panel.Commands, func(c commandview.Choice) bool { return c.ID == action.Value }) {
 				return fmt.Errorf("未知表单命令")
@@ -343,13 +343,13 @@ func (a *App) consumeCommandReport(f commandFrame, report commandui.Report) erro
 		}
 		expected = a.commandFrameToken(f.library)
 		if f.library && v.Definition.ID != "" {
-			draftToken = a.definitionDraftToken(a.commands.definitions.Draft(v.Definition.ID))
+			draftToken = a.definitionDraftToken(a.commandBook.Draft(v.Definition.ID))
 		}
 	}
 	return nil
 }
 func (a *App) commandConsoleView(c *ui.Context, library bool) {
-	if library && !a.commands.library.Open() || !library && !a.commands.panel.Open() {
+	if library && !a.commandLibrary.Open() || !library && !a.commandPanel.Open() {
 		return
 	}
 	if a.commandUI == nil {
@@ -367,10 +367,17 @@ func (a *App) commandConsoleView(c *ui.Context, library bool) {
 		report = a.commandUI.Panel(c, frame.model)
 	}
 	if err := a.consumeCommandReport(frame, report); err != nil {
-		a.error = err.Error()
+		a.reportError(err.Error())
 	}
 	a.registerCommandNativeFocus(scope)
 	a.releaseClosedCommandComponents()
 }
 func (a *App) commandPanelView(c *ui.Context)   { a.commandConsoleView(c, false) }
 func (a *App) commandLibraryView(c *ui.Context) { a.commandConsoleView(c, true) }
+
+type draftInput struct {
+	cmdexec.Empty
+	Fields          []cmdexec.FormField `json:"fields,omitempty"`
+	ProjectionToken string              `json:"projectionToken,omitempty"`
+	Target          string              `json:"target,omitempty"`
+}

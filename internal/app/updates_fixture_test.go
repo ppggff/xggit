@@ -52,9 +52,9 @@ func setUpdateTransaction(a *App, t selfupdate.Transaction) {
 func updateDisabled(a *App, id string) string { return a.updates.Unavailable(a.updatesHost(), id) }
 
 // prepareUpdate admits a command without running it.
-func prepareUpdate(a *App, id string, args cmdexec.Args) (*preparedCommand, error) {
+func prepareUpdate(a *App, id string, args formUpdateExample) (*preparedCommand, error) {
 	d, _ := findCommand(id)
-	return d.formalRoute.prepare(a, UICommandRequest{Version: UICommandSchema, ID: id, Arguments: cmdexec.EncodeArgs(args)}, args)
+	return d.formalRoute.prepare(a, UICommandRequest{Version: UICommandSchema, ID: id, Arguments: cmdexec.EncodeArgs(args)}, commandInput{Repository: args.Repository, Page: args.Page})
 }
 
 func startPrepared(t *testing.T, p *preparedCommand, id string) *cmdexec.Execution {

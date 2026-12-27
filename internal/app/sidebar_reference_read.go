@@ -1,6 +1,7 @@
 package app
 
-// Cross-feature coordination. Bind reference membership to the applied history and the active repository task.
+// Cross-feature coordination. Bind reference membership to the applied history and the active
+// repository task.
 
 import (
 	"context"
@@ -56,7 +57,7 @@ func (a *App) sidebarReferenceReadCurrent(read *sidebarReferenceRead) bool {
 func (a *App) installSidebarReferenceRead(read *sidebarReferenceRead, visible map[string]bool, err error) {
 	if !a.sidebarReferenceReadCurrent(read) {
 		if read != nil && read.page != nil && read.page.referenceJob.Seq == read.generation {
-			read.page.referenceJob.Err = ""
+			read.page.reportReferenceReadError("")
 			if read.key == read.page.membership.Key() {
 				read.page.membership = read.page.membership.Invalidated()
 			}
@@ -69,7 +70,7 @@ func (a *App) maintainSidebarReferenceReads() {
 	for _, owner := range a.sessions.All() {
 		for _, page := range owner.pages.All() {
 			if (owner != a.current() || page != owner.current()) && (page.referenceJob.Busy || page.membership.Key() != "") {
-				page.referenceJob.Stop()
+				page.stopReferenceRead()
 				page.membership = sidebar.Membership{}
 			}
 		}
@@ -79,17 +80,17 @@ func (a *App) maintainSidebarReferenceReads() {
 		p := sidebarReferenceTarget(owner)
 		if a.closing || owner != a.current() || owner.current().sidebar.Scope() != "仅引用" || p == nil {
 			if owner.current().referenceJob.Busy {
-				owner.current().referenceJob.Stop()
+				owner.current().stopReferenceRead()
 			}
 			owner.current().membership = owner.current().membership.Invalidated()
-			owner.current().referenceJob.Err = ""
+			owner.current().reportReferenceReadError("")
 			continue
 		}
 		key, executor, configurationErr := a.sidebarReferenceKey(owner)
 		if p.restorePending() || owner.current().membership.Key() != "" && owner.current().membership.Key() != key {
-			owner.current().referenceJob.Stop()
+			owner.current().stopReferenceRead()
 			owner.current().membership = sidebar.Membership{}
-			owner.current().referenceJob.Err = ""
+			owner.current().reportReferenceReadError("")
 		}
 		if p.primaryJob.Busy || p.restorePending() {
 			continue
@@ -97,7 +98,7 @@ func (a *App) maintainSidebarReferenceReads() {
 		if key == owner.current().membership.Key() || a.win == nil && a.uiPost == nil {
 			continue
 		}
-		owner.current().referenceJob.Stop()
+		owner.current().stopReferenceRead()
 
 		read := &sidebarReferenceRead{focus: a.navigationFocus(), owner: owner, page: p, repository: p.repo, epoch: owner.commandEpoch, instance: p.commandInstance, key: key, run: a.commandRun(), input: sidebar.ReadReferences(p.timeline.Query(), owner.refs)}
 
@@ -119,7 +120,7 @@ func (a *App) maintainSidebarReferenceReads() {
 		// worker failures. Generic job settlement writes err before invoking apply.
 		// The port must be the final owner guard for both successful and failed IO.
 		resources.err = nil
-		a.runTask(nil, nil, &p.referenceJob, p.repo.Location(), "load-ref-scope", resources, cmdkernel.DiscardCanceledRead, func(ctx context.Context) (func(), error) {
+		a.runTask(nil, nil, p.referenceReadSlot(), p.repo.Location(), "load-ref-scope", resources, cmdkernel.DiscardCanceledRead, func(ctx context.Context) (func(), error) {
 			if preparationErr != nil {
 				return func() { a.installSidebarReferenceRead(read, nil, preparationErr) }, preparationErr
 			}

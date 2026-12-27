@@ -47,10 +47,9 @@ func sshOpeningSource(r *Report, rel string, file *ast.File) {
 			}
 			if rel == "internal/app/app.go" && fn.Name.Name == "openConfigured" {
 				if assign, ok := n.(*ast.AssignStmt); ok {
-					for i, lhs := range assign.Lhs {
+					for _, lhs := range assign.Lhs {
 						value := nodePublicationText(lhs)
-						noted := value == "a.connections.State" && len(assign.Rhs) == len(assign.Lhs) && strings.HasPrefix(nodePublicationText(assign.Rhs[i]), "a.connections.State.WithOpening(")
-						if strings.HasPrefix(value, "a.connections") && !noted || strings.HasPrefix(value, "a.prefs.SSHProfiles") {
+						if strings.HasPrefix(value, "a.connections") || strings.HasPrefix(value, "a.prefs.SSHProfiles") {
 							r.Violations = append(r.Violations, "SSH open bypasses its own publication: "+key)
 						}
 					}
@@ -66,6 +65,7 @@ func sshOpeningSource(r *Report, rel string, file *ast.File) {
 		}
 		body := nodePublicationText(fn.Body)
 		for _, required := range map[string][]string{
+			"noteSSHOpening":       {"a.connections.State = a.connections.State.WithOpening(a.openJob.Seq)"},
 			"coordinateSSHOpening": {"a.openJob.Seq != v.generation", "a.openJob.Location != v.requested", "v.guard.Matches", "a.rememberSSHServer(e, v.config)", "s.Session() == v.session", "a.coordinatePanelClose(e, \"ssh\")"},
 			"findSSHPage":          {"fact.Repository != v.repository", "fact.Location != v.location", "repository.worktree.applied"},
 			"rememberSSHServer":    {"connections.Remember(", "e.Kernel.CommitGuard("},

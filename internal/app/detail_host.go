@@ -1,5 +1,8 @@
 package app
 
+// Native mount. Bind the selected commit and message to a details frame and validate its
+// reports.
+
 import (
 	"encoding/json"
 	"fmt"
@@ -54,14 +57,14 @@ func detailsPanelAvailable(p *page) bool {
 }
 func (a *App) detailFrameToken(s *session, p *page) string {
 	d := renderedDetailPage(p)
-	return cmdkernel.Key([]any{a.detailScene(s, p), p.timeline.Selected().Revision(), p.commit.OID, p.Comparison, p.compare.Only(), p.comparison().Observe(), p.Scope, p.info.Parent(), p.info.Part(), requestedDetailMode(p), p.currentPath, p.info.Info(), p.compare.Metadata(), p.notes.Open(), p.filesHidden, p.info.Hidden(), p.info.Focused(), p.infoReadingVersion, p.restoreParked(), p.restoring(), p.listTarget() != nil, p.detail.next.selected, p.detailJob.Seq, p.detailJob.Busy, p.fileJob.Seq, p.fileJob.Busy, p.primaryJob.Seq, p.primaryJob.Busy, infoDocumentIdentity(d), d.loadingSnapshot, a.prefs.History, a.prefs.Files, a.layoutSize("commit-info", p), a.prefs.HashLength, bookmark.Index(a.prefs.Stars[s.repo.Identity()], bookmark.Bookmark{Kind: "commit", Target: d.commit.OID})})
+	return cmdkernel.Key([]any{a.detailScene(s, p), p.timeline.Selected().Revision(), p.commit.OID, p.Comparison, p.compare.Only(), p.comparison().Observe(), p.Scope, p.info.Parent(), p.info.Part(), requestedDetailMode(p), p.currentPath, p.info.Info(), p.compare.Metadata(), p.notes.Open(), p.files.Hidden(), p.info.Hidden(), p.info.Focused(), p.infoReadingVersion, p.restoreParked(), p.restoring(), p.listTarget() != nil, p.detail.next.selected, p.detailJob.Seq, p.detailJob.Busy, p.fileJob.Seq, p.fileJob.Busy, p.primaryJob.Seq, p.primaryJob.Busy, infoDocumentIdentity(d), d.loadingSnapshot, a.prefs.History, a.prefs.Files, a.layoutSize("commit-info", p), a.prefs.HashLength, bookmark.Index(a.prefs.Stars[s.repo.Identity()], bookmark.Bookmark{Kind: "commit", Target: d.commit.OID})})
 }
 
 func (a *App) projectDetail(c *ui.Context, s *session, p *page, includeCommitInfo bool) detailFrame {
 	d := renderedDetailPage(p)
 	f := detailFrame{owner: s, page: p, display: d, guard: a.historyOwnerGuard(s, p), scene: a.detailScene(s, p), token: a.detailFrameToken(s, p), requests: map[string]UICommandRequest{}}
 	paint := a.paint(c)
-	control := func(label, icon, id string, args cmdexec.Args, disabled bool) detailview.Control {
+	control := func(label, icon, id string, args detailControlInput, disabled bool) detailview.Control {
 		definition, _ := findCommand(id)
 		for _, parameter := range definition.Parameters {
 			if parameter.Name == "repository" && args.Repository == "" {
@@ -88,10 +91,10 @@ func (a *App) projectDetail(c *ui.Context, s *session, p *page, includeCommitInf
 		w.Notice = tr(c, p.notice)
 	}
 	if p.restoring() {
-		w.Restoring, w.RestorePath, w.RestoreError = true, tr(c, "恢复页面：")+p.restoreLocation(), jobErrorFor(c, &p.primaryJob)
+		w.Restoring, w.RestorePath, w.RestoreError = true, tr(c, "恢复页面：")+p.restoreLocation(), jobErrorFor(c, p.primaryReadSlot())
 	}
 	disabled := detailTargetPending(p) || d.loadingSnapshot || p.restoreUnfinished()
-	v := detailview.Values{Scene: f.scene, Token: f.token, DocumentID: infoDocumentIdentity(d), ReadingVersion: d.infoReadingVersion, Reading: d.infoReadingValue(), HasHistory: w.HasHistory, Empty: hasHistory(d) && d.commit.OID == "", Disabled: disabled, Working: d.kind == pagekind.Working, FilesHidden: p.filesHidden, InfoOpen: p.info.Info(), Files: a.prefs.Files, CommitInfoHeight: a.layoutSize("commit-info", p), Background: a.colors.Region(c.Theme(), "detail"), MenuBorder: paint.Widget("action.border"), MenuDecorated: paint.Decorated("action.border"), Comparison: comparisonLabel(a, d), ComparisonTooltip: comparisonIdentity(d), OID: d.commit.OID, Subject: d.commit.Subject(), Message: d.commit.Message, Author: d.commit.Author, AuthorEmail: d.commit.Identity().Email, Avatars: a.avatarProjection(c, p), AuthorTooltip: personTooltip(d.commit, c.Locale()), Date: time.Unix(d.commit.Time, 0).Format("2006-01-02"), DateTooltip: dateTooltip(d.commit, time.Now(), c.Locale()), Error: jobErrorFor(c, &p.detailJob)}
+	v := detailview.Values{Scene: f.scene, Token: f.token, DocumentID: infoDocumentIdentity(d), ReadingVersion: d.infoReadingVersion, Reading: d.infoReadingValue(), HasHistory: w.HasHistory, Empty: hasHistory(d) && d.commit.OID == "", Disabled: disabled, Working: d.kind == pagekind.Working, FilesHidden: p.files.Hidden(), InfoOpen: p.info.Info(), Files: a.prefs.Files, CommitInfoHeight: a.layoutSize("commit-info", p), Background: a.colors.Region(c.Theme(), "detail"), MenuBorder: paint.Widget("action.border"), MenuDecorated: paint.Decorated("action.border"), Comparison: comparisonLabel(a, d), ComparisonTooltip: comparisonIdentity(d), OID: d.commit.OID, Subject: d.commit.Subject(), Message: d.commit.Message, Author: d.commit.Author, AuthorEmail: d.commit.Identity().Email, Avatars: a.avatarProjection(c, p), AuthorTooltip: personTooltip(d.commit, c.Locale()), Date: time.Unix(d.commit.Time, 0).Format("2006-01-02"), DateTooltip: dateTooltip(d.commit, time.Now(), c.Locale()), Error: jobErrorFor(c, &p.detailJob)}
 	v.Font, v.FontSize = typeface.Of(a.prefs.Typefaces, "detail", "", 0)
 	if detailTargetPending(p) && d == p && !p.detailJob.Busy {
 		v.BodyPlaceholder = tr(c, "当前目标尚未载入")
@@ -114,7 +117,7 @@ func (a *App) projectDetail(c *ui.Context, s *session, p *page, includeCommitInf
 			}
 		}
 	}
-	if !disabled && !v.Working && d.commit.OID != "" && d.mode == 0 && requestedDetailMode(d) == 0 && d.files.Len() == 0 && d.files.Options().Filter() == "" && !d.filesHidden && !d.info.Hidden() && d.info.Notice() == "此范围没有文件改动" && d.detailJob.Err == "" && !d.detailJob.Busy && !d.fileJob.Busy && d.fileJob.Err == "" {
+	if !disabled && !v.Working && d.commit.OID != "" && d.mode == 0 && requestedDetailMode(d) == 0 && d.files.Len() == 0 && d.files.Options().Filter() == "" && !d.files.Hidden() && !d.info.Hidden() && d.info.Notice() == "此范围没有文件改动" && d.detailJob.Err == "" && !d.detailJob.Busy && !d.fileJob.Busy && d.fileJob.Err == "" {
 		v.EmptyChanges = tr(c, d.info.Notice())
 		if hasHistory(d) && d.timeline.Selected().Len() == 1 && len(d.commit.Parents) <= 1 && !(d.kind == pagekind.File && d.onlyFile) && len(d.info.Parts()) == 0 {
 			v.EmptyChanges = tr(c, "此提交没有文件变更")
@@ -150,14 +153,14 @@ func (a *App) projectDetail(c *ui.Context, s *session, p *page, includeCommitInf
 				v.ComparedInfo[i] = detailview.ComparisonInfo{Author: commit.Author, Date: time.Unix(commit.Time, 0).Format("2006-01-02"), Title: side + " · " + row.Subject, Parents: commit.Parents, Info: info}
 			}
 		}
-		v.Swap = control("交换比较方向", "", "comparison.swap", cmdexec.Args{}, disabled || p.comparisonReading().SwapBlocked() != "")
+		v.Swap = control("交换比较方向", "", "comparison.swap", detailControlInput{}, disabled || p.comparisonReading().SwapBlocked() != "")
 		v.Swap.Label = "↔"
 		if includeCommitInfo && v.InfoOpen {
 			label := "展开完整记录"
 			if p.compare.Metadata() {
 				label = "收起完整记录"
 			}
-			v.Metadata = control(label, "", "layout.panel", cmdexec.Args{Panel: compare.Metadata, Visible: cmdexec.Bool(!p.compare.Metadata())}, disabled)
+			v.Metadata = control(label, "", "layout.panel", detailControlInput{Panel: compare.Metadata, Visible: cmdexec.Bool(!p.compare.Metadata())}, disabled)
 			v.Metadata.Selected = p.compare.Metadata()
 		}
 
@@ -166,28 +169,28 @@ func (a *App) projectDetail(c *ui.Context, s *session, p *page, includeCommitInf
 	}
 	f.workspace = w
 	choices := []detailview.Choice{}
-	addChoice := func(group, label, id string, args cmdexec.Args, selected bool) {
+	addChoice := func(group, label, id string, args detailControlInput, selected bool) {
 		item := control(label, "", id, args, disabled)
 		item.Selected = selected
 		choices = append(choices, detailview.Choice{Group: group, Control: item})
 	}
 	if v.Working {
 		for _, scope := range []string{"staged", "unstaged", "untracked", "conflicts", "all"} {
-			addChoice("working", discussion.ScopeLabel(scope), "comparison.configure", cmdexec.Args{Scope: scope}, d.Scope == scope)
+			addChoice("working", discussion.ScopeLabel(scope), "comparison.configure", detailControlInput{Scope: scope}, d.Scope == scope)
 			if n, ok := d.visibleWorkingCounts()[scope]; ok {
 				choices[len(choices)-1].Control.Count = strconv.Itoa(n)
 			}
 		}
 	} else {
 		for i, mode := range []string{"changes", "tree"} {
-			addChoice("mode", []string{"变更", "文件树"}[i], "detail.mode", cmdexec.Args{Mode: mode}, requestedDetailMode(d) == i)
+			addChoice("mode", []string{"变更", "文件树"}[i], "detail.mode", detailControlInput{Mode: mode}, requestedDetailMode(d) == i)
 		}
 		for i := range min(len(d.info.Parts()), 4) {
-			addChoice("stash", []string{"整体", "已暂存", "未暂存", "未跟踪"}[i], "comparison.configure", cmdexec.Args{Part: compare.Parts[i]}, d.info.Part() == i)
+			addChoice("stash", []string{"整体", "已暂存", "未暂存", "未跟踪"}[i], "comparison.configure", detailControlInput{Part: compare.Parts[i]}, d.info.Part() == i)
 		}
 	}
 	menus := []detailview.MenuItem{}
-	addMenu := func(menu, label, id string, args cmdexec.Args, off bool) {
+	addMenu := func(menu, label, id string, args detailControlInput, off bool) {
 		item := control(label, "", id, args, disabled || off)
 		menus = append(menus, detailview.MenuItem{Menu: menu, Control: item})
 		if v.Working && menu == "commit" {
@@ -203,7 +206,7 @@ func (a *App) projectDetail(c *ui.Context, s *session, p *page, includeCommitInf
 	if !v.Working && len(d.info.Parts()) == 0 && len(d.commit.Parents) > 1 && d.timeline.Selected().Len() != 2 && (d.kind != pagekind.Compare || d.compare.Visiting()) {
 		v.ParentMenu = detailview.Control{Key: "parents", Label: fmt.Sprintf(tr(c, "父版本 %d"), d.info.Parent()+1)}
 		for i, id := range d.commit.Parents {
-			addMenu("parent", fmt.Sprintf(tr(c, "父 %d · %s"), i+1, a.parentShort(id, d.commit.Parents)), "comparison.configure", cmdexec.Args{Parent: strconv.Itoa(i + 1)}, false)
+			addMenu("parent", fmt.Sprintf(tr(c, "父 %d · %s"), i+1, a.parentShort(id, d.commit.Parents)), "comparison.configure", detailControlInput{Parent: strconv.Itoa(i + 1)}, false)
 			menus[len(menus)-1].Control.Selected = d.info.Parent() == i
 		}
 	}
@@ -211,7 +214,7 @@ func (a *App) projectDetail(c *ui.Context, s *session, p *page, includeCommitInf
 	if p.info.Info() {
 		infoLabel = "收起信息"
 	}
-	v.Info = control(infoLabel, "info", "layout.panel", cmdexec.Args{Panel: "commit-info", Visible: cmdexec.Bool(!p.info.Info())}, disabled || v.OID == "")
+	v.Info = control(infoLabel, "info", "layout.panel", detailControlInput{Panel: "commit-info", Visible: cmdexec.Bool(!p.info.Info())}, disabled || v.OID == "")
 	bodyMatch := !p.info.Info() && p.commitBodyMatches(d.commit)
 	if bodyMatch {
 		v.Info.Marker, v.Info.IconColor = a.colors.Match(c.Theme().Dark)
@@ -238,30 +241,30 @@ func (a *App) projectDetail(c *ui.Context, s *session, p *page, includeCommitInf
 		v.Info.Tooltip = tr(c, "提交正文有命中，展开查看")
 	}
 	if d.commit.OID != "" {
-		v.CopyHash = control("复制默认短 hash", "hash", "clipboard.copy", cmdexec.Args{Kind: "short-hash", Target: d.commit.OID}, disabled)
+		v.CopyHash = control("复制默认短 hash", "hash", "clipboard.copy", detailControlInput{Kind: "short-hash", Target: d.commit.OID}, disabled)
 		v.CopyHash.Tooltip = fmt.Sprintf(tr(c, "复制 hash · 默认 %d 位；完整 hash 见提交菜单"), preferences.HashLength(a.prefs.HashLength))
-		v.CopyMessage = control("复制完整 message", "copy", "clipboard.copy", cmdexec.Args{Kind: "message", Target: d.commit.OID}, disabled)
+		v.CopyMessage = control("复制完整 message", "copy", "clipboard.copy", detailControlInput{Kind: "message", Target: d.commit.OID}, disabled)
 		v.CopyMessage.Tooltip = tr(c, "复制完整 commit message")
 	}
 	if v.Working && v.Comments.Key != "" {
 		menus = append(menus, detailview.MenuItem{Menu: "working-overflow", Control: v.Comments}, detailview.MenuItem{Menu: "working-overflow", Separator: true})
 	}
 	exportOff := d.fileJob.Busy || d.detailJob.Busy || d.Comparison.Scope != "" || d.Comparison.Old == "" || d.Comparison.New == ""
-	addMenu("commit", "生成 Diff…", "artifact.open", cmdexec.Args{Kind: "diff"}, exportOff)
-	addMenu("commit", "生成 Patch…", "artifact.open", cmdexec.Args{Kind: "patch"}, exportOff)
+	addMenu("commit", "生成 Diff…", "artifact.open", detailControlInput{Kind: "diff"}, exportOff)
+	addMenu("commit", "生成 Patch…", "artifact.open", detailControlInput{Kind: "patch"}, exportOff)
 	separator("commit")
 	for i, kind := range []string{"message", "short-hash", "hash"} {
-		addMenu("commit", []string{"复制完整 message", "复制默认短 hash", "复制完整 hash"}[i], "clipboard.copy", cmdexec.Args{Kind: kind, Target: d.commit.OID}, d.commit.OID == "")
+		addMenu("commit", []string{"复制完整 message", "复制默认短 hash", "复制完整 hash"}[i], "clipboard.copy", detailControlInput{Kind: kind, Target: d.commit.OID}, d.commit.OID == "")
 	}
 	b := bookmark.Bookmark{Kind: "commit", Target: d.commit.OID, Label: a.short(d.commit.OID) + " " + d.commit.Subject()}
-	addMenu("commit", "收藏 / 取消收藏", "favorite.set", cmdexec.Args{Kind: b.Kind, Target: b.Target, Name: b.Label, Enabled: cmdexec.Bool(bookmark.Index(a.prefs.Stars[s.repo.Identity()], b) < 0)}, d.commit.OID == "")
-	addMenu("commit", "交换比较方向", "comparison.swap", cmdexec.Args{}, d.comparisonReading().SwapBlocked() != "")
+	addMenu("commit", "收藏 / 取消收藏", "favorite.set", detailControlInput{Kind: b.Kind, Target: b.Target, Name: b.Label, Enabled: cmdexec.Bool(bookmark.Index(a.prefs.Stars[s.repo.Identity()], b) < 0)}, d.commit.OID == "")
+	addMenu("commit", "交换比较方向", "comparison.swap", detailControlInput{}, d.comparisonReading().SwapBlocked() != "")
 	if readingPage(p) && !v.ListOnly {
 		label, icon := "最大化详情", "expand"
 		if p.info.Focused() {
 			label, icon = "还原布局", "restore-detail"
 		}
-		v.Expand = control(label, icon, "layout.detail", cmdexec.Args{Expanded: cmdexec.Bool(!p.info.Focused())}, disabled)
+		v.Expand = control(label, icon, "layout.detail", detailControlInput{Expanded: cmdexec.Bool(!p.info.Focused())}, disabled)
 		v.Expand.Tooltip = tr(c, label)
 	}
 	metadata := d.commit.Identity()
@@ -272,21 +275,21 @@ func (a *App) projectDetail(c *ui.Context, s *session, p *page, includeCommitInf
 		}
 		missing := strings.TrimSpace(name+email) == ""
 		for i, mode := range []string{"current", "new"} {
-			addMenu(role, []string{"在当前页筛选此身份", "在新标签页搜索此身份"}[i], "identity.search", cmdexec.Args{Kind: role, Query: cmdexec.Text(searchterm.Identity(name, email)), Name: name, Mode: mode}, missing || mode == "current" && !hasHistory(p))
+			addMenu(role, []string{"在当前页筛选此身份", "在新标签页搜索此身份"}[i], "identity.search", detailControlInput{Kind: role, Query: cmdexec.Text(searchterm.Identity(name, email)), Name: name, Mode: mode}, missing || mode == "current" && !hasHistory(p))
 		}
 		separator(role)
-		addMenu(role, "复制姓名", "clipboard.copy", cmdexec.Args{Kind: role + "-name", Target: d.commit.OID}, name == "")
-		addMenu(role, "复制邮箱", "clipboard.copy", cmdexec.Args{Kind: role + "-email", Target: d.commit.OID}, email == "")
+		addMenu(role, "复制姓名", "clipboard.copy", detailControlInput{Kind: role + "-name", Target: d.commit.OID}, name == "")
+		addMenu(role, "复制邮箱", "clipboard.copy", detailControlInput{Kind: role + "-email", Target: d.commit.OID}, email == "")
 	}
 	parents := []detailview.Parent{}
 	for i, id := range d.commit.Parents {
 		// Parent links keep the existing main-history destination, fixed here.
-		item := control("", "", "history.locate", cmdexec.Args{Page: s.pages.At(0).id, Worktree: s.repo.Path, Target: id}, disabled)
+		item := control("", "", "history.locate", detailControlInput{Page: s.pages.At(0).id, Worktree: s.repo.Path, Target: id}, disabled)
 		parent := detailview.Parent{Label: tr(c, "父提交 ") + id, Display: fmt.Sprintf(tr(c, "父 %d · %s"), i+1, a.parentShort(id, d.commit.Parents)), Tooltip: id + "\n" + tr(c, "点击定位父提交"), Key: item.Key, MenuKey: "parent-copy:" + id}
 		if i == d.info.Parent() && v.ParentMenu.Key != "" {
 			parent.Current = tr(c, "当前基准")
 		}
-		addMenu(parent.MenuKey, "复制完整 hash", "clipboard.copy", cmdexec.Args{Kind: "hash", Target: id}, false)
+		addMenu(parent.MenuKey, "复制完整 hash", "clipboard.copy", detailControlInput{Kind: "hash", Target: id}, false)
 		parents = append(parents, parent)
 	}
 	icons := []detailview.Icon{}
@@ -435,7 +438,7 @@ func (a *App) consumeDetailReport(f detailFrame, report detailui.Report) error {
 			if action.Source != "button" || action.Panel != "history" && action.Panel != "files" && action.Panel != "commit-info" || !viewstate.ValidCoordinate(float64(action.Size)) || action.Size < 100 || action.Size > 10000 {
 				return fmt.Errorf("无效详情布局候选")
 			}
-			args := cmdexec.Args{Panel: action.Panel, Value: strconv.FormatFloat(float64(action.Size), 'f', -1, 32)}
+			args := detailControlInput{Panel: action.Panel, Value: strconv.FormatFloat(float64(action.Size), 'f', -1, 32)}
 			if action.Panel == "commit-info" {
 				values := f.model.Values()
 				if !values.InfoOpen || values.Disabled || values.OID == "" || f.display != f.page {
@@ -458,4 +461,32 @@ func (a *App) consumeDetailReport(f detailFrame, report detailui.Report) error {
 		}
 	}
 	return nil
+}
+
+type detailControlInput struct {
+	cmdexec.Empty
+	Value      string  `json:"value,omitempty"`
+	Part       string  `json:"part,omitempty"`
+	Parent     string  `json:"parent,omitempty"`
+	Worktree   string  `json:"worktree,omitempty"`
+	Scope      string  `json:"scope,omitempty"`
+	Enabled    *bool   `json:"enabled,omitempty"`
+	Mode       string  `json:"mode,omitempty"`
+	Name       string  `json:"name,omitempty"`
+	Repository string  `json:"repository,omitempty"`
+	Page       string  `json:"page,omitempty"`
+	Target     string  `json:"target,omitempty"`
+	Kind       string  `json:"kind,omitempty"`
+	Query      *string `json:"query,omitempty"`
+	Panel      string  `json:"panel,omitempty"`
+	Visible    *bool   `json:"visible,omitempty"`
+	Expanded   *bool   `json:"expanded,omitempty"`
+}
+
+func (a *App) beginDetailMount() { a.detailMount.rendered = false }
+
+func (a *App) releaseHiddenDetail() {
+	if a.detailUI != nil {
+		a.detailMount.releaseHidden((*page).captureInfoComponentPose, a.detailUI.Release)
+	}
 }

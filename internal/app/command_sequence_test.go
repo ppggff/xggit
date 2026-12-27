@@ -19,10 +19,10 @@ func saveSequence(t *testing.T, a *App, source string) string {
 	ensureUndoStorage(t, a)
 	d := createDefinition(t, a, "preset")
 	setDefinitionSource(t, a, d.ID, source)
-	if _, issues := a.checkDefinitionDraft(a.commands.definitions.Draft(d.ID)); len(issues) > 0 {
+	if _, issues := a.checkDefinitionDraft(a.commandBook.Draft(d.ID)); len(issues) > 0 {
 		t.Fatal("invalid sequence fixture", issues)
 	}
-	auxiliaryRun(t, a, "commands.definition.save", cmdexec.Args{Target: d.ID})
+	auxiliaryRun(t, a, "commands.definition.save", formExample{Target: d.ID})
 	return d.ID
 }
 func sequenceView(t *testing.T, result cmdexec.Result) UISequenceRun {
@@ -92,15 +92,15 @@ func TestSequenceWaitsForAsyncReadsAndUsesFrozenDefinition(t *testing.T) {
 	if result.Status != "accepted" || len(sequenceView(t, result).Steps) != 1 {
 		t.Fatal("second step started before read completion", result)
 	}
-	auxiliaryRun(t, a, "commands.definition.edit", cmdexec.Args{Target: child, Mode: "edit"})
+	auxiliaryRun(t, a, "commands.definition.edit", formExample{Target: child, Mode: "edit"})
 	setDefinitionSource(t, a, child, `{"name":"child new","steps":[{"command":"history.search","arguments":{"query":"Second","kind":"message"}}]}`)
-	auxiliaryRun(t, a, "commands.definition.save", cmdexec.Args{Target: child})
+	auxiliaryRun(t, a, "commands.definition.save", formExample{Target: child})
 	result = drainSequence(t, a, q, result)
 	view := sequenceView(t, result)
-	if result.Status != "completed" || p.timeline.Query().Text != "First" || view.Definitions[child] != 1 || a.commands.definitions.Entry(child).Record.Revision != 2 || p.primaryJob.Busy || p.detailJob.Busy || p.fileJob.Busy {
+	if result.Status != "completed" || p.timeline.Query().Text != "First" || view.Definitions[child] != 1 || a.commandBook.Entry(child).Record.Revision != 2 || p.primaryJob.Busy || p.detailJob.Busy || p.fileJob.Busy {
 		t.Fatal("definition drift or early task barrier", result, p.timeline.Query().Text)
 	}
-	run := sequenceOf(a.commands.executions[result.RequestID])
+	run := sequenceOf(a.commands.Execution(result.RequestID))
 	if run.plan != nil || run.sources != nil || run.stack != nil || run.active != nil {
 		t.Fatal("terminal run retained plan/binding/page references")
 	}
@@ -157,7 +157,7 @@ func TestSequenceCancelStopsOwnedReadAndNeverRunsFollowingStep(t *testing.T) {
 	if result.Status != "accepted" {
 		t.Fatal(result)
 	}
-	auxiliaryRun(t, a, "commands.sequence.cancel", cmdexec.Args{Target: result.RequestID})
+	auxiliaryRun(t, a, "commands.sequence.cancel", formExample{Target: result.RequestID})
 	final, _ := a.UICommandResult(result.RequestID)
 	view := sequenceView(t, final)
 	if view.HasEffects && final.CommittedToken == nil {
@@ -196,7 +196,7 @@ func TestSequenceNewPageOutputAndImplicitContext(t *testing.T) {
 func TestSequenceRestoreRetainsInterruptedRunsWithFullHistoryAndInputForms(t *testing.T) {
 	a, _, _ := definitionFixture(t)
 	root := saveSequence(t, a, `{"name":"params","parameters":[{"name":"kind","type":"string"}],"steps":[{"command":"ui.state"}]}`)
-	auxiliaryRun(t, a, "commands.open", cmdexec.Args{Target: root, Fields: []cmdexec.FormField{{Name: "kind", Value: "作者"}}})
+	auxiliaryRun(t, a, "commands.open", formExample{Target: root, Fields: []cmdexec.FormField{{Name: "kind", Value: "作者"}}})
 	for i := 0; i < 10; i++ {
 		if result := a.ExecuteUICommand(a.pageCommandRequest(root, `{}`)); result.Status != "completed" {
 			t.Fatal(result)
@@ -213,16 +213,16 @@ func TestSequenceRestoreRetainsInterruptedRunsWithFullHistoryAndInputForms(t *te
 	b := &App{prefs: defaults()}
 	b.restoreSequences(saved)
 	view, ok := b.sequenceResult(run.RequestID)
-	if !ok || view.Status != "interrupted" || !view.Historical || len(b.commands.executions) != 0 || len(b.commands.sequences.live) != 0 {
+	if !ok || view.Status != "interrupted" || !view.Historical || b.commands.Count() != 0 || len(b.sequences.live) != 0 {
 		t.Fatal("live run lost or replayed at recovery", b.sequenceState())
 	}
 	panel := a.snapshotCommandPanel()
-	b.commands.definitions.Book = b.commands.definitions.WithCatalog(a.commands.definitions.Book)
+	b.commandBook.Book = b.commandBook.WithCatalog(a.commandBook.Book)
 	b.restoreCommandPanel(panel)
-	if b.commands.panel.ID() != root || b.commands.panel.Value("kind") != "作者" || len(b.commands.sequences.live) != 0 {
-		t.Fatal("user form lost, normalized or auto-executed", b.commands.panel.ID(), b.commands.panel.Values())
+	if b.commandPanel.ID() != root || b.commandPanel.Value("kind") != "作者" || len(b.sequences.live) != 0 {
+		t.Fatal("user form lost, normalized or auto-executed", b.commandPanel.ID(), b.commandPanel.Values())
 	}
-	a.stopSequence(a.commands.sequences.live[run.RequestID], "canceled", nil)
+	a.stopSequence(a.sequences.live[run.RequestID], "canceled", nil)
 }
 func TestSequenceUserFormAndRunButtonUseSameDispatcher(t *testing.T) {
 	a, _, _ := definitionFixture(t)
@@ -231,30 +231,30 @@ func TestSequenceUserFormAndRunButtonUseSameDispatcher(t *testing.T) {
 	if err := tt.Click("运行已保存定义"); err != nil {
 		t.Fatal(err)
 	}
-	if !a.commands.panel.Open() || a.commands.panel.ID() != root {
+	if !a.commandPanel.Open() || a.commandPanel.ID() != root {
 		t.Fatal("run button did not open user form")
 	}
 	tt = ui.NewTester(a.commandPanelView, 1000, 700)
 	if err := tt.Click("执行命令"); err != nil {
 		t.Fatal(err)
 	}
-	if a.commands.panel.result.Status != "completed" || a.commands.panel.result.CommandID != root {
-		t.Fatal("user form did not dispatch sequence", a.commands.panel.result)
+	if a.commandPanel.result.Status != "completed" || a.commandPanel.result.CommandID != root {
+		t.Fatal("user form did not dispatch sequence", a.commandPanel.result)
 	}
 }
 func TestSequenceRejectsUnsupportedAndInvalidInputWithoutAdmission(t *testing.T) {
 	a, _, _ := definitionFixture(t)
 	root := saveSequence(t, a, `{"name":"unsupported","steps":[{"command":"app.restart"}]}`)
-	before := len(a.commands.order)
+	before := a.commands.Len()
 	result := a.ExecuteUICommand(a.pageCommandRequest(root, `{}`))
-	if result.Status != "rejected" || len(a.commands.order) != before || !strings.Contains(result.Error.Message, "组合") {
+	if result.Status != "rejected" || a.commands.Len() != before || !strings.Contains(result.Error.Message, "组合") {
 		t.Fatal("unsupported environment command admitted", result)
 	}
 	root = saveSequence(t, a, `{"name":"input","parameters":[{"name":"names","type":"string[]","required":true}],"steps":[{"command":"ui.state"}]}`)
 	for _, raw := range []string{`{}`, `{"names":[null]}`, `{"names":[],"other":1}`, `{"names":[],"names":[]}`} {
-		before = len(a.commands.order)
+		before = a.commands.Len()
 		result = a.ExecuteUICommand(a.pageCommandRequest(root, raw))
-		if result.Status != "rejected" || len(a.commands.order) != before {
+		if result.Status != "rejected" || a.commands.Len() != before {
 			t.Fatal("invalid input admitted", raw, result)
 		}
 	}
@@ -268,13 +268,13 @@ func TestSequenceReusedReadWaitsAndCancelDoesNotStopProducer(t *testing.T) {
 			t.Fatal(err)
 		}
 		t.Cleanup(store.Close)
-		a.commands.definitions.store = store
+		a.commandBook.store = store
 		rows, key := store.Snapshot()
-		a.commands.definitions.Book = a.commands.definitions.Load(rows, key, commandSchemas())
+		a.commandBook.Book = a.commandBook.Load(rows, key, commandSchemas())
 		oid := p.timeline.ID(1)
 		root := saveSequence(t, a, fmt.Sprintf(`{"name":"reused","steps":[{"command":"history.select","arguments":{"mode":"replace","commits":[%q]}},{"command":"editor.configure","arguments":{"scope":"defaults","columns":"1"}}]}`, oid))
-		auxiliaryRun(t, a, "panel.close", cmdexec.Args{Panel: "command-library"})
-		producer := selectHistory(t, a, p, cmdexec.Args{Mode: "replace", Commits: []string{oid}})
+		auxiliaryRun(t, a, "panel.close", panelExample{Panel: "command-library"})
+		producer := selectHistory(t, a, p, historyChoiceInput{Mode: "replace", Commits: []string{oid}})
 		seq := p.detailJob.Seq
 		result := a.ExecuteUICommand(a.pageCommandRequest(root, `{}`))
 		if result.Status != "accepted" || p.detailJob.Seq != seq || a.prefs.Layout == 1 {
@@ -286,7 +286,7 @@ func TestSequenceReusedReadWaitsAndCancelDoesNotStopProducer(t *testing.T) {
 			t.Fatal("reused dependency not exposed", child)
 		}
 		if cancel {
-			auxiliaryRun(t, a, "commands.sequence.cancel", cmdexec.Args{Target: result.RequestID})
+			auxiliaryRun(t, a, "commands.sequence.cancel", formExample{Target: result.RequestID})
 			pstate, _ := a.UICommandResult(producer.RequestID)
 			if pstate.Status != "accepted" || !p.detailJob.Busy {
 				t.Fatal("sequence cancellation stopped shared producer", pstate)
@@ -319,7 +319,7 @@ func TestSequenceLaterReadsRetainCapturedGitExecutor(t *testing.T) {
 		t.Fatal("later step used live changed Git configuration", result)
 	}
 	for _, step := range sequenceView(t, result).Steps {
-		if child := a.commands.executions[step.RequestID]; child != nil && child.Kernel.OnReceipt != nil {
+		if child := a.commands.Execution(step.RequestID); child != nil && child.Kernel.OnReceipt != nil {
 			t.Fatal("terminal child retained sequence observer")
 		}
 	}
@@ -358,7 +358,7 @@ func TestSequenceExplicitNewPageBindingAndTerminalCancelAreStable(t *testing.T) 
 		t.Fatal("page output did not target admitted destination", result)
 	}
 	before := a.sequenceState()
-	auxiliaryRun(t, a, "commands.sequence.cancel", cmdexec.Args{Target: result.RequestID})
+	auxiliaryRun(t, a, "commands.sequence.cancel", formExample{Target: result.RequestID})
 	if !reflect.DeepEqual(before, a.sequenceState()) {
 		t.Fatal("terminal cancel altered history")
 	}
@@ -433,7 +433,7 @@ func TestSequenceNestedCanceledAndInterruptedCausesStayFrozen(t *testing.T) {
 		}
 		id := view.Steps[0].RequestID
 		if cause == "canceled" {
-			auxiliaryRun(t, a, "commands.sequence.cancel", cmdexec.Args{Target: result.RequestID})
+			auxiliaryRun(t, a, "commands.sequence.cancel", formExample{Target: result.RequestID})
 		} else {
 			a.cancelUICommands()
 		}

@@ -48,7 +48,7 @@ func TestLogUIActualExportMenuWriteAndOwnedCancel(t *testing.T) {
 			if err := tt.ChooseMenuItem("导出当前分区原始内容"); err != nil {
 				t.Fatal(err)
 			}
-			id := a.commands.order[len(a.commands.order)-1]
+			id := a.commands.LatestID()
 			if !a.exports.Slot().Busy || !logs.Exporting(a.logsHost()) {
 				t.Fatal("actual menu did not own export", a.error)
 			}
@@ -84,12 +84,12 @@ func TestLogUIActualReaderShortcutsPublishBusinessAndRestore(t *testing.T) {
 	}
 	tt.Key(ui.Cmd, ui.KeyHome)
 	tt.Key(ui.Cmd, ui.KeyA)
-	before := len(a.commands.order)
+	before := a.commands.Len()
 	tt.Key(ui.Cmd, ui.KeyE)
-	if len(a.commands.order) != before+1 {
+	if a.commands.Len() != before+1 {
 		t.Fatal("selection seed did not publish", a.error)
 	}
-	result, _ := a.UICommandResult(a.commands.order[len(a.commands.order)-1])
+	result, _ := a.UICommandResult(a.commands.LatestID())
 	reading := logReading(a)
 	if reading.Find != "Alpha alpha\nAlpha other\n" || reading.FindOpen || result.CommandID != "reader.control" || len(presentationFacts(result, "reader.changed")) != 1 {
 		t.Fatal("native seed bypassed business", reading, result.Status, result.Error)
@@ -117,9 +117,9 @@ func TestLogUIActualReaderShortcutsPublishBusinessAndRestore(t *testing.T) {
 	b := diagnosticCommandFixture(t)
 	restoreLogs(b, saved)
 	showLogs(b, logFixtureEntries()...)
-	roots := len(b.commands.order)
+	roots := b.commands.Len()
 	_ = ui.NewTester(b.logsView, 1100, 800)
-	if got := b.UIState().Diagnostics.Detail.Find; got.Query != "[" || got.Error == "" || len(b.commands.order) != roots || logFocus(b) != 0 {
+	if got := b.UIState().Diagnostics.Detail.Find; got.Query != "[" || got.Error == "" || b.commands.Len() != roots || logFocus(b) != 0 {
 		t.Fatal("restore replayed find or lost draft", got, b.error)
 	}
 }
@@ -133,9 +133,9 @@ func TestLogUIPendingSectionCopyCannotAdoptReplacement(t *testing.T) {
 	tt.Press(r.X+r.W/2, r.Y+r.H/2)
 	diagnosticExecute(t, a, "section", `{"section":"stderr"}`)
 	tt.Release(r.X+r.W/2, r.Y+r.H/2)
-	before := len(a.commands.order)
+	before := a.commands.Len()
 	tt.Frame()
-	if tt.Clipboard() != "" || len(a.commands.order) != before {
+	if tt.Clipboard() != "" || a.commands.Len() != before {
 		t.Fatal("pending stdout copy redirected to stderr", tt.Clipboard(), a.error)
 	}
 	if err := tt.Click("复制当前分区"); err != nil {
@@ -182,12 +182,12 @@ func TestLogUIAssociationClearOneRootAndStaleStoreRejected(t *testing.T) {
 	a := diagnosticCommandFixture(t)
 	diagnosticExecute(t, a, "filter", `{"action":"action-A","task":"`+diagnostic.Default.Run()+`/1"}`)
 	tt := ui.NewTester(a.logsView, 1100, 800)
-	before := len(a.commands.order)
+	before := a.commands.Len()
 	label := "移除筛选条件：#1 @" + diagnostic.Default.Run()[:6]
 	if err := tt.Click(label); err != nil {
 		t.Fatal(err)
 	}
-	if a.logs.Console().Action != "" || a.logs.Console().Task != "" || len(a.commands.order) != before+1 {
+	if a.logs.Console().Action != "" || a.logs.Console().Task != "" || a.commands.Len() != before+1 {
 		t.Fatal("association clear did not publish one complete intent", a.error)
 	}
 	frame := logPanel(a)
@@ -236,7 +236,7 @@ func TestLogUIRestoreWaitsForRowsAndKeepsUnloadedBodyDraft(t *testing.T) {
 	logTask(a).Busy = true
 	tt := ui.NewTester(a.logsView, 1100, 800)
 	tt.Frame()
-	if got := a.logs.Save().Logs; !reflect.DeepEqual(got.Reading["stdout"].Selections, draft.Selections) || !reflect.DeepEqual(got.Reading["stdout"].FindScope, draft.FindScope) || got.Position.Offset != 7 || got.Reading["stdout"].Find != "unsubmitted" || len(a.commands.order) != 0 || a.error != "" {
+	if got := a.logs.Save().Logs; !reflect.DeepEqual(got.Reading["stdout"].Selections, draft.Selections) || !reflect.DeepEqual(got.Reading["stdout"].FindScope, draft.FindScope) || got.Position.Offset != 7 || got.Reading["stdout"].Find != "unsubmitted" || a.commands.Len() != 0 || a.error != "" {
 		t.Fatal("waiting layout destroyed saved reading", got.Position, a.error)
 	}
 	logTask(a).Busy = false

@@ -52,8 +52,8 @@ func (v *install) valid() bool {
 
 func (v *install) Apply(h Host, e *cmdexec.Execution) error {
 	u := h.Updates()
-	admitted := admittedInstall{outlet[updatecontrol.InstallFact, updatecontrol.InstallFact]{h.Answer(e), installTarget}, v, &u.task}
-	return u.control.ApplyInstall(installHost{facts{h, &u.task}, h.Worker(e, &u.task), v.run}, admitted, v.run)
+	admitted := admittedInstall{outlet[updatecontrol.InstallFact, updatecontrol.InstallFact]{h.CommandWork().Answer(e), installTarget}, v, &u.task}
+	return u.control.ApplyInstall(installHost{facts{h, &u.task}, h.CommandWork().Worker(e, &u.task), v.run}, admitted, v.run)
 }
 
 func (v *install) TaskGuard(generation uint64) cmdkernel.Guard {
@@ -78,7 +78,7 @@ func (a admittedInstall) Commit(kind string, before, after updatecontrol.Install
 }
 
 func (a admittedInstall) Fail(code, message string) {
-	a.slot.Err = message
+	a.slot.ReportError(message)
 	a.outlet.Fail(code, message)
 }
 
@@ -118,10 +118,10 @@ func (i installHost) Settled(s updatecontrol.Settlement) {
 	u.State = next
 	switch {
 	case s.Canceled():
-		i.slot.Completed, i.slot.Err, i.slot.Result = false, i.h.Text("下载已取消"), "canceled"
+		i.slot.SetOutcome("canceled", false, i.h.Text("下载已取消"))
 	case s.Err() != nil:
-		i.slot.Completed, i.slot.Err, i.slot.Result = false, s.Err().Error(), "error"
+		i.slot.SetOutcome("error", false, s.Err().Error())
 	case s.Completed():
-		i.slot.Completed, i.slot.Err, i.slot.Result = true, "", "ok"
+		i.slot.SetOutcome("ok", true, "")
 	}
 }

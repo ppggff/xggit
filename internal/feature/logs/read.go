@@ -139,7 +139,7 @@ func (v *reading) opened() cmdkernel.Effect {
 }
 
 func (v *reading) Apply(h Host, e *cmdexec.Execution) error {
-	l, answer := h.Logs(), h.Answer(e)
+	l, answer := h.Logs(), h.CommandWork().Answer(e)
 	if v.started || !v.valid() {
 		return fmt.Errorf("缺少有效的正式日志读取合同")
 	}
@@ -166,7 +166,7 @@ func (v *reading) Apply(h Host, e *cmdexec.Execution) error {
 		h.Raise(e, v.linked)
 	}
 	store := v.store
-	h.Worker(e, &l.task)(feature.Work{Name: "diagnostics-read", Do: func(ctx context.Context) (func(feature.Answer), error) {
+	h.CommandWork().Worker(e, &l.task)(feature.Work{Name: "diagnostics-read", Do: func(ctx context.Context) (func(feature.Answer), error) {
 		found, err := read(ctx, store)
 		return func(answer feature.Answer) { v.publish(answer, found, err) }, err
 	}})

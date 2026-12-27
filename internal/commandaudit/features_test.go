@@ -94,6 +94,11 @@ func TestFeatureCommandsCannotBypassTheListOrTheDeclaration(t *testing.T) {
 		{"internal/app/other.go", "package app\nfunc helper() { _ = bindFeature(sample.Feature(), nil) }", "outside the list"},
 		{"internal/app/features.go", strings.Replace(sampleList, "sample.Feature()", "sample.Other()", 1), "outside the list"},
 		{"internal/app/other.go", "package app\nfunc helper() { list := registeredFeatures; _ = list }", "outside the list"},
+		{"internal/app/command_availability.go", "package app\nfunc buildCommandAvailabilityProfiles(){_ = registeredFeatures()}", "outside the list"},
+		{"internal/app/command_registry.go", "package app\nfunc commandDefinitionAt(){_ = registeredFeatures()}", "outside the list"},
+		{"internal/app/command_registry.go", "package app\nfunc init(){ _ = registeredFeatures(); _ = registeredFeatures() }", "outside the list"},
+		{"internal/app/ui_commands.go", "package app\nfunc buildCommandDefinitions(features []registeredFeature){var second []registeredFeature; _=second}", "outside the list"},
+		{"internal/app/command_availability.go", "package app\nfunc other(features []registeredFeature){}", "outside the list"},
 		{"internal/app/other.go", "package app\nimport f \"xggit/internal/feature/sample\"\nvar _ = f.Feature", "reviewed by its own name"},
 		{"internal/feature/sample/sample.go", declare("prepare)}", "func() {})}"), "not declared in one place"},
 		{"internal/feature/sample/sample.go", declare(`ID: "sample.open"`, `ID: name`), "no literal identity"},
@@ -191,6 +196,27 @@ func TestReviewScopeNamesExistingFunctions(t *testing.T) {
 	for name := range executionAnchors {
 		if !declared[name] {
 			t.Error(name)
+		}
+	}
+}
+
+func TestFeatureContractNamesNeverUseTheHostAsFallback(t *testing.T) {
+	const local = `const rules feature.AvailabilityID = "sample-open"`
+	const host = `package app
+ const rules feature.AvailabilityID="host-only"`
+	for _, decl := range []string{"", "const rules feature.AvailabilityID = elsewhere", "var rules feature.AvailabilityID = \"sample-open\""} {
+		_, issues := scanFeature(t, map[string]string{
+			"internal/feature/sample/sample.go": strings.Replace(sampleFeature, local, decl, 1),
+			"internal/app/host_rules.go":        host,
+		})
+		if !strings.Contains(issues, "lacks availability/state") {
+			t.Error(decl, issues)
+		}
+	}
+	meta := map[string]string{"rules": "host-only", "sample.local": sameAs + "sample.rules", "sample.rules": "real", "feature.Rule": "shared"}
+	for name, want := range map[string]string{"local": "real", "rules": "real", "feature.Rule": "shared", "unknown": ""} {
+		if got := declaredValue(meta, "internal/feature/sample/commands.go", name); got != want {
+			t.Error(name, got, want)
 		}
 	}
 }

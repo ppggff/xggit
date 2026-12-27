@@ -1,5 +1,8 @@
 package app
 
+// Native mount. Show and release native readers with their original page source and component
+// lifetime.
+
 // readingMount tracks which page owns a reading component's native scene.
 // Only the UI thread uses it, and it is never saved.
 type readingMount struct {

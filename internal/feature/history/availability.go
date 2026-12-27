@@ -85,6 +85,7 @@ func rules() []feature.Rule[Host] {
 		return h.Conditions().Disabled(q.Command, mode)
 	}
 	return []feature.Rule[Host]{
+		{ID: feature.AvailablePresentation, Unavailable: ask},
 		{ID: availableInput, Unavailable: ask}, {ID: availableScope, Unavailable: ask},
 		{ID: availableFold, Unavailable: ask, Windowless: true}, {ID: availableLoad, Unavailable: ask, Windowless: true},
 	}

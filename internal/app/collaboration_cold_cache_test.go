@@ -19,14 +19,14 @@ func TestCollaborationColdCachePublication(t *testing.T) {
 				t.Run(fmt.Sprintf("%s/%s/inline=%v", route, mode, inline), func(t *testing.T) {
 					a, p, wait := collaborationFixture(t)
 					s := a.current()
-					args := cmdexec.Args{Page: p.id}
+					args := actionExample{Page: p.id}
 					command := route
 					if route == "recent-file" || route == "recent-blame" {
 						open := "file.history"
 						if route == "recent-blame" {
 							open = "file.blame"
 						}
-						readRun(t, a, wait, open, cmdexec.Args{Revision: p.commit.OID, Path: "other.txt"})
+						readRun(t, a, wait, open, tabExample{Revision: p.commit.OID, Path: "other.txt"})
 						opened := s.current()
 						opened.timeline = opened.timeline.WithDraft(opened.timeline.Draft().WithText("retained cold search draft"))
 						saved := pageSnapshot(opened)
@@ -36,7 +36,7 @@ func TestCollaborationColdCachePublication(t *testing.T) {
 						applyPageInputs(cold, saved)
 						cold.awaitRestore(&saved)
 						s.pages.Append(cold)
-						args = cmdexec.Args{Target: navigator.RecordID(visit)}
+						args = actionExample{Target: navigator.RecordID(visit)}
 						command = "navigation.recent.open"
 					} else if route == "history.locate" {
 						args.Target = p.commit.Parents[0]
@@ -44,7 +44,7 @@ func TestCollaborationColdCachePublication(t *testing.T) {
 
 					target := "thread:commit:" + p.commit.OID
 					if inline {
-						readRun(t, a, wait, "file.select", cmdexec.Args{Path: "other.txt"})
+						readRun(t, a, wait, "file.select", fileSelectionInput{Path: "other.txt"})
 						anchor, err := collaborationLineAnchor(p, "new", 1, 1)
 						if err != nil {
 							t.Fatal(err)

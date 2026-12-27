@@ -107,10 +107,10 @@ func TestUpdateReminderRestoresAsDisplayAndDeduplicatesAcrossRestart(t *testing.
 	check(version)
 	check(version)
 	if a.notificationUIState().Count != 1 {
-		t.Fatal(a.notices.history)
+		t.Fatal(a.notices.Save())
 	}
-	a.notices.read("")
-	a.notices.clearRead()
+	a.readNotice("")
+	a.notices = a.notices.ClearRead()
 	*updateSchedule(a) = updatecheck.Schedule{}
 	*updateControl(a) = updatecontrol.Controller{}
 	updateSchedule(a).Load(manager.Metadata().StateDir)
@@ -125,8 +125,8 @@ func TestUpdateReminderRestoresAsDisplayAndDeduplicatesAcrossRestart(t *testing.
 	}
 	version = "9.2.0"
 	check(version)
-	if len(a.notices.history) != 1 || a.notices.history[0].Message != version {
-		t.Fatal(a.notices.history)
+	if a.notices.Count() != 1 || a.notices.At(0).Message != version {
+		t.Fatal(a.notices.Save())
 	}
 	version = ""
 	check(version)
@@ -213,12 +213,12 @@ func TestAutomaticUpdateIntervalReschedulesOnlyAfterApply(t *testing.T) {
 	if hours, armed := schedule.Armed(); !armed || hours != 48 || delay(now) != 46*time.Hour {
 		t.Fatal("longer interval did not replace the timer")
 	}
-	auxiliaryRun(t, a, "settings.open", cmdexec.Args{})
+	auxiliaryRun(t, a, "settings.open", cmdexec.Empty{})
 	if result := a.ExecuteUICommand(commandRequest("settings.edit", `{"fields":[{"name":"autoUpdateCheckIntervalHours","value":"0"}]}`)); result.Status != "rejected" {
 		t.Fatal("unsupported interval accepted", result)
 	}
 	editSetting(a, "autoUpdateCheckIntervalHours", "1")
-	auxiliaryRun(t, a, "settings.apply", cmdexec.Args{})
+	auxiliaryRun(t, a, "settings.apply", cmdexec.Empty{})
 	awaitDiagnosticOwner(t, queue)()
 	if !a.updates.Task().Busy {
 		t.Fatal("shorter interval did not trigger the overdue check")
@@ -259,14 +259,14 @@ func TestUpdateSettingsShowMostRecentCheck(t *testing.T) {
 	}
 	check := func() {
 		t.Helper()
-		before := len(a.commands.order)
+		before := a.commands.Len()
 		if err := tt.Click("立即检查"); err != nil {
 			t.Fatal(err)
 		}
-		if len(a.commands.order) != before+1 {
+		if a.commands.Len() != before+1 {
 			t.Fatal("check button did not submit one command")
 		}
-		result := mustUICommandResult(t, a, a.commands.order[before])
+		result := mustUICommandResult(t, a, a.commands.RequestID(before))
 		if result.CommandID != "updates.check" || result.Status != "accepted" || !a.updates.Summary(a.updatesHost()).Checking {
 			t.Fatal(result)
 		}
@@ -275,7 +275,7 @@ func TestUpdateSettingsShowMostRecentCheck(t *testing.T) {
 			t.Fatal("settings did not show that the check was running")
 		}
 		_ = tt.Click("正在检查更新…")
-		if len(a.commands.order) != before+1 {
+		if a.commands.Len() != before+1 {
 			t.Fatal("the check button accepted a second click during the same check")
 		}
 		awaitDiagnosticOwner(t, queue)()
@@ -308,7 +308,7 @@ func TestActivityAvailableUpdateOpensPanelAndCanCheckAgain(t *testing.T) {
 		t.Fatal(result)
 	}
 	awaitDiagnosticOwner(t, q)()
-	a.notices.feedback = notificationRecord{}
+	a.notices = a.notices.WithFeedback(notificationRecord{})
 	tt := ui.NewTester(a.view, 1100, 720)
 	if err := tt.Click("活动与最近浏览"); err != nil {
 		t.Fatal(err)
@@ -316,7 +316,7 @@ func TestActivityAvailableUpdateOpensPanelAndCanCheckAgain(t *testing.T) {
 	if err := tt.Click("版本与更新"); err != nil {
 		t.Fatal(err)
 	}
-	if got := mustUICommandResult(t, a, a.commands.order[len(a.commands.order)-1]); got.CommandID != "app.updates" ||
+	if got := mustUICommandResult(t, a, a.commands.LatestID()); got.CommandID != "app.updates" ||
 		got.Status != "completed" || !a.updates.State.Open() || a.updates.Task().Busy || a.updates.State.Installing() {
 		t.Fatal("activity item did not simply open the update panel", got)
 	}
@@ -359,12 +359,12 @@ func TestUpdateNoticeOpensPanelFromToastAndRestoredHistory(t *testing.T) {
 				a.prefs.Language = language.locale
 				tt := ui.NewTester(a.view, 1100, 720)
 				tt.SetLocale(language.locale)
-				record := a.notices.record(updateNoticeKind, "9.1.0", tt.Now())
+				record := recordNotice(a, updateNoticeKind, "9.1.0", tt.Now())
 				if where == "toast" {
-					a.notices.feedback = record
+					a.notices = a.notices.WithFeedback(record)
 				} else {
 					restored := decodeAppNotificationRecord(encodeAppNotificationRecord(record))
-					a.notices.installHistory([]notificationRecord{restored})
+					a.notices = a.notices.Restore([]notificationRecord{restored})
 				}
 				tt.Frame()
 				if where == "history" {
@@ -380,10 +380,10 @@ func TestUpdateNoticeOpensPanelFromToastAndRestoredHistory(t *testing.T) {
 					t.Fatal(err)
 				}
 				tt.Frame()
-				if !a.updates.State.Open() || a.updates.Task().Busy || a.updates.State.Installing() || len(a.commands.order) == 0 {
+				if !a.updates.State.Open() || a.updates.Task().Busy || a.updates.State.Installing() || a.commands.Len() == 0 {
 					t.Fatal("notice did not navigate through the panel command")
 				}
-				if got := mustUICommandResult(t, a, a.commands.order[len(a.commands.order)-1]); got.CommandID != "app.updates" || got.Status != "completed" {
+				if got := mustUICommandResult(t, a, a.commands.LatestID()); got.CommandID != "app.updates" || got.Status != "completed" {
 					t.Fatal(got)
 				}
 			})

@@ -9,6 +9,7 @@ import (
 	"reflect"
 	"testing"
 	"xggit/internal/cmdexec"
+	"xggit/internal/feature/history"
 	"xggit/internal/gitread"
 	"xggit/internal/graph"
 	"xggit/internal/stdwidgets"
@@ -37,7 +38,7 @@ func historyGraphFixture(t *testing.T) (*App, *page, string, string, func(cmdexe
 	git("checkout", "-q", branch)
 	git("merge", "--no-ff", "-qm", "Merge graph-side", "graph-side")
 	refreshHistoryLoadFixture(t, a, p)
-	readRun(t, a, wait, "history.search", cmdexec.Args{Kind: "message", Query: cmdexec.Text("")})
+	readRun(t, a, wait, "history.search", historyMenuInput{Kind: "message", Query: cmdexec.Text("")})
 	merge, side := p.timeline.ID(0), ""
 	for _, co := range p.timeline.Commits() {
 		if co.Subject() == "Side branch" {
@@ -52,8 +53,8 @@ func historyGraphFixture(t *testing.T) (*App, *page, string, string, func(cmdexe
 
 func TestHistoryFoldCommandPreservesHiddenSelectionBodyAndRestores(t *testing.T) {
 	a, p, merge, side, wait := historyGraphFixture(t)
-	readRun(t, a, wait, "history.select", cmdexec.Args{Mode: "replace", Commits: []string{side}, Cursor: side})
-	readRun(t, a, wait, "file.select", cmdexec.Args{Path: "side.txt"})
+	readRun(t, a, wait, "history.select", historyChoiceInput{Mode: "replace", Commits: []string{side}, Cursor: side})
+	readRun(t, a, wait, "file.select", fileSelectionInput{Path: "side.txt"})
 	p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("unsubmitted").WithFilter(gitread.HistoryFilter{Path: "draft/path"}))
 	beforeRepo := viewerFingerprint(t, p.repo.Path)
 	detail, file, tree := p.detailJob.Seq, p.fileJob.Seq, p.treeJob.Seq
@@ -61,7 +62,7 @@ func TestHistoryFoldCommandPreservesHiddenSelectionBodyAndRestores(t *testing.T)
 	projection := historyProjectionToken(p)
 	beforeRow := p.timeline.Row()
 	p.restoreHistoryPosition(stdwidgets.ListPosition{Row: beforeRow, Offset: 3})
-	r := readRun(t, a, wait, "history.fold", cmdexec.Args{Mode: "collapse", Target: merge, ProjectionToken: projection})
+	r := readRun(t, a, wait, "history.fold", historyFoldInput{Mode: "collapse", Target: merge, ProjectionToken: projection})
 	state := historyGraphState(p)
 	if p.timeline.Row() != -1 || p.timeline.HiddenCursor() != side || !p.timeline.Selected().Has(side) || p.commit.OID != side || p.currentPath != "side.txt" || p.fileBody.Model() != body || p.detailJob.Seq != detail || p.fileJob.Seq != file || p.treeJob.Seq != tree || historySelectionToken(p) != selected || historyProjectionToken(p) == projection {
 		t.Fatal("fold changed selection/body/job", state)
@@ -91,7 +92,7 @@ func TestHistoryFoldCommandPreservesHiddenSelectionBodyAndRestores(t *testing.T)
 	if fresh.timeline.Row() != -1 || historyGraphCursor(fresh) != side || fresh.commit.OID != side || fresh.currentPath != "side.txt" || !fresh.timeline.Selected().Has(side) || fresh.timeline.Draft().Text() != "unsubmitted" || fresh.timeline.Draft().Filter().Path != "draft/path" || !fresh.timeline.Folds()[merge] {
 		t.Fatal("fold/cursor/body/draft not restored", historyGraphState(fresh))
 	}
-	readRun(t, a, wait, "history.fold", cmdexec.Args{Mode: "expand", Target: merge})
+	readRun(t, a, wait, "history.fold", historyFoldInput{Mode: "expand", Target: merge})
 	if p.timeline.Row() != beforeRow || p.timeline.HiddenCursor() != "" || p.commit.OID != side || !p.timeline.Selected().Has(side) {
 		t.Fatal("expansion did not restore cursor")
 	}
@@ -103,13 +104,13 @@ func TestHistoryFoldCommandPreservesHiddenSelectionBodyAndRestores(t *testing.T)
 func TestHistoryFoldCommandRejectsNoopAndBackgroundOwner(t *testing.T) {
 	a, p, merge, _, wait := historyGraphFixture(t)
 	projection := historyProjectionToken(p)
-	readRun(t, a, wait, "history.fold", cmdexec.Args{Mode: "collapse", Target: merge})
+	readRun(t, a, wait, "history.fold", historyFoldInput{Mode: "collapse", Target: merge})
 	before := a.UIState().Token
-	r := readRun(t, a, wait, "history.fold", cmdexec.Args{Mode: "collapse", Target: merge})
+	r := readRun(t, a, wait, "history.fold", historyFoldInput{Mode: "collapse", Target: merge})
 	if len(r.Receipts) != 0 || a.UIState().Token != before {
 		t.Fatal("no-op rebuilt graph", r)
 	}
-	for _, args := range []cmdexec.Args{
+	for _, args := range []historyFoldInput{
 		{Mode: "expand", Target: merge, ProjectionToken: projection},
 		{Mode: "collapse", Target: p.timeline.ID(p.timeline.Len() - 1)},
 		{Mode: "collapse", Target: merge[:10]},
@@ -124,11 +125,11 @@ func TestHistoryFoldCommandRejectsNoopAndBackgroundOwner(t *testing.T) {
 	other := newPage(p.repo, "foreground", "tag")
 	s.pages.Append(other)
 	s.pages.SelectAt(1)
-	readRun(t, a, wait, "history.fold", cmdexec.Args{Mode: "expand-all", Page: p.id, Repository: a.repositoryCommandKey(s)})
+	readRun(t, a, wait, "history.fold", historyFoldInput{Mode: "expand-all", Page: p.id, Repository: a.repositoryCommandKey(s)})
 	if s.current() != other || len(p.timeline.Folds()) != 0 || p.timeline.Visible() != 4 {
 		t.Fatal("background fold changed foreground")
 	}
-	v, err := a.resolveReadLifecycle("history.fold", cmdexec.Args{Mode: "collapse-all", Page: p.id})
+	v, err := a.prepareHistoryCommand(history.Plan{Command: "history.fold", Mode: "collapse-all", Page: p.id})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -141,32 +142,32 @@ func TestHistoryFoldCommandRejectsNoopAndBackgroundOwner(t *testing.T) {
 		t.Fatal("prepared plan overwrote later fold")
 	}
 	p.awaitRestore(&savedPage{})
-	if _, err := a.resolveReadLifecycle("history.fold", cmdexec.Args{Mode: "expand-all", Page: p.id}); err == nil {
+	if _, err := a.prepareHistoryCommand(history.Plan{Command: "history.fold", Mode: "expand-all", Page: p.id}); err == nil {
 		t.Fatal("restoring page accepted folding")
 	}
 	p.primary.clear()
 	s.pages = workspacenav.Of(other)
-	if _, err := a.resolveReadLifecycle("history.fold", cmdexec.Args{Mode: "expand-all", Page: p.id}); err == nil {
+	if _, err := a.prepareHistoryCommand(history.Plan{Command: "history.fold", Mode: "expand-all", Page: p.id}); err == nil {
 		t.Fatal("closed page accepted folding")
 	}
 }
 
 func TestHistoryFoldHiddenSelectionSurvivesAdditiveSelection(t *testing.T) {
 	a, p, merge, side, wait := historyGraphFixture(t)
-	readRun(t, a, wait, "history.select", cmdexec.Args{Mode: "replace", Commits: []string{side}, Cursor: side})
-	readRun(t, a, wait, "history.fold", cmdexec.Args{Mode: "collapse", Target: merge})
+	readRun(t, a, wait, "history.select", historyChoiceInput{Mode: "replace", Commits: []string{side}, Cursor: side})
+	readRun(t, a, wait, "history.fold", historyFoldInput{Mode: "collapse", Target: merge})
 	generation := p.detailJob.Seq
-	r := selectHistory(t, a, p, cmdexec.Args{Mode: "ranges", Ranges: []cmdexec.SelectionRange{}})
+	r := selectHistory(t, a, p, historyChoiceInput{Mode: "ranges", Ranges: []cmdexec.SelectionRange{}})
 	if r.Status != "completed" || p.timeline.Selected().Len() != 1 || !p.timeline.Selected().Has(side) || p.timeline.Row() != -1 || historyGraphCursor(p) != side || p.detailJob.Seq != generation {
 		t.Fatal("cursor-only selection lost hidden commit", r)
 	}
-	r = wait(selectHistory(t, a, p, cmdexec.Args{Mode: "toggle", Target: merge, Cursor: merge}))
+	r = wait(selectHistory(t, a, p, historyChoiceInput{Mode: "toggle", Target: merge, Cursor: merge}))
 	if r.Status != "completed" || p.timeline.Selected().Len() != 2 || !p.timeline.Selected().Has(side) || !p.timeline.Selected().Has(merge) || p.Comparison.Old != side || p.Comparison.New != merge || historyGraphCursor(p) != merge {
 		t.Fatal("additive selection dropped hidden commit", r)
 	}
 	// Cmd-selecting the final visible row must not use the visible-only "all"
 	// replacement fast path when a hidden commit is still in the candidate.
-	args := cmdexec.Args{Mode: "ranges"}
+	args := historyChoiceInput{Mode: "ranges"}
 	for _, row := range p.timeline.Graph().Rows {
 		if !p.timeline.Selected().Has(row.Commit.OID) {
 			args.Ranges = append(args.Ranges, cmdexec.SelectionRange{First: row.Commit.OID, Last: row.Commit.OID, Operation: "add"})
@@ -183,14 +184,14 @@ func TestHistoryFoldHiddenSelectionSurvivesAdditiveSelection(t *testing.T) {
 
 func TestHistoryFoldSavedTrailHasItsOwnCursorAndLegacyReading(t *testing.T) {
 	a, p, merge, side, wait := historyGraphFixture(t)
-	readRun(t, a, wait, "history.select", cmdexec.Args{Mode: "replace", Commits: []string{side}, Cursor: side})
-	readRun(t, a, wait, "history.fold", cmdexec.Args{Mode: "collapse", Target: merge})
+	readRun(t, a, wait, "history.select", historyChoiceInput{Mode: "replace", Commits: []string{side}, Cursor: side})
+	readRun(t, a, wait, "history.fold", historyFoldInput{Mode: "collapse", Target: merge})
 	first := currentVisit(p)
 	if len(first.selected) != 1 || first.selected[0] != side {
 		t.Fatal("trail lost hidden selection")
 	}
-	readRun(t, a, wait, "history.fold", cmdexec.Args{Mode: "expand-all"})
-	readRun(t, a, wait, "history.select", cmdexec.Args{Mode: "replace", Commits: []string{merge}, Cursor: merge})
+	readRun(t, a, wait, "history.fold", historyFoldInput{Mode: "expand-all"})
+	readRun(t, a, wait, "history.select", historyChoiceInput{Mode: "replace", Commits: []string{merge}, Cursor: merge})
 	a.current().navigation = trailFixture([]visit{first, currentVisit(p)}, 1)
 	trail := captureTrail(a.current())
 	if trail.Visits[0].Reading.HistoryCursor != side || trail.Visits[1].Reading.HistoryCursor != merge || historyGraphCursor(p) != merge {
@@ -207,7 +208,7 @@ func TestHistoryFoldSavedTrailHasItsOwnCursorAndLegacyReading(t *testing.T) {
 	for q.primaryJob.Busy || q.detailJob.Busy || q.fileJob.Busy || q.treeJob.Busy {
 		fileSelectionApply(t, queue)
 	}
-	if q.commit.OID != side || historyGraphCursor(q) != side || len(b.commands.executions) != 0 {
+	if q.commit.OID != side || historyGraphCursor(q) != side || b.commands.Count() != 0 {
 		t.Fatal("cold historical visit cursor/body mismatch")
 	}
 	s.stop()
@@ -250,12 +251,12 @@ func TestHistoryFoldNestedBulkAndBoundedQuery(t *testing.T) {
 	if r.Status != "completed" || historyGraphState(p).CollapsedCount != 2 || p.timeline.Visible() != 3 {
 		t.Fatal("nested bulk fold", r)
 	}
-	r = a.ExecuteUICommand(a.pageCommandRequest("history.fold", string(cmdexec.EncodeArgs(cmdexec.Args{Mode: "expand", Target: id(7)}))))
+	r = a.ExecuteUICommand(a.pageCommandRequest("history.fold", string(cmdexec.EncodeArgs(historyMenuInput{Mode: "expand", Target: id(7)}))))
 	if r.Status != "completed" || !p.timeline.Folds()[id(5)] || p.timeline.Visible() != 6 {
 		t.Fatal("outer expansion forgot nested fold")
 	}
 	a.selectPanelCommand("history.fold")
-	a.commands.panel.State = a.commands.panel.WithField("target", id(7))
+	a.commandPanel.State = a.commandPanel.WithField("target", id(7))
 	d, _ := findCommand("history.fold")
 	var args map[string]any
 	if json.Unmarshal(a.panelCommandArguments(d.UICommandSpec), &args) != nil || args["target"] != nil {
@@ -263,7 +264,7 @@ func TestHistoryFoldNestedBulkAndBoundedQuery(t *testing.T) {
 	}
 	b := &App{prefs: defaults()}
 	b.restoreCommandPanel(a.snapshotCommandPanel())
-	if b.commands.panel.Value("target") != id(7) || b.commands.panel.Value("mode") != "collapse-all" || len(b.commands.executions) != 0 {
+	if b.commandPanel.Value("target") != id(7) || b.commandPanel.Value("mode") != "collapse-all" || b.commands.Count() != 0 {
 		t.Fatal("form not restored as draft")
 	}
 	for i := 8; i < 300; i++ {
@@ -277,7 +278,7 @@ func TestHistoryFoldNestedBulkAndBoundedQuery(t *testing.T) {
 
 func TestHistoryFoldNativeNodeKeyboardAndMenuUseCommand(t *testing.T) {
 	a, p, merge, side, wait := historyGraphFixture(t)
-	readRun(t, a, wait, "history.select", cmdexec.Args{Mode: "replace", Commits: []string{side}, Cursor: side})
+	readRun(t, a, wait, "history.select", historyChoiceInput{Mode: "replace", Commits: []string{side}, Cursor: side})
 	tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(a.colors.Theme()); a.historyView(c, a.current(), p) }, 950, 550)
 	_, ok := tt.Find("Merge graph-side")
 	if !ok {
@@ -290,7 +291,7 @@ func TestHistoryFoldNativeNodeKeyboardAndMenuUseCommand(t *testing.T) {
 	if !p.timeline.Folds()[merge] || p.commit.OID != side || historyGraphCursor(p) != side {
 		t.Fatal("node fold lost selection", p.timeline.Folds(), p.commit.Subject(), historyGraphCursor(p))
 	}
-	if a.commands.executions[a.commands.order[len(a.commands.order)-1]].Result.CommandID != "history.fold" {
+	if a.commands.Execution(a.commands.LatestID()).Result.CommandID != "history.fold" {
 		t.Fatal("node bypassed command")
 	}
 	if err := clickCommitTitle(tt, "Merge graph-side", 0, true); err != nil {

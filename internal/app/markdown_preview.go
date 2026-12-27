@@ -1,5 +1,8 @@
 package app
 
+// Cross-feature coordination. Manage preview resource reads across document changes, page
+// switches and shutdown.
+
 import (
 	"strconv"
 	"xggit/internal/gitread"
@@ -67,4 +70,16 @@ func (a *App) stopAllPreviewResources() {
 		lifetime.Close()
 	}
 	a.previewResources = nil
+}
+
+func stopPreviewResources(p *page) {
+	if p != nil && p.previewResources != nil {
+		p.previewResources.Close()
+		p.previewResources = nil
+	}
+}
+
+func (p *page) dropMarkdownView() {
+	p.md = nil
+	p.previewResourceError = ""
 }

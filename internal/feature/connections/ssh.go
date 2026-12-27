@@ -95,7 +95,7 @@ func (v *connecting) TaskGuard(generation uint64) cmdkernel.Guard {
 
 func (v *connecting) Apply(h Host, e *cmdexec.Execution) error {
 	c := h.Connections()
-	v.answer = h.Answer(e)
+	v.answer = h.CommandWork().Answer(e)
 	if h.Closing() || !v.valid() {
 		return fmt.Errorf("执行配置或草稿已变化，请重新查询")
 	}
@@ -105,7 +105,7 @@ func (v *connecting) Apply(h Host, e *cmdexec.Execution) error {
 	c.State = c.State.connecting(v.config, v.fromWindow)
 	c.began(v)
 	cfg := v.config
-	h.Worker(e, &c.ssh)(feature.Work{Name: "probe-ssh", Binding: v.binding, Do: func(ctx context.Context) (func(feature.Answer), error) {
+	h.CommandWork().Worker(e, &c.ssh)(feature.Work{Name: "probe-ssh", Binding: v.binding, Do: func(ctx context.Context) (func(feature.Answer), error) {
 		info, err := gitread.ProbeSSH(ctx, cfg)
 		if err != nil {
 			return nil, err
@@ -125,11 +125,11 @@ func (v *connecting) publish(answer feature.Answer, info gitread.Capabilities) e
 		answer.Cancel("superseded", v.changed())
 		return nil
 	}
-	before := describeServer(h)
-	after := before
-	after.Endpoint, after.Version = v.config.ID(), info.GitVersion
+	settings := currentSettings(h)
+	next := c.State.connected(info)
+	before, after := c.State.serverSummary(settings), next.serverSummary(settings)
 	if err := answer.Commit([]cmdkernel.Effect{{Kind: "ssh.probed", Before: programTarget(before), After: programTarget(after)}}, func() {
-		c.State = c.State.connected(info)
+		c.State = next
 	}); err != nil {
 		return err
 	}
@@ -180,7 +180,7 @@ func (v guide) Apply(h Host, e *cmdexec.Execution) error {
 	if err := open(guideURL); err != nil {
 		return fmt.Errorf("%s: %w", h.Text("无法打开浏览器"), err)
 	}
-	return h.Answer(e).Commit([]cmdkernel.Effect{{Kind: effect, After: v.target()}}, func() {})
+	return h.CommandWork().Answer(e).Commit([]cmdkernel.Effect{{Kind: effect, After: v.target()}}, func() {})
 }
 
 // Plain is the part of a configuration that identifies a server and the programs

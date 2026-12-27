@@ -273,6 +273,14 @@ func TestAnEditCanBePartOfAnotherCommand(t *testing.T) {
 	if err != nil || len(v.Effects()) != 1 || feature.PanelFact.In(v.Target()).Selected != NewEntry || h.engine.State.drafts[NewEntry].Path != "" {
 		t.Fatal(v, err)
 	}
+	feature.PanelFact.In(v.Target()).Selected = "foreign"
+	if feature.PanelFact.In(v.Effects()[0].After).Selected != NewEntry {
+		t.Error("target shared with effect")
+	}
+	feature.PanelFact.In(v.Effects()[0].After).Selected = "another"
+	if feature.PanelFact.In(v.Target()).Selected != NewEntry {
+		t.Error("effect shared with target")
+	}
 	v.Install(h)
 	if h.engine.State.drafts[NewEntry].Path != path {
 		t.Error("not installed")
@@ -351,10 +359,18 @@ func TestAnAddedRepositoryIsSelected(t *testing.T) {
 	if renames := settled.Save(&w); w.Selected != "added" || len(w.Drafts) != 0 || len(renames) != 1 || renames[0].Apply("catalog/new/path") != "catalog/added/path" {
 		t.Error(w, renames)
 	}
+	// Editing the detached checkpoint must not change the pending installation.
+	settled.Save(&w)[0] = Rename{}
 	was := h.engine.State.Summary().Session
 	settled.Install(h)
 	if told := settled.Effects()[0].After; *feature.PanelFact.In(told) != h.engine.State.Summary() || h.engine.State.Summary().Session == was {
 		t.Error("the receipt tells of another window", told)
+	}
+	returned := settled.Effects()
+	returned[0].Kind = ""
+	feature.PanelFact.In(returned[0].After).Selected = "foreign"
+	if again := settled.Effects()[0]; again.Kind == "" || feature.PanelFact.In(again.After).Selected != "added" {
+		t.Error("published effect shared storage")
 	}
 	if h.engine.State.Shown().Selected != "added" || len(h.engine.State.drafts) != 0 || h.inputs[0] != "catalog/added/name" {
 		t.Error(h.engine.State.Shown(), h.inputs)

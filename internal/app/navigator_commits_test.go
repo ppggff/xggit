@@ -6,6 +6,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"xggit/internal/feature"
 	"xggit/internal/feature/navigator"
 
 	"xggit/internal/bookmark"
@@ -101,23 +102,23 @@ func TestNavigatorCompactCommitSnapshotAndRelease(t *testing.T) {
 		p.timeline = p.timeline.WithCommits(nextCommits)
 	}
 	title := a.short(target) + " Only target"
-	auxiliaryRun(t, a, "navigation.open", cmdexec.Args{})
+	auxiliaryRun(t, a, "navigation.open", cmdexec.Empty{})
 	n := &a.navigator
 	if n.Source().Commits().Present() {
 		t.Fatal("opening should defer ordinary commits")
 	}
-	auxiliaryRun(t, a, "navigation.input", cmdexec.Args{Category: "commits", ProjectionToken: a.navigatorToken()})
+	auxiliaryRun(t, a, "navigation.input", navigatorInput{Category: "commits", ProjectionToken: a.navigatorToken()})
 	h := n.Source().Commits()
 	if !h.Present() || n.Total() != 120 || n.Count() != 50 {
 		t.Fatal(n.Total(), n.Count())
 	}
-	auxiliaryRun(t, a, "navigation.input", cmdexec.Args{Query: cmdexec.Text("Only target"), ProjectionToken: a.navigatorToken()})
+	auxiliaryRun(t, a, "navigation.input", navigatorInput{Query: cmdexec.Text("Only target"), ProjectionToken: a.navigatorToken()})
 	state := a.navigatorUIState()
 	if n.Source().Commits() != h || state.Count != 1 || state.Total != 1 || state.Category != "commits" || state.Candidates[0].Title != title || state.Candidates[0].ID != state.Selected {
 		t.Fatal("command did not reuse the captured rows or selected another item", state)
 	}
 	command := state.Candidates[0].Activation
-	var args cmdexec.Args
+	var args feature.Destination
 	if command.ID != "history.locate" || json.Unmarshal(command.Arguments, &args) != nil || args.Target != target || args.Page != p.id || args.Worktree != s.repo.Path || args.Repository != s.repo.Identity() {
 		t.Fatal("wrong activation", command)
 	}
@@ -133,7 +134,7 @@ func TestNavigatorCompactCommitSnapshotAndRelease(t *testing.T) {
 	if got != saved || a.validateNav(got) == nil {
 		t.Fatal("stale row followed a changed worktree or page", got)
 	}
-	auxiliaryRun(t, a, "panel.close", cmdexec.Args{Panel: "navigator"})
+	auxiliaryRun(t, a, "panel.close", panelExample{Panel: "navigator"})
 	a.prepareNavigatorPresentation()
 	if n.Source().Commits().Present() || n.Source().Rows() != nil || n.Matches() != nil || n.HasSourceHead() || n.SourceIncludesCommits() {
 		t.Fatal("closed navigator held candidate state")

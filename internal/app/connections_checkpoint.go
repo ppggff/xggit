@@ -1,6 +1,7 @@
-// Cross-feature coordination. Bridge this owner's checkpoint to the
-// original workspace schema without replaying its commands.
 package app
+
+// Cross-feature coordination. Convert saved Git and SSH window values without running a
+// connection check.
 
 import (
 	"xggit/internal/feature/connections"

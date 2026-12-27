@@ -14,10 +14,10 @@ import (
 func TestVerifyingEndsWithTheWindowThatAskedForIt(t *testing.T) {
 	for _, c := range []struct {
 		command string
-		args    cmdexec.Args
+		args    sourceExample
 	}{
-		{catalog.EditCommand, cmdexec.Args{Git: "/usr/bin/git"}},
-		{catalog.ConfigureSourceCommand, cmdexec.Args{Git: "/usr/bin/git"}},
+		{catalog.EditCommand, sourceExample{Git: "/usr/bin/git"}},
+		{catalog.ConfigureSourceCommand, sourceExample{Git: "/usr/bin/git"}},
 	} {
 		for _, window := range []bool{true, false} {
 			a, _, ref, _ := catalogActivationFixture(t)
@@ -56,7 +56,7 @@ func TestAddingARepositoryThatNobodyKnows(t *testing.T) {
 	}
 	before := len(a.catalog.Snapshot().Entries)
 	q := fileSelectionQueue(a)
-	r := waitReadLifecycle(t, a, q, a.ExecuteUICommand(a.pageExportRequest(catalog.AddCommand, cmdexec.Args{Kind: "local-git", Path: path})))
+	r := waitReadLifecycle(t, a, q, a.ExecuteUICommand(a.pageExportRequest(catalog.AddCommand, browseExample{Kind: "local-git", Path: path})))
 	if r.Status != "completed" || len(a.catalog.Snapshot().Entries) != before+1 {
 		t.Fatal(r.Status, r.Error)
 	}
@@ -68,7 +68,11 @@ func TestAddingARepositoryThatNobodyKnows(t *testing.T) {
 func TestAddingUsesTheGitOfTheSettings(t *testing.T) {
 	a, _, _, _ := catalogActivationFixture(t)
 	a.prefs.GitExecutable = "/chosen/git"
-	v, err := a.resolveCatalogWrite(catalog.AddCommand, cmdexec.Args{Kind: "local-git", Path: "/new", Present: map[string]bool{"kind": true, "path": true}})
+	change, err := catalog.PrepareAdding(a.catalogHost(), catalog.Fields{Kind: cmdexec.Text("local-git"), Path: cmdexec.Text("/new")}, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	v, err := a.resolveCatalogWrite(change, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -98,7 +102,11 @@ func TestOnlyPagesOfTheSourceAreReadAgain(t *testing.T) {
 
 func TestSavingStopsWhenTheCatalogHasChanged(t *testing.T) {
 	a, _, ref, _ := catalogActivationFixture(t)
-	v, err := a.resolveCatalogWrite(catalog.EditCommand, cmdexec.Args{Repository: ref.SourceID, Name: "late", Present: map[string]bool{"name": true}})
+	change, err := catalog.PrepareProperties(a.catalogHost(), catalog.Properties{Repository: ref.SourceID, Fields: catalog.Fields{Name: cmdexec.Text("late")}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	v, err := a.resolveCatalogWrite(change, false)
 	if err != nil {
 		t.Fatal(err)
 	}

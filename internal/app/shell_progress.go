@@ -1,5 +1,8 @@
 package app
 
+// Cross-feature coordination. Choose the current repository or page task for progress and
+// cancellation in the shell.
+
 import (
 	"time"
 	"xggit/internal/cmdexec"
@@ -52,13 +55,13 @@ func (a *App) shellProgress(now time.Time) (shellProgressTask, time.Duration) {
 				shellProgressTask{slots[pageSearchSlot], "读取搜索结果"},
 				shellProgressTask{slots[pageStatisticsSlot], "补全改动文件信息"},
 			)
-			if jobBelongsToPage(&s.recentJob, p) {
-				tasks = append(tasks, shellProgressTask{commandJobRef{&s.recentJob, s, nil, "recent-page"}, "重新打开最近页面"})
+			if jobBelongsToPage(s.recentReadSlot(), p) {
+				tasks = append(tasks, shellProgressTask{commandJobRef{s.recentReadSlot(), s, nil, "recent-page"}, "重新打开最近页面"})
 			}
 		}
 		tasks = append(tasks,
-			shellProgressTask{commandJobRef{&s.locateJob, s, nil, "locate"}, "定位引用或提交"},
-			shellProgressTask{commandJobRef{&s.workJob, s, nil, "switch-worktree"}, "切换工作区"},
+			shellProgressTask{commandJobRef{s.locateReadSlot(), s, nil, "locate"}, "定位引用或提交"},
+			shellProgressTask{commandJobRef{s.worktreeReadSlot(), s, nil, "switch-worktree"}, "切换工作区"},
 		)
 	}
 	var next time.Duration

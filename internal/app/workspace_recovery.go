@@ -1,11 +1,14 @@
-// Cross-feature coordination. The workspace owns pending input and panel
-// handoff, and progress of the paired checkpoint.
 package app
+
+// Cross-feature coordination. The workspace owns pending input and panel handoff, and
+// progress of the paired checkpoint.
 
 import (
 	"maps"
+	"xggit/internal/feature/catalog"
 	"xggit/internal/feature/versions"
 	"xggit/internal/feature/workspace"
+	"xggit/internal/keyboardview"
 )
 
 // Consuming one record cannot discard a newer request from the component.
@@ -78,3 +81,37 @@ func (w *workspaceRuntime) replaceResumeToken(token string) string {
 }
 func (w *workspaceRuntime) confirmWorkspaceSave() { w.persisted = true }
 func (w *workspaceRuntime) blockWorkspaceSave()   { w.blocked = true }
+
+func (w *workspaceRuntime) restoreDefinitionFocus(key string) { w.restoreFocus = key }
+
+// Capture the native poses from this frame. A pending selection survives
+// until the corresponding input was actually installed.
+func (w *workspaceRuntime) acceptInputReport(installed []string, poses []keyboardview.InputPose, current string, settled bool) {
+	for _, key := range installed {
+		delete(w.restoreInputs, key)
+	}
+	if settled {
+		w.restoreFocus = ""
+	}
+	for _, pose := range poses {
+		w.inputs[pose.Key] = inputPosition{Anchor: pose.Anchor, Caret: pose.Caret, Focused: pose.Focused}
+	}
+	w.focus = current
+}
+
+func (w *workspaceRuntime) renameInputKeys(renames []catalog.Rename) {
+	for _, rename := range renames {
+		renameInputs(rename, w.inputs)
+		renameInputs(rename, w.restoreInputs)
+		w.focus, w.restoreFocus = rename.Apply(w.focus), rename.Apply(w.restoreFocus)
+	}
+}
+
+func renameInputs(rename catalog.Rename, positions map[string]inputPosition) {
+	for key, position := range positions {
+		if next := rename.Apply(key); next != key {
+			positions[next] = position
+			delete(positions, key)
+		}
+	}
+}

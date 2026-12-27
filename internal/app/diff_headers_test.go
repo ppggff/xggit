@@ -10,7 +10,6 @@ import (
 	"strings"
 	"testing"
 
-	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
 	"xggit/internal/stdreader"
 	"xggit/internal/workspacenav"
@@ -42,13 +41,13 @@ func TestDiffHeadersCoexistWithFolding(t *testing.T) {
 		} {
 			t.Run(fmt.Sprint(layout, "/", tc.context), func(t *testing.T) {
 				a, p := dynamicFixture(t, layout)
-				command := func(name string, args cmdexec.Args) {
+				command := func(name string, args diffInput) {
 					t.Helper()
 					if r := a.invokeDiffReading(p, name, "test", args); r.Status != "completed" {
 						t.Fatal(r)
 					}
 				}
-				command("diff.context", cmdexec.Args{Context: tc.context})
+				command("diff.context", diffInput{Context: tc.context})
 				tt := ui.NewTester(func(c *ui.Context) { renderFileBodyTextFixture(t, c, a, p, nil) }, 1000, 6000)
 				check := func(want []string) {
 					t.Helper()
@@ -65,15 +64,15 @@ func TestDiffHeadersCoexistWithFolding(t *testing.T) {
 				}
 				check(tc.headers)
 				if tc.context != "full" {
-					command("diff.expand", cmdexec.Args{Direction: "all"})
+					command("diff.expand", diffInput{Direction: "all"})
 				}
 				check(full)
 				saved := p.fileBodyReadingValue().Diff
 				installFileBodyFixture(p, fullDiffFixture(t), compactDiffFixture(t))
 				restoreBodyDiffFixture(p, saved)
 				check(full)
-				command("diff.context", cmdexec.Args{Context: "3"})
-				command("diff.expand", cmdexec.Args{Direction: "collapse"})
+				command("diff.context", diffInput{Context: "3"})
+				command("diff.expand", diffInput{Direction: "collapse"})
 				check(original)
 				setBodyDiffFixture(p, &stdreader.DiffState{DiffState: editor.DiffState{Old: editor.NewBuffer("replacement"), New: editor.NewBuffer("new")}})
 				if strings.Contains(strings.Join(bodyDiffViewForTest(t, a, p).Headers, "\n"), "func ") {

@@ -1,5 +1,6 @@
-// Native mounting. Preserve per-instance window geometry.
 package app
+
+// Native mount. Preserve per-instance window geometry.
 
 import (
 	"encoding/json"

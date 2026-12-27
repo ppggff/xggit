@@ -1,11 +1,16 @@
 package app
 
+// Cross-feature coordination. Use the same locale for the window, page headings and commit
+// information.
+
 import (
 	_ "embed"
 	"encoding/json"
-	"path"
-	"strings"
 
+	"time"
+
+	"xggit/internal/gitread"
+	"xggit/internal/historyrow"
 	"xggit/internal/pagekind"
 	"xggit/internal/preferences"
 
@@ -45,25 +50,30 @@ func localeText(tags []string) func(string) string {
 }
 
 func (a *App) pageTitle(p *page) string {
-	if p.kind == pagekind.Tag && p.tagContent.Raw() {
-		return a.tr(p.tagContent.Label()) + " · " + a.short(p.tagContent.Info().OID)
+	h := pagekind.Heading{Title: p.title, Path: p.currentPath}
+	traits := p.kind.Traits()
+	if traits.TagObject && p.tagContent.Raw() {
+		h.RawTag, h.TagLabel, h.TagID = true, p.tagContent.Label(), a.short(p.tagContent.Info().OID)
 	}
-	if p.kind == pagekind.History && (p.title == "history" || p.title == "History" || p.title == "历史") {
-		return a.tr("历史")
-	}
-	if p.kind == pagekind.Compare {
-		if pair, _, paired := p.comparison().Compared(); paired && (p.title == "比较" || strings.HasPrefix(p.title, "比较 · ")) {
-			return a.tr("比较") + " · " + a.short(pair.Old) + " → " + a.short(pair.New)
-		}
-		if p.title == "比较" {
-			return a.tr("比较")
-		}
-		if p.currentPath != "" && p.title == path.Base(p.currentPath) {
-			return a.tr("文件") + " · " + p.title
+	if traits.Comparison {
+		if pair, _, paired := p.comparison().Compared(); paired {
+			h.Pair, h.Old, h.New = true, a.short(pair.Old), a.short(pair.New)
 		}
 	}
-	if p.kind == pagekind.Search && p.title == "搜索" {
-		return a.tr("代码搜索")
-	}
-	return p.kind.Title(p.title, a.tr)
+	return p.kind.Heading(h, a.tr)
+}
+
+func (a *App) short(id string) string {
+	return id[:min(len(id), preferences.HashLength(a.prefs.HashLength))]
+}
+
+func historyTextFormat(locale ...string) historyrow.Format {
+	t := localeText(locale)
+	return historyrow.Format{English: len(locale) > 0 && preferences.Language(locale[0]) == "en", Missing: t("未记录"), Author: t("作者："), Committer: t("\n提交者："), AuthorTime: t("作者时间："), CommitTime: t("\n提交时间："), OrderHint: t("\n历史保留父子顺序，不保证作者日期递减")}
+}
+func personTooltip(co gitread.Commit, locale ...string) string {
+	return historyTextFormat(locale...).Person(co)
+}
+func dateTooltip(co gitread.Commit, now time.Time, locale ...string) string {
+	return historyTextFormat(locale...).Date(co, now)
 }

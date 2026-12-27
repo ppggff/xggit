@@ -1,7 +1,6 @@
 package app
 
-// Native mount. Consume native reports only for the still-current frame and its
-// command.
+// Native mount. Consume native reports only for the still-current frame and its command.
 
 import (
 	"fmt"
@@ -125,7 +124,7 @@ func (a *App) consumeHistoryReport(frame historyFrame, bridge *historyCommandBri
 			return fmt.Errorf("未知历史事件来源")
 		}
 		id := ""
-		args := cmdexec.Args{Repository: frame.ownerKey, Page: frame.page.id}
+		args := historyEventInput{Repository: frame.ownerKey, Page: frame.page.id}
 		continued := false
 		switch action.Kind {
 		case historyview.Edit:
@@ -207,7 +206,7 @@ func (a *App) consumeHistoryReport(frame historyFrame, bridge *historyCommandBri
 				}
 				if ownFilterDraft && request.ID == "history.filter.add" {
 					draft := frame.page.timeline.Draft().Filter()
-					request.Arguments = cmdexec.EncodeArgs(cmdexec.Args{Repository: frame.ownerKey, Page: frame.page.id, Path: draft.Path, Since: draft.Since, Until: draft.Until})
+					request.Arguments = cmdexec.EncodeArgs(historyEventInput{Repository: frame.ownerKey, Page: frame.page.id, Path: draft.Path, Since: draft.Since, Until: draft.Until})
 				}
 				result := a.ExecuteUICommand(request)
 				if result.Error != nil {
@@ -231,4 +230,29 @@ func (a *App) consumeHistoryReport(frame historyFrame, bridge *historyCommandBri
 		return fmt.Errorf("%s", report.CommandError)
 	}
 	return nil
+}
+
+type historyEventInput struct {
+	cmdexec.Empty
+	ProjectionToken string  `json:"projectionToken,omitempty"`
+	Mode            string  `json:"mode,omitempty"`
+	Repository      string  `json:"repository,omitempty"`
+	Page            string  `json:"page,omitempty"`
+	Target          string  `json:"target,omitempty"`
+	Path            string  `json:"path,omitempty"`
+	Kind            string  `json:"kind,omitempty"`
+	Query           *string `json:"query,omitempty"`
+	Panel           string  `json:"panel,omitempty"`
+	Visible         *bool   `json:"visible,omitempty"`
+	Regexp          *bool   `json:"regexp,omitempty"`
+	Since           string  `json:"since,omitempty"`
+	Until           string  `json:"until,omitempty"`
+}
+
+func (a *App) beginHistoryMount() { a.historyMount.rendered = false }
+
+func (a *App) releaseHiddenHistory() {
+	if a.historyUI != nil {
+		a.historyMount.releaseHidden((*page).captureHistoryComponentPose, a.historyUI.ReleaseScenes)
+	}
 }

@@ -1,5 +1,8 @@
 package app
 
+// Cross-feature coordination. Bind comparison history controls to the shared history command
+// path.
+
 import (
 	"fmt"
 	"strings"
@@ -32,13 +35,13 @@ func comparisonHistoryControls(f *historyFrame, v *historyview.Values, rows hist
 	}
 	var back historyview.Control
 	if p.compare.Visiting() {
-		back = f.control(f.tr("返回比较"), "", "comparison.inspect", cmdexec.Args{}, false, false)
+		back = f.control(f.tr("返回比较"), "", "comparison.inspect", historyMenuInput{}, false, false)
 	}
 	if !rows.fixed {
 		if p.compare.Visiting() {
 			v.LoadControls = []historyview.Control{back}
 		} else {
-			v.LoadControls = []historyview.Control{f.control(f.tr("显示全部历史"), "", "layout.panel", cmdexec.Args{Panel: compare.Items, Visible: cmdexec.Bool(false)}, false, false)}
+			v.LoadControls = []historyview.Control{f.control(f.tr("显示全部历史"), "", "layout.panel", historyMenuInput{Panel: compare.Items, Visible: cmdexec.Bool(false)}, false, false)}
 		}
 		v.Count = fmt.Sprintf(f.tr("%d 条"), rows.layout.Len())
 		return
@@ -54,17 +57,17 @@ func comparisonHistoryControls(f *historyFrame, v *historyview.Values, rows hist
 	if shows(compare.Between) {
 		label = "收起提交差距"
 	}
-	v.Compare = f.control(f.tr(label), "", "layout.panel", cmdexec.Args{Panel: compare.Between, Visible: cmdexec.Bool(!shows(compare.Between))}, false, false)
+	v.Compare = f.control(f.tr(label), "", "layout.panel", historyMenuInput{Panel: compare.Between, Visible: cmdexec.Bool(!shows(compare.Between))}, false, false)
 	if !shows(compare.Between) {
-		v.Compact = f.control(f.tr("紧凑显示"), "", "layout.panel", cmdexec.Args{Panel: compare.Compact, Visible: cmdexec.Bool(!shows(compare.Compact))}, false, shows(compare.Compact))
+		v.Compact = f.control(f.tr("紧凑显示"), "", "layout.panel", historyMenuInput{Panel: compare.Compact, Visible: cmdexec.Bool(!shows(compare.Compact))}, false, shows(compare.Compact))
 		return
 	}
 
 	status := shown.Observe()
 	path, _ := shown.File()
 	v.ScopeControls = []historyview.Control{
-		f.control(f.tr("显示共同提交"), "", "layout.panel", cmdexec.Args{Panel: compare.Shared, Visible: cmdexec.Bool(!shows(compare.Shared))}, shows(compare.OfFile) || status.Limited, shows(compare.Shared) && !shows(compare.OfFile) && !status.Limited),
-		f.control(f.tr("只看当前文件"), "", "layout.panel", cmdexec.Args{Panel: compare.OfFile, Visible: cmdexec.Bool(!shows(compare.OfFile))}, path == "" && !shows(compare.OfFile), shows(compare.OfFile)),
+		f.control(f.tr("显示共同提交"), "", "layout.panel", historyMenuInput{Panel: compare.Shared, Visible: cmdexec.Bool(!shows(compare.Shared))}, shows(compare.OfFile) || status.Limited, shows(compare.Shared) && !shows(compare.OfFile) && !status.Limited),
+		f.control(f.tr("只看当前文件"), "", "layout.panel", historyMenuInput{Panel: compare.OfFile, Visible: cmdexec.Bool(!shows(compare.OfFile))}, path == "" && !shows(compare.OfFile), shows(compare.OfFile)),
 	}
 	switch status.Status {
 	case "no-file":

@@ -246,7 +246,7 @@ func (v *listing) Start(h Host) (feature.Start, error) {
 	var binding *gitread.Binding
 	if v.read {
 		var err error
-		if binding, err = h.Binding(); err != nil {
+		if binding, err = h.List().Binding(); err != nil {
 			return feature.Start{}, err
 		}
 	}
@@ -272,7 +272,7 @@ func (v *listing) Apply(h Host, e *cmdexec.Execution) error {
 	if !v.guard.Matches(live) {
 		return fmt.Errorf("历史目标已失效")
 	}
-	h.ReleaseFileFocus()
+	h.List().ReleaseFileFocus()
 	return v.apply(v, e, p)
 }
 
@@ -285,7 +285,7 @@ func (v *listing) show(commit commit, kind string, change filelist.Change, list 
 	ListFact.Set(&before, &from)
 	ListFact.Set(&after, &to)
 	return commit([]cmdkernel.Effect{{Kind: kind, Before: before, After: after}}, func() {
-		v.h.InstallFileList(list(v.h.Page().State.WithOptions(next)))
+		v.h.List().InstallFileList(list(v.h.Page().State.WithOptions(next)))
 	})
 }
 
@@ -304,7 +304,7 @@ func (v *listing) relist(s State) State  { return s.Relisted(v.mode == 1) }
 
 func (v *listing) filter(e *cmdexec.Execution, p Page) error {
 	if v.change.Apply(p.State.options).Filter() == "" {
-		v.stop(p, p.State.reading.Paused || v.h.Slot().Busy)
+		v.stop(p, p.State.reading.Paused || v.h.List().Slot().Busy)
 	}
 	list := v.arrange
 	if v.change.Relists() {
@@ -315,12 +315,12 @@ func (v *listing) filter(e *cmdexec.Execution, p Page) error {
 
 // stop ends the read of folders for another choice of what is listed.
 func (v *listing) stop(p Page, paused bool) {
-	v.h.Slot().Stop()
+	v.h.List().Slot().Stop()
 	r := p.State.reading
 	r.Folder, r.Expand, r.Paused = "", false, paused
 	r.Choice++
 	v.choice = r.Choice
-	v.h.SetFolderRead(r)
+	v.h.List().SetFolderRead(r)
 }
 
 func (v *listing) list(e *cmdexec.Execution, p Page) error {
@@ -336,12 +336,12 @@ func (v *listing) list(e *cmdexec.Execution, p Page) error {
 	if !v.read {
 		return v.show(v.now(e), "files.view.applied", v.change, v.relist)
 	}
-	entries, key := v.h.Entries(), p.State.directory.key
+	entries, key := v.h.List().Entries(), p.State.directory.key
 	r, asked := v.h.Page().State.reading, v.asked
 	r.Folder, r.All, r.Retry, r.Asked = AllFolders, true, false, &asked
-	v.h.SetFolderRead(r)
-	slot := v.h.Slot()
-	v.h.Worker(e, slot)(feature.Work{Name: "configure-files", Binding: v.binding, Location: entries.Location, Do: func(ctx context.Context) (func(feature.Answer), error) {
+	v.h.List().SetFolderRead(r)
+	slot := v.h.List().Slot()
+	v.h.List().Worker(e, slot)(feature.Work{Name: "configure-files", Binding: v.binding, Location: entries.Location, Do: func(ctx context.Context) (func(feature.Answer), error) {
 		found, err := entries.All(ctx)
 		if err != nil {
 			return nil, err
@@ -365,7 +365,7 @@ func (v *listing) list(e *cmdexec.Execution, p Page) error {
 // settle forgets the folder that was read, however the read ends.
 func (v *subject) settle(slot *cmdexec.Slot, expand bool) {
 	h, seq := v.h, slot.Seq
-	slot.OnResult = func(error) {
+	slot.Observe(func(error) {
 		if slot.Seq != seq {
 			return
 		}
@@ -373,6 +373,6 @@ func (v *subject) settle(slot *cmdexec.Slot, expand bool) {
 		if expand {
 			r.Expand = false
 		}
-		h.SetFolderRead(r)
-	}
+		h.List().SetFolderRead(r)
+	})
 }

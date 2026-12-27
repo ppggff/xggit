@@ -23,7 +23,7 @@ func coldFavoriteState(t *testing.T, a *App) *App {
 	b := &App{}
 	b.load()
 	b.loadWorkspace()
-	if b.resume == nil || b.resume.blocked || len(b.prefs.OpenSessions) != 1 || b.resume.store.HasPairedSnapshot() || len(b.commands.order) != 0 || b.openJob.Busy {
+	if b.resume == nil || b.resume.blocked || len(b.prefs.OpenSessions) != 1 || b.resume.store.HasPairedSnapshot() || b.commands.Len() != 0 || b.openJob.Busy {
 		t.Fatal("paired cold installation failed or replayed work", b.error)
 	}
 	t.Cleanup(func() { b.resume.store.Close() })
@@ -74,17 +74,17 @@ func TestFavoriteForwardPairedColdInstallKeepsPayloadOrderAndDraft(t *testing.T)
 			a, p, _ := readingFixture(t)
 			s := a.current()
 			for _, target := range []string{"a", "b"} {
-				preferenceRun(t, a, "favorite.set", cmdexec.Args{Kind: "branch", Target: target, Enabled: cmdexec.Bool(true)})
+				preferenceRun(t, a, "favorite.set", preferenceExample{Kind: "branch", Target: target, Enabled: cmdexec.Bool(true)})
 			}
 			p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("unsubmitted favorite 草稿"))
 			beforePage, beforeUndo, beforeStars := pageSnapshot(p), saveUndo(s.undo.Entries(false)), cmdkernel.Key(a.prefs.Stars)
 			id := "favorite.set"
-			args := cmdexec.Args{Kind: "branch", Target: "c", Enabled: cmdexec.Bool(true)}
+			args := referenceMenuInput{Kind: "branch", Target: "c", Enabled: cmdexec.Bool(true)}
 			if mode == "remove" {
 				args.Target, args.Enabled = "a", cmdexec.Bool(false)
 			} else if mode == "move" {
 				id = "favorite.move"
-				args = cmdexec.Args{Kind: "branch", Target: "b", Direction: "first"}
+				args = referenceMenuInput{Kind: "branch", Target: "b", Direction: "first"}
 			}
 			var saved favorites.Change
 			favoritesThrough(t, func(h favorites.Host) favorites.Host { return lostFavorites{h, &saved} })
@@ -139,7 +139,7 @@ func TestFavoriteForwardPersistenceFailuresAndMissingEffectKeepOldState(t *testi
 		t.Run(mode, func(t *testing.T) {
 			a, p, _ := readingFixture(t)
 			ensureUndoStorage(t, a)
-			preferenceRun(t, a, "favorite.set", cmdexec.Args{Kind: "branch", Target: "original", Enabled: cmdexec.Bool(true)})
+			preferenceRun(t, a, "favorite.set", preferenceExample{Kind: "branch", Target: "original", Enabled: cmdexec.Bool(true)})
 			s := a.current()
 			before, _ := os.ReadFile(prefPath())
 			undo, stars, draft := saveUndo(s.undo.Entries(false)), cmdkernel.Key(a.prefs.Stars), p.timeline.Draft().Text()
@@ -161,7 +161,7 @@ func TestFavoriteForwardPersistenceFailuresAndMissingEffectKeepOldState(t *testi
 				defer func() { builtinCommandRegistry.definitions[i] = d }()
 				builtinCommandRegistry.definitions[i].contract.result = feature.ResultReader
 			}
-			r := a.ExecuteUICommand(a.pageExportRequest("favorite.set", cmdexec.Args{Kind: "branch", Target: "next", Enabled: cmdexec.Bool(true)}))
+			r := a.ExecuteUICommand(a.pageExportRequest("favorite.set", referenceMenuInput{Kind: "branch", Target: "next", Enabled: cmdexec.Bool(true)}))
 			after, _ := os.ReadFile(prefPath())
 			if r.Status != "failed" || len(r.Receipts) != 0 || !bytes.Equal(before, after) || !reflect.DeepEqual(undo, saveUndo(s.undo.Entries(false))) || stars != cmdkernel.Key(a.prefs.Stars) || p.timeline.Draft().Text() != draft {
 				t.Fatal("failed preparation/save/contract split actual state", mode, r.Status, r.Error)
@@ -184,7 +184,7 @@ func TestFavoriteForwardPublishedPrefixSurvivesWorkspaceSaveFailure(t *testing.T
 			}
 		}}
 	})
-	result := a.ExecuteUICommand(a.pageCommandRequest("favorite.set", string(cmdexec.EncodeArgs(cmdexec.Args{Kind: "branch", Target: "actual", Enabled: cmdexec.Bool(true)}))))
+	result := a.ExecuteUICommand(a.pageCommandRequest("favorite.set", string(cmdexec.EncodeArgs(referenceMenuInput{Kind: "branch", Target: "actual", Enabled: cmdexec.Bool(true)}))))
 	if result.Error == nil || !strings.Contains(result.Error.Message, "收藏已应用，保存配对会话失败") || result.Status != "failed" || len(result.Receipts) != 1 || s.undo.Len(false) != 1 || len(a.prefs.Stars[s.repo.Identity()]) != 1 || !a.resume.store.HasPairedSnapshot() {
 		t.Fatal("save failure discarded or hid actual published prefix", result.Status, result.Error)
 	}
@@ -204,7 +204,7 @@ func TestFavoriteSequenceCheckpointContainsSynchronousOriginalStepEffect(t *test
 	d := builtinCommandRegistry.definitions[i]
 	defer func() { builtinCommandRegistry.definitions[i] = d }()
 	original, checked := d.formalRoute.prepare, false
-	builtinCommandRegistry.definitions[i].formalRoute.prepare = func(a *App, req UICommandRequest, args cmdexec.Args) (*preparedCommand, error) {
+	builtinCommandRegistry.definitions[i].formalRoute.prepare = func(a *App, req UICommandRequest, args commandInput) (*preparedCommand, error) {
 		prepared, err := original(a, req, args)
 		if err != nil {
 			return nil, err
@@ -260,7 +260,7 @@ func TestFavoritePairedSettingsSyncFailureRetainsColdRecovery(t *testing.T) {
 	}
 	a, _, _ := readingFixture(t)
 	ensureUndoStorage(t, a)
-	preferenceRun(t, a, "favorite.set", cmdexec.Args{Kind: "branch", Target: "before", Enabled: cmdexec.Bool(true)})
+	preferenceRun(t, a, "favorite.set", preferenceExample{Kind: "branch", Target: "before", Enabled: cmdexec.Bool(true)})
 	s := a.current()
 	bytesBefore, err := os.ReadFile(prefPath())
 	if err != nil {
@@ -272,7 +272,7 @@ func TestFavoritePairedSettingsSyncFailureRetainsColdRecovery(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { os.Chmod(dir, 0700) })
-	args := cmdexec.Args{Kind: "branch", Target: "after", Enabled: cmdexec.Bool(true)}
+	args := referenceMenuInput{Kind: "branch", Target: "after", Enabled: cmdexec.Bool(true)}
 	r := a.ExecuteUICommand(a.pageCommandRequest("favorite.set", string(cmdexec.EncodeArgs(args))))
 	if r.Status != "failed" || !a.resume.blocked || !a.resume.store.HasPairedSnapshot() ||
 		cmdkernel.Key(a.prefs.Stars) != starsBefore || s.undo.Len(false) != 1 {

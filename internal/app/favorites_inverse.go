@@ -1,5 +1,8 @@
 package app
 
+// Cross-feature coordination. Bind bookmark inverses to the current repository and durable
+// preferences.
+
 import (
 	"fmt"
 	"maps"
@@ -42,7 +45,7 @@ func (r favoriteInverse) applyInverse(a *App, e *cmdexec.Execution, v *undoRepla
 	after := v.before.Clone()
 	favorites.FavoriteFact.Set(&after, favorites.Describe(xs, c.bookmark))
 	undo.UndoFact.In(after).StateKey = favorites.FavoriteFact.In(after).Key
-	return a.commitInverse(e, v, after, func() { a.prefs.Stars = stored.Stars })
+	return a.commitInverse(e, v, after, func() { a.installFavoriteLists(stored.Stars) })
 }
 
 // The settings file and inverse stack form a recoverable pair. A pending

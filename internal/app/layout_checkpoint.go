@@ -1,6 +1,7 @@
-// Cross-feature coordination. Bridge this owner's checkpoint to the
-// original workspace schema without replaying its commands.
 package app
+
+// Cross-feature coordination. Map table layouts and legacy column records to the workspace
+// snapshot.
 
 import (
 	"xggit/internal/pagekind"

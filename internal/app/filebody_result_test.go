@@ -21,7 +21,7 @@ func TestFileBodyIndependentArtifactAndWorktreeSnapshotContinuation(t *testing.T
 			var saved savedPage
 			var want []byte
 			if kind == "artifact" {
-				readRun(t, a, wait, "artifact.open", cmdexec.Args{Kind: "diff"})
+				readRun(t, a, wait, "artifact.open", tabExample{Kind: "diff"})
 				p = s.current()
 				want = bytes.Clone(p.fileBody.Raw())
 				if len(want) == 0 || !p.hasSource() {
@@ -47,7 +47,7 @@ func TestFileBodyIndependentArtifactAndWorktreeSnapshotContinuation(t *testing.T
 			q.awaitRestore(&saved)
 			s.pages.Append(q)
 			queue := fileSelectionQueue(a)
-			count := len(a.commands.order)
+			count := a.commands.Len()
 			a.readRestoredPage(s, q)
 			deadline := time.After(10 * time.Second)
 			for q.primaryJob.Busy || q.fileJob.Busy {
@@ -61,7 +61,7 @@ func TestFileBodyIndependentArtifactAndWorktreeSnapshotContinuation(t *testing.T
 			if !q.hasSource() || !bytes.Equal(q.fileBody.Raw(), want) || bodyTextForTest(t, q, "source") != string(want) || q.fileJob.Result != "ok" {
 				t.Fatal("installed identity did not continue actual body", q.fileJob.Result, q.fileJob.Err, a.error)
 			}
-			if q.restoring() || q.fileJob.Command != nil || len(a.commands.order) != count || q.bodyDelivery.Kind != "" {
+			if q.restoring() || q.fileJob.Command != nil || a.commands.Len() != count || q.bodyDelivery.Kind != "" {
 				t.Fatal("snapshot continuation replayed a command or navigation")
 			}
 			if kind == "artifact" {
@@ -89,7 +89,7 @@ func TestFileBodySnapshotLateSuccessAndFailureRejectReplacementPage(t *testing.T
 			q.awaitRestore(&saved)
 			s.pages.Append(q)
 			queue := fileSelectionQueue(a)
-			count := len(a.commands.order)
+			count := a.commands.Len()
 			a.readRestoredPage(s, q)
 			fileSelectionApply(t, queue) // Accept identity, then launch its body read.
 			if !q.fileJob.Busy {
@@ -107,7 +107,7 @@ func TestFileBodySnapshotLateSuccessAndFailureRejectReplacementPage(t *testing.T
 			s.pages.Replace(s.pages.Len()-1, replacement)
 			before := p.fileBody.Model()
 			callback()
-			if q.fileBody.Model() != nil || replacement.fileBody.Model() != nil || p.fileBody.Model() != before || replacement.timeline.Draft().Text() != "unsubmitted replacement draft" || q.fileJob.Result != "canceled" || len(a.commands.order) != count {
+			if q.fileBody.Model() != nil || replacement.fileBody.Model() != nil || p.fileBody.Model() != before || replacement.timeline.Draft().Text() != "unsubmitted replacement draft" || q.fileJob.Result != "canceled" || a.commands.Len() != count {
 				t.Fatal("late snapshot body acquired replacement page", failed, q.fileJob.Result)
 			}
 		})

@@ -212,7 +212,7 @@ func prepareProfileDraft(h Host, args EditProfile) (feature.Intent[Host], error)
 }
 
 func (v *Edit) Start(Host) (feature.Start, error) {
-	return feature.Start{Target: v.after, Release: func() { *v = Edit{} }}, nil
+	return feature.Start{Target: v.after.Clone(), Release: func() { *v = Edit{} }}, nil
 }
 
 // Effects are what the edit adds to a receipt, or nothing when the draft and the
@@ -221,11 +221,11 @@ func (v *Edit) Effects() []cmdkernel.Effect {
 	if !v.changes {
 		return nil
 	}
-	return []cmdkernel.Effect{{Kind: v.kind, Before: v.before, After: v.after}}
+	return []cmdkernel.Effect{{Kind: v.kind, Before: v.before.Clone(), After: v.after.Clone()}}
 }
 
 // Target is the draft as it will be.
-func (v *Edit) Target() cmdkernel.Target { return v.after }
+func (v *Edit) Target() cmdkernel.Target { return v.after.Clone() }
 
 // Install makes the edit, within the commit of a command.
 func (v *Edit) Install(h Host) {

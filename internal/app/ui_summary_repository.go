@@ -1,5 +1,7 @@
-// Cross-feature coordination. Project shared repository reports for every page in the same tab.
 package app
+
+// Cross-feature coordination. Project shared repository reports for every page in the same
+// tab.
 
 import (
 	"fmt"

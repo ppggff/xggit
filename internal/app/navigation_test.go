@@ -4,7 +4,6 @@ import (
 	"testing"
 	"xggit/internal/feature/navigator"
 
-	"xggit/internal/cmdexec"
 	"xggit/internal/feature/history"
 	"xggit/internal/gitread"
 	"xggit/internal/graph"
@@ -293,7 +292,7 @@ func TestNewSelectionInvalidatesPendingLocate(t *testing.T) {
 	a, _, p := operationFixture(t)
 	p.locationJob.Busy = true
 	generation := p.locationJob.Seq
-	result := selectHistory(t, a, p, cmdexec.Args{Mode: "clear"})
+	result := selectHistory(t, a, p, historyChoiceInput{Mode: "clear"})
 	if result.Status != "completed" {
 		t.Fatal("formal selection failed", result.Status, result.Error)
 	}

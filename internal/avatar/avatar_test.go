@@ -52,7 +52,7 @@ func TestLocalPicturesArriveOnTheOwnerThread(t *testing.T) {
 	l.Request(Person{Email: "ann@example.com"})
 	before := l.Images("")
 	(<-posted)()
-	if len(before) != 0 || l.Images("github.com")["ann@example.com"] == nil {
+	if before.Len() != 0 || l.Images("github.com").Get("ann@example.com") == nil {
 		t.Fatal("picture was not published as a new map")
 	}
 	select {
@@ -61,7 +61,7 @@ func TestLocalPicturesArriveOnTheOwnerThread(t *testing.T) {
 	case <-time.After(50 * time.Millisecond):
 	}
 	l.Configure(Config{Source: Letters})
-	if len(l.Images("")) != 0 {
+	if l.Images("").Len() != 0 {
 		t.Fatal("a source change kept old pictures")
 	}
 }

@@ -210,6 +210,10 @@ func workspaceResultSource(r *Report, rel string, file *ast.File) {
 				provider = strings.TrimSuffix(hr, ":")
 			case "readCommandDetail", "readSnapshotHistoryDetail":
 				provider = strings.TrimSuffix(dr, ":")
+			case "receivePageMetadata", "installReferences", "installPlaceholder":
+				if application(rel) {
+					provider = "internal/app/repository_session.go"
+				}
 			case "installPageMetadata":
 				provider = "internal/app/page_values.go"
 			}
@@ -225,7 +229,7 @@ func workspaceResultSource(r *Report, rel string, file *ast.File) {
 				}
 			}
 		}
-		if fn == nil || (!history && !detail && !historyRange && fn.Name.Name != "installPageMetadata") {
+		if fn == nil || (!history && !detail && !historyRange && fn.Name.Name != "installPageMetadata" && !(rel == "internal/app/repository_session.go" && (fn.Name.Name == "installReferences" || fn.Name.Name == "receivePageMetadata" || fn.Name.Name == "installPlaceholder"))) {
 			continue
 		}
 		for _, field := range fn.Type.Params.List {
@@ -258,7 +262,10 @@ func workspaceResultSource(r *Report, rel string, file *ast.File) {
 			"historyRangeFor":               {"p.timeline.RangeFor(q, scope, p.kind == pagekind.File)"},
 			"resolve":                       {"r.Resolve(repo, s.refs, s.worktrees)"},
 			"installHistoryRange":           {"installedFilterState(q, scope)", "p.timeline, p.historyIndex = p.timeline.Installed(q, applied, started), index"},
-			"installPageMetadata":           {"s.repo.Path == fresh.Repo.Path", "s.refs, s.worktrees, s.stashes = fresh.Refs, fresh.Worktrees, fresh.Stashes", "p.pageState = p.withRepo(fresh.Repo)"},
+			"installPlaceholder":            {`s.pages = workspacenav.Of(newPage(s.repo, "历史", pagekind.History))`},
+			"receivePageMetadata":           {"s.repo.Path == fresh.Repo.Path", "s.repo = fresh.Repo", "s.installReferences(fresh)"},
+			"installReferences":             {"s.refs, s.worktrees, s.stashes = fresh.Refs, fresh.Worktrees, fresh.Stashes"},
+			"installPageMetadata":           {"s.receivePageMetadata(fresh)", "page.invalidateMembership()", "p.pageState = p.withRepo(fresh.Repo)"},
 			"historyReadCurrent":            {"plan.installed", "a.closing", "plan.sourceCurrent()", "plan.guard.Matches(a.liveOpenPageGuard(plan.owner, p))", "p.primaryJob.Seq == plan.generation", "p.primary.owns(plan.generation)", "a.commands.active == plan.execution", "a.commands.activeTask == plan.task", "a.taskBinding == plan.resources.binding"},
 			"readRestoredHistory":           {"!a.pageRestoreContinuationCurrent(origin)", "plan.resources = origin.resources"},
 			"readRepositoryHistory":         {"origin.generation != a.openJob.Seq", "a.taskBinding != origin.resources.binding", "s.pages.At(0) != p", "plan.snapshot = true"},

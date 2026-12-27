@@ -34,19 +34,30 @@ type Page struct {
 
 // Host binds a single command to the page resolved at admission.
 type Host interface {
-	ContentAccess() ContentStatus
-	LoadMore(int)
-	FilePage(path string) FilePage
-	HandoffFileInput() error
-	BindFile() (*gitread.Binding, error)
-	BeginFile(*cmdexec.Execution, string, bool) error
-	Reader(ReaderRequest, bool) (Reader, error)
-	InstallReader(ReaderRequest, ReaderUpdate)
 	feature.Host
+	FileSelection() SelectionHost
+	Document() DocumentHost
 	Place() (string, cmdkernel.Guard)
 	CaptureBody() error
 	BodyPage() Page
 	PublishBody(*cmdexec.Execution, string, feature.PresentationSummary, feature.PresentationSummary, Update) bool
+}
+
+// SelectionHost resolves a list entry, hands off edits, and starts the read.
+// A selection keeps this smaller capability only until its work is released.
+type SelectionHost interface {
+	FilePage(path string) FilePage
+	HandoffFileInput() error
+	BindFile() (*gitread.Binding, error)
+	BeginFile(*cmdexec.Execution, string, bool) error
+}
+
+// DocumentHost serves the active reader and its find, goto and load requests.
+type DocumentHost interface {
+	ContentAccess() ContentStatus
+	LoadMore(int)
+	Reader(ReaderRequest, bool) (Reader, error)
+	InstallReader(ReaderRequest, ReaderUpdate)
 }
 
 // Update tells the host which native deliveries accompany the state swap.
@@ -305,7 +316,7 @@ func (p Page) ViewChange(r ViewRequest) (change, error) {
 		}
 		next = 1
 	case "preview":
-		if p.State.image == "" && (!p.Markdown || !p.State.model.HasSource() || !strings.EqualFold(filepath.Ext(p.Path), ".md")) {
+		if !p.State.CanPreview(p.Path, p.Markdown) {
 			return change{}, fmt.Errorf("此文件没有可用的渲染预览")
 		}
 		next = 2
@@ -385,8 +396,6 @@ func (p Page) Expansion(r ExpandRequest) (change, error) {
 	return p.diff(diffreading.Request{Direction: r.Direction, Region: r.Region, Edge: r.Edge}, r.ProjectionToken, false)
 }
 
-const availableReading feature.AvailabilityID = "reading"
-const availablePresentation feature.AvailabilityID = "reading-presentation"
 const AvailableDiff feature.AvailabilityID = "diff-context"
 
 const readerState feature.StateID = "reader"
@@ -408,17 +417,17 @@ func Feature() feature.Feature[Host] {
 	return feature.Feature[Host]{
 		Name:  "body",
 		Parts: []feature.Part{feature.NewPart("AppSavedPage", Restore), feature.NewPart("AppPageReading", RestorePreview)},
-		Rules: []feature.Rule[Host]{{ID: availableContent, First: true, Unavailable: func(h Host, _ feature.Question) string { return h.ContentAccess().Reason() }}, {ID: AvailableDiff, Unavailable: func(h Host, _ feature.Question) string {
+		Rules: []feature.Rule[Host]{{ID: feature.AvailablePresentation, Unavailable: documentUnavailable}, {ID: availableContent, First: true, Unavailable: func(h Host, _ feature.Question) string { return h.Document().ContentAccess().Reason() }}, {ID: AvailableDiff, Unavailable: func(h Host, _ feature.Question) string {
 			// Availability needs no projection key or diff index.
-			p := h.ContentAccess()
+			p := h.Document().ContentAccess()
 			if !p.State.model.HasPatch() || p.Busy || p.Preview != 0 {
 				return "请先打开文本 Diff"
 			}
 			return ""
 		}}},
 		Commands: []feature.Command[Host]{
-			feature.NewCommand(feature.Definition{ID: "file.load", Title: "加载大文件", Action: "select-file", Needs: feature.NeedsPage, Async: true, Uncovered: true, Admission: feature.AdmitExplicitOwner, Availability: availablePresentation, State: feature.StateFileReading, Result: feature.ResultReading, Parameters: []feature.Parameter{str("repository", "仓库 ID", false), str("page", "页面 ID", false)}}, prepareLoad),
-			feature.NewCommand(feature.Definition{ID: "file.select", Title: "选择文件", Action: "select-file", Needs: feature.NeedsPage, Async: true, Admission: feature.AdmitResolved, Availability: availableReading, State: feature.StateFileReading, Result: feature.ResultSelection, Parameters: []feature.Parameter{str("path", "文件路径", true), str("repository", "仓库 ID", false), str("page", "页面 ID", false)}}, prepareSelect),
+			feature.NewCommand(feature.Definition{ID: "file.load", Title: "加载大文件", Action: "select-file", Needs: feature.NeedsPage, Async: true, Uncovered: true, Admission: feature.AdmitExplicitOwner, Availability: feature.AvailablePresentation, State: feature.StateFileReading, Result: feature.ResultReading, Parameters: []feature.Parameter{str("repository", "仓库 ID", false), str("page", "页面 ID", false)}}, prepareLoad),
+			feature.NewCommand(feature.Definition{ID: "file.select", Title: "选择文件", Action: "select-file", Needs: feature.NeedsPage, Async: true, Admission: feature.AdmitResolved, Availability: feature.AvailableReading, State: feature.StateFileReading, Result: feature.ResultSelection, Parameters: []feature.Parameter{str("path", "文件路径", true), str("repository", "仓库 ID", false), str("page", "页面 ID", false)}}, prepareSelect),
 			feature.NewCommand(feature.Definition{ID: "reader.control", Title: "操作已加载的阅读区域", Action: "content-reading", ApplicationControl: true, Admission: feature.AdmitForeground, Availability: feature.AvailableBase, State: readerState, Result: feature.ResultReader, Parameters: []feature.Parameter{choice("scope", "阅读区域", "page", "diagnostic", "definition", "command-output"), choice("mode", "阅读操作", "find.open", "find.edit", "find.seed", "find.selection", "find", "find.move", "find.close", "find.all", "goto", "goto.apply", "goto.close", "folds.set"), str("folds", "折叠范围 JSON", false), str("target", "文本侧", false), str("source", "编辑器来源", false), str("repository", "仓库身份", false), str("page", "页面 ID", false), str("projectionToken", "阅读内容版本", false), str("query", "查找文本", false), str("line", "行[:列]", false), feature.Parameter{Name: "direction", Title: "匹配方向", Type: "string", Enum: []string{"next", "previous"}}, feature.Parameter{Name: "caseSensitive", Title: "区分大小写", Type: "boolean"}, feature.Parameter{Name: "wholeWord", Title: "全词匹配", Type: "boolean"}, feature.Parameter{Name: "regexp", Title: "正则表达式", Type: "boolean"}, feature.Parameter{Name: "inSelection", Title: "仅选中范围", Type: "boolean"}}}, prepareReader),
 			feature.NewCommand(feature.Definition{ID: "content.find", Title: "查找当前文件", Action: "content-reading", Needs: feature.NeedsPage, ApplicationControl: true, Admission: feature.AdmitForeground, Availability: availableContent, State: readerState, Result: feature.ResultReader, Parameters: []feature.Parameter{target, feature.Parameter{Name: "query", Title: "查找文本", Type: "string"}, boolean("caseSensitive", "区分大小写"), boolean("wholeWord", "全词匹配"), boolean("regexp", "正则表达式"), boolean("inSelection", "仅选中范围")}}, prepareContentFind),
 			feature.NewCommand(feature.Definition{ID: "content.find.move", Title: "移动文件内匹配", Action: "content-reading", Needs: feature.NeedsPage, ApplicationControl: true, Admission: feature.AdmitForeground, Availability: availableContent, State: readerState, Result: feature.ResultReader, Parameters: []feature.Parameter{target, feature.Parameter{Name: "direction", Title: "方向", Type: "string", Required: true, Enum: []string{"next", "previous"}}}}, prepareContentFindMove),
@@ -429,13 +438,13 @@ func Feature() feature.Feature[Host] {
 			feature.NewCommand(feature.Definition{ID: "diagnostics.find", Title: "查找日志输出", Action: "diagnostics", ApplicationControl: true, Admission: feature.AdmitForeground, Availability: availableDiagnostic, State: feature.StateLog, Result: feature.ResultReader, Parameters: []feature.Parameter{feature.Parameter{Name: "query", Title: "查找文本", Type: "string"}, boolean("caseSensitive", "区分大小写"), boolean("wholeWord", "全词匹配"), boolean("regexp", "正则表达式"), boolean("inSelection", "仅选中范围")}}, prepareDiagnosticsFind),
 			feature.NewCommand(feature.Definition{ID: "diagnostics.find.move", Title: "上一个或下一个日志匹配", Action: "diagnostics", ApplicationControl: true, Admission: feature.AdmitForeground, Availability: availableDiagnostic, State: feature.StateLog, Result: feature.ResultReader, Parameters: []feature.Parameter{feature.Parameter{Name: "direction", Title: "方向", Type: "string", Required: true, Enum: []string{"next", "previous"}}}}, prepareDiagnosticsFindMove),
 			feature.NewCommand(feature.Definition{ID: "diagnostics.find.close", Title: "关闭日志输出查找", Action: "diagnostics", ApplicationControl: true, Admission: feature.AdmitForeground, Availability: availableDiagnostic, State: feature.StateLog, Result: feature.ResultReader, Parameters: []feature.Parameter{}}, prepareDiagnosticsFindClose),
-			feature.NewCommand(feature.Definition{ID: "image.zoom", Title: "图片缩放", Action: "layout", Parameters: []feature.Parameter{choice("direction", "缩放方式", "in", "out", "reset", "set", "fit"), str("value", "缩放比例", false), str("repository", "仓库 ID", false), str("page", "页面 ID", false)}, Needs: feature.NeedsPage, Uncovered: true, Admission: feature.AdmitResolved, Availability: availablePresentation, State: feature.StateFileReading, Result: feature.ResultReading}, prepareZoom),
-			feature.NewCommand(feature.Definition{ID: "markdown.toc", Title: "Markdown 目录", Action: "layout", Parameters: []feature.Parameter{feature.Parameter{Name: "visible", Title: "显示", Type: "boolean"}, str("query", "筛选标题", false), str("target", "标题位置", false), str("repository", "仓库 ID", false), str("page", "页面 ID", false)}, Needs: feature.NeedsPage, Uncovered: true, Admission: feature.AdmitResolved, Availability: availablePresentation, State: feature.StateFileReading, Result: feature.ResultReading}, prepareOutline),
+			feature.NewCommand(feature.Definition{ID: "image.zoom", Title: "图片缩放", Action: "layout", Parameters: []feature.Parameter{choice("direction", "缩放方式", "in", "out", "reset", "set", "fit"), str("value", "缩放比例", false), str("repository", "仓库 ID", false), str("page", "页面 ID", false)}, Needs: feature.NeedsPage, Uncovered: true, Admission: feature.AdmitResolved, Availability: feature.AvailablePresentation, State: feature.StateFileReading, Result: feature.ResultReading}, prepareZoom),
+			feature.NewCommand(feature.Definition{ID: "markdown.toc", Title: "Markdown 目录", Action: "layout", Parameters: []feature.Parameter{feature.Parameter{Name: "visible", Title: "显示", Type: "boolean"}, str("query", "筛选标题", false), str("target", "标题位置", false), str("repository", "仓库 ID", false), str("page", "页面 ID", false)}, Needs: feature.NeedsPage, Uncovered: true, Admission: feature.AdmitResolved, Availability: feature.AvailablePresentation, State: feature.StateFileReading, Result: feature.ResultReading}, prepareOutline),
 			feature.NewCommand(feature.Definition{ID: "markdown.diagram", Title: "设置图表显示模式", Action: "layout", Parameters: []feature.Parameter{str("target", "图表块索引", true), choice("mode", "显示模式", "graph", "source"), str("revision", "图表内容摘要", false), str("repository", "仓库身份", false), str("page", "页面 ID", false)}, Needs: feature.NeedsPage, Uncovered: true, Admission: feature.AdmitResolved, Availability: feature.AvailableBase, State: feature.StateFileReading, Result: feature.ResultReading}, prepareDiagram),
 			feature.NewCommand(feature.Definition{ID: "diff.context", Title: "Diff 上下文", Action: "layout", Parameters: []feature.Parameter{choice("context", "上下文行数", preferences.DiffContexts...), str("repository", "仓库身份", false), str("page", "页面 ID", false), str("projectionToken", "Diff 阅读版本", false)}, Needs: feature.NeedsPage, Uncovered: true, Admission: feature.AdmitResolved, Availability: AvailableDiff, State: feature.StateFileReading, Result: feature.ResultReading}, prepareContext),
 			feature.NewCommand(feature.Definition{ID: "diff.expand", Title: "展开或折叠 Diff", Action: "layout", Parameters: []feature.Parameter{choice("direction", "展开方式", "up", "down", "all", "collapse"), str("region", "折叠段起点", false), feature.Parameter{Name: "edge", Title: "保持位置的代码侧", Type: "string", Enum: []string{"above", "below"}}, str("repository", "仓库身份", false), str("page", "页面 ID", false), str("projectionToken", "Diff 阅读版本", false)}, Needs: feature.NeedsPage, Uncovered: true, Admission: feature.AdmitResolved, Availability: AvailableDiff, State: feature.StateFileReading, Result: feature.ResultReading}, prepareExpand),
 			feature.NewCommand(feature.Definition{ID: "diff.navigate", Title: "跳转 Diff 改动", Action: "content-reading", Parameters: []feature.Parameter{choice("direction", "方向", "previous", "next"), str("repository", "仓库 ID", false), str("page", "页面 ID", false)}, Needs: feature.NeedsPage, Uncovered: true, Admission: feature.AdmitResolved, Availability: feature.AvailableBase, State: feature.StateFileReading, Result: feature.ResultReading}, prepareHunk),
-			feature.NewCommand(feature.Definition{ID: "file.view", Title: "切换文件视图", Action: "layout", Parameters: []feature.Parameter{choice("mode", "文件视图", "diff", "source", "preview"), str("repository", "仓库 ID", false), str("page", "页面 ID", false)}, Needs: feature.NeedsPage, Uncovered: true, Admission: feature.AdmitResolved, Availability: availableReading, State: feature.StateFileReading, Result: feature.ResultReading}, prepareView),
+			feature.NewCommand(feature.Definition{ID: "file.view", Title: "切换文件视图", Action: "layout", Parameters: []feature.Parameter{choice("mode", "文件视图", "diff", "source", "preview"), str("repository", "仓库 ID", false), str("page", "页面 ID", false)}, Needs: feature.NeedsPage, Uncovered: true, Admission: feature.AdmitResolved, Availability: feature.AvailableReading, State: feature.StateFileReading, Result: feature.ResultReading}, prepareView),
 		},
 	}
 }
@@ -466,4 +475,21 @@ func prepareHunk(h Host, r HunkRequest) (feature.Intent[Host], error) {
 
 func prepareView(h Host, r ViewRequest) (feature.Intent[Host], error) {
 	return prepare(h, "file.view", func(p Page) (change, error) { return p.ViewChange(r) })
+}
+
+func documentUnavailable(h Host, q feature.Question) string {
+	p := h.Document().ContentAccess()
+	switch q.Command {
+	case "image.zoom":
+		if p.State.Image() == "" || p.Preview != 2 {
+			return "请先打开图片预览"
+		}
+	case "markdown.toc":
+		if p.State.Outline() == nil || !p.Markdown || p.Preview != 2 {
+			return "请先打开 Markdown 预览"
+		}
+	case "file.load":
+		return p.State.LoadDisabled(p.DocumentPath)
+	}
+	return ""
 }

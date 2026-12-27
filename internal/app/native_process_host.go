@@ -1,5 +1,7 @@
 package app
 
+// Native mount. Connect restart and update handoff to native quit and relaunch callbacks.
+
 import (
 	"context"
 	"path/filepath"

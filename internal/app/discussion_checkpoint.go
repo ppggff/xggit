@@ -1,6 +1,7 @@
-// Cross-feature coordination. Bridge this owner's checkpoint to the
-// original workspace schema without replaying its commands.
 package app
+
+// Cross-feature coordination. Carry discussion drafts through the saved page and its pending
+// replacement.
 
 import (
 	"xggit/internal/workspacesnapshot"

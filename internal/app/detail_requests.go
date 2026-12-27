@@ -1,5 +1,8 @@
 package app
 
+// Cross-feature coordination. Preserve the displayed file and component positions while the
+// next details are loading.
+
 import (
 	"xggit/internal/cmdexec"
 	"xggit/internal/feature/history"
@@ -8,7 +11,7 @@ import (
 
 func (a *App) readCommandDetail(e *cmdexec.Execution, p *page) {
 	if e == nil || e.Kernel == nil || lifecycleOf(e) == nil && selectionOf(e) == nil && undoOf(e) == nil || a.commands.active != e || !a.taskOwnerAllowed(e, a.commands.activeTask) {
-		a.error = "详情读取缺少正式执行合同"
+		a.reportError("详情读取缺少正式执行合同")
 		if e != nil && e.Kernel != nil {
 			e.Fail("missing_detail_contract", a.error)
 		}
@@ -29,12 +32,12 @@ func (a *App) readCommandDetail(e *cmdexec.Execution, p *page) {
 
 func (a *App) readSnapshotHistoryDetail(origin *historyReadPlan) {
 	if origin == nil || origin.page == nil || origin.owner == nil || origin.resources.binding == nil || !origin.snapshot || !origin.installed || origin.execution != nil || origin.task != nil || a.commands.active != nil || a.commands.activeTask != nil || !origin.sourceCurrent() || origin.page.primaryJob.Seq != origin.generation || !origin.guard.Matches(a.liveOpenPageGuard(origin.owner, origin.page)) || a.taskBinding != origin.resources.binding {
-		a.error = "历史详情缺少原快照安装合同"
+		a.reportError("历史详情缺少原快照安装合同")
 		return
 	}
 	plan, err := a.prepareDetailRead(origin.page, nil)
 	if err != nil {
-		a.error = err.Error()
+		a.reportError(err.Error())
 		return
 	}
 	plan.snapshot = true
@@ -54,25 +57,16 @@ func rememberDetail(p *page) {
 	// inputs to the three detail surfaces. A future page field must opt in.
 	// The published tree rows and document buffers retain their identities
 	// until the next publication. Keep live tasks, history and input mounts out.
-	snapshot := &page{
-		pageState: p.detached(), commandInstance: p.commandInstance,
-		loadingSnapshot: true, detailDisplayOwner: p,
-		historyPageState: historyPageState{timeline: history.State{}.WithFollow(p.timeline.Follow()).WithQuery(gitread.Query{Path: p.timeline.Criteria().Path, Tips: p.timeline.Tips()})},
-		compare:          p.compare.OfDetails(), compared: p.compared, info: p.info.Shown(),
-
-		infoReadingVersion: p.infoReadingVersion,
-
-		files: p.shownFiles(), filesHidden: p.filesHidden,
-
-		fileBody: p.fileBody.Shown(p.fileBodyReadingValue()), bodyDocumentVersion: p.bodyDocumentVersion, bodyReadingVersion: p.bodyReadingVersion,
-		markdownInstance: p.markdownInstance, md: p.md,
-	}
-	if p.readingOptions != nil {
-		options := *p.readingOptions
-		snapshot.readingOptions = &options
-	}
+	snapshot := p.frozenReadingPage()
+	snapshot.detailDisplayOwner = p
+	snapshot.installTimeline(history.State{}.WithFollow(p.timeline.Follow()).WithQuery(gitread.Query{Path: p.timeline.Criteria().Path, Tips: p.timeline.Tips()}))
+	p.copyDisplayedComparison(snapshot)
+	snapshot.info = p.info.Shown()
+	snapshot.infoReadingVersion = p.infoReadingVersion
+	p.copyDisplayedFiles(snapshot)
+	p.copyDisplayedBody(snapshot)
 	for id := range p.timeline.Selected().All() {
-		snapshot.timeline = snapshot.timeline.Adding(id)
+		snapshot.installTimeline(snapshot.timeline.Adding(id))
 	}
 	p.detail.shown = snapshot
 }
@@ -84,7 +78,7 @@ func setFileIdentity(p *page, f gitread.File) {
 	saved := p.detail.next.reading
 	restoring := saved != nil && saved.Comparison == p.Comparison && saved.CurrentPath == f.Path && saved.Mode == p.mode && saved.Side == p.Side && saved.Scope == p.Scope
 	if !restoring {
-		p.files = p.files.Revealing(f.Path)
+		p.installFilesState(p.files.Revealing(f.Path))
 	}
 	installFileIdentity(p, f)
 }
@@ -100,6 +94,6 @@ func (p *page) archiveDisplayedFilePose(display *page) {
 		display.installBodyComponentPose(report)
 	}
 	if report, ok := p.filesComponentPose(); ok && report.Rows == fileTreeRowsToken(display) {
-		display.files = display.files.At(report.Reading.Position, report.Reading.Anchor, true)
+		display.installFilesState(display.files.At(report.Reading.Position, report.Reading.Anchor, true))
 	}
 }

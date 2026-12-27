@@ -1,6 +1,7 @@
-// Cross-feature coordination. Bridge this owner's checkpoint to the
-// original workspace schema without replaying its commands.
 package app
+
+// Cross-feature coordination. Rebuild the page identity, target, drafts and positions before
+// resuming its reads.
 
 import (
 	"xggit/internal/pagekind"
@@ -16,7 +17,7 @@ func installPageIdentity(p *page, v *savedPage) {
 	if v.PageID != "" {
 		p.pageState = p.withID(v.PageID)
 	}
-	p.notice = v.Notice
+	p.pageState = p.withNotice(v.Notice)
 }
 
 func encodePageIdentity(v *savedPage, out *workspacesnapshot.AppSavedPage) {
@@ -121,7 +122,7 @@ func captureSessionIdentity(s *session, v *savedSession) {
 }
 
 func installSessionIdentity(s *session, v *savedSession) {
-	s.temporary = v.Temporary
+	s.installTemporary(v.Temporary)
 }
 
 func encodeSessionIdentity(v *savedSession, out *workspacesnapshot.AppSavedSession) {
@@ -155,6 +156,6 @@ func applyRestoredPageInputs(p *page, v savedPage) {
 		v.Collaboration = p.savedCollaborationView()
 	}
 	applyPageInputs(p, v)
-	p.info = p.info.WithFocused(detailFocus)
+	p.installDetailState(p.info.WithFocused(detailFocus))
 	applyInputs(p, live)
 }

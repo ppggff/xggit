@@ -28,7 +28,7 @@ func TestSSHOpenCompletionRealSSHRequestedWorktreeAndOriginalClose(t *testing.T)
 			a.bindingFactory.Close()
 		}
 	})
-	result := a.ExecuteUICommand(a.pageCommandRequest("repo.ssh.open", string(cmdexec.EncodeArgs(cmdexec.Args{Host: f.Host, Path: workA, Git: dir + "/git", Adapter: "ssh-native"}))))
+	result := a.ExecuteUICommand(a.pageCommandRequest("repo.ssh.open", string(cmdexec.EncodeArgs(sourceExample{Host: f.Host, Path: workA, Git: dir + "/git", Adapter: "ssh-native"}))))
 	result = wait(result.RequestID)
 	if result.Status != "completed" || len(presentationFacts(result, "ssh.connection.saved")) != 1 {
 		t.Fatal("initial real SSH open did not save actual connection", result.Status, result.Error)
@@ -37,17 +37,17 @@ func TestSSHOpenCompletionRealSSHRequestedWorktreeAndOriginalClose(t *testing.T)
 	if !panelNavigationReady(owner.current()) {
 		t.Fatal("first remote worktree is not ready")
 	}
-	openTestPanel(t, a, "repo.ssh.dialog", cmdexec.Args{})
-	auxiliaryRun(t, a, "repo.draft", cmdexec.Args{Target: "ssh", Fields: []cmdexec.FormField{{Name: "host", Value: f.Host}, {Name: "path", Value: workB}, {Name: "git", Value: dir + "/git"}, {Name: "adapter", Value: "ssh-native"}}})
+	openTestPanel(t, a, "repo.ssh.dialog", cmdexec.Empty{})
+	auxiliaryRun(t, a, "repo.draft", formExample{Target: "ssh", Fields: []cmdexec.FormField{{Name: "host", Value: f.Host}, {Name: "path", Value: workB}, {Name: "git", Value: dir + "/git"}, {Name: "adapter", Value: "ssh-native"}}})
 	tt := ui.NewTester(a.sshOpenView, 700, 700)
-	roots := len(a.commands.order)
+	roots := a.commands.Len()
 	if err := tt.Click(a.tr("打开")); err != nil {
 		t.Fatal(err)
 	}
-	if len(a.commands.order) != roots+1 {
+	if a.commands.Len() != roots+1 {
 		t.Fatal("remote worktree UI did not submit exactly one root", a.error)
 	}
-	id := a.commands.order[len(a.commands.order)-1]
+	id := a.commands.LatestID()
 	for a.openJob.Busy {
 		commandRecordCallback(t, queue)()
 	}

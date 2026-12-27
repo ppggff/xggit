@@ -72,7 +72,7 @@ func (v *importer) Apply(h Host, e *cmdexec.Execution) error {
 		return errChanged
 	}
 	path, original, palettes, open, choose := v.path, v.original, v.palettes, v.before.SettingsVisible, files.Choose()
-	h.Worker(e, files.Slot())(feature.Work{Name: "import-theme", Do: func(ctx context.Context) (func(feature.Answer), error) {
+	h.CommandWork().Worker(e, files.Slot())(feature.Work{Name: "import-theme", Do: func(ctx context.Context) (func(feature.Answer), error) {
 		if path == "" {
 			var err error
 			if path, err = choose(); err != nil {

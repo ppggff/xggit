@@ -27,7 +27,7 @@ func TestRepoCloseMenuCommandAndSavedSession(t *testing.T) {
 					t.Fatal(err)
 				}
 			} else {
-				themeRun(t, a, "repo.close", cmdexec.Args{})
+				themeRun(t, a, "repo.close", cmdexec.Empty{})
 			}
 			if a.current() != nil || a.UIState().Token == before {
 				t.Fatal("repository close did not update state")

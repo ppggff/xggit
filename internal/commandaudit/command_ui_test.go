@@ -28,7 +28,7 @@ func TestCommandBoundaryRejectsOwnersCallbacksAndOldExecutionUI(t *testing.T) {
 		{"internal/commandview/snapshot.go", `func(s Snapshot)Values()Values{return s.values}`, "clone or fixed native identity missing"},
 		{"internal/commandview/snapshot.go", `func cloneValues(v Values)Values{return v}`, "clone or fixed native identity missing"},
 		{"internal/app/command_host.go", `func(a *App)commandConsoleView(c *Context){helper(a)}`, "assembly executes unbounded helper"},
-		{"internal/app/command_host.go", `func(a *App)commandConsoleView(c *Context){a.commands.panel.open=false}`, "assembly writes business state"},
+		{"internal/app/command_host.go", `func(a *App)commandConsoleView(c *Context){a.commandPanel.open=false}`, "assembly writes business state"},
 		{"internal/app/command_host.go", `func(a *App)commandConsoleView(c *Context){ui.Button(c,"x").OnClick(func(){a.invokeCommand(id,source,args)})}`, "assembly captures business closure"},
 		{"internal/app/command_host.go", `func(a *App)consumeCommandReport(){a.ExecuteUICommand(request)}`, "original owner or native edit guard missing"},
 		{"internal/app/command_host.go", `func(a *App)acceptCommandSource(){a.invokeCommand("commands.definition.draft","button",args)}`, "original owner or native edit guard missing"},

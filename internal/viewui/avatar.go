@@ -5,15 +5,16 @@ import (
 	"unicode"
 
 	"github.com/egoist/mygo/ui"
+	"xggit/internal/rowset"
 )
 
 // Avatars is the immutable presentation of author pictures. Images are keyed
 // by lower-case email. A person without a picture falls back to a letter.
 type Avatars struct {
 	Show, Round bool
-	Images      map[string]ui.ImageSource
+	Images      rowset.Lookup[ui.ImageSource]
 	// Emails maps an author name to an address for rows that carry only a name.
-	Emails map[string]string
+	Emails rowset.Lookup[string]
 	Colors [5]AvatarColor
 }
 
@@ -43,7 +44,7 @@ func (a Avatars) Draw(c *ui.Context, name, email string, size float32) {
 		return
 	}
 	if email == "" {
-		email = a.Emails[name]
+		email = a.Emails.Get(name)
 	}
 	radius := float32(3)
 	if size >= 16 {
@@ -57,7 +58,7 @@ func (a Avatars) Draw(c *ui.Context, name, email string, size float32) {
 	}
 	// Capitals and CJK glyphs sit half a point below the center of their line.
 	box := ui.Row(c.Key("avatar")).Size(size, size).Margin(1, 0, 0, 0).Shrink(0).Radius(radius).Clip().AlignItems(ui.Center).Justify(ui.Center).PassThrough()
-	if image := a.Images[strings.ToLower(strings.TrimSpace(email))]; image != nil {
+	if image := a.Images.Get(strings.ToLower(strings.TrimSpace(email))); image != nil {
 		box.Children(func() { ui.Image(c, image).Size(size, size).Fit(ui.Cover).Radius(radius).PassThrough() })
 		return
 	}

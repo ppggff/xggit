@@ -1,6 +1,7 @@
-// Cross-feature coordination. Bridge this owner's checkpoint to the
-// original workspace schema without replaying its commands.
 package app
+
+// Cross-feature coordination. Match document positions, diagrams and image scale to the saved
+// file and comparison.
 
 import (
 	"maps"
@@ -124,7 +125,7 @@ func decodeBodyPage(v *workspacesnapshot.AppSavedPage, out *savedPage) {
 func installFileReopen(p *page, v *savedPage) {
 	// Blame restores its own lines through its content slot. Its
 	// path identifies the annotation target, with no file body to await.
-	if v.Kind != pagekind.Blame && (v.CurrentPath != "" || v.Kind == pagekind.Artifact) {
+	if v.Kind.Traits().ReopensFile(v.CurrentPath != "") {
 		reading := *v
 		p.reopenAt(&reading)
 	}
@@ -172,7 +173,7 @@ func restoreReadingPreview(p *page) {
 			}
 			p.fileBody = p.fileBody.RestoredPanel(v.TOCOpen, v.TOCFilter, x, y, v.DiagramModes)
 		}
-		p.files = p.files.MovedTo(v.Files, v.FilesAnchor)
+		p.installFilesState(p.files.MovedTo(v.Files, v.FilesAnchor))
 	}
 	switch saved.Preview {
 	case 0:

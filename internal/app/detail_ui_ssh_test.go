@@ -39,11 +39,11 @@ func TestDetailUIRealSSHModeFailureRetryCancelAndOriginalMetadata(t *testing.T) 
 			a.bindingFactory.Close()
 		}
 	})
-	run := func(id string, args cmdexec.Args) cmdexec.Result {
+	run := func(id string, args cmdexec.Payload) cmdexec.Result {
 		t.Helper()
 		return waitReadLifecycle(t, a, q, a.ExecuteUICommand(a.pageExportRequest(id, args)))
 	}
-	opened := run("repo.ssh.open", cmdexec.Args{Host: f.Host, Path: f.Repo, Git: dir + "/git", Adapter: "ssh-native"})
+	opened := run("repo.ssh.open", sourceExample{Host: f.Host, Path: f.Repo, Git: dir + "/git", Adapter: "ssh-native"})
 	if opened.Status != "completed" {
 		t.Fatal(opened.Status, opened.Error)
 	}
@@ -54,7 +54,7 @@ func TestDetailUIRealSSHModeFailureRetryCancelAndOriginalMetadata(t *testing.T) 
 		if err := tt.Click(label); err != nil {
 			t.Fatal(err)
 		}
-		r := mustUICommandResult(t, a, a.commands.order[len(a.commands.order)-1])
+		r := mustUICommandResult(t, a, a.commands.LatestID())
 		if r.CommandID != "detail.mode" || r.Status != "accepted" {
 			t.Fatal("mode intent", r.CommandID, r.Status, r.Error, a.error)
 		}
@@ -88,7 +88,7 @@ func TestDetailUIRealSSHModeFailureRetryCancelAndOriginalMetadata(t *testing.T) 
 	if p.timeline.Len() < 2 {
 		t.Fatal("missing uncached second commit")
 	}
-	selected := run("history.select", cmdexec.Args{Mode: "replace", Commits: []string{p.timeline.ID(1)}})
+	selected := run("history.select", historyChoiceInput{Mode: "replace", Commits: []string{p.timeline.ID(1)}})
 	if selected.Status != "completed" {
 		t.Fatal(selected.Status, selected.Error)
 	}
@@ -124,7 +124,7 @@ func TestDetailUIRealSSHModeFailureRetryCancelAndOriginalMetadata(t *testing.T) 
 	}
 	f.remote(t, "printf normal > "+owned+"/mode")
 	saved := capturePage(p)
-	roots := len(a.commands.order)
+	roots := a.commands.Len()
 	rebuilt := newPage(p.repo, p.title, p.kind)
 	applyPageInputs(rebuilt, saved)
 	rebuilt.awaitRestore(&saved)
@@ -134,7 +134,7 @@ func TestDetailUIRealSSHModeFailureRetryCancelAndOriginalMetadata(t *testing.T) 
 		fileSelectionApply(t, q)
 		tt.Frame()
 	}
-	if rebuilt.parkedReading() != nil || rebuilt.restoring() || rebuilt.commit.OID != saved.Commit || len(a.commands.order) != roots {
+	if rebuilt.parkedReading() != nil || rebuilt.restoring() || rebuilt.commit.OID != saved.Commit || a.commands.Len() != roots {
 		t.Fatal("independent remote snapshot replayed or lost target", rebuilt.commit.OID, saved.Commit, a.error)
 	}
 	t.Log("actual workspace/detail SDK + owned real SSH: mode failure/retry, original Binding, metadata copy, cancellation/late rejection/PID release, independent snapshot without user roots; original remote Git unchanged")

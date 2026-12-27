@@ -1,5 +1,7 @@
-// Cross-feature coordination. Observe history searches and submit the same navigation commands.
 package app
+
+// Cross-feature coordination. Observe history searches and submit the same navigation
+// commands.
 
 import (
 	"fmt"
@@ -12,17 +14,17 @@ import (
 )
 
 func cliBackground(s *session, p *page) cli.Data {
-	b := &p.enrich
+	enrichment := p.enrich.state
 	out := cli.Data{"status": "idle", "paused": s.suspension.Paused()}
-	if p.historyFilter().reading || !b.state.Current(p.historyIndex) {
+	if p.historyFilter().reading || !enrichment.Current(p.historyIndex) {
 		return out
 	}
-	out["loaded"], out["total"], out["hidden"], out["attempt"] = b.state.Progress().Done, b.state.Progress().Total, b.state.Hidden(), b.state.Progress().Attempt
-	if b.state.Progress().Complete {
-		out["status"], out["loaded"] = "complete", b.state.Progress().Total
+	out["loaded"], out["total"], out["hidden"], out["attempt"] = enrichment.Progress().Done, enrichment.Progress().Total, enrichment.Hidden(), enrichment.Progress().Attempt
+	if enrichment.Progress().Complete {
+		out["status"], out["loaded"] = "complete", enrichment.Progress().Total
 		return out
 	}
-	_, _, action := b.status(s, time.Now())
+	_, _, action := p.backgroundStatus(s, time.Now())
 	if action != "" {
 		out["action"] = action
 	}
@@ -32,9 +34,9 @@ func cliBackground(s *session, p *page) cli.Data {
 	case "pause":
 		out["status"] = "running"
 	case "retry":
-		out["status"], out["error"] = "failed", b.state.Progress().Failure
-		if !b.state.Progress().Retry.IsZero() {
-			out["status"], out["retryAt"] = "retrying", b.state.Progress().Retry
+		out["status"], out["error"] = "failed", enrichment.Progress().Failure
+		if !enrichment.Progress().Retry.IsZero() {
+			out["status"], out["retryAt"] = "retrying", enrichment.Progress().Retry
 		}
 	}
 	return out
@@ -51,7 +53,7 @@ func cliHistorySearch(s *session, p *page, view cliUIFindView) cli.Data {
 	if filter["complete"] == true && w.TotalKnown {
 		filter["matchCount"] = w.Total
 	}
-	if r := p.requestedQuery; r != nil && r.Kind == "history" && r.Status != "applied" {
+	if r := p.queries.Requested(); r != nil && r.Kind == "history" && r.Status != "applied" {
 		filter["requested"] = cli.FilterDescription(r.Query)
 	}
 	if f := state.failure; f != nil {
@@ -83,8 +85,8 @@ func cliHistorySearch(s *session, p *page, view cliUIFindView) cli.Data {
 	return cli.Data{"availability": view.Availability, "mode": view.Mode, "viewToken": view.ViewToken, "filter": filter, "locate": locate, "background": cliBackground(s, p)}
 }
 
-func (a *App) cliHistoryCommand(s *session, p *page, r *automation.UIFindRequest) (string, cmdexec.Args, error) {
-	args := cmdexec.Args{Repository: a.repositoryCommandKey(s), Page: p.id}
+func (a *App) cliHistoryCommand(s *session, p *page, r *automation.UIFindRequest) (string, cliHistoryInput, error) {
+	args := cliHistoryInput{Repository: a.repositoryCommandKey(s), Page: p.id}
 	if r.Scope == "background" {
 		args.Mode, args.Generation = r.Action, strconv.FormatUint(p.enrich.state.Progress().Generation, 10)
 		return "history.background", args, nil
@@ -107,7 +109,8 @@ func (a *App) cliHistoryCommand(s *session, p *page, r *automation.UIFindRequest
 				if p.historyFilter().action != "cancel" {
 					return "", args, fmt.Errorf("没有进行中的筛选")
 				}
-				return "task.cancel", a.cancelArguments(p.jobRefs(s)[pageHistorySlot]), nil
+				job := a.cancelArguments(p.jobRefs(s)[pageHistorySlot])
+				return "task.cancel", cliHistoryInput{Job: job.Job, Generation: job.Generation, Repository: job.Repository, Page: job.Page}, nil
 			}
 			return "page.query.retry", args, nil
 		}
@@ -136,4 +139,18 @@ func (a *App) cliHistoryCommand(s *session, p *page, r *automation.UIFindRequest
 		}
 	}
 	return id, args, nil
+}
+
+type cliHistoryInput struct {
+	cmdexec.Empty
+	Job        string  `json:"job,omitempty"`
+	Generation string  `json:"generation,omitempty"`
+	Scope      string  `json:"scope,omitempty"`
+	Mode       string  `json:"mode,omitempty"`
+	Direction  string  `json:"direction,omitempty"`
+	Repository string  `json:"repository,omitempty"`
+	Page       string  `json:"page,omitempty"`
+	Target     string  `json:"target,omitempty"`
+	Join       string  `json:"join,omitempty"`
+	Query      *string `json:"query,omitempty"`
 }

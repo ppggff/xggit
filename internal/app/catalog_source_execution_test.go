@@ -18,17 +18,17 @@ import (
 func TestCatalogSourcePublicProgramReloadKeepsLivePagesInverseAndOneRoot(t *testing.T) {
 	a, p, ref, wait := catalogActivationFixture(t)
 	s := a.current()
-	readRun(t, a, wait, "favorite.set", cmdexec.Args{Kind: "commit", Target: p.commit.OID, Name: "actual inverse", Enabled: cmdexec.Bool(true)})
+	readRun(t, a, wait, "favorite.set", referenceMenuInput{Kind: "commit", Target: p.commit.OID, Name: "actual inverse", Enabled: cmdexec.Bool(true)})
 	other := newPage(p.repo, "retained secondary", "history")
 	other.timeline, p.timeline = other.timeline.WithDraft(other.timeline.Draft().WithText("secondary raw")), p.timeline.WithDraft(p.timeline.Draft().WithText("unsubmitted source input"))
 	s.pages.Append(other)
 	p.files = p.files.WithOptions(p.files.Options().WithFilter("keep reading filter"))
 	past, future := s.undo.Entries(false), s.undo.Entries(true)
-	before, visits, roots := pageSnapshot(p), cmdkernel.Key(s.navigation), len(a.commands.executions)
+	before, visits, roots := pageSnapshot(p), cmdkernel.Key(s.navigation), a.commands.Count()
 	q := fileSelectionQueue(a)
-	r := waitReadLifecycle(t, a, q, a.ExecuteUICommand(a.pageExportRequest("repo.source.configure", cmdexec.Args{Repository: ref.SourceID, Git: "/usr/bin/git"})))
+	r := waitReadLifecycle(t, a, q, a.ExecuteUICommand(a.pageExportRequest("repo.source.configure", sourceExample{Repository: ref.SourceID, Git: "/usr/bin/git"})))
 	data := r.Data.(catalogSourceResult)
-	if r.Status != "completed" || !data.Validated || !data.CatalogSaved || !data.PreviousSnapshotSaved || !data.SnapshotSaved || !data.Installed || !data.ReadingReady || !data.ReusedSession || data.Retired != 0 || a.current() != s || s.current() != p || s.pages.At(1) != other || p.timeline.Draft().Text() != before.Inputs.Text || p.files.Options().Filter() != "keep reading filter" || p.commit.OID != before.Commit || other.timeline.Draft().Text() != "secondary raw" || len(a.commands.executions) != roots+1 || len(presentationFacts(r, "repository.reloaded")) != 1 || len(presentationFacts(r, "repository.reconfigured")) != 0 {
+	if r.Status != "completed" || !data.Validated || !data.CatalogSaved || !data.PreviousSnapshotSaved || !data.SnapshotSaved || !data.Installed || !data.ReadingReady || !data.ReusedSession || data.Retired != 0 || a.current() != s || s.current() != p || s.pages.At(1) != other || p.timeline.Draft().Text() != before.Inputs.Text || p.files.Options().Filter() != "keep reading filter" || p.commit.OID != before.Commit || other.timeline.Draft().Text() != "secondary raw" || a.commands.Count() != roots+1 || len(presentationFacts(r, "repository.reloaded")) != 1 || len(presentationFacts(r, "repository.reconfigured")) != 0 {
 		t.Fatal("formal source program reload lost actual state/progress", r.Status, r.Error, data)
 	}
 	if !reflect.DeepEqual(s.undo.Entries(false), past) || !reflect.DeepEqual(s.undo.Entries(true), future) || cmdkernel.Key(s.navigation) != visits {
@@ -39,7 +39,7 @@ func TestCatalogSourcePublicProgramReloadKeepsLivePagesInverseAndOneRoot(t *test
 			t.Fatal("source continuation changed the admitted binding or target", task.Kind)
 		}
 	}
-	e := a.commands.executions[r.RequestID]
+	e := a.commands.Execution(r.RequestID)
 	if lifecycleOf(e).catalogSource != nil || lifecycleOf(e).catalogReload != nil || lifecycleOf(e).binding != nil {
 		t.Fatal("terminal source kept writable authority or task owners")
 	}
@@ -55,16 +55,16 @@ func TestCatalogSourcePublicReloadKeepsConcreteSearchContextContract(t *testing.
 	for _, id := range []string{"catalog.edit", "repo.source.configure"} {
 		t.Run(id, func(t *testing.T) {
 			a, _, ref, wait := catalogActivationFixture(t)
-			readRun(t, a, wait, "code.search", cmdexec.Args{Query: cmdexec.Text("hello")})
+			readRun(t, a, wait, "code.search", historyExample{Query: cmdexec.Text("hello")})
 			p := a.current().current()
 			if len(p.search.Matches()) == 0 || !p.search.Ready() {
 				t.Fatal("fixture has no actual search/context")
 			}
 			p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("unsubmitted source reload draft"))
 			q := fileSelectionQueue(a)
-			roots := len(a.commands.order)
-			r := waitReadLifecycle(t, a, q, a.ExecuteUICommand(a.pageExportRequest(id, cmdexec.Args{Repository: ref.SourceID, Git: "/usr/bin/git"})))
-			if r.Status != "completed" || a.current().current() != p || !p.search.Ready() || p.timeline.Draft().Text() != "unsubmitted source reload draft" || len(a.commands.order) != roots+1 || len(presentationFacts(r, "search.context.target.applied")) != 1 {
+			roots := a.commands.Len()
+			r := waitReadLifecycle(t, a, q, a.ExecuteUICommand(a.pageExportRequest(id, sourceExample{Repository: ref.SourceID, Git: "/usr/bin/git"})))
+			if r.Status != "completed" || a.current().current() != p || !p.search.Ready() || p.timeline.Draft().Text() != "unsubmitted source reload draft" || a.commands.Len() != roots+1 || len(presentationFacts(r, "search.context.target.applied")) != 1 {
 				t.Fatal("source reload lost original concrete context contract", r.Status, r.Error)
 			}
 			for _, task := range r.Tasks {
@@ -95,13 +95,13 @@ func TestCatalogSourceFormKeepsAppliedSourceAndIgnoresOtherDraftDefaults(t *test
 		}
 	}
 	values["git"] = "/usr/bin/git"
-	a.commands.panel.State = a.commands.panel.WithForm("repo.source.configure", values)
+	a.commandPanel.State = a.commandPanel.WithForm("repo.source.configure", values)
 	d, _ := findCommand("repo.source.configure")
 	args, err := parseCommandArguments(d, a.panelCommandArguments(d.UICommandSpec))
 	if err != nil || !args.Present["group"] {
 		t.Fatal(err)
 	}
-	v, err := a.resolveCatalogSource(d.ID, args)
+	v, err := a.sourceRequest(d.ID, args.DomainRaw)
 	if err != nil || v.change.Reference() != ref || v.change.Executor().Executable != "/usr/bin/git" || v.change.Location() != p.repo.Location() {
 		t.Fatal("source form did not use formal semantic preparation", err)
 	}
@@ -110,7 +110,7 @@ func TestCatalogSourceFormKeepsAppliedSourceAndIgnoresOtherDraftDefaults(t *test
 func TestCatalogSourcePublicWorktreeSwitchPreservesCanonicalPageCacheAndUndo(t *testing.T) {
 	a, p, ref, wait := catalogActivationFixture(t)
 	s := a.current()
-	readRun(t, a, wait, "favorite.set", cmdexec.Args{Kind: "commit", Target: p.commit.OID, Enabled: cmdexec.Bool(true)})
+	readRun(t, a, wait, "favorite.set", referenceMenuInput{Kind: "commit", Target: p.commit.OID, Enabled: cmdexec.Bool(true)})
 	p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("old worktree unsent input"))
 	other := newPage(p.repo, "secondary reading", "history")
 	s.pages.Append(other)
@@ -123,7 +123,7 @@ func TestCatalogSourcePublicWorktreeSwitchPreservesCanonicalPageCacheAndUndo(t *
 	}
 	linked, _ = filepath.EvalSymlinks(linked)
 	q := fileSelectionQueue(a)
-	r := waitReadLifecycle(t, a, q, a.ExecuteUICommand(a.pageExportRequest("repo.source.configure", cmdexec.Args{Repository: ref.SourceID, Path: linked})))
+	r := waitReadLifecycle(t, a, q, a.ExecuteUICommand(a.pageExportRequest("repo.source.configure", sourceExample{Repository: ref.SourceID, Path: linked})))
 	data := r.Data.(catalogSourceResult)
 	if r.Status != "completed" || !data.ReusedSession || !data.ReadingReady || data.Retired != 0 || a.current() != s || s.current() == p || s.repo.Path != linked || s.workPages[p.repo.Path] != p || p.timeline.Draft().Text() != "old worktree unsent input" || s.pages.Len() != 2 || s.pages.At(1) != other || !reflect.DeepEqual(s.undo.Entries(false), past) || len(presentationFacts(r, "repository.worktree.applied")) != 1 {
 		t.Fatal("formal source worktree transition discarded canonical reading", r.Status, r.Error, data)
@@ -131,7 +131,7 @@ func TestCatalogSourcePublicWorktreeSwitchPreservesCanonicalPageCacheAndUndo(t *
 	if facts := presentationFacts(r, "catalog.panel.changed"); len(facts) != 1 || shownCatalog(a).Selected != ref.SourceID {
 		t.Error("the receipt does not tell that the window shows the source", len(facts), shownCatalog(a).Selected)
 	}
-	r = waitReadLifecycle(t, a, q, a.ExecuteUICommand(a.pageExportRequest("repo.source.configure", cmdexec.Args{Repository: ref.SourceID, Path: p.repo.Path})))
+	r = waitReadLifecycle(t, a, q, a.ExecuteUICommand(a.pageExportRequest("repo.source.configure", sourceExample{Repository: ref.SourceID, Path: p.repo.Path})))
 	if r.Status != "completed" || s.current() != p || p.timeline.Draft().Text() != "old worktree unsent input" || !reflect.DeepEqual(s.undo.Entries(false), past) {
 		t.Fatal("return did not reuse original cached main page", r.Status, r.Error)
 	}
@@ -162,9 +162,9 @@ func TestCatalogSourcePublicPersistenceFailuresKeepExactCompletedPrefix(t *testi
 			if stage != "installation" {
 				block()
 			}
-			r := a.ExecuteUICommand(a.pageExportRequest("repo.source.configure", cmdexec.Args{Repository: ref.SourceID, Path: secondSourceRepo(t)}))
+			r := a.ExecuteUICommand(a.pageExportRequest("repo.source.configure", sourceExample{Repository: ref.SourceID, Path: secondSourceRepo(t)}))
 			if stage == "installation" {
-				e := a.commands.executions[r.RequestID]
+				e := a.commands.Execution(r.RequestID)
 				observe := e.Kernel.AfterCommit
 				e.Kernel.AfterCommit = func() {
 					observe()
@@ -200,7 +200,7 @@ func TestCatalogSourcePublicLateValidationCannotReplaceOrCancelNewTargets(t *tes
 			a, p, ref, _ := catalogActivationFixture(t)
 			before := cmdkernel.Key(a.catalog.Store().Snapshot())
 			q := fileSelectionQueue(a)
-			r := a.ExecuteUICommand(a.pageExportRequest("repo.source.configure", cmdexec.Args{Repository: ref.SourceID, Path: secondSourceRepo(t)}))
+			r := a.ExecuteUICommand(a.pageExportRequest("repo.source.configure", sourceExample{Repository: ref.SourceID, Path: secondSourceRepo(t)}))
 			var late func()
 			select {
 			case late = <-q:
@@ -231,10 +231,10 @@ func TestCatalogSourcePublicLateValidationCannotReplaceOrCancelNewTargets(t *tes
 			case "navigation-aba":
 				other := newPage(p.repo, "later navigation", "history")
 				s.pages.Append(other)
-				if x := a.ExecuteUICommand(a.pageExportRequest("page.activate", cmdexec.Args{Page: other.id})); x.Status != "completed" {
+				if x := a.ExecuteUICommand(a.pageExportRequest("page.activate", cmdexec.Address{Page: other.id})); x.Status != "completed" {
 					t.Fatal(x.Status, x.Error)
 				}
-				if x := a.ExecuteUICommand(a.pageExportRequest("page.activate", cmdexec.Args{Page: p.id})); x.Status != "completed" {
+				if x := a.ExecuteUICommand(a.pageExportRequest("page.activate", cmdexec.Address{Page: p.id})); x.Status != "completed" {
 					t.Fatal(x.Status, x.Error)
 				}
 			}
@@ -252,7 +252,7 @@ func TestCatalogSourcePublicClosedChoiceDoesNotOpenAndMissingContractFails(t *te
 	a, _, ref, _ := catalogActivationFixture(t)
 	catalogRun(t, a, "catalog.close", map[string]any{"repository": ref.SourceID})
 	q := fileSelectionQueue(a)
-	r := waitReadLifecycle(t, a, q, a.ExecuteUICommand(a.pageExportRequest("repo.source.configure", cmdexec.Args{Repository: ref.SourceID, Path: secondSourceRepo(t)})))
+	r := waitReadLifecycle(t, a, q, a.ExecuteUICommand(a.pageExportRequest("repo.source.configure", sourceExample{Repository: ref.SourceID, Path: secondSourceRepo(t)})))
 	data := r.Data.(catalogSourceResult)
 	if r.Status != "completed" || !data.CatalogSaved || data.Installed || data.PreviousSnapshotSaved || a.sessions.Len() != 0 || len(presentationFacts(r, "repository.reconfigured")) != 0 {
 		t.Fatal("closed source choice opened a session", r.Status, r.Error, data)
@@ -269,8 +269,8 @@ func TestCatalogSourcePublicSavedChoiceFailureRestoresDescriptorsWithoutReplayAn
 	original, target := a.current(), secondSourceRepo(t)
 	target, _ = filepath.EvalSymlinks(target)
 	q := fileSelectionQueue(a)
-	r := a.ExecuteUICommand(a.pageExportRequest("repo.source.configure", cmdexec.Args{Repository: ref.SourceID, Path: target}))
-	e := a.commands.executions[r.RequestID]
+	r := a.ExecuteUICommand(a.pageExportRequest("repo.source.configure", sourceExample{Repository: ref.SourceID, Path: target}))
+	e := a.commands.Execution(r.RequestID)
 	observe := e.Kernel.AfterCommit
 	path := filepath.Join(workspacePath(), "session.json")
 	var previous []byte
@@ -310,8 +310,8 @@ func TestCatalogSourcePublicSavedChoiceFailureRestoresDescriptorsWithoutReplayAn
 	catalogLoadForTest(t, b)
 	b.catalogPrepareRestore()
 	b.restorePanels()
-	if len(b.commands.executions) != 0 || b.catalog.Slot().Busy || b.openJob.Busy || len(b.prefs.OpenSessions) != 1 || b.prefs.OpenSessions[0].Path != target {
-		t.Fatal("restart replayed source work or ignored applied default", len(b.commands.executions), b.catalog.Slot().Busy, b.openJob.Busy, len(b.prefs.OpenSessions), b.prefs.ActiveRepo, target)
+	if b.commands.Count() != 0 || b.catalog.Slot().Busy || b.openJob.Busy || len(b.prefs.OpenSessions) != 1 || b.prefs.OpenSessions[0].Path != target {
+		t.Fatal("restart replayed source work or ignored applied default", b.commands.Count(), b.catalog.Slot().Busy, b.openJob.Busy, len(b.prefs.OpenSessions), b.prefs.ActiveRepo, target)
 	}
 	old, ok := b.catalogReading(ref)
 	if !ok || old.Pages[0].Inputs.Text != "saved original source raw input" {
@@ -323,7 +323,7 @@ func TestCatalogSourcePublicSavedChoiceFailureRestoresDescriptorsWithoutReplayAn
 	// live owners. An explicit retry installs the applied choice without a fake
 	// second catalog-save fact.
 	catalogLoadForTest(t, a)
-	r = waitReadLifecycle(t, a, q, a.ExecuteUICommand(a.pageExportRequest("repo.source.configure", cmdexec.Args{Repository: ref.SourceID, Path: target})))
+	r = waitReadLifecycle(t, a, q, a.ExecuteUICommand(a.pageExportRequest("repo.source.configure", sourceExample{Repository: ref.SourceID, Path: target})))
 	data := r.Data.(catalogSourceResult)
 	if r.Status != "completed" || data.CatalogSaved || !data.Installed || !data.ReadingReady || len(presentationFacts(r, "catalog.source.bound")) != 0 || a.current() == original || a.current().repo.Path != target {
 		t.Fatal("explicit retry repeated save or failed actual installation", r.Status, r.Error, data)
@@ -345,7 +345,7 @@ func TestCatalogSourcePublicInstalledReadingFailureAndCancellationKeepInstalledP
 				t.Fatal(err)
 			}
 			q := fileSelectionQueue(a)
-			r := a.ExecuteUICommand(a.pageExportRequest("repo.source.configure", cmdexec.Args{Repository: ref.SourceID, Git: program}))
+			r := a.ExecuteUICommand(a.pageExportRequest("repo.source.configure", sourceExample{Repository: ref.SourceID, Git: program}))
 			validation := receiveProfileCallback(t, q)
 			if mode == "fail" {
 				if err := os.WriteFile(control, []byte("fail"), 0600); err != nil {

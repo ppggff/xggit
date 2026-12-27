@@ -32,7 +32,7 @@ func TestFileListPendingSelectionAndCursor(t *testing.T) {
 			first := automation.ObjectRequest{Action: "read", URI: queryFilesURI, Limit: 1, Include: []string{"files"}}
 			start := f.object(t, first)
 			original := p.displayedReading()
-			request := a.ExecuteUICommand(a.pageExportRequest("file.select", cmdexec.Args{Path: pending}))
+			request := a.ExecuteUICommand(a.pageExportRequest("file.select", fileSelectionInput{Path: pending}))
 			if request.Status != "accepted" {
 				t.Fatal(request.Status, request.Error)
 			}
@@ -69,18 +69,18 @@ func TestFileListPendingSelectionAndCursor(t *testing.T) {
 func TestFileListPreviewKeepsPatchAndPagination(t *testing.T) {
 	f := newQueryFixture(t)
 	a := f.app
-	readRun(t, a, f.wait, "file.select", cmdexec.Args{Path: "other.txt"})
+	readRun(t, a, f.wait, "file.select", fileSelectionInput{Path: "other.txt"})
 	before := f.selectedFileRow(t)
 	req := automation.ObjectRequest{Action: "read", URI: queryFilesURI, Limit: 1}
 	first := f.object(t, req)
-	readRun(t, a, f.wait, "file.view", cmdexec.Args{Mode: "source"})
+	readRun(t, a, f.wait, "file.view", displayExample{Mode: "source"})
 	req.Cursor = first["nextCursor"].(string)
 	last := f.object(t, req)
 	row := last["items"].([]any)[0].(map[string]any)
 	if row["address"] != before["address"] || row["selected"] != true || first["viewToken"] == last["viewToken"] {
 		t.Fatal("viewer identity and list identity must be independent", row)
 	}
-	readRun(t, a, f.wait, "files.filter", cmdexec.Args{Query: cmdexec.Text("README")})
+	readRun(t, a, f.wait, "files.filter", filesExample{Query: cmdexec.Text("README")})
 	only := f.object(t, automation.ObjectRequest{Action: "read", URI: queryFilesURI})
 	if only["total"] != float64(1) || only["items"].([]any)[0].(map[string]any)["selected"] != false ||
 		f.selectedFileRow(t)["address"] != before["address"] {
@@ -91,7 +91,7 @@ func TestFileListPreviewKeepsPatchAndPagination(t *testing.T) {
 func TestFileListTreeStatusDoesNotChangeSource(t *testing.T) {
 	f := newQueryFixture(t)
 	a, p := f.app, f.page
-	readRun(t, a, f.wait, "detail.mode", cmdexec.Args{Mode: "tree"})
+	readRun(t, a, f.wait, "detail.mode", compareExample{Mode: "tree"})
 	listed := slices.Clone(p.files.Files())
 	item := f.selectedFileRow(t)
 	path := item["path"].(string)
@@ -112,7 +112,7 @@ func TestFileListTreeStatusDoesNotChangeSource(t *testing.T) {
 		}
 	}
 	check("M")
-	request := a.ExecuteUICommand(a.pageExportRequest("comparison.configure", cmdexec.Args{IgnoreSpace: cmdexec.Bool(!p.Comparison.IgnoreSpace)}))
+	request := a.ExecuteUICommand(a.pageExportRequest("comparison.configure", compareExample{IgnoreSpace: cmdexec.Bool(!p.Comparison.IgnoreSpace)}))
 	if request.Status != "accepted" {
 		t.Fatal(request.Status, request.Error)
 	}

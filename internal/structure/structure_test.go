@@ -20,7 +20,7 @@ var fieldsText string
 
 // Files that still have to move into a feature package. Lower it with every
 // file that leaves; it reaches zero when the division is complete.
-const unsplit = 42
+const unsplit = 0
 
 const root = "../.."
 
@@ -69,6 +69,13 @@ func TestEveryHostFileHasAnOwner(t *testing.T) {
 	}
 	n := 0
 	for _, f := range files {
+		src, err := os.ReadFile(filepath.Join(root, "internal/app", f.Name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := CheckRole(f, src); err != nil {
+			t.Error(err)
+		}
 		if f.Kind == "split" {
 			n++
 		}
@@ -89,7 +96,7 @@ func TestEverySharedFieldHasAnOwner(t *testing.T) {
 		lower(t, files, fields, host)
 		return
 	}
-	for _, issue := range slices.Concat(CheckFields(fields, files, host), CheckCalls(files, host), CheckValues(host), CheckStates(host)) {
+	for _, issue := range slices.Concat(CheckFields(fields, files, host), CheckCalls(files, host), CheckValues(host), CheckStates(host), CheckServices(host)) {
 		t.Error(issue)
 	}
 }
@@ -145,6 +152,17 @@ func TestImportRules(t *testing.T) {
 }
 
 func TestNewFilesFieldsAndWritesAreRefused(t *testing.T) {
+	for source, allow := range map[string]bool{
+		"//go:build qa\n\npackage app\n\n// Native mount. Forward reports from the list.\n\nimport \"os\"": true,
+		"package app\n": false,
+		"package app\n// Registration. Choose the list.\n":    false,
+		"package app\n// Native mount.\n":                     false,
+		"package app\nconst label = `// Native mount. Fake.`": false,
+	} {
+		if err := CheckRole(File{Name: "list.go", Kind: "mount"}, []byte(source)); (err == nil) != allow {
+			t.Errorf("wrong file role result for %q, got %v", source, err)
+		}
+	}
 	files := []File{{"tag.go", "tag", "split"}, {"app.go", "app", "coordination"}}
 	if got := CheckFiles(files, []string{"tag.go", "app.go", "extra.go"}); !slices.Equal(got, []string{"new host file has no owner: extra.go"}) {
 		t.Errorf("files %q", got)
@@ -183,13 +201,13 @@ func (p *page) openTag(name string) { p.tag = append(p.tag, name); p.tagVersion.
 		return CheckFields(table, files, host)
 	}
 	for source, want := range map[string]string{
-		"package app\nfunc read(p *page) int { return len(p.tag) + int(p.tagVersion) }\n":           "",
-		"package app\nfunc f(p *page) { p.tag = nil }\n":                                            "page.tag is written 1 times outside tag, was 0",
-		"package app\nfunc f(p *page) { p.Path = \"\" }\n":                                          "page.Target is written 1 times outside tag, was 0",
-		"package app\nfunc f(p *page) { p.Clear() }\n":                                              "page.Target is written 1 times outside tag, was 0",
-		"package app\nfunc f(p *page) { p.Target.Clear() }\n":                                       "page.Target is written 1 times outside tag, was 0",
-		"package app\nfunc f(p *page) string { return p.Text() }\n":                                 "",
-		"package app\ntype App struct{}; type session struct{}; type detailSlot struct{}\n":         "no such shared struct: historyPageState; no such shared struct: pageState",
+		"package app\nfunc read(p *page) int { return len(p.tag) + int(p.tagVersion) }\n": "",
+		"package app\nfunc f(p *page) { p.tag = nil }\n":                                  "page.tag is written 1 times outside tag, was 0",
+		"package app\nfunc f(p *page) { p.Path = \"\" }\n":                                "page.Target is written 1 times outside tag, was 0",
+		"package app\nfunc f(p *page) { p.Clear() }\n":                                    "page.Target is written 1 times outside tag, was 0",
+		"package app\nfunc f(p *page) { p.Target.Clear() }\n":                             "page.Target is written 1 times outside tag, was 0",
+		"package app\nfunc f(p *page) string { return p.Text() }\n":                       "",
+		"package app\ntype App struct{}; type session struct{}; type detailSlot struct{}; type uiCommandPanel struct{}; type definitionRuntime struct{}; type sequenceRuntime struct{}; type workspaceRuntime struct{}\n": "no such shared struct: historyPageState; no such shared struct: pageState",
 		"package app\nfunc f(p *page) { p.tag[0] = \"\" }\n":                                        "page.tag is written 1 times outside tag, was 0",
 		"package app\nfunc f(p *page) *[]string { return &p.tag }\n":                                "page.tag is written 1 times outside tag, was 0",
 		"package app\nfunc f(p *page) { p.tagVersion.next() }\n":                                    "page.tagVersion is written 1 times outside tag, was 0",
@@ -209,18 +227,50 @@ func (p *page) openTag(name string) { p.tag = append(p.tag, name); p.tagVersion.
 			t.Errorf("%s got %q, want %q", source, got, want)
 		}
 	}
+	table[0].Outside = 1
+	if issues := check("package app\nfunc f(p *page){p.tag=nil}"); !strings.Contains(strings.Join(issues, "\n"), "outside writes cannot be allowed: page.tag") {
+		t.Error("the table admitted a foreign writer", issues)
+	}
+	table[0].Outside = 0
+	for _, class := range []string{"runtime", "content"} {
+		table[0].Class = class
+		if issues := check("package app\n"); !strings.Contains(strings.Join(issues, "\n"), "saves "+class+" instead of state: page.tag") {
+			t.Error("the table admitted a saved "+class, issues)
+		}
+	}
+	table[0].Class = "state"
 	table[1].Saved, table[1].Owner = "Reading.Missing", "tags"
 	table[0].Class = "derived"
 	got := check("package app\n")
 	want := []string{
 		"no such saved field: page.tagVersion Reading.Missing",
 		"page.tagVersion is written 1 times outside tags, was 0",
+		"saves runtime instead of state: page.tagVersion",
 		"saves what a computation provides: page.tag",
 		"unknown owner: page.tagVersion tags",
 	}
 	if !slices.Equal(got, want) {
 		t.Errorf("table errors %q", got)
 	}
+	// State embedded in a feature engine needs its own attribution. The
+	// runtime wrapper cannot claim the whole checkpoint.
+	write("internal/feature/work/work.go", "package work\ntype State struct{ shown bool }; type Engine struct { State State; Step int }\n")
+	table = []Field{{"page", "tag", "tag", "state", "Tag,Reading.TagX", 0}, {"page", "tagVersion", "tag", "runtime", "-", 0}, {"page", "Target", "tag", "state", "-", 0}, {"page", "work", "tag", "runtime", "-", 0}}
+	if got := check("package app\n"); !slices.Equal(got, []string{"new shared field has no owner: page.work.State"}) {
+		t.Error("missing state row", got)
+	}
+	table = append(table, Field{"page", "work.State", "tag", "state", "Tag", 0})
+	if got := check("package app\n"); len(got) != 0 {
+		t.Fatal(got)
+	}
+	if got := check("package app\nfunc f(p,q *page){p.work.State=q.work.State}"); !slices.Contains(got, "page.work.State is written 1 times outside tag, was 0") {
+		t.Error("unprotected feature state", got)
+	}
+	table[len(table)-1].Owner = "app"
+	if got := check("package app\n"); !slices.Contains(got, "feature state changes owner: page.work.State") {
+		t.Error("mismatched owner", got)
+	}
+
 }
 
 func TestValuesAreReplacedNotChanged(t *testing.T) {
@@ -292,7 +342,10 @@ func TestFeatureStatesHaveNoWritableFields(t *testing.T) {
 	write("go.mod", "module xggit\n\ngo 1.27\n")
 	write("internal/app/app.go", "package app\nimport \"xggit/internal/feature/box\"\nvar State struct{ Open bool }\nvar _ box.Window\n")
 	for source, want := range map[string]string{
-		"type State struct { open bool; window Window }":                               "",
+		"type core interface { A(); B(); C(); D() }; type Host interface { core; D(); E(); F(); G(); H(); I(); J(); K(); L() }": "",
+		"type core interface { A(); B(); C(); D() }; type Host interface { core; E(); F(); G(); H(); I(); J(); K(); L(); M() }": "box.Host exposes 13 methods (limit 12 including embedded interfaces)",
+		"type private interface { A(); B(); C(); D(); E(); F(); G(); H(); I(); J(); K(); L(); M() }; type Ports = private":      "box.Ports exposes 13 methods (limit 12 including embedded interfaces)",
+		"type State struct { open bool; window Window }":                                                                        "",
 		"type Other struct { Window }":                                                 "",
 		"type State struct { Size int }":                                               "box.State.Size can be written outside the feature",
 		"type content struct { Window; n int }; type State struct { content }":         "box.State.Open can be written outside the feature; box.State.Window can be written outside the feature",
@@ -303,7 +356,7 @@ func TestFeatureStatesHaveNoWritableFields(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if got := strings.Join(CheckStates(host), "; "); got != want {
+		if got := strings.Join(slices.Concat(CheckStates(host), CheckServices(host)), "; "); got != want {
 			t.Errorf("%s: %q", source, got)
 		}
 	}

@@ -44,6 +44,9 @@ func declaredName(expr ast.Expr) string {
 // valueName is the key under which a constant declared in rel is kept, and
 // declaredValue finds the constant that rel refers to by name.
 func valueName(rel, name string) string {
+	if strings.Contains(name, ".") {
+		return name
+	}
 	if pkg := featureName(rel); pkg != "" {
 		return pkg + "." + name
 	}
@@ -55,9 +58,6 @@ func valueName(rel, name string) string {
 
 func declaredValue(values map[string]string, rel, name string) string {
 	v := values[valueName(rel, name)]
-	if v == "" || strings.Contains(name, ".") {
-		v = values[name]
-	}
 	if other, ok := strings.CutPrefix(v, sameAs); ok {
 		return values[other]
 	}
@@ -215,6 +215,7 @@ func featureBindings(r *Report, rel string, file *ast.File) []string {
 		return nil
 	}
 	var bound []string
+	bootstrapped := false
 	for _, imp := range file.Imports {
 		if imp.Name != nil && (literal(imp.Path) == featurePackage || strings.HasPrefix(literal(imp.Path), featurePackage+"/")) {
 			r.Violations = append(r.Violations, "feature package is reviewed by its own name: "+rel)
@@ -226,6 +227,28 @@ func featureBindings(r *Report, rel string, file *ast.File) []string {
 		known := map[ast.Node]bool{}
 		if fn != nil {
 			known[fn.Name] = rel == bindingFile || list
+			// Only these builders may receive the list. Neither can construct a
+			// second installation, even in the same file.
+			builder := rel == "internal/app/ui_commands.go" && fn.Name.Name == "buildCommandDefinitions" ||
+				rel == "internal/app/command_availability.go" && fn.Name.Name == "buildCommandAvailabilityProfiles"
+			if builder && fn.Recv == nil && len(fn.Type.Params.List) == 1 {
+				arg := fn.Type.Params.List[0]
+				if rows, ok := arg.Type.(*ast.ArrayType); ok && rows.Len == nil && len(arg.Names) == 1 && callName(rows.Elt) == "registeredFeature" {
+					known[rows.Elt] = true
+				}
+			}
+			if rel == "internal/app/command_registry.go" && fn.Recv == nil && fn.Name.Name == "init" && fn.Body != nil {
+				for _, stmt := range fn.Body.List {
+					set, ok := stmt.(*ast.AssignStmt)
+					if !ok || set.Tok != token.DEFINE || len(set.Rhs) != 1 || len(set.Lhs) != 1 || callName(set.Lhs[0]) != "features" {
+						continue
+					}
+					if call, ok := set.Rhs[0].(*ast.CallExpr); ok && callName(call.Fun) == "registeredFeatures" && len(call.Args) == 0 && !bootstrapped {
+						known[call.Fun] = true
+						bootstrapped = true
+					}
+				}
+			}
 		}
 		if list && !plainBindings(fn) {
 			r.Violations = append(r.Violations, "feature joins the application outside the list: "+rel)
@@ -250,7 +273,7 @@ func featureBindings(r *Report, rel string, file *ast.File) []string {
 					return true
 				}
 				outside := v.Name == "bindFeature"
-				outside = outside || v.Name == "registeredFeatures" && !slices.Contains([]string{"internal/app/features.go", "internal/app/command_registry.go", "internal/app/command_availability.go"}, rel)
+				outside = outside || v.Name == "registeredFeatures"
 				outside = outside || slices.Contains([]string{"registeredFeature", "featureCommand", "featureRule"}, v.Name) && rel != bindingFile && !list
 				if outside {
 					r.Violations = append(r.Violations, "feature joins the application outside the list: "+rel)

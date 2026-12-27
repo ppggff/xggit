@@ -77,6 +77,8 @@ func TestUpdateStepsKeepToTheirOwners(t *testing.T) {
 		{updatesDir + "check.go", "", `func helper(u *Engine, h Host){u.control.PrepareCheck(facts{h, &u.task}, false)}`, outside},
 		{updatesDir + "check.go", "", `func helper(u *Engine){u.control.ReleaseCheck(nil)}`, outside},
 		{updatesDir + "check.go", "", `func helper(h Host){h.Worker(nil, nil)(feature.Work{})}`, outside},
+		{updatesDir + "check.go", "", `func helper(h Host){ _ = h.CommandWork() }`, outside},
+		{updatesDir + "cancel.go", `id := h.CommandWork().Answer(e).Request()`, `id := h.CommandWork().Answer(e).Request(); h.CommandWork().Worker(e,nil)(feature.Work{})`, outside},
 		{updatesDir + "install.go", "", `func helper(u *Engine){f := u.control.ApplyInstall; _ = f}`, outside},
 		{updatesDir + "install.go", "", `func (i installHost) Settled(){i.h.Updates().control.ReleaseInstall(nil, nil)}`, outside},
 		{updatesDir + "install.go", "", `func (i installHost) Reset(){_, _ = i.h.Snapshot()}`, outside},

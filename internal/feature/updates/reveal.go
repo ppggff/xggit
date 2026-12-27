@@ -42,7 +42,7 @@ func (v *reveal) Start(h Host) (feature.Start, error) {
 
 func (v *reveal) Apply(h Host, e *cmdexec.Execution) error {
 	u := h.Updates()
-	return u.reveals.ApplyReveal(revealHost{facts{h, &u.reveal}, h.Worker(e, &u.reveal)}, v.run)
+	return u.reveals.ApplyReveal(revealHost{facts{h, &u.reveal}, h.CommandWork().Worker(e, &u.reveal)}, v.run)
 }
 
 func (v *reveal) TaskGuard(generation uint64) cmdkernel.Guard {

@@ -3,6 +3,7 @@ package search
 import (
 	"slices"
 
+	"xggit/internal/cmdkernel"
 	"xggit/internal/feature"
 	"xggit/internal/searchread"
 	"xggit/internal/stdwidgets"
@@ -158,6 +159,17 @@ func (p Panel) Closed() Panel {
 	p.open = false
 	p.changes++
 	return p
+}
+
+// CloseAfterReplay preserves the submitted filter and input lifetime.
+// The two facts describe the same pair of panel values the page switches.
+func (p Panel) CloseAfterReplay(owner cmdkernel.Owner) (Panel, cmdkernel.Effect) {
+	target := func(v Panel) cmdkernel.Target {
+		status := feature.PresentationSummary{Kind: "panel", Field: "search-records", Visible: v.Open()}
+		return cmdkernel.Target{Owner: owner, Facts: cmdkernel.Facts{feature.PresentationFact.Of(&status)}}
+	}
+	next := p.Closed()
+	return next, cmdkernel.Effect{Kind: "panel.closed", Before: target(p), After: target(next)}
 }
 
 func (p Panel) Filtered(filter string) Panel {

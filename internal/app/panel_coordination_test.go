@@ -25,7 +25,7 @@ func TestDiagramModesCommandAndFileScopedRestore(t *testing.T) {
 	installMarkdownViewFixture(p)
 	p.preview = 2
 	d := markdownUIState(p).Diagrams[0]
-	r := a.invokeReadingPresentation(p, "markdown.diagram", "test", cmdexec.Args{Target: fmt.Sprint(d.Index), Revision: d.Key, Mode: "source"})
+	r := a.invokeReadingPresentation(p, "markdown.diagram", "test", focusExample{Target: fmt.Sprint(d.Index), Revision: d.Key, Mode: "source"})
 	if r.Status != "completed" || len(r.Receipts) != 1 || markdownUIState(p).Diagrams[0].Mode != "source" || markdownUIState(p).Diagrams[1].Mode != "graph" {
 		t.Fatal(r, markdownUIState(p))
 	}
@@ -40,9 +40,9 @@ func TestDiagramModesCommandAndFileScopedRestore(t *testing.T) {
 	q.fileBody = q.fileBody.WithOutline(parsedMarkdownTOC(source))
 	installMarkdownViewFixture(q)
 	q.detail.next.reading = &saved
-	before := len(a.commands.order)
+	before := a.commands.Len()
 	restoreReadingPreview(q)
-	if markdownUIState(q).Diagrams[0].Mode != "source" || len(a.commands.order) != before {
+	if markdownUIState(q).Diagrams[0].Mode != "source" || a.commands.Len() != before {
 		t.Fatal("diagram restore lost mode or replayed command")
 	}
 	changed := strings.ReplaceAll(source, "A --> B", "A --> X")
@@ -52,7 +52,7 @@ func TestDiagramModesCommandAndFileScopedRestore(t *testing.T) {
 	if markdownUIState(q).Diagrams[0].Mode != "graph" {
 		t.Fatal("mode applied to replaced block")
 	}
-	bad := a.invokeReadingPresentation(p, "markdown.diagram", "test", cmdexec.Args{Target: fmt.Sprint(d.Index), Revision: "old", Mode: "graph"})
+	bad := a.invokeReadingPresentation(p, "markdown.diagram", "test", focusExample{Target: fmt.Sprint(d.Index), Revision: "old", Mode: "graph"})
 	if bad.Status != "rejected" || markdownUIState(p).Diagrams[0].Mode != "source" {
 		t.Fatal("stale block changed mode", bad)
 	}
@@ -91,17 +91,17 @@ func TestControlledPopoverDismissalsUseCommands(t *testing.T) {
 				if !opened() {
 					t.Fatal("did not open", a.error)
 				}
-				before := len(a.commands.order)
+				before := a.commands.Len()
 				if escape {
 					tt.Key(0, ui.KeyEscape)
 				} else {
 					tt.ClickAt(990, 450)
 				}
 				settleKeyboard(tt)
-				if opened() || len(a.commands.order) != before+1 {
-					t.Fatal("dismiss bypassed command", panel, opened(), a.commands.order, a.error)
+				if opened() || a.commands.Len() != before+1 {
+					t.Fatal("dismiss bypassed command", panel, opened(), a.commands.RequestIDs(), a.error)
 				}
-				r, _ := a.UICommandResult(a.commands.order[len(a.commands.order)-1])
+				r, _ := a.UICommandResult(a.commands.LatestID())
 				if len(r.Receipts) == 0 {
 					t.Fatal("no close receipt", r)
 				}
@@ -125,25 +125,25 @@ func TestSearchReplayDismissesOnlyAfterActualSuccess(t *testing.T) {
 			if mode == "recording-disabled" {
 				a.operationStore().SetEnabled(false)
 			}
-			r := a.invokePageCommandResult("search.replay", s, p, cmdexec.Args{Target: v.ID})
+			r := a.invokePageCommandResult("search.replay", s, p, actionExample{Target: v.ID})
 			if r.Status != "accepted" || !p.searchPanel.Open() {
 				t.Fatal("admission closed source", r, a.error)
 			}
 			destination := s.current()
 			switch mode {
 			case "canceled":
-				a.ExecuteUICommand(a.pageCommandRequest("task.cancel", string(cmdexec.EncodeArgs(cmdexec.Args{Job: "history", Repository: a.repositoryCommandKey(s), Page: destination.id, Generation: fmt.Sprint(destination.primaryJob.Seq)}))))
+				a.ExecuteUICommand(a.pageCommandRequest("task.cancel", string(cmdexec.EncodeArgs(jobExample{Job: "history", Repository: a.repositoryCommandKey(s), Page: destination.id, Generation: fmt.Sprint(destination.primaryJob.Seq)}))))
 			case "reopened", "reopened-restored-inputs":
-				a.invokeReadingPresentation(p, "layout.panel", "test", cmdexec.Args{Panel: "search-records", Visible: cmdexec.Bool(false)})
-				a.invokeReadingPresentation(p, "layout.panel", "test", cmdexec.Args{Panel: "search-records", Visible: cmdexec.Bool(true)})
+				a.invokeReadingPresentation(p, "layout.panel", "test", focusExample{Panel: "search-records", Visible: cmdexec.Bool(false)})
+				a.invokeReadingPresentation(p, "layout.panel", "test", focusExample{Panel: "search-records", Visible: cmdexec.Bool(true)})
 				if mode == "reopened-restored-inputs" {
 					applyInputs(p, captureInputs(p))
 				}
 			case "edited":
-				a.invokeReadingPresentation(p, "search.input", "test", cmdexec.Args{Target: "search-records", Query: cmdexec.Text("later")})
+				a.invokeReadingPresentation(p, "search.input", "test", focusExample{Target: "search-records", Query: cmdexec.Text("later")})
 			case "edited-reverted":
-				a.invokeReadingPresentation(p, "search.input", "test", cmdexec.Args{Target: "search-records", Query: cmdexec.Text("later")})
-				a.invokeReadingPresentation(p, "search.input", "test", cmdexec.Args{Target: "search-records", Query: cmdexec.Text("")})
+				a.invokeReadingPresentation(p, "search.input", "test", focusExample{Target: "search-records", Query: cmdexec.Text("later")})
+				a.invokeReadingPresentation(p, "search.input", "test", focusExample{Target: "search-records", Query: cmdexec.Text("")})
 			case "closed-source":
 				s.pages = workspacenav.Restore(s.pages.Snapshot()[1:], 0)
 				delete(s.workPages, p.repo.Path)
@@ -172,7 +172,7 @@ func TestSearchReplayDismissesOnlyAfterActualSuccess(t *testing.T) {
 }
 
 // Preserve the stable page command path while returning its execution to tests.
-func (a *App) invokePageCommandResult(id string, s *session, p *page, args cmdexec.Args) cmdexec.Result {
+func (a *App) invokePageCommandResult(id string, s *session, p *page, args actionExample) cmdexec.Result {
 	args.Repository = a.repositoryCommandKey(s)
 	args.Page = p.id
 	return a.invokeCommand(id, "test", args)

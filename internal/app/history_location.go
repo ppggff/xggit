@@ -1,7 +1,7 @@
 package app
 
-// Cross-feature coordination. Resolve the originating page and the history tab
-// that may receive the location.
+// Cross-feature coordination. Resolve the originating page and the history tab that may
+// receive the location.
 
 import (
 	"fmt"
@@ -12,14 +12,14 @@ import (
 
 // Page identifies the originating open page. The repository's main history is
 // the destination; explicit owners never activate a different repository.
-func (a *App) resolveHistoryLocation(args cmdexec.Args) (*historyLocationIntent, error) {
+func (a *App) resolveHistoryLocation(args history.Plan) (*historyLocationIntent, error) {
 	if a.closing {
 		return nil, fmt.Errorf("应用正在关闭")
 	}
 	if a.workspacePanelOpen() {
 		return nil, fmt.Errorf("请先关闭当前面板")
 	}
-	owner, source, err := a.commandOwnerPage(args, func(p *page) bool { return p != nil })
+	owner, source, err := a.commandOwnerPage(cmdexec.Address{Repository: args.Repository, Page: args.Page}, func(p *page) bool { return p != nil })
 	if err != nil {
 		return nil, err
 	}
@@ -39,19 +39,19 @@ func (a *App) resolveHistoryLocation(args cmdexec.Args) (*historyLocationIntent,
 	return v, nil
 }
 
-func (a *App) resolveSearchLocation(args cmdexec.Args) (*historyLocationIntent, error) {
+func (a *App) resolveSearchLocation(args history.Plan) (*historyLocationIntent, error) {
 	if args.Mode != "" {
 		return nil, nil
 	}
-	s, p, err := a.commandOwnerPage(args, func(p *page) bool { return p != nil })
+	s, p, err := a.commandOwnerPage(cmdexec.Address{Repository: args.Repository, Page: args.Page}, func(p *page) bool { return p != nil })
 	if err != nil {
 		return nil, err
 	}
-	text, locate := (history.Plan{Kind: args.Kind, Query: args.Query}).SearchDestination(p.timeline.Draft())
+	text, locate := args.SearchDestination(p.timeline.Draft())
 	if !locate {
 		return nil, nil
 	}
-	v, err := a.resolveHistoryLocation(cmdexec.Args{Repository: a.repositoryCommandKey(s), Page: p.id, Target: text})
+	v, err := a.resolveHistoryLocation(history.Plan{Repository: a.repositoryCommandKey(s), Page: p.id, Target: text})
 	if err == nil {
 		copy := args
 		v.searchInputs = &copy

@@ -81,8 +81,15 @@ func checkFeatureState(r *Report, packages []*appsource.Package) {
 				issue(where, "holds something that acts")
 			}
 		}
+		checkBorrowedCollections(pkg, issue)
 		scope := pkg.Host.Scope()
 		names := []string{"State"}
+		switch pkg.Path {
+		case "xggit/internal/feature/avatars":
+			names = append(names, "Authors")
+		case "xggit/internal/feature/external":
+			names = append(names, "Window", "Repository")
+		}
 		if pkg.Path == "xggit/internal/feature/workspace" {
 			names = append(names, "Offline", "Deferred")
 		}
@@ -287,4 +294,66 @@ func plainReadingLayout(pkg, path, name string) bool {
 		}
 	}
 	return false
+}
+
+// checkBorrowedCollections rejects a method that publishes the receiver's own
+// map or slice. Indexing, reslicing and conversions between collection types
+// can all preserve the original storage. A clone or a read-only view can be
+// returned instead. Nested values also need their feature's isolation tests.
+func checkBorrowedCollections(pkg *appsource.Package, issue func(string, string)) {
+	for _, file := range pkg.Files {
+		for _, decl := range file.Decls {
+			fn, ok := decl.(*ast.FuncDecl)
+			if !ok || fn.Recv == nil || !fn.Name.IsExported() || len(fn.Recv.List[0].Names) != 1 || fn.Body == nil {
+				continue
+			}
+			receiver := pkg.Info.Defs[fn.Recv.List[0].Names[0]]
+			ast.Inspect(fn.Body, func(n ast.Node) bool {
+				ret, ok := n.(*ast.ReturnStmt)
+				if !ok {
+					return true
+				}
+				for _, e := range ret.Results {
+					if borrowedCollection(pkg.Info, e, receiver) {
+						issue(FunctionName(pkg.FileSet, fn), "returns writable storage")
+					}
+				}
+				return true
+			})
+		}
+	}
+}
+
+func borrowedCollection(info *types.Info, e ast.Expr, receiver types.Object) bool {
+	switch info.TypeOf(e).Underlying().(type) {
+	case *types.Map, *types.Slice:
+	default:
+		return false
+	}
+	for {
+		switch v := ast.Unparen(e).(type) {
+		case *ast.Ident:
+			return info.Uses[v] == receiver
+		case *ast.SelectorExpr:
+			e = v.X
+		case *ast.StarExpr:
+			e = v.X
+		case *ast.IndexExpr:
+			e = v.X
+		case *ast.SliceExpr:
+			e = v.X
+		case *ast.CallExpr:
+			if !info.Types[v.Fun].IsType() || len(v.Args) != 1 {
+				return false
+			}
+			switch info.TypeOf(v.Args[0]).Underlying().(type) {
+			case *types.Map, *types.Slice:
+				e = v.Args[0]
+			default:
+				return false
+			}
+		default:
+			return false
+		}
+	}
 }

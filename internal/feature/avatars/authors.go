@@ -8,6 +8,7 @@ import (
 
 	"xggit/internal/avatar"
 	"xggit/internal/gitread"
+	"xggit/internal/rowset"
 )
 
 // Rows is how many commits after the reading position get pictures.
@@ -24,8 +25,8 @@ type Authors struct {
 	retry    time.Time
 }
 
-// Emails maps an author name to an address. The map never changes.
-func (a Authors) Emails() map[string]string { return a.emails }
+// Emails looks up addresses for rows that carry only a name.
+func (a Authors) Emails() rowset.Lookup[string] { return rowset.Published(a.emails) }
 
 // Host is where the repository is hosted, or "".
 func (a Authors) Host() string { return a.host }

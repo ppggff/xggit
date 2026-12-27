@@ -10,7 +10,7 @@ import (
 
 func TestHistorySlashTypeChooserPreservesDraftAndUsesCommand(t *testing.T) {
 	a, p, wait := readingFixture(t)
-	readRun(t, a, wait, "search.input", cmdexec.Args{Query: cmdexec.Text("未提交草稿"), Kind: "commit"})
+	readRun(t, a, wait, "search.input", historyMenuInput{Query: cmdexec.Text("未提交草稿"), Kind: "commit"})
 	before := p.timeline.Query()
 	r := historyui.New()
 	tt := ui.NewTester(func(c *ui.Context) {
@@ -30,7 +30,7 @@ func TestHistorySlashTypeChooserPreservesDraftAndUsesCommand(t *testing.T) {
 	if p.timeline.Draft().Kind() != "作者" || p.timeline.Draft().Text() != "未提交草稿" || !reflect.DeepEqual(p.timeline.Query(), before) {
 		t.Fatal("type changed applied search or draft", p.timeline.Draft().Kind(), p.timeline.Draft().Text(), p.timeline.Query())
 	}
-	last := mustUICommandResult(t, a, a.commands.order[len(a.commands.order)-1])
+	last := mustUICommandResult(t, a, a.commands.LatestID())
 	if last.CommandID != "search.input" || last.Status != "completed" {
 		t.Fatal(last)
 	}
@@ -45,7 +45,7 @@ func TestHistorySlashTypeChooserPreservesDraftAndUsesCommand(t *testing.T) {
 		t.Fatal("draft/type not restored")
 	}
 	// A slash at the start opens a transient chooser, without entering the draft.
-	readRun(t, a, wait, "search.input", cmdexec.Args{Query: cmdexec.Text("")})
+	readRun(t, a, wait, "search.input", historyMenuInput{Query: cmdexec.Text("")})
 	tt.Frame()
 	if err := tt.Click("历史搜索"); err != nil {
 		t.Fatal(err)

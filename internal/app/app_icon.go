@@ -1,5 +1,7 @@
 package app
 
+// Native mount. Decide when macOS can render the layered icon from the running bundle.
+
 import (
 	"os"
 	"path/filepath"

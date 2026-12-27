@@ -2,6 +2,8 @@ package catalog
 
 import (
 	"errors"
+	"maps"
+	"slices"
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
@@ -26,9 +28,7 @@ type Host interface {
 	Reading() (scene string, reading connectionview.Reading, ok bool)
 	// Rename moves what the user was typing to other inputs.
 	Rename([]Rename)
-	// CloseOthers closes the panels that opening the window replaces, as part of
-	// a running command.
-	CloseOthers(*cmdexec.Execution)
+	Sessions() Sessions
 }
 
 // Engine is the catalog of this run and the window that manages it.
@@ -48,13 +48,21 @@ type Engine struct {
 
 // Use installs the catalog of this run.
 func (c *Engine) Use(store *repocatalog.Store, legacy map[string][]byte) {
-	c.store, c.legacy = store, legacy
+	c.store, c.legacy = store, copyLegacy(legacy)
 }
 
 // Store is where the catalog is kept, or nil.
 func (c *Engine) Store() *repocatalog.Store { return c.store }
 
-func (c *Engine) Legacy() map[string][]byte { return c.legacy }
+func (c *Engine) Legacy() map[string][]byte { return copyLegacy(c.legacy) }
+
+func copyLegacy(files map[string][]byte) map[string][]byte {
+	out := maps.Clone(files)
+	for key, data := range files {
+		out[key] = slices.Clone(data)
+	}
+	return out
+}
 
 func (c *Engine) Slot() *cmdexec.Slot { return &c.job }
 
@@ -274,7 +282,7 @@ func (c *Engine) Settle(v Settlement) ([]cmdkernel.Effect, func()) {
 		next = c.State.content
 	}
 	settled := c.settled(next)
-	return settled.effects, func() { settled.install(c) }
+	return settled.Effects(), func() { settled.install(c) }
 }
 
 func target(v feature.PanelSummary) cmdkernel.Target {

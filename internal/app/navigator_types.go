@@ -1,12 +1,14 @@
 package app
 
+// Cross-feature coordination. Only the application interprets the opaque session and page
+// keys carried by the navigator.
+
 import (
 	"path/filepath"
 	"xggit/internal/feature/navigator"
+	"xggit/internal/gitread"
 )
 
-// Cross-feature coordination. Only the application interprets the opaque
-// session and page keys carried by the navigator.
 type navCandidate = navigator.Candidate[*session, *page]
 type navMatch = navigator.Match[*session, *page]
 type navigatorCommitSource = navigator.CommitSource[*session, *page]
@@ -33,12 +35,16 @@ func repoName(s *session) string {
 		}
 		return name
 	}
-	name := filepath.Base(s.repo.Common)
+	return discoveredName(s.repo)
+}
+
+func discoveredName(repo *gitread.Repo) string {
+	name := filepath.Base(repo.Common)
 	if name == ".git" {
-		name = filepath.Base(filepath.Dir(s.repo.Common))
+		name = filepath.Base(filepath.Dir(repo.Common))
 	}
-	if s.repo.Endpoint.Host != "" {
-		name += " · " + s.repo.Endpoint.Host
+	if repo.Endpoint.Host != "" {
+		name += " · " + repo.Endpoint.Host
 	}
 	return name
 }

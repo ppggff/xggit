@@ -1,5 +1,7 @@
 package app
 
+// Native mount. Tie external change polling to window focus, minimization and close events.
+
 import (
 	"time"
 
@@ -20,12 +22,12 @@ func (a *App) stopExternalChecks() {
 }
 
 func (a *App) startExternalMonitor() {
-	a.heap = newDesktopHeap()
+	a.startHeapMonitor()
 	a.externalWindow = external.NewWindow(a.win.IsFocused() && !a.win.IsMinimized())
 	done := make(chan struct{})
 	a.win.OnClosed(func() {
 		close(done)
-		a.heap.stop()
+		a.stopHeapMonitor()
 		a.stopExternalChecks()
 	})
 	a.win.OnFocus(func() {

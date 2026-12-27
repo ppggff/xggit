@@ -1,7 +1,6 @@
 package app
 
-// Native mount. Format the history count and search scope for the current page
-// and locale.
+// Native mount. Format the history count and search scope for the current page and locale.
 
 import (
 	"strconv"

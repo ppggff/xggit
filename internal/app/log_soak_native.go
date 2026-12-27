@@ -2,6 +2,9 @@
 
 package app
 
+// Native mount. Drive the isolated native log exercise through the same UI commands as the
+// window.
+
 // This file is compiled only into the isolated native acceptance executable.
 // It drives stable application commands on the UI thread, rather than exposing
 // a production control socket or editing persisted UI state to simulate input.
@@ -12,7 +15,6 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
-	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -20,7 +22,6 @@ import (
 	"github.com/egoist/mygo/ui"
 	"xggit/internal/buildinfo"
 	"xggit/internal/diagnostic"
-	"xggit/internal/feature/logs"
 	"xggit/internal/viewui"
 )
 
@@ -174,7 +175,7 @@ func (p *nativeLogSoak) command(a *App, id string, args map[string]any) {
 
 func (p *nativeLogSoak) setPhase(a *App, phase int, now time.Time) {
 	p.phase, p.phaseStarted = phase, now
-	entries := a.logs.Entries()
+	history, detail := a.logs.SoakTargets()
 	if a.logs.State.DetailOpen() {
 		p.command(a, "diagnostics.detail.close", nil)
 	}
@@ -186,12 +187,7 @@ func (p *nativeLogSoak) setPhase(a *App, phase int, now time.Time) {
 	case 2:
 		args["operation"] = "load-history"
 	case 3:
-		for _, e := range slices.Backward(entries) {
-			if e.Kind == "app" && e.Operation == "load-history" {
-				args["task"] = logs.Key(e)
-				break
-			}
-		}
+		args["task"] = history
 	case 4:
 		args["query"] = "no-such-native-soak-match"
 	case 5:
@@ -199,14 +195,9 @@ func (p *nativeLogSoak) setPhase(a *App, phase int, now time.Time) {
 	}
 	p.command(a, "diagnostics.filter", args)
 	p.command(a, "diagnostics.follow", map[string]any{"enabled": phase%6 != 1})
-	if phase%6 == 1 {
-		for _, e := range slices.Backward(entries) {
-			if e.Detail != nil {
-				p.command(a, "diagnostics.select", map[string]any{"target": logs.Key(e)})
-				p.command(a, "diagnostics.section", map[string]any{"section": "stdout"})
-				break
-			}
-		}
+	if phase%6 == 1 && detail != "" {
+		p.command(a, "diagnostics.select", map[string]any{"target": detail})
+		p.command(a, "diagnostics.section", map[string]any{"section": "stdout"})
 	}
 }
 
@@ -303,12 +294,8 @@ func (a *App) observeLogSoak(c *ui.Context) {
 		}
 		data, _ := os.ReadFile(filepath.Join(p.root, "progress.json"))
 		json.Unmarshal(data, &generated)
-		var observedMax, currentMax uint64
-		for _, e := range a.logs.Entries() {
-			if e.Run == diagnostic.Default.Run() {
-				observedMax = max(observedMax, e.ID)
-			}
-		}
+		observedMax := a.logs.LatestID(diagnostic.Default.Run())
+		var currentMax uint64
 		for _, e := range diagnostic.Default.Snapshot() {
 			currentMax = max(currentMax, e.ID)
 		}

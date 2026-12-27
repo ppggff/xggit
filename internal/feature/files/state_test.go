@@ -415,6 +415,12 @@ func TestEachModeIsLeftAsItIs(t *testing.T) {
 }
 
 func TestSavingWhatIsListed(t *testing.T) {
+	visible := State{}
+	hidden := visible.WithHidden(true)
+	if visible.Hidden() || !hidden.Hidden() || !hidden.Emptied().Fresh().Shown(Place{}).Hidden() || hidden.WithHidden(false).Hidden() {
+		t.Fatal("list replacement or projection changed the page's visibility")
+	}
+
 	c := gitread.Comparison{New: "n"}
 	s := State{}.WithOptions(options("q", true, true, filelist.Order{Sort: filelist.SortName, FoldersFirst: true})).Opening("a").WithLeft(c, &workspacesnapshot.AppFilesModeReading{Mode: 1, OpenDirs: []string{"z"}})
 	v := s.CollapseAll().Opening("a").Save()

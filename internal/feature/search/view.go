@@ -40,13 +40,13 @@ type Frame struct {
 // adds the page that has reported it.
 type Action struct {
 	Command   string
-	Arguments cmdexec.Args
+	Arguments ControlInput
 }
 
 // actions are the commands of the controls and menu items of a page by their keys.
 type actions map[string]Action
 
-func (v actions) control(label, icon, command string, args cmdexec.Args, disabled, selected bool) searchview.Control {
+func (v actions) control(label, icon, command string, args ControlInput, disabled, selected bool) searchview.Control {
 	key := command + ":" + cmdkernel.Key(args)
 	v[key] = Action{command, args}
 	return searchview.Control{Key: key, Label: label, Tooltip: label, Icon: icon, Disabled: disabled, Selected: selected}
@@ -87,19 +87,19 @@ func (s State) describeControls(v *searchview.Values, f Frame, orders actions) {
 	regexp := cmdexec.Bool(f.Typed.Regexp)
 	v.Query.Value, v.Query.Label = f.Typed.Text, f.Text("代码搜索输入")
 	v.RecordFilter.Value, v.RecordFilter.Label, v.RecordFilter.Placeholder = f.Panel.filter, f.Text("筛选搜索记录"), f.Text("筛选搜索记录…")
-	v.Search = orders.control(f.Text("搜索"), "", "history.search", cmdexec.Args{Kind: "code", Query: cmdexec.Text(f.Typed.Text), Regexp: regexp}, false, false)
-	v.ClearQuery = orders.control(f.Text("清除代码搜索"), "close", "history.search", cmdexec.Args{Kind: "code", Query: cmdexec.Text(""), Regexp: regexp}, false, false)
+	v.Search = orders.control(f.Text("搜索"), "", "history.search", ControlInput{Kind: "code", Query: cmdexec.Text(f.Typed.Text), Regexp: regexp}, false, false)
+	v.ClearQuery = orders.control(f.Text("清除代码搜索"), "close", "history.search", ControlInput{Kind: "code", Query: cmdexec.Text(""), Regexp: regexp}, false, false)
 	v.ClearQuery.Scope = f.Typed.Text
-	v.RegexpControl = orders.control(f.Text("正则表达式"), "", "search.input", cmdexec.Args{Regexp: cmdexec.Bool(!f.Typed.Regexp)}, false, f.Typed.Regexp)
+	v.RegexpControl = orders.control(f.Text("正则表达式"), "", "search.input", ControlInput{Regexp: cmdexec.Bool(!f.Typed.Regexp)}, false, f.Typed.Regexp)
 	v.RegexpControl.Caption = ".*"
 	v.RegexpControl.Tooltip = f.Text("正则表达式（POSIX ERE）；提交与身份忽略大小写，代码变更区分大小写，版本代码正则忽略大小写")
-	v.Records = orders.control(f.Text("搜索记录与收藏"), "clock", "layout.panel", cmdexec.Args{Panel: "search-records", Visible: cmdexec.Bool(!f.Panel.open)}, false, f.Panel.open)
+	v.Records = orders.control(f.Text("搜索记录与收藏"), "clock", "layout.panel", ControlInput{Panel: "search-records", Visible: cmdexec.Bool(!f.Panel.open)}, false, f.Panel.open)
 
 	last := len(s.results.hits) - 1
-	v.Previous = orders.control(f.Text("上一个搜索结果"), "up", "search.navigate", cmdexec.Args{Direction: "previous"}, last < 0 || s.row <= 0 || v.Loading, false)
-	v.Next = orders.control(f.Text("下一个搜索结果"), "down", "search.navigate", cmdexec.Args{Direction: "next"}, s.row >= last || v.Loading, false)
+	v.Previous = orders.control(f.Text("上一个搜索结果"), "up", "search.navigate", ControlInput{Direction: "previous"}, last < 0 || s.row <= 0 || v.Loading, false)
+	v.Next = orders.control(f.Text("下一个搜索结果"), "down", "search.navigate", ControlInput{Direction: "next"}, s.row >= last || v.Loading, false)
 	v.Previous.Tooltip, v.Next.Tooltip = f.Text("上一个搜索结果 · ⇧F3"), f.Text("下一个搜索结果 · F3")
-	v.OpenResults = orders.control(f.Text("所选结果在新标签页打开"), "new-tab", "results.open", cmdexec.Args{}, s.chosen.Len() == 0 || v.Loading, false)
+	v.OpenResults = orders.control(f.Text("所选结果在新标签页打开"), "new-tab", "results.open", ControlInput{}, s.chosen.Len() == 0 || v.Loading, false)
 	for _, control := range []*searchview.Control{&v.Previous, &v.Next, &v.OpenResults} {
 		control.Scope = v.SelectionToken
 	}
@@ -130,7 +130,7 @@ func (s State) describeSearch(v *searchview.Values, f Frame, orders actions) {
 	}
 	if s.shown && !v.Loading && v.Error == "" && len(s.results.hits) == 0 && searched != "" && len(s.subset) == 0 {
 		v.EmptyTitle = fmt.Sprintf(f.Text("此版本中没有找到「%s」"), searched)
-		v.EmptyFocusKey = orders.control(f.Text("修改搜索词"), "", "ui.focus", cmdexec.Args{Target: "search-input"}, v.Disabled, false).Key
+		v.EmptyFocusKey = orders.control(f.Text("修改搜索词"), "", "ui.focus", ControlInput{Target: "search-input"}, v.Disabled, false).Key
 	}
 	if f.Failed == nil {
 		return
@@ -139,7 +139,7 @@ func (s State) describeSearch(v *searchview.Values, f Frame, orders actions) {
 	if failed != f.Typed {
 		label = "重试原查询"
 	}
-	v.Retry = orders.control(f.Text(label), "", "page.query.retry", cmdexec.Args{}, f.NoRetry, false)
+	v.Retry = orders.control(f.Text(label), "", "page.query.retry", ControlInput{}, f.NoRetry, false)
 	v.Retry.Tooltip = fmt.Sprintf(f.Text("重新执行「%s」"), failed.Text)
 	if v.Error == "" {
 		return
@@ -157,7 +157,7 @@ func (s State) describeFile(v *searchview.Values, document searchview.Document) 
 	rows = []searchview.Row{}
 	shown := s.displayed()
 	x, y = s.file.x, s.file.y
-	hit, ok := s.Selected()
+	hit, ok := s.at(s.row)
 	if shown.id != 0 {
 		hit, ok = shown.hit, true
 		x, y = shown.x, shown.y
@@ -198,14 +198,14 @@ func describeRecords(v *searchview.Values, f Frame, orders actions) []searchview
 			}
 			records = append(records, searchview.Record{
 				Key: r.ID, Title: kind + " · " + r.Query.SearchLabel(), Detail: detail,
-				Replay: orders.control(f.Text("执行搜索：")+r.Query.SearchLabel(), "", "search.replay", cmdexec.Args{Target: r.ID}, false, false),
-				Star:   orders.control(f.Text(label), "star", "search.record.manage", cmdexec.Args{Target: r.ID, Mode: mode}, false, starred),
-				Delete: orders.control(f.Text("删除搜索记录"), "trash", "search.record.manage", cmdexec.Args{Target: r.ID, Mode: "delete"}, false, false),
+				Replay: orders.control(f.Text("执行搜索：")+r.Query.SearchLabel(), "", "search.replay", ControlInput{Target: r.ID}, false, false),
+				Star:   orders.control(f.Text(label), "star", "search.record.manage", ControlInput{Target: r.ID, Mode: mode}, false, starred),
+				Delete: orders.control(f.Text("删除搜索记录"), "trash", "search.record.manage", ControlInput{Target: r.ID, Mode: "delete"}, false, false),
 			})
 		}
 	}
 	v.CanClearRecords = recent > 0
-	v.ClearRecords = orders.control(fmt.Sprintf("%s (%d)", f.Text("清除未收藏记录"), recent), "", "search.record.manage", cmdexec.Args{Mode: "clear-recent"}, recent == 0, false)
+	v.ClearRecords = orders.control(fmt.Sprintf("%s (%d)", f.Text("清除未收藏记录"), recent), "", "search.record.manage", ControlInput{Mode: "clear-recent"}, recent == 0, false)
 	v.ClearRecords.Scope = cmdkernel.Key(f.Records)
 	return records
 }
@@ -221,7 +221,7 @@ func RowMenu(s State, f Frame) ([]searchview.MenuItem, map[string]Action) {
 		}
 		return label
 	}
-	item := func(label, command string, args cmdexec.Args, disabled bool) searchview.MenuItem {
+	item := func(label, command string, args ControlInput, disabled bool) searchview.MenuItem {
 		control := orders.control(label, "", command, args, disabled, false)
 		if disabled {
 			delete(orders, control.Key)
@@ -229,10 +229,10 @@ func RowMenu(s State, f Frame) ([]searchview.MenuItem, map[string]Action) {
 		return searchview.MenuItem{Key: control.Key, Label: label, Disabled: disabled}
 	}
 	export := func(label, mode, format string, disabled bool) searchview.MenuItem {
-		return item(label, "results.export", cmdexec.Args{Mode: mode, Format: format}, disabled || busy || f.Saving)
+		return item(label, "results.export", ControlInput{Mode: mode, Format: format}, disabled || busy || f.Saving)
 	}
 	return []searchview.MenuItem{
-		item(scoped(f.Text("所选结果在新标签页打开")), "results.open", cmdexec.Args{}, none || busy),
+		item(scoped(f.Text("所选结果在新标签页打开")), "results.open", ControlInput{}, none || busy),
 		{Separator: true},
 		export(f.Text("导出全部结果 · CSV…"), "all", "csv", empty),
 		export(scoped(f.Text("导出所选结果 · CSV…")), "selected", "csv", none),
@@ -255,7 +255,7 @@ func Order(view searchview.Snapshot, drawn map[string]Action, v searchui.Action)
 		}
 		return action, nil
 	case "edit":
-		args := cmdexec.Args{Query: cmdexec.Text(v.Value)}
+		args := ControlInput{Query: cmdexec.Text(v.Value)}
 		switch v.Name {
 		case "search-records":
 			args.Target = v.Name
@@ -265,11 +265,11 @@ func Order(view searchview.Snapshot, drawn map[string]Action, v searchui.Action)
 		}
 		return Action{"search.input", args}, nil
 	case "submit":
-		return Action{"history.search", cmdexec.Args{Kind: "code", Query: cmdexec.Text(v.Value), Regexp: cmdexec.Bool(view.Values().RegexpControl.Selected)}}, nil
+		return Action{"history.search", ControlInput{Kind: "code", Query: cmdexec.Text(v.Value), Regexp: cmdexec.Bool(view.Values().RegexpControl.Selected)}}, nil
 	case "records":
-		return Action{"layout.panel", cmdexec.Args{Panel: "search-records", Visible: cmdexec.Bool(v.Enabled)}}, nil
+		return Action{"layout.panel", ControlInput{Panel: "search-records", Visible: cmdexec.Bool(v.Enabled)}}, nil
 	case "open":
-		return Action{"search.open", cmdexec.Args{Path: v.Name, Line: v.Value}}, nil
+		return Action{"search.open", ControlInput{Path: v.Name, Line: v.Value}}, nil
 	}
 	return Action{}, fmt.Errorf("未知搜索语义意图")
 }
@@ -283,7 +283,7 @@ func Selected(p Page, v searchview.Selection) (Action, feature.SelectionSummary,
 	if reason := p.Blocked(); reason != "" {
 		return Action{}, feature.SelectionSummary{}, fmt.Errorf("%s", reason)
 	}
-	args := cmdexec.Args{ProjectionToken: v.Projection, SelectionToken: v.Base, Mode: v.Mode, Path: v.Path, Reveal: cmdexec.Bool(false)}
+	args := ControlInput{ProjectionToken: v.Projection, SelectionToken: v.Base, Mode: v.Mode, Path: v.Path, Reveal: cmdexec.Bool(false)}
 	if v.Line > 0 {
 		args.Line = strconv.Itoa(v.Line)
 	}
@@ -304,20 +304,46 @@ func Selected(p Page, v searchview.Selection) (Action, feature.SelectionSummary,
 // arrangement they were dragged from.
 func Arranged(current tablecolumns.Columns, v searchui.Report) Action {
 	args := feature.ColumnArguments(tablecolumns.Layout{Order: v.Order, Widths: v.Widths})
-	args.ProjectionToken = feature.NewColumnsState(current).Token
-	return Action{"search.columns", args}
+	return Action{"search.columns", ControlInput{ColumnOrder: args.ColumnOrder, ColumnWidths: args.ColumnWidths, Reset: args.Reset, ProjectionToken: feature.NewColumnsState(current).Token}}
 }
 
 // Divided is the command for the list and the file sharing the height anew.
 func Divided(split float32) Action {
-	return Action{"layout.resize", cmdexec.Args{Panel: "search-results", Value: strconv.FormatFloat(float64(split), 'f', -1, 32)}}
+	return Action{"layout.resize", ControlInput{Panel: "search-results", Value: strconv.FormatFloat(float64(split), 'f', -1, 32)}}
 }
 
 // FormValues are what the forms of the commands of a page start with.
 func (s State) FormValues() map[string]string {
 	v := map[string]string{}
-	if hit, ok := s.Selected(); ok {
+	if hit, ok := s.at(s.row); ok {
 		v["path"], v["line"] = hit.Path, strconv.Itoa(hit.Line)
 	}
 	return v
+}
+
+// ControlInput carries only the choices this view can submit.
+type ControlInput struct {
+	cmdexec.Empty
+	ColumnOrder     []string                 `json:"columnOrder,omitempty"`
+	ColumnWidths    []cmdexec.ColumnWidth    `json:"columnWidths,omitempty"`
+	Format          string                   `json:"format,omitempty"`
+	Reset           *bool                    `json:"reset,omitempty"`
+	Value           string                   `json:"value,omitempty"`
+	Reveal          *bool                    `json:"reveal,omitempty"`
+	Ranges          []cmdexec.SelectionRange `json:"ranges,omitempty"`
+	Cursor          string                   `json:"cursor,omitempty"`
+	ProjectionToken string                   `json:"projectionToken,omitempty"`
+	SelectionToken  string                   `json:"selectionToken,omitempty"`
+	Line            string                   `json:"line,omitempty"`
+	Mode            string                   `json:"mode,omitempty"`
+	Direction       string                   `json:"direction,omitempty"`
+	Repository      string                   `json:"repository,omitempty"`
+	Page            string                   `json:"page,omitempty"`
+	Target          string                   `json:"target,omitempty"`
+	Path            string                   `json:"path,omitempty"`
+	Kind            string                   `json:"kind,omitempty"`
+	Query           *string                  `json:"query,omitempty"`
+	Panel           string                   `json:"panel,omitempty"`
+	Visible         *bool                    `json:"visible,omitempty"`
+	Regexp          *bool                    `json:"regexp,omitempty"`
 }

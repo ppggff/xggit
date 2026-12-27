@@ -31,15 +31,15 @@ func readingFrameQueue(t *testing.T, a *App) func() {
 func TestHistoryReloadKeepsDisplayedFileThroughPublication(t *testing.T) {
 	for _, tc := range []struct {
 		id      string
-		args    cmdexec.Args
+		args    historyExample
 		replace bool
 	}{
-		{id: "history.search", args: cmdexec.Args{Kind: "message", Query: cmdexec.Text("Second")}},
-		{id: "history.order", args: cmdexec.Args{Sort: "topo"}},
-		{id: "history.filter.add", args: cmdexec.Args{Path: "other.txt"}},
+		{id: "history.search", args: historyExample{Kind: "message", Query: cmdexec.Text("Second")}},
+		{id: "history.order", args: historyExample{Sort: "topo"}},
+		{id: "history.filter.add", args: historyExample{Path: "other.txt"}},
 		{id: "history.filters.clear"},
 		{id: "page.refresh"},
-		{id: "history.search", args: cmdexec.Args{Kind: "message", Query: cmdexec.Text("First")}, replace: true},
+		{id: "history.search", args: historyExample{Kind: "message", Query: cmdexec.Text("First")}, replace: true},
 	} {
 		name := tc.id
 		if tc.replace {
@@ -47,16 +47,16 @@ func TestHistoryReloadKeepsDisplayedFileThroughPublication(t *testing.T) {
 		}
 		t.Run(name, func(t *testing.T) {
 			a, p, wait := readingFixture(t)
-			readRun(t, a, wait, "history.search", cmdexec.Args{Query: cmdexec.Text("")})
+			readRun(t, a, wait, "history.search", historyMenuInput{Query: cmdexec.Text("")})
 			const draft = "unsubmitted history search with no matching commit"
 			checkDraft := tc.id == "history.order" || tc.id == "page.refresh"
 			if checkDraft {
-				readRun(t, a, wait, "search.input", cmdexec.Args{Query: cmdexec.Text(draft)})
+				readRun(t, a, wait, "search.input", historyMenuInput{Query: cmdexec.Text(draft)})
 			}
 			if tc.id == "history.filters.clear" {
-				readRun(t, a, wait, "history.filter.add", cmdexec.Args{Path: "other.txt"})
+				readRun(t, a, wait, "history.filter.add", historyMenuInput{Path: "other.txt"})
 			}
-			readRun(t, a, wait, "file.select", cmdexec.Args{Path: "other.txt"})
+			readRun(t, a, wait, "file.select", fileSelectionInput{Path: "other.txt"})
 			view := ui.NewTester(a.view, 1200, 740)
 			settleKeyboard(view)
 			before, visible := view.Find("New text")
@@ -118,10 +118,10 @@ func TestSearchContextKeepsDisplayedTitleAndTextWhileReading(t *testing.T) {
 		}
 		creationGit(t, p.repo.Path, "add", name)
 	}
-	readRun(t, a, wait, "workspace.open", cmdexec.Args{})
-	readRun(t, a, wait, "code.search", cmdexec.Args{Query: cmdexec.Text("needle")})
+	readRun(t, a, wait, "workspace.open", cmdexec.Empty{})
+	readRun(t, a, wait, "code.search", historyExample{Query: cmdexec.Text("needle")})
 	p = a.current().current()
-	readRun(t, a, wait, "search.select", cmdexec.Args{Path: "alpha.txt", Line: "2"})
+	readRun(t, a, wait, "search.select", searchExample{Path: "alpha.txt", Line: "2"})
 	view := ui.NewTester(a.view, 1200, 740)
 	settleKeyboard(view)
 	before, ok := view.Find("alpha.txt:2")
@@ -129,7 +129,7 @@ func TestSearchContextKeepsDisplayedTitleAndTextWhileReading(t *testing.T) {
 		t.Fatal("fixture has no initial context")
 	}
 	step := readingFrameQueue(t, a)
-	result := a.ExecuteUICommand(a.pageExportRequest("search.select", cmdexec.Args{Page: p.id, Path: "beta.txt", Line: "2"}))
+	result := a.ExecuteUICommand(a.pageExportRequest("search.select", searchExample{Page: p.id, Path: "beta.txt", Line: "2"}))
 	if result.Status != "accepted" {
 		t.Fatal(result.Status, result.Error)
 	}
@@ -149,7 +149,7 @@ func TestSearchContextKeepsDisplayedTitleAndTextWhileReading(t *testing.T) {
 		view.HasText("alpha.txt:2") || !p.search.Ready() || resultNavigationState(p).DisplayedContextPath != "beta.txt" {
 		t.Fatal("context title and text did not publish together", result.Status)
 	}
-	replay := a.ExecuteUICommand(a.pageExportRequest("history.search", cmdexec.Args{Page: p.id, Kind: "code", Query: cmdexec.Text("needle")}))
+	replay := a.ExecuteUICommand(a.pageExportRequest("history.search", historyMenuInput{Page: p.id, Kind: "code", Query: cmdexec.Text("needle")}))
 	if replay.Status != "accepted" {
 		t.Fatal("same-query reread was not scheduled", replay.Status, replay.Error)
 	}
@@ -164,7 +164,7 @@ func TestSearchContextKeepsDisplayedTitleAndTextWhileReading(t *testing.T) {
 	if replay.Status != "completed" || resultNavigationState(p).Path != "beta.txt" || !p.search.Ready() {
 		t.Fatal("same-query reread lost the selected result", replay.Status)
 	}
-	changed := a.ExecuteUICommand(a.pageExportRequest("history.search", cmdexec.Args{Page: p.id, Kind: "code", Query: cmdexec.Text("alpha context only")}))
+	changed := a.ExecuteUICommand(a.pageExportRequest("history.search", historyMenuInput{Page: p.id, Kind: "code", Query: cmdexec.Text("alpha context only")}))
 	if changed.Status != "accepted" {
 		t.Fatal("replacement query was not scheduled", changed.Status, changed.Error)
 	}
@@ -184,8 +184,8 @@ func TestSearchContextKeepsDisplayedTitleAndTextWhileReading(t *testing.T) {
 
 func TestHistoryReloadDoesNotCancelFileReadForRetainedCommit(t *testing.T) {
 	a, p, wait := readingFixture(t)
-	readRun(t, a, wait, "history.search", cmdexec.Args{Query: cmdexec.Text("")})
-	readRun(t, a, wait, "file.select", cmdexec.Args{Path: "README.md"})
+	readRun(t, a, wait, "history.search", historyMenuInput{Query: cmdexec.Text("")})
+	readRun(t, a, wait, "file.select", fileSelectionInput{Path: "README.md"})
 	queue := make(chan func(), 40)
 	a.uiPost = func(fn func()) { queue <- fn }
 	take := func() func() {
@@ -198,12 +198,12 @@ func TestHistoryReloadDoesNotCancelFileReadForRetainedCommit(t *testing.T) {
 			return nil
 		}
 	}
-	file := a.ExecuteUICommand(a.pageExportRequest("file.select", cmdexec.Args{Page: p.id, Path: "other.txt"}))
+	file := a.ExecuteUICommand(a.pageExportRequest("file.select", fileSelectionInput{Page: p.id, Path: "other.txt"}))
 	if file.Status != "accepted" {
 		t.Fatal(file.Status, file.Error)
 	}
 	publishFile := take()
-	history := a.ExecuteUICommand(a.pageExportRequest("history.order", cmdexec.Args{Page: p.id, Sort: "topo"}))
+	history := a.ExecuteUICommand(a.pageExportRequest("history.order", historyMenuInput{Page: p.id, Sort: "topo"}))
 	if history.Status != "accepted" || !p.fileJob.Busy {
 		t.Fatal("starting a history reload canceled the valid reading", history.Status, history.Error)
 	}
@@ -222,7 +222,7 @@ func TestHistoryReloadDoesNotCancelFileReadForRetainedCommit(t *testing.T) {
 
 func TestFileStatisticsHintDoesNotMoveFileRows(t *testing.T) {
 	a, p, wait := readingFixture(t)
-	readRun(t, a, wait, "file.select", cmdexec.Args{Path: "other.txt"})
+	readRun(t, a, wait, "file.select", fileSelectionInput{Path: "other.txt"})
 	view := ui.NewTester(func(c *ui.Context) { a.detailView(c, a.current(), p) }, 1000, 500)
 	settleKeyboard(view)
 	before, found := view.Find("other.txt")
@@ -249,7 +249,7 @@ func TestTitleBarKeepsOpenButtonFocusWhenDetailsToggle(t *testing.T) {
 	if !view.Focused("打开") {
 		t.Fatal("fixture could not focus the Open button")
 	}
-	readRun(t, a, wait, "layout.panel", cmdexec.Args{Page: p.id, Panel: "details", Visible: cmdexec.Bool(false)})
+	readRun(t, a, wait, "layout.panel", panelExample{Page: p.id, Panel: "details", Visible: cmdexec.Bool(false)})
 	view.Frame()
 	if !view.Focused("打开") {
 		t.Fatal("an unrelated details change dropped the Open button focus")

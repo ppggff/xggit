@@ -26,6 +26,7 @@ func TestKeyboardBoundaryRejectsBusinessCallbacksNativeLeaksAndRestoreActions(t 
 		{"internal/app/keyboard_host.go", `func(a *App)shortcutFrame()shortcutFrame{a.invokeCommand("page.refresh","shortcut",args)}`, "projection executes business"},
 		{"internal/app/keyboard_pages.go", `func(a *App)keyboardPlace()keyboard.Place{a.persistPrefs(p)}`, "projection executes business"},
 		{"internal/app/keyboard_pages.go", `func(w keyboardWindow)Step()string{w.a.invokeCommand("history.find","shortcut",args)}`, "projection executes business"},
+		{"internal/app/workspace_recovery.go", `func(w *workspaceRuntime)acceptInputReport(){helper(w)}`, "snapshot input installer executes business helper"},
 		{"internal/app/keyboard_host.go", `func(a *App)installWorkspaceInputReading(){helper(a)}`, "snapshot input installer executes business helper"},
 	} {
 		root := t.TempDir()

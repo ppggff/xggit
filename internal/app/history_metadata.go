@@ -1,5 +1,8 @@
 package app
 
+// Cross-feature coordination. Read metadata for a command without steering history selection
+// or its detail job.
+
 import (
 	"context"
 	"fmt"
@@ -24,7 +27,7 @@ func (a *App) readHistoryMetadata(e *cmdexec.Execution, request historyMetadataR
 		return fmt.Errorf("提交尚未读取或已不在该页面")
 	}
 	repo := p.repo
-	a.taskRepo(&p.metadataJob, repo, "load-commit-info", func(ctx context.Context) (func(), error) {
+	a.taskRepo(p.metadataReadSlot(), repo, "load-commit-info", func(ctx context.Context) (func(), error) {
 		full, err := repo.CompleteCommit(ctx, request.row)
 		if err != nil {
 			return nil, err

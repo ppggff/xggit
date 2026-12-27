@@ -57,7 +57,7 @@ func TestGitConfigureValidatesBeforeCommitAndKeepsFailedDraft(t *testing.T) {
 	a, _, _ := operationFixture(t)
 	_, wait := gitSettingQueue(t, a)
 	wrapper := appGitWrapper(t)
-	result := a.ExecuteUICommand(a.pageCommandRequest("git.configure", string(cmdexec.EncodeArgs(cmdexec.Args{Executable: cmdexec.Text(wrapper)}))))
+	result := a.ExecuteUICommand(a.pageCommandRequest("git.configure", string(cmdexec.EncodeArgs(settingExample{Executable: cmdexec.Text(wrapper)}))))
 	if result.Status != "accepted" || a.prefs.GitExecutable != "" {
 		t.Fatal(result)
 	}
@@ -105,7 +105,7 @@ func TestGitConfigurationWriteFailureAndStaleCancellation(t *testing.T) {
 	a, _, _ := operationFixture(t)
 	queue, wait := gitSettingQueue(t, a)
 	wrapper := appGitWrapper(t)
-	result := a.ExecuteUICommand(a.pageCommandRequest("git.configure", string(cmdexec.EncodeArgs(cmdexec.Args{Executable: cmdexec.Text(wrapper)}))))
+	result := a.ExecuteUICommand(a.pageCommandRequest("git.configure", string(cmdexec.EncodeArgs(settingExample{Executable: cmdexec.Text(wrapper)}))))
 	fn := <-queue
 	// Force atomic replacement to fail after a successful probe.
 	if err := os.Mkdir(prefPath(), 0700); err != nil {
@@ -120,7 +120,7 @@ func TestGitConfigurationWriteFailureAndStaleCancellation(t *testing.T) {
 		t.Fatal("save failure lost actual probe in operation record", record.Status)
 	}
 	os.Remove(prefPath())
-	result = a.ExecuteUICommand(a.pageCommandRequest("git.configure", string(cmdexec.EncodeArgs(cmdexec.Args{Executable: cmdexec.Text(wrapper)}))))
+	result = a.ExecuteUICommand(a.pageCommandRequest("git.configure", string(cmdexec.EncodeArgs(settingExample{Executable: cmdexec.Text(wrapper)}))))
 	fn = <-queue
 	gitTask(a).Stop()
 	fn()

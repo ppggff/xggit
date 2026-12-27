@@ -16,7 +16,7 @@ func TestPageIsolationReadingOptionsDefaultsAndBackground(t *testing.T) {
 	s.pages.Append(other)
 	a.initializeSessionReadingOptions(s)
 	before, defaults := a.effectiveReadingOptions(p), a.prefs
-	readRun(t, a, wait, "editor.configure", cmdexec.Args{Scope: "page", Page: other.id, Columns: "1", Wrap: cmdexec.Bool(true), Whitespace: cmdexec.Bool(true)})
+	readRun(t, a, wait, "editor.configure", displayExample{Scope: "page", Page: other.id, Columns: "1", Wrap: cmdexec.Bool(true), Whitespace: cmdexec.Bool(true)})
 	if a.effectiveReadingOptions(other).Layout != 1 || !a.effectiveReadingOptions(other).Wrap || a.effectiveReadingOptions(p) != before || s.current() != p {
 		t.Fatal("page options leaked or activated background")
 	}
@@ -29,7 +29,7 @@ func TestPageIsolationReadingOptionsDefaultsAndBackground(t *testing.T) {
 	if a.effectiveReadingOptions(restored) != a.effectiveReadingOptions(other) {
 		t.Fatal("page options lost in durable codec")
 	}
-	readRun(t, a, wait, "editor.configure", cmdexec.Args{Scope: "defaults", Columns: "1", Wrap: cmdexec.Bool(true), Context: "full"})
+	readRun(t, a, wait, "editor.configure", displayExample{Scope: "defaults", Columns: "1", Wrap: cmdexec.Bool(true), Context: "full"})
 	if a.effectiveReadingOptions(p) != before || a.pageDiffContext(p) != before.Context {
 		t.Fatal("default change retroactively changed existing page")
 	}
@@ -74,7 +74,7 @@ func TestIndependentWrapSettingsMigrationAndPageCommands(t *testing.T) {
 	a.initializeSessionReadingOptions(s)
 	change := func(view string, wrap bool) {
 		t.Helper()
-		readRun(t, a, wait, "editor.configure", cmdexec.Args{Scope: "page", Page: p.id, WrapEditor: view, Wrap: cmdexec.Bool(wrap)})
+		readRun(t, a, wait, "editor.configure", displayExample{Scope: "page", Page: p.id, WrapEditor: view, Wrap: cmdexec.Bool(wrap)})
 	}
 	change("diff", false)
 	if o := a.effectiveReadingOptions(p); o.Wrap || !o.SourceWrap {
@@ -91,7 +91,7 @@ func TestIndependentWrapSettingsMigrationAndPageCommands(t *testing.T) {
 	if rest := decodePageReadingOptions(encodePageReadingOptions(p.readingOptions)); *rest != *p.readingOptions {
 		t.Fatal("split page lost on restore", rest)
 	}
-	if r := a.ExecuteUICommand(a.pageExportRequest("editor.configure", cmdexec.Args{Scope: "page", Page: p.id, WrapEditor: "source", Columns: "1"})); r.Error == nil {
+	if r := a.ExecuteUICommand(a.pageExportRequest("editor.configure", displayExample{Scope: "page", Page: p.id, WrapEditor: "source", Columns: "1"})); r.Error == nil {
 		t.Fatal("accepted wrap target without a value")
 	}
 	change("", false)

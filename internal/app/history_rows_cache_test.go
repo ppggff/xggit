@@ -36,7 +36,7 @@ func TestHistoryRowsCacheReusesValuesAcrossNativeUnmount(t *testing.T) {
 	first, sampledAt := rendered, time.Now().Truncate(time.Minute)
 	activate := func(target *page) {
 		t.Helper()
-		result := a.ExecuteUICommand(a.pageCommandRequest("page.activate", string(cmdexec.EncodeArgs(cmdexec.Args{Page: target.id}))))
+		result := a.ExecuteUICommand(a.pageCommandRequest("page.activate", string(cmdexec.EncodeArgs(cmdexec.Address{Page: target.id}))))
 		if result.Status != "completed" {
 			t.Fatal(result)
 		}
@@ -70,7 +70,7 @@ func TestHistoryRowsCacheReusesValuesAcrossNativeUnmount(t *testing.T) {
 		t.Fatal("applied search must rebuild matching rows")
 	}
 	filtered, sampledAt := rendered, time.Now().Truncate(time.Minute)
-	find := func(args cmdexec.Args) {
+	find := func(args historyMenuInput) {
 		t.Helper()
 		args.Page = p.id
 		result := a.ExecuteUICommand(a.pageCommandRequest("history.find", string(cmdexec.EncodeArgs(args))))
@@ -82,16 +82,16 @@ func TestHistoryRowsCacheReusesValuesAcrossNativeUnmount(t *testing.T) {
 			t.Fatal("locate mode or text rebuilt the history row cache")
 		}
 	}
-	find(cmdexec.Args{Mode: "locate", Query: cmdexec.Text("ject")})
+	find(historyMenuInput{Mode: "locate", Query: cmdexec.Text("ject")})
 	row := rendered.model.Row(0)
 	if got := row.SubjectMatches; len(got) != 1 || got[0].Start != strings.Index(row.Subject, "ject") {
 		t.Fatal("locate did not replace the applied search highlight", got)
 	}
-	find(cmdexec.Args{Query: cmdexec.Text("missing")})
+	find(historyMenuInput{Query: cmdexec.Text("missing")})
 	if got := rendered.model.Row(0).SubjectMatches; len(got) != 0 {
 		t.Fatal("locate retained highlights for an old query", got)
 	}
-	find(cmdexec.Args{Mode: "filter"})
+	find(historyMenuInput{Mode: "filter"})
 	if got := rendered.model.Row(0).SubjectMatches; !reflect.DeepEqual(got, filtered.model.Row(0).SubjectMatches) {
 		t.Fatal("filter mode did not restore the applied search highlight", got)
 	}

@@ -53,12 +53,12 @@ func TestWorktreeAndHEADMarkersAreIndependentOfRange(t *testing.T) {
 		{sideRow{Kind: "remote", Target: "refs/remotes/origin/topic/ui"}, ""},
 		{sideRow{Kind: "branch", Target: "refs/heads/other"}, ""},
 	} {
-		if got := sidebarContextMarker(s, tc.r); got != tc.want {
+		if got := tc.r.Marker(s.repo.Path, s.repo.Branch); got != tc.want {
 			t.Fatal(tc, got)
 		}
 	}
 	s.repo.Branch = ""
-	if sidebarContextMarker(s, sideRow{Kind: "branch", Target: "refs/heads/topic/ui"}) != "" {
+	if (sideRow{Kind: "branch", Target: "refs/heads/topic/ui"}).Marker(s.repo.Path, s.repo.Branch) != "" {
 		t.Fatal("detached HEAD marked as branch")
 	}
 }

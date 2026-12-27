@@ -27,11 +27,11 @@ func navigationJSON(t *testing.T, a *App) []byte {
 func TestNavigationReceiptDedupNoPaintInferenceAndTerminalRelease(t *testing.T) {
 	a, p, q := historyReadFixture(t)
 	s := a.current()
-	r := selectHistory(t, a, p, cmdexec.Args{Mode: "replace", Commits: []string{p.timeline.ID(1)}})
+	r := selectHistory(t, a, p, historyChoiceInput{Mode: "replace", Commits: []string{p.timeline.ID(1)}})
 	if r.Status != "accepted" || a.prefs.NavigatorRecent.Len() != 1 || s.navigation.Len() != 2 {
 		t.Fatal("selection not projected from its applied receipt", r.Status, s.navigation.Len())
 	}
-	e := a.commands.executions[r.RequestID]
+	e := a.commands.Execution(r.RequestID)
 	before := navigationJSON(t, a)
 	a.consumeNavigationReceipt(e, r.Receipts[0])
 	wrong := r.Receipts[0].Clone()
@@ -75,12 +75,12 @@ func TestNavigationReceiptClearAndDisabledRecordingDoNotControlConsumers(t *test
 				a.actions.SetEnabled(false)
 				a.prefs.OperationsDisabled = true
 			}
-			r := selectHistory(t, a, p, cmdexec.Args{Mode: "replace", Commits: []string{p.timeline.ID(0), p.timeline.ID(1)}})
+			r := selectHistory(t, a, p, historyChoiceInput{Mode: "replace", Commits: []string{p.timeline.ID(0), p.timeline.ID(1)}})
 			if r.Status != "accepted" || a.prefs.NavigatorRecent.Len() != 0 {
 				t.Fatal("comparison remembered before ready", r.Status)
 			}
 			if clear {
-				auxiliaryRun(t, a, "operations.clear", cmdexec.Args{})
+				auxiliaryRun(t, a, "operations.clear", cmdexec.Empty{})
 			}
 			done := finishHistorySelection(t, a, q, r)
 			if done.Status != "completed" || a.prefs.NavigatorRecent.Len() != 1 || a.prefs.NavigatorRecent.At(0).PageKind != "compare" || len(a.actions.Snapshot()) != 0 {
@@ -102,7 +102,7 @@ func TestNavigationReceiptFailedCanceledAndBackgroundReadsDoNotArrive(t *testing
 			if mode == "fail" {
 				path = "missing.go"
 			}
-			r := a.ExecuteUICommand(a.pageCommandRequest("file.blame", string(cmdexec.EncodeArgs(cmdexec.Args{Revision: p.commit.OID, Path: path}))))
+			r := a.ExecuteUICommand(a.pageCommandRequest("file.blame", string(cmdexec.EncodeArgs(tabExample{Revision: p.commit.OID, Path: path}))))
 			if r.Status != "accepted" {
 				t.Fatal(r)
 			}
@@ -115,10 +115,10 @@ func TestNavigationReceiptFailedCanceledAndBackgroundReadsDoNotArrive(t *testing
 				t.Fatal("no read result")
 			}
 			if mode == "cancel" {
-				auxiliaryRun(t, a, "page.cancel", cmdexec.Args{})
+				auxiliaryRun(t, a, "page.cancel", cmdexec.Empty{})
 			}
 			if mode == "background" {
-				activated := a.ExecuteUICommand(a.pageCommandRequest("page.activate", string(cmdexec.EncodeArgs(cmdexec.Args{Page: p.id}))))
+				activated := a.ExecuteUICommand(a.pageCommandRequest("page.activate", string(cmdexec.EncodeArgs(cmdexec.Address{Page: p.id}))))
 				if activated.Status != "completed" {
 					t.Fatalf("activate %s: %+v", activated.Status, activated.Error)
 				}
@@ -140,9 +140,9 @@ func TestNavigationReceiptFailedCanceledAndBackgroundReadsDoNotArrive(t *testing
 func TestNavigationReceiptBackRefreshAndColdRecoveryKeepForwardTrail(t *testing.T) {
 	a, p, q := historyReadFixture(t)
 	s := a.current()
-	first := selectHistory(t, a, p, cmdexec.Args{Mode: "replace", Commits: []string{p.timeline.ID(1)}})
+	first := selectHistory(t, a, p, historyChoiceInput{Mode: "replace", Commits: []string{p.timeline.ID(1)}})
 	finishHistorySelection(t, a, q, first)
-	second := selectHistory(t, a, p, cmdexec.Args{Mode: "replace", Commits: []string{p.timeline.ID(0)}})
+	second := selectHistory(t, a, p, historyChoiceInput{Mode: "replace", Commits: []string{p.timeline.ID(0)}})
 	finishHistorySelection(t, a, q, second)
 	count := s.navigation.Len()
 	recent, _ := json.Marshal(a.prefs.NavigatorRecent)
@@ -181,7 +181,7 @@ func TestNavigationReceiptBackRefreshAndColdRecoveryKeepForwardTrail(t *testing.
 func TestNavigationReceiptPrimaryHistoryKeepsSidebarRecent(t *testing.T) {
 	a, p, wait := readingFixture(t)
 	a.prefs.Recent[p.repo.Identity()] = nil
-	readRun(t, a, wait, "history.search", cmdexec.Args{Kind: "message", Query: cmdexec.Text("First")})
+	readRun(t, a, wait, "history.search", historyMenuInput{Kind: "message", Query: cmdexec.Text("First")})
 	rows := a.prefs.Recent[p.repo.Identity()]
 	if len(rows) != 1 || rows[0].Target != p.commit.OID || rows[0].Label != "First" {
 		t.Fatal("primary chosen commit was not consumed", rows)
@@ -200,10 +200,10 @@ func TestNavigationReceiptLocatedLoadUpdatesExistingWindow(t *testing.T) {
 		nextQuery.Skip = 3
 		p.timeline = p.timeline.WithQuery(nextQuery)
 	}
-	readRun(t, a, wait, "history.select", cmdexec.Args{Mode: "replace", Commits: []string{window[0].OID}})
+	readRun(t, a, wait, "history.select", historyChoiceInput{Mode: "replace", Commits: []string{window[0].OID}})
 	s := a.current()
 	count := s.navigation.Len()
-	readRun(t, a, wait, "history.load", cmdexec.Args{Mode: "all"})
+	readRun(t, a, wait, "history.load", historyMenuInput{Mode: "all"})
 	v := s.navigation.At(s.navigation.Index())
 	if s.navigation.Len() != count || v.start != 0 || v.commits.Len() != 7 || !visitAlreadyObserved(&s.navigation, p) {
 		t.Fatal("prefix completion left stale visit", v.start, v.commits.Len(), s.navigation.Len())
@@ -224,7 +224,7 @@ func TestNavigationReceiptDelayedBodyDoesNotReinsertAdmissionOrigin(t *testing.T
 		t.Fatal("no queued history")
 	}
 	laterOID := p.timeline.ID(1)
-	selected := a.ExecuteUICommand(a.pageCommandRequest("history.select", string(cmdexec.EncodeArgs(cmdexec.Args{Mode: "replace", Commits: []string{laterOID}}))))
+	selected := a.ExecuteUICommand(a.pageCommandRequest("history.select", string(cmdexec.EncodeArgs(historyChoiceInput{Mode: "replace", Commits: []string{laterOID}}))))
 	selected = waitReadLifecycle(t, a, q, selected)
 	if selected.Status != "completed" {
 		t.Fatal(selected.Status)
@@ -247,7 +247,7 @@ func TestNavigationReceiptColdPageActivationKeepsSavedDestination(t *testing.T) 
 	applyPageInputs(cold, saved)
 	cold.awaitRestore(&saved)
 	s.pages.Append(cold)
-	r := auxiliaryRun(t, a, "page.activate", cmdexec.Args{Page: cold.id})
+	r := auxiliaryRun(t, a, "page.activate", cmdexec.Address{Page: cold.id})
 	n := &s.navigation
 	if n.At(n.Index()).page != cold || n.At(n.Index()).saved == nil || n.At(n.Index()).saved.SourceRev != p.repo.Head {
 		t.Fatal("cold activated destination not saved")
@@ -263,8 +263,8 @@ func TestNavigationReceiptColdPageActivationKeepsSavedDestination(t *testing.T) 
 	case <-time.After(10 * time.Second):
 		t.Fatal("cold recovery missing")
 	}
-	if n.Len() != count || n.At(n.Index()).page != cold || len(a.commands.order) != 2 {
-		t.Fatal("recovery appended/replayed navigation", n.Len(), len(a.commands.order))
+	if n.Len() != count || n.At(n.Index()).page != cold || a.commands.Len() != 2 {
+		t.Fatal("recovery appended/replayed navigation", n.Len(), a.commands.Len())
 	}
 }
 
@@ -278,7 +278,7 @@ func TestNavigationReceiptColdIdentityKeepsSnapshotUntilHistoryBody(t *testing.T
 	applyPageInputs(cold, saved)
 	cold.awaitRestore(&saved)
 	s.pages.Append(cold)
-	auxiliaryRun(t, a, "page.activate", cmdexec.Args{Page: cold.id})
+	auxiliaryRun(t, a, "page.activate", cmdexec.Address{Page: cold.id})
 	select {
 	case identity := <-q:
 		identity()

@@ -32,16 +32,16 @@ func TestFileBodyUIRealSSHReadingArtifactFailureCancelAndSnapshot(t *testing.T) 
 			a.bindingFactory.Close()
 		}
 	})
-	open := waitReadLifecycle(t, a, queue, a.ExecuteUICommand(a.pageExportRequest("repo.ssh.open", cmdexec.Args{Host: f.Host, Path: repo, Git: dir + "/git", Adapter: "ssh-native"})))
+	open := waitReadLifecycle(t, a, queue, a.ExecuteUICommand(a.pageExportRequest("repo.ssh.open", sourceExample{Host: f.Host, Path: repo, Git: dir + "/git", Adapter: "ssh-native"})))
 	if open.Status != "completed" {
 		t.Fatal("remote open", open.Status, open.Error)
 	}
 	s, p := a.current(), a.current().current()
-	selectFile := waitReadLifecycle(t, a, queue, a.ExecuteUICommand(a.pageExportRequest("file.select", cmdexec.Args{Path: "body.txt"})))
+	selectFile := waitReadLifecycle(t, a, queue, a.ExecuteUICommand(a.pageExportRequest("file.select", fileSelectionInput{Path: "body.txt"})))
 	if selectFile.Status != "completed" {
 		t.Fatal(selectFile.Status, selectFile.Error)
 	}
-	themeRun(t, a, "file.view", cmdexec.Args{Mode: "source"})
+	themeRun(t, a, "file.view", displayExample{Mode: "source"})
 	tt := ui.NewTester(func(c *ui.Context) { a.fileView(c, s, p) }, 800, 350)
 	focusBodyForTest(a, p)
 	settleKeyboard(tt)
@@ -52,13 +52,13 @@ func TestFileBodyUIRealSSHReadingArtifactFailureCancelAndSnapshot(t *testing.T) 
 	if side := a.contentUIState(p).Sides[0]; side.Find.Query != "needle" || side.Find.Matches != 160 {
 		t.Fatal("native UI lost remote reading", side, a.error)
 	}
-	themeRun(t, a, "content.goto", cmdexec.Args{Target: "source", Line: "120"})
-	themeRun(t, a, "content.goto.apply", cmdexec.Args{Target: "source"})
+	themeRun(t, a, "content.goto", textExample{Target: "source", Line: "120"})
+	themeRun(t, a, "content.goto.apply", textExample{Target: "source"})
 	settleKeyboard(tt)
 	if got := bodyReaderViewForTest(t, p, "source").Cursor; got.Line != 119 || p.fileBodyReadingValue().Code.Y <= 0 {
 		t.Fatal("remote body navigation did not reach actual native viewport", got)
 	}
-	artifact := waitReadLifecycle(t, a, queue, a.ExecuteUICommand(a.pageExportRequest("artifact.open", cmdexec.Args{Kind: "diff"})))
+	artifact := waitReadLifecycle(t, a, queue, a.ExecuteUICommand(a.pageExportRequest("artifact.open", tabExample{Kind: "diff"})))
 	p = s.current()
 	if artifact.Status != "completed" || !p.hasSource() || len(p.fileBody.Text()) == 0 {
 		t.Fatal("remote artifact", artifact.Status, artifact.Error)
@@ -66,13 +66,13 @@ func TestFileBodyUIRealSSHReadingArtifactFailureCancelAndSnapshot(t *testing.T) 
 	want := bytes.Clone(p.fileBody.Raw())
 	saved := capturePage(p)
 	f.remote(t, "printf fail > "+owned+"/mode")
-	failed := waitReadLifecycle(t, a, queue, a.ExecuteUICommand(a.pageExportRequest("artifact.open", cmdexec.Args{Kind: "diff"})))
+	failed := waitReadLifecycle(t, a, queue, a.ExecuteUICommand(a.pageExportRequest("artifact.open", tabExample{Kind: "diff"})))
 	if failed.Status == "completed" || len(presentationFacts(failed, "page.body.failed")) != 1 || s.current().hasSource() || !bytes.Equal(want, p.fileBody.Raw()) {
 		t.Fatal("remote failure lost actual effect or retained body", failed.Status, failed.Error)
 	}
 	f.remote(t, "rm -f "+owned+"/ready\nprintf slow > "+owned+"/mode")
-	themeRun(t, a, "page.activate", cmdexec.Args{Page: p.id})
-	started := a.ExecuteUICommand(a.pageExportRequest("artifact.open", cmdexec.Args{Kind: "diff"}))
+	themeRun(t, a, "page.activate", cmdexec.Address{Page: p.id})
+	started := a.ExecuteUICommand(a.pageExportRequest("artifact.open", tabExample{Kind: "diff"}))
 	canceledPage := s.current()
 	deadline := time.Now().Add(12 * time.Second)
 	var pids []string
@@ -86,7 +86,7 @@ func TestFileBodyUIRealSSHReadingArtifactFailureCancelAndSnapshot(t *testing.T) 
 	if len(pids) == 0 {
 		t.Fatal("owned artifact task did not start")
 	}
-	themeRun(t, a, "page.cancel", cmdexec.Args{})
+	themeRun(t, a, "page.cancel", cmdexec.Empty{})
 	done := waitReadLifecycle(t, a, queue, started)
 	if done.Status == "completed" || canceledPage.fileJob.Busy || canceledPage.hasSource() || !bytes.Equal(want, p.fileBody.Raw()) {
 		t.Fatal("canceled remote body published late", done.Status, done.Error)
@@ -103,12 +103,12 @@ func TestFileBodyUIRealSSHReadingArtifactFailureCancelAndSnapshot(t *testing.T) 
 	q := newPage(p.repo, "restored", "artifact")
 	q.awaitRestore(&saved)
 	s.pages.Append(q)
-	count := len(a.commands.order)
+	count := a.commands.Len()
 	a.readRestoredPage(s, q)
 	for q.primaryJob.Busy || q.fileJob.Busy {
 		fileSelectionApply(t, queue)
 	}
-	if !q.hasSource() || !bytes.Equal(want, q.fileBody.Raw()) || len(a.commands.order) != count || q.fileJob.Command != nil || q.bodyDelivery.Kind != "" {
+	if !q.hasSource() || !bytes.Equal(want, q.fileBody.Raw()) || a.commands.Len() != count || q.fileJob.Command != nil || q.bodyDelivery.Kind != "" {
 		t.Fatal("remote direct snapshot lost bound body or replayed action", q.fileJob.Err, a.error)
 	}
 	t.Log("headless SDK body + owned real OpenSSH/native Git: source Find/GoTo, actual artifact failure, cancellation/late-result rejection/PID release, independent snapshot continuation; original fixture fingerprint retained")

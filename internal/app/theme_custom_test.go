@@ -14,11 +14,8 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-func themeRun(t *testing.T, a *App, id string, args cmdexec.Args) cmdexec.Result {
+func themeRun(t *testing.T, a *App, id string, args cmdexec.Payload) cmdexec.Result {
 	t.Helper()
-	if d, ok := findCommand(id); ok && commandNeedsPage(d, args) && args.Page == "" {
-		args.Page = a.current().current().id
-	}
 	r := a.ExecuteUICommand(a.pageCommandRequest(id, string(cmdexec.EncodeArgs(args))))
 	if r.Status != "completed" {
 		t.Fatalf("%s: %+v", id, r)
@@ -29,10 +26,10 @@ func TestCustomThemePreviewCancelSaveAndRestore(t *testing.T) {
 	a, _, _ := operationFixture(t)
 	a.refreshTheme()
 	original := a.prefs.Theme
-	themeRun(t, a, "theme.editor", cmdexec.Args{Target: "accent-dark"})
+	themeRun(t, a, "theme.editor", themeExample{Target: "accent-dark"})
 	before := a.UIState().Token
-	themeRun(t, a, "theme.edit", cmdexec.Args{Name: "Test colors", Role: "ui.Background", Color: "#102030"})
-	themeRun(t, a, "theme.edit", cmdexec.Args{Role: "editor.Added", Color: "#10ef90"})
+	themeRun(t, a, "theme.edit", themeExample{Name: "Test colors", Role: "ui.Background", Color: "#102030"})
+	themeRun(t, a, "theme.edit", themeExample{Role: "editor.Added", Color: "#10ef90"})
 	if a.colors.Theme().Background != ui.Hex("#102030") || a.prefs.Theme != original || len(a.prefs.CustomThemes) != 0 {
 		t.Fatal("preview persisted or failed")
 	}
@@ -44,7 +41,7 @@ func TestCustomThemePreviewCancelSaveAndRestore(t *testing.T) {
 	if themeShown(a).Draft.Colors["ui.Background"] != "#102030" {
 		t.Fatal("state aliased draft")
 	}
-	themeRun(t, a, "theme.preview", cmdexec.Args{Visible: cmdexec.Bool(false)})
+	themeRun(t, a, "theme.preview", themeExample{Visible: cmdexec.Bool(false)})
 	if a.colors.Theme().Background != colors.Theme(original).Background {
 		t.Fatal("preview off did not restore")
 	}
@@ -62,13 +59,13 @@ func TestCustomThemePreviewCancelSaveAndRestore(t *testing.T) {
 	if !restored.themes.State.Open() || themeShown(restored).Preview || themeShown(restored).Draft.Name != "Test colors" || len(restored.prefs.CustomThemes) != 0 {
 		t.Fatal("draft not restored or replayed save")
 	}
-	themeRun(t, a, "theme.cancel", cmdexec.Args{})
+	themeRun(t, a, "theme.cancel", cmdexec.Empty{})
 	if a.prefs.Theme != original || a.themes.State.Open() {
 		t.Fatal("cancel changed theme")
 	}
-	themeRun(t, a, "theme.duplicate", cmdexec.Args{Target: "gitweb"})
-	themeRun(t, a, "theme.edit", cmdexec.Args{Name: "Saved light", Role: "ui.Background", Color: "#fef9e7"})
-	themeRun(t, a, "theme.save", cmdexec.Args{})
+	themeRun(t, a, "theme.duplicate", themeExample{Target: "gitweb"})
+	themeRun(t, a, "theme.edit", themeExample{Name: "Saved light", Role: "ui.Background", Color: "#fef9e7"})
+	themeRun(t, a, "theme.save", cmdexec.Empty{})
 	id := a.prefs.Theme
 	if !strings.HasPrefix(id, "custom:") || a.themes.State.Open() || a.colors.Theme().Dark || a.colors.Theme().Background != ui.Hex("#fef9e7") {
 		t.Fatal("save/apply failed")
@@ -79,26 +76,26 @@ func TestCustomThemePreviewCancelSaveAndRestore(t *testing.T) {
 	if b.prefs.Theme != id || b.colors.Theme().Background != a.colors.Theme().Background {
 		t.Fatal("saved theme not restored")
 	}
-	themeRun(t, b, "theme.editor", cmdexec.Args{Target: id})
+	themeRun(t, b, "theme.editor", themeExample{Target: id})
 	if b.UIState().Drafts.ThemeEditor.Dirty {
 		t.Fatal("unchanged saved theme marked dirty")
 	}
-	themeRun(t, b, "theme.edit", cmdexec.Args{Role: "ui.Text", Color: "#ff0000"})
-	themeRun(t, b, "theme.cancel", cmdexec.Args{})
+	themeRun(t, b, "theme.edit", themeExample{Role: "ui.Text", Color: "#ff0000"})
+	themeRun(t, b, "theme.cancel", cmdexec.Empty{})
 	if b.colors.Theme().Text == ui.Hex("#ff0000") {
 		t.Fatal("cancel kept unsaved edit")
 	}
-	themeRun(t, b, "theme.delete", cmdexec.Args{Target: id})
+	themeRun(t, b, "theme.delete", themeExample{Target: id})
 	if b.prefs.Theme != "gitweb" || len(b.prefs.CustomThemes) != 0 {
 		t.Fatal("delete did not fallback to base")
 	}
 }
 func TestCustomThemeInvalidAndFailedSavePreservePreferences(t *testing.T) {
 	a, _, _ := operationFixture(t)
-	themeRun(t, a, "theme.editor", cmdexec.Args{})
+	themeRun(t, a, "theme.editor", cmdexec.Empty{})
 	original := a.prefs.Theme
 	for _, color := range []string{"red", "#fff", "#gg0000", "#123456789"} {
-		r := a.ExecuteUICommand(a.pageCommandRequest("theme.edit", string(cmdexec.EncodeArgs(cmdexec.Args{Role: "ui.Text", Color: color}))))
+		r := a.ExecuteUICommand(a.pageCommandRequest("theme.edit", string(cmdexec.EncodeArgs(themeExample{Role: "ui.Text", Color: color}))))
 		if r.Status != "rejected" || len(r.Receipts) != 0 {
 			t.Fatal(r)
 		}
@@ -122,9 +119,9 @@ func TestCustomThemeInvalidAndFailedSavePreservePreferences(t *testing.T) {
 func TestCustomThemeImportExportDoesNotApplyOrReplay(t *testing.T) {
 	a, _, _ := operationFixture(t)
 	_, wait := gitSettingQueue(t, a)
-	themeRun(t, a, "theme.editor", cmdexec.Args{Target: "prism-light"})
+	themeRun(t, a, "theme.editor", themeExample{Target: "prism-light"})
 	path := filepath.Join(t.TempDir(), "theme.json")
-	if result := wait(a.ExecuteUICommand(a.pageExportRequest("theme.export", cmdexec.Args{Path: path})).RequestID); result.Status != "completed" {
+	if result := wait(a.ExecuteUICommand(a.pageExportRequest("theme.export", themeExample{Path: path})).RequestID); result.Status != "completed" {
 		t.Fatal(result)
 	}
 	data, err := os.ReadFile(path)
@@ -136,16 +133,16 @@ func TestCustomThemeImportExportDoesNotApplyOrReplay(t *testing.T) {
 		t.Fatal(err)
 	}
 	original := a.prefs.Theme
-	themeRun(t, a, "theme.cancel", cmdexec.Args{})
-	request := a.ExecuteUICommand(a.pageCommandRequest("theme.import", string(cmdexec.EncodeArgs(cmdexec.Args{Path: path}))))
+	themeRun(t, a, "theme.cancel", cmdexec.Empty{})
+	request := a.ExecuteUICommand(a.pageCommandRequest("theme.import", string(cmdexec.EncodeArgs(themeExample{Path: path}))))
 	if result := wait(request.RequestID); result.Status != "completed" {
 		t.Fatal(result)
 	}
 	if !a.themes.State.Open() || themeShown(a).Draft.Base != "prism-light" || a.prefs.Theme != original || len(a.prefs.CustomThemes) != 0 {
 		t.Fatal("import silently persisted theme")
 	}
-	second := a.ExecuteUICommand(a.pageCommandRequest("theme.import", string(cmdexec.EncodeArgs(cmdexec.Args{Path: path}))))
-	themeRun(t, a, "theme.cancel", cmdexec.Args{})
+	second := a.ExecuteUICommand(a.pageCommandRequest("theme.import", string(cmdexec.EncodeArgs(themeExample{Path: path}))))
+	themeRun(t, a, "theme.cancel", cmdexec.Empty{})
 	if done := wait(second.RequestID); done.Status != "canceled" || a.themes.State.Open() {
 		t.Fatal("late import reopened editor", done)
 	}
@@ -154,7 +151,7 @@ func TestCustomThemeImportExportDoesNotApplyOrReplay(t *testing.T) {
 			t.Fatal("invalid import accepted")
 		}
 	}
-	if r := a.ExecuteUICommand(a.pageCommandRequest("theme.export", string(cmdexec.EncodeArgs(cmdexec.Args{Path: path})))); r.Status != "rejected" || len(r.Receipts) != 0 {
+	if r := a.ExecuteUICommand(a.pageCommandRequest("theme.export", string(cmdexec.EncodeArgs(themeExample{Path: path})))); r.Status != "rejected" || len(r.Receipts) != 0 {
 		t.Fatal("export outside editor should fail", r)
 	}
 }
@@ -163,9 +160,9 @@ func TestCustomThemeEditorSafetyAndSemanticColors(t *testing.T) {
 		t.Run(base, func(t *testing.T) {
 			a, _, _ := operationFixture(t)
 			a.refreshTheme()
-			themeRun(t, a, "theme.editor", cmdexec.Args{Target: base})
+			themeRun(t, a, "theme.editor", themeExample{Target: base})
 			for role, color := range map[string]string{"ui.Text": "#000000", "ui.Background": "#000000", "editor.Added": "#10ef90", "syntax.Keyword": "#e160d0", "graph.1": "#60c0ff", "ref.branch.text": "#f0b020"} {
-				themeRun(t, a, "theme.edit", cmdexec.Args{Role: role, Color: color})
+				themeRun(t, a, "theme.edit", themeExample{Role: role, Color: color})
 			}
 			tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(a.colors.Theme()); ui.Box(c).Fill(); a.themeEditorView(c) }, 900, 850)
 			if _, ok := tt.Find("保存并应用"); !ok {
@@ -187,17 +184,17 @@ func TestCustomThemeSparseDraftCopyAndResetIsolation(t *testing.T) {
 	a, _, _ := operationFixture(t)
 	saved := themeedit.Definition{Version: 1, ID: "custom:sparse", Name: "Sparse", Base: "gitweb"}
 	a.prefs.CustomThemes = map[string]themeedit.Definition{saved.ID: saved}
-	themeRun(t, a, "theme.editor", cmdexec.Args{Target: saved.ID})
+	themeRun(t, a, "theme.editor", themeExample{Target: saved.ID})
 	if a.prefs.CustomThemes[saved.ID].Colors != nil || len(themeShown(a).Draft.Colors) == 0 {
 		t.Fatal("opening mutated sparse saved map")
 	}
-	themeRun(t, a, "theme.edit", cmdexec.Args{Role: "ui.Background", Color: "#fef9e7"})
-	themeRun(t, a, "theme.duplicate", cmdexec.Args{})
+	themeRun(t, a, "theme.edit", themeExample{Role: "ui.Background", Color: "#fef9e7"})
+	themeRun(t, a, "theme.duplicate", cmdexec.Empty{})
 	if themeShown(a).Draft.ID != "" || themeShown(a).Draft.Colors["ui.Background"] != "#fef9e7" {
 		t.Fatal("duplicate lost unsaved colors")
 	}
 	typeThemeColor(t, a, "#12")
-	themeRun(t, a, "theme.reset", cmdexec.Args{Role: "ui.Background"})
+	themeRun(t, a, "theme.reset", themeExample{Role: "ui.Background"})
 	if themeShown(a).Error != "" || themeShown(a).Hex == "#12" {
 		t.Fatal("reset kept invalid state")
 	}
@@ -207,16 +204,16 @@ func TestCustomThemeReturnsToUnsavedSettings(t *testing.T) {
 	a, _, _ := operationFixture(t)
 	installSettingsViewFixture(a)
 	editForm(a, func(f *preferences.Form) { f.FontSize = 22 })
-	themeRun(t, a, "theme.editor", cmdexec.Args{})
+	themeRun(t, a, "theme.editor", cmdexec.Empty{})
 	if a.settings.State.Open() || !themeShown(a).ReturnSettings {
 		t.Fatal("settings not suspended")
 	}
-	themeRun(t, a, "theme.cancel", cmdexec.Args{})
+	themeRun(t, a, "theme.cancel", cmdexec.Empty{})
 	if !a.settings.State.Open() || settingsForm(a).FontSize != 22 || a.prefs.FontSize == 22 {
 		t.Fatal("cancel lost or applied settings draft")
 	}
-	themeRun(t, a, "theme.editor", cmdexec.Args{})
-	themeRun(t, a, "theme.save", cmdexec.Args{})
+	themeRun(t, a, "theme.editor", cmdexec.Empty{})
+	themeRun(t, a, "theme.save", cmdexec.Empty{})
 	if !a.settings.State.Open() || settingsForm(a).Theme != a.prefs.Theme || settingsForm(a).FontSize != 22 || a.prefs.FontSize == 22 {
 		t.Fatal("theme save applied unrelated settings")
 	}
@@ -229,7 +226,7 @@ func TestCustomThemeButtonsReturnToSettingsOnce(t *testing.T) {
 			a.refreshTheme()
 			installSettingsViewFixture(a)
 			editForm(a, func(f *preferences.Form) { f.Font = "unsaved font" })
-			themeRun(t, a, "theme.editor", cmdexec.Args{})
+			themeRun(t, a, "theme.editor", cmdexec.Empty{})
 			tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(a.colors.Theme()); ui.Box(c).Fill(); a.themeEditorView(c) }, 900, 850)
 			tt.Frame()
 			if err := tt.Click(button); err != nil {

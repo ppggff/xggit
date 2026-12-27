@@ -1,10 +1,12 @@
 package app
 
-// Cross-feature coordination. Route a candidate to its owning command and remember confirmed arrivals.
+// Cross-feature coordination. Route a candidate to its owning command and remember confirmed
+// arrivals.
 
 import (
 	"fmt"
 	"xggit/internal/cmdexec"
+	"xggit/internal/feature"
 	"xggit/internal/feature/navigator"
 	"xggit/internal/historyread"
 	"xggit/internal/pagekind"
@@ -52,10 +54,6 @@ func (a *App) navigatorVisit(v navCandidate) (navVisit, bool) {
 		b.SourceID = ref.SourceID
 	}
 	return b, true
-}
-func (a *App) installNavigatorVisit(b navVisit) {
-	a.prefs.NavigatorRecent = a.prefs.NavigatorRecent.Remember(b)
-	a.save()
 }
 func (a *App) navigatorArrived(s *session, kind, target string) {
 	if s == nil || s.repo == nil {
@@ -148,7 +146,7 @@ func (a *App) executeNavigator(v navCandidate) {
 		a.navigator = a.navigator.Failed(a.tr("未知命令"))
 		return
 	}
-	if d, ok := findCommand(id); ok && commandNeedsPage(d, args) && args.Page == "" {
+	if d, ok := findCommand(id); ok && commandNeedsPage(d, commandInput{Kind: args.Kind}) && args.Page == "" {
 		owner := v.Owner
 		if owner == nil {
 			owner = a.navigator.Context()
@@ -211,7 +209,7 @@ func (a *App) rememberLoadedReadingPage(p *page) {
 		if p.kind == pagekind.Tag && !p.tagContent.Loaded() {
 			return
 		}
-		if (p.kind == pagekind.File || p.kind == pagekind.Revision) && p.timeline.Len() == 0 && !p.primaryJob.Completed {
+		if p.kind.Traits().ScopedHistory && p.timeline.Len() == 0 && !p.primaryJob.Completed {
 			return
 		}
 		if p.kind == pagekind.Blame && !p.blame.Shown() {
@@ -228,8 +226,8 @@ func (a *App) rememberLoadedReadingPage(p *page) {
 	}
 }
 
-func navigatorCommand(v navCandidate) (string, cmdexec.Args) {
-	args := cmdexec.Args{}
+func navigatorCommand(v navCandidate) (string, feature.Destination) {
+	args := feature.Destination{}
 	if v.Kind == "command" {
 		aliases := map[string]string{"open": "repo.open", "settings": "settings.open", "restart": "app.restart", "updates": "app.updates", "diagnostics": "diagnostics.open", "operations": "operations.open", "undo": "history.undo", "redo": "history.redo", "working": "workspace.open", "history": "history.main", "refresh": "page.refresh", "back": "navigation.back", "forward": "navigation.forward"}
 		if id := aliases[v.Command]; id != "" {
@@ -309,3 +307,14 @@ func navigatorCommand(v navCandidate) (string, cmdexec.Args) {
 	}
 	return "", args
 }
+
+func (s *session) reportRecentReadError(message string) { s.recentJob.ReportError(message) }
+func (s *session) stopRecentRead()                      { s.recentJob.Stop() }
+func (s *session) recentReadSlot() *cmdexec.Slot        { return &s.recentJob }
+func (s *session) invalidateWorktreeRead(status string) { s.workJob.Invalidate(status) }
+func (s *session) stopWorktreeRead()                    { s.workJob.Stop() }
+func (s *session) worktreeReadSlot() *cmdexec.Slot      { return &s.workJob }
+
+func (a *App) invalidateNavigator()     { a.navigator = a.navigator.WithDirty(true) }
+func (a *App) closeNavigatorPanel()     { a.navigator = a.navigator.Closed() }
+func (a *App) cancelPendingNavigation() { a.navPending = navPending{} }

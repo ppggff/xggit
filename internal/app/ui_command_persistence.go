@@ -1,11 +1,13 @@
-// Cross-feature coordination. Restore the form and refresh a read-only state snapshot without executing it.
 package app
+
+// Cross-feature coordination. Restore the form and refresh a read-only state snapshot without
+// executing it.
 
 import (
 	"xggit/internal/cmdexec"
 )
 
-func (a *App) snapshotCommandPanel() savedCommandPanel { return a.commands.panel.Save() }
+func (a *App) snapshotCommandPanel() savedCommandPanel { return a.commandPanel.Save() }
 func (a *App) restoreCommandPanel(v savedCommandPanel) {
 	if v.ID == "" {
 		return
@@ -13,7 +15,7 @@ func (a *App) restoreCommandPanel(v savedCommandPanel) {
 	if _, ok := a.formDefinition(v.ID); !ok {
 		return
 	}
-	p := &a.commands.panel
+	p := &a.commandPanel
 	p.State = p.Restore(v, commandValuesFor(a, v.ID, v.Values))
 	if p.Open() {
 		state := a.UIState()

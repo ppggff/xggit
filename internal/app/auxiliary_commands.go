@@ -1,7 +1,9 @@
 package app
 
+// Cross-feature coordination. Publish the prepared panel changes on the initiating execution.
+
 import (
-	"context"
+	"xggit/internal/feature/panels"
 
 	"fmt"
 	"time"
@@ -29,13 +31,7 @@ type auxiliaryIntent struct {
 
 func auxiliaryOf(e *cmdexec.Execution) *auxiliaryIntent { return cmdexec.ValueOf[auxiliaryIntent](e) }
 
-func auxiliaryCommand(id string) bool {
-	if id == "notification.history" {
-		return true
-	}
-	return catalogClosureCommand(id) || panelOpenCommand(id) || id == "panel.close" || draftCommand(id)
-}
-func (a *App) commandFormState() UICommandFormState { return a.commands.panel.Summary(a.commandRun()) }
+func (a *App) commandFormState() UICommandFormState { return a.commandPanel.Summary(a.commandRun()) }
 func (a *App) panelAux(panel string) (*feature.PanelSummary, error) {
 	v := &feature.PanelSummary{Panel: panel}
 	switch panel {
@@ -43,9 +39,9 @@ func (a *App) panelAux(panel string) (*feature.PanelSummary, error) {
 		x := a.activity.State.PanelSummary()
 		v = &x
 	case "command-library":
-		v = a.commands.library.Fact()
+		v = a.commandLibrary.Fact()
 	case "commands":
-		v = a.commands.panel.Fact()
+		v = a.commandPanel.Fact()
 	case "catalog":
 		x := a.catalog.State.Summary()
 		v = &x
@@ -54,7 +50,7 @@ func (a *App) panelAux(panel string) (*feature.PanelSummary, error) {
 		v = &x
 	case "settings":
 		s := a.settings.State
-		v.Visible, v.Mode, v.Key, v.SettingsSession = s.Open(), a.managementSection, s.Key(a.tr), s.Session()
+		v.Visible, v.Mode, v.Key, v.SettingsSession = s.Open(), a.management.Section(), s.Key(a.tr), s.Session()
 		v.ProbeGeneration, v.ProbeRunning = a.connections.SettingsProbe()
 	case "ssh":
 		s := a.connections.State
@@ -72,7 +68,7 @@ func (a *App) panelAux(panel string) (*feature.PanelSummary, error) {
 	case "navigator":
 		v.Visible = a.navigator.Open()
 	case "notification":
-		active := a.notices.active(time.Now())
+		active := a.notices.Active(time.Now())
 		v.Key, v.Visible = active.ID, active.ID != ""
 	case "export-notice":
 		v.Visible = a.exports.State.Path() != ""
@@ -83,11 +79,11 @@ func (a *App) panelAux(panel string) (*feature.PanelSummary, error) {
 	}
 	return v, nil
 }
-func (a *App) resolveAuxiliary(id string, args cmdexec.Args) (*auxiliaryIntent, error) {
+func (a *App) resolvePanelClose(args panels.CloseRequest) (*auxiliaryIntent, error) {
 	if a.closing {
 		return nil, fmt.Errorf("应用正在关闭")
 	}
-	if id == "panel.close" && args.Panel == "diagnostics" {
+	if args.Panel == "diagnostics" {
 		h := a.logsHost()
 		closing, err := logs.CloseConsole(h, args.ProjectionToken)
 		if err != nil {
@@ -99,7 +95,7 @@ func (a *App) resolveAuxiliary(id string, args cmdexec.Args) (*auxiliaryIntent, 
 		}
 		return &auxiliaryIntent{step: step, after: step.Target}, nil
 	}
-	if id == "panel.close" && args.Panel == "catalog" {
+	if args.Panel == "catalog" {
 		h := a.catalogHost()
 		closing, err := catalog.Close(h, args.ProjectionToken)
 		if err != nil {
@@ -111,122 +107,72 @@ func (a *App) resolveAuxiliary(id string, args cmdexec.Args) (*auxiliaryIntent, 
 		}
 		return &auxiliaryIntent{step: step, after: step.Target}, nil
 	}
-	if catalogClosureCommand(id) {
-		return a.resolveCatalogClosure(id, args)
-	}
-	if panelOpenCommand(id) {
-		return a.resolvePanelOpen(id, args)
-	}
-	if draftCommand(id) {
-		return a.resolveDraft(id, args)
-	}
-	if id == "notification.history" {
-		return a.resolveNoticeHistory(args)
-	}
 	v := &auxiliaryIntent{swap: func() {}}
-	if id == "panel.close" {
-		if args.Panel == "message" {
-			a.captureMessageComponentPose()
-		}
-		before, err := a.panelAux(args.Panel)
-		if err != nil {
-			return nil, err
-		}
-		if args.Panel == "notification" && (!before.Visible || args.ProjectionToken == "" || args.ProjectionToken != before.Key) {
+
+	if args.Panel == "message" {
+		a.captureMessageComponentPose()
+	}
+	before, err := a.panelAux(args.Panel)
+	if err != nil {
+		return nil, err
+	}
+	if args.Panel == "notification" && (!before.Visible || args.ProjectionToken == "" || args.ProjectionToken != before.Key) {
+		return nil, fmt.Errorf("原通知已变化")
+	}
+	if args.Panel == "about" && args.ProjectionToken != "" && args.ProjectionToken != a.aboutToken() {
+		return nil, fmt.Errorf("%s", a.tr("原关于面板已变化"))
+	}
+	if args.Panel == "export-notice" && args.ProjectionToken != "" {
+		if active := a.notices.Active(time.Now()); active.Kind != "exported" || active.ID != args.ProjectionToken {
 			return nil, fmt.Errorf("原通知已变化")
 		}
-		if args.Panel == "about" && args.ProjectionToken != "" && args.ProjectionToken != a.aboutToken() {
-			return nil, fmt.Errorf("%s", a.tr("原关于面板已变化"))
-		}
-		if args.Panel == "export-notice" && args.ProjectionToken != "" {
-			if active := a.notices.active(time.Now()); active.Kind != "exported" || active.ID != args.ProjectionToken {
-				return nil, fmt.Errorf("原通知已变化")
-			}
-		}
-		after := *before
-		after.Visible = false
-		if args.Panel == "notification" {
-			after.Key = ""
-		}
-		if (args.Panel == "activity" || args.Panel == "operations" || args.Panel == "updates" || args.Panel == "about" || args.Panel == "commands" || args.Panel == "command-library" || args.Panel == "message") && before.Visible {
-			after.Session++
-		}
-		if args.Panel == "export-notice" {
-			after.Key = cmdkernel.Key("")
-			after.Bytes = 0
-		}
-		if args.Panel == "settings" && (before.Visible || before.ProbeRunning) {
-			after.SettingsSession++
-			if before.ProbeRunning {
-				after.ProbeRunning = false
-				after.ProbeGeneration++
-			}
-		}
-		if args.Panel == "ssh" && before.Visible {
-			after.Session++
-			closed := a.connections.State.Form()
-			closed.Open = false
-			after.Key = cmdkernel.Key(closed)
-		}
-		feature.PanelFact.Set(&v.before, before)
-		feature.PanelFact.Set(&v.after, &after)
-		v.kind, v.changed = "panel.closed", *before != after
-		v.swap = func() {
-			switch args.Panel {
-			case "activity":
-				a.activity.State = a.activity.State.WithOpen(false, after.Session)
-			case "command-library":
-				a.captureCommandLayout()
-				a.commands.library = a.commands.library.Close(after.Session)
-			case "commands":
-				a.captureCommandLayout()
-				a.commands.panel.State = a.commands.panel.WithVisibility(false, after.Session)
-			case "ssh":
-				a.stopSSHWindow()
-				form := a.connections.State.Form()
-				form.Open = false
-				a.connections.State = a.connections.State.WithWindow(form, after.Session)
-			case "settings":
-				a.connections.StopSettings()
-				a.settings.State = a.settings.State.WithWindow(false, after.SettingsSession)
-			case "message":
-				a.messagePanel = a.messagePanel.WithOpen(false)
-				a.messagePanel = a.messagePanel.WithSession(after.Session)
-			case "operations":
-				a.operations.State = a.operations.State.WithOpen(false, after.Session)
-			case "updates":
-				a.updates.State = a.updates.State.WithOpen(false, after.Session)
-			case "about":
-				a.about.state = a.about.state.WithOpen(false, after.Session)
-			case "navigator":
-				a.navigator = a.navigator.Closed()
-			case "notification":
-				a.notices.dismiss(before.Key)
-			case "export-notice":
-				if args.ProjectionToken != "" {
-					a.notices.read(args.ProjectionToken)
-				}
-				a.exports.State = a.exports.State.Seen()
-				a.notices.observeExport("", time.Now())
-			}
-		}
-		return v, nil
 	}
-	return nil, fmt.Errorf("未知面板命令")
-}
-func (a *App) newAuxiliaryExecution(result cmdexec.Result, v *auxiliaryIntent) (*cmdexec.Execution, error) {
-	plan, err := a.beginAuxiliary(v)
-	if err != nil {
-		return nil, err
+	sshKey := ""
+	if args.Panel == "ssh" && before.Visible {
+		form := a.connections.State.Form()
+		form.Open = false
+		sshKey = cmdkernel.Key(form)
 	}
-	start := cmdkernel.Start{ExecutionID: result.RequestID, CommandID: result.CommandID, Target: plan.Target, Guard: plan.Guard}
-	k, err := cmdkernel.New(context.Background(), start)
-	if err != nil {
-		return nil, err
+	after := args.Closed(*before, sshKey)
+	feature.PanelFact.Set(&v.before, before)
+	feature.PanelFact.Set(&v.after, &after)
+	v.kind, v.changed = "panel.closed", *before != after
+	v.swap = func() {
+		switch args.Panel {
+		case "activity":
+			a.setActivityWindow(false, after.Session)
+		case "command-library", "commands":
+			a.dismissCommandWindow(args.Panel, after.Session)
+		case "ssh":
+			a.stopSSHWindow()
+			form := a.connections.State.Form()
+			form.Open = false
+			a.setSSHWindow(form, after.Session)
+		case "settings":
+			a.connections.StopSettings()
+			a.dismissSettingsWindow(after.SettingsSession)
+		case "message":
+			a.installMessagePanel(a.messagePanel.WithOpen(false))
+			a.installMessagePanel(a.messagePanel.WithSession(after.Session))
+		case "operations":
+			a.setOperationsWindow(false, after.Session)
+		case "updates":
+			a.setUpdateWindow(false, after.Session)
+		case "about":
+			a.setAboutWindow(false, after.Session)
+		case "navigator":
+			a.closeNavigatorPanel()
+		case "notification":
+			a.dismissNotice(before.Key)
+		case "export-notice":
+			if args.ProjectionToken != "" {
+				a.readNotice(args.ProjectionToken)
+			}
+			a.acknowledgeExport()
+			a.exported("")
+		}
 	}
-	e := cmdexec.New(result, k, v)
-	k.OnTerminal = plan.Release
-	return e, nil
+	return v, nil
 }
 func (a *App) beginAuxiliary(v *auxiliaryIntent) (feature.Start, error) {
 	plan := feature.Start{Target: v.after}
@@ -277,13 +223,13 @@ func (a *App) applyAuxiliary(e *cmdexec.Execution) error {
 	if err := a.publishAuxiliary(e, auxiliaryOf(e)); err != nil {
 		return err
 	}
-	closeCommands := e.Result.CommandID == "navigation.open" || e.Result.CommandID == "commands.library.open" || e.Result.CommandID == "commands.definition.new" || e.Result.CommandID == "commands.definition.edit"
-	if closeCommands {
+	form := commandFormFor(e.Result.CommandID)
+	if form.closesCommands {
 		if err := a.coordinatePanelClose(e, "commands"); err != nil {
 			return err
 		}
 	}
-	if e.Result.CommandID == "navigation.open" {
+	if form.opensNavigator {
 		if err := a.coordinatePanelClose(e, "command-library"); err != nil {
 			return err
 		}
@@ -331,7 +277,7 @@ func applyStep(e *cmdexec.Execution, v *auxiliaryIntent) error {
 }
 
 func (a *App) coordinatePanelClose(e *cmdexec.Execution, panel string) error {
-	v, err := a.resolveAuxiliary("panel.close", cmdexec.Args{Panel: panel})
+	v, err := a.resolvePanelClose(panels.CloseRequest{Panel: panel})
 	if err == nil {
 		err = a.publishAuxiliary(e, v)
 	}
@@ -339,14 +285,4 @@ func (a *App) coordinatePanelClose(e *cmdexec.Execution, panel string) error {
 		e.Fail("coordination_failed", err.Error())
 	}
 	return err
-}
-
-func featureDismissCommand(id string, args cmdexec.Args) bool {
-	switch id {
-	case "theme.cancel", "diagnostics.close", "diagnostics.detail.close":
-		return true
-	case "catalog.open":
-		return args.Visible != nil && !*args.Visible
-	}
-	return false
 }

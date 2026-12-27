@@ -54,9 +54,20 @@ func programTarget(s ProgramSummary) cmdkernel.Target {
 
 // Describe summarizes the program in use and the one that was tested last.
 func Describe(h Host) ProgramSummary {
-	s, settings := h.Connections().State, h.Settings()
+	return h.Connections().State.program(currentSettings(h))
+}
+
+// The settings may be applied by a separate commit after a successful probe.
+// Observe the whole form once so each pair of facts uses the same draft.
+func currentSettings(h Host) settingsIdentity {
+	settings := h.Settings()
 	form := settings.Form()
-	v := ProgramSummary{Configured: settings.Git(), Candidate: s.git.candidate, AppliedKey: settings.Key(), DraftKey: form.Key, SettingsSession: form.Session, DialogSession: s.session, SettingsVisible: form.Open}
+	return settingsIdentity{program: settings.Git(), applied: settings.Key(), form: form}
+}
+
+func (s State) program(settings settingsIdentity) ProgramSummary {
+	form := settings.form
+	v := ProgramSummary{Configured: settings.program, Candidate: s.git.candidate, AppliedKey: settings.applied, DraftKey: form.Key, SettingsSession: form.Session, DialogSession: s.session, SettingsVisible: form.Open}
 	if found := s.git.found; found != nil {
 		v.Path, v.Version = found.path, found.version
 	}
@@ -65,7 +76,11 @@ func Describe(h Host) ProgramSummary {
 
 // describeServer names the server that was tested last instead of a program.
 func describeServer(h Host) ProgramSummary {
-	v, server := Describe(h), h.Connections().State.server
+	return h.Connections().State.serverSummary(currentSettings(h))
+}
+
+func (s State) serverSummary(settings settingsIdentity) ProgramSummary {
+	v, server := s.program(settings), s.server
 	v.Candidate, v.Path, v.Version = "", "", ""
 	if server.at != (connectionform.Server{}) {
 		v.Endpoint = server.at.Config().ID()

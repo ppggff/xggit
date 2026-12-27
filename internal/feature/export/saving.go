@@ -119,7 +119,7 @@ func (v *Saving) install(h Host, answer feature.Answer) {
 		return
 	}
 	if err := file.Install(x.Destination != ""); err != nil {
-		c.slot.Err, c.slot.Result = err.Error(), "failed"
+		c.slot.SetOutcome("failed", c.slot.Completed, err.Error())
 		answer.FailContent("content_read_failed", err.Error())
 		return
 	}

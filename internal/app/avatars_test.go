@@ -28,9 +28,9 @@ func TestAvatarSettingsKeepDraftAppliedAndRestartedValuesApart(t *testing.T) {
 	if state := a.UIState().Layout; state.AvatarSource != avatar.Letters || state.AvatarShape != avatar.Rounded {
 		t.Fatal("defaults changed", state.AvatarSource, state.AvatarShape)
 	}
-	auxiliaryRun(t, a, "settings.open", cmdexec.Args{})
+	auxiliaryRun(t, a, "settings.open", cmdexec.Empty{})
 	directory := t.TempDir()
-	auxiliaryRun(t, a, "settings.edit", cmdexec.Args{Fields: []cmdexec.FormField{{Name: "avatarSource", Value: avatar.Local}, {Name: "avatarDirectory", Value: directory}, {Name: "avatarShape", Value: avatar.Circle}}})
+	auxiliaryRun(t, a, "settings.edit", settingExample{Fields: []cmdexec.FormField{{Name: "avatarSource", Value: avatar.Local}, {Name: "avatarDirectory", Value: directory}, {Name: "avatarShape", Value: avatar.Circle}}})
 	for _, field := range []string{"avatarSource", "avatarShape"} {
 		if r := submitSettings(a, settings.Edit{Fields: []settings.Field{{Name: field, Value: "unknown"}}}); r.Status != "rejected" {
 			t.Fatal("accepted an unknown value", field, r)
@@ -42,8 +42,9 @@ func TestAvatarSettingsKeepDraftAppliedAndRestartedValuesApart(t *testing.T) {
 	if got := workspacecodec.DecodeReadingPreferences(workspacecodec.EncodeReadingPreferences(a.settings.State.Form())); got.AvatarSource != avatar.Local || got.AvatarDirectory != directory || got.AvatarShape != avatar.Circle {
 		t.Fatal("workspace draft lost the avatar fields", got)
 	}
-	auxiliaryRun(t, a, "settings.edit", cmdexec.Args{Fields: []cmdexec.FormField{{Name: "avatarDirectory", Value: "~/faces"}}})
-	if _, err := prepareSettingsApply(a, UICommandRequest{}, cmdexec.Args{}); err == nil {
+	auxiliaryRun(t, a, "settings.edit", settingExample{Fields: []cmdexec.FormField{{Name: "avatarDirectory", Value: "~/faces"}}})
+	apply, _ := findCommand("settings.apply")
+	if _, err := apply.formalRoute.prepare(a, UICommandRequest{ID: apply.ID}, commandInput{}); err == nil {
 		t.Fatal("applied a relative folder")
 	}
 	a.refreshTheme()
@@ -55,8 +56,8 @@ func TestAvatarSettingsKeepDraftAppliedAndRestartedValuesApart(t *testing.T) {
 			t.Error("folder field", fields[i])
 		}
 	}, 800, 600)
-	auxiliaryRun(t, a, "settings.edit", cmdexec.Args{Fields: []cmdexec.FormField{{Name: "avatarDirectory", Value: directory}}})
-	auxiliaryRun(t, a, "settings.apply", cmdexec.Args{})
+	auxiliaryRun(t, a, "settings.edit", settingExample{Fields: []cmdexec.FormField{{Name: "avatarDirectory", Value: directory}}})
+	auxiliaryRun(t, a, "settings.apply", cmdexec.Empty{})
 	restarted := &App{}
 	restarted.load()
 	if state := restarted.UIState().Layout; state.AvatarSource != avatar.Local || state.AvatarShape != avatar.Circle || restarted.prefs.AvatarDirectory != directory {
@@ -100,7 +101,7 @@ func TestLocalAvatarsAreReadForVisibleAuthors(t *testing.T) {
 	a.prefs.AvatarSource, a.prefs.AvatarDirectory = avatar.Local, directory
 	defer a.stopAvatars()
 	deadline := time.After(20 * time.Second)
-	for a.avatarLoader().Images(p.avatars.Host())[email] == nil {
+	for a.avatarLoader().Images(p.avatars.Host()).Get(email) == nil {
 		a.requestAvatars(p)
 		select {
 		case fn := <-updates:
@@ -122,7 +123,7 @@ func TestLocalAvatarsAreReadForVisibleAuthors(t *testing.T) {
 	canceled := false
 	p.repo, p.avatarJob.Busy, p.avatarJob.Cancel = &elsewhere, true, func() { canceled = true }
 	a.requestAvatars(p)
-	if !canceled || p.avatars.Location() != elsewhere.Location() || len(p.avatars.Emails()) != 0 || !p.avatarJob.Busy {
+	if !canceled || p.avatars.Location() != elsewhere.Location() || p.avatars.Emails().Len() != 0 || !p.avatarJob.Busy {
 		t.Fatal("another repository did not start over", canceled, p.avatars)
 	}
 	p.repo = s.repo
@@ -132,7 +133,7 @@ func TestLocalAvatarsAreReadForVisibleAuthors(t *testing.T) {
 	if p.avatarJob.Err != "" {
 		t.Fatal("the other repository could not be read", p.avatarJob.Err)
 	}
-	if p.avatars.Host() != "" || len(p.avatars.Emails()) != 0 || p.avatars.Location() != elsewhere.Location() {
+	if p.avatars.Host() != "" || p.avatars.Emails().Len() != 0 || p.avatars.Location() != elsewhere.Location() {
 		t.Fatal("authors of the last repository were kept", p.avatars)
 	}
 	unknown := func(yield func(*gitread.Commit) bool) { yield(&gitread.Commit{OID: "1", Author: "Nobody yet"}) }
@@ -150,7 +151,7 @@ func TestLocalAvatarsAreReadForVisibleAuthors(t *testing.T) {
 		t.Fatal("a stopped lookup cannot start again")
 	}
 	a.prefs.AvatarSource = avatar.Local
-	if v := p.avatars; v.Emails()[commits[0].Author] != email && p.timeline.Graph().Rows[0].Commit.Identity().Email == "" {
+	if v := p.avatars; v.Emails().Get(commits[0].Author) != email && p.timeline.Graph().Rows[0].Commit.Identity().Email == "" {
 		t.Fatal("summary author has no address", v.Emails())
 	}
 }

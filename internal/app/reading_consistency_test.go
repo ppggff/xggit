@@ -21,7 +21,7 @@ import (
 
 func TestConsistencyLocateRestoresInstalledHistoryRange(t *testing.T) {
 	a, p, wait := readingFixture(t)
-	readRun(t, a, wait, "history.find", cmdexec.Args{Mode: "expression", Query: cmdexec.Text("/message Second")})
+	readRun(t, a, wait, "history.find", historyMenuInput{Mode: "expression", Query: cmdexec.Text("/message Second")})
 	a.stopHistoryWake()
 	saved := encodeAppSavedPage(capturePage(p))
 	old := p.commit.OID
@@ -63,7 +63,7 @@ func TestConsistencyLocateRestoresInstalledHistoryRange(t *testing.T) {
 			if cold.historyLocate().status != "complete" || !slices.Equal(hits, want) || !cold.historyIndex.Matches(cold.repo, cold.timeline.Query()) {
 				t.Fatalf("restored locate disagrees with the installed index: hits %v, want %v, tips %v", hits, want, cold.timeline.Query().Tips)
 			}
-			if !slices.Equal(capturePage(cold).Query.Tips, []string{want[0]}) || len(b.commands.order) != 0 {
+			if !slices.Equal(capturePage(cold).Query.Tips, []string{want[0]}) || b.commands.Len() != 0 {
 				t.Fatal("checkpoint lost the installed range or replayed a command")
 			}
 		})
@@ -76,7 +76,7 @@ func TestConsistencyDateHighlights(t *testing.T) {
 	t.Setenv("GIT_COMMITTER_DATE", "2020-06-12T12:00:00")
 	creationGit(t, p.repo.Path, "commit", "--allow-empty", "-m", "Third")
 	refreshHistoryLoadFixture(t, a, p)
-	readRun(t, a, wait, "history.filters.clear", cmdexec.Args{})
+	readRun(t, a, wait, "history.filters.clear", cmdexec.Empty{})
 	s := a.current()
 	q := make(chan func(), 100)
 	a.uiPost = func(fn func()) { q <- fn }
@@ -93,7 +93,7 @@ func TestConsistencyDateHighlights(t *testing.T) {
 		{"/date 2020-06-10..2020-06-12", 3},
 		{"/date 2020-06-10 AND /message First", 1},
 	} {
-		readRun(t, a, wait, "history.find", cmdexec.Args{Mode: "expression", Query: cmdexec.Text(tc.text)})
+		readRun(t, a, wait, "history.find", historyMenuInput{Mode: "expression", Query: cmdexec.Text(tc.text)})
 		tt.Frame()
 		for i := 0; i < frame.model.Count(); i++ {
 			if len(frame.model.Row(i).DateMatches) != 0 {
@@ -129,7 +129,7 @@ func TestConsistencyLocateMatchesGitRows(t *testing.T) {
 		creationGit(t, p.repo.Path, "commit", "--allow-empty", "-m", message)
 	}
 	refreshHistoryLoadFixture(t, a, p)
-	readRun(t, a, wait, "history.filters.clear", cmdexec.Args{})
+	readRun(t, a, wait, "history.filters.clear", cmdexec.Empty{})
 	s := a.current()
 	q := make(chan func(), 100)
 	a.uiPost = func(fn func()) { q <- fn }
@@ -156,7 +156,7 @@ func TestConsistencyLocateMatchesGitRows(t *testing.T) {
 		{`/all "@example.test"`, p.timeline.Len(), "命中"},
 		{"/author reading", p.timeline.Len(), ""},
 	} {
-		readRun(t, a, wait, "history.find", cmdexec.Args{Mode: "expression", Query: cmdexec.Text(tc.expr)})
+		readRun(t, a, wait, "history.find", historyMenuInput{Mode: "expression", Query: cmdexec.Text(tc.expr)})
 		limit := time.After(5 * time.Second)
 		for p.historyLocate().status == "running" {
 			select {
@@ -251,15 +251,15 @@ func readConsistencyObject(t *testing.T, a *App, uri string) cli.Data {
 
 func TestConsistencyViewRejectsChangedFileOrder(t *testing.T) {
 	a, p, wait, _, _ := cliUIFixture(t)
-	readRun(t, a, wait, "detail.mode", cmdexec.Args{Mode: "tree"})
-	readRun(t, a, wait, "file.select", cmdexec.Args{Path: "README.md"})
+	readRun(t, a, wait, "detail.mode", compareExample{Mode: "tree"})
+	readRun(t, a, wait, "file.select", fileSelectionInput{Path: "README.md"})
 	const files = "xggit://ui/current/files"
 	before := readConsistencyObject(t, a, files)["viewToken"].(string)
 	old, code := listOf(p).Adjacent(false)
 	if code != "" || old != "linked" {
 		t.Fatal("expected only root files", old, code)
 	}
-	readRun(t, a, wait, "files.scope", cmdexec.Args{Scope: "all"})
+	readRun(t, a, wait, "files.scope", filesExample{Scope: "all"})
 	next, code := listOf(p).Adjacent(false)
 	if code != "" || next != "deep/nested/你好 file.go" {
 		t.Fatal("missing newly loaded next file", next, code)
@@ -279,11 +279,11 @@ func TestConsistencyViewRejectsChangedFileOrder(t *testing.T) {
 
 func TestConsistencyViewRejectsChangedDiffSide(t *testing.T) {
 	a, p, wait, _, _ := cliUIFixture(t)
-	readRun(t, a, wait, "file.select", cmdexec.Args{Path: "other.txt"})
+	readRun(t, a, wait, "file.select", fileSelectionInput{Path: "other.txt"})
 	const current = "xggit://ui/current"
 	before := readConsistencyObject(t, a, current)
 	link := before["relations"].(map[string]any)["displayed"].(string)
-	readRun(t, a, wait, "reader.control", cmdexec.Args{Scope: "page", Page: p.id, Target: "old", Mode: "find.open"})
+	readRun(t, a, wait, "reader.control", readerInput{Scope: "page", Page: p.id, Target: "old", Mode: "find.open"})
 	after := readConsistencyObject(t, a, current)
 	if p.displayedReading().side != "old" || after["relations"].(map[string]any)["displayed"] == link {
 		t.Fatal("expected the same file with a different active side")
@@ -302,7 +302,7 @@ func TestConsistencyViewRejectsChangedDiffSide(t *testing.T) {
 
 func TestConsistencyTreeFileAddresses(t *testing.T) {
 	a, p, wait, _, _ := cliUIFixture(t)
-	readRun(t, a, wait, "detail.mode", cmdexec.Args{Mode: "tree"})
+	readRun(t, a, wait, "detail.mode", compareExample{Mode: "tree"})
 	const files = "xggit://ui/current/files"
 	check := func(uri string) map[string]string {
 		t.Helper()
@@ -329,13 +329,13 @@ func TestConsistencyTreeFileAddresses(t *testing.T) {
 		return links
 	}
 	root := check(files)
-	readRun(t, a, wait, "files.scope", cmdexec.Args{Scope: "all"})
+	readRun(t, a, wait, "files.scope", filesExample{Scope: "all"})
 	const unchanged = "deep/nested/你好 file.go"
 	all := check(files)
 	if len(root) != 3 || len(all) != 4 || all[unchanged] == "" || root["other.txt"] != all["other.txt"] {
 		t.Fatal("file identity changed while expanding the tree")
 	}
-	readRun(t, a, wait, "file.select", cmdexec.Args{Path: unchanged})
+	readRun(t, a, wait, "file.select", fileSelectionInput{Path: unchanged})
 	if check(files + "/selection")[unchanged] != all[unchanged] || check(files)[unchanged] != all[unchanged] {
 		t.Fatal("the same unchanged file acquired a different address on selection")
 	}
@@ -418,7 +418,7 @@ func TestConsistencyComparisonList(t *testing.T) {
 	}
 	find := func(q string) {
 		t.Helper()
-		readRun(t, a, wait, "history.find", cmdexec.Args{Mode: "filter", Query: cmdexec.Text(q)})
+		readRun(t, a, wait, "history.find", historyMenuInput{Mode: "filter", Query: cmdexec.Text(q)})
 	}
 	find("First")
 	move("next", token, "view_changed")
@@ -431,13 +431,13 @@ func TestConsistencyComparisonList(t *testing.T) {
 	find("")
 	move("prev", checkHistoryTable(t, a, order, old, old), "")
 	checkHistoryTable(t, a, order, next, next)
-	readRun(t, a, wait, "comparison.inspect", cmdexec.Args{})
+	readRun(t, a, wait, "comparison.inspect", cmdexec.Empty{})
 	move("prev", checkHistoryTable(t, a, order, "", old, next), "")
 	checkHistoryTable(t, a, order, old, old)
 	// A snapshot stores the pair, not the temporary cursor. Restoring it must
 	// not issue an inspection or an implicit relative movement.
 	cold := dormantReader(t, a, p, cmp)
-	readRun(t, a, wait, "page.activate", cmdexec.Args{Page: cold.id})
+	readRun(t, a, wait, "page.activate", cmdexec.Address{Page: cold.id})
 	checkHistoryTable(t, a, order, "", old, next)
 	if cold.compare.Visiting() || cold.persistentTarget() != pair {
 		t.Fatal("inspection replayed during restore")
@@ -448,24 +448,24 @@ func TestConsistencyHistoryComparisonOnly(t *testing.T) {
 	a, p, wait, _, _ := cliUIFixture(t)
 	creationGit(t, p.repo.Path, "commit", "--allow-empty", "-m", "Third")
 	refreshHistoryLoadFixture(t, a, p)
-	readRun(t, a, wait, "history.filters.clear", cmdexec.Args{})
+	readRun(t, a, wait, "history.filters.clear", cmdexec.Empty{})
 	next, middle, old := p.timeline.ID(0), p.timeline.ID(1), p.timeline.ID(2)
-	readRun(t, a, wait, "history.select", cmdexec.Args{Mode: "replace", Commits: []string{next, old}, Cursor: next})
-	readRun(t, a, wait, "layout.panel", cmdexec.Args{Panel: "comparison-items", Visible: cmdexec.Bool(true)})
+	readRun(t, a, wait, "history.select", historyChoiceInput{Mode: "replace", Commits: []string{next, old}, Cursor: next})
+	readRun(t, a, wait, "layout.panel", panelExample{Panel: "comparison-items", Visible: cmdexec.Bool(true)})
 	token := checkHistoryTable(t, a, []string{next, old}, next, next, old)
 	move := automation.ObjectRequest{Action: "open", URI: "xggit://ui/history/next", View: token}
 	if got := consistencyObject(t, a, move, ""); got["executed"] != "comparison.inspect" {
 		t.Fatal(got)
 	}
 	checkHistoryTable(t, a, []string{next, old}, old, old)
-	readRun(t, a, wait, "comparison.inspect", cmdexec.Args{})
-	readRun(t, a, wait, "layout.panel", cmdexec.Args{Panel: "comparison-items", Visible: cmdexec.Bool(false)})
+	readRun(t, a, wait, "comparison.inspect", cmdexec.Empty{})
+	readRun(t, a, wait, "layout.panel", panelExample{Panel: "comparison-items", Visible: cmdexec.Bool(false)})
 	move.View = checkHistoryTable(t, a, []string{next, middle, old}, next, next, old)
 	if got := consistencyObject(t, a, move, ""); got["executed"] != "history.select" {
 		t.Fatal(got)
 	}
 	checkHistoryTable(t, a, []string{next, middle, old}, middle, middle)
-	readRun(t, a, wait, "history.select", cmdexec.Args{Mode: "replace", Commits: []string{next, old}, Cursor: old})
+	readRun(t, a, wait, "history.select", historyChoiceInput{Mode: "replace", Commits: []string{next, old}, Cursor: old})
 	// Multi-selection compares a pair; its cursor can differ from p.commit.
 	checkHistoryTable(t, a, []string{next, middle, old}, old, next, old)
 }
@@ -476,7 +476,7 @@ func TestConsistencyComparisonGap(t *testing.T) {
 	creationGit(t, p.repo.Path, "commit", "--allow-empty", "-m", "Third")
 	next := recentTagGit(t, a, "rev-parse", "HEAD")
 	cmp := showFile(t, a, req, wait)(automation.GitRequest{Old: old, New: next})
-	readRun(t, a, wait, "layout.panel", cmdexec.Args{Panel: "comparison-history", Visible: cmdexec.Bool(true)})
+	readRun(t, a, wait, "layout.panel", panelExample{Panel: "comparison-history", Visible: cmdexec.Bool(true)})
 	pending := cliUIViewFor(t, a, req)
 	if w := pending.HistoryWindow; w == nil || w.TotalKnown || w.Loaded != 0 {
 		t.Fatalf("unread gap reported as complete: %+v", w)
@@ -493,7 +493,7 @@ func TestConsistencyComparisonGap(t *testing.T) {
 	}
 	consistencyObject(t, a, automation.ObjectRequest{Action: "open", URI: "xggit://ui/history/next", View: pending.View}, "view_changed")
 	token := checkHistoryTable(t, a, []string{next, old}, "", old, next)
-	readRun(t, a, wait, "layout.panel", cmdexec.Args{Panel: "comparison-common", Visible: cmdexec.Bool(true)})
+	readRun(t, a, wait, "layout.panel", panelExample{Panel: "comparison-common", Visible: cmdexec.Bool(true)})
 	consistencyObject(t, a, automation.ObjectRequest{Action: "open", URI: "xggit://ui/history/prev", View: token}, "view_changed")
 	token = checkHistoryTable(t, a, []string{next, old, first}, "", old, next)
 	consistencyObject(t, a, automation.ObjectRequest{Action: "open", URI: "xggit://ui/history/prev", View: token}, "")
@@ -571,7 +571,7 @@ func TestConsistencyRenamedDiffAddress(t *testing.T) {
 	if line["text"] != "new line" || line["path"] != next || line["version"] != newID || cmp.displayedReading().side != "old" {
 		t.Fatal(line)
 	}
-	readRun(t, a, wait, "comparison.swap", cmdexec.Args{})
+	readRun(t, a, wait, "comparison.swap", cmdexec.Empty{})
 	if d := cmp.displayedReading(); d.listPath != prev || d.path != next || d.version != newID {
 		t.Fatal(d)
 	}
@@ -592,9 +592,9 @@ func TestConsistencyRootAndDeletion(t *testing.T) {
 
 func TestConsistencyHistorySelectionSnapshot(t *testing.T) {
 	a, p, wait := readingFixture(t)
-	readRun(t, a, wait, "history.filters.clear", cmdexec.Args{})
+	readRun(t, a, wait, "history.filters.clear", cmdexec.Empty{})
 	next, old := p.timeline.ID(0), p.timeline.ID(1)
-	readRun(t, a, wait, "history.select", cmdexec.Args{Mode: "all", ProjectionToken: historyProjectionToken(p)})
+	readRun(t, a, wait, "history.select", historyChoiceInput{Mode: "all", ProjectionToken: historyProjectionToken(p)})
 	both := p.displayedHistory()
 	again := p.displayedHistory()
 	if len(both.selected) != 2 || !both.isSelected(old) || !both.isSelected(next) || &both.selected[0] != &again.selected[0] {
@@ -609,7 +609,7 @@ func TestConsistencyHistorySelectionSnapshot(t *testing.T) {
 	}
 	selectOne := func(id string) historyTable {
 		t.Helper()
-		readRun(t, a, wait, "history.select", cmdexec.Args{Mode: "replace", Commits: []string{id}, Cursor: id})
+		readRun(t, a, wait, "history.select", historyChoiceInput{Mode: "replace", Commits: []string{id}, Cursor: id})
 		return p.displayedHistory()
 	}
 	first := selectOne(old)

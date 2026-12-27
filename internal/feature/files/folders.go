@@ -41,7 +41,7 @@ type folding struct {
 }
 
 // unfold finds the folders that a request names on the page.
-func (p Page) unfold(h Host, r cmdexec.Args) ([]string, error) {
+func (p Page) unfold(h Host, r Expansion) ([]string, error) {
 	if r.Tree != "files" || r.Expanded == nil {
 		return nil, errors.New("缺少正式文件目录合同")
 	}
@@ -84,7 +84,7 @@ func (p Page) unfold(h Host, r cmdexec.Args) ([]string, error) {
 	return folders, nil
 }
 
-func (p Page) unfoldEach(h Host, r cmdexec.Args) ([]unfolding, error) {
+func (p Page) unfoldEach(h Host, r Expansion) ([]unfolding, error) {
 	if r.Tree != "files" || r.Expanded != nil || r.Target != "" || r.Mode != "" || r.Recursive != nil {
 		return nil, errors.New("批量目录意图不能混合单项目标")
 	}
@@ -144,14 +144,14 @@ func (v *folding) admit(p Page) (feature.Intent[Host], error) {
 	}
 	// The list may be waiting for every path to change its shape. A folder that
 	// is opened must neither join that read nor end it.
-	if v.read && !v.all && v.h.Slot().Busy && p.State.reading.All {
+	if v.read && !v.all && v.h.List().Slot().Busy && p.State.reading.All {
 		return nil, errors.New("请等待读取完成")
 	}
 	return v, nil
 }
 
 // Expand opens or closes folders of the list: one, several or all.
-func Expand(h Host, r cmdexec.Args) (feature.Intent[Host], error) {
+func Expand(h Host, r Expansion) (feature.Intent[Host], error) {
 	p := h.Page()
 	if len(r.TreeChanges) > 0 {
 		changes, err := p.unfoldEach(h, r)
@@ -219,7 +219,7 @@ func (v *folding) Start(h Host) (feature.Start, error) {
 	var binding *gitread.Binding
 	if v.read {
 		var err error
-		if binding, err = h.Binding(); err != nil {
+		if binding, err = h.List().Binding(); err != nil {
 			return feature.Start{}, err
 		}
 	}
@@ -260,13 +260,16 @@ func (v *folding) now(e *cmdexec.Execution) commit {
 	}
 }
 
-func (v *folding) effect(kind, folder string, before, after FolderSummary) cmdkernel.Effect {
-	from := v.subject.target(nil)
-	from.Path = folder
-	FolderFact.Set(&from, &before)
-	to := from.Clone()
-	FolderFact.Set(&to, &after)
-	return cmdkernel.Effect{Kind: kind, Before: from, After: to}
+// Summarize both values through the same page projection. A folder read
+// contributes its metadata as well as the expansion it may complete.
+func (v *folding) effect(kind, folder string, from, to State) cmdkernel.Effect {
+	target := func(s State) cmdkernel.Target {
+		summary := s.About(folder)
+		t := v.subject.target(cmdkernel.Facts{FolderFact.Of(&summary)})
+		t.Path = folder
+		return t
+	}
+	return cmdkernel.Effect{Kind: kind, Before: target(from), After: target(to)}
 }
 
 func (v *folding) Apply(h Host, e *cmdexec.Execution) error {
@@ -275,40 +278,25 @@ func (v *folding) Apply(h Host, e *cmdexec.Execution) error {
 		return fmt.Errorf("目录目标已失效")
 	}
 	if v.read {
-		h.Slot().Stop()
+		h.List().Slot().Stop()
 		r := p.State.reading
 		r.Folder, r.Expand, r.Paused = "", v.all, false
-		h.SetFolderRead(r)
+		h.List().SetFolderRead(r)
 	}
 	if v.all && v.read {
 		v.load(e, AllFolders)
 		return nil
 	}
-	var effects []cmdkernel.Effect
-	var next func(State) State
-	if len(v.changes) > 0 {
-		for _, c := range v.changes {
-			before := p.State.About(c.target)
-			after := before
-			after.Expanded = c.open
-			effects = append(effects, v.effect("directory.expansion.applied", c.target, before, after))
-		}
-		next = func(s State) State {
-			for _, c := range v.changes {
-				s = s.Expand(c.folders, c.open)
-			}
-			return s
-		}
-	} else {
-		effects, next = v.one(p)
-	}
+	next, effects := v.change(h.Page().State)
 	if err := v.now(e)(effects, func() {
-		if v.closesAll() {
-			v.stopAll(h)
+		if v.closesAll() && v.stopAll(h) {
+			// Stopping can settle a previous command synchronously. Keep
+			// that settlement when closing the current list.
+			next = h.Page().State.CollapseAll()
 		}
-		h.InstallFileList(next(h.Page().State))
+		h.List().InstallFileList(next)
 		if v.retry {
-			h.Slot().Err = ""
+			h.List().Slot().ReportError("")
 		}
 	}); err != nil {
 		return err
@@ -321,36 +309,37 @@ func (v *folding) Apply(h Host, e *cmdexec.Execution) error {
 	return nil
 }
 
-// one is a command about one folder or all of them.
-func (v *folding) one(p Page) ([]cmdkernel.Effect, func(State) State) {
-	d := p.State.directory
-	if v.all && d != nil {
-		d = d.Indexed()
-	}
-	before := p.State.About(v.target)
-	after, kind := before, "directory.retry.requested"
-	if !v.retry {
-		after.Expanded, kind = v.open, "directory.expansion.applied"
-	}
-	if d != nil {
-		after.LoadedCount, after.FullLoaded = len(d.folders), d.whole
-	}
-	return []cmdkernel.Effect{v.effect(kind, v.target, before, after)}, func(s State) State {
-		if d != s.directory {
-			s = s.WithDirectory(d, v.mode == 1)
+// change first computes the whole replacement. The batch has already
+// rejected overlapping folders, so each receipt compares the same two lists.
+func (v *folding) change(before State) (State, []cmdkernel.Effect) {
+	const changed = "directory.expansion.applied"
+	next := before
+	if len(v.changes) > 0 {
+		for _, c := range v.changes {
+			next = next.Expand(c.folders, c.open)
 		}
-		switch {
-		case v.retry:
-			// A folder stays a failed one until it has been read. Ending the first
-			// read must not hide the others.
-			return s
-		case v.target != "":
-			return s.Expand(v.folders, v.open)
-		case v.open:
-			return s.ExpandLoaded()
+		effects := make([]cmdkernel.Effect, 0, len(v.changes))
+		for _, c := range v.changes {
+			effects = append(effects, v.effect(changed, c.target, before, next))
 		}
-		return s.CollapseAll()
+		return next, effects
 	}
+	if v.all && next.directory != nil {
+		next = next.WithDirectory(next.directory.Indexed(), v.mode == 1)
+	}
+	kind := changed
+	switch {
+	case v.retry:
+		// Keep the failure until a retry has actually read this folder.
+		kind = "directory.retry.requested"
+	case v.target != "":
+		next = next.Expand(v.folders, v.open)
+	case v.open:
+		next = next.ExpandLoaded()
+	default:
+		next = next.CollapseAll()
+	}
+	return next, []cmdkernel.Effect{v.effect(kind, v.target, before, next)}
 }
 
 func (v *folding) closesAll() bool {
@@ -359,23 +348,25 @@ func (v *folding) closesAll() bool {
 
 // stopAll ends a read of folders that will be closed. A read of every path for
 // the list goes on.
-func (v *folding) stopAll(h Host) {
-	slot, r := h.Slot(), h.Page().State.reading
+func (v *folding) stopAll(h Host) bool {
+	slot, r := h.List().Slot(), h.Page().State.reading
 	if slot.Busy && (!r.All || r.Expand) {
 		slot.Stop()
 		r.Folder = ""
-		h.SetFolderRead(r)
+		h.List().SetFolderRead(r)
+		return true
 	}
+	return false
 }
 
 // leave ends a read whose folder the user has closed.
 func (v *folding) leave(h Host) {
-	s, slot := h.Page().State, h.Slot()
+	s, slot := h.Page().State, h.List().Slot()
 	if slot.Busy && !s.reading.All && !s.Expanded(s.reading.Folder) {
 		slot.Stop()
 		r := s.reading
 		r.Folder = ""
-		h.SetFolderRead(r)
+		h.List().SetFolderRead(r)
 	}
 }
 
@@ -399,15 +390,15 @@ func (v *folding) next(e *cmdexec.Execution) {
 }
 
 func (v *folding) load(e *cmdexec.Execution, folder string) {
-	h, slot, entries := v.h, v.h.Slot(), v.h.Entries()
+	h, slot, entries := v.h, v.h.List().Slot(), v.h.List().Entries()
 	r := h.Page().State.reading
 	r.Folder, r.All, r.Retry, r.Asked = folder, v.all, v.retry, nil
-	h.SetFolderRead(r)
+	h.List().SetFolderRead(r)
 	name := "load-directory"
 	if v.all {
 		name = "load-tree"
 	}
-	h.Worker(e, slot)(feature.Work{Name: name, Binding: v.binding, Location: entries.Location, Do: func(ctx context.Context) (func(feature.Answer), error) {
+	h.List().Worker(e, slot)(feature.Work{Name: name, Binding: v.binding, Location: entries.Location, Do: func(ctx context.Context) (func(feature.Answer), error) {
 		var found []gitread.File
 		var err error
 		if v.all {
@@ -437,20 +428,12 @@ func (v *folding) publishFolder(e *cmdexec.Execution, answer feature.Answer, fol
 	default:
 		d = p.State.directory.WithFolder(folder, found)
 	}
-	before := p.State.About(named)
-	after := before
-	if failed != nil {
-		after.Error = failed.Error()
-	} else {
-		after.Loaded, after.FullLoaded, after.LoadedCount, after.Error = true, d.whole, len(d.folders), ""
-		after.Expanded = after.Expanded || v.all
+	s := p.State.WithDirectory(d, v.mode == 1)
+	if v.all {
+		s = s.ExpandLoaded()
 	}
-	if err := answer.Commit([]cmdkernel.Effect{v.effect(kind, named, before, after)}, func() {
-		s := v.h.Page().State.WithDirectory(d, v.mode == 1)
-		if v.all {
-			s = s.ExpandLoaded()
-		}
-		v.h.InstallFileList(s)
+	if err := answer.Commit([]cmdkernel.Effect{v.effect(kind, named, p.State, s)}, func() {
+		v.h.List().InstallFileList(s)
 	}); err != nil {
 		answer.Fail("publication_failed", err.Error())
 		return
@@ -476,4 +459,23 @@ func Browse(h Host) Browsed {
 func (b Browsed) Current() bool {
 	_, live := b.folding.here()
 	return b.folding.guard.Matches(live)
+}
+
+// Expansion carries a single expanded directory or the changes of one batch.
+type Expansion struct {
+	cmdexec.Empty
+	TreeChanges     []cmdexec.DirectoryChange `json:"treeChanges,omitempty"`
+	Recursive       *bool                     `json:"recursive,omitempty"`
+	ProjectionToken string                    `json:"projectionToken,omitempty"`
+	Mode            string                    `json:"mode,omitempty"`
+	Repository      string                    `json:"repository,omitempty"`
+	Page            string                    `json:"page,omitempty"`
+	Target          string                    `json:"target,omitempty"`
+	Tree            string                    `json:"tree,omitempty"`
+	Expanded        *bool                     `json:"expanded,omitempty"`
+}
+
+func (v Expansion) WithOwner(owner cmdexec.Address) cmdexec.Payload {
+	v.Repository, v.Page = owner.Repository, owner.Page
+	return v
 }

@@ -15,10 +15,9 @@ const changed = "search.record.applied"
 
 var errArguments = errors.New("偏好操作参数无效")
 
-// Host is what the records need from the application. It is bound to the
+// RecordStore is what the records need from the application. It is bound to the
 // repository that a command names.
-type Host interface {
-	feature.Host
+type RecordStore interface {
 	// Ready says why the repository cannot be changed now.
 	Ready() error
 	// Guard is empty once the repository is closed.
@@ -26,26 +25,6 @@ type Host interface {
 	Records() []Record
 	// Save writes the settings and returns how to show them.
 	Save([]Record) (install func(), err error)
-}
-
-// Feature registers the commands on the record of earlier searches. Those of a
-// page of results are in Pages.
-func Feature() feature.Feature[Host] {
-	return feature.Feature[Host]{
-		Name: "search",
-		Commands: []feature.Command[Host]{
-			feature.NewCommand(feature.Definition{
-				ID: "search.record.manage", Title: "管理搜索记录", Action: "search-record",
-				Parameters: []feature.Parameter{
-					{Name: "mode", Title: "记录操作", Type: "string", Required: true, Enum: []string{"star", "unstar", "delete", "clear-recent"}},
-					{Name: "target", Title: "搜索记录 ID", Type: "string"},
-					{Name: "repository", Title: "仓库身份", Type: "string"},
-				},
-				Needs: feature.NeedsRepository, Uncovered: true, Admission: feature.AdmitResolved, Availability: feature.AvailableBase,
-				State: feature.StateRepositoryPreferences, Result: feature.ResultPreferences,
-			}, prepareManage),
-		},
-	}
 }
 
 // Manage is the arguments of search.record.manage. The application has already
@@ -87,14 +66,15 @@ type manage struct {
 }
 
 func prepareManage(h Host, args Manage) (feature.Intent[Host], error) {
-	if err := h.Ready(); err != nil {
+	records := h.SavedSearches()
+	if err := records.Ready(); err != nil {
 		return nil, err
 	}
-	next, err := args.change(h.Records())
+	next, err := args.change(records.Records())
 	if err != nil {
 		return nil, err
 	}
-	v := &manage{guard: h.Guard(), args: args}
+	v := &manage{guard: records.Guard(), args: args}
 	v.target = v.describe(next)
 	return v, nil
 }
@@ -108,11 +88,12 @@ func (v *manage) Start(Host) (feature.Start, error) {
 }
 
 func (v *manage) Apply(h Host, e *cmdexec.Execution) error {
-	live := h.Guard()
+	records := h.SavedSearches()
+	live := records.Guard()
 	if !v.guard.Matches(live) {
 		return fmt.Errorf("仓库目标已变化，请重新选择")
 	}
-	old := h.Records()
+	old := records.Records()
 	next, err := v.args.change(old)
 	if err != nil || reflect.DeepEqual(old, next) {
 		return err
@@ -120,7 +101,7 @@ func (v *manage) Apply(h Host, e *cmdexec.Execution) error {
 	if err := e.Kernel.RequireEffects(changed); err != nil {
 		return err
 	}
-	install, err := h.Save(next)
+	install, err := h.SavedSearches().Save(next)
 	if err != nil {
 		return fmt.Errorf("保存设置失败：%w", err)
 	}

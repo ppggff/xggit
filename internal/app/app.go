@@ -1,9 +1,12 @@
 package app
 
+// Cross-feature coordination. Own window and session lifetimes and connect their preferences,
+// Git tasks and page reads.
+
 import (
 	"context"
 	"encoding/json"
-	"errors"
+
 	"fmt"
 	"os"
 	"path/filepath"
@@ -11,6 +14,7 @@ import (
 	"sync"
 	"time"
 	"xggit/internal/feature/discussion"
+	"xggit/internal/feature/panels"
 
 	"xggit/assets"
 	"xggit/internal/activityui"
@@ -26,8 +30,7 @@ import (
 	"xggit/internal/connectionui"
 	"xggit/internal/detailui"
 	"xggit/internal/diagnostic"
-	"xggit/internal/durablefile"
-	"xggit/internal/feature/about"
+
 	"xggit/internal/feature/activity"
 	"xggit/internal/feature/avatars"
 	"xggit/internal/feature/blame"
@@ -159,10 +162,14 @@ type App struct {
 	taskExecutor                                     *gitread.Executor
 	uiPost                                           func(func()) // Optional UI-thread queue for isolated command integration tests.
 	commands                                         uiCommandRuntime
+	commandPanel                                     uiCommandPanel
+	commandBook                                      definitionRuntime
+	commandLibrary                                   commandLibraryPanel
+	sequences                                        sequenceRuntime
 	updates                                          updates.Engine
 	restarts                                         restart.Controller
 	noteManager                                      discussion.Management
-	managementSection, managementError               string
+	management                                       panels.Management
 	settingsUI                                       *settingsui.Runtime
 	settingsReadingScene                             string
 	messagePanel                                     detail.Panel
@@ -175,7 +182,7 @@ type App struct {
 	actions                                          *operation.Store
 	operations                                       operations.Engine
 	logs                                             logs.Engine
-	clipboard                                        clipboard
+	clipboard                                        clipboardService
 	openQueue                                        []string
 	startup                                          startupState
 
@@ -189,7 +196,7 @@ type App struct {
 	chooseJob        cmdexec.Slot
 	browse           browse.Engine
 	exports          export.Engine
-	notices          notificationRuntime
+	notices          panels.State
 	renderer         *previewrender.Renderer
 	previewResources map[*previewexec.Lifetime]struct{}
 	prefs            prefs
@@ -254,7 +261,7 @@ type page struct {
 	refreshPending          bool
 	relatedOrigin           string
 	sourceJob               cmdexec.Slot
-	requestedQuery          *QueryFailure
+	queries                 history.Queries
 	readingOptions          *pageReadingOptions
 	sidebar                 sidebar.State
 	referenceJob            cmdexec.Slot
@@ -282,7 +289,7 @@ type page struct {
 	primaryReady                       bool // Actual primary history data, including a valid empty result; runtime only.
 	commandInstance                    uint64
 	recordReadingVisit                 bool // explicit file/history/blame entry, runtime only
-	failedQuery, retryHistory          *QueryFailure
+	retryHistory                       *QueryFailure
 
 	info               detail.State
 	infoReadingVersion uint64
@@ -291,8 +298,6 @@ type page struct {
 	directoryRead      *directoryDerivedRead
 	treeJob            cmdexec.Slot
 	loadingSnapshot    bool
-	notice             string
-	filesHidden        bool
 	primary            slotWait[primaryTarget] // runs on primaryJob
 	detail             detailSlot              // runs on detailJob
 
@@ -323,21 +328,20 @@ type page struct {
 }
 
 func newPage(r *gitread.Repo, title string, kind pagekind.Kind) *page {
-	p := &page{
-		pageState:       pageState{id: operation.Token(), repo: r, title: title, kind: kind, onlyFile: true},
-		commandInstance: historyCommandIdentity.Add(1), fileBody: body.New(),
-		blame: blame.New(), search: search.New(),
-		historyPageState: historyPageState{timeline: history.State{}.WithDraft(historyread.NewDraft()).WithRow(-1)},
-	}
+	p := newPageShell(r, title, kind)
+	p.installBodyState(body.New())
+	p.installBlameState(blame.New())
+	p.installSearchState(search.New())
+	p.installTimeline(history.State{}.WithDraft(historyread.NewDraft()).WithRow(-1))
 	if h := p.historyState(); h != nil {
-		h.timeline = h.timeline.WithIncluded(map[string]bool{}).WithHidden(map[string]bool{})
-		h.timeline = h.timeline.WithFolds(map[string]bool{}).WithCanFold(map[string]bool{})
+		p.installTimeline(h.timeline.WithIncluded(map[string]bool{}).WithHidden(map[string]bool{}))
+		p.installTimeline(h.timeline.WithFolds(map[string]bool{}).WithCanFold(map[string]bool{}))
 	}
 	if kind == pagekind.Todo {
-		p.notes = discussion.Todo()
+		p.installDiscussionState(discussion.Todo())
 	}
 	if kind == pagekind.History {
-		p.timeline = p.timeline.WithReferenceMode("all")
+		p.installTimeline(p.timeline.WithReferenceMode("all"))
 	}
 	return p
 }
@@ -370,7 +374,7 @@ func (a *App) load() {
 	if e == nil {
 		if e = json.Unmarshal(b, &a.prefs); e != nil {
 			a.prefs = defaults()
-			a.error = "设置文件无法解析，使用默认值：" + e.Error()
+			a.reportError("设置文件无法解析，使用默认值：" + e.Error())
 		}
 	}
 	if a.prefs.Stars == nil {
@@ -385,7 +389,7 @@ func (a *App) load() {
 	if a.prefs.Theme != "system" && !colors.Known(a.prefs.Theme) {
 		if _, ok := theme.Own(a.prefs.CustomThemes, a.prefs.Theme); !ok {
 			a.prefs.Theme = ""
-			a.error = a.tr("主题不可用，已回退到默认主题")
+			a.reportError(a.tr("主题不可用，已回退到默认主题"))
 		}
 	}
 	a.prefs.Values = a.prefs.Known(settings.OpenerIDs())
@@ -401,7 +405,7 @@ func (a *App) load() {
 }
 func (a *App) save() {
 	if err := a.persistPrefs(a.prefs); err != nil {
-		a.error = "保存设置失败：" + err.Error()
+		a.reportError("保存设置失败：" + err.Error())
 	}
 }
 func (a *App) preferenceData(stored prefs) ([]byte, error) {
@@ -423,19 +427,6 @@ func (a *App) persistPrefs(stored prefs) error {
 		return err
 	}
 	return a.writePreferenceData(data)
-}
-
-func (a *App) writePreferenceData(b []byte) error {
-	path := prefPath()
-	a.saveMu.Lock()
-	defer a.saveMu.Unlock()
-	if path == "" {
-		return fmt.Errorf("设置文件路径不可用")
-	}
-	if err := durablefile.MkdirAll(filepath.Dir(path)); err != nil {
-		return err
-	}
-	return durablefile.Write(path, path+".tmp", b)
 }
 
 func (a *App) task(j *cmdexec.Slot, work func(context.Context) (func(), error)) {
@@ -515,7 +506,7 @@ func (a *App) runTask(execution *cmdexec.Execution, parentTask *cmdexec.Task, j 
 		if execution != nil && execution.Kernel != nil {
 			execution.Fail("missing_task_contract", "missing task cancellation contract")
 		} else {
-			a.error = "missing task cancellation contract"
+			a.reportError("missing task cancellation contract")
 		}
 		return
 	}
@@ -526,23 +517,18 @@ func (a *App) runTask(execution *cmdexec.Execution, parentTask *cmdexec.Task, j 
 		execution.Fail("missing_task_contract", "task policy is absent from registered command contract")
 		return
 	}
-	j.Stop()
-	j.Location, j.Operation, j.Err = path, operation, ""
-	j.Started = time.Now()
-	j.Busy, j.Completed, j.Result = true, false, "running"
-	id := j.Seq
+	id := j.Start(path, operation)
 	parent := context.Background()
 	if execution != nil {
 		parent = execution.Kernel.Ctx
 	}
 	ctx, cancel := context.WithCancel(parent)
-	j.Executor, j.Binding, j.SourceID = resources.executor, resources.binding, resources.sourceID
+	j.BindRead(resources.executor, resources.binding, resources.sourceID, cancel)
 	bindErr := resources.err
 	if j.Binding != nil {
 		ctx = gitread.WithBinding(ctx, j.Binding)
 	}
 	ctx = filecontent.WithSource(ctx, j.SourceID)
-	j.Cancel = cancel
 	if execution != nil && execution.Result.ActionID != "" {
 		ctx = diagnostic.WithAction(ctx, execution.Result.ActionID)
 	}
@@ -591,98 +577,15 @@ func (a *App) runTask(execution *cmdexec.Execution, parentTask *cmdexec.Task, j 
 	go func() { post(read()) }()
 }
 
-func (a *App) completeTask(j *cmdexec.Slot, id uint64, apply func(), err error, policy cmdkernel.TaskCancellationPolicy) {
-	if policy != cmdkernel.DiscardCanceledRead && policy != cmdkernel.SettleCanceledTransaction {
-		apply = nil
-		err = fmt.Errorf("missing task cancellation contract")
-	}
-	if a.closing || id != j.Seq || !j.Busy {
-		return
-	}
-	if command := j.Command; command != nil {
-		if command.Kernel.Done || !command.Execution.Kernel.CheckContext() {
-			j.Stop()
-			return
-		}
-		if e := command.Execution; !command.Kernel.Guard.Matches(a.typedTaskGuard(e, j, j.Seq)) {
-			j.Stop()
-			return
-		}
-	}
-	// Resume an independent locate only after restoring the original command
-	// and repository binding, including on filter failure or a pending jump.
-	defer a.reconcileHistoryScan()
-	priorExecutor, priorBinding, priorSource := a.taskExecutor, a.taskBinding, a.taskSourceID
-	// File/native dialog work has no repository execution authority. Its
-	// continuation resolves the selected location before capturing a Binding.
-	a.taskExecutor, a.taskBinding, a.taskSourceID = nil, nil, ""
-	if j.Binding != nil {
-		executor := j.Executor
-		a.taskExecutor, a.taskBinding, a.taskSourceID = &executor, j.Binding, j.SourceID
-	}
-	defer func() { a.taskExecutor, a.taskBinding, a.taskSourceID = priorExecutor, priorBinding, priorSource }()
-	j.Busy = false
-	j.Result, _ = gitread.ClassifyDiagnosticError(err)
-	j.Completed = err == nil
-	command := j.Command
-	j.Command = nil
-	prior, priorTask := a.commands.active, a.commands.activeTask
-	// Every accepted completion installs its own origin. An independent read
-	// has no user execution, even when delivered inside an unrelated callback.
-	a.commands.active, a.commands.activeTask = nil, nil
-	if command != nil {
-		a.commands.active, a.commands.activeTask = command.Execution, command
-	}
-	defer func() {
-		if command != nil {
-			command.Finish(appliedTaskResult(j, id, err))
-		}
-		a.commands.active, a.commands.activeTask = prior, priorTask
-	}()
-	if j == &a.openJob {
-		defer a.nextOpen()
-	}
-	resultCallback := j.OnResult
-	j.OnResult = nil
-	if resultCallback != nil {
-		resultCallback(err)
-	}
-	applyTaskResult(j, apply, err, policy)
-	if command != nil && lifecycleOf(command.Execution) != nil && lifecycleOf(command.Execution).catalogReload != nil {
-		a.settleCatalogReloads(command.Execution)
-	}
-	a.startPreviewResources()
-}
+func (a *App) openingRepository(j *cmdexec.Slot) bool { return j == &a.openJob }
 
-// UI apply may fail to persist a successfully probed configuration.
-// A chained replacement of the same job must not relabel its parent task.
-func appliedTaskResult(j *cmdexec.Slot, id uint64, err error) string {
-	if j.Seq == id && j.Result != "" && j.Result != "running" {
-		return j.Result
-	}
-	result, _ := gitread.ClassifyDiagnosticError(err)
-	return result
-}
-
-// Failure results may carry a UI cleanup, guarded by the same task generation
-// as successes. Cancellation must never apply that cleanup to a newer view.
-func applyTaskResult(j *cmdexec.Slot, apply func(), err error, policy cmdkernel.TaskCancellationPolicy) {
-	if errors.Is(err, context.Canceled) && policy != cmdkernel.SettleCanceledTransaction {
-		return
-	}
-	if err != nil {
-		j.Err = err.Error()
-	}
-	if apply != nil {
-		apply()
-	}
-}
 func Run(paths []string) error {
 	if err := awaitRestartStartup(); err != nil {
 		return err
 	}
-	a := &App{commands: uiCommandRuntime{run: operation.Token()}}
-	a.about.state = about.New(buildinfo.BundledReleaseNotes())
+	a := &App{}
+	a.commandRun()
+	a.loadAbout(buildinfo.BundledReleaseNotes())
 	a.openExternal = mygo.Shell.OpenExternal
 	a.load()
 	a.loadWorkspace()
@@ -690,8 +593,8 @@ func Run(paths []string) error {
 	a.loadCollaboration()
 	defer a.collaboration.store.Close()
 	a.loadCommandDefinitions()
-	if a.commands.definitions.store != nil {
-		defer a.commands.definitions.store.Close()
+	if a.commandBook.store != nil {
+		defer a.commandBook.store.Close()
 	}
 	if a.catalog.Store() != nil {
 		defer a.catalog.Store().Close()
@@ -708,17 +611,8 @@ func Run(paths []string) error {
 		paths = nil
 		os.Unsetenv("XGGIT_RESUME_TOKEN")
 	}
-	if path := prefPath(); path != "" {
-		a.actions = operation.Open(filepath.Join(filepath.Dir(path), "operations"))
-	} else {
-		a.actions = operation.New()
-	}
-	a.actions.SetEnabled(!a.prefs.OperationsDisabled)
-	defer func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 250*time.Millisecond)
-		defer cancel()
-		a.actions.Close(ctx)
-	}()
+	a.startOperationStore(prefPath())
+	defer a.closeOperationStore()
 	diagnostic.Default.Configure(*a.prefs.Diagnostics)
 	if path := prefPath(); path != "" {
 		diagnostic.Default.StartDisk(filepath.Join(filepath.Dir(path), "logs"))
@@ -743,19 +637,19 @@ func Run(paths []string) error {
 		a.queueWorkspaceStartup(paths)
 		if runtime.GOOS == "darwin" && !bundledLayeredIcon() {
 			if err := mygo.App.Dock.SetIcon(assets.IconPNG); err != nil {
-				a.error = "应用图标加载失败：" + err.Error()
+				a.reportError("应用图标加载失败：" + err.Error())
 			}
 		}
 		mygo.App.SetMenu(mygo.NewMenu([]*mygo.MenuItem{a.aboutAppMenu(), {Label: a.tr("文件"), Submenu: []*mygo.MenuItem{{Label: a.tr("打开 SSH 仓库…"), Click: func(_ *mygo.MenuItem, _ *mygo.Window) {
-			a.win.Update(func() { a.invokeCommand("repo.ssh.dialog", "menu", cmdexec.Args{}) })
+			a.win.Update(func() { a.invokeCommand("repo.ssh.dialog", "menu", cmdexec.Empty{}) })
 		}}, {Label: a.tr("命令与状态"), Click: func(_ *mygo.MenuItem, _ *mygo.Window) {
-			a.win.Update(func() { a.invokeCommand("commands.open", "menu", cmdexec.Args{}) })
+			a.win.Update(func() { a.invokeCommand("commands.open", "menu", cmdexec.Empty{}) })
 		}}, {Label: a.tr("命令库"), Click: func(_ *mygo.MenuItem, _ *mygo.Window) {
-			a.win.Update(func() { a.invokeCommand("commands.library.open", "menu", cmdexec.Args{}) })
+			a.win.Update(func() { a.invokeCommand("commands.library.open", "menu", cmdexec.Empty{}) })
 		}}, {Label: a.tr("版本与更新"), Click: func(_ *mygo.MenuItem, _ *mygo.Window) {
-			a.win.Update(func() { a.invokeCommand("app.updates", "menu", cmdexec.Args{}) })
+			a.win.Update(func() { a.invokeCommand("app.updates", "menu", cmdexec.Empty{}) })
 		}}, {Label: a.tr("重启应用"), Click: func(_ *mygo.MenuItem, _ *mygo.Window) {
-			a.win.Update(func() { a.invokeCommand("app.restart", "menu", cmdexec.Args{}) })
+			a.win.Update(func() { a.invokeCommand("app.restart", "menu", cmdexec.Empty{}) })
 		}}}}, {Role: mygo.RoleEditMenu}, a.interfaceViewMenu(), {Role: mygo.RoleWindowMenu}}))
 		if !a.resume.blocked {
 			mygo.App.SetWindowStateStore(workspaceWindowStore{filepath.Join(workspacePath(), "window.json")})
@@ -780,15 +674,15 @@ func Run(paths []string) error {
 		a.updates.StartChecking(a.updatesHost())
 		a.win.OnClose(func(e *mygo.CloseEvent) {
 			if a.collaboration.local.Count() > 0 {
-				a.error = "讨论草稿尚未保存，请重试保存或明确丢弃后再关闭"
+				a.reportError("讨论草稿尚未保存，请重试保存或明确丢弃后再关闭")
 				e.PreventDefault()
 				a.win.Update(func() {})
 				return
 			}
 			if a.updates.InstallRunning() {
 				e.PreventDefault()
-				a.updates.State = a.updates.State.WithOpen(true, a.updates.State.Session())
-				a.updates.Task().Err = a.tr("请等待安装结束，或先取消下载")
+				a.setUpdateWindow(true, a.updates.State.Session())
+				a.updates.Task().ReportError(a.tr("请等待安装结束，或先取消下载"))
 				a.win.Update(func() {})
 				return
 			}
@@ -796,7 +690,7 @@ func Run(paths []string) error {
 				return
 			}
 			if err := a.prepareApplicationClose(); err != nil {
-				a.error = a.tr("关闭前保存失败：") + err.Error()
+				a.reportError(a.tr("关闭前保存失败：") + err.Error())
 				e.PreventDefault()
 				a.win.Update(func() {})
 			}
@@ -811,11 +705,11 @@ func Run(paths []string) error {
 			a.restarts.Shutdown()
 			a.reconcileAutomation()
 			a.cancelUICommands()
-			a.fileCache.Close()
+			a.closeFileCache()
 			a.openJob.Stop()
 			a.chooseJob.Stop()
 			a.exports.Slot().Stop()
-			a.comparisonHistoryRead.job.Stop()
+			a.stopComparisonHistory()
 			a.logs.Stop()
 			a.updates.Stop()
 			a.connections.Stop()
@@ -823,24 +717,20 @@ func Run(paths []string) error {
 			for _, s := range a.sessions.All() {
 				s.stop()
 				for _, p := range s.pages.All() {
-					p.primaryJob.Stop()
-					p.detailJob.Stop()
-					p.statsJob.Stop()
-					p.fileJob.Stop()
-					p.treeJob.Stop()
-					p.searchJob.Stop()
+					p.stopPrimaryRead()
+					p.stopDetailRead()
+					p.stopStatsRead()
+					p.stopFileRead()
+					p.stopTreeRead()
+					p.stopSearchRead()
 				}
 			}
-			if a.bindingFactory != nil {
-				a.bindingFactory.Close()
-			} else {
-				a.sshTransport.Close()
-			}
+			a.closeExecutionBindings()
 			if a.catalog.Store() != nil {
 				a.catalog.Store().Close()
 			}
-			if a.commands.definitions.store != nil {
-				a.commands.definitions.store.Close()
+			if a.commandBook.store != nil {
+				a.commandBook.store.Close()
 			}
 			if a.resume.store != nil {
 				a.resume.store.Close()
@@ -867,7 +757,7 @@ func (s *session) current() *page {
 }
 func (a *App) choose(e *cmdexec.Execution) {
 	if e == nil || e.Kernel == nil || lifecycleOf(e) == nil || a.commands.active != e || !a.taskOwnerAllowed(e, a.commands.activeTask) {
-		a.error = "选择仓库缺少原执行合同"
+		a.reportError("选择仓库缺少原执行合同")
 		if e != nil && e.Kernel != nil {
 			e.Fail("missing_open_contract", a.error)
 		}
@@ -885,7 +775,7 @@ func (a *App) choose(e *cmdexec.Execution) {
 
 func (a *App) openConfigured(e *cmdexec.Execution, path string, endpoint *gitread.SSHConfig) {
 	if e == nil || e.Kernel == nil || lifecycleOf(e) == nil || a.commands.active != e || !a.taskOwnerAllowed(e, a.commands.activeTask) {
-		a.error = "打开仓库缺少原执行合同"
+		a.reportError("打开仓库缺少原执行合同")
 		if e != nil && e.Kernel != nil {
 			e.Fail("missing_open_contract", a.error)
 		}
@@ -934,9 +824,9 @@ func (a *App) openConfigured(e *cmdexec.Execution, path string, endpoint *gitrea
 		// focus from an existing editor (including a newer foreground).
 		unavailable := a.addUnavailable(*saved, err, a.current() == nil)
 		if a.current() == unavailable {
-			a.openJob.Err = ""
+			a.openJob.ReportError("")
 		} else {
-			a.openJob.Err = err.Error()
+			a.openJob.ReportError(err.Error())
 		}
 	}
 	failure := func(err error) (func(), error) {
@@ -976,7 +866,7 @@ func (a *App) openConfigured(e *cmdexec.Execution, path string, endpoint *gitrea
 			if ref, ok := a.catalogLookup(path); ok {
 				entry := a.catalog.Store().Snapshot().Entries[ref.EntryID]
 				if entry.Archived || expectedIdentity != "" && entry.Sources[ref.SourceID].CanonicalIdentity != expectedIdentity {
-					a.openJob.Result, a.openJob.Err = "canceled", "仓库来源已变化，请重新选择"
+					a.openJob.SetOutcome("canceled", a.openJob.Completed, "仓库来源已变化，请重新选择")
 					return
 				}
 			}
@@ -1005,9 +895,7 @@ func (a *App) openConfigured(e *cmdexec.Execution, path string, endpoint *gitrea
 			a.syncCatalog(r, path)
 			if endpoint != nil && a.catalog.Store() != nil {
 				if err := a.recordCatalogSSH(r); err != nil {
-					a.openJob.Err = err.Error()
-					a.openJob.Completed = false
-					a.openJob.Result = "error"
+					a.openJob.SetOutcome("error", false, err.Error())
 					if task := a.commands.activeTask; task != nil {
 						task.Override = "error"
 					}
@@ -1034,7 +922,7 @@ func (a *App) openConfigured(e *cmdexec.Execution, path string, endpoint *gitrea
 						}
 					} else {
 						if !activate && s.current() == s.pages.At(0) && (foreground == s || a.current() == s) {
-							a.openJob.Result, a.openJob.Completed = "canceled", false
+							a.openJob.Invalidate("canceled")
 							return
 						}
 						if activate {
@@ -1096,7 +984,7 @@ func (a *App) openConfigured(e *cmdexec.Execution, path string, endpoint *gitrea
 		completion.generation = a.openJob.Seq
 	}
 	if dialogOpen {
-		a.connections.State = a.connections.State.WithOpening(a.openJob.Seq)
+		a.noteSSHOpening()
 	}
 }
 func (a *App) rememberRepo(path string) {
@@ -1152,12 +1040,12 @@ func (a *App) switchWorktree(s *session, path string, activation ...bool) {
 		selection, match = focus.timeline.Selected().Revision(), focus.search.Row()
 	}
 	if path == s.repo.Path {
-		s.workJob.Stop()
+		s.stopWorktreeRead()
 		return
 	}
-	s.locateJob.Stop()
-	s.locateJob.Err = ""
-	a.taskNamed(&s.workJob, s.repo.At(path), "switch-worktree", func(ctx context.Context) (func(), error) {
+	s.stopLocateRead()
+	s.reportLocateReadError("")
+	a.taskNamed(s.worktreeReadSlot(), s.repo.At(path), "switch-worktree", func(ctx context.Context) (func(), error) {
 		r, e := gitread.Open(ctx, path)
 		if e != nil {
 			return nil, e
@@ -1169,7 +1057,7 @@ func (a *App) switchWorktree(s *session, path string, activation ...bool) {
 			activate = activate && lifetime == a.navigationFocus() && foreground == s && a.current() == foreground && s.current() == focus && (focus == nil || focus.timeline.Selected().Revision() == selection && focus.search.Row() == match)
 			if !activate && s.current() == s.pages.At(0) && (foreground == s || a.current() == s) {
 				// Replacing a selected first slot is itself a focus change.
-				s.workJob.Result, s.workJob.Completed = "canceled", false
+				s.invalidateWorktreeRead("canceled")
 				return
 			}
 			p := a.worktreeMain(s, r)
@@ -1221,8 +1109,8 @@ func (a *App) addPage(s *session, p *page) bool {
 	}
 	if activate {
 		cancelResultOpen(s)
-		s.workJob.Stop()
-		s.locateJob.Stop()
+		s.stopWorktreeRead()
+		s.stopLocateRead()
 	}
 	before := a.lifecycleValue(s, s.current(), s.repo, "open")
 	after := a.lifecycleValue(s, p, p.repo, "created")
@@ -1230,7 +1118,7 @@ func (a *App) addPage(s *session, p *page) bool {
 }
 func (a *App) working(s *session, source *page) {
 	if err := source.repo.Require(gitread.CapWorkingTree); err != nil {
-		a.error = a.tr(err.Error())
+		a.reportError(a.tr(err.Error()))
 		return
 	}
 
@@ -1261,24 +1149,21 @@ func (a *App) loadFileLimit(p *page, f gitread.File, limit int) {
 // Clear the version identity together with its content; empty results must not
 // retain an old comparison or file in the toolbar or saved page descriptor.
 func (p *page) clearCommitDetails(message string) {
-	p.detailJob.Stop()
-	p.statsJob.Stop()
-	p.fileJob.Stop()
-	p.treeJob.Stop()
+	p.stopDetailRead()
+	p.stopStatsRead()
+	p.stopFileRead()
+	p.stopTreeRead()
 	p.clearCommitDetailsState(message)
 }
 func (p *page) clearCommitDetailsState(message string) {
 	stopPreviewResources(p)
-	p.md = nil
-	p.previewResourceError = ""
-	p.detail.shown = nil
+	p.dropMarkdownView()
+	p.forgetDisplayedDetail()
 	p.retargetDetail(false)
-	p.pageState = p.withCommit(gitread.Commit{}).withComparison(gitread.Comparison{}).withPath("").withFile(gitread.File{})
-	p.files = p.files.WithoutRead().WithoutDirectory().Emptied()
-	p.fileBody = p.fileBody.Cleared()
-	p.bodyDelivery = filebodyview.Delivery{}
-	p.bodyDocumentVersion++
-	p.info = p.info.WithNotice(message)
+	p.installPageState(p.withCommit(gitread.Commit{}).withComparison(gitread.Comparison{}).withPath("").withFile(gitread.File{}))
+	p.installFilesState(p.files.WithoutRead().WithoutDirectory().Emptied())
+	p.clearBodyDocument()
+	p.installDetailState(p.info.WithNotice(message))
 }
 
 func missingShallowParent(p *page) bool {

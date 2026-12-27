@@ -1,9 +1,12 @@
 package app
 
+// Native mount. Prepare file tree rows and controls with their scene and frame identity.
+
 import (
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature/files"
+	"xggit/internal/feature/pages"
 	"xggit/internal/filetreeview"
 	"xggit/internal/tablecolumns"
 	"xggit/internal/typeface"
@@ -69,7 +72,7 @@ func (a *App) projectFileTree(c *ui.Context, s *session, p *page) fileTreeFrame 
 	}
 	cached, paint := a.fileTreeRows, a.paint(c)
 	if cached.fileTreeRowsKey != rowsKey {
-		model, widest := files.Rows(list, files.Look{Text: text, Icon: fileIconName, Status: paint.Status})
+		model, widest := files.Rows(list, files.Look{Text: text, Icon: files.FileIcon, Status: paint.Status})
 		cached = fileTreeRowsProjection{fileTreeRowsKey: rowsKey, widest: widest, model: model}
 		a.fileTreeRows = cached
 	}
@@ -100,24 +103,25 @@ func (a *App) fileTreeRowMenu(f fileTreeFrame, target string) ([]filetreeview.Me
 	}
 	text := localeText([]string{f.locale})
 	menu := files.Actions{}
-	item := func(label, id string, args cmdexec.Args, disabled bool) filetreeview.MenuItem {
+	item := func(label, id string, args fileMenuInput, disabled bool) filetreeview.MenuItem {
 		args.Repository, args.Page = p.repo.Identity(), p.id
 		return menu.Item(label, id, args, disabled, false)
 	}
 	actions := func(side int) []filetreeview.MenuItem {
-		historyRev, historyPath := historyFileSource(p.repo, p.Comparison, file, p.Scope, side)
-		blameRev, blamePath := fileSource(p.repo, p.Comparison, file, p.Scope, side)
+		location := fileLocation(p, file, side)
+		historyRev, historyPath := location.Target(true)
+		blameRev, blamePath := location.Target(false)
 		return []filetreeview.MenuItem{
-			item(text("文件历史"), "file.history", cmdexec.Args{Path: historyPath, Revision: historyRev}, !fileNavigationTarget(p.repo, historyRev, historyPath)),
-			item("Blame", "file.blame", cmdexec.Args{Path: blamePath, Revision: blameRev}, !fileNavigationTarget(p.repo, blameRev, blamePath) || file.Mode == "160000" || file.Status == "submodule" || p.fileBody.Module() != nil && file.Path == p.currentPath),
+			item(text("文件历史"), "file.history", fileMenuInput{Path: historyPath, Revision: historyRev}, !pages.ValidFile(p.repo.EmptyTree, historyRev, historyPath)),
+			item("Blame", "file.blame", fileMenuInput{Path: blamePath, Revision: blameRev}, !pages.ValidFile(p.repo.EmptyTree, blameRev, blamePath) || file.Mode == "160000" || file.Status == "submodule" || p.fileBody.Module() != nil && file.Path == p.currentPath),
 		}
 	}
 	var items []filetreeview.MenuItem
 	for _, value := range copyPathValues(p, target) {
-		if folder && value.kind == "file-old-path" {
+		if folder && value.Kind == "file-old-path" {
 			continue
 		}
-		items = append(items, item(text(value.label), "clipboard.copy", cmdexec.Args{Kind: value.kind, Target: value.target, Revision: clipboardKey(value.text)}, false))
+		items = append(items, item(text(value.Label), "clipboard.copy", fileMenuInput{Kind: value.Kind, Target: value.Target, Revision: clipboardKey(value.Text)}, false))
 	}
 	if folder || !ok {
 		return items, menu
@@ -128,4 +132,14 @@ func (a *App) fileTreeRowMenu(f fileTreeFrame, target string) ([]filetreeview.Me
 		items = append(items, filetreeview.MenuItem{Label: text("新版本"), Children: actions(0)}, filetreeview.MenuItem{Label: text("旧版本"), Children: actions(1)})
 	}
 	return items, menu
+}
+
+type fileMenuInput struct {
+	cmdexec.Empty
+	Repository string `json:"repository,omitempty"`
+	Page       string `json:"page,omitempty"`
+	Target     string `json:"target,omitempty"`
+	Path       string `json:"path,omitempty"`
+	Revision   string `json:"revision,omitempty"`
+	Kind       string `json:"kind,omitempty"`
 }

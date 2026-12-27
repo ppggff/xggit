@@ -59,7 +59,7 @@ func TestActivityJobsNameRepositoryPageAndFile(t *testing.T) {
 // The file that was asked for is named before it is shown.
 func TestActivityJobNamesTheRequestedFile(t *testing.T) {
 	a, p, wait := readingFixture(t)
-	readRun(t, a, wait, "file.select", cmdexec.Args{Path: "README.md"})
+	readRun(t, a, wait, "file.select", fileSelectionInput{Path: "README.md"})
 	r := a.ExecuteUICommand(a.pageCommandRequest("file.select", `{"path":"other.txt"}`))
 	if r.Status != "accepted" {
 		t.Fatal(r.Status, r.Error)
@@ -151,8 +151,8 @@ func TestActivityButtonMeasuresAndReportsFailures(t *testing.T) {
 // A place that went away after it was drawn is refused as the navigator does.
 func TestActivityRecentKeepsItsCandidate(t *testing.T) {
 	a, p, wait := readingFixture(t)
-	readRun(t, a, wait, "file.blame", cmdexec.Args{Revision: p.commit.OID, Path: "README.md"})
-	readRun(t, a, wait, "page.activate", cmdexec.Args{Page: p.id})
+	readRun(t, a, wait, "file.blame", tabExample{Revision: p.commit.OID, Path: "README.md"})
+	readRun(t, a, wait, "page.activate", cmdexec.Address{Page: p.id})
 	showActivity(a, true)
 	var frame activityFrame
 	_ = ui.NewTester(func(c *ui.Context) { frame = a.activityFrame(c, a.activityJobs()) }, 420, 360)

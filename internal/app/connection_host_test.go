@@ -27,22 +27,22 @@ func TestConnectionReferenceMenuUsesOneSemanticRoot(t *testing.T) {
 	if err := tt.Click(menu); err != nil {
 		t.Fatal(err)
 	}
-	roots := len(a.commands.order)
+	roots := a.commands.Len()
 	label := catalog.Entries[entry].Label() + " · " + catalog.SourceDisplay(catalog.Entries[entry].Sources[source])
 	if err := tt.ChooseMenuItem(label); err != nil {
 		t.Fatal(err)
 	}
-	if shownCatalog(a).Section != "repositories" || shownCatalog(a).Selected != source || len(a.commands.order) != roots+1 {
+	if shownCatalog(a).Section != "repositories" || shownCatalog(a).Selected != source || a.commands.Len() != roots+1 {
 		t.Fatal("reference menu did not switch section and target in one root", a.error)
 	}
-	result, _ := a.UICommandResult(a.commands.order[len(a.commands.order)-1])
+	result, _ := a.UICommandResult(a.commands.LatestID())
 	if result.Status != "completed" || result.CommandID != "catalog.select" || len(presentationFacts(result, "catalog.panel.changed")) != 1 {
 		t.Fatal("reference selection missing actual fact", result.Status, result.Error)
 	}
 }
 func TestConnectionSSHProbeUsesPublishedEditAndKeepsDraftUnapplied(t *testing.T) {
 	a, _, wait := appSSHFixture(t)
-	openTestPanel(t, a, "repo.ssh.dialog", cmdexec.Args{})
+	openTestPanel(t, a, "repo.ssh.dialog", cmdexec.Empty{})
 	var frame connectionFrame
 	_ = ui.NewTester(func(c *ui.Context) { frame = a.sshFrame(c) }, 700, 600)
 	v := frame.model.Values()
@@ -53,17 +53,17 @@ func TestConnectionSSHProbeUsesPublishedEditAndKeepsDraftUnapplied(t *testing.T)
 	if err := a.consumeConnectionReport(frame, report); err != nil {
 		t.Fatal(err)
 	}
-	result := wait(a.commands.order[len(a.commands.order)-1])
+	result := wait(a.commands.LatestID())
 	if result.Status != "completed" || sshForm(a).Host != "host-a" || a.UIState().SSHProbe.Endpoint.Host != "host-a" || testedServer(a) == nil || a.sessions.Len() != 0 || len(a.prefs.SSHProfiles) != 0 {
 		t.Fatal("probe used old draft or saved/opened repository", result.Status, result.Error)
 	}
 }
 func TestConnectionSSHActualProbeButton(t *testing.T) {
 	a, _, wait := appSSHFixture(t)
-	openTestPanel(t, a, "repo.ssh.dialog", cmdexec.Args{})
-	auxiliaryRun(t, a, "repo.draft", cmdexec.Args{Target: "ssh", Fields: []cmdexec.FormField{{Name: "host", Value: "host-a"}}})
+	openTestPanel(t, a, "repo.ssh.dialog", cmdexec.Empty{})
+	auxiliaryRun(t, a, "repo.draft", formExample{Target: "ssh", Fields: []cmdexec.FormField{{Name: "host", Value: "host-a"}}})
 	tt := ui.NewTester(a.sshOpenView, 700, 600)
-	roots := len(a.commands.order)
+	roots := a.commands.Len()
 	tt.SetLocale("en")
 	if !tt.HasText("xggit uses your OpenSSH configuration. Set up public key login before testing the connection.") {
 		t.Fatal("English SSH setup guidance is missing")
@@ -75,10 +75,10 @@ func TestConnectionSSHActualProbeButton(t *testing.T) {
 	if err := tt.Click(a.tr("测试连接")); err != nil {
 		t.Fatal(err)
 	}
-	if len(a.commands.order) != roots+1 {
+	if a.commands.Len() != roots+1 {
 		t.Fatal("probe button not semantic root", a.error)
 	}
-	result := wait(a.commands.order[len(a.commands.order)-1])
+	result := wait(a.commands.LatestID())
 	if result.Status != "completed" || testedServer(a) == nil || result.CommandID != "repo.ssh.probe" {
 		t.Fatal("probe button failed", result.Status, result.Error)
 	}
@@ -93,8 +93,8 @@ func TestConnectionSSHSetupGuideLink(t *testing.T) {
 	if r := a.ExecuteUICommand(commandRequest("repo.ssh.help", `{}`)); r.Status == "completed" || len(opened) != 0 {
 		t.Fatal("guide opened without its SSH dialog", r.Status, opened)
 	}
-	openTestPanel(t, a, "repo.ssh.dialog", cmdexec.Args{})
-	auxiliaryRun(t, a, "repo.draft", cmdexec.Args{Target: "ssh", Fields: []cmdexec.FormField{{Name: "host", Value: "host-a"}}})
+	openTestPanel(t, a, "repo.ssh.dialog", cmdexec.Empty{})
+	auxiliaryRun(t, a, "repo.draft", formExample{Target: "ssh", Fields: []cmdexec.FormField{{Name: "host", Value: "host-a"}}})
 	draft := sshForm(a)
 	tt := ui.NewTester(a.sshOpenView, 700, 600)
 	tt.SetLocale("en")
@@ -104,7 +104,7 @@ func TestConnectionSSHSetupGuideLink(t *testing.T) {
 	if err := tt.Click("SSH setup guide"); err != nil {
 		t.Fatal(err)
 	}
-	result := mustUICommandResult(t, a, a.commands.order[len(a.commands.order)-1])
+	result := mustUICommandResult(t, a, a.commands.LatestID())
 	if result.CommandID != "repo.ssh.help" || result.Status != "completed" || len(presentationFacts(result, "ssh.help.opened")) != 1 {
 		t.Fatal("setup guide did not record a browser handoff", result.Status, result.Error)
 	}
@@ -127,12 +127,12 @@ func TestConnectionWelcomeInputSubmitOpensItsPublishedPath(t *testing.T) {
 	}
 	tt.Key(ui.Cmd, ui.KeyA)
 	tt.Type(p.repo.Path)
-	roots := len(a.commands.order)
+	roots := a.commands.Len()
 	tt.Key(0, ui.KeyEnter)
-	if len(a.commands.order) != roots+1 {
+	if a.commands.Len() != roots+1 {
 		t.Fatal("enter did not submit exactly once", a.catalog.State.Path(), a.error)
 	}
-	result, _ := a.UICommandResult(a.commands.order[len(a.commands.order)-1])
+	result, _ := a.UICommandResult(a.commands.LatestID())
 	result = waitReadLifecycle(t, a, queue, result)
 	if result.Status != "completed" || result.CommandID != "repo.open" || a.current() == nil || a.current().repo.Location() != p.repo.Location() {
 		t.Fatal("welcome did not open published draft", result.Status, result.Error)
@@ -161,11 +161,11 @@ func TestConnectionCatalogPendingSaveCannotAdoptEquivalentStore(t *testing.T) {
 	if !ok {
 		t.Fatal("save absent")
 	}
-	roots := len(a.commands.order)
+	roots := a.commands.Len()
 	tt.Press(bounds.X+bounds.W/2, bounds.Y+bounds.H/2)
 	replace = true
 	tt.Release(bounds.X+bounds.W/2, bounds.Y+bounds.H/2)
-	if len(a.commands.order) != roots {
+	if a.commands.Len() != roots {
 		t.Fatal("pending save adopted a new Store instance", a.error)
 	}
 }
@@ -199,11 +199,11 @@ func TestConnectionWelcomePendingClickCannotOpenNewDefaultSource(t *testing.T) {
 	if !ok {
 		t.Fatal("welcome row absent", name)
 	}
-	roots := len(a.commands.order)
+	roots := a.commands.Len()
 	tt.Press(bounds.X+bounds.W/2, bounds.Y+bounds.H/2)
 	replace = true
 	tt.Release(bounds.X+bounds.W/2, bounds.Y+bounds.H/2)
-	if len(a.commands.order) != roots || a.openJob.Busy {
+	if a.commands.Len() != roots || a.openJob.Busy {
 		t.Fatal("old click opened replacement source", a.error)
 	}
 }
@@ -225,7 +225,7 @@ func TestConnectionCatalogReadingRestoresWithoutReplayingDraftOrJobs(t *testing.
 		t.Fatal("snapshot missed final native reading", saved.ScrollY, reading.Y)
 	}
 	saved.ScrollY = 17
-	roots := len(a.commands.order)
+	roots := a.commands.Len()
 	version := a.catalog.Reading(a.catalogHost()).Version
 	restoreCatalog(a, saved)
 	if a.catalog.Reading(a.catalogHost()).Version <= version || a.catalog.Reading(a.catalogHost()).Y != 17 {
@@ -233,7 +233,7 @@ func TestConnectionCatalogReadingRestoresWithoutReplayingDraftOrJobs(t *testing.
 	}
 	tt.Frame()
 	_, draft := a.catalog.Draft(source)
-	if draft.Host != "pending host" || draft.Port != "2e" || len(a.commands.order) != roots || a.catalog.Slot().Busy || a.openJob.Busy || sshTask(a).Busy {
+	if draft.Host != "pending host" || draft.Port != "2e" || a.commands.Len() != roots || a.catalog.Slot().Busy || a.openJob.Busy || sshTask(a).Busy {
 		t.Fatal("restoration submitted draft, executed probe or lost raw text", draft)
 	}
 }
@@ -255,14 +255,14 @@ func TestConnectionExecutionEditorActualSavePersistsEditedDraft(t *testing.T) {
 	if a.catalog.Profile("execution", "new").Name != "UI local execution" {
 		t.Fatal("text did not use draft command", a.error)
 	}
-	roots := len(a.commands.order)
+	roots := a.commands.Len()
 	if err := tt.Click(a.tr("保存")); err != nil {
 		t.Fatal(err)
 	}
-	if len(a.commands.order) != roots+1 {
+	if a.commands.Len() != roots+1 {
 		t.Fatal("save has no single root", a.error)
 	}
-	result := wait(a.commands.order[len(a.commands.order)-1])
+	result := wait(a.commands.LatestID())
 	if result.Status != "completed" || result.CommandID != "execution.configure" || len(presentationFacts(result, "execution.configured")) != 1 {
 		t.Fatal("profile not actually configured", result.Status, result.Error)
 	}

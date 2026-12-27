@@ -1,7 +1,7 @@
 package app
 
-// Cross-feature coordination. Combine the shared table with history or
-// comparison selection and local filtering.
+// Cross-feature coordination. Combine the shared table with history or comparison selection
+// and local filtering.
 
 import "slices"
 
@@ -21,7 +21,7 @@ func (p *page) displayedHistory() historyTable {
 	list := p.historyListProjection()
 	t := historyTable{historyListProjection: list, unfiltered: list.layout.Len(), cursor: historyGraphCursor(p), cursorRow: p.timeline.Row()}
 	if list.mode == "" {
-		t.selected = p.observation.selectedIDs(p)
+		t.selected = p.observedSelection()
 		return t
 	}
 	f := p.compare.Find()

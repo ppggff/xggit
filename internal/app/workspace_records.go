@@ -1,6 +1,7 @@
-// Cross-feature coordination. Application records mirror the existing flat
-// workspace schema. Only the registered adapters convert them to wire values.
 package app
+
+// Cross-feature coordination. Application records mirror the existing flat workspace schema.
+// Only the registered adapters convert them to wire values.
 
 import (
 	"github.com/egoist/mygo/ui"

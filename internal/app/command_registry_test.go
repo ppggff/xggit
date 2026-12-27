@@ -5,12 +5,12 @@ import (
 	"reflect"
 	"strings"
 	"testing"
-	"xggit/internal/cmdexec"
+
 	"xggit/internal/feature"
 )
 
 func registryTestDefinition() commandDefinition {
-	return commandDefinition{contract: contract(availableBase, stateSettingsDraft, feature.ResultAuxiliary), handler: handleAuxiliary, admission: feature.AdmitResolved, undo: undoNone, UICommandSpec: UICommandSpec{ID: "panel.close", Title: "Registered", Parameters: []feature.Parameter{{Name: "fields", Title: "Fields", Type: "object[]", Fields: []feature.Parameter{{Name: "name", Title: "Name", Type: "string", Enum: []string{"one", "two"}}, {Name: "value", Title: "Value", Type: "string"}}}}}, action: "settings-draft"}
+	return commandDefinition{contract: contract(availableBase, stateSettingsDraft, feature.ResultAuxiliary), handler: featureHandler("repo.draft"), admission: feature.AdmitResolved, undo: undoNone, UICommandSpec: UICommandSpec{ID: "repo.draft", Title: "Registered", Parameters: []feature.Parameter{{Name: "fields", Title: "Fields", Type: "object[]", Fields: []feature.Parameter{{Name: "name", Title: "Name", Type: "string", Enum: []string{"one", "two"}}, {Name: "value", Title: "Value", Type: "string"}}}}}, action: "settings-draft"}
 }
 func TestCommandRegistryRejectsMissingHandlerAndMalformedContracts(t *testing.T) {
 	for _, tc := range []struct {
@@ -19,6 +19,8 @@ func TestCommandRegistryRejectsMissingHandlerAndMalformedContracts(t *testing.T)
 	}{
 		{"missing-handler", func(d *commandDefinition) { d.handler = handleMissing }},
 		{"unknown-handler", func(d *commandDefinition) { d.handler = "unimplemented" }},
+		{"foreign-command", func(d *commandDefinition) { d.ID = "other.valid" }},
+		{"foreign-result", func(d *commandDefinition) { d.contract.result = feature.ResultReading }},
 		{"missing-target-contract", func(d *commandDefinition) { d.admission = "" }},
 		{"unknown-target-contract", func(d *commandDefinition) { d.admission = "unchecked" }},
 		{"missing-undo-contract", func(d *commandDefinition) { d.undo = "" }},
@@ -144,7 +146,7 @@ func TestQueryKindComesFromRegisteredImplementation(t *testing.T) {
 		if !d.handler.query() {
 			continue
 		}
-		args := cmdexec.Args{Target: "missing", RequestID: "missing", Run: state.Token.Run, Repository: a.current().repo.Identity(), Page: p.id, Mode: "summary"}
+		args := actionExample{Target: "missing", RequestID: "missing", Run: state.Token.Run, Repository: a.current().repo.Identity(), Page: p.id, Mode: "summary"}
 		// Supply only fields actually declared by this query.
 		all := map[string]string{"target": args.Target, "requestId": args.RequestID, "run": args.Run, "repository": args.Repository, "page": args.Page, "mode": args.Mode}
 		fields := map[string]string{}
@@ -155,7 +157,7 @@ func TestQueryKindComesFromRegisteredImplementation(t *testing.T) {
 		}
 		data, _ := json.Marshal(fields)
 		got := a.ExecuteUICommand(UICommandRequest{Version: UICommandSchema, ID: d.ID, Arguments: data, Source: "test"})
-		if got.Status == "accepted" || len(got.Tasks) != 0 || len(got.Receipts) != 0 || len(a.actions.Snapshot()) != count || len(a.commands.executions) != 0 || a.UIState().Token != state.Token {
+		if got.Status == "accepted" || len(got.Tasks) != 0 || len(got.Receipts) != 0 || len(a.actions.Snapshot()) != count || a.commands.Count() != 0 || a.UIState().Token != state.Token {
 			t.Fatal("query executed business work", d.ID, got.Status, got.Error)
 		}
 	}

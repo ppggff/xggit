@@ -33,7 +33,7 @@ func TestPageReadsShareOneStartCheckAndPublication(t *testing.T) {
 		{tag, "		plan.discard()\n", "", "publication acts before its admission"},
 		{tag, "	plan.record = ", "	p.tagContent = tag.Content{}\n	plan.record = ", "installs outside its publication in loadTag"},
 		{tag, "	if !plan.publish(a, v) {", "	p.tagContent = content\n	if !plan.publish(a, v) {", "installs outside its publication in publishTagResult"},
-		{tag, "pageRead: a.newPageRead(s, p, &p.primaryJob, e)", "pageRead: pageRead{owner: s, page: p, execution: e}", "is assembled by hand"},
+		{tag, "pageRead: a.newPageRead(s, p, p.primaryReadSlot(), e)", "pageRead: pageRead{owner: s, page: p, execution: e}", "is assembled by hand"},
 		{tag, "func (a *App) publishTagResult", "func (a *App) publishTag", "lost publishTagResult"},
 		{tag, "opening.TaskGuard(p.primaryJob.Seq)", "cmdkernel.Guard{}", "replaces the receipt of a read in publishTagResult"},
 		{blame, "", "", ""},

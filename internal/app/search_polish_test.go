@@ -18,7 +18,7 @@ func TestSearchPolishRecords(t *testing.T) {
 			t.Run(kind+"/"+act, func(t *testing.T) {
 				a, p, wait := readingFixture(t)
 				if kind == "search" {
-					readRun(t, a, wait, "code.search", cmdexec.Args{Query: cmdexec.Text("hello")})
+					readRun(t, a, wait, "code.search", historyExample{Query: cmdexec.Text("hello")})
 					p = a.current().current()
 				}
 				key := recordKey(p.repo)
@@ -79,13 +79,13 @@ func TestSearchPolishRecords(t *testing.T) {
 						settleKeyboard(tt)
 					}
 				}
-				before := len(a.commands.order)
+				before := a.commands.Len()
 				tt.Key(0, ui.KeyEnter)
 				settleKeyboard(tt)
-				if len(a.commands.order) != before+1 {
-					t.Fatal("replay count", len(a.commands.order)-before, a.error)
+				if a.commands.Len() != before+1 {
+					t.Fatal("replay count", a.commands.Len()-before, a.error)
 				}
-				result := wait(mustUICommandResult(t, a, a.commands.order[before]))
+				result := wait(mustUICommandResult(t, a, a.commands.RequestID(before)))
 				if result.CommandID != "search.replay" || result.Status != "completed" || a.current().current().timeline.Query().Text != "case-12" {
 					t.Fatal(result.CommandID, result.Status, a.current().current().timeline.Query().Text, a.error)
 				}
@@ -96,13 +96,13 @@ func TestSearchPolishRecords(t *testing.T) {
 
 func TestSearchPolishSelectedAndEmpty(t *testing.T) {
 	a, p, wait := resultSearchFixture(t)
-	readRun(t, a, wait, "search.select", cmdexec.Args{Mode: "all", Cursor: "1", ProjectionToken: resultProjectionToken(p)})
+	readRun(t, a, wait, "search.select", searchExample{Mode: "all", Cursor: "1", ProjectionToken: resultProjectionToken(p)})
 	tt := ui.NewTester(a.view, 1100, 580)
 	settleKeyboard(tt)
 	if !tt.HasText(fmt.Sprintf("已选 %d 行 · %d 个文件", len(p.search.Matches()), p.search.Files())) {
 		t.Fatal("missing selected count")
 	}
-	readRun(t, a, wait, "code.search", cmdexec.Args{Query: cmdexec.Text("nonexistent-search-nine")})
+	readRun(t, a, wait, "code.search", historyExample{Query: cmdexec.Text("nonexistent-search-nine")})
 	settleKeyboard(tt)
 	if !tt.HasText("此版本中没有找到「nonexistent-search-nine」") || tt.HasText("layout-resize/search-results") {
 		t.Fatal("empty results retained the split")
@@ -111,7 +111,7 @@ func TestSearchPolishSelectedAndEmpty(t *testing.T) {
 		t.Fatal(err)
 	}
 	settleKeyboard(tt)
-	if last := mustUICommandResult(t, a, a.commands.order[len(a.commands.order)-1]); last.CommandID != "ui.focus" || last.Status != "completed" {
+	if last := mustUICommandResult(t, a, a.commands.LatestID()); last.CommandID != "ui.focus" || last.Status != "completed" {
 		t.Fatal("empty focus", last.CommandID, last.Status, a.error)
 	}
 	if err := tt.Click("搜索记录"); err != nil {
@@ -123,7 +123,7 @@ func TestSearchPolishSelectedAndEmpty(t *testing.T) {
 	}
 	tt.Key(0, ui.KeyEscape)
 	settleKeyboard(tt)
-	readRun(t, a, wait, "history.search", cmdexec.Args{Kind: "code", Query: cmdexec.Text("hello")})
+	readRun(t, a, wait, "history.search", historyMenuInput{Kind: "code", Query: cmdexec.Text("hello")})
 	settleKeyboard(tt)
 	if !tt.HasText("layout-resize/search-results") {
 		t.Fatal("split not restored")
@@ -132,11 +132,11 @@ func TestSearchPolishSelectedAndEmpty(t *testing.T) {
 func TestSearchPolishRetryAndDraft(t *testing.T) {
 	a, p, wait := resultSearchFixture(t)
 	submitted := p.search.Query().Text
-	r := wait(a.ExecuteUICommand(a.pageCommandRequest("history.search", string(cmdexec.EncodeArgs(cmdexec.Args{Page: p.id, Kind: "code", Regexp: cmdexec.Bool(true), Query: cmdexec.Text("[bad")})))))
+	r := wait(a.ExecuteUICommand(a.pageCommandRequest("history.search", string(cmdexec.EncodeArgs(searchExample{Page: p.id, Kind: "code", Regexp: cmdexec.Bool(true), Query: cmdexec.Text("[bad")})))))
 	if r.Status != "failed" {
 		t.Fatal(r.Status)
 	}
-	readRun(t, a, wait, "search.input", cmdexec.Args{Query: cmdexec.Text("hello")})
+	readRun(t, a, wait, "search.input", historyMenuInput{Query: cmdexec.Text("hello")})
 	tt := ui.NewTester(a.view, 840, 565)
 	settleKeyboard(tt)
 	if !tt.HasText("当前结果来自「" + submitted + "」") {
@@ -146,8 +146,8 @@ func TestSearchPolishRetryAndDraft(t *testing.T) {
 		t.Fatal(err)
 	}
 	settleKeyboard(tt)
-	rr := wait(mustUICommandResult(t, a, a.commands.order[len(a.commands.order)-1]))
-	if rr.CommandID != "page.query.retry" || rr.Status != "failed" || p.timeline.Draft().Text() != "hello" || p.failedQuery.Query.Text != "[bad" {
+	rr := wait(mustUICommandResult(t, a, a.commands.LatestID()))
+	if rr.CommandID != "page.query.retry" || rr.Status != "failed" || p.timeline.Draft().Text() != "hello" || p.queries.Failed().Query.Text != "[bad" {
 		t.Fatal("retry changed the draft")
 	}
 }
@@ -155,7 +155,7 @@ func TestSearchPolishRawObjects(t *testing.T) {
 	a, p, wait := readingFixture(t)
 	for _, kind := range []string{"raw-blob", "raw-commit", "raw-tree", "lightweight", "nested"} {
 		target, _ := typedTagFixture(t, a, kind)
-		readRun(t, a, wait, "tag.open", cmdexec.Args{Target: target})
+		readRun(t, a, wait, "tag.open", tabExample{Target: target})
 		page := a.current().current()
 		raw := strings.HasPrefix(kind, "raw-")
 		if page.tagContent.Raw() != raw {
@@ -169,7 +169,7 @@ func TestSearchPolishRawObjects(t *testing.T) {
 		if kind == "lightweight" && !tt.HasText("轻量标签") {
 			t.Fatal("lost tag")
 		}
-		readRun(t, a, wait, "page.activate", cmdexec.Args{Page: p.id})
+		readRun(t, a, wait, "page.activate", cmdexec.Address{Page: p.id})
 	}
 }
 

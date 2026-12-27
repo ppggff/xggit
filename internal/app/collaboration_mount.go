@@ -135,3 +135,21 @@ func (b collaborationMount) command(action collaborationui.Action) (string, coll
 	}
 	return action.ID, r, true
 }
+
+func (a *App) beginDiscussionMount() { a.collaborationInputRendered = false }
+
+func (a *App) releaseHiddenDiscussion() {
+	if !a.collaborationInputRendered {
+		a.collaborationUI.Clear()
+		a.collaborationInputMount = collaborationMount{}
+	}
+}
+
+func (a *App) installInlineComments(mounts map[string]collaborationMount) {
+	a.inlineCommentMounts = mounts
+}
+
+func (a *App) pendingDiscussionSearch(p *page) bool {
+	mount := a.collaborationInputMount
+	return mount.page == p && mount.live(a) && a.collaborationUI.SearchPending(mount.scene)
+}

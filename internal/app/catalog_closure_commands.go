@@ -1,5 +1,8 @@
 package app
 
+// Cross-feature coordination. Validate closure targets, preserve their readings and retire
+// the affected sessions together.
+
 import (
 	"fmt"
 	"slices"
@@ -41,11 +44,15 @@ func (a *App) catalogClosureTargets(change *catalog.Archiving) []*session {
 	return out
 }
 
-func (a *App) resolveCatalogClosure(id string, args cmdexec.Args) (*auxiliaryIntent, error) {
-	change, err := catalog.PrepareArchiving(a.catalogHost(), id, args.Repository, args.ProjectionToken)
+func (h catalogHost) Sessions() catalog.Sessions { return h }
+func (h catalogHost) Archive(change *catalog.Archiving) (feature.Intent[catalog.Host], error) {
+	v, err := h.a.prepareCatalogClosure(change)
 	if err != nil {
 		return nil, err
 	}
+	return coordinateAuxiliary[catalog.Host](h.a, v), nil
+}
+func (a *App) prepareCatalogClosure(change *catalog.Archiving) (*auxiliaryIntent, error) {
 	v := &catalogClosureIntent{change: change, targets: a.catalogClosureTargets(change)}
 	if len(v.targets) > 0 && (a.resume == nil || a.resume.blocked || a.resume.store == nil) {
 		return nil, fmt.Errorf("会话状态存储不可用，当前窗口已保留")
@@ -88,7 +95,7 @@ func (a *App) applyCatalogClosure(e *cmdexec.Execution, v *catalogClosureIntent)
 	if saved.Wrote {
 		if err := e.Kernel.Commit(cmdkernel.Guard{}, saved.Effects, func() cmdkernel.StateToken {
 			saved.Install(a.catalogHost())
-			a.navigator = a.navigator.WithDirty(true)
+			a.invalidateNavigator()
 			return a.uiStateToken()
 		}); err != nil {
 			return err

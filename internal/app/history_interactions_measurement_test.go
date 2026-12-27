@@ -24,11 +24,11 @@ func TestMeasureHistoryInteractions(t *testing.T) {
 	}
 	a, _, wait := readingFixture(t)
 	ensureUndoStorage(t, a)
-	readRun(t, a, wait, "repo.open", cmdexec.Args{Path: repo})
+	readRun(t, a, wait, "repo.open", sourceExample{Path: repo})
 	s := a.current()
 	p := s.current()
 	t.Cleanup(s.stop)
-	measure := func(label, id string, args cmdexec.Args) {
+	measure := func(label, id string, args cmdexec.Payload) {
 		t.Helper()
 		start := time.Now()
 		r := a.ExecuteUICommand(a.pageExportRequest(id, args))
@@ -66,7 +66,7 @@ func TestMeasureHistoryInteractions(t *testing.T) {
 	t.Logf("merge sample %d changed paths among first %d merges", largest, seen)
 	for i := 0; i < 10; i++ {
 		for _, item := range []struct{ label, id string }{{"ordinary", normal.OID}, {"merge", merge.OID}} {
-			measure(item.label, "history.select", cmdexec.Args{Page: p.id, Mode: "replace", Commits: []string{item.id}, Cursor: item.id})
+			measure(item.label, "history.select", historyChoiceInput{Page: p.id, Mode: "replace", Commits: []string{item.id}, Cursor: item.id})
 		}
 	}
 	if p.files.Len() < 2 {
@@ -74,21 +74,21 @@ func TestMeasureHistoryInteractions(t *testing.T) {
 	}
 	for i := 0; i < 10; i++ {
 		f := p.files.Files()[1-i%2]
-		measure("file-diff", "file.select", cmdexec.Args{Page: p.id, Path: f.Path})
+		measure("file-diff", "file.select", fileSelectionInput{Page: p.id, Path: f.Path})
 		if p.currentPath != f.Path {
 			t.Fatal("file selection did not settle")
 		}
 	}
-	readRun(t, a, wait, "todo.open", cmdexec.Args{Mode: "new"})
+	readRun(t, a, wait, "todo.open", actionExample{Mode: "new"})
 	todo := s.current()
 	if todo == p {
 		t.Fatal("peer tab missing")
 	}
 	for i := 0; i < 10; i++ {
-		measure("tab-history", "page.activate", cmdexec.Args{Page: p.id})
-		measure("tab-todo", "page.activate", cmdexec.Args{Page: todo.id})
+		measure("tab-history", "page.activate", cmdexec.Address{Page: p.id})
+		measure("tab-todo", "page.activate", cmdexec.Address{Page: todo.id})
 	}
-	readRun(t, a, wait, "page.activate", cmdexec.Args{Page: p.id})
+	readRun(t, a, wait, "page.activate", cmdexec.Address{Page: p.id})
 	p.revealHistoryRow(55, ui.Start)
 	tester := ui.NewTester(a.view, 1100, 720)
 	settleKeyboard(tester)
@@ -108,7 +108,7 @@ func TestMeasureHistoryInteractions(t *testing.T) {
 	}
 	for i := 0; i < 10; i++ {
 		query := []string{"fix", "merge"}[i%2]
-		measure("search-message", "history.search", cmdexec.Args{Page: p.id, Query: cmdexec.Text(query), Kind: "message"})
+		measure("search-message", "history.search", historyMenuInput{Page: p.id, Query: cmdexec.Text(query), Kind: "message"})
 		if p.timeline.Query().Text != query || p.timeline.Len() == 0 {
 			t.Fatal("search did not install matching rows")
 		}
@@ -124,11 +124,11 @@ func TestMeasureFilteredHistoryLocate(t *testing.T) {
 	}
 	a, _, wait := readingFixture(t)
 	ensureUndoStorage(t, a)
-	readRun(t, a, wait, "repo.open", cmdexec.Args{Path: path})
+	readRun(t, a, wait, "repo.open", sourceExample{Path: path})
 	s := a.current()
 	t.Cleanup(s.stop)
 	p := s.current()
-	readRun(t, a, wait, "history.search", cmdexec.Args{Page: p.id, Kind: "message", Query: cmdexec.Text("storage")})
+	readRun(t, a, wait, "history.search", historyMenuInput{Page: p.id, Kind: "message", Query: cmdexec.Text("storage")})
 	scope := p.timeline.Query()
 	all := gitread.Query{Tips: scope.Tips, Order: scope.Order}
 	index, err := p.historyIndex.Resolve(t.Context(), p.repo, scope)
@@ -179,20 +179,20 @@ func TestMeasureHistoryLocateTyping(t *testing.T) {
 	// A repository above the automatic limit would otherwise measure only
 	// the first 200 rows, even when the benchmark requests a large history.
 	a.prefs.HistoryBatch = 0
-	readRun(t, a, wait, "repo.open", cmdexec.Args{Path: repo})
+	readRun(t, a, wait, "repo.open", sourceExample{Path: repo})
 	s := a.current()
 	t.Cleanup(s.stop)
 	p := s.current()
 	tt := ui.NewTester(a.view, 1100, 720)
 	settleKeyboard(tt)
 	for _, word := range []string{"storage", "planner"} {
-		readRun(t, a, wait, "history.find", cmdexec.Args{Page: p.id, Mode: "locate", Query: cmdexec.Text("")})
+		readRun(t, a, wait, "history.find", historyMenuInput{Page: p.id, Mode: "locate", Query: cmdexec.Text("")})
 		tt.Frame()
 		var first, total time.Duration
 		for i := range len(word) {
 			query := word[:i+1]
 			start := time.Now()
-			readRun(t, a, wait, "history.find", cmdexec.Args{Page: p.id, Mode: "locate", Query: cmdexec.Text(query)})
+			readRun(t, a, wait, "history.find", historyMenuInput{Page: p.id, Mode: "locate", Query: cmdexec.Text(query)})
 			tt.Frame()
 			elapsed := time.Since(start)
 			total += elapsed

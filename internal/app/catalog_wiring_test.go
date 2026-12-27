@@ -1,6 +1,7 @@
 package app
 
 import (
+	"encoding/json"
 	"errors"
 	"testing"
 
@@ -59,7 +60,7 @@ func TestTheCatalogWindowDrawsItsTaskAndItsProfile(t *testing.T) {
 	if v := f.model.Values(); v.DraftToken == "" || v.DraftToken != f.tokens().Draft || v.DraftToken != a.draftFormState("profile", v.ProfileKind+"/"+v.Target).Token {
 		t.Error("edits another draft", v.DraftToken, f.tokens())
 	}
-	openTestPanel(t, a, "repo.ssh.dialog", cmdexec.Args{})
+	openTestPanel(t, a, "repo.ssh.dialog", cmdexec.Empty{})
 	_ = ui.NewTester(func(c *ui.Context) { f = a.sshFrame(c) }, 700, 600)
 	if f.model.Values().RowsToken != a.catalog.RowsToken(f.run) {
 		t.Error("the rows of another catalog")
@@ -76,7 +77,7 @@ func TestTheCatalogKnowsWhatCoversItsWindow(t *testing.T) {
 		t.Error("the command palette is over it")
 	}
 	a.navigator = a.navigator.WithOpen(false)
-	openTestPanel(t, a, "repo.ssh.dialog", cmdexec.Args{})
+	openTestPanel(t, a, "repo.ssh.dialog", cmdexec.Empty{})
 	if !h.Covered() {
 		t.Error("another window is over it")
 	}
@@ -89,10 +90,10 @@ func TestShowingTheOpenCatalogClosesWhatIsOverIt(t *testing.T) {
 		if name == "navigator" {
 			a.navigator = a.navigator.WithOpen(true)
 		} else {
-			a.commands.panel.State = a.commands.panel.WithVisibility(true, a.commands.panel.Session())
+			a.commandPanel.State = a.commandPanel.WithVisibility(true, a.commandPanel.Session())
 		}
 		catalogRun(t, a, catalog.OpenCommand, map[string]any{})
-		if name == "navigator" && a.navigator.Open() || name == "commands" && a.commands.panel.Open() || !shownCatalog(a).Open {
+		if name == "navigator" && a.navigator.Open() || name == "commands" && a.commandPanel.Open() || !shownCatalog(a).Open {
 			t.Error("still open", name)
 		}
 	}
@@ -108,7 +109,7 @@ func TestOpeningAnotherWindowEndsTheWorkOfTheCatalog(t *testing.T) {
 	openCatalogWindow(t, a)
 	stopped := 0
 	catalogWork(a, cmdexec.Slot{Busy: true, Seq: 3, Cancel: func() { stopped++ }}, true)
-	r := a.ExecuteUICommand(a.pageExportRequest("commands.open", cmdexec.Args{}))
+	r := a.ExecuteUICommand(a.pageExportRequest("commands.open", cmdexec.Empty{}))
 	closed := presentationFacts(r, "panel.closed")
 	if after := feature.PanelFact.In(closed[0].After); after.Session != feature.PanelFact.In(closed[0].Before).Session+1 || after.Key == "" {
 		t.Error("the window can be taken for the same one", after)
@@ -147,7 +148,7 @@ func TestAProblemOfTheCatalogKeepsAnotherOne(t *testing.T) {
 func TestTheWindowTellsOnlyWhatFailed(t *testing.T) {
 	a, _, _ := draftCatalogFixture(t)
 	openCatalogWindow(t, a)
-	r := a.ExecuteUICommand(a.pageExportRequest("catalog.filter", cmdexec.Args{Query: cmdexec.Text("x")}))
+	r := a.ExecuteUICommand(a.pageExportRequest("catalog.filter", browseExample{Query: cmdexec.Text("x")}))
 	a.noteCatalogResult(cmdexec.Result{CommandID: r.CommandID, RequestID: r.RequestID, Status: "accepted"})
 	if r.Status != "completed" || waitingRequest(a) != r.RequestID || a.catalogProblem() != "" {
 		t.Error("a command that worked has no problem", r.Status, a.catalogProblem())
@@ -188,9 +189,15 @@ func TestInputsMoveToTheirNewNames(t *testing.T) {
 
 func TestCommandsThatSaveNameTheirFields(t *testing.T) {
 	yes := true
-	args := cmdexec.Args{Kind: "k", Path: "p", Host: "h", User: "u", Port: "1", Name: "n", Group: "g", Git: "gi", Python: "py", Connection: "c", Execution: "e", Adapter: "a", Favorite: &yes,
-		Present: map[string]bool{"kind": true, "path": true, "host": true, "user": true, "port": true, "name": true, "group": true, "git": true, "python": true, "connection": true, "execution": true, "adapter": true}}
-	f := catalogFields(args)
+	raw, err := json.Marshal(catalog.Addition{Fields: catalog.Fields{Kind: cmdexec.Text("k"), Path: cmdexec.Text("p"), Host: cmdexec.Text("h"), User: cmdexec.Text("u"), Port: cmdexec.Text("1"), Name: cmdexec.Text("n"), Group: cmdexec.Text("g"), Git: cmdexec.Text("gi"), Python: cmdexec.Text("py"), Connection: cmdexec.Text("c"), Execution: cmdexec.Text("e"), Adapter: cmdexec.Text("a"), Favorite: &yes}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var request catalog.Addition
+	if err := json.Unmarshal(raw, &request); err != nil {
+		t.Fatal(err)
+	}
+	f := request.Fields
 	yes = false
 	for want, got := range map[string]*string{"k": f.Kind, "p": f.Path, "h": f.Host, "u": f.User, "1": f.Port, "n": f.Name, "g": f.Group, "gi": f.Git, "py": f.Python, "c": f.Connection, "e": f.Execution, "a": f.Adapter} {
 		if got == nil || *got != want {
@@ -200,7 +207,16 @@ func TestCommandsThatSaveNameTheirFields(t *testing.T) {
 	if f.Favorite == nil || !*f.Favorite {
 		t.Error("borrowed the argument")
 	}
-	if f = catalogFields(cmdexec.Args{Path: "not named"}); f != (catalog.Fields{}) {
+	unnamed := catalog.Addition{Fields: catalog.Fields{Path: cmdexec.Text("not named")}}
+	raw, err = json.Marshal(unnamed)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var absent catalog.Addition
+	if err := json.Unmarshal([]byte(`{}`), &absent); err != nil {
+		t.Fatal(err)
+	}
+	if f = absent.Fields; f != (catalog.Fields{}) || string(raw) != `{"path":"not named"}` {
 		t.Error("takes what was not named", f)
 	}
 }
@@ -226,16 +242,16 @@ func TestAFailureOfTheCatalogIsToldOnce(t *testing.T) {
 	if err := tt.Click(a.tr("仓库排序")); err != nil {
 		t.Fatal(err)
 	}
-	a.managementError = "of another section"
+	a.management = a.management.Failed("of another section")
 	if err := tt.ChooseMenuItem(a.tr("名称")); err != nil {
 		t.Fatal(err)
 	}
-	if a.catalogProblem() == "" || a.managementError != "" {
-		t.Error("above the list and at the bottom", a.catalogProblem(), a.managementError)
+	if a.catalogProblem() == "" || a.management.Problem() != "" {
+		t.Error("above the list and at the bottom", a.catalogProblem(), a.management.Problem())
 	}
-	a.managementError = "stays"
-	if tt.Frame(); a.managementError != "stays" {
-		t.Error("nothing has been done since", a.managementError)
+	a.management = a.management.Failed("stays")
+	if tt.Frame(); a.management.Problem() != "stays" {
+		t.Error("nothing has been done since", a.management.Problem())
 	}
 }
 
@@ -245,7 +261,7 @@ func TestASourceOpensWhereItWasReadLast(t *testing.T) {
 	s := a.current()
 	saved, linked := savedSession{SourceID: source, Path: s.repo.Location()}, "/linked-worktree"
 	opens := func() (string, bool) {
-		v, _, err := a.prepareCatalogActivation(cmdexec.Args{Repository: source}, nil)
+		v, _, err := a.prepareCatalogActivation(catalog.EntryRequest{Repository: source}, nil)
 		if err != nil {
 			t.Fatal(err)
 		}

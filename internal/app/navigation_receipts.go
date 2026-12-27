@@ -1,5 +1,8 @@
 package app
 
+// Cross-feature coordination. Bind navigation results to the originating projection and
+// consume each receipt once.
+
 import (
 	"encoding/json"
 	"slices"
@@ -137,9 +140,9 @@ func (a *App) consumeNavigationReceipt(e *cmdexec.Execution, r cmdkernel.Receipt
 			a.projectTrail(n, s, p)
 			if feature.BodyFact.In(f.After) != nil {
 				body := feature.BodyFact.In(f.After)
-				if (body.Kind == "history" && (p.kind == pagekind.File || p.kind == pagekind.Revision)) || body.Kind == "blame" || body.Kind == "search" {
+				if (body.Kind == "history" && p.kind.Traits().ScopedHistory) || body.Kind == "blame" || body.Kind == "search" {
 					a.projectRecentPage(n, s, p)
-					if p.kind == pagekind.File || p.kind == pagekind.Blame {
+					if p.kind.Traits().ByPath {
 						revision, path := p.sourceRev, p.currentPath
 						if p.kind == pagekind.File && p.timeline.TipCount() > 0 {
 							revision = p.timeline.Tip(0)
@@ -194,7 +197,8 @@ func navigationRebuildOnly(id string) bool {
 	case "catalog.edit", "page.refresh", "page.query.retry", "navigation.back", "navigation.forward", "history.load", "file.history.configure", "file.load":
 		return true
 	}
-	return readingPresentationCommand(id)
+	d, ok := findCommand(id)
+	return ok && d.form.rebuildOnly
 }
 func (a *App) navigationEffectPage(t cmdkernel.Target) (*session, *page) {
 	repository, source, worktree, pageID := t.Owner.RepoIdentity, t.Owner.SourceID, t.Owner.Worktree, t.Owner.PageID

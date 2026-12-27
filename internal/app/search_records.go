@@ -1,5 +1,8 @@
 package app
 
+// Cross-feature coordination. Restore and replay saved repository searches through the
+// registered page commands.
+
 import (
 	"context"
 	"errors"
@@ -56,11 +59,8 @@ func (a *App) rememberSearch(r *gitread.Repo, v search.Record) {
 	if !v.Worth() {
 		return
 	}
-	if a.prefs.Searches == nil {
-		a.prefs.Searches = map[string][]search.Record{}
-	}
 	key := recordKey(r)
-	a.prefs.Searches[key] = search.Remember(a.prefs.Searches[key], v, time.Now())
+	a.keepSearchRecords(key, search.Remember(a.prefs.Searches[key], v, time.Now()))
 	a.save()
 }
 func prepareRecordedSearch(r *gitread.Repo, v search.Record) *page {
@@ -71,13 +71,13 @@ func prepareRecordedSearch(r *gitread.Repo, v search.Record) *page {
 		kind = pagekind.File
 	}
 	p := newPage(r, v.Query.Kind+" · "+v.Query.SearchLabel(), kind)
-	p.timeline = p.timeline.WithQuery(v.Query.Whole())
-	p.timeline = p.timeline.WithDraft(p.timeline.Draft().Show(p.timeline.Query())).WithFollow(p.timeline.Criteria().Follow)
-	p.pageState = p.withRevision(v.Revision)
+	p.installTimeline(p.timeline.WithQuery(v.Query.Whole()))
+	p.installTimeline(p.timeline.WithDraft(p.timeline.Draft().Show(p.timeline.Query())).WithFollow(p.timeline.Criteria().Follow))
+	p.installPageState(p.withRevision(v.Revision))
 	if v.FileHistory {
-		p.pageState = p.withPath(v.Query.Path)
+		p.installPageState(p.withPath(v.Query.Path))
 	}
-	p.recordSearch = true
+	p.requestSearchRecord()
 	return p
 }
 func (a *App) replaySearch(s *session, source *page, v search.Record) {
@@ -99,7 +99,7 @@ func (a *App) replaySearch(s *session, source *page, v search.Record) {
 	}
 	common := s.repo.Identity()
 	target := s.repo.At(v.Worktree)
-	a.taskNamed(&source.sourceJob, target, "replay-search", func(ctx context.Context) (func(), error) {
+	a.taskNamed(source.sourceReadSlot(), target, "replay-search", func(ctx context.Context) (func(), error) {
 		r, err := gitread.Open(ctx, target)
 		if err != nil {
 			return nil, err
@@ -114,3 +114,5 @@ func (a *App) replaySearch(s *session, source *page, v search.Record) {
 		}, nil
 	})
 }
+
+func (p *page) installSearchPanel(next search.Panel) { p.searchPanel = next }

@@ -69,7 +69,7 @@ func TestVisibleFileClickKeepsFileTreeViewport(t *testing.T) {
 		t.Run(mode, func(t *testing.T) {
 			a, p, wait := readingFixture(t)
 			if mode == "tree" {
-				readRun(t, a, wait, "detail.mode", cmdexec.Args{Mode: mode})
+				readRun(t, a, wait, "detail.mode", compareExample{Mode: mode})
 			}
 			// Insert enough fixture rows to expose unwanted centering. Both files
 			// participating in the click and the read come from the real Git fixture.
@@ -92,15 +92,15 @@ func TestVisibleFileClickKeepsFileTreeViewport(t *testing.T) {
 			settleKeyboard(tt)
 			before, top := p.fileTreeViewport()
 			projection, directory := p.files.Generation(), p.files.Directory()
-			order := len(a.commands.order)
+			order := a.commands.Len()
 			if err := tt.Click("other.txt"); err != nil {
 				t.Fatal(err)
 			}
 			settleKeyboard(tt)
-			if pos, path := p.fileTreeViewport(); pos != before || path != top || len(a.commands.order) != order+1 || !p.fileJob.Busy {
+			if pos, path := p.fileTreeViewport(); pos != before || path != top || a.commands.Len() != order+1 || !p.fileJob.Busy {
 				t.Fatal("click moved the list or failed to start the file read", before, top, pos, path)
 			}
-			command, _ := a.UICommandResult(a.commands.order[order])
+			command, _ := a.UICommandResult(a.commands.RequestID(order))
 			if result := wait(command); result.Status != "completed" {
 				t.Fatal(result)
 			}
@@ -115,10 +115,10 @@ func TestVisibleFileClickKeepsFileTreeViewport(t *testing.T) {
 func TestDetailModeKeepsIndependentFileTreeReading(t *testing.T) {
 	a, p, wait := readingFixture(t)
 	p.files = p.files.MovedTo(stdwidgets.ListPosition{Row: 1}, "other.txt")
-	readRun(t, a, wait, "detail.mode", cmdexec.Args{Mode: "tree"})
-	readRun(t, a, wait, "tree.expand", cmdexec.Args{Tree: "files", Target: "deep", Expanded: cmdexec.Bool(true)})
+	readRun(t, a, wait, "detail.mode", compareExample{Mode: "tree"})
+	readRun(t, a, wait, "tree.expand", treeExample{Tree: "files", Target: "deep", Expanded: cmdexec.Bool(true)})
 	p.files = p.files.MovedTo(stdwidgets.ListPosition{Row: 1}, "deep")
-	readRun(t, a, wait, "detail.mode", cmdexec.Args{Mode: "changes"})
+	readRun(t, a, wait, "detail.mode", compareExample{Mode: "changes"})
 	if _, path := p.fileTreeViewport(); path != "other.txt" || p.files.Opened("deep") {
 		t.Fatal("changes adopted file tree reading state", path)
 	}
@@ -126,7 +126,7 @@ func TestDetailModeKeepsIndependentFileTreeReading(t *testing.T) {
 	if other := restored.files.Left(1, restored.Comparison); other == nil || other.Anchor != "deep" || len(other.OpenDirs) != 1 || other.OpenDirs[0] != "deep" {
 		t.Fatal("inactive mode reading was not restored", other)
 	}
-	readRun(t, a, wait, "detail.mode", cmdexec.Args{Mode: "tree"})
+	readRun(t, a, wait, "detail.mode", compareExample{Mode: "tree"})
 	if _, path := p.fileTreeViewport(); path != "deep" || !p.files.Opened("deep") {
 		t.Fatal("file tree reading was lost after round trip", path)
 	}
@@ -159,11 +159,11 @@ func TestFileSelectBusySaveCancelAndLatestRequest(t *testing.T) {
 	if saved.CurrentPath != before.CurrentPath || !reflect.DeepEqual(saved.Comparison, before.Comparison) {
 		t.Fatal("workspace persisted an uncommitted file request")
 	}
-	themeRun(t, a, "page.cancel", cmdexec.Args{})
+	themeRun(t, a, "page.cancel", cmdexec.Empty{})
 	if p.fileJob.Busy || p.currentPath != oldPath || p.fileBody.Model() != oldBody {
 		t.Fatal("cancel discarded retained content")
 	}
-	readRun(t, a, wait, "file.select", cmdexec.Args{Path: "other.txt"})
+	readRun(t, a, wait, "file.select", fileSelectionInput{Path: "other.txt"})
 	settleKeyboard(tt)
 	if p.currentPath != "other.txt" || p.fileBody.Model() == oldBody || !p.hasSource() {
 		t.Fatal("latest successful selection did not replace the reader")

@@ -205,6 +205,14 @@ func undoStagingSource(r *Report, rel string, file *ast.File) {
 		if f, ok := decl.(*ast.FuncDecl); ok {
 			name = f.Name.Name
 			allowed[f.Name] = rel == "internal/app/undo_receipts.go"
+			if name == "capturePendingUndo" {
+				// A local alias of the real session would silently publish before
+				// the paired write, even if the method were called in the right place.
+				const detached = "{ candidate := &session{undo: restoredUndoHistory(loadUndo(next.Undo), loadUndo(next.Redo)), undoRun: undoRuntime{busy: s.undoRun.busy}} candidate.pushUndo(cmd) stacks := candidate.undo.Save() next.Undo, next.Redo = saveUndo(stacks.Undo), saveUndo(stacks.Redo) }"
+				if rel != "internal/app/undo_checkpoint.go" || strings.Join(strings.Fields(nodePublicationText(f.Body)), " ") != detached {
+					r.Violations = append(r.Violations, "inverse stack insert bypasses detached candidate: "+rel+":"+name)
+				}
+			}
 			if rel+":"+name == "internal/app/favorites_host.go:Save" {
 				allowReturnedStaging(f, allowed)
 			}
@@ -243,7 +251,7 @@ func undoStagingSource(r *Report, rel string, file *ast.File) {
 				r.Violations = append(r.Violations, "inverse staging escaped original publication swap: "+rel+":"+name)
 			}
 			if sel, ok := n.(*ast.SelectorExpr); ok {
-				if sel.Sel.Name == "pushUndo" && !(rel == "internal/app/undo_receipts.go" && name == "consumeUndoReceipt" || rel == "internal/app/favorites_host.go" && name == "saveFavorites") {
+				if sel.Sel.Name == "pushUndo" && !(rel == "internal/app/undo_receipts.go" && name == "consumeUndoReceipt" || rel == "internal/app/undo_checkpoint.go" && name == "capturePendingUndo" && selectorText(sel.X) == "candidate") {
 					r.Violations = append(r.Violations, "inverse stack insert bypasses receipt consumer: "+rel+":"+name)
 				}
 			}
@@ -303,7 +311,7 @@ func preparedInstallSource(r *Report, rel string, file *ast.File) {
 			switch v := n.(type) {
 			case *ast.AssignStmt:
 				if len(v.Lhs) == 2 && len(v.Rhs) == 1 && nodePublicationText(v.Lhs[0]) == "install" && v.Tok == token.DEFINE {
-					if call, ok := v.Rhs[0].(*ast.CallExpr); ok && nodePublicationText(call.Fun) == "h.Save" {
+					if call, ok := v.Rhs[0].(*ast.CallExpr); ok && savedChangeCall(rel, decl, call) {
 						allowed[v.Lhs[0]], allowed[call.Fun] = true, true
 						installs++
 					}
@@ -343,6 +351,16 @@ func preparedInstallSource(r *Report, rel string, file *ast.File) {
 			return true
 		})
 	}
+}
+
+// The record store can publish a saved list only from the matching Apply.
+// No other method of the joint search host is a settings writer.
+func savedChangeCall(rel string, decl ast.Decl, call *ast.CallExpr) bool {
+	if path.Dir(rel) == "internal/feature/favorites" {
+		return nodePublicationText(call.Fun) == "h.Save"
+	}
+	fn, ok := decl.(*ast.FuncDecl)
+	return ok && rel == "internal/feature/search/manage.go" && fn.Name.Name == "Apply" && fn.Recv != nil && len(fn.Recv.List) == 1 && nodePublicationText(fn.Recv.List[0].Type) == "*manage" && nodePublicationText(call) == "h.SavedSearches().Save(next)"
 }
 
 // publicationSwap is the closure that a CommitGuard of the command runs.
@@ -439,8 +457,7 @@ func checkUndoRuntime(r *Report, n ast.Node, rel, name string) {
 				if name == "pushUndo" && strings.HasSuffix(text, ".notice") {
 					return
 				}
-			case "internal/app/history_inverse.go":
-				if name == "applyInverse" && strings.HasSuffix(text, ".cancel") {
+				if name == "bindUndoRead" && text == "s.undoRun.cancel" {
 					return
 				}
 			}

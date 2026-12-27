@@ -72,16 +72,16 @@ func TestRecentPagesRealSSH(t *testing.T) {
 		}
 		return v
 	}
-	readRun(t, a, wait, "history.search", cmdexec.Args{Query: cmdexec.Text(""), Kind: "commit"})
+	readRun(t, a, wait, "history.search", historyMenuInput{Query: cmdexec.Text(""), Kind: "commit"})
 	for _, kind := range []string{"file", "blame"} {
 		command := "file.history"
 		if kind == "blame" {
 			command = "file.blame"
 		}
-		readRun(t, a, wait, command, cmdexec.Args{Revision: r.Head, Path: "README.md"})
+		readRun(t, a, wait, command, tabExample{Revision: r.Head, Path: "README.md"})
 		v := rememberRecentPage(t, a, s.current())
 		closePageForTest(t, a, s)
-		readRun(t, a, wait, "navigation.recent.open", cmdexec.Args{Target: navigator.RecordID(v)})
+		readRun(t, a, wait, "navigation.recent.open", navigatorInput{Target: navigator.RecordID(v)})
 		opened := s.current()
 		if string(opened.kind) != kind || opened.repo.Identity() != r.Identity() || opened.repo.Path != r.Path || navPageLocator(opened) != r.Head || opened.timeline.Query().Path != "README.md" {
 			t.Fatal("SSH reopened another source, worktree or revision")

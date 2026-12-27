@@ -32,14 +32,14 @@ func catalogReport(a *App, kind connectionview.ActionKind, source, value string)
 func TestClosingTheSSHWindowEndsOnlyItsOwnOpening(t *testing.T) {
 	a, repo, _ := appSSHFixture(t)
 	queue, wait := gitSettingQueue(t, a)
-	openTestPanel(t, a, "repo.ssh.dialog", cmdexec.Args{})
+	openTestPanel(t, a, "repo.ssh.dialog", cmdexec.Empty{})
 	other := a.ExecuteUICommand(a.pageCommandRequest("git.probe", `{}`))
-	r := a.ExecuteUICommand(a.pageCommandRequest("repo.ssh.open", string(cmdexec.EncodeArgs(cmdexec.Args{Host: "own-opening", Path: repo, Adapter: "ssh-helper"}))))
+	r := a.ExecuteUICommand(a.pageCommandRequest("repo.ssh.open", string(cmdexec.EncodeArgs(sourceExample{Host: "own-opening", Path: repo, Adapter: "ssh-helper"}))))
 	first, second := commandRecordCallback(t, queue), commandRecordCallback(t, queue)
 	if !a.openJob.Busy || !gitTask(a).Busy {
 		t.Fatal("not running", other.Status, r.Status)
 	}
-	auxiliaryRun(t, a, "panel.close", cmdexec.Args{Panel: "ssh"})
+	auxiliaryRun(t, a, "panel.close", panelExample{Panel: "ssh"})
 	if a.openJob.Busy || !gitTask(a).Busy {
 		t.Fatal("opening busy", a.openJob.Busy, "other command busy", gitTask(a).Busy)
 	}
@@ -86,7 +86,7 @@ func TestTestedServerIsNamedInTheLogs(t *testing.T) {
 	if at := sshTask(a).Location; !strings.HasPrefix(at, "ssh://") || !strings.Contains(at, "host-a") {
 		t.Error(at)
 	}
-	wait(a.commands.order[len(a.commands.order)-1])
+	wait(a.commands.LatestID())
 }
 
 func TestCatalogFollowsTheGitProgramOfTheSettings(t *testing.T) {
@@ -173,8 +173,8 @@ func TestCatalogRefusesWhatItDoesNotShow(t *testing.T) {
 		{connectionview.FollowReference, "menu", "gone"}, {connectionview.SelectSource, "menu", "gone"}, {connectionview.UseSource, "menu", "gone"},
 		{connectionview.SelectRow, "internal", "gone"}, {connectionview.ActivateRow, "button", "gone"}, {connectionview.ArchiveRepository, "button", ""},
 	} {
-		roots := len(a.commands.order)
-		if f, report := catalogReport(a, c.kind, c.source, c.value); a.consumeConnectionReport(f, report) == nil || len(a.commands.order) != roots {
+		roots := a.commands.Len()
+		if f, report := catalogReport(a, c.kind, c.source, c.value); a.consumeConnectionReport(f, report) == nil || a.commands.Len() != roots {
 			t.Error("accepted", c.kind)
 		}
 	}
@@ -220,7 +220,7 @@ func TestSavedSettingsReachWhatDependsOnThem(t *testing.T) {
 	editForm(a, func(f *preferences.Form) { f.Wrap = !was })
 	editForm(a, func(f *preferences.Form) { f.GitExecutable = appGitWrapper(t) })
 	a.navigator = a.navigator.WithDirty(false)
-	r := a.ExecuteUICommand(a.pageExportRequest("settings.apply", cmdexec.Args{}))
+	r := a.ExecuteUICommand(a.pageExportRequest("settings.apply", cmdexec.Empty{}))
 	if r = wait(r.RequestID); r.Status != "completed" || a.prefs.Wrap == was {
 		t.Fatal(r.Status, r.Error)
 	}
@@ -236,11 +236,11 @@ func TestAnotherGitProgramForgetsTheLastTest(t *testing.T) {
 	a, _, _ := operationFixture(t)
 	_, wait := gitSettingQueue(t, a)
 	installSettingsViewFixture(a)
-	r := a.ExecuteUICommand(a.pageCommandRequest("git.probe", string(cmdexec.EncodeArgs(cmdexec.Args{Executable: cmdexec.Text(appGitWrapper(t))}))))
+	r := a.ExecuteUICommand(a.pageCommandRequest("git.probe", string(cmdexec.EncodeArgs(settingExample{Executable: cmdexec.Text(appGitWrapper(t))}))))
 	if r = wait(r.RequestID); r.Status != "completed" || gitProgram(a).Probe == nil {
 		t.Fatal(r.Status, r.Error)
 	}
-	auxiliaryRun(t, a, "settings.edit", cmdexec.Args{Fields: []cmdexec.FormField{{Name: "gitExecutable", Value: "/another/git"}}})
+	auxiliaryRun(t, a, "settings.edit", settingExample{Fields: []cmdexec.FormField{{Name: "gitExecutable", Value: "/another/git"}}})
 	if gitProgram(a).Probe != nil {
 		t.Fatal("shows the test of the earlier program")
 	}

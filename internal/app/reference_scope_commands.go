@@ -1,13 +1,13 @@
 package app
 
+// Cross-feature coordination. Publication updates the page, records the original undo context
+// and starts a traversal over the current references.
+
 import (
-	"xggit/internal/cmdexec"
 	"xggit/internal/feature/history"
 	"xggit/internal/pagekind"
 )
 
-// Cross-feature coordination. Publication updates the page, records the
-// original undo context and starts a traversal over the current references.
 type referenceScopeIntent = history.ScopeChange
 type referenceScopeSummary = history.ScopeSummary
 
@@ -39,14 +39,14 @@ func pageReferenceScopeState(p *page) *UIReferenceScopeState {
 	return v
 }
 
-func prepareReferenceScope(id string, args cmdexec.Args, s *session, p *page) (*referenceScopeIntent, error) {
+func prepareReferenceScope(id string, args history.Plan, s *session, p *page) (*referenceScopeIntent, error) {
 	if id != "history.condition.remove" && id != "history.scope" {
 		return nil, nil
 	}
 	var keys []string
 	if id == "history.condition.remove" {
-		for _, condition := range historyConditions(s, p) {
-			keys = append(keys, condition.key)
+		for _, condition := range historyConditions(p) {
+			keys = append(keys, condition.Key)
 		}
 	}
 	return p.timeline.PrepareScope(id, history.ScopeRequest{Mode: args.Mode, Enabled: args.Enabled, Target: args.Target}, historyConditionsFor(p), p.kind == pagekind.History, keys, s.refs)
@@ -55,7 +55,7 @@ func (a *App) applyReferenceScope(v *readLifecycleIntent) error {
 	s, p := v.owner, v.origin
 	// Admission steering may have canceled an Undo and restored its pre-state.
 	// Resolve the transform from that real pre-state, not its transient input.
-	scope, err := prepareReferenceScope(v.id, v.args, s, p)
+	scope, err := prepareReferenceScope(v.id, v.historyPlan, s, p)
 	if err != nil {
 		return err
 	}
@@ -72,7 +72,7 @@ func (a *App) applyReferenceScope(v *readLifecycleIntent) error {
 	}
 	if a.foregroundPage(s, p) {
 		s.locateJob.Stop()
-		s.workJob.Stop()
+		s.stopWorktreeRead()
 	}
 	before, after := a.lifecycleValue(s, p, p.repo, "reading"), a.lifecycleValue(s, p, p.repo, "scope-applied")
 	b, z := scope.Targets(before, after)
@@ -83,7 +83,7 @@ func (a *App) applyReferenceScope(v *readLifecycleIntent) error {
 	}
 	if changed {
 		keys := scope.Removed()
-		if v.args.Target == "all" {
+		if v.historyPlan.Target == "all" {
 			keys = []string{"all"}
 		}
 		q := withoutHistoryConditions(p, p.conditionBase(), keys...)

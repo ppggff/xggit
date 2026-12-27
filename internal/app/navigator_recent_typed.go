@@ -1,5 +1,8 @@
 package app
 
+// Cross-feature coordination. Resolve a saved recent target into a page read through its
+// registered behavior.
+
 import (
 	"context"
 	"fmt"
@@ -44,13 +47,15 @@ func reviveRevision(t *navPageTarget) (*navPageTarget, string) {
 	if !navigator.ValidHistoryQuery(t.Query) {
 		return nil, "最近页面的版本或路径无效"
 	}
-	return buildPageTarget(&page{historyPageState: historyPageState{timeline: history.State{}.WithQuery(*t.Query)}, pageState: pageState{kind: pagekind.Revision}}), ""
+	p := pageProjection(pageState{}.withKind(pagekind.Revision))
+	p.installTimeline(history.State{}.WithQuery(*t.Query))
+	return buildPageTarget(p), ""
 }
 func reviveTag(t *navPageTarget) (*navPageTarget, string) {
 	if !historyread.FixedRevision(t.Revision) || t.Name == "" || strings.ContainsRune(t.Name, 0) {
 		return nil, "最近页面的版本或路径无效"
 	}
-	p := &page{pageState: pageState{kind: pagekind.Tag}}
+	p := pageProjection(pageState{}.withKind(pagekind.Tag))
 	p.showTag(tag.Target{Name: t.Name, Object: t.Revision})
 	return buildPageTarget(p), ""
 }
@@ -68,7 +73,7 @@ func reviveComparison(t *navPageTarget) (*navPageTarget, string) {
 	if t.Path != "" && !navigator.SafePath(t.Path) || t.Side < 0 || t.Side > 1 || t.Side != 0 && t.Path == "" {
 		return nil, "最近页面的版本或路径无效"
 	}
-	return targetNavigation(readtarget.ReadingTarget{Comparison: c, SinglePath: t.Path, Side: t.Side}), ""
+	return navigator.ComparisonTarget(readtarget.ForFile(c, "", t.Path, t.Side)), ""
 }
 func reviveSearch(t *navPageTarget) (*navPageTarget, string) {
 	if t.Revision == "WORKTREE" || t.Revision == "INDEX" {
@@ -82,7 +87,7 @@ func reviveSearch(t *navPageTarget) (*navPageTarget, string) {
 			return nil, "最近页面目标无效"
 		}
 	}
-	p := &page{pageState: pageState{kind: pagekind.Search, sourceRev: t.Revision}}
+	p := pageProjection(pageState{}.withKind(pagekind.Search).withRevision(t.Revision))
 	p.fillResults(t.Subset, search.ResultsOf(search.Query{Text: t.Text, Regexp: t.Regexp}, searchread.Result{}))
 	return buildPageTarget(p), ""
 }
@@ -92,8 +97,8 @@ func (a *App) rebuildRecentTypedPage(e *cmdexec.Execution, s *session, v navVisi
 	v.PageTarget = navigator.CloneTarget(v.PageTarget)
 	originalID := navigator.RecordID(v)
 	cancelResultOpen(s)
-	a.openJob.Stop()
-	s.locateJob.Stop()
+	a.stopRepositoryOpen()
+	s.stopLocateRead()
 	s.workJob.Stop()
 	origin, r := s.current(), s.repo
 	historyPolicy := a.recentHistoryPolicy()
@@ -124,7 +129,7 @@ func (a *App) rebuildRecentTypedPage(e *cmdexec.Execution, s *session, v navVisi
 		}
 		return func() {
 			if _, err := a.recentPageVisit(s, originalID); err != nil || !a.readingStillCurrent(lifecycleOf(e)) {
-				s.recentJob.Result = "canceled"
+				s.recentJob.SetOutcome("canceled", s.recentJob.Completed, s.recentJob.Err)
 				return
 			}
 			if p := recentPageMatch(s, v); p != nil {
@@ -134,22 +139,21 @@ func (a *App) rebuildRecentTypedPage(e *cmdexec.Execution, s *session, v navVisi
 			p := newPage(fresh, "", v.PageKind)
 			initialize(p)
 			if p.kind == pagekind.Revision && v.Label != "" {
-				p.pageState = p.withTitle(v.Label)
+				p.installPageState(p.withTitle(v.Label))
 			}
 			// Reject any reader/default that cannot preserve the captured semantic target.
 			if !recentReadingKey(v).matches(p) {
-				s.recentJob.Result = "failed"
-				s.recentJob.Err = a.tr("页面目标已变化，请重新选择")
+				s.recentJob.SetOutcome("failed", s.recentJob.Completed, a.tr("页面目标已变化，请重新选择"))
 				return
 			}
 			// Prepare the initial selection on the private candidate. Rebuilding
 			// publishes the complete page, rather than changing its target later.
 			if p.kind == pagekind.Revision {
 				applied := installedFilterState(p.timeline.Query(), currentFilter(s, p))
-				p.timeline = p.timeline.WithAppliedFilter(&applied)
+				p.installTimeline(p.timeline.WithAppliedFilter(&applied))
 				if p.timeline.Len() > 0 {
-					p.timeline = p.timeline.WithRow(0)
-					p.timeline = p.timeline.Adding(p.timeline.ID(0))
+					p.installTimeline(p.timeline.WithRow(0))
+					p.installTimeline(p.timeline.Adding(p.timeline.ID(0)))
 					a.applySelectedCommitState(p, p.timeline.Commit(0))
 				}
 			}
@@ -170,7 +174,7 @@ func (a *App) rebuildRecentTypedPage(e *cmdexec.Execution, s *session, v navVisi
 					a.readCommandDetail(e, p)
 				}
 			}
-			if p.kind == pagekind.Search && len(p.search.Matches()) > 0 {
+			if p.kind == pagekind.Search && p.search.Count() > 0 {
 				a.searchContext(p)
 			}
 		}, nil
@@ -190,9 +194,8 @@ func (*App) reopenTag(ctx context.Context, r *gitread.Repo, t *navPageTarget, _ 
 		return nil, err
 	}
 	return func(p *page) {
-		p.pageState = p.withTitle("Tag · " + refname.Label(t.Name))
-		p.showTag(target)
-		p.tagContent = content
+		p.installPageState(p.withTitle("Tag · " + refname.Label(t.Name)))
+		p.showRecentTag(target, content)
 	}, nil
 }
 
@@ -206,13 +209,14 @@ func (*App) reopenSearch(ctx context.Context, r *gitread.Repo, t *navPageTarget,
 		return nil, err
 	}
 	return func(p *page) {
-		p.pageState, p.timeline = p.withRevision(t.Revision), p.timeline.WithDraft(p.timeline.Draft().WithText(t.Text).WithRegexp(t.Regexp))
+		p.installPageState(p.withRevision(t.Revision))
+		p.installTimeline(p.timeline.WithDraft(p.timeline.Draft().WithText(t.Text).WithRegexp(t.Regexp)))
 		p.fillResults(t.Subset, results)
 	}, nil
 }
 
 func (a *App) reopenComparison(ctx context.Context, r *gitread.Repo, t *navPageTarget, _ recentHistoryPolicy) (func(*page), error) {
-	load := readingLoad{ReadingTarget: readtarget.ReadingTarget{Comparison: *t.Comparison, SinglePath: t.Path, Scope: t.Scope, Side: t.Side}}
+	load := readingLoad{ReadingTarget: readtarget.ForFile(*t.Comparison, t.Scope, t.Path, t.Side)}
 	if err := load.prepare(ctx, a.fileReader(), r, readingPolicy{}); err != nil {
 		return nil, err
 	}
@@ -230,12 +234,12 @@ func (a *App) reopenComparison(ctx context.Context, r *gitread.Repo, t *navPageT
 				title = "文件 · " + title
 			}
 		}
-		p.pageState = p.withTitle(title)
+		p.installPageState(p.withTitle(title))
 		load.install(p)
 		if load.content != nil {
 			a.installFileContent(p, load.content)
 		} else if len(load.files) == 0 {
-			p.info = p.info.WithNotice("此范围没有文件改动")
+			p.installDetailState(p.info.WithNotice("此范围没有文件改动"))
 		}
 		rememberDetail(p)
 	}, nil

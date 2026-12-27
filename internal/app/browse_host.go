@@ -1,5 +1,8 @@
 package app
 
+// Native mount. Draw the folder chooser and apply reports against the frame that produced
+// them.
+
 import (
 	"encoding/json"
 	"fmt"
@@ -19,7 +22,7 @@ func (a *App) browseView(c *ui.Context) {
 	frame := a.browseFrame(c)
 	report := a.browseComponent().Browser(c, frame)
 	if err := a.consumeBrowseReport(frame, report); err != nil {
-		a.error = err.Error()
+		a.reportError(err.Error())
 	}
 }
 

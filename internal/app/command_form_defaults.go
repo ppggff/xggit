@@ -1,12 +1,13 @@
-// Registration. Supply defaults from the owning features and the current page.
 package app
+
+// Registration. Supply defaults from the owning features and the current page.
 
 import (
 	"encoding/json"
 	"maps"
 	"strconv"
 	"strings"
-	"xggit/internal/cmdexec"
+
 	"xggit/internal/feature/blame"
 	"xggit/internal/feature/files"
 	"xggit/internal/feature/navigator"
@@ -32,23 +33,27 @@ func (r commandForms) defaults(set formDefaults, ids ...string) {
 	r.register(func(f *commandForm) { f.defaults = chain(f.defaults, set) }, ids...)
 }
 
-func registerDefaults(forms commandForms) {
-	forms.initial(func(a *App, id string, v map[string]string) {
+func fileDefaults(history bool) formDefaults {
+	return func(a *App, _ string, v map[string]string) {
 		if s := a.current(); s != nil && s.current() != nil {
-			page := s.current()
-			rev, file := commandFileSource(id, page, cmdexec.Args{})
-			v["revision"], v["path"] = rev, file
+			locations := openingLocations{page: s.current()}
+			v["revision"], v["path"] = locations.File(history, "", "")
 		}
-	}, "file.history", "file.blame")
+	}
+}
+
+func registerDefaults(forms commandForms) {
+	forms.initial(fileDefaults(true), "file.history")
+	forms.initial(fileDefaults(false), "file.blame")
 	forms.initial(func(a *App, id string, v map[string]string) {
-		v["target"] = a.commands.library.Save().Selected
+		v["target"] = a.commandLibrary.Save().Selected
 	}, "commands.library.open", "commands.library.select")
 	forms.initial(func(a *App, id string, v map[string]string) {
-		v["query"], v["kind"], v["source"] = a.commands.library.Query(), palette.LibraryKind(a.commands.library.Kind()), palette.LibrarySource(a.commands.library.Source())
+		v["query"], v["kind"], v["source"] = a.commandLibrary.Query(), palette.LibraryKind(a.commandLibrary.Kind()), palette.LibrarySource(a.commandLibrary.Source())
 	}, "commands.library.open")
 	forms.initial(func(a *App, id string, v map[string]string) {
-		v["query"], v["kind"] = a.commands.library.Query(), palette.LibraryKind(a.commands.library.Kind())
-		v["source"] = palette.LibrarySource(a.commands.library.Source())
+		v["query"], v["kind"] = a.commandLibrary.Query(), palette.LibraryKind(a.commandLibrary.Kind())
+		v["source"] = palette.LibrarySource(a.commandLibrary.Source())
 		v["projectionToken"] = ""
 	}, "commands.library.filter")
 	forms.initial(func(a *App, id string, v map[string]string) {

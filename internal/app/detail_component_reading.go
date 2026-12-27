@@ -1,5 +1,8 @@
 package app
 
+// Native mount. Capture the details component's position against the displayed document
+// identity.
+
 import (
 	"xggit/internal/cmdkernel"
 	"xggit/internal/detailview"

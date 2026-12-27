@@ -1,5 +1,7 @@
-// Cross-feature coordination. Coordinate foreground search commands and validate their receipts.
 package app
+
+// Cross-feature coordination. Coordinate foreground search commands and validate their
+// receipts.
 
 import (
 	"encoding/json"
@@ -23,7 +25,7 @@ func (a *App) cliUIFindAvailability(s *session, p *page, g cliScope, registered 
 		return "unsupported_page"
 	case p.hasCommitTable() && !a.prefs.AutomationContentRead:
 		return "content_read_disabled"
-	case s.unavailable.Present() || !p.historyFilter().editable || a.workspaceModalOpen() || a.commands.panel.Open():
+	case s.unavailable.Present() || !p.historyFilter().editable || a.workspaceModalOpen() || a.commandPanel.Open():
 		return "view_not_ready"
 	}
 	if p.notes.HasList() && p.notes.List().Branch != "" {
@@ -76,8 +78,7 @@ func (a *App) cliListSearchInputPending(s *session, p *page) bool {
 	if !p.notes.HasList() {
 		return a.historyUI.QueryPending(a.historyScene(s, p))
 	}
-	mount := a.collaborationInputMount
-	return mount.page == p && mount.live(a) && a.collaborationUI.SearchPending(mount.scene)
+	return a.pendingDiscussionSearch(p)
 }
 
 func (a *App) cliUIFind(req automation.Request, r automation.UIRequest, g cliScope) automation.Response {
@@ -117,7 +118,7 @@ func (a *App) cliUIFind(req automation.Request, r automation.UIRequest, g cliSco
 		command.ID, command.Arguments = id, cmdexec.EncodeArgs(args)
 	} else if !p.notes.HasList() {
 		command.ID = "history.find"
-		args := cmdexec.Args{Repository: a.repositoryCommandKey(s), Page: p.id}
+		args := findInput{Repository: a.repositoryCommandKey(s), Page: p.id}
 		switch find.Action {
 		case "set":
 			args.Mode, args.Query = "locate", find.Query
@@ -226,4 +227,13 @@ func (a *App) cliUIFindResult(req automation.Request, id string, g cliScope) aut
 		return cli.Error("view_changed")
 	}
 	return a.cliSearchResponse(req, s, p, g, &automation.UIFindRequest{Action: original.action, Scope: original.scope})
+}
+
+type findInput struct {
+	cmdexec.Empty
+	Mode       string  `json:"mode,omitempty"`
+	Direction  string  `json:"direction,omitempty"`
+	Repository string  `json:"repository,omitempty"`
+	Page       string  `json:"page,omitempty"`
+	Query      *string `json:"query,omitempty"`
 }

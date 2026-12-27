@@ -1,5 +1,7 @@
-// Native mount. Bind window observations and editor lifetimes to the command controls.
 package app
+
+// Native mount. Build the current command and library frames with their scene and observation
+// tokens.
 
 import (
 	"fmt"
@@ -9,7 +11,6 @@ import (
 	"xggit/internal/feature/palette"
 	"xggit/internal/feature/sequence"
 
-	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/commanddefs"
 	"xggit/internal/commandview"
@@ -30,10 +31,10 @@ type commandFrame struct {
 }
 
 func (a *App) commandPanelScene() string {
-	return fmt.Sprintf("%s:command-panel:%d", a.commandRun(), a.commands.panel.Session())
+	return fmt.Sprintf("%s:command-panel:%d", a.commandRun(), a.commandPanel.Session())
 }
 func (a *App) commandLibraryScene() string {
-	return fmt.Sprintf("%s:command-library:%d:%p", a.commandRun(), a.commands.library.Session(), a.commands.definitions.store)
+	return fmt.Sprintf("%s:command-library:%d:%p", a.commandRun(), a.commandLibrary.Session(), a.commandBook.store)
 }
 func (a *App) commandPanelProjectionToken() string {
 	token, _ := a.commandPanelObservation()
@@ -41,7 +42,7 @@ func (a *App) commandPanelProjectionToken() string {
 }
 
 func (a *App) commandPanelObservation() (string, commandObservation) {
-	p := &a.commands.panel
+	p := &a.commandPanel
 	source := ""
 	if s := a.current(); s != nil {
 		source = fmt.Sprintf("%p:%d", s, s.commandEpoch)
@@ -56,10 +57,10 @@ func (a *App) commandPanelObservation() (string, commandObservation) {
 		Session                            uint64
 	}{run, form, result, source, context, p.Session()}), choices
 }
-func commandReaderFieldKey(args cmdexec.Args, kind string) string {
+func commandReaderFieldKey(args readerInput, kind string) string {
 	return "reader/" + cmdkernel.Key(struct{ Scope, Repository, Page, Source, Side, Kind string }{args.Scope, args.Repository, args.Page, args.Source, args.Target, kind})
 }
-func (a *App) projectCommandBody(c *ui.Context, ed *commandText, args cmdexec.Args, readingVersion, focus, reset uint64, reveal bool) commandview.Body {
+func (a *App) projectCommandBody(c *ui.Context, ed *commandText, args readerInput, readingVersion, focus, reset uint64, reveal bool) commandview.Body {
 	if ed == nil || ed.index == nil {
 		return commandview.Body{}
 	}
@@ -79,21 +80,21 @@ func (a *App) projectCommandBody(c *ui.Context, ed *commandText, args cmdexec.Ar
 	return body
 }
 func (a *App) commandProjection(c *ui.Context, library bool) commandFrame {
-	f := commandFrame{run: a.commandRun(), library: library, store: a.commands.definitions.store}
+	f := commandFrame{run: a.commandRun(), library: library, store: a.commandBook.store}
 	t := func(key string) string { return localize(c.Locale(), key) }
 	values := commandview.Values{}
 	paint := a.paint(c)
 	values.Style = commandview.Style{MenuDecorated: paint.Decorated("action.border"), InputDecorated: paint.Decorated("input.border"), PrimaryDecorated: paint.Decorated("primary"), MenuBorder: paint.Widget("action.border"), InputBorder: paint.Widget("input.border"), PrimaryBackground: paint.Widget("primary.background"), PrimaryHover: paint.Widget("primary.hover"), PrimaryPressed: paint.Widget("primary.pressed"), PrimaryText: paint.Widget("primary.text")}
 	if library {
-		f.session = a.commands.library.Session()
+		f.session = a.commandLibrary.Session()
 		a.projectCommandLibrary(c, &f, &values)
 	} else {
-		f.session = a.commands.panel.Session()
+		f.session = a.commandPanel.Session()
 		a.projectCommandPanel(c, &f, &values)
 	}
 	if library {
-		for id, ed := range a.commands.definitions.texts {
-			if a.commands.definitions.HasDraft(id) && ed != nil && ed.index != nil {
+		for id, ed := range a.commandBook.texts {
+			if a.commandBook.HasDraft(id) && ed != nil && ed.index != nil {
 				values.LiveBodies = append(values.LiveBodies, fmt.Sprintf("%s:definition:%s", a.commandRun(), ed.lifetime))
 			}
 		}
@@ -113,7 +114,7 @@ func (a *App) commandProjection(c *ui.Context, library bool) commandFrame {
 	return f
 }
 func (a *App) projectCommandPanel(c *ui.Context, f *commandFrame, values *commandview.Values) {
-	p := &a.commands.panel
+	p := &a.commandPanel
 	t := func(key string) string { return localize(c.Locale(), key) }
 
 	token, choices := a.commandPanelObservation()
@@ -182,10 +183,10 @@ func (a *App) projectCommandPanel(c *ui.Context, f *commandFrame, values *comman
 	}
 	f.output = p.output
 	values.Panel = v
-	values.Output = a.projectCommandBody(c, p.output, cmdexec.Args{Scope: "command-output", Target: "source"}, p.ReadingVersion(), p.FocusSerial(), 0, p.Reveal())
+	values.Output = a.projectCommandBody(c, p.output, readerInput{Scope: "command-output", Target: "source"}, p.ReadingVersion(), p.FocusSerial(), 0, p.Reveal())
 }
 func (a *App) projectCommandLibrary(c *ui.Context, f *commandFrame, values *commandview.Values) {
-	p, r := a.commands.library, &a.commands.definitions
+	p, r := a.commandLibrary, &a.commandBook
 	t := func(key string) string { return localize(c.Locale(), key) }
 	state, titles := a.matchCommandLibrary(a.commandObservationSpecs(), true)
 	lib := commandview.Library{RevealSerial: p.RevealSerial(), NoRowHover: a.prefs.NoListHover("command-library"), Scene: a.commandLibraryScene(), Token: state.Token, Open: p.Open(), Query: p.Query(), QueryLifetime: a.textLifetime("command-library/query"), Kind: state.Kind, Source: state.Source, Selected: state.Selected, Missing: state.SelectedMissing, List: commandview.Reading{X: p.List().X, Y: p.List().Y, Version: p.ListVersion()}, Details: commandview.Reading{X: p.Details().X, Y: p.Details().Y, Version: p.DetailsVersion()}}
@@ -213,7 +214,7 @@ func (a *App) projectCommandLibrary(c *ui.Context, f *commandFrame, values *comm
 		f.source = ed
 		_, issues := a.checkDefinitionDraft(draft)
 		definition := commandview.Definition{ID: draft.ID, Token: a.definitionDraftToken(draft), Visible: true, Folded: len(palette.ReadingValue(draft.Reading).Folds) > 0, CanSave: len(issues) == 0 && a.definitionDirty(draft) && r.store != nil, RunDisabled: a.definitionRunDisabled(draft), Shortcut: a.savedDefinitionShortcut(draft.ID)}
-		values.Source = a.projectCommandBody(c, ed, cmdexec.Args{Scope: "definition", Source: draft.ID, Target: "source"}, draft.ReaderEpoch(), draft.FocusSerial(), draft.RejectSerial(), draft.Reveal())
+		values.Source = a.projectCommandBody(c, ed, readerInput{Scope: "definition", Source: draft.ID, Target: "source"}, draft.ReaderEpoch(), draft.FocusSerial(), draft.RejectSerial(), draft.Reveal())
 		source := palette.Source(draft)
 		for _, issue := range issues {
 			offset := palette.DiagnosticOffset(source, issue)

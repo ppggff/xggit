@@ -24,6 +24,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"xggit/internal/durablefile"
+	"xggit/internal/rowset"
 )
 
 const (
@@ -108,9 +109,9 @@ func normalize(p Person, source string) Person {
 	return p
 }
 
-// Images returns an immutable map keyed by lower-case email.
-func (l *Loader) Images(host string) map[string]ui.ImageSource {
-	return l.images[normalize(Person{Host: host}, l.config.Source).Host]
+// Images returns a read-only index keyed by lower-case email.
+func (l *Loader) Images(host string) rowset.Lookup[ui.ImageSource] {
+	return rowset.Published(l.images[normalize(Person{Host: host}, l.config.Source).Host])
 }
 
 // Request starts one lookup for a person until the source changes. A failed one

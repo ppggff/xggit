@@ -1,6 +1,7 @@
-// Cross-feature coordination. Bridge this owner's checkpoint to the
-// original workspace schema without replaying its commands.
 package app
+
+// Cross-feature coordination. Reconnect the saved tag reading to the object, including legacy
+// names.
 
 import (
 	"xggit/internal/feature/tag"

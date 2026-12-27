@@ -1,5 +1,8 @@
 package app
 
+// Native mount. Mount the file body, consume validated reader reports and forward input to
+// commands.
+
 import (
 	"encoding/json"
 	"fmt"
@@ -120,12 +123,12 @@ func (a *App) consumeFileBodyReport(f fileBodyFrame, report filebodyui.Report) e
 				return fmt.Errorf("未知段落复制目标")
 			}
 			target := cmdkernel.Key([]string{f.document, action.Key})
-			result = a.invokeCommand("clipboard.copy", action.Source, cmdexec.Args{Repository: f.owner.repo.Identity(), Page: f.page.id, Kind: "hunk-" + action.Target, Target: target})
+			result = a.invokeCommand("clipboard.copy", action.Source, bodyMenuInput{Repository: f.owner.repo.Identity(), Page: f.page.id, Kind: "hunk-" + action.Target, Target: target})
 		case "diff.expand":
 			if !f.page.hasDiff() || values.Kind != "diff" {
 				return fmt.Errorf("缺少原 Diff 展开合同")
 			}
-			result = a.invokeCommand("diff.expand", action.Source, cmdexec.Args{Repository: f.owner.repo.Identity(), Page: f.page.id, ProjectionToken: a.diffReadingToken(f.page), Region: action.Region, Direction: action.Direction, Edge: action.Edge})
+			result = a.invokeCommand("diff.expand", action.Source, diffInput{Repository: f.owner.repo.Identity(), Page: f.page.id, ProjectionToken: a.diffReadingToken(f.page), Region: action.Region, Direction: action.Direction, Edge: action.Edge})
 		default:
 			plan, ok := f.readers[action.Target]
 			if !ok {
@@ -138,7 +141,7 @@ func (a *App) consumeFileBodyReport(f fileBodyFrame, report filebodyui.Report) e
 			}
 			if action.HasLine {
 				args.Line = action.Line
-				args.Present = map[string]bool{"line": true}
+				args.LineSet = true
 			}
 			switch action.Option {
 			case "":
@@ -180,14 +183,12 @@ func (a *App) consumeFileBodyReport(f fileBodyFrame, report filebodyui.Report) e
 	if report.DeliveryConsumed != 0 && report.DeliveryConsumed == values.Delivery.Version && f.page.bodyDelivery.Version == report.DeliveryConsumed {
 		f.page.bodyDelivery = filebodyview.Delivery{}
 	}
-	if report.ReaderFocusConsumed != 0 && report.ReaderFocusConsumed == values.ReaderFocusSerial && a.readerFocus.Serial == report.ReaderFocusConsumed {
-		a.readerFocus.Kind = ""
-	}
+	a.consumeDocumentFocus(report.ReaderFocusConsumed, values.ReaderFocusSerial)
 	if report.DiffSplitPercent != 0 {
 		if values.Disabled || values.Kind != "diff" || f.model.Options().Layout != 0 {
 			return fmt.Errorf("Diff 分隔线来源已变化")
 		}
-		r := a.invokeReadingPresentation(f.page, "layout.resize", "button", cmdexec.Args{Panel: "diff-sides", Value: strconv.FormatFloat(float64(report.DiffSplitPercent), 'f', -1, 32)})
+		r := a.invokeReadingPresentation(f.page, "layout.resize", "button", splitInput{Panel: "diff-sides", Value: strconv.FormatFloat(float64(report.DiffSplitPercent), 'f', -1, 32)})
 		if r.Error != nil {
 			return fmt.Errorf("%s", r.Error.Message)
 		}
@@ -202,14 +203,14 @@ func (a *App) fileView(c *ui.Context, s *session, p *page) {
 	a.bindClipboard(c)
 	frame, err := a.projectFileBodySurface(c, s, p)
 	if err != nil {
-		a.error = err.Error()
+		a.reportError(err.Error())
 		return
 	}
 	if a.fileBodyUI == nil {
 		a.fileBodyUI = filebodyui.New()
 	}
 	a.fileBodyMount.show(p, frame.scene, (*page).captureBodyComponentPose, a.fileBodyUI.ReleaseScenes)
-	a.inlineCommentMounts = frame.comments
+	a.installInlineComments(frame.comments)
 	report := a.fileBodyUI.Render(c, frame.model)
 	a.bindFileBodySource(frame)
 	if report.ToolbarSlot.Valid() {
@@ -223,7 +224,7 @@ func (a *App) fileView(c *ui.Context, s *session, p *page) {
 		if p.bodySource.native.Owns(report.Mount) && a.fileBodyFrameValid(frame) {
 			a.fileBodyUI.Reject(frame.scene)
 		}
-		a.error = err.Error()
+		a.reportError(err.Error())
 	}
 	if !p.loadingSnapshot && a.fileBodyFrameValid(frame) && (frame.model.Values().Kind == "source" && p.hasSource() || frame.model.Values().Kind == "diff" && p.hasDiff()) {
 		region := "code"
@@ -253,5 +254,26 @@ func (a *App) revealCommentLine(p *page, side string, number int) {
 			}
 			break
 		}
+	}
+}
+
+type splitInput struct {
+	cmdexec.Empty
+	Value      string `json:"value,omitempty"`
+	Repository string `json:"repository,omitempty"`
+	Page       string `json:"page,omitempty"`
+	Panel      string `json:"panel,omitempty"`
+}
+
+func (v splitInput) WithOwner(owner cmdexec.Address) cmdexec.Payload {
+	v.Repository, v.Page = owner.Repository, owner.Page
+	return v
+}
+
+func (a *App) beginFileBodyMount() { a.fileBodyMount.rendered = false }
+
+func (a *App) releaseHiddenFileBody() {
+	if a.fileBodyUI != nil && a.fileBodyMount.releaseHidden((*page).captureBodyComponentPose, a.fileBodyUI.ReleaseScenes) {
+		a.installInlineComments(nil)
 	}
 }

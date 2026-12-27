@@ -24,7 +24,7 @@ func TestCLIFeedbackSettingsAndLocalReport(t *testing.T) {
 			a.prefs.Language = tc.lang
 			a.refreshTheme()
 			open := func() {
-				auxiliaryRun(t, a, "settings.open", cmdexec.Args{})
+				auxiliaryRun(t, a, "settings.open", cmdexec.Empty{})
 				submitSettings(a, settings.Edit{Category: "connection"})
 			}
 			open()
@@ -38,11 +38,11 @@ func TestCLIFeedbackSettingsAndLocalReport(t *testing.T) {
 				}
 				tt.Frame()
 			}
-			copyRun(t, a, cmdexec.Args{Kind: "cli-ai"})
+			copyRun(t, a, actionExample{Kind: "cli-ai"})
 			if strings.Contains(tt.Clipboard(), tc.note) || a.automationState().FeedbackEnabled {
 				t.Fatal("feedback on by default")
 			}
-			auxiliaryRun(t, a, "settings.edit", cmdexec.Args{Fields: []cmdexec.FormField{{Name: "automationEnabled", Value: "true"}, {Name: "cliFeedback", Value: "true"}}})
+			auxiliaryRun(t, a, "settings.edit", settingExample{Fields: []cmdexec.FormField{{Name: "automationEnabled", Value: "true"}, {Name: "cliFeedback", Value: "true"}}})
 			if a.prefs.CLIFeedback || a.automation.server != nil {
 				t.Fatal("draft applied")
 			}
@@ -54,15 +54,15 @@ func TestCLIFeedbackSettingsAndLocalReport(t *testing.T) {
 			}
 			b := &App{prefs: a.prefs, resume: &workspaceRuntime{panels: &saved.Panels}}
 			b.restorePanels()
-			if settingsForm(b).CLIFeedback == nil || !*settingsForm(b).CLIFeedback || b.prefs.CLIFeedback || b.automation.server != nil || len(b.commands.order) != 0 {
+			if settingsForm(b).CLIFeedback == nil || !*settingsForm(b).CLIFeedback || b.prefs.CLIFeedback || b.automation.server != nil || b.commands.Len() != 0 {
 				t.Fatal("draft replayed or lost")
 			}
 			a.resume = nil
-			auxiliaryRun(t, a, "settings.apply", cmdexec.Args{})
+			auxiliaryRun(t, a, "settings.apply", cmdexec.Empty{})
 			if st := a.automationState(); !st.FeedbackActive || !st.FeedbackEnabled || st.UsageActive {
 				t.Fatal(st)
 			}
-			copyRun(t, a, cmdexec.Args{Kind: "cli-ai"})
+			copyRun(t, a, actionExample{Kind: "cli-ai"})
 			if !strings.Contains(tt.Clipboard(), tc.note) {
 				t.Fatal("no handoff note")
 			}
@@ -98,7 +98,7 @@ func TestCLIFeedbackSettingsAndLocalReport(t *testing.T) {
 				t.Fatal("changed clipboard")
 			}
 			editSetting(a, "cliFeedback", "false")
-			auxiliaryRun(t, a, "settings.apply", cmdexec.Args{})
+			auxiliaryRun(t, a, "settings.apply", cmdexec.Empty{})
 			if a.automationState().FeedbackActive {
 				t.Fatal("still enabled")
 			}

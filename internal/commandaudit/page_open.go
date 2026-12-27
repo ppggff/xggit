@@ -17,6 +17,7 @@ const navigationPackage = "xggit/internal/workspacenav"
 // Plans own detached Tabs values. Only install publishes them to live owners.
 var rosterWrites = map[string][]string{
 	"pageOpenPlan.install":            {"session.pages.Append", "session.pages.Select"},
+	"session.installPlaceholder":      {"session.pages.assign"},
 	"session.installWorktreeMain":     {"session.pages.Replace", "session.pages.Select"},
 	"session.installSourcePages":      {"session.pages.Install"},
 	"App.selectRepository":            {"App.sessions.Select"},

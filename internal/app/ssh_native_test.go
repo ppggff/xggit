@@ -33,7 +33,7 @@ func TestSSHNativeCommandAndSourceProfile(t *testing.T) {
 			a.bindingFactory.Close()
 		}
 	}()
-	args := cmdexec.Args{Host: "native-host", Path: repo, Adapter: "ssh-native", Python: "/must/not/run/python"}
+	args := sourceExample{Host: "native-host", Path: repo, Adapter: "ssh-native", Python: "/must/not/run/python"}
 	result := a.ExecuteUICommand(a.pageCommandRequest("repo.ssh.open", string(cmdexec.EncodeArgs(args))))
 	if result.Status != "accepted" {
 		t.Fatal(result)
@@ -89,7 +89,7 @@ func TestSSHNativeDefaultLocalCommandFormRemainsValid(t *testing.T) {
 	a, _, wait := readingFixture(t)
 	catalogLoadForTest(t, a)
 	a.selectPanelCommand("execution.configure")
-	a.commands.panel.State = a.commands.panel.WithField("name", "Local from form")
+	a.commandPanel.State = a.commandPanel.WithField("name", "Local from form")
 	for _, spec := range a.UICommands() {
 		if spec.ID == "execution.configure" {
 			result := wait(a.ExecuteUICommand(UICommandRequest{Version: UICommandSchema, ID: spec.ID, Arguments: a.panelCommandArguments(spec)}))

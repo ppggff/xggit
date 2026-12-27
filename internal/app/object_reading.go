@@ -1,5 +1,7 @@
-// Cross-feature coordination. Translate a displayed reading side into a stable object address.
 package app
+
+// Cross-feature coordination. Translate a displayed reading side into a stable object
+// address.
 
 import (
 	"xggit/internal/address"

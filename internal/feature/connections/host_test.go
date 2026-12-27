@@ -195,3 +195,7 @@ func decode[T any](t *testing.T, arguments string) (v T) {
 	}
 	return v
 }
+
+func (s *fakeSettings) Pending() (Change, error) {
+	return Change{Kind: "settings.applied", Closes: true, Save: s.SaveGit}, nil
+}

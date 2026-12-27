@@ -49,7 +49,7 @@ func auxiliaryPublicationSource(r *Report, rel string, file *ast.File) {
 		if fn.Name.Name == "publishAuxiliary" && !auxiliaryRootGuard(fn.Body) {
 			r.Violations = append(r.Violations, "auxiliary publication lacks admission guard before callbacks: "+rel)
 		}
-		allowed := []string{"a.resolveAuxiliary", "a.publishAuxiliary", "e.Fail", "err.Error"}
+		allowed := []string{"a.resolvePanelClose", "a.publishAuxiliary", "e.Fail", "err.Error"}
 		if fn.Name.Name == "publishAuxiliary" {
 			allowed = []string{"fmt.Errorf", "e.Kernel.Running", "applyStep", "v.validate", "v.persist", "e.Kernel.CommitGuard", "v.swap", "a.uiStateToken"}
 		}

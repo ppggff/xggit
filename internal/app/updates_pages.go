@@ -1,5 +1,8 @@
 package app
 
+// Cross-feature coordination. Supply update commands with the workspace checkpoint, backup
+// snapshot and window notifications.
+
 import (
 	"context"
 	"encoding/json"
@@ -8,7 +11,6 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
-	"time"
 
 	"github.com/egoist/mygo"
 
@@ -55,7 +57,7 @@ func (h updatesHost) Checkpoint() error                         { return h.a.che
 func (h updatesHost) Snapshot() ([]selfupdate.StateFile, error) { return h.a.captureUpdateStateFiles() }
 
 func (h updatesHost) Announce(version string) {
-	h.a.notices.feedback = h.a.notices.record(updateNoticeKind, version, time.Now())
+	h.a.feedback(updateNoticeKind, version)
 }
 
 func (h updatesHost) Check() bool {
@@ -178,4 +180,12 @@ func (a *App) captureUpdateStateFiles() ([]selfupdate.StateFile, error) {
 	}
 	files = append(files, collaborationBackup)
 	return files, nil
+}
+
+func (a *App) setUpdateWindow(open bool, session uint64) {
+	a.updates.State = a.updates.State.WithOpen(open, session)
+}
+
+func (a *App) showUpdateWindow(transaction selfupdate.Transaction, session uint64) {
+	a.updates.State = a.updates.State.WithTransaction(transaction).WithOpen(true, session)
 }

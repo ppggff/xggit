@@ -32,7 +32,7 @@ func TestTextInputNativePendingEditCannotWriteSameIDReplacement(t *testing.T) {
 			}
 			input := edit.Element.Width(220).Label("field")
 			if input.Changed() {
-				a.invokePageCommand("search.input", "button", s, p, cmdexec.Args{Query: cmdexec.Text(edit.Value)})
+				a.invokePageCommand("search.input", "button", s, p, focusExample{Query: cmdexec.Text(edit.Value)})
 			}
 		}, 260, 70)
 		if err := tt.Click("field"); err != nil {
@@ -41,7 +41,7 @@ func TestTextInputNativePendingEditCannotWriteSameIDReplacement(t *testing.T) {
 		replace = true
 		tt.Type("late") // Native input reaches the old client before the next draw.
 		if guarded {
-			if old.timeline.Draft().Text() != "seed" || next.timeline.Draft().Text() != "seed" || len(a.commands.order) != 0 {
+			if old.timeline.Draft().Text() != "seed" || next.timeline.Draft().Text() != "seed" || a.commands.Len() != 0 {
 				t.Fatal("old native input wrote replacement", old.timeline.Draft().Text(), next.timeline.Draft().Text())
 			}
 		} else if next.timeline.Draft().Text() == "seed" {
@@ -58,17 +58,17 @@ func TestTextInputHistoryDraftAndEnterPublishActualState(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Key(ui.Cmd, ui.KeyA)
-	before := len(a.commands.order)
+	before := a.commands.Len()
 	tt.Type("First")
-	if p.timeline.Draft().Text() != "First" || p.timeline.Query().Text != "Second" || p.primaryJob.Busy || len(a.commands.order) != before+1 {
+	if p.timeline.Draft().Text() != "First" || p.timeline.Query().Text != "Second" || p.primaryJob.Busy || a.commands.Len() != before+1 {
 		t.Fatal("typing wrote applied query or bypassed command", p.timeline.Draft().Text(), p.timeline.Query().Text)
 	}
-	draft, _ := a.UICommandResult(a.commands.order[before])
+	draft, _ := a.UICommandResult(a.commands.RequestID(before))
 	if draft.CommandID != "search.input" || draft.Status != "completed" || len(draft.Receipts) == 0 {
 		t.Fatal("draft lacks actual publication", draft.Status, draft.Error)
 	}
 	tt.Key(0, ui.KeyEnter)
-	r, _ := a.UICommandResult(a.commands.order[len(a.commands.order)-1])
+	r, _ := a.UICommandResult(a.commands.LatestID())
 	r = wait(r)
 	if r.CommandID != "history.search" || r.Status != "completed" || p.timeline.Query().Text != "First" || p.timeline.Len() != 1 || p.timeline.Commits()[0].Subject() != "First" || len(r.Receipts) == 0 {
 		t.Fatal("Enter did not execute latest text", r.Status, r.Error, p.timeline.Query().Text)
@@ -92,7 +92,7 @@ func TestTextInputNativePendingEditCannotCrossRepositoryWithSamePageID(t *testin
 		p := s.current()
 		edit := renderTextValueForTest(c, a, pageFocusKey(p, "query"), p.timeline.Draft().Text())
 		if edit.Element.Width(220).Label("field").Changed() {
-			a.invokePageCommand("search.input", "button", s, p, cmdexec.Args{Query: cmdexec.Text(edit.Value)})
+			a.invokePageCommand("search.input", "button", s, p, focusExample{Query: cmdexec.Text(edit.Value)})
 		}
 	}, 260, 70)
 	if err := tt.Click("field"); err != nil {
@@ -100,7 +100,7 @@ func TestTextInputNativePendingEditCannotCrossRepositoryWithSamePageID(t *testin
 	}
 	switchNext = true
 	tt.Type("late")
-	if old.timeline.Draft().Text() != "seed" || next.timeline.Draft().Text() != "seed" || len(a.commands.order) != 0 {
+	if old.timeline.Draft().Text() != "seed" || next.timeline.Draft().Text() != "seed" || a.commands.Len() != 0 {
 		t.Fatal("old native edit crossed repository owner", old.timeline.Draft().Text(), next.timeline.Draft().Text())
 	}
 }
@@ -113,7 +113,7 @@ func TestTextInputHistorySearchExplicitOwnerCannotBorrowForeground(t *testing.T)
 	other.timeline = other.timeline.WithDraft(other.timeline.Draft().WithText("foreground draft"))
 	a.sessions.Append(&session{repo: r, pages: workspacenav.Of(other)})
 	a.sessions.SelectAt(1)
-	result := wait(a.ExecuteUICommand(a.pageExportRequest("history.search", cmdexec.Args{Repository: a.repositoryCommandKey(owner), Page: p.id, Kind: "message", Query: cmdexec.Text("First")})))
+	result := wait(a.ExecuteUICommand(a.pageExportRequest("history.search", historyMenuInput{Repository: a.repositoryCommandKey(owner), Page: p.id, Kind: "message", Query: cmdexec.Text("First")})))
 	if result.Status != "completed" || a.current().current() != other || other.timeline.Draft().Text() != "foreground draft" || p.timeline.Query().Text != "First" || p.timeline.Len() != 1 || p.timeline.Commits()[0].Subject() != "First" {
 		t.Fatal("explicit search borrowed foreground", result.Status, result.Error)
 	}
@@ -121,29 +121,29 @@ func TestTextInputHistorySearchExplicitOwnerCannotBorrowForeground(t *testing.T)
 
 func TestTextInputNativePendingEditCannotCrossThemeRole(t *testing.T) {
 	a, _, _ := operationFixture(t)
-	themeRun(t, a, "theme.editor", cmdexec.Args{Target: "gitweb"})
+	themeRun(t, a, "theme.editor", themeExample{Target: "gitweb"})
 	for _, role := range []string{"ui.Background", "ui.Text"} {
-		themeRun(t, a, "theme.edit", cmdexec.Args{Role: role, Color: "#102030"})
+		themeRun(t, a, "theme.edit", themeExample{Role: role, Color: "#102030"})
 	}
-	themeRun(t, a, "theme.role.select", cmdexec.Args{Role: "ui.Background"})
+	themeRun(t, a, "theme.role.select", themeExample{Role: "ui.Background"})
 	switchRole := false
 	tt := ui.NewTester(func(c *ui.Context) {
 		if switchRole {
-			themeRun(t, a, "theme.role.select", cmdexec.Args{Role: "ui.Text"})
+			themeRun(t, a, "theme.role.select", themeExample{Role: "ui.Text"})
 			switchRole = false
 		}
 		edit := renderTextValueForTest(c, a, "theme/hex", themeShown(a).Hex)
 		if edit.Element.Width(220).Label("color").Changed() {
-			a.invokeCommand("theme.draft", "button", cmdexec.Args{Fields: []cmdexec.FormField{{Name: "hex", Value: edit.Value}}})
+			a.invokeCommand("theme.draft", "button", themeExample{Fields: []cmdexec.FormField{{Name: "hex", Value: edit.Value}}})
 		}
 	}, 260, 70)
 	if err := tt.Click("color"); err != nil {
 		t.Fatal(err)
 	}
-	before := len(a.commands.order)
+	before := a.commands.Len()
 	switchRole = true
 	tt.Type("late")
-	if themeShown(a).Role != "ui.Text" || themeShown(a).Hex != "#102030" || themeShown(a).Draft.Colors["ui.Background"] != "#102030" || themeShown(a).Draft.Colors["ui.Text"] != "#102030" || len(a.commands.order) != before+1 {
+	if themeShown(a).Role != "ui.Text" || themeShown(a).Hex != "#102030" || themeShown(a).Draft.Colors["ui.Background"] != "#102030" || themeShown(a).Draft.Colors["ui.Text"] != "#102030" || a.commands.Len() != before+1 {
 		t.Fatal("old native edit wrote another role", themeShown(a).Hex, themeShown(a).Role)
 	}
 	if err := tt.Click("color"); err != nil {
@@ -166,22 +166,22 @@ func TestTextInputNativePendingEditCannotCrossPanelReopen(t *testing.T) {
 				a, _, _ = draftCatalogFixture(t)
 				open, close, input, key = "catalog.open", "catalog.open", "catalog.filter", "catalog/query"
 			}
-			run := func(id string, args cmdexec.Args) {
+			run := func(id string, args cmdexec.Payload) {
 				r := a.ExecuteUICommand(a.pageExportRequest(id, args))
 				if r.Status != "completed" {
 					t.Fatal(id, r.Status, r.Error)
 				}
 			}
-			run(open, cmdexec.Args{})
+			run(open, cmdexec.Empty{})
 			reopen := false
 			tt := ui.NewTester(func(c *ui.Context) {
 				if reopen {
-					closeArgs := cmdexec.Args{}
+					closeArgs := panelExample{}
 					if scene == "catalog" {
 						closeArgs.Visible = cmdexec.Bool(false)
 					}
 					run(close, closeArgs)
-					run(open, cmdexec.Args{})
+					run(open, cmdexec.Empty{})
 					reopen = false
 				}
 				value := versionWindow(a).Query
@@ -190,16 +190,16 @@ func TestTextInputNativePendingEditCannotCrossPanelReopen(t *testing.T) {
 				}
 				edit := renderTextValueForTest(c, a, key, value)
 				if edit.Element.Width(220).Label("query").Changed() {
-					run(input, cmdexec.Args{Query: cmdexec.Text(edit.Value)})
+					run(input, termExample{Query: cmdexec.Text(edit.Value)})
 				}
 			}, 260, 70)
 			if err := tt.Click("query"); err != nil {
 				t.Fatal(err)
 			}
-			before := len(a.commands.order)
+			before := a.commands.Len()
 			reopen = true
 			tt.Type("late")
-			if versionWindow(a).Query != "" || shownCatalog(a).Query != "" || len(a.commands.order) != before+2 {
+			if versionWindow(a).Query != "" || shownCatalog(a).Query != "" || a.commands.Len() != before+2 {
 				t.Fatal("old native edit crossed panel reopen", versionWindow(a).Query, shownCatalog(a).Query)
 			}
 			if err := tt.Click("query"); err != nil {
@@ -220,26 +220,26 @@ func TestTextInputNativePendingEditCannotCrossPanelReopen(t *testing.T) {
 
 func TestTextInputNativePendingEditCannotCrossNavigatorReopen(t *testing.T) {
 	a, _, _ := operationFixture(t)
-	auxiliaryRun(t, a, "navigation.open", cmdexec.Args{})
+	auxiliaryRun(t, a, "navigation.open", cmdexec.Empty{})
 	reopen := false
 	tt := ui.NewTester(func(c *ui.Context) {
 		if reopen {
-			auxiliaryRun(t, a, "panel.close", cmdexec.Args{Panel: "navigator"})
-			auxiliaryRun(t, a, "navigation.open", cmdexec.Args{})
+			auxiliaryRun(t, a, "panel.close", panelExample{Panel: "navigator"})
+			auxiliaryRun(t, a, "navigation.open", cmdexec.Empty{})
 			reopen = false
 		}
 		edit := renderTextValueForTest(c, a, "navigator", a.navigator.Query())
 		if edit.Element.Width(220).Label("query").Changed() {
-			auxiliaryRun(t, a, "navigation.input", cmdexec.Args{Query: cmdexec.Text(edit.Value)})
+			auxiliaryRun(t, a, "navigation.input", navigatorInput{Query: cmdexec.Text(edit.Value)})
 		}
 	}, 260, 70)
 	if err := tt.Click("query"); err != nil {
 		t.Fatal(err)
 	}
-	before := len(a.commands.order)
+	before := a.commands.Len()
 	reopen = true
 	tt.Type("late")
-	if a.navigator.Query() != "" || len(a.commands.order) != before+2 {
+	if a.navigator.Query() != "" || a.commands.Len() != before+2 {
 		t.Fatal("old native input crossed navigator scene", a.navigator.Query())
 	}
 	if err := tt.Click("query"); err != nil {
@@ -256,7 +256,7 @@ func TestTextInputNativePendingEditCannotCrossFormReset(t *testing.T) {
 	for _, reset := range []string{"other-command", "same-command", "restore"} {
 		t.Run(reset, func(t *testing.T) {
 			a, _, _ := operationFixture(t)
-			auxiliaryRun(t, a, "commands.open", cmdexec.Args{Target: "history.search"})
+			auxiliaryRun(t, a, "commands.open", formExample{Target: "history.search"})
 			saved := a.snapshotCommandPanel()
 			replace := false
 			tt := ui.NewTester(func(c *ui.Context) {
@@ -265,21 +265,21 @@ func TestTextInputNativePendingEditCannotCrossFormReset(t *testing.T) {
 						a.restoreCommandPanel(saved)
 					} else {
 						if reset == "other-command" {
-							auxiliaryRun(t, a, "commands.form", cmdexec.Args{Mode: "select", Target: "code.search"})
+							auxiliaryRun(t, a, "commands.form", formExample{Mode: "select", Target: "code.search"})
 						}
-						auxiliaryRun(t, a, "commands.form", cmdexec.Args{Mode: "select", Target: "history.search"})
+						auxiliaryRun(t, a, "commands.form", formExample{Mode: "select", Target: "history.search"})
 					}
 					replace = false
 				}
-				edit := renderTextValueForTest(c, a, "commands/argument/query", a.commands.panel.Value("query"))
+				edit := renderTextValueForTest(c, a, "commands/argument/query", a.commandPanel.Value("query"))
 				if edit.Element.Width(220).Label("argument").Changed() {
-					auxiliaryRun(t, a, "commands.form", cmdexec.Args{Mode: "edit", Fields: []cmdexec.FormField{{Name: "query", Value: edit.Value}}})
+					auxiliaryRun(t, a, "commands.form", formExample{Mode: "edit", Fields: []cmdexec.FormField{{Name: "query", Value: edit.Value}}})
 				}
 			}, 260, 70)
 			if err := tt.Click("argument"); err != nil {
 				t.Fatal(err)
 			}
-			before := len(a.commands.order)
+			before := a.commands.Len()
 			replace = true
 			tt.Type("late")
 			want := before + 1
@@ -289,16 +289,16 @@ func TestTextInputNativePendingEditCannotCrossFormReset(t *testing.T) {
 			if reset == "restore" {
 				want = before
 			}
-			if a.commands.panel.Value("query") != saved.Values["query"] || len(a.commands.order) != want {
-				t.Fatal("old native input crossed form reset", a.commands.panel.Value("query"))
+			if a.commandPanel.Value("query") != saved.Values["query"] || a.commands.Len() != want {
+				t.Fatal("old native input crossed form reset", a.commandPanel.Value("query"))
 			}
 			if err := tt.Click("argument"); err != nil {
 				t.Fatal(err)
 			}
 			tt.Type("first")
 			tt.Type("second")
-			if a.commands.panel.Value("query") != "firstsecond" || !tt.Focused("argument") {
-				t.Fatal("ordinary form edits lost native client", a.commands.panel.Value("query"))
+			if a.commandPanel.Value("query") != "firstsecond" || !tt.Focused("argument") {
+				t.Fatal("ordinary form edits lost native client", a.commandPanel.Value("query"))
 			}
 		})
 	}
@@ -306,7 +306,7 @@ func TestTextInputNativePendingEditCannotCrossFormReset(t *testing.T) {
 
 func TestTextInputNativePendingEditCannotCrossSearchRecordPanelReset(t *testing.T) {
 	a, s, p := operationFixture(t)
-	a.invokePageCommand("layout.panel", "test", s, p, cmdexec.Args{Panel: "search-records", Visible: cmdexec.Bool(true)})
+	a.invokePageCommand("layout.panel", "test", s, p, focusExample{Panel: "search-records", Visible: cmdexec.Bool(true)})
 	reopen := false
 	tt := ui.NewTester(func(c *ui.Context) {
 		if reopen {
@@ -315,22 +315,22 @@ func TestTextInputNativePendingEditCannotCrossSearchRecordPanelReset(t *testing.
 			if a.textLifetime(pageFocusKey(p, "search-records")) != lifetime {
 				t.Fatal("unchanged draft install reset runtime identity")
 			}
-			a.invokePageCommand("layout.panel", "test", s, p, cmdexec.Args{Panel: "search-records", Visible: cmdexec.Bool(false)})
-			a.invokePageCommand("layout.panel", "test", s, p, cmdexec.Args{Panel: "search-records", Visible: cmdexec.Bool(true)})
+			a.invokePageCommand("layout.panel", "test", s, p, focusExample{Panel: "search-records", Visible: cmdexec.Bool(false)})
+			a.invokePageCommand("layout.panel", "test", s, p, focusExample{Panel: "search-records", Visible: cmdexec.Bool(true)})
 			reopen = false
 		}
 		edit := renderTextValueForTest(c, a, pageFocusKey(p, "search-records"), p.searchPanel.Filter())
 		if edit.Element.Width(220).Label("filter").Changed() {
-			a.invokePageCommand("search.input", "test", s, p, cmdexec.Args{Target: "search-records", Query: cmdexec.Text(edit.Value)})
+			a.invokePageCommand("search.input", "test", s, p, focusExample{Target: "search-records", Query: cmdexec.Text(edit.Value)})
 		}
 	}, 260, 70)
 	if err := tt.Click("filter"); err != nil {
 		t.Fatal(err)
 	}
-	before := len(a.commands.order)
+	before := a.commands.Len()
 	reopen = true
 	tt.Type("late")
-	if !p.searchPanel.Open() || p.searchPanel.Filter() != "" || len(a.commands.order) != before+2 {
+	if !p.searchPanel.Open() || p.searchPanel.Filter() != "" || a.commands.Len() != before+2 {
 		t.Fatal("old native input crossed search record reset", p.searchPanel.Filter())
 	}
 	if err := tt.Click("filter"); err != nil {
@@ -345,19 +345,19 @@ func TestTextInputNativePendingEditCannotCrossSearchRecordPanelReset(t *testing.
 
 func TestTextInputNativePendingEditCannotCrossMarkdownFileReinstall(t *testing.T) {
 	a, p, wait := previewReadingFixture(t)
-	readRun(t, a, wait, "file.select", cmdexec.Args{Path: "README.md"})
-	readRun(t, a, wait, "file.view", cmdexec.Args{Mode: "preview"})
+	readRun(t, a, wait, "file.select", fileSelectionInput{Path: "README.md"})
+	readRun(t, a, wait, "file.view", displayExample{Mode: "preview"})
 	old := p.fileBody.Outline()
 	reload := false
 	tt := ui.NewTester(func(c *ui.Context) {
 		if reload {
-			readRun(t, a, wait, "page.refresh", cmdexec.Args{})
-			readRun(t, a, wait, "file.view", cmdexec.Args{Mode: "preview"})
+			readRun(t, a, wait, "page.refresh", cmdexec.Empty{})
+			readRun(t, a, wait, "file.view", displayExample{Mode: "preview"})
 			reload = false
 		}
 		edit := renderTextValueForTest(c, a, pageFocusKey(p, "toc"), p.fileBody.Outline().Filter())
 		if edit.Element.Width(220).Label("toc").Changed() {
-			a.invokeReadingPresentation(p, "markdown.toc", "test", cmdexec.Args{Query: cmdexec.Text(edit.Value)})
+			a.invokeReadingPresentation(p, "markdown.toc", "test", focusExample{Query: cmdexec.Text(edit.Value)})
 		}
 	}, 260, 70)
 	if err := tt.Click("toc"); err != nil {
@@ -383,11 +383,11 @@ func TestTextInputNativePendingEditCannotCrossOperationDiagnosticScope(t *testin
 	ensureUndoStorage(t, a)
 	q := fileSelectionQueue(a)
 	diagnosticExecute(t, a, "close", "{}")
-	record := a.ExecuteUICommand(a.pageExportRequest("favorite.set", cmdexec.Args{Kind: "branch", Target: "refs/heads/main", Enabled: cmdexec.Bool(true)}))
+	record := a.ExecuteUICommand(a.pageExportRequest("favorite.set", referenceMenuInput{Kind: "branch", Target: "refs/heads/main", Enabled: cmdexec.Bool(true)}))
 	if record.Status != "completed" || record.ActionID == "" {
 		t.Fatal(record.Status, record.Error)
 	}
-	initial := a.ExecuteUICommand(a.pageExportRequest("diagnostics.open", cmdexec.Args{}))
+	initial := a.ExecuteUICommand(a.pageExportRequest("diagnostics.open", cmdexec.Empty{}))
 	if r := waitReadLifecycle(t, a, q, initial); r.Status != "completed" {
 		t.Fatal(r.Status, r.Error)
 	}
@@ -395,7 +395,7 @@ func TestTextInputNativePendingEditCannotCrossOperationDiagnosticScope(t *testin
 	replace := false
 	tt := ui.NewTester(func(c *ui.Context) {
 		if replace {
-			opened = a.ExecuteUICommand(a.pageExportRequest("operations.diagnostics", cmdexec.Args{Target: record.ActionID}))
+			opened = a.ExecuteUICommand(a.pageExportRequest("operations.diagnostics", logExample{Target: record.ActionID}))
 			if opened.Status != "accepted" {
 				t.Fatal(opened.Status, opened.Error)
 			}
@@ -409,10 +409,10 @@ func TestTextInputNativePendingEditCannotCrossOperationDiagnosticScope(t *testin
 	if err := tt.Click("query"); err != nil {
 		t.Fatal(err)
 	}
-	before := len(a.commands.order)
+	before := a.commands.Len()
 	replace = true
 	tt.Type("late")
-	if a.logs.State.Query() != "" || !a.logs.Console().FromOperations || a.logs.Console().Action != record.ActionID || len(a.commands.order) != before+1 {
+	if a.logs.State.Query() != "" || !a.logs.Console().FromOperations || a.logs.Console().Action != record.ActionID || a.commands.Len() != before+1 {
 		t.Fatal("old input crossed operation log scope", a.logs.State.Query())
 	}
 	if r := waitReadLifecycle(t, a, q, opened); r.Status != "completed" {

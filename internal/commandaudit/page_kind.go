@@ -86,6 +86,13 @@ func checkPageKinds(r *Report, packages []*appsource.Package) {
 						if pageKindAsText(pkg.Info, x) {
 							issue("compared as text")
 						}
+						if !table && (x.Op == token.LAND || x.Op == token.LOR) && groupsPageKinds(pkg.Info, x) {
+							issue("groups page kinds outside their table")
+						}
+					case *ast.IfStmt:
+						if other, ok := x.Else.(*ast.IfStmt); !table && ok && groupsPageKinds(pkg.Info, x.Cond, other.Cond) {
+							issue("groups page kinds outside their table")
+						}
 					}
 					return true
 				})
@@ -124,4 +131,49 @@ func choosesPageKind(info *types.Info, x *ast.SwitchStmt) bool {
 		}
 	}
 	return compared > 1
+}
+
+// An identity check can reject a stale page. Combining distinct constants
+// for the same page describes a capability and belongs in pagekind.Traits.
+func groupsPageKinds(info *types.Info, conditions ...ast.Expr) bool {
+	var seen map[string]string
+	var visit func(ast.Expr) bool
+	visit = func(e ast.Expr) bool {
+		switch x := ast.Unparen(e).(type) {
+		case *ast.UnaryExpr:
+			return x.Op == token.NOT && visit(x.X)
+		case *ast.BinaryExpr:
+			switch x.Op {
+			case token.LAND, token.LOR:
+				return visit(x.X) || visit(x.Y)
+			case token.EQL, token.NEQ:
+				if !isPageKind(info.TypeOf(x.X)) || !isPageKind(info.TypeOf(x.Y)) {
+					return false
+				}
+				subject, kind := x.X, x.Y
+				if info.Types[subject].Value != nil {
+					subject, kind = kind, subject
+				}
+				value := info.Types[kind].Value
+				if value == nil || info.Types[subject].Value != nil {
+					return false
+				}
+				key := nodePublicationText(ast.Unparen(subject))
+				if first, ok := seen[key]; ok {
+					return first != value.ExactString()
+				}
+				if seen == nil {
+					seen = map[string]string{}
+				}
+				seen[key] = value.ExactString()
+			}
+		}
+		return false
+	}
+	for _, cond := range conditions {
+		if visit(cond) {
+			return true
+		}
+	}
+	return false
 }

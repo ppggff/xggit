@@ -1,12 +1,11 @@
 package app
 
-import (
-	"fmt"
-	"slices"
+// Cross-feature coordination. Select or install the reader and publish activation, position
+// and any comment together.
 
-	"xggit/internal/filebodyview"
+import (
 	"xggit/internal/filecontent"
-	"xggit/internal/readingcontrol"
+	"xggit/internal/filereading"
 )
 
 // Search results and explicit source requests arrive with validated content.
@@ -34,7 +33,7 @@ func (a *App) openPreparedReading(v *readLifecycleIntent, candidate *page, conte
 			stopPreviewResources(candidate)
 			return
 		}
-		position.install(candidate)
+		candidate.installReadingPosition(position)
 	}
 	if !a.addPage(v.owner, candidate) {
 		stopPreviewResources(candidate)
@@ -66,66 +65,26 @@ func (a *App) activateReadingTarget(v *readLifecycleIntent, dest *page, side str
 	return a.publishReadLifecycle(a.commands.active, "page.activated", before, after, func() {
 		plan.install()
 		if side != "" {
-			dest.info = dest.info.WithHidden(false)
+			dest.installDetailState(dest.info.WithHidden(false))
 			if side == "source" || !dest.hasDiff() {
 				dest.installPreview(1)
 			} else {
 				dest.installPreview(0)
 			}
 		}
-		position.install(dest)
+		dest.installReadingPosition(position)
 		if v.commentLocation != nil {
 			installReadingComment(v, dest)
 		}
 	})
 }
 
-type readingPosition struct {
-	value           filebodyview.Reading
-	changed, reveal bool
-}
-
-func (p readingPosition) install(dest *page) {
-	if !p.changed {
-		return
-	}
-	dest.fileBody = dest.fileBody.WithReading(p.value)
-	dest.bodyReadingVersion++
-	dest.bodyDelivery = filebodyview.Delivery{}
-	if p.reveal {
-		dest.bodyDelivery = filebodyview.Delivery{Kind: "reveal", Version: dest.bodyReadingVersion}
-	}
-}
-
-// Use the same document coordinates for new and reused tabs. Changing the
-// active side without a line preserves each side's cursor and scroll offset.
-func (a *App) planReadingPosition(dest *page, side string, line int) (readingPosition, bool) {
-	if line == 0 {
-		if (side == "old" || side == "new") && dest.hasDiff() {
-			pose := dest.fileBodyReadingValue()
-			if pose.Diff.OldActive != (side == "old") {
-				pose.Diff.OldActive = side == "old"
-				return readingPosition{value: pose, changed: true}, true
-			}
-		}
-		return readingPosition{}, true
-	}
-	row := line
-	if side != "source" {
-		row = diffReadingRow(dest.bodyDocumentValue(), side, line)
-	}
-	if row == 0 || dest.fileBody.Model() == nil {
+func (a *App) planReadingPosition(dest *page, side string, line int) (filereading.Position, bool) {
+	position, err := dest.fileBody.Model().PlanPosition(side, line, dest.fileBodyReadingValue(), a.fileBodyDiffOptions(dest))
+	if position.Missing {
 		a.commands.active.Fail("target_changed", a.tr("当前正文没有该行"))
-		return readingPosition{}, false
-	}
-	position, err := dest.fileBody.Model().PlanReader(side, readingcontrol.Request{Mode: "goto.apply", Line: fmt.Sprint(row), HasLine: true}, dest.fileBodyReadingValue(), a.fileBodyDiffOptions(dest))
-	if err != nil {
+	} else if err != nil {
 		a.commandContentFailure(err)
-		return readingPosition{}, false
 	}
-	return readingPosition{value: position, changed: true, reveal: true}, true
-}
-
-func diffReadingRow(doc filebodyview.Document, side string, line int) int {
-	return slices.Index(filebodyview.CommentLines(doc, side == "old"), line) + 1
+	return position, !position.Missing && err == nil
 }

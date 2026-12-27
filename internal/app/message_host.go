@@ -1,5 +1,7 @@
 package app
 
+// Native mount. Match message reports and scroll positions to the mounted commit document.
+
 import (
 	"fmt"
 	"xggit/internal/cmdexec"
@@ -36,7 +38,7 @@ func (a *App) captureMessageComponentPose() {
 }
 func (a *App) projectMessage(c *ui.Context) messageFrame {
 	f := messageFrame{scene: a.messageScene(), token: a.messageToken(), requests: map[string]UICommandRequest{}}
-	control := func(label, icon, id string, args cmdexec.Args) pageview.Control {
+	control := func(label, icon, id string, args messageInput) pageview.Control {
 		key := id + ":" + cmdkernel.Key(args)
 		f.requests[key] = UICommandRequest{Version: UICommandSchema, ID: id, Arguments: cmdexec.EncodeArgs(args), Source: "button"}
 		color := a.paint(c).Control(icon)
@@ -44,10 +46,10 @@ func (a *App) projectMessage(c *ui.Context) messageFrame {
 	}
 	co := a.messagePanel.Commit()
 	v := pageview.MessageValues{Scene: f.scene, Token: f.token, Open: a.messagePanel.Open(), OID: co.OID, Message: co.Message, People: personTooltip(co, c.Locale()), Reading: a.messageReadingValue()}
-	v.CopyHash = control("复制完整 hash", "hash", "clipboard.copy", cmdexec.Args{Kind: "hash", Target: co.OID, Scope: "message-panel"})
-	v.CopyMessage = control("复制完整 message", "copy", "clipboard.copy", cmdexec.Args{Kind: "message", Target: co.OID, Scope: "message-panel"})
+	v.CopyHash = control("复制完整 hash", "hash", "clipboard.copy", messageInput{Kind: "hash", Target: co.OID, Scope: "message-panel"})
+	v.CopyMessage = control("复制完整 message", "copy", "clipboard.copy", messageInput{Kind: "message", Target: co.OID, Scope: "message-panel"})
 	v.CopyMessage.Tooltip = tr(c, "复制完整 commit message")
-	v.Close = control("关闭", "", "panel.close", cmdexec.Args{Panel: "message"})
+	v.Close = control("关闭", "", "panel.close", messageInput{Panel: "message"})
 	f.model = pageview.NewMessage(v, []pageview.Label{{Key: "title", Text: tr(c, "完整提交信息")}, {Key: "body", Text: tr(c, "提交信息正文")}}, []pageview.Icon{{Name: "hash", SVG: appIcons["hash"]}, {Name: "copy", SVG: appIcons["copy"]}})
 	return f
 }
@@ -77,12 +79,18 @@ func (a *App) consumeMessageReport(frame messageFrame, report pageui.Report) err
 }
 func (a *App) commitMessageView(c *ui.Context) {
 	a.bindClipboard(c)
-	if a.pageUI == nil {
-		a.pageUI = pageui.New()
-	}
+	a.ensurePageUI()
 	frame := a.projectMessage(c)
 	report := a.pageUI.RenderMessage(c, frame.model)
 	if err := a.consumeMessageReport(frame, report); err != nil {
-		a.error = err.Error()
+		a.reportError(err.Error())
 	}
+}
+
+type messageInput struct {
+	cmdexec.Empty
+	Scope  string `json:"scope,omitempty"`
+	Target string `json:"target,omitempty"`
+	Kind   string `json:"kind,omitempty"`
+	Panel  string `json:"panel,omitempty"`
 }

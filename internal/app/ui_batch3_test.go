@@ -7,7 +7,6 @@ import (
 	"slices"
 	"testing"
 
-	"xggit/internal/cmdexec"
 	"xggit/internal/feature/history"
 	"xggit/internal/gitread"
 	"xggit/internal/graph"
@@ -40,7 +39,7 @@ func TestGraphFocusUsesAncestryNotLane(t *testing.T) {
 
 func TestGraphNodeSelectDoesNotFoldOrChangeScope(t *testing.T) {
 	a, p, merge, side, wait := historyGraphFixture(t)
-	readRun(t, a, wait, "history.select", cmdexec.Args{Mode: "replace", Commits: []string{side}, Cursor: side})
+	readRun(t, a, wait, "history.select", historyChoiceInput{Mode: "replace", Commits: []string{side}, Cursor: side})
 	before := captureInputs(p)
 	tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(a.colors.Theme()); a.historyView(c, a.current(), p) }, 950, 550)
 	_, ok := tt.Find("Merge graph-side")
@@ -56,7 +55,7 @@ func TestGraphNodeSelectDoesNotFoldOrChangeScope(t *testing.T) {
 	if !reflect.DeepEqual(before, captureInputs(p)) {
 		t.Fatal("selection changed search drafts")
 	}
-	last := a.commands.executions[a.commands.order[len(a.commands.order)-1]].Result
+	last := a.commands.Execution(a.commands.LatestID()).Result
 	if last.CommandID != "history.select" {
 		t.Fatal(last.CommandID)
 	}
@@ -78,8 +77,8 @@ func TestCompactFileTreeDoesNotRewriteSavedColumns(t *testing.T) {
 
 func TestGraphNodeReplacesHiddenSelection(t *testing.T) {
 	a, p, merge, side, wait := historyGraphFixture(t)
-	readRun(t, a, wait, "history.select", cmdexec.Args{Mode: "replace", Commits: []string{side}, Cursor: side})
-	readRun(t, a, wait, "history.fold", cmdexec.Args{Mode: "collapse", Target: merge, ProjectionToken: historyProjectionToken(p)})
+	readRun(t, a, wait, "history.select", historyChoiceInput{Mode: "replace", Commits: []string{side}, Cursor: side})
+	readRun(t, a, wait, "history.fold", historyFoldInput{Mode: "collapse", Target: merge, ProjectionToken: historyProjectionToken(p)})
 	tt := ui.NewTester(func(c *ui.Context) { a.historyView(c, a.current(), p) }, 950, 550)
 	_, ok := tt.Find("Merge graph-side")
 	if !ok {

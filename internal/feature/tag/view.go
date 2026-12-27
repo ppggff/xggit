@@ -29,7 +29,7 @@ type Action struct {
 // View describes the page, and the commands of its controls by their keys.
 func View(target Target, content Content, f Frame) (pageview.Tag, map[string]Action) {
 	actions := map[string]Action{}
-	control := func(label, icon, command string, args cmdexec.Args) pageview.Control {
+	control := func(label, icon, command string, args controlInput) pageview.Control {
 		args.Repository, args.Page = f.Repository, f.Page
 		v := f.Style(icon)
 		v.Key, v.Label, v.Tooltip, v.Icon = command+":"+cmdkernel.Key(args), f.Text(label), f.Text(label), icon
@@ -46,10 +46,10 @@ func View(target Target, content Content, f Frame) (pageview.Tag, map[string]Act
 			v.Info.Raw, v.Info.Name = true, f.Text(content.Label())
 			copyTarget = "复制对象 ID"
 		}
-		v.CopyObject = control("复制标签对象", "hash", "clipboard.copy", cmdexec.Args{Kind: "tag-object", Target: info.Name})
-		v.CopyTarget = control(copyTarget, "hash", "clipboard.copy", cmdexec.Args{Kind: "tag-target", Target: info.Name})
+		v.CopyObject = control("复制标签对象", "hash", "clipboard.copy", controlInput{Kind: "tag-object", Target: info.Name})
+		v.CopyTarget = control(copyTarget, "hash", "clipboard.copy", controlInput{Kind: "tag-target", Target: info.Name})
 		if info.TargetType == "commit" {
-			v.Locate = control("定位到提交", "", "history.locate", cmdexec.Args{Target: info.Target})
+			v.Locate = control("定位到提交", "", "history.locate", controlInput{Target: info.Target})
 		}
 	}
 	labels := []pageview.Label{}
@@ -57,4 +57,13 @@ func View(target Target, content Content, f Frame) (pageview.Tag, map[string]Act
 		labels = append(labels, pageview.Label{Key: entry.key, Text: f.Text(entry.text)})
 	}
 	return pageview.NewTag(v, labels, f.Icons), actions
+}
+
+// controlInput carries only the choices this view can submit.
+type controlInput struct {
+	cmdexec.Empty
+	Repository string `json:"repository,omitempty"`
+	Page       string `json:"page,omitempty"`
+	Target     string `json:"target,omitempty"`
+	Kind       string `json:"kind,omitempty"`
 }

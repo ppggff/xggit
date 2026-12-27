@@ -13,7 +13,7 @@ import (
 
 func TestCollaborationProjectionMatchesReference(t *testing.T) {
 	a, _, wait := collaborationFixture(t)
-	readRun(t, a, wait, "todo.open", cmdexec.Args{})
+	readRun(t, a, wait, "todo.open", cmdexec.Empty{})
 	s := a.current()
 	p := s.current()
 	space := a.collaborationSpace(s)
@@ -70,7 +70,7 @@ func TestCollaborationProjectionMatchesReference(t *testing.T) {
 
 func TestCollaborationProjectionDraftAndPageIsolation(t *testing.T) {
 	a, _, wait := collaborationFixture(t)
-	readRun(t, a, wait, "todo.open", cmdexec.Args{})
+	readRun(t, a, wait, "todo.open", cmdexec.Empty{})
 	s := a.current()
 	p := s.current()
 	collabRun(t, a, p, "todo.create", collaboration.Request{Title: "original"})
@@ -126,7 +126,7 @@ func TestCollaborationProjectionDraftAndPageIsolation(t *testing.T) {
 
 func TestCollaborationIndexRefreshRejectsHeldResult(t *testing.T) {
 	a, _, wait := collaborationFixture(t)
-	readRun(t, a, wait, "todo.open", cmdexec.Args{})
+	readRun(t, a, wait, "todo.open", cmdexec.Empty{})
 	s := a.current()
 	p := s.current()
 	{
@@ -191,7 +191,7 @@ func TestCollaborationCompactProjectionDoesNotBuildListOrLendSlices(t *testing.T
 
 func TestCollaborationProjectionCurrentActionsAndHiddenSelection(t *testing.T) {
 	a, _, wait := collaborationFixture(t)
-	readRun(t, a, wait, "todo.open", cmdexec.Args{})
+	readRun(t, a, wait, "todo.open", cmdexec.Empty{})
 	s := a.current()
 	p := s.current()
 	space := a.collaborationSpace(s)

@@ -1,5 +1,7 @@
-// Cross-feature coordination. Answer object reads from current views and submit guarded UI commands.
 package app
+
+// Cross-feature coordination. Answer object reads from current views and submit guarded UI
+// commands.
 
 import (
 	"fmt"
@@ -40,7 +42,7 @@ func (a *App) checkObjectView(r automation.ObjectRequest) *automation.Response {
 	}
 	return nil
 }
-func (a *App) submitObject(id string, args cmdexec.Args, uri string) automation.Response {
+func (a *App) submitObject(id string, args objectInput, uri string) automation.Response {
 	result := a.ExecuteUICommand(UICommandRequest{Version: UICommandSchema, ID: id, Source: "automation", Arguments: cmdexec.EncodeArgs(args)})
 	if result.Error != nil {
 		return cli.Failure(result.Error.Code, fmt.Errorf("%s", result.Error.Message))
@@ -102,7 +104,7 @@ func (a *App) objectUI(req automation.Request, r automation.ObjectRequest, t add
 	p := s.current()
 	region := t.Path
 	if r.Action == "open" || r.Action == "select" {
-		args := cmdexec.Args{Repository: repo.Source, Page: p.id}
+		args := objectInput{Repository: repo.Source, Page: p.id}
 		id := ""
 		switch t.Path {
 		case "repository":
@@ -110,7 +112,7 @@ func (a *App) objectUI(req automation.Request, r automation.ObjectRequest, t add
 			args.Page = ""
 		case "history":
 			id = "history.main"
-			args = cmdexec.Args{}
+			args = objectInput{}
 		case "history/latest":
 			id = "history.latest"
 		case "history/next", "history/prev":
@@ -130,7 +132,7 @@ func (a *App) objectUI(req automation.Request, r automation.ObjectRequest, t add
 			}
 		case "back", "forward":
 			id = "navigation." + t.Path
-			args = cmdexec.Args{}
+			args = objectInput{}
 		case "current/top":
 			id = "page.top"
 		case "current/refresh":
@@ -165,7 +167,7 @@ func (a *App) objectUI(req automation.Request, r automation.ObjectRequest, t add
 				return cli.Error("not_found")
 			}
 			id = "page.activate"
-			args = cmdexec.Args{Page: key}
+			args = objectInput{Page: key}
 		}
 		return a.submitObject(id, args, t.String())
 	}
@@ -544,4 +546,16 @@ func (a *App) objectViewport(out cli.Data, p *page, t address.Address) automatio
 	}
 	out["visible"] = cli.Data{"side": side, "lines": items, "truncated": len(items) < len(rows)}
 	return cli.ObjectOK(out)
+}
+
+type objectInput struct {
+	cmdexec.Empty
+	Commits    []string `json:"commits,omitempty"`
+	Cursor     string   `json:"cursor,omitempty"`
+	Mode       string   `json:"mode,omitempty"`
+	Repository string   `json:"repository,omitempty"`
+	Page       string   `json:"page,omitempty"`
+	Target     string   `json:"target,omitempty"`
+	Path       string   `json:"path,omitempty"`
+	Revision   string   `json:"revision,omitempty"`
 }

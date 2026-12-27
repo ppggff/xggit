@@ -15,7 +15,6 @@ import (
 	"strings"
 	"testing"
 
-	"xggit/internal/cmdexec"
 	"xggit/internal/filebodyview"
 	"xggit/internal/gitread"
 
@@ -96,13 +95,13 @@ func TestViewerRealGitByteAndLineMatrix(t *testing.T) {
 	}
 	p.repo, a.current().repo = r, r
 	query := "Viewer tip"
-	readRun(t, a, wait, "history.search", cmdexec.Args{Query: &query, Kind: "message"})
+	readRun(t, a, wait, "history.search", historyMenuInput{Query: &query, Kind: "message"})
 	samples = append(samples, viewerSample{name: "renamed.txt", old: renameText, next: renameText, noDiff: true})
 	before := viewerFingerprint(t, p.repo.Path)
 
 	for _, sample := range samples {
 		t.Run(sample.name, func(t *testing.T) {
-			readRun(t, a, wait, "file.select", cmdexec.Args{Path: sample.name})
+			readRun(t, a, wait, "file.select", fileSelectionInput{Path: sample.name})
 			f := p.file
 			wantRaw := sample.next
 			if sample.deleted {
@@ -211,9 +210,9 @@ func TestViewerRealGitByteAndLineMatrix(t *testing.T) {
 			for _, layout := range []editor.DiffLayout{editor.DiffSplit, editor.DiffUnified} {
 				t.Run(fmt.Sprint(layout), func(t *testing.T) {
 					a.prefs.Layout = int(layout)
-					readRun(t, a, wait, "diff.context", cmdexec.Args{Context: "0"})
+					readRun(t, a, wait, "diff.context", diffInput{Context: "0"})
 					before := p.fileBody.Model().Hunks()
-					readRun(t, a, wait, "diff.expand", cmdexec.Args{Direction: "all"})
+					readRun(t, a, wait, "diff.expand", diffInput{Direction: "all"})
 					spans := bodyDiffViewForTest(t, a, p).Visible
 					if len(spans) != 1 || spans[0].OldStart != 0 || spans[0].NewStart != 0 || spans[0].OldEnd != fp.Hunks[0].OldLines || spans[0].NewEnd != fp.Hunks[0].NewLines {
 						t.Fatal("full range differs from Git line counts", spans)
@@ -226,9 +225,9 @@ func TestViewerRealGitByteAndLineMatrix(t *testing.T) {
 						}
 					}
 					if sample.name == "sparse.txt" {
-						readRun(t, a, wait, "diff.context", cmdexec.Args{Context: "0"})
+						readRun(t, a, wait, "diff.context", diffInput{Context: "0"})
 						regions := bodyDiffViewForTest(t, a, p).Regions
-						readRun(t, a, wait, "diff.expand", cmdexec.Args{Region: strconv.Itoa(regions[0].Start), Direction: "up"})
+						readRun(t, a, wait, "diff.expand", diffInput{Region: strconv.Itoa(regions[0].Start), Direction: "up"})
 						if got := bodyDiffViewForTest(t, a, p).Regions; got[0].HiddenLines != regions[0].HiddenLines-20 {
 							t.Fatal("partial expansion did not retain source line coordinates", got)
 						}
@@ -258,7 +257,7 @@ func TestViewerRealGitByteAndLineMatrix(t *testing.T) {
 					}
 				})
 			}
-			readRun(t, a, wait, "file.view", cmdexec.Args{Mode: "source"})
+			readRun(t, a, wait, "file.view", displayExample{Mode: "source"})
 			if bodyTextForTest(t, p, "source") != strings.ReplaceAll(wantRaw, "\r\n", "\n") {
 				t.Fatal("source lost trailing newline or content")
 			}
@@ -282,8 +281,8 @@ func TestViewerRealGitByteAndLineMatrix(t *testing.T) {
 		p.repo, a.current().repo = r, r
 		query := "Viewer empty deletion"
 		before := viewerFingerprint(t, r.Path)
-		readRun(t, a, wait, "history.search", cmdexec.Args{Query: &query, Kind: "message"})
-		readRun(t, a, wait, "file.select", cmdexec.Args{Path: "empty-added.txt"})
+		readRun(t, a, wait, "history.search", historyMenuInput{Query: &query, Kind: "message"})
+		readRun(t, a, wait, "file.select", fileSelectionInput{Path: "empty-added.txt"})
 		if p.file.Status != "D" || len(p.fileBody.Text()) != 0 || p.hasDiff() || !p.hasSource() || bodyTextForTest(t, p, "source") != "" || p.sourceRev != p.Comparison.Old || p.preview != 1 {
 			t.Fatal("empty deletion lost old-side source or became a phantom diff")
 		}

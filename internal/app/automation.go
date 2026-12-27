@@ -1,5 +1,6 @@
-// Cross-feature coordination. Admit requests on the CLI server and capture UI-thread facts.
 package app
+
+// Cross-feature coordination. Admit requests on the CLI server and capture UI-thread facts.
 
 import (
 	"context"

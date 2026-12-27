@@ -1,6 +1,7 @@
-// Cross-feature coordination. Bridge this owner's checkpoint to the
-// original workspace schema without replaying its commands.
 package app
+
+// Cross-feature coordination. Restore the catalog draft together with readings for the saved
+// repository sources.
 
 import (
 	"xggit/internal/connectionform"

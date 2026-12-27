@@ -78,7 +78,7 @@ func TestReviewOperationsScopeAndTarget(t *testing.T) {
 // A step that is still running is not announced as made.
 func TestHistoryDoesNotAnnounceAnUnfinishedStep(t *testing.T) {
 	a, _, wait := draftFixture(t)
-	readRun(t, a, wait, "history.filter.add", cmdexec.Args{Path: "deep"})
+	readRun(t, a, wait, "history.filter.add", historyMenuInput{Path: "deep"})
 	installOperationsViewFixture(a)
 	tt := ui.NewTester(a.operationsView, 625, 450)
 	settleKeyboard(tt)
@@ -126,7 +126,7 @@ func TestReviewDiagnosticCompactAndReader(t *testing.T) {
 		t.Fatal(err)
 	}
 	settleKeyboard(tt)
-	if a.UIState().Diagnostics.Visible != 3 || mustUICommandResult(t, a, a.commands.order[len(a.commands.order)-1]).CommandID != "diagnostics.filters.clear" {
+	if a.UIState().Diagnostics.Visible != 3 || mustUICommandResult(t, a, a.commands.LatestID()).CommandID != "diagnostics.filters.clear" {
 		t.Fatal("reset", a.error, tt.Texts())
 	}
 	diagnosticExecute(t, a, "select", `{"target":"`+diagnostic.Default.Run()+`/2"}`)
@@ -167,7 +167,7 @@ func TestReviewDiagnosticCompactAndReader(t *testing.T) {
 }
 func TestReviewReferencePickerAndNote(t *testing.T) {
 	a, _, wait := collaborationFixture(t)
-	readRun(t, a, wait, "todo.open", cmdexec.Args{})
+	readRun(t, a, wait, "todo.open", cmdexec.Empty{})
 	p := a.current().current()
 	create := func(title string) collaboration.Result {
 		return collabRun(t, a, p, "todo.create", collaboration.Request{Title: title}).Data.(collaboration.Result)
@@ -185,7 +185,7 @@ func TestReviewReferencePickerAndNote(t *testing.T) {
 	req.Title = "汇总"
 	collabRun(t, a, p, "collaboration.draft", req)
 	x := collabRun(t, a, p, cmd, req).Data.(collaboration.Result)
-	readRun(t, a, wait, "todo.open", cmdexec.Args{Target: x.ID})
+	readRun(t, a, wait, "todo.open", actionExample{Target: x.ID})
 	collabRun(t, a, p, "collaboration.view", collaboration.Request{Kind: "tag", Target: "composite"})
 	tt := ui.NewTester(a.view, 1000, 662)
 	click := func(label string) {

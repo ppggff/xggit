@@ -1,5 +1,8 @@
 package app
 
+// Native mount. Mount the active page and its detail area using the registered view and
+// current layout.
+
 import (
 	"xggit/internal/detailui"
 	"xggit/internal/pageui"
@@ -26,13 +29,13 @@ func (a *App) workspace(c *ui.Context, s *session) {
 		body.Detail.Children(func() { p.behavior().view(a, c, s, p) })
 		if len(report.Actions) > 0 {
 			if err := a.consumeDetailReport(f, report); err != nil {
-				a.error = err.Error()
+				a.reportError(err.Error())
 			}
 		}
 	})
 	if len(headerReport.Actions) > 0 {
 		if err := a.consumePageHeaderReport(header, headerReport); err != nil {
-			a.error = err.Error()
+			a.reportError(err.Error())
 		}
 	}
 }
@@ -60,7 +63,7 @@ func (a *App) detailView(c *ui.Context, s *session, p *page) {
 	}
 	if len(report.Actions) > 0 {
 		if err := a.consumeDetailReport(f, report); err != nil {
-			a.error = err.Error()
+			a.reportError(err.Error())
 		}
 	}
 }

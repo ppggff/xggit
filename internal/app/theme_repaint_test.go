@@ -15,8 +15,8 @@ import (
 func TestRestoredPreviewIsShown(t *testing.T) {
 	a, _, _ := operationFixture(t)
 	a.refreshTheme()
-	themeRun(t, a, "theme.editor", cmdexec.Args{Target: "accent-dark"})
-	themeRun(t, a, "theme.edit", cmdexec.Args{Role: "ui.Background", Color: "#102030"})
+	themeRun(t, a, "theme.editor", themeExample{Target: "accent-dark"})
+	themeRun(t, a, "theme.edit", themeExample{Role: "ui.Background", Color: "#102030"})
 	a.resume = &workspaceRuntime{inputs: map[string]inputPosition{}}
 	data, err := a.workspaceSnapshot()
 	if err != nil {
@@ -36,8 +36,8 @@ func TestRestoredPreviewIsShown(t *testing.T) {
 
 func TestRowsTakeNewColors(t *testing.T) {
 	a, p, wait := readingFixture(t)
-	readRun(t, a, wait, "history.filters.clear", cmdexec.Args{})
-	themeRun(t, a, "theme.editor", cmdexec.Args{Target: "accent-dark"})
+	readRun(t, a, wait, "history.filters.clear", cmdexec.Empty{})
+	themeRun(t, a, "theme.editor", themeExample{Target: "accent-dark"})
 	var history historyview.Snapshot
 	var files filetreeview.Snapshot
 	tt := ui.NewTester(func(c *ui.Context) {
@@ -68,7 +68,7 @@ func TestRowsTakeNewColors(t *testing.T) {
 	status()
 	color := ui.Hex("#123456")
 	for _, role := range []string{"ref.branch.text", "ref.worktree.text", "ref.tag.text", "ref.remote.text", "ref.tracking.text", "status.modified", "status.added", "status.deleted", "status.renamed", "status.file"} {
-		themeRun(t, a, "theme.edit", cmdexec.Args{Role: role, Color: "#123456"})
+		themeRun(t, a, "theme.edit", themeExample{Role: role, Color: "#123456"})
 	}
 	tt.Frame()
 	if badge() != color || status() != color {
@@ -79,8 +79,8 @@ func TestRowsTakeNewColors(t *testing.T) {
 func TestWindowStartsInTheColorOfItsToolbar(t *testing.T) {
 	a, _, _ := operationFixture(t)
 	a.refreshTheme()
-	themeRun(t, a, "theme.editor", cmdexec.Args{Target: "accent-dark"})
-	themeRun(t, a, "theme.edit", cmdexec.Args{Role: "region.toolbar", Color: "#123456"})
+	themeRun(t, a, "theme.editor", themeExample{Target: "accent-dark"})
+	themeRun(t, a, "theme.edit", themeExample{Role: "region.toolbar", Color: "#123456"})
 	if got := a.windowBackground(); got != "#123456" {
 		t.Fatal(got)
 	}

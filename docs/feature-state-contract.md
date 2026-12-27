@@ -1,5 +1,19 @@
 # 功能状态与命令约定
 
+## 内置命令、页面交接与运行期观察
+
+一次交互只提交一条原始命令。启动时从各功能的 `Feature()` 建立命令、状态、结果、撤销与存档清单。控件、命令面板、组合步骤和 CLI 使用同一套定义与目标检查。下面列出跨功能时由谁负责，详细字段与默认值沿用各节约定。
+
+| 所属范围 | 切换、恢复和保存 | 命令与可查询状态 |
+| --- | --- | --- |
+| 仓库和页面 | 以正式目标选择当前会话或指定页面。等待时继续显示上次交付的内容。失败、取消、过期交付都不能把其他页面的读取装上。重启只按工作区保存的有效目标发起读取。 | `page.refresh`、`page.query.retry`、`file.history`、`file.blame`、`search.open`、`search.replay`，查询 `repositories`、`activePage` 和页面的结果、位置、错误 |
+| 面板、选择与显示设置 | 草稿、选择和阅读位置归各自功能。跨页转交前核对原始面板、选择和来源代次，发布时从同一对新旧值生成前后事实。恢复只安装值。 | `panel.close`、`sidebar.navigate`、`layout.panel`、`layout.resize`、`editor.configure`，查询 `panels`、`layout` 及对应页面 |
+| 当前执行 | 初始没有待执行的复制和取消。任务、调度、回调、未提交的改动不进设置或工作区。查询结果保留在本次运行的有界记录中，操作历史按原合同另存。 | `clipboard.copy`、`task.cancel`、`page.cancel`，查询 `jobs` 和该请求的结果与回执 |
+| 仓库外部变化 | 首次打开尚无观测值。只对仍属该仓库的前台目标交付，重启重新观测。暂停、失败与重试时间不随工作区保存。 | 随窗口自动检查，`ui.state` 的 `repositories[].freshness` 提供状态 |
+| 页面作者与头像 | 初始无作者地址，按可见行读取。页面换来源后丢弃旧索引。只保存设置里的头像来源和形状，邮箱表与读取任务不写入工作区。 | `settings.edit` 与 `settings.apply` 处理偏好，`ui.state` 的 `layout.avatarSource`、`layout.avatarShape` 描述显示方式 |
+
+本次拆分没有增加用户动作、设置键或工作区版本。头像与外部变化监视仅登记观察合同。
+
 ## 命令面板、定义和组合运行
 
 | 范围 | 初始值、切换和重启 | 稳定命令和观察 |
@@ -375,8 +389,8 @@ HEAD 驱动的工作区比较仍按工作树、范围、模式、路径及侧别
 
 - `history.fold` 的 `mode=reveal` 无需 target。仅在已选光标被折叠时生效，校验原页、投影与隐藏光标，只展开包含它的合并，居中原行，保留文件和选择。查看 `graph.cursor`、`graph.cursorVisible`、`graph.collapsedCount` 和 `reading`。失效时拒绝，不换页、不读取新详情。
 - `layout.panel` 使用 `panel=comparison-compact` 和 `visible`，仅固定比较生效。默认关闭，存为 ComparisonCompact，查询 `comparisonOptions.history.compact`。展开差距期间保留选择但按原分隔尺寸显示。关闭差距后恢复紧凑选择，详情最大化独立。
-- `panel=comparison-metadata` 只在已展开信息且双端比较就绪时设置，默认关闭，存为 ComparisonMetadata，查询 `comparisonOptions.metadata`（省略即关闭）和 `infoOpen`。不适用的页面拒绝写入。临时查看提交保留原比较和两项偏好。
-- 同名工作区、页签标题、归属、定位范围和空态只从现有数据生成。操作沿用 `worktree.activate`、`page.activate`、`comparison.pin`、`comparison.swap`、`comparison.inspect`、`history.find`、`history.load`、`history.select`、`layout.panel` 的 commit-info 与比较范围开关，以及 `detail.mode`。查看 `worktree`、`comparisonOptions.endpoints`、`comparisonOptions.history`、`historyWindow`、`loadedFiles`、`detailMode` 和 `detailState`。慢读提示与弹出菜单仅在当前显示期间有效，结束、换页或重启不恢复。
+- `panel=comparison-metadata` 只在已展开信息且双端比较就绪时设置，默认关闭，存为 ComparisonMetadata，查询 `comparisonOptions.metadata`（省略即关闭）和 `commitInfoOpen`。不适用的页面拒绝写入。临时查看提交保留原比较和两项偏好。
+- 同名工作区、页签标题、归属、定位范围和空态只从现有数据生成。操作沿用 `worktree.activate`、`page.activate`、`comparison.pin`、`comparison.swap`、`comparison.inspect`、`history.find`、`history.load`、`history.select`、`layout.panel` 的 commit-info 与比较范围开关，以及 `detail.mode`。查看 `worktree`、`comparisonOptions.endpoints`、`comparisonOptions.history`、`historyWindow`、`loadedFileCount`、`detailMode` 和 `detailState`。慢读提示与弹出菜单仅在当前显示期间有效，结束、换页或重启不恢复。
 
 每个交互都要说明状态属于应用、仓库、页面还是当前文件，记录默认值、保存位置，以及切换文件、切换页面和重启时如何恢复。用户动作进入稳定命令，控件和 CLI 共用同一执行过程。恢复时直接安装保存的数据。
 

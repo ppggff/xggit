@@ -1,5 +1,8 @@
 package app
 
+// Cross-feature coordination. Observe the actual execution and route its receipts and
+// publication snapshots to the matching record and sequence ancestors.
+
 import (
 	"encoding/json"
 	"xggit/internal/cmdexec"
@@ -37,7 +40,7 @@ func (a *App) beginCommandRecord(e *cmdexec.Execution, kind, label string, owner
 			args = nil
 		}
 
-		store.Command(id, e.Result.CommandID, commandSource(req.Source), e.Result.RequestID, args, e.Result.BeforeToken.Revision)
+		store.Command(id, e.Result.CommandID, operations.CommandSource(req.Source), e.Result.RequestID, args, e.Result.BeforeToken.Revision)
 		parent, root, step := e.Result.ParentRequestID, e.Result.RootRequestID, e.Result.StepID
 		if call := req.sequence; call != nil {
 			parent, root, step = call.parent, call.root, call.step
@@ -79,14 +82,9 @@ func (a *App) finishCommandRecord(e *cmdexec.Execution) {
 	if record == nil {
 		return
 	}
-	status := e.Kernel.Result.Status
-	if status == "accepted" {
+	status, ended := operations.RecordStatus(e.Kernel.Result.Status, record.hasReceipts)
+	if !ended {
 		return
-	}
-	if status == "completed" {
-		status = "succeeded"
-	} else if status == "failed" && record.hasReceipts {
-		status = "partial" // An actual published prefix survives the failure.
 	}
 	record.store.Finish(record.id, status, record.after, record.hasReceipts)
 	record.after = nil
@@ -126,12 +124,7 @@ func (a *App) retainCommandPublication(e *cmdexec.Execution, receipt cmdkernel.R
 	if recipient == nil {
 		return
 	}
-	value := operation.Receipt{ExecutionID: receipt.ExecutionID, Sequence: receipt.Sequence, CommittedToken: operation.ReceiptToken{Run: receipt.CommittedToken.Run, Revision: receipt.CommittedToken.Revision}}
-	for _, effect := range receipt.Effects {
-		before, _ := json.Marshal(effect.Before)
-		after, _ := json.Marshal(effect.After)
-		value.Effects = append(value.Effects, operation.Effect{Kind: effect.Kind, Before: before, After: after})
-	}
+	value := operations.Publication(receipt)
 	recipient.store.ObservePublication(recipient.id, e.Result.CommandID, value, snapshot, ancestors)
 }
 

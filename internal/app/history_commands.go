@@ -1,5 +1,8 @@
 package app
 
+// Cross-feature coordination. A command may select a commit for detail, move to a different
+// tab, or reuse the original page's read lifecycle.
+
 import (
 	"fmt"
 
@@ -11,8 +14,6 @@ import (
 	"xggit/internal/pagekind"
 )
 
-// Cross-feature coordination. A command may select a commit for detail,
-// move to a different tab, or reuse the original page's read lifecycle.
 type historyHost struct {
 	featureHost
 	owner   *session
@@ -30,7 +31,7 @@ func historyConditionsFor(p *page) history.Conditions {
 	return history.Conditions{History: hasHistory(p), Table: p.hasCommitTable(), File: p.kind == pagekind.File, Search: p.kind == pagekind.Search, Dynamic: p.dynamicReferences(), Restoring: p.restoreUnfinished(), Busy: p.primaryJob.Busy, Reading: filter.reading, Editable: filter.editable, More: p.timeline.More(), Start: p.timeline.Start(), Visible: p.timeline.Visible() > 0, Searched: p.timeline.Criteria().Text != "" || p.timeline.ExactCount() > 0}
 }
 func (h *historyHost) SelectionPage(args history.SelectRequest) (history.Projection, map[string]bool, error) {
-	s, p, err := h.a.historySelectionPage(cmdexec.Args{Repository: args.Repository, Page: args.Page})
+	s, p, err := h.a.historySelectionPage(cmdexec.Address{Repository: args.Repository, Page: args.Page})
 	if err != nil {
 		return history.Projection{}, nil, err
 	}
@@ -49,7 +50,7 @@ func (h *historyHost) InstallSelection(choice *history.Choice) (feature.Intent[h
 	return coordinateSelection[history.Host](a, v), nil
 }
 
-func (h *historyHost) location(id string, args cmdexec.Args) (feature.Intent[history.Host], error) {
+func (h *historyHost) location(id string, args history.Plan) (feature.Intent[history.Host], error) {
 	a := h.a
 	var v *historyLocationIntent
 	var err error
@@ -95,8 +96,8 @@ func (h *historyHost) location(id string, args cmdexec.Args) (feature.Intent[his
 // A result step over code matches continues under the search feature's
 // guard. It has no history selection or page-read attachment.
 type codeStep struct {
-	host search.PageHost
-	step feature.Intent[search.PageHost]
+	host search.Host
+	step feature.Intent[search.Host]
 }
 
 func (s *codeStep) Start(history.Host) (feature.Start, error) {
@@ -122,19 +123,16 @@ func (s *codeStep) TaskGuard(generation uint64) cmdkernel.Guard {
 }
 
 func (h *historyHost) Coordinate(plan history.Plan) (feature.Intent[history.Host], error) {
-	a := h.a
-	args := cmdexec.Args{Present: h.present, Mode: plan.Mode, Target: plan.Target, Repository: plan.Repository, Page: plan.Page, ProjectionToken: plan.ProjectionToken, Worktree: plan.Worktree, Revision: plan.Revision, Scope: plan.Scope, Join: plan.Join, Query: plan.Query, Kind: plan.Kind, Regexp: plan.Regexp, Generation: plan.Generation, Direction: plan.Direction, Path: plan.Path, Since: plan.Since, Until: plan.Until, Enabled: plan.Enabled, Sort: plan.Sort, SelectionToken: plan.SelectionToken, OnlyFile: plan.OnlyFile, Follow: plan.Follow, Name: plan.Name}
-	if c := plan.Columns; c != nil {
-		args.ColumnOrder, args.ColumnWidths, args.ProjectionToken = c.ColumnOrder, c.ColumnWidths, c.ProjectionToken
-		if args.Present["reset"] {
-			args.Reset = cmdexec.Bool(c.Reset)
-		}
+	switch plan.Command {
+	case "history.find", "history.background", "history.columns":
+		return h.display(plan)
 	}
+	a := h.a
 	switch plan.Command {
 	case "history.latest", "history.locate":
-		return h.location(plan.Command, args)
+		return h.location(plan.Command, plan)
 	case "history.search":
-		location, err := a.resolveSearchLocation(args)
+		location, err := a.resolveSearchLocation(plan)
 		if err != nil {
 			return nil, err
 		}
@@ -145,7 +143,7 @@ func (h *historyHost) Coordinate(plan history.Plan) (feature.Intent[history.Host
 			return nil, err
 		}
 	case "search.navigate":
-		_, source, step, err := a.resolveSearchStep(args)
+		_, source, step, err := a.resolveSearchStep(plan)
 		if err != nil {
 			return nil, err
 		}
@@ -153,7 +151,7 @@ func (h *historyHost) Coordinate(plan history.Plan) (feature.Intent[history.Host
 			return &codeStep{host: source, step: step}, nil
 		}
 	}
-	v, err := a.resolveReadLifecycle(plan.Command, args)
+	v, err := a.prepareHistoryCommand(plan)
 	if err != nil {
 		return nil, err
 	}

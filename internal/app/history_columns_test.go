@@ -17,7 +17,7 @@ import (
 func TestHistoryColumnsCommandActualFactsRestoreAndSaveFailure(t *testing.T) {
 	a, _, p := selectionFixture(t, 4, 40)
 	a.refreshTheme()
-	args := cmdexec.Args{Page: p.id, ColumnOrder: []string{"subject", "graph", "author", "date", "id"}, ColumnWidths: []cmdexec.ColumnWidth{{ID: "subject", Width: "310"}, {ID: "author", Width: "140"}}, ProjectionToken: a.historyColumnsState(p).Token}
+	args := rectExample{Page: p.id, ColumnOrder: []string{"subject", "graph", "author", "date", "id"}, ColumnWidths: []cmdexec.ColumnWidth{{ID: "subject", Width: "310"}, {ID: "author", Width: "140"}}, ProjectionToken: a.historyColumnsState(p).Token}
 	r := a.ExecuteUICommand(a.pageCommandRequest("history.columns", string(cmdexec.EncodeArgs(args))))
 	if r.Status != "completed" || a.tabLayouts[p.kind].Primary.Widths["author"] != 140 || len(presentationFacts(r, "reading.presentation.applied")) != 1 {
 		t.Fatal("missing actual columns", r.Status, r.Error, a.tabLayouts[p.kind].Primary)
@@ -44,9 +44,9 @@ func TestHistoryColumnsCommandActualFactsRestoreAndSaveFailure(t *testing.T) {
 		t.Fatal("query leaked writable columns")
 	}
 	before := cmdkernel.Key(capturePage(p))
-	roots := len(a.commands.order)
+	roots := a.commands.Len()
 	args.ProjectionToken = "stale"
-	if r = a.ExecuteUICommand(a.pageCommandRequest("history.columns", string(cmdexec.EncodeArgs(args)))); r.Status != "rejected" || cmdkernel.Key(capturePage(p)) != before || len(a.commands.order) != roots {
+	if r = a.ExecuteUICommand(a.pageCommandRequest("history.columns", string(cmdexec.EncodeArgs(args)))); r.Status != "rejected" || cmdkernel.Key(capturePage(p)) != before || a.commands.Len() != roots {
 		t.Fatal("stale column write", r)
 	}
 	for _, width := range []string{"NaN", "+Inf", "0", "-1", "10001", "bad"} {
@@ -98,17 +98,17 @@ func TestHistoryNativeColumnsPreviewDoesNotPublishUntilRelease(t *testing.T) {
 	}
 	next, _ := tt.Find("日期")
 	x, y := next.X-12, header.Y+header.H/2
-	before := len(a.commands.order)
+	before := a.commands.Len()
 	tt.Press(x, y)
 	tt.Move(x+30, y)
-	if len(a.commands.order) != before || len(a.tabLayouts[p.kind].Primary.Widths) != 0 || len(captureReading(p).Columns.Widths) != 0 {
+	if a.commands.Len() != before || len(a.tabLayouts[p.kind].Primary.Widths) != 0 || len(captureReading(p).Columns.Widths) != 0 {
 		t.Fatal("native drag preview wrote business preference")
 	}
 	tt.Release(x+30, y)
-	if len(a.commands.order) != before+1 || a.tabLayouts[p.kind].Primary.Widths["author"] != 135 {
-		t.Fatal("native resize did not publish single real command", a.error, a.tabLayouts[p.kind].Primary, len(a.commands.order)-before, header)
+	if a.commands.Len() != before+1 || a.tabLayouts[p.kind].Primary.Widths["author"] != 135 {
+		t.Fatal("native resize did not publish single real command", a.error, a.tabLayouts[p.kind].Primary, a.commands.Len()-before, header)
 	}
-	r := mustUICommandResult(t, a, a.commands.order[len(a.commands.order)-1])
+	r := mustUICommandResult(t, a, a.commands.LatestID())
 	if r.CommandID != "history.columns" || r.Status != "completed" {
 		t.Fatal(r)
 	}
@@ -117,7 +117,7 @@ func TestHistoryNativeColumnsPreviewDoesNotPublishUntilRelease(t *testing.T) {
 func TestHistoryColumnsRealSaveFailureRetainsDurableSnapshotAndRetries(t *testing.T) {
 	a, p, _ := readingFixture(t)
 	ensureUndoStorage(t, a)
-	args := cmdexec.Args{ColumnWidths: []cmdexec.ColumnWidth{{ID: "author", Width: "140"}}}
+	args := rectExample{ColumnWidths: []cmdexec.ColumnWidth{{ID: "author", Width: "140"}}}
 	first := a.ExecuteUICommand(a.pageCommandRequest("history.columns", string(cmdexec.EncodeArgs(args))))
 	if first.Status != "completed" {
 		t.Fatal(first)

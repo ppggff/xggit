@@ -18,11 +18,11 @@ func BenchmarkCommandListProjection(b *testing.B) {
 	} {
 		b.Run(tc.name, func(b *testing.B) {
 			a := commandObservationFixture()
-			a.commands.library = a.commands.library.WithVisibility(true, a.commands.library.Session())
-			a.commands.library = a.commands.library.WithSelected("settings.edit")
-			a.commands.library = a.commands.library.WithQuery(tc.query)
-			a.commands.panel.State = a.commands.panel.WithVisibility(true, a.commands.panel.Session())
-			a.commands.panel.State = a.commands.panel.WithForm("history.search", a.commands.panel.Values())
+			a.commandLibrary = a.commandLibrary.WithVisibility(true, a.commandLibrary.Session())
+			a.commandLibrary = a.commandLibrary.WithSelected("settings.edit")
+			a.commandLibrary = a.commandLibrary.WithQuery(tc.query)
+			a.commandPanel.State = a.commandPanel.WithVisibility(true, a.commandPanel.Session())
+			a.commandPanel.State = a.commandPanel.WithForm("history.search", a.commandPanel.Values())
 			a.commandRun()
 			a.refreshTheme()
 			once := false
@@ -55,7 +55,7 @@ func BenchmarkCommandListProjection(b *testing.B) {
 	}
 	b.Run("navigator", func(b *testing.B) {
 		a, s := sidebarScaleFixture(2)
-		a.commands.definitions = commandObservationFixture().commands.definitions
+		a.commandBook = commandObservationFixture().commandBook
 		b.ReportAllocs()
 		for b.Loop() {
 			if got := a.collectNavigatorSources(navigatorSavedOnly); got.Len() < len(s.refs) {

@@ -2,6 +2,8 @@ package search
 
 import (
 	"context"
+	"maps"
+	"slices"
 
 	"xggit/internal/gitread"
 	"xggit/internal/pathlabel"
@@ -27,6 +29,21 @@ type Results struct {
 // ResultsOf prepares what was found for display, which takes long enough to
 // belong to the read.
 func ResultsOf(query Query, found searchread.Result) Results {
+	found.Hits = detachedMatches(found.Hits)
+	found.Index = maps.Clone(found.Index)
+	for path, lines := range found.Index {
+		copy := maps.Clone(lines)
+		for line, hit := range copy {
+			copy[line] = detachedMatch(hit)
+		}
+		found.Index[path] = copy
+	}
+	return ownResults(query, found)
+}
+
+// ownResults consumes the fresh result of the background read. Its arrays
+// already belong to this request. Do not copy them for each frame.
+func ownResults(query Query, found searchread.Result) Results {
 	paths := make([]string, 0, len(found.Index))
 	for path := range found.Index {
 		paths = append(paths, path)
@@ -45,13 +62,26 @@ func Read(ctx context.Context, repo *gitread.Repo, revision string, query Query,
 	if err != nil {
 		return Results{}, err
 	}
-	return ResultsOf(query, found), nil
+	return ownResults(query, found), nil
 }
 
 func (r Results) Query() Query { return r.query }
 
-// Matches returns the lines found, which callers must not change.
-func (r Results) Matches() []gitread.Match { return r.hits }
+func (r Results) Len() int                 { return len(r.hits) }
+func (r Results) Matches() []gitread.Match { return detachedMatches(r.hits) }
+
+func detachedMatch(hit gitread.Match) gitread.Match {
+	hit.Ranges = slices.Clone(hit.Ranges)
+	return hit
+}
+
+func detachedMatches(hits []gitread.Match) []gitread.Match {
+	out := slices.Clone(hits)
+	for i := range out {
+		out[i] = detachedMatch(out[i])
+	}
+	return out
+}
 
 // rowsOf finds the lines among the results and leaves out those that are gone.
 func (r Results) rowsOf(wanted []searchread.Target) []int {

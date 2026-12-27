@@ -1,5 +1,8 @@
 package app
 
+// Cross-feature coordination. Give repository-scoped commands the live session, page and
+// ownership guard.
+
 import (
 	"fmt"
 

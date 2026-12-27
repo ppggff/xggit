@@ -1,5 +1,8 @@
 package app
 
+// Registration. Bind feature commands to their scoped hosts and the existing cross-feature
+// read, selection and undo coordinators.
+
 import (
 	"context"
 	"fmt"
@@ -8,18 +11,12 @@ import (
 	"xggit/internal/feature"
 )
 
-// featureOwned reports a command that a feature declares.
-func featureOwned(id string) bool {
-	d, ok := findCommand(id)
-	return ok && d.handler == featureHandler(id)
-}
-
 // featureAlone reports a feature's command that leaves the pages and their undo
 // alone: it needs no repository and does not read a page anew.
 func featureAlone(e *cmdexec.Execution) bool {
 	id := e.Result.CommandID
 	d, ok := findCommand(id)
-	return ok && !d.repository && featureOwned(id) && workspaceOf(e) == nil && lifecycleOf(e) == nil && selectionOf(e) == nil
+	return ok && !d.repository && workspaceOf(e) == nil && lifecycleOf(e) == nil && selectionOf(e) == nil
 }
 
 // readsInBackground reports a feature's command that says what its results
@@ -30,6 +27,11 @@ func readsInBackground(e *cmdexec.Execution) bool {
 	}
 	if v := collaborationOf(e); v != nil {
 		return v.page != nil && v.change.CanRead()
+	}
+	// Copying a summary row can require its full message or identity.
+	// The page's metadata slot and the copy generation guard publication.
+	if v := clipboardOf(e); v != nil {
+		return v.summary.SummaryOnly && v.owner != nil && v.page != nil
 	}
 	if locateOf(e) != nil || lifecycleOf(e) != nil || selectionOf(e) != nil {
 		return true
@@ -44,8 +46,7 @@ func transientCommand(e *cmdexec.Execution) bool {
 	return ok && v.Transient()
 }
 
-// registeredFeature is a feature bound to the application. Its commands run
-// through the same routes as the application's own.
+// registeredFeature binds one feature to this window host.
 type registeredFeature struct {
 	name     string
 	states   []feature.StateContract
@@ -94,7 +95,7 @@ func bindFeature[H feature.Host](f feature.Feature[H], host func(availabilityCon
 	for _, c := range f.Commands {
 		d := c.Definition()
 		if c.Query() {
-			out.commands = append(out.commands, featureCommand{Definition: d, route: commandRoute{arguments: c.Arguments(), accepts: commandIDs(d.ID), results: []feature.ResultID{d.Result}, query: func(a *App, before UIStateSnapshot, args cmdexec.Args) (any, *cmdkernel.Error) {
+			out.commands = append(out.commands, featureCommand{Definition: d, route: commandRoute{arguments: c.Arguments(), id: d.ID, result: d.Result, query: func(a *App, before UIStateSnapshot, args commandInput) (any, *cmdkernel.Error) {
 				target, err := a.commandTarget(d.Needs != feature.NeedsNothing, args)
 				if err != nil {
 					return nil, &cmdkernel.Error{Code: "invalid_target", Message: err.Error()}
@@ -104,8 +105,8 @@ func bindFeature[H feature.Host](f feature.Feature[H], host func(availabilityCon
 			}}})
 			continue
 		}
-		out.commands = append(out.commands, featureCommand{Definition: d, route: commandRoute{candidate: d.Candidate, checkTypes: d.CheckTypes, arguments: c.Arguments(), accepts: commandIDs(d.ID), results: []feature.ResultID{d.Result}, prepare: func(a *App, req UICommandRequest, args cmdexec.Args) (*preparedCommand, error) {
-			if a.closing {
+		out.commands = append(out.commands, featureCommand{Definition: d, route: commandRoute{candidate: d.Candidate, checkTypes: d.CheckTypes, arguments: c.Arguments(), id: d.ID, result: d.Result, prepare: func(a *App, req UICommandRequest, args commandInput) (*preparedCommand, error) {
+			if a.closing && !d.CheckTargetFirst {
 				return nil, fmt.Errorf("应用正在关闭")
 			}
 			if d.Uncovered && a.workspaceModalOpen() {
@@ -120,6 +121,9 @@ func bindFeature[H feature.Host](f feature.Feature[H], host func(availabilityCon
 			v, err := c.Prepare(h, req.Arguments)
 			if err != nil {
 				return nil, err
+			}
+			if d.CheckTargetFirst && a.closing {
+				return nil, fmt.Errorf("应用正在关闭")
 			}
 			invocation := commandInvocation{applicationControl: d.ApplicationControl || d.FrontOnly, dismissNavigator: d.KeepsPalette}
 			if d.Needs != feature.NeedsNothing && !d.FrontOnly {
@@ -158,7 +162,7 @@ func bindFeature[H feature.Host](f feature.Feature[H], host func(availabilityCon
 func (t availabilityContext) readingPage(id string, prepared *preparedCommand) *preparedCommand {
 	begin, s, p := prepared.start, t.owner, t.page
 	v := &readLifecycleIntent{
-		id: id, route: id, args: t.args, location: p.repo.Location(), owner: s, origin: p, startFocus: t.navigationFocus(),
+		id: id, route: id, location: p.repo.Location(), owner: s, origin: p, startFocus: t.navigationFocus(),
 		activate: t.current() == s && (t.args.Page == "" || s.current() == p),
 	}
 	prepared.start = func(result cmdexec.Result) (*cmdexec.Execution, error) {
@@ -243,7 +247,7 @@ func prepareFeatureIntent[H feature.Host](h H, intent feature.Intent[H], invocat
 // commandTarget is what a feature's command acts on: the page or repository its
 // arguments name, or the foreground. Only a command that needs one names it
 // there; for others these arguments mean something of their own.
-func (a *App) commandTarget(needs bool, args cmdexec.Args) (availabilityContext, error) {
+func (a *App) commandTarget(needs bool, args commandInput) (availabilityContext, error) {
 	if !needs || args.Page == "" && args.Repository == "" {
 		target := availabilityContext{App: a, owner: a.current(), args: args}
 		if target.owner != nil {
@@ -261,7 +265,7 @@ func (a *App) commandTarget(needs bool, args cmdexec.Args) (availabilityContext,
 		}
 		return availabilityContext{App: a, owner: owner, page: owner.current(), args: args}, nil
 	}
-	owner, page, err := a.commandOwnerPageByID(args, func(*page) bool { return true })
+	owner, page, err := a.commandOwnerPageByID(args.address(), func(*page) bool { return true })
 	return availabilityContext{App: a, owner: owner, page: page, args: args}, err
 }
 
@@ -302,8 +306,19 @@ func (w *linkedCommand[H, T]) Apply(_ H, e *cmdexec.Execution) error { return w.
 func coordinateDiscussion[H feature.Host](a *App, v *collaborationIntent) feature.Intent[H] {
 	return &linkedCommand[H, collaborationIntent]{value: v, invocation: commandInvocation{owner: v.owner, applicationControl: true}, start: a.beginCollaboration, apply: a.applyCollaboration}
 }
+func coordinateAuxiliary[H feature.Host](a *App, v *auxiliaryIntent) feature.Intent[H] {
+	return &linkedCommand[H, auxiliaryIntent]{value: v, invocation: commandInvocation{applicationControl: v.catalogClosure != nil || v.step != nil}, start: a.beginAuxiliary, apply: a.applyAuxiliary}
+}
+func coordinateClipboard[H feature.Host](a *App, v *clipboardIntent) feature.Intent[H] {
+	return &linkedCommand[H, clipboardIntent]{value: v, invocation: commandInvocation{owner: v.owner}, start: a.beginClipboard, apply: a.applyClipboard}
+}
+
+func coordinateCancellation[H feature.Host](a *App, v *taskCancelIntent) feature.Intent[H] {
+	return &linkedCommand[H, taskCancelIntent]{value: v, invocation: commandInvocation{owner: v.ref.owner}, start: a.beginTaskCancel, apply: a.applyTaskCancel}
+}
+
 func coordinateRead[H feature.Host](a *App, v *readLifecycleIntent) feature.Intent[H] {
-	return &linkedCommand[H, readLifecycleIntent]{value: v, invocation: lifecycleInvocation(v, v.args), start: a.beginReadLifecycle, apply: a.applyReadLifecycle}
+	return &linkedCommand[H, readLifecycleIntent]{value: v, invocation: lifecycleInvocation(v), start: a.beginReadLifecycle, apply: a.applyReadLifecycle}
 }
 func coordinateSelection[H feature.Host](a *App, v *historySelectionIntent) feature.Intent[H] {
 	invocation := commandInvocation{owner: v.owner}

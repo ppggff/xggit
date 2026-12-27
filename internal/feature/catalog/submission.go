@@ -1,6 +1,8 @@
 package catalog
 
 import (
+	"slices"
+
 	"xggit/internal/cmdkernel"
 )
 
@@ -102,19 +104,19 @@ func (c *Engine) afterMove(s submission, entry, source string) Settled {
 	return c.settled(next)
 }
 
-func (v Settled) Effects() []cmdkernel.Effect { return v.effects }
+func (v Settled) Effects() []cmdkernel.Effect { return cmdkernel.CloneEffects(v.effects) }
 
 // Save puts the result into a workspace that is saved before it is installed,
 // and returns the inputs that change their names.
 func (v Settled) Save(w *SavedWindow) []Rename {
 	w.Window, w.Drafts = v.next.window, pointers(v.next.drafts)
-	return v.renames
+	return slices.Clone(v.renames)
 }
 
 // Install shows the result, within the commit of a command.
 func (v Settled) Install(h Host) {
 	v.install(h.Catalog())
-	h.Rename(v.renames)
+	h.Rename(slices.Clone(v.renames))
 }
 
 // install also starts the inputs again: what they were about has been used up.

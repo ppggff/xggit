@@ -93,7 +93,7 @@ func benchmarkState(b *testing.B, a *App) {
 	b.Run("panel", func(b *testing.B) {
 		b.ReportAllocs()
 		for range b.N {
-			a.commands.panel.State, _ = a.commands.panel.WithResult([]byte(""))
+			a.commandPanel.State, _ = a.commandPanel.WithResult([]byte(""))
 			a.setCommandPanelResult(result)
 		}
 	})

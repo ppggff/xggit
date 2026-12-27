@@ -80,7 +80,7 @@ func TestReferenceDropdownTypesAndReset(t *testing.T) {
 	a, _, wait := readingFixture(t)
 	s := a.current()
 	s.current().timeline, s.current().sidebar = s.current().timeline.WithIncluded(map[string]bool{"refs/heads/topic": true, "refs/tags/v1": true}).WithHidden(map[string]bool{"refs/remotes/origin/old": true}), s.current().sidebar.WithFilter("keep")
-	roots := len(a.commands.order)
+	roots := a.commands.Len()
 	tt := ui.NewTester(func(c *ui.Context) {
 		plan := a.newNavigationMenuPlan(s)
 		frame := navigationMenuFixture(plan, a.navigationScopeMenu(plan))
@@ -92,13 +92,13 @@ func TestReferenceDropdownTypesAndReset(t *testing.T) {
 	if err := tt.ChooseMenuItem("移出选定范围 · 标签 · v1"); err != nil {
 		t.Fatal(err)
 	}
-	r, _ := a.UICommandResult(a.commands.order[len(a.commands.order)-1])
+	r, _ := a.UICommandResult(a.commands.LatestID())
 	if r = wait(r); r.Status != "completed" {
 		t.Fatal(r)
 	}
 	// The queue drained outside Tester; paint the actual completed query before a new gesture.
 	tt.Frame()
-	if len(s.current().timeline.Included()) != 1 || len(s.current().timeline.Hidden()) != 1 || len(a.commands.order)-roots != 1 {
+	if len(s.current().timeline.Included()) != 1 || len(s.current().timeline.Hidden()) != 1 || a.commands.Len()-roots != 1 {
 		t.Fatal("removed unrelated scopes")
 	}
 	if err := tt.Click("引用筛选"); err != nil {
@@ -107,11 +107,11 @@ func TestReferenceDropdownTypesAndReset(t *testing.T) {
 	if err := tt.ChooseMenuItem("恢复全部引用"); err != nil {
 		t.Fatal(err)
 	}
-	r, _ = a.UICommandResult(a.commands.order[len(a.commands.order)-1])
+	r, _ = a.UICommandResult(a.commands.LatestID())
 	if r = wait(r); r.Status != "completed" {
 		t.Fatal(r)
 	}
-	if len(s.current().timeline.Included())+len(s.current().timeline.Hidden()) != 0 || s.current().sidebar.Filter() != "keep" || len(a.commands.order)-roots != 2 {
+	if len(s.current().timeline.Included())+len(s.current().timeline.Hidden()) != 0 || s.current().sidebar.Filter() != "keep" || a.commands.Len()-roots != 2 {
 		t.Fatal("reset changed name filter or failed")
 	}
 }
@@ -175,7 +175,7 @@ func TestWorktreePendingCanceledByUserNotObservation(t *testing.T) {
 	if canceled || !s.workJob.Busy {
 		t.Fatal("state observation canceled worktree switch")
 	}
-	result := selectHistory(t, a, p, cmdexec.Args{Mode: "replace", Commits: []string{c.OID}})
+	result := selectHistory(t, a, p, historyChoiceInput{Mode: "replace", Commits: []string{c.OID}})
 	if result.Status != "completed" {
 		t.Fatal("formal selection failed", result.Status, result.Error)
 	}

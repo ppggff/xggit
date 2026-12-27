@@ -87,7 +87,7 @@ func TestRecentHistoryRebuildRealGit(t *testing.T) {
 				if !slicesContain(a.commandSuggestions("navigation.recent.open", "target"), state.ID) {
 					t.Fatal("missing command target")
 				}
-				result := a.ExecuteUICommand(a.pageCommandRequest("navigation.recent.open", string(cmdexec.EncodeArgs(cmdexec.Args{Target: state.ID}))))
+				result := a.ExecuteUICommand(a.pageCommandRequest("navigation.recent.open", string(cmdexec.EncodeArgs(navigatorInput{Target: state.ID}))))
 				if result.Status != "accepted" || a.current().current() != origin || a.current().pages.Len() != 1 {
 					t.Fatal("published before read", result)
 				}
@@ -118,7 +118,7 @@ func TestRecentHistoryRebuildRealGit(t *testing.T) {
 					t.Fatal("empty query inherited selection")
 				}
 				p.files, p.timeline = p.files.WithOptions(p.files.Options().WithFilter("live filter")), p.timeline.WithDraft(p.timeline.Draft().WithText("live draft"))
-				again := readRun(t, a, wait, "navigation.recent.open", cmdexec.Args{Target: state.ID})
+				again := readRun(t, a, wait, "navigation.recent.open", navigatorInput{Target: state.ID})
 				if len(again.Tasks) != 0 || a.current().current() != p || a.current().pages.Len() != 2 || p.timeline.Draft().Text() != "live draft" || p.files.Options().Filter() != "live filter" {
 					t.Fatal("reuse reset reading")
 				}
@@ -144,7 +144,7 @@ func TestRecentHistoryUsesCurrentLoadPolicyAndFrozenTips(t *testing.T) {
 			if mode == "auto" {
 				a.prefs.AutoHistoryLimit = 100000
 			}
-			readRun(t, a, wait, "navigation.recent.open", cmdexec.Args{Target: navigator.RecordID(v)})
+			readRun(t, a, wait, "navigation.recent.open", navigatorInput{Target: navigator.RecordID(v)})
 			p := a.current().current()
 			want := 2
 			if mode == "paged" {
@@ -207,7 +207,7 @@ func TestRecentHistoryInvalidTargetsAndReadFailuresKeepOrigin(t *testing.T) {
 				})
 			}
 			a.prefs.NavigatorRecent = navigator.Records([]navVisit{v})
-			r := wait(a.ExecuteUICommand(a.pageCommandRequest("navigation.recent.open", string(cmdexec.EncodeArgs(cmdexec.Args{Target: navigator.RecordID(v)})))))
+			r := wait(a.ExecuteUICommand(a.pageCommandRequest("navigation.recent.open", string(cmdexec.EncodeArgs(navigatorInput{Target: navigator.RecordID(v)})))))
 			want := "rejected"
 			if mode == "missing-tip" || mode == "missing-exact-empty" || mode == "bad-regexp" {
 				want = "failed"
@@ -228,14 +228,14 @@ func TestRecentHistoryOrdinaryEntriesRecordOnlySuccess(t *testing.T) {
 			a.uiPost = func(fn func()) { queue <- fn }
 			switch entry {
 			case "selection":
-				result := a.ExecuteUICommand(a.pageExportRequest("results.open", cmdexec.Args{Page: origin.id}))
+				result := a.ExecuteUICommand(a.pageExportRequest("results.open", cmdexec.Address{Page: origin.id}))
 				if result.Status != "accepted" {
 					t.Fatal("formal result tab failed", result.Status, result.Error)
 				}
 			case "identity":
-				a.invokePageCommand("identity.search", "menu", s, origin, cmdexec.Args{Kind: "author", Query: cmdexec.Text(searchterm.Identity(origin.commit.Author, origin.commit.Identity().Email)), Name: origin.commit.Author, Mode: "new"})
+				a.invokePageCommand("identity.search", "menu", s, origin, focusExample{Kind: "author", Query: cmdexec.Text(searchterm.Identity(origin.commit.Author, origin.commit.Identity().Email)), Name: origin.commit.Author, Mode: "new"})
 			case "outside-filter":
-				a.invokeCommand("history.locate", "button", cmdexec.Args{Repository: s.repo.Identity(), Page: s.pages.At(0).id, Worktree: s.repo.Path, Target: origin.commit.Parents[0]})
+				a.invokeCommand("history.locate", "button", refExample{Repository: s.repo.Identity(), Page: s.pages.At(0).id, Worktree: s.repo.Path, Target: origin.commit.Parents[0]})
 			}
 			for _, v := range a.prefs.NavigatorRecent.All() {
 				if v.PageKind == "revision" {
@@ -286,7 +286,7 @@ func TestRecentHistoryOrdinaryEntriesRecordOnlySuccess(t *testing.T) {
 func TestRecentHistoryFailedAndDraftQueriesDoNotReplaceAppliedTarget(t *testing.T) {
 	a, _, wait := readingFixture(t)
 	v := recentHistoryFixture(t, a, "revision")
-	readRun(t, a, wait, "navigation.recent.open", cmdexec.Args{Target: navigator.RecordID(v)})
+	readRun(t, a, wait, "navigation.recent.open", navigatorInput{Target: navigator.RecordID(v)})
 	p := a.current().current()
 	failed := wait(a.ExecuteUICommand(a.pageCommandRequest("history.search", `{"query":"[","kind":"message","regexp":true}`)))
 	if failed.Status != "failed" || navPageLocator(p) != v.Target || a.prefs.NavigatorRecent.At(0).Target != v.Target {
@@ -294,12 +294,12 @@ func TestRecentHistoryFailedAndDraftQueriesDoNotReplaceAppliedTarget(t *testing.
 	}
 	p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("C draft not submitted"))
 	closePageForTest(t, a, a.current())
-	readRun(t, a, wait, "navigation.recent.open", cmdexec.Args{Target: navigator.RecordID(v)})
+	readRun(t, a, wait, "navigation.recent.open", navigatorInput{Target: navigator.RecordID(v)})
 	q := a.current().current()
-	if q.timeline.Draft().Text() != "Second" || q.timeline.Query().Regexp || q.timeline.Len() != 1 || q.failedQuery != nil {
+	if q.timeline.Draft().Text() != "Second" || q.timeline.Query().Regexp || q.timeline.Len() != 1 || q.queries.Failed() != nil {
 		t.Fatal("replayed failed query or draft", q.timeline.Query(), q.timeline.Draft().Text())
 	}
-	readRun(t, a, wait, "history.search", cmdexec.Args{Query: cmdexec.Text("Reading Fixture"), Kind: "author"})
+	readRun(t, a, wait, "history.search", historyMenuInput{Query: cmdexec.Text("Reading Fixture"), Kind: "author"})
 	if a.prefs.NavigatorRecent.At(0).Target != navPageLocator(q) || a.prefs.NavigatorRecent.At(0).Target == v.Target || a.prefs.NavigatorRecent.At(0).PageTarget.Query.Kind != "作者" {
 		t.Fatal("successful new predicate not remembered")
 	}

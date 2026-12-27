@@ -29,14 +29,16 @@ type Host interface {
 	// Lifecycle describes the page.
 	Lifecycle(phase string) feature.LifecycleSummary
 	// Publish commits one effect of a command and reports whether it was.
-	Publish(e *cmdexec.Execution, kind string, before, after cmdkernel.Facts, apply func()) bool
-	// The next three change the page. Commands call them only while Publish
-	// installs.
+	Publish(e *cmdexec.Execution, kind string, before, after cmdkernel.Facts, apply func(Display)) bool
+	// ReadDetails reads what the page shows now.
+	ReadDetails(*cmdexec.Execution)
+}
+
+// Display is supplied only inside a successful, guarded publication.
+type Display interface {
 	ShowCommit(gitread.Commit, Visit)
 	ShowCompared()
 	ShowConfigured(next feature.ConfigurationSummary, swapped bool)
-	// ReadDetails reads what the page shows now.
-	ReadDetails(*cmdexec.Execution)
 }
 
 var (
@@ -196,11 +198,11 @@ func (v *inspecting) Apply(h Host, e *cmdexec.Execution) error {
 	if chosen.OID == "" {
 		after.Revision, after.Path = visit.Target.Comparison.New, visit.Path
 	}
-	if h.Publish(e, "reading.configuration.applied", cmdkernel.Facts{feature.LifecycleFact.Of(&before)}, cmdkernel.Facts{feature.LifecycleFact.Of(&after)}, func() {
+	if h.Publish(e, "reading.configuration.applied", cmdkernel.Facts{feature.LifecycleFact.Of(&before)}, cmdkernel.Facts{feature.LifecycleFact.Of(&after)}, func(display Display) {
 		if chosen.OID != "" {
-			h.ShowCommit(chosen, visit)
+			display.ShowCommit(chosen, visit)
 		} else {
-			h.ShowCompared()
+			display.ShowCompared()
 		}
 	}) {
 		h.ReadDetails(e)
@@ -320,7 +322,7 @@ func (v *configuring) Apply(h Host, e *cmdexec.Execution) error {
 	if h.Publish(e, "reading.configuration.applied",
 		cmdkernel.Facts{feature.LifecycleFact.Of(&before), feature.ConfigurationFact.Of(&old)},
 		cmdkernel.Facts{feature.LifecycleFact.Of(&after), feature.ConfigurationFact.Of(&next)},
-		func() { h.ShowConfigured(next, v.swapped) }) {
+		func(display Display) { display.ShowConfigured(next, v.swapped) }) {
 		h.ReadDetails(e)
 	}
 	return nil

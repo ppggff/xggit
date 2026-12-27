@@ -26,7 +26,7 @@ func TestSidebarRealSSHStateLeafAndOwnedCancellation(t *testing.T) {
 			a.bindingFactory.Close()
 		}
 	})
-	run := func(id string, args cmdexec.Args) cmdexec.Result {
+	run := func(id string, args cmdexec.Payload) cmdexec.Result {
 		t.Helper()
 		r := waitReadLifecycle(t, a, q, a.ExecuteUICommand(a.pageExportRequest(id, args)))
 		if r.Status != "completed" {
@@ -34,21 +34,21 @@ func TestSidebarRealSSHStateLeafAndOwnedCancellation(t *testing.T) {
 		}
 		return r
 	}
-	run("repo.ssh.open", cmdexec.Args{Host: f.Host, Path: f.Repo, Git: dir + "/git", Adapter: "ssh-native"})
+	run("repo.ssh.open", sourceExample{Host: f.Host, Path: f.Repo, Git: dir + "/git", Adapter: "ssh-native"})
 	s, p := a.current(), a.current().current()
 	if p.timeline.Len() != 2 {
 		t.Fatal("incomplete actual remote history")
 	}
 	// In-memory sidebar state needs neither a Git binding nor a live executable.
 	f.remote(t, "printf fail > "+owned+"/mode")
-	before := len(a.commands.order)
-	expanded := run("tree.expand", cmdexec.Args{Tree: "sidebar", Repository: s.repo.Identity(), Expanded: cmdexec.Bool(true), ProjectionToken: a.sidebarProjectionToken(s)})
-	if len(expanded.Tasks) != 0 || len(presentationFacts(expanded, "sidebar.expansion.applied")) != 1 || len(a.commands.order) != before+1 {
+	before := a.commands.Len()
+	expanded := run("tree.expand", treeExample{Tree: "sidebar", Repository: s.repo.Identity(), Expanded: cmdexec.Bool(true), ProjectionToken: a.sidebarProjectionToken(s)})
+	if len(expanded.Tasks) != 0 || len(presentationFacts(expanded, "sidebar.expansion.applied")) != 1 || a.commands.Len() != before+1 {
 		t.Fatal("sidebar expansion started unrelated roots/reads")
 	}
 	f.remote(t, "printf normal > "+owned+"/mode")
 	target := p.timeline.ID(p.timeline.Len() - 1)
-	run("favorite.set", cmdexec.Args{Kind: "commit", Target: target, Name: "owned remote old commit", Enabled: cmdexec.Bool(true)})
+	run("favorite.set", referenceMenuInput{Kind: "commit", Target: target, Name: "owned remote old commit", Enabled: cmdexec.Bool(true)})
 	key := ""
 	for _, row := range a.sideRows(s) {
 		if row.Group == "收藏" && row.Kind == "commit" && row.Target == target {
@@ -58,10 +58,10 @@ func TestSidebarRealSSHStateLeafAndOwnedCancellation(t *testing.T) {
 	if key == "" {
 		t.Fatal("original remote leaf missing")
 	}
-	count := len(a.commands.order)
-	result := a.ExecuteUICommand(a.pageExportRequest("sidebar.navigate", cmdexec.Args{Direction: "activate", Target: key, Repository: s.repo.Identity(), ProjectionToken: a.sidebarProjectionToken(s)}))
+	count := a.commands.Len()
+	result := a.ExecuteUICommand(a.pageExportRequest("sidebar.navigate", sidebarInput{Direction: "activate", Target: key, Repository: s.repo.Identity(), ProjectionToken: a.sidebarProjectionToken(s)}))
 	result = waitReadLifecycle(t, a, q, result)
-	if result.Status != "completed" || p.commit.OID != target || s.current().sidebar.Cursor() != key || len(a.commands.order) != count+1 || len(presentationFacts(result, "sidebar.cursor.applied")) != 1 || len(result.Tasks) == 0 {
+	if result.Status != "completed" || p.commit.OID != target || s.current().sidebar.Cursor() != key || a.commands.Len() != count+1 || len(presentationFacts(result, "sidebar.cursor.applied")) != 1 || len(result.Tasks) == 0 {
 		t.Fatal("remote leaf did not use one formal execution", result.Status, result.Error)
 	}
 	for _, task := range result.Tasks {
@@ -70,9 +70,9 @@ func TestSidebarRealSSHStateLeafAndOwnedCancellation(t *testing.T) {
 		}
 	}
 	// A second actual leaf read must be canceled through its original task.
-	run("history.locate", cmdexec.Args{Target: s.repo.Head})
+	run("history.locate", historyMenuInput{Target: s.repo.Head})
 	f.remote(t, "printf slow > "+owned+"/mode")
-	pending := a.ExecuteUICommand(a.pageExportRequest("sidebar.navigate", cmdexec.Args{Direction: "activate", Target: key, ProjectionToken: a.sidebarProjectionToken(s)}))
+	pending := a.ExecuteUICommand(a.pageExportRequest("sidebar.navigate", sidebarInput{Direction: "activate", Target: key, ProjectionToken: a.sidebarProjectionToken(s)}))
 	if pending.Status != "accepted" {
 		t.Fatal("no owned remote leaf task", pending.Status, pending.Error)
 	}

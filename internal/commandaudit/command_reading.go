@@ -27,11 +27,10 @@ func commandReadingSource(r *Report, rel string, file *ast.File) {
 		"commandText": {"index": "*readingcontrol.Text", "lifetime": "string", "identity": "string"},
 
 		"definitionRuntime": {"store": "*commanddefs.Store", "texts": "map[string]*commandText"},
-		"readerMount":       {"file": "*filereading.Model", "text": "*readingcontrol.Text", "document": "*commandText", "reading": "stdreader.ReadingState", "lifetime": "string", "args": "cmdexec.Args", "owner": "*session", "page": "*page", "identity": "string"},
-		"readerIntent":      {"file": "*fileReaderIntent", "text": "*textReaderIntent", "args": "cmdexec.Args", "mountArgs": "cmdexec.Args", "owner": "*session", "page": "*page", "guard": "cmdkernel.Guard", "before": "cmdkernel.Target", "after": "cmdkernel.Target"},
-		"textReaderIntent":  {"text": "*readingcontrol.Text", "beforeKey": "string", "after": "stdreader.ReadingState", "failure": "error"},
-		"commandFrame":      {"model": "commandview.Snapshot", "run": "string", "library": "bool", "session": "uint64", "store": "*commanddefs.Store", "draft": "*definitionDraft", "source": "*commandText", "output": "*commandText", "execute": "UICommandRequest"},
-		"uiCommandPanel":    {"result": "cmdexec.Result", "output": "*commandText", "lastPoll": "time.Time"},
+		"readerMount":       {"file": "*filereading.Model", "text": "*readingcontrol.Text", "document": "*commandText", "reading": "stdreader.ReadingState", "lifetime": "string", "args": "readerInput", "owner": "*session", "page": "*page", "identity": "string"},
+
+		"commandFrame":   {"model": "commandview.Snapshot", "run": "string", "library": "bool", "session": "uint64", "store": "*commanddefs.Store", "draft": "*definitionDraft", "source": "*commandText", "output": "*commandText", "execute": "UICommandRequest"},
+		"uiCommandPanel": {"result": "cmdexec.Result", "output": "*commandText", "lastPoll": "time.Time"},
 	}
 	// Move the old field whitelist to the private state types. The application
 	// keeps only native handles and the exact embedded value from the feature.
@@ -57,6 +56,12 @@ func commandReadingSource(r *Report, rel string, file *ast.File) {
 				issue("Core retains native reader capability")
 			}
 		case *ast.TypeSpec:
+			// The shared text and file reading intents were removed. Even their
+			// former field sets must not be reintroduced in the host.
+			if x.Name.Name == "readerIntent" || x.Name.Name == "textReaderIntent" {
+				issue("model retains native or duplicate reading")
+				break
+			}
 			allowed, checked := types[x.Name.Name]
 			if !checked {
 				break

@@ -1,8 +1,12 @@
 package app
 
+// Cross-feature coordination. Commit a verified source binding and hand its reading plan to
+// the workspace.
+
 import (
 	"context"
 	"fmt"
+	"xggit/internal/feature/catalog"
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
@@ -11,13 +15,15 @@ import (
 	"xggit/internal/pagekind"
 )
 
-func (a *App) resolveCatalogSourceLifecycle(id string, args cmdexec.Args) (*readLifecycleIntent, error) {
-	v, err := a.resolveCatalogSource(id, args)
+func (h catalogHost) RebindCatalogSource(change *catalog.Rebinding) (feature.Intent[catalog.Host], error) {
+	id := change.Command()
+	v, err := h.a.resolveCatalogSource(change)
 	if err != nil {
 		return nil, err
 	}
 	location := v.change.Location()
-	return &readLifecycleIntent{id: id, route: id, args: args, application: true, location: location, binding: v.binding, catalogSource: v, state: feature.LifecycleSummary{Operation: id, Phase: "prepared", SourceID: v.change.Reference().SourceID, Location: location, Repository: v.change.Expected()}}, nil
+	work := &readLifecycleIntent{operation: (*App).applyCatalogSource, id: id, route: id, application: true, location: location, binding: v.binding, catalogSource: v, state: feature.LifecycleSummary{Operation: id, Phase: "prepared", SourceID: v.change.Reference().SourceID, Location: location, Repository: v.change.Expected()}}
+	return coordinateRead[catalog.Host](h.a, work), nil
 }
 
 func (a *App) catalogSourceTaskGuard(v *catalogSourceIntent, j *cmdexec.Slot, generation uint64) cmdkernel.Guard {
@@ -193,7 +199,7 @@ func (a *App) installCatalogSource(e *cmdexec.Execution, p *catalogSourceInstall
 			effects = append(effects, cmdkernel.Effect{Kind: "repository.closed", Before: cmdkernel.Target{Facts: cmdkernel.Facts{feature.LifecycleFact.Of(&before)}}, After: cmdkernel.Target{Facts: cmdkernel.Facts{feature.LifecycleFact.Of(&after)}}})
 		}
 		if p.reused {
-			for _, j := range []*cmdexec.Slot{&p.page.primaryJob, &p.page.detailJob, &p.page.fileJob, &p.page.treeJob, &p.page.searchJob} {
+			for _, j := range []*cmdexec.Slot{p.page.primaryReadSlot(), p.page.detailReadSlot(), p.page.fileReadSlot(), p.page.treeReadSlot(), p.page.searchReadSlot()} {
 				j.Stop()
 			}
 		}
@@ -202,25 +208,25 @@ func (a *App) installCatalogSource(e *cmdexec.Execution, p *catalogSourceInstall
 	swap := func() cmdkernel.StateToken {
 		if p.target != nil {
 			if p.reused {
-				p.target.repo, p.target.refs, p.target.worktrees, p.target.stashes = p.runtime.repo, p.runtime.refs, p.runtime.worktrees, p.runtime.stashes
+				p.target.acceptSource(p.runtime)
 				p.target.installSourcePages(p.runtime.pages.Snapshot(), p.runtime.pages.Index(), p.runtime.workPages)
 				p.target.updateWorktreeRepository(p.runtime.repo)
 			}
 			a.installRepositoryOrder(p.kept, p.kept[p.selected])
 			a.sourceReadings = p.state.SourceReadings
-			a.prefs.OpenSessions, a.prefs.ActiveRepo = p.state.Sessions, p.state.ActiveRepo
+			a.installOpenReadings(p.state.Sessions, p.state.ActiveRepo)
 			if p.page.repo.Location() == p.runtime.repo.Location() {
-				p.page.pageState = p.page.withRepo(p.runtime.repo)
+				p.page.installPageState(p.page.withRepo(p.runtime.repo))
 			}
 			p.page.awaitRestore(&p.reading)
-			p.page.detail.next.selected = false
+			p.page.expectDetailSelection(false)
 			v.owner, v.page, v.installed = p.target, p.page, true
 			v.navigation = kind != "repository.reloaded"
 			v.result.Installed, v.result.ReusedSession, v.result.Retired = true, p.reused, len(p.retired)
 			reading := &catalogReloadTarget{owner: p.target, page: p.page, guard: a.historyOwnerGuard(p.target, p.page), prepared: true, emptySearch: p.page.kind == pagekind.Search && !restoreCodeSearch(p.reading)}
 			lifecycleOf(e).catalogReload = &catalogReloadIntent{route: route, targets: []*catalogReloadTarget{reading}}
-			a.fileCache.Clear()
-			a.navigator = a.navigator.WithDirty(true)
+			a.clearFileCache()
+			a.invalidateNavigator()
 		}
 		p.window.Install(a.catalogHost())
 		e.Result.Data = v.result

@@ -4,7 +4,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"testing"
-	"xggit/internal/cmdexec"
+
 	"xggit/internal/gitread"
 	"xggit/internal/stdwidgets"
 )
@@ -30,7 +30,7 @@ func TestBlameSnapshotRestorationKeepsAppliedViewportAwayFromSelection(t *testin
 	for _, hasReading := range []bool{true, false} {
 		t.Run(map[bool]string{true: "saved-reading", false: "default-reading"}[hasReading], func(t *testing.T) {
 			a, source, wait := readingFixture(t)
-			readRun(t, a, wait, "file.blame", cmdexec.Args{Path: "README.md", Revision: source.Comparison.New})
+			readRun(t, a, wait, "file.blame", tabExample{Path: "README.md", Revision: source.Comparison.New})
 			p := a.current().current()
 			lines := make([]gitread.BlameLine, 400)
 			for i := range lines {

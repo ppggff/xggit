@@ -109,7 +109,7 @@ func prepareReader(h Host, r ReaderRequest) (feature.Intent[Host], error) {
 	if r.Target == "" {
 		r.Target = "source"
 	}
-	current, err := h.Reader(r, true)
+	current, err := h.Document().Reader(r, true)
 	if err != nil {
 		return nil, err
 	}
@@ -156,7 +156,7 @@ func (v *readerEdit) Start(Host) (feature.Start, error) {
 	return feature.Start{Guard: v.guard, Target: v.after, Release: func() { *v = readerEdit{} }}, nil
 }
 func (v *readerEdit) Apply(h Host, e *cmdexec.Execution) error {
-	m, err := h.Reader(v.request, false)
+	m, err := h.Document().Reader(v.request, false)
 	if err != nil {
 		return err
 	}
@@ -169,7 +169,7 @@ func (v *readerEdit) Apply(h Host, e *cmdexec.Execution) error {
 	}
 	failure := v.failure
 	err = e.Kernel.CommitGuard(v.guard, m.Guard, []cmdkernel.Effect{{Kind: "reader.changed", Before: v.before, After: v.after}}, func() cmdkernel.StateToken {
-		h.InstallReader(m.Address, v.next)
+		h.Document().InstallReader(m.Address, v.next)
 		return h.StateToken()
 	})
 	if err != nil {
@@ -227,10 +227,11 @@ func prepareDiagnosticsFindClose(h Host, r ReaderRequest) (feature.Intent[Host],
 // ContentStatus describes the visible document, independently of native reader
 // lifetimes. A panel disables a command without hiding the observed text.
 type ContentStatus struct {
-	State                          State
-	Path                           string
-	Preview                        int
-	Hidden, Pending, Covered, Busy bool
+	DocumentPath                             string
+	State                                    State
+	Path                                     string
+	Preview                                  int
+	Hidden, Pending, Covered, Busy, Markdown bool
 }
 
 func (v ContentStatus) Ready() bool {

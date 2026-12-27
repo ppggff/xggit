@@ -1,5 +1,8 @@
 package app
 
+// Native mount. Bind theme editor input and file cancellation to the currently rendered
+// frame.
+
 import (
 	"encoding/json"
 	"fmt"
@@ -20,7 +23,7 @@ type themeFrame struct {
 }
 
 func (a *App) themeEditorView(c *ui.Context) {
-	if !a.themes.State.Open() || a.commands.panel.Open() || a.settings.State.Open() {
+	if !a.themes.State.Open() || a.commandPanel.Open() || a.settings.State.Open() {
 		return
 	}
 	if a.themeUI == nil {
@@ -30,14 +33,14 @@ func (a *App) themeEditorView(c *ui.Context) {
 	report := a.themeUI.Render(c, frame.model)
 	a.themeReadingScene = frame.model.Values().Scene
 	if err := a.consumeThemeReport(frame, report); err != nil {
-		a.error = err.Error()
+		a.reportError(err.Error())
 	}
 }
 
 func (a *App) themeFrame(c *ui.Context) themeFrame {
 	text := func(key string) string { return localize(c.Locale(), key) }
-	f := themeFrame{cancel: a.jobCancelRequest(&a.chooseJob)}
-	job := themeview.Job{Label: text("读取中…"), Error: jobErrorFor(c, &a.chooseJob), Detail: a.chooseJob.Err, Busy: a.chooseJob.Busy, CanCancel: f.cancel != nil}
+	f := themeFrame{cancel: a.jobCancelRequest(a.chooserSlot())}
+	job := themeview.Job{Label: text("读取中…"), Error: jobErrorFor(c, a.chooserSlot()), Detail: a.chooseJob.Err, Busy: a.chooseJob.Busy, CanCancel: f.cancel != nil}
 	if f.cancel != nil {
 		job.Identity = cmdkernel.Key(f.cancel)
 	}
@@ -96,7 +99,7 @@ func (a *App) consumeThemeReport(f themeFrame, report themeui.Report) error {
 }
 
 func (a *App) cancelThemeFile(f themeFrame, identity string) error {
-	if f.cancel == nil || identity != f.model.Values().Job.Identity || cmdkernel.Key(a.jobCancelRequest(&a.chooseJob)) != identity {
+	if f.cancel == nil || identity != f.model.Values().Job.Identity || cmdkernel.Key(a.jobCancelRequest(a.chooserSlot())) != identity {
 		return fmt.Errorf("主题任务已变化")
 	}
 	if result := a.ExecuteUICommand(*f.cancel); result.Error != nil {

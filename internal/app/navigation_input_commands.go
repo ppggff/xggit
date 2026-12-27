@@ -1,5 +1,8 @@
 package app
 
+// Cross-feature coordination. Join the panel to the registry, command activation and opaque
+// workspace identities.
+
 import (
 	"fmt"
 	"xggit/internal/cmdexec"
@@ -9,8 +12,6 @@ import (
 	"xggit/internal/feature/sequence"
 )
 
-// Cross-feature coordination. Join the panel to the registry, command
-// activation and opaque workspace identities.
 type UINavigatorCandidate struct {
 	ID         string           `json:"id"`
 	Kind       string           `json:"kind"`
@@ -44,16 +45,16 @@ func (a *App) navigatorToken() string {
 		IDs             []string
 	}{n.Query(), n.Category(), ids}))
 }
-func navigatorActivation(v navCandidate) (string, cmdexec.Args) {
+func navigatorActivation(v navCandidate) (string, feature.Destination) {
 	id, args := navigatorCommand(v)
 	if v.Kind == "command" {
 		if sequence.UserCommand(id) {
-			return "commands.open", cmdexec.Args{Target: id}
+			return "commands.open", feature.Destination{Target: id}
 		}
 		d, ok := findCommand(id)
 		query := v.Command == "search-history" || v.Command == "search-code"
 		if ok && (d.form.previewState || !d.form.navigatorDirect && !query && commandNeedsForm(d)) {
-			return "commands.open", cmdexec.Args{Target: id}
+			return "commands.open", feature.Destination{Target: id}
 		}
 	}
 	return id, args
@@ -82,7 +83,7 @@ func (h navigatorHost) CanStep(delta int) bool {
 }
 func (h navigatorHost) Visit(command, repository, target string) (feature.Intent[navigator.Host], error) {
 	a := h.a
-	v, err := a.resolveReadLifecycle(command, cmdexec.Args{Repository: repository, Target: target})
+	v, err := a.prepareVisit(command, repository, target)
 	if err != nil {
 		return nil, err
 	}
@@ -102,5 +103,5 @@ func (h navigatorHost) Panel(request navigator.Request) (feature.Intent[navigato
 	v := &auxiliaryIntent{kind: change.Kind, changed: change.Applies, swap: func() { a.navigator = next }}
 	feature.PanelFact.Set(&v.before, &before)
 	feature.PanelFact.Set(&v.after, &after)
-	return &linkedCommand[navigator.Host, auxiliaryIntent]{value: v, start: a.beginAuxiliary, apply: a.applyAuxiliary}, nil
+	return coordinateAuxiliary[navigator.Host](a, v), nil
 }

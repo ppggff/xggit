@@ -1,6 +1,7 @@
-// Cross-feature coordination. Bridge this owner's checkpoint to the
-// original workspace schema without replaying its commands.
 package app
+
+// Cross-feature coordination. Compose the saved session, page and panel records in their
+// registered restore order.
 
 import (
 	"sort"
@@ -104,8 +105,7 @@ func captureOpenSessions(a *App, v *workspaceRecord) {
 }
 
 func installOpenSessions(a *App, v *workspaceRecord) {
-	a.prefs.OpenSessions = v.Sessions
-	a.prefs.ActiveRepo = v.ActiveRepo
+	a.installOpenReadings(v.Sessions, v.ActiveRepo)
 }
 
 func encodeOpenSessions(v *workspaceRecord, out *workspacesnapshot.State) {

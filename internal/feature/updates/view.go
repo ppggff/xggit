@@ -52,7 +52,7 @@ func (p Panel) Resolve(h Host, kind updatesview.ActionKind, scene, token, key st
 		return Action{}, fmt.Errorf("原更新面板已变化")
 	}
 	if kind == updatesview.Close {
-		return Action{"panel.close", cmdexec.EncodeArgs(cmdexec.Args{Panel: "updates"})}, nil
+		return Action{"panel.close", cmdexec.EncodeArgs(controlInput{Panel: "updates"})}, nil
 	}
 	action, ok := p.actions[kind]
 	if !ok || key != p.keys[kind] || token != v.Token || u.Token(h.Run()) != v.Token {
@@ -93,7 +93,7 @@ func (u *Engine) Panel(h Host, f Frame) Panel {
 	v := &p.values
 	v.Scene, v.Token, v.Open, v.Busy = u.scene(h.Run()), state.Token, u.State.open, u.task.Busy
 	v.Version, v.BuildLabel = "xggit "+buildinfo.Version, buildinfo.Label(h.Text)
-	shown := Action{Arguments: cmdexec.EncodeArgs(cmdexec.Args{ProjectionToken: state.Token})}
+	shown := Action{Arguments: cmdexec.EncodeArgs(controlInput{ProjectionToken: state.Token})}
 	command := func(id string) Action { return Action{id, shown.Arguments} }
 
 	switch {
@@ -113,7 +113,7 @@ func (u *Engine) Panel(h Host, f Frame) Panel {
 		if u.State.installing && state.CandidateBuild == "" {
 			label = "取消下载"
 		}
-		v.Cancel = p.button(updatesview.Cancel, label, Action{CancelCommand, cmdexec.EncodeArgs(cmdexec.Args{TaskToken: state.CancelToken, ProjectionToken: state.Token})})
+		v.Cancel = p.button(updatesview.Cancel, label, Action{CancelCommand, cmdexec.EncodeArgs(controlInput{TaskToken: state.CancelToken, ProjectionToken: state.Token})})
 	}
 	if state.LocalRejected {
 		p.problem(t("已跳过无法验证的本地更新。请移走或替换 local-updates 中的清单和安装包后重试。"))
@@ -231,4 +231,12 @@ func (u *Engine) describeTask(p *panel, state Summary) {
 	if state.CancelRequested {
 		v.ProgressText = t("已请求取消，请等待更新事务结算")
 	}
+}
+
+// controlInput carries only the choices this view can submit.
+type controlInput struct {
+	cmdexec.Empty
+	TaskToken       string `json:"taskToken,omitempty"`
+	ProjectionToken string `json:"projectionToken,omitempty"`
+	Panel           string `json:"panel,omitempty"`
 }

@@ -1,5 +1,7 @@
 package app
 
+// Native mount. Project the settings frame and consume its reports and task cancellations.
+
 import (
 	"encoding/json"
 	"fmt"
@@ -63,14 +65,12 @@ func (a *App) settingsView(c *ui.Context) {
 	if !a.settings.State.Open() {
 		return
 	}
-	if a.settingsUI == nil {
-		a.settingsUI = settingsui.New()
-	}
+	a.ensureSettingsUI()
 	frame := a.settingsFrame(c)
 	report := a.settingsUI.Render(c, frame.model)
-	a.settingsReadingScene = frame.model.Values().Scene
+	a.keepSettingsScene(frame.model.Values().Scene)
 	if err := a.consumeSettingsReport(frame, report); err != nil {
-		a.error = err.Error()
+		a.reportError(err.Error())
 	}
 }
 
@@ -123,3 +123,10 @@ func (a *App) cancelSettingsTask(f settingsFrame, identity string) error {
 	a.cancelTaskFromUI(f.cancel)
 	return nil
 }
+
+func (a *App) ensureSettingsUI() {
+	if a.settingsUI == nil {
+		a.settingsUI = settingsui.New()
+	}
+}
+func (a *App) keepSettingsScene(scene string) { a.settingsReadingScene = scene }

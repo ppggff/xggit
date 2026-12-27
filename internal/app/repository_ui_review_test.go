@@ -22,7 +22,7 @@ func TestRepositoryBrowserSelectionRefreshAndFilter(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	run := func(id string, args cmdexec.Args) {
+	run := func(id string, args cmdexec.Payload) {
 		t.Helper()
 		r := a.ExecuteUICommand(a.pageExportRequest(id, args))
 		if r.Status == "accepted" {
@@ -32,7 +32,7 @@ func TestRepositoryBrowserSelectionRefreshAndFilter(t *testing.T) {
 			t.Fatal(id, r.Status, r.Error)
 		}
 	}
-	run("repo.open", cmdexec.Args{})
+	run("repo.open", cmdexec.Empty{})
 	tt := ui.NewTester(a.browseView, 735, 480)
 	click := func(name string) {
 		t.Helper()
@@ -42,7 +42,7 @@ func TestRepositoryBrowserSelectionRefreshAndFilter(t *testing.T) {
 		settleKeyboard(tt)
 	}
 	click("mobile-kit")
-	run("repo.browse", cmdexec.Args{Mode: "refresh"})
+	run("repo.browse", browseExample{Mode: "refresh"})
 	state := a.UIState().RepositoryBrowser
 	if !state.Ready || state.Selected != "mobile-kit" || state.Target != filepath.Join(repo, "mobile-kit") {
 		t.Fatal("refresh lost child", state)
@@ -50,7 +50,7 @@ func TestRepositoryBrowserSelectionRefreshAndFilter(t *testing.T) {
 	if err := os.Remove(filepath.Join(repo, "mobile-kit")); err != nil {
 		t.Fatal(err)
 	}
-	run("repo.browse", cmdexec.Args{Mode: "refresh"})
+	run("repo.browse", browseExample{Mode: "refresh"})
 	settleKeyboard(tt)
 	if b := a.browse.Report(a.browseHost()); b.Ready || !b.MissingSelection || b.Target != "" {
 		t.Fatal("fell back to parent", b)
@@ -65,9 +65,9 @@ func TestRepositoryBrowserSelectionRefreshAndFilter(t *testing.T) {
 	if !tt.HasText("没有匹配的文件夹") || a.browse.Report(a.browseHost()).Ready {
 		t.Fatal("missing filter empty state", tt.Texts())
 	}
-	n := len(a.commands.order)
+	n := a.commands.Len()
 	click("打开")
-	if len(a.commands.order) != n {
+	if a.commands.Len() != n {
 		t.Fatal("zero match opened the parent")
 	}
 	click("清除文件夹过滤")
@@ -77,13 +77,13 @@ func TestRepositoryBrowserSelectionRefreshAndFilter(t *testing.T) {
 	if b := a.browse.Report(a.browseHost()); b.Selected != "mobile-test" || !b.Ready {
 		t.Fatal("no unique selection", b)
 	}
-	n = len(a.commands.order)
+	n = a.commands.Len()
 	tt.Key(0, ui.KeyEnter)
 	settleKeyboard(tt)
-	if len(a.commands.order) != n+1 {
+	if a.commands.Len() != n+1 {
 		t.Fatal("enter must issue exactly one command")
 	}
-	r := wait(a.commands.order[n])
+	r := wait(a.commands.RequestID(n))
 	settleKeyboard(tt)
 	if r.CommandID != "repo.browse" || r.Status != "completed" || filepath.Base(a.browse.Report(a.browseHost()).Path) != "mobile-test" || a.current() != nil || !tt.HasText("没有可见的子文件夹") {
 		t.Fatal(r.CommandID, r.Status, a.error, tt.Texts())
@@ -98,7 +98,7 @@ func TestRepositoryBrowserKeyboardSortAndAddress(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	r := a.ExecuteUICommand(a.pageExportRequest("repo.open", cmdexec.Args{}))
+	r := a.ExecuteUICommand(a.pageExportRequest("repo.open", cmdexec.Empty{}))
 	if r.Status == "accepted" {
 		r = wait(r.RequestID)
 	}
@@ -167,9 +167,9 @@ func TestCatalogReviewOutsideArchiveAndStatus(t *testing.T) {
 	if !tt.HasText("筛选外") {
 		t.Fatal(tt.Texts())
 	}
-	n := len(a.commands.order)
+	n := a.commands.Len()
 	click("归档条目")
-	if len(a.commands.order) != n || len(tt.Menu()) != 0 {
+	if a.commands.Len() != n || len(tt.Menu()) != 0 {
 		t.Fatal("outside target can be archived")
 	}
 	click("显示此项")
@@ -275,22 +275,22 @@ func TestCatalogReviewDraftAndOrdering(t *testing.T) {
 	if !tt.HasText("打开已保存版本") || !tt.HasText("已保存来源") || !tt.HasText("未保存") || !tt.HasText("组内没有其他可见条目") {
 		t.Fatal(tt.Texts())
 	}
-	before := len(a.commands.order)
+	before := a.commands.Len()
 	for _, label := range []string{"上移仓库", "下移仓库"} {
 		if err := tt.Click(label); err != nil {
 			t.Fatal(err)
 		}
 		settleKeyboard(tt)
 	}
-	if len(a.commands.order) != before || a.managementError != "" || a.catalogProblem() != "" {
+	if a.commands.Len() != before || a.management.Problem() != "" || a.catalogProblem() != "" {
 		t.Fatal("disabled controls fired", a.error)
 	}
 }
 
 func TestConnectionSSHZoomAndProbeWithoutPath(t *testing.T) {
 	a, _, wait := appSSHFixture(t)
-	openTestPanel(t, a, "repo.ssh.dialog", cmdexec.Args{})
-	auxiliaryRun(t, a, "repo.draft", cmdexec.Args{Target: "ssh", Fields: []cmdexec.FormField{{Name: "host", Value: "host-a"}, {Name: "port", Value: "99999"}, {Name: "path", Value: "relative"}, {Name: "adapter", Value: "ssh-helper"}}})
+	openTestPanel(t, a, "repo.ssh.dialog", cmdexec.Empty{})
+	auxiliaryRun(t, a, "repo.draft", formExample{Target: "ssh", Fields: []cmdexec.FormField{{Name: "host", Value: "host-a"}, {Name: "port", Value: "99999"}, {Name: "path", Value: "relative"}, {Name: "adapter", Value: "ssh-helper"}}})
 	tt := ui.NewTester(func(c *ui.Context) { c.SetZoom(1.5); a.sshOpenView(c) }, 900, 546)
 	settleKeyboard(tt)
 	for _, label := range []string{"取消", "打开", "测试连接"} {
@@ -302,19 +302,19 @@ func TestConnectionSSHZoomAndProbeWithoutPath(t *testing.T) {
 	if !tt.HasText("1–65535") {
 		t.Fatal(tt.Texts())
 	}
-	auxiliaryRun(t, a, "repo.draft", cmdexec.Args{Target: "ssh", Fields: []cmdexec.FormField{{Name: "port", Value: ""}, {Name: "adapter", Value: "ssh-native"}}})
+	auxiliaryRun(t, a, "repo.draft", formExample{Target: "ssh", Fields: []cmdexec.FormField{{Name: "port", Value: ""}, {Name: "adapter", Value: "ssh-native"}}})
 	settleKeyboard(tt)
 	if !tt.HasText("远程仓库须为绝对路径") {
 		t.Fatal(tt.Texts())
 	}
-	n := len(a.commands.order)
+	n := a.commands.Len()
 	if err := tt.Click("测试连接"); err != nil {
 		t.Fatal(err)
 	}
-	if len(a.commands.order) != n+1 {
+	if a.commands.Len() != n+1 {
 		t.Fatal("probe blocked by unrelated path")
 	}
-	result := wait(a.commands.order[n])
+	result := wait(a.commands.RequestID(n))
 	if result.Status != "completed" || result.CommandID != "repo.ssh.probe" || sshForm(a).Path != "relative" || a.current() != nil {
 		t.Fatal(result.Status, result.Error, sshForm(a).Path)
 	}

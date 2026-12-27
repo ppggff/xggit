@@ -1,6 +1,7 @@
-// Cross-feature coordination. Bridge this owner's checkpoint to the
-// original workspace schema without replaying its commands.
 package app
+
+// Cross-feature coordination. Reconcile the version picker and its file selection with the
+// restored repository.
 
 import (
 	"xggit/internal/feature/versions"

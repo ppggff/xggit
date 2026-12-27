@@ -1,5 +1,8 @@
 package app
 
+// Cross-feature coordination. Resolve catalog references and Git executors for the sessions
+// using them.
+
 import (
 	"xggit/internal/gitread"
 	"xggit/internal/repocatalog"
@@ -47,13 +50,13 @@ func (a *App) syncCatalogNames() {
 	}
 	c := a.catalog.Store().Snapshot()
 	for _, s := range a.sessions.All() {
-		s.displayName = ""
+		s.installDisplayName("")
 		if ref, ok := c.Resolve(s.repo.Identity()); ok {
 			e := c.Entries[ref.EntryID]
 			if e.Managed {
-				s.displayName = e.Name
+				s.installDisplayName(e.Name)
 			}
 		}
 	}
-	a.navigator = a.navigator.WithDirty(true)
+	a.invalidateNavigator()
 }

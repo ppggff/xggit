@@ -34,6 +34,19 @@ func TestFeatureStateIsPlainData(t *testing.T) {
 		checkFeatureState(&r, packages)
 		return strings.Join(r.Violations, "\n")
 	}
+	for _, source := range []string{
+		"type State struct{ keys map[string][]byte };func(s State) Keys()map[string][]byte{return s.keys}",
+		"type State struct{ keys map[string][]byte };func(s State) Key()[]byte{return (s.keys)[\"one\"]}",
+		"type private struct{ rows []int };func(p *private) Rows()[]int{return p.rows[:]}",
+		"type Rows []int;type State struct{ rows Rows };func(s State) Rows() []int{return []int(s.rows)}",
+	} {
+		if !strings.Contains(judge(source), "returns writable storage") {
+			t.Errorf("caller can change feature data: %s", source)
+		}
+	}
+	if got := judge("type State struct{ rows []int };func(s State) Rows()[]int{return append([]int(nil),s.rows...)}"); got != "" {
+		t.Error(got)
+	}
 	const state, engine = "type State struct { %s }\ntype Engine struct { State State }\n", "type State struct { open bool }\ntype content struct { rows []store.Row }\ntype Engine struct { State State; %s }\n"
 	for _, c := range []struct{ form, field string }{
 		{state, "Owner *Engine"}, {state, "Open bool"}, {state, "leak *store.Store"}, {state, "pending func()"}, {state, "hidden any"},

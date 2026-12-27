@@ -43,7 +43,7 @@ func TestDiagramClipboardNestedRenderIndicesAndCommandButton(t *testing.T) {
 			if tt.Clipboard() != want {
 				t.Fatal("wrong diagram copied")
 			}
-			mode := a.invokeReadingPresentation(p, "markdown.diagram", "test", cmdexec.Args{Target: strconv.Itoa(block.Index), Revision: block.Key, Mode: "source"})
+			mode := a.invokeReadingPresentation(p, "markdown.diagram", "test", focusExample{Target: strconv.Itoa(block.Index), Revision: block.Key, Mode: "source"})
 			if mode.Status != "completed" {
 				t.Fatal(mode)
 			}
@@ -57,7 +57,7 @@ func TestDiagramClipboardNestedRenderIndicesAndCommandButton(t *testing.T) {
 			if tt.Clipboard() != want {
 				t.Fatal("source mode command copied different code")
 			}
-			mode = a.invokeReadingPresentation(p, "markdown.diagram", "test", cmdexec.Args{Target: strconv.Itoa(block.Index), Revision: block.Key, Mode: "graph"})
+			mode = a.invokeReadingPresentation(p, "markdown.diagram", "test", focusExample{Target: strconv.Itoa(block.Index), Revision: block.Key, Mode: "graph"})
 			if mode.Status != "completed" {
 				t.Fatal(mode)
 			}
@@ -85,19 +85,19 @@ func TestDiagramClipboardNestedRenderIndicesAndCommandButton(t *testing.T) {
 				t.Fatal("query aliases cache")
 			}
 			a.selectPanelCommand("clipboard.copy")
-			a.commands.panel.State = a.commands.panel.WithField("kind", "diagram")
+			a.commandPanel.State = a.commandPanel.WithField("kind", "diagram")
 			if got := a.commandSuggestions("clipboard.copy", "target"); !reflect.DeepEqual(got, []string{strconv.Itoa(block.Index)}) {
 				t.Fatal("diagram candidates", got)
 			}
 			snapshot := a.snapshotCommandPanel()
 			b := &App{}
 			b.restoreCommandPanel(snapshot)
-			if b.commands.panel.Value("kind") != "diagram" || len(b.commands.executions) != 0 {
+			if b.commandPanel.Value("kind") != "diagram" || b.commands.Count() != 0 {
 				t.Fatal("diagram draft replayed")
 			}
 			before := tt.Clipboard()
 			p.fileBody = p.fileBody.WithRaw([]byte(strings.ReplaceAll(source, "A --> B", "A --> C")))
-			r = a.ExecuteUICommand(a.pageCommandRequest("clipboard.copy", string(cmdexec.EncodeArgs(cmdexec.Args{Kind: "diagram", Target: strconv.Itoa(block.Index), Revision: block.Key}))))
+			r = a.ExecuteUICommand(a.pageCommandRequest("clipboard.copy", string(cmdexec.EncodeArgs(markdownInput{Kind: "diagram", Target: strconv.Itoa(block.Index), Revision: block.Key}))))
 			if r.Status != "rejected" || tt.Clipboard() != before {
 				t.Fatal("stale diagram copied", r)
 			}

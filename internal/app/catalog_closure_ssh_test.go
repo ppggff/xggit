@@ -87,13 +87,13 @@ func TestCatalogClosureRealSSHOwnedReadCancellationAndRestore(t *testing.T) {
 	if len(pids) == 0 {
 		t.Fatal("owned real SSH page read did not start")
 	}
-	beforeCommands := len(a.commands.executions)
+	beforeCommands := a.commands.Count()
 	result := a.ExecuteUICommand(a.pageCommandRequest("catalog.close", `{"repository":"`+ref.SourceID+`"}`))
 	if result.Status != "completed" || result.Data.(catalogClosureResult).Closed != 1 || a.sessions.Len() != 1 || a.current() != local || len(presentationFacts(result, "repository.closed")) != 1 || p.fileJob.Busy {
 		t.Fatal("source closure failed to release its owned read", result.Status, result.Error)
 	}
 	receiveProfileCallback(t, q)()
-	if lateApplied != 0 || len(a.commands.executions) != beforeCommands+1 || a.sessions.Len() != 1 || a.current() != local || localPage.timeline.Draft().Text() != "keep replacement reading" {
+	if lateApplied != 0 || a.commands.Count() != beforeCommands+1 || a.sessions.Len() != 1 || a.current() != local || localPage.timeline.Draft().Text() != "keep replacement reading" {
 		t.Fatal("late read changed closed state or cleanup created unrelated command roots")
 	}
 	saved, ok := a.catalogReading(ref)
@@ -115,7 +115,7 @@ func TestCatalogClosureRealSSHOwnedReadCancellationAndRestore(t *testing.T) {
 	catalogLoadForTest(t, b)
 	b.restorePanels()
 	saved, ok = b.catalogReading(ref)
-	if !ok || saved.Pages[0].Inputs.Text != "remote unsent close reading" || len(b.prefs.OpenSessions) != 1 || b.prefs.OpenSessions[0].Path != local.repo.Location() || b.prefs.OpenSessions[0].Pages[0].Inputs.Text != "keep replacement reading" || len(b.commands.executions) != 0 || b.catalog.Slot().Busy || b.openJob.Busy {
+	if !ok || saved.Pages[0].Inputs.Text != "remote unsent close reading" || len(b.prefs.OpenSessions) != 1 || b.prefs.OpenSessions[0].Path != local.repo.Location() || b.prefs.OpenSessions[0].Pages[0].Inputs.Text != "keep replacement reading" || b.commands.Count() != 0 || b.catalog.Slot().Busy || b.openJob.Busy {
 		t.Fatal("remote closed reading restarted an action or lost input")
 	}
 	t.Log("actual SSH discovery and page-owned system read, formal source closure, original target/fact, remote PID release, late callback rejection, source reading and snapshot restart without command replay verified; model integration, not native UI")

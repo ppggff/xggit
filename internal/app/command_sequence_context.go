@@ -1,5 +1,7 @@
-// Cross-feature coordination. Check that the selected repository and page still match the invocation.
 package app
+
+// Cross-feature coordination. Check that the selected repository and page still match the
+// invocation.
 
 import (
 	"encoding/json"
@@ -26,7 +28,7 @@ func (a *App) sequenceLeafOwner(r *commandSequenceRun, def commandDefinition, va
 	if err := json.Unmarshal(raw, &target); err != nil {
 		return nil, nil, err
 	}
-	pageScoped := commandNeedsPage(def, cmdexec.Args{Panel: target.Panel, Scope: target.Scope, Kind: target.Kind})
+	pageScoped := commandNeedsPage(def, commandInput{Panel: target.Panel, Scope: target.Scope, Kind: target.Kind})
 	if !def.repository && !pageScoped {
 		return nil, nil, nil
 	}

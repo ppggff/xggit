@@ -6,13 +6,14 @@ import (
 	"testing"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
+	"xggit/internal/feature/panels"
 )
 
 func TestAuxiliaryPublicationRejectsMissingTerminalAndForeignExecutionBeforeCallbacks(t *testing.T) {
 	for _, scenario := range []string{"missing", "missing-kernel", "terminal", "canceled", "wrong-request", "wrong-command", "missing-intent", "missing-kind", "missing-swap", "closing"} {
 		t.Run(scenario, func(t *testing.T) {
 			a, _, _ := operationFixture(t)
-			v, err := a.resolveAuxiliary("panel.close", cmdexec.Args{Panel: "message"})
+			v, err := a.resolvePanelClose(panels.CloseRequest{Panel: "message"})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -60,7 +61,7 @@ func TestAuxiliaryPublicationKeepsPreparationAndSaveFailureBeforeStateSwap(t *te
 	for _, stage := range []string{"validation", "save"} {
 		t.Run(stage, func(t *testing.T) {
 			a, _, _ := operationFixture(t)
-			v, err := a.resolveAuxiliary("panel.close", cmdexec.Args{Panel: "message"})
+			v, err := a.resolvePanelClose(panels.CloseRequest{Panel: "message"})
 			if err != nil {
 				t.Fatal(err)
 			}

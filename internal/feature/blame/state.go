@@ -1,12 +1,15 @@
 package blame
 
 import (
+	"iter"
 	"math"
+	"slices"
 
 	"xggit/internal/blameview"
 	"xggit/internal/feature"
 	"xggit/internal/gitread"
 	"xggit/internal/readwait"
+	"xggit/internal/rowset"
 	"xggit/internal/stdwidgets"
 )
 
@@ -89,8 +92,13 @@ func (s State) Phase() readwait.Phase { return s.wait.Phase() }
 
 func (s State) Shown() bool { return s.shown }
 
-// Lines returns the lines that are shown, which callers must not change.
-func (s State) Lines() []gitread.BlameLine { return s.content.lines }
+func (s State) Count() int       { return s.content.Len() }
+func (s State) HasContent() bool { return s.content.lines != nil }
+func (s State) Identity() rowset.Identity[gitread.BlameLine] {
+	return rowset.IdentityOf(s.content.lines)
+}
+func (s State) All() iter.Seq[gitread.BlameLine] { return slices.Values(s.content.lines) }
+func (s State) Lines() []gitread.BlameLine       { return s.content.Lines() }
 
 // Row is the index of the selected line, or one that no line has.
 func (s State) Row() int { return s.row }

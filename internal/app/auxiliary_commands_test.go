@@ -21,7 +21,7 @@ func TestAuxiliaryMutatingDefinitionsHavePersistentActionKinds(t *testing.T) {
 	}
 }
 
-func auxiliaryRun(t *testing.T, a *App, id string, args cmdexec.Args) cmdexec.Result {
+func auxiliaryRun(t *testing.T, a *App, id string, args cmdexec.Payload) cmdexec.Result {
 	t.Helper()
 	r := a.ExecuteUICommand(a.pageCommandRequest(id, string(cmdexec.EncodeArgs(args))))
 	if r.Status != "completed" {
@@ -31,25 +31,25 @@ func auxiliaryRun(t *testing.T, a *App, id string, args cmdexec.Args) cmdexec.Re
 }
 func TestAuxiliaryFormSelectionBatchDraftAndDetachedFacts(t *testing.T) {
 	a, p, _ := readingFixture(t)
-	a.commands.panel.State = a.commands.panel.WithVisibility(true, a.commands.panel.Session())
+	a.commandPanel.State = a.commandPanel.WithVisibility(true, a.commandPanel.Session())
 	a.selectPanelCommand("history.search")
 	a.setCommandPanelResult(cmdexec.Result{CommandID: "prior", Status: "completed", Data: "Keep previous output"})
-	output := a.commands.panel.JSON()
-	editor := a.commands.panel.output
+	output := a.commandPanel.JSON()
+	editor := a.commandPanel.output
 	original := cloneUIQuery(p.timeline.Query())
 	seq := p.primaryJob.Seq
 	fp := viewerFingerprint(t, p.repo.Path)
 	cancelled := 0
 	a.current().undoRun.cancel = func() { cancelled++ }
-	r := auxiliaryRun(t, a, "commands.form", cmdexec.Args{Mode: "select", Target: "code.search", Fields: []cmdexec.FormField{{Name: "query", Value: "尚未提交的 query\nwith full text"}, {Name: "regexp", Value: "true"}}})
+	r := auxiliaryRun(t, a, "commands.form", formExample{Mode: "select", Target: "code.search", Fields: []cmdexec.FormField{{Name: "query", Value: "尚未提交的 query\nwith full text"}, {Name: "regexp", Value: "true"}}})
 	facts := presentationFacts(r, "command.form.applied")
-	if len(facts) != 1 || a.commands.panel.ID() != "code.search" || a.commands.panel.Value("query") != "尚未提交的 query\nwith full text" || a.commands.panel.Value("regexp") != "true" {
+	if len(facts) != 1 || a.commandPanel.ID() != "code.search" || a.commandPanel.Value("query") != "尚未提交的 query\nwith full text" || a.commandPanel.Value("regexp") != "true" {
 		t.Fatal("form not applied", r)
 	}
-	if a.commands.panel.JSON() != output || a.commands.panel.output != editor || p.primaryJob.Seq != seq || !reflect.DeepEqual(p.timeline.Query(), original) || cancelled != 0 {
+	if a.commandPanel.JSON() != output || a.commandPanel.output != editor || p.primaryJob.Seq != seq || !reflect.DeepEqual(p.timeline.Query(), original) || cancelled != 0 {
 		t.Fatal("editing executed/replaced output/canceled undo")
 	}
-	if auxiliaryOf(a.commands.executions[r.RequestID]).swap != nil {
+	if auxiliaryOf(a.commands.Execution(r.RequestID)).swap != nil {
 		t.Fatal("terminal retained draft closure")
 	}
 	raw, _ := json.Marshal(r)
@@ -63,14 +63,14 @@ func TestAuxiliaryFormSelectionBatchDraftAndDetachedFacts(t *testing.T) {
 	}
 	before := a.UIState()
 	token := before.CommandForm.Token
-	auxiliaryRun(t, a, "commands.form", cmdexec.Args{Mode: "edit", Target: "code.search", ProjectionToken: token, Fields: []cmdexec.FormField{{Name: "query", Value: ""}}})
-	if a.commands.panel.Value("query") != "" || a.UIState().CommandForm.Token == token {
+	auxiliaryRun(t, a, "commands.form", formExample{Mode: "edit", Target: "code.search", ProjectionToken: token, Fields: []cmdexec.FormField{{Name: "query", Value: ""}}})
+	if a.commandPanel.Value("query") != "" || a.UIState().CommandForm.Token == token {
 		t.Fatal("clear or token missing")
 	}
 	snapshot := a.snapshotCommandPanel()
 	b := &App{prefs: defaults()}
 	b.restoreCommandPanel(snapshot)
-	if !reflect.DeepEqual(snapshot.Values, b.snapshotCommandPanel().Values) || !b.commands.panel.Open() || len(b.commands.executions) != 0 || b.UIState().CommandForm.Token == a.UIState().CommandForm.Token {
+	if !reflect.DeepEqual(snapshot.Values, b.snapshotCommandPanel().Values) || !b.commandPanel.Open() || b.commands.Count() != 0 || b.UIState().CommandForm.Token == a.UIState().CommandForm.Token {
 		t.Fatal("draft recovery replayed or reused runtime fence")
 	}
 	if !reflect.DeepEqual(fp, viewerFingerprint(t, p.repo.Path)) {
@@ -80,11 +80,11 @@ func TestAuxiliaryFormSelectionBatchDraftAndDetachedFacts(t *testing.T) {
 }
 func TestAuxiliaryFormRejectedBatchIsAtomicAndCASIsCurrentForm(t *testing.T) {
 	a, _, _ := readingFixture(t)
-	a.commands.panel.State = a.commands.panel.WithVisibility(true, a.commands.panel.Session())
+	a.commandPanel.State = a.commandPanel.WithVisibility(true, a.commandPanel.Session())
 	a.selectPanelCommand("history.search")
 	before := a.UIState()
 	values := a.snapshotCommandPanel().Values
-	requests := []cmdexec.Args{
+	requests := []formExample{
 		{Mode: "select", Target: "unknown"},
 		{Mode: "edit", Target: "other.form", Fields: []cmdexec.FormField{{Name: "query", Value: "bad"}}},
 		{Mode: "edit", Fields: []cmdexec.FormField{{Name: "query", Value: "first"}, {Name: "unknown", Value: "second"}}},
@@ -95,7 +95,7 @@ func TestAuxiliaryFormRejectedBatchIsAtomicAndCASIsCurrentForm(t *testing.T) {
 	}
 	for _, args := range requests {
 		r := a.ExecuteUICommand(a.pageCommandRequest("commands.form", string(cmdexec.EncodeArgs(args))))
-		if r.Status != "rejected" || len(r.Receipts) != 0 || !reflect.DeepEqual(values, a.commands.panel.Values()) || a.UIState().Token != before.Token {
+		if r.Status != "rejected" || len(r.Receipts) != 0 || !reflect.DeepEqual(values, a.commandPanel.Values()) || a.UIState().Token != before.Token {
 			t.Fatal("invalid batch modified state", args, r)
 		}
 	}
@@ -105,37 +105,37 @@ func TestAuxiliaryFormRejectedBatchIsAtomicAndCASIsCurrentForm(t *testing.T) {
 			t.Fatal("malformed field accepted", r)
 		}
 	}
-	auxiliaryRun(t, a, "panel.close", cmdexec.Args{Panel: "commands"})
+	auxiliaryRun(t, a, "panel.close", panelExample{Panel: "commands"})
 	r := a.ExecuteUICommand(a.pageCommandRequest("commands.form", `{"mode":"edit","fields":[{"name":"query","value":"late"}]}`))
 	if r.Status != "rejected" {
 		t.Fatal("closed form accepted edit")
 	}
 	// Select/preset is also useful while closed, and never opens or executes it.
-	auxiliaryRun(t, a, "commands.form", cmdexec.Args{Mode: "select", Target: "results.export", Fields: []cmdexec.FormField{{Name: "mode", Value: "selected"}, {Name: "format", Value: "json"}}})
-	if a.commands.panel.Open() || a.exports.Slot().Busy || a.commands.panel.Value("format") != "json" {
+	auxiliaryRun(t, a, "commands.form", formExample{Mode: "select", Target: "results.export", Fields: []cmdexec.FormField{{Name: "mode", Value: "selected"}, {Name: "format", Value: "json"}}})
+	if a.commandPanel.Open() || a.exports.Slot().Busy || a.commandPanel.Value("format") != "json" {
 		t.Fatal("preset executed")
 	}
 }
 func TestAuxiliaryFormPreservesIncompleteJSONAndOwnCASIsNotSubmitted(t *testing.T) {
 	a, _, _ := readingFixture(t)
-	a.commands.panel.State = a.commands.panel.WithVisibility(true, a.commands.panel.Session())
-	auxiliaryRun(t, a, "commands.form", cmdexec.Args{Mode: "select", Target: "history.select"})
-	auxiliaryRun(t, a, "commands.form", cmdexec.Args{Mode: "edit", Fields: []cmdexec.FormField{{Name: "ranges", Value: "["}}})
-	if a.commands.panel.Value("ranges") != "[" {
+	a.commandPanel.State = a.commandPanel.WithVisibility(true, a.commandPanel.Session())
+	auxiliaryRun(t, a, "commands.form", formExample{Mode: "select", Target: "history.select"})
+	auxiliaryRun(t, a, "commands.form", formExample{Mode: "edit", Fields: []cmdexec.FormField{{Name: "ranges", Value: "["}}})
+	if a.commandPanel.Value("ranges") != "[" {
 		t.Fatal("incomplete JSON discarded")
 	}
 	saved := a.snapshotCommandPanel()
 	b := &App{}
 	b.restoreCommandPanel(saved)
-	if b.commands.panel.Value("ranges") != "[" {
+	if b.commandPanel.Value("ranges") != "[" {
 		t.Fatal("incomplete JSON lost at restart")
 	}
-	auxiliaryRun(t, a, "commands.form", cmdexec.Args{Mode: "select", Target: "commands.form"})
-	a.commands.panel.State = a.commands.panel.WithField("projectionToken", "preserved hidden draft")
+	auxiliaryRun(t, a, "commands.form", formExample{Mode: "select", Target: "commands.form"})
+	a.commandPanel.State = a.commandPanel.WithField("projectionToken", "preserved hidden draft")
 	spec, _ := findCommand("commands.form")
-	var args cmdexec.Args
+	var args draftInput
 	json.Unmarshal(a.panelCommandArguments(spec.UICommandSpec), &args)
-	if args.ProjectionToken != "" || a.commands.panel.Value("projectionToken") != "preserved hidden draft" {
+	if args.ProjectionToken != "" || a.commandPanel.Value("projectionToken") != "preserved hidden draft" {
 		t.Fatal("self-referential CAS submitted or draft deleted")
 	}
 	ids := a.commandSuggestions("commands.form", "target")
@@ -156,7 +156,7 @@ func TestAuxiliarySettingsCloseCancelsPendingApplyAndRejectsLateCallback(t *test
 	callback := <-queue
 	generation := gitTask(a).Seq
 	session := a.settings.State.Session()
-	closed := auxiliaryRun(t, a, "panel.close", cmdexec.Args{Panel: "settings"})
+	closed := auxiliaryRun(t, a, "panel.close", panelExample{Panel: "settings"})
 	fs := presentationFacts(closed, "panel.closed")
 	if a.settings.State.Open() || gitTask(a).Busy || gitTask(a).Seq != generation+1 || a.settings.State.Session() != session+1 || len(fs) != 1 || feature.PanelFact.In(fs[0].After).ProbeRunning {
 		t.Fatal("close didn't cancel probe", closed)
@@ -181,14 +181,14 @@ func TestAuxiliarySettingsSessionFenceAndUnrelatedProbe(t *testing.T) {
 				editForm(a, func(f *preferences.Form) { f.FontSize = 24 })
 				r = a.ExecuteUICommand(a.pageCommandRequest("settings.apply", `{}`))
 			} else {
-				r = a.ExecuteUICommand(a.pageCommandRequest("git.probe", string(cmdexec.EncodeArgs(cmdexec.Args{Executable: cmdexec.Text(wrapper)}))))
+				r = a.ExecuteUICommand(a.pageCommandRequest("git.probe", string(cmdexec.EncodeArgs(settingExample{Executable: cmdexec.Text(wrapper)}))))
 			}
 			callback := <-queue
 			if mode == "session" {
 				a.settings.State = a.settings.State.WithWindow(true, a.settings.State.Session()+1)
 				editForm(a, func(f *preferences.Form) { f.FontSize = 19 })
 			} else {
-				auxiliaryRun(t, a, "panel.close", cmdexec.Args{Panel: "settings"})
+				auxiliaryRun(t, a, "panel.close", panelExample{Panel: "settings"})
 				if !gitTask(a).Busy {
 					t.Fatal("unrelated probe was canceled")
 				}
@@ -207,9 +207,9 @@ func TestAuxiliarySettingsSessionFenceAndUnrelatedProbe(t *testing.T) {
 }
 func TestAuxiliaryPanelCloseIdempotentPreservesDraftsAndUndo(t *testing.T) {
 	a, _, _ := readingFixture(t)
-	a.commands.panel.State = a.commands.panel.WithVisibility(true, a.commands.panel.Session())
+	a.commandPanel.State = a.commandPanel.WithVisibility(true, a.commandPanel.Session())
 	a.selectPanelCommand("history.search")
-	a.commands.panel.State = a.commands.panel.WithField("query", "kept")
+	a.commandPanel.State = a.commandPanel.WithField("query", "kept")
 	a.messagePanel, a.navigator = a.messagePanel.WithOpen(true), a.navigator.WithOpen(true)
 	showHistory(a, true)
 	a.exports.State = a.exports.State.Saved("/owned/saved.body")
@@ -218,24 +218,24 @@ func TestAuxiliaryPanelCloseIdempotentPreservesDraftsAndUndo(t *testing.T) {
 	calls := 0
 	a.current().undoRun.cancel = func() { calls++ }
 	for _, panel := range []string{"commands", "settings", "message", "operations", "navigator", "export-notice"} {
-		r := auxiliaryRun(t, a, "panel.close", cmdexec.Args{Panel: panel})
+		r := auxiliaryRun(t, a, "panel.close", panelExample{Panel: panel})
 		if len(presentationFacts(r, "panel.closed")) != 1 {
 			t.Fatal("missing close fact", panel, r)
 		}
 		token := a.UIState().Token
-		r = auxiliaryRun(t, a, "panel.close", cmdexec.Args{Panel: panel})
+		r = auxiliaryRun(t, a, "panel.close", panelExample{Panel: panel})
 		if len(r.Receipts) != 0 || a.UIState().Token != token {
 			t.Fatal("idempotent close changed state", panel, r)
 		}
 	}
-	if calls != 0 || a.commands.panel.Value("query") != "kept" || settingsForm(a).Font != "unsaved font" || a.prefs.Font == "unsaved font" || a.exports.Slot().Busy {
+	if calls != 0 || a.commandPanel.Value("query") != "kept" || settingsForm(a).Font != "unsaved font" || a.prefs.Font == "unsaved font" || a.exports.Slot().Busy {
 		t.Fatal("close applied draft or canceled unrelated work")
 	}
 	a.current().undoRun.cancel = nil
 }
 func TestAuxiliaryActualFormInputAndSettingsEscapeRouteCommands(t *testing.T) {
 	a, _, _ := readingFixture(t)
-	a.commands.panel.State = a.commands.panel.WithVisibility(true, a.commands.panel.Session())
+	a.commandPanel.State = a.commandPanel.WithVisibility(true, a.commandPanel.Session())
 	a.selectPanelCommand("history.search")
 	tt := ui.NewTester(a.commandPanelView, 900, 700)
 	rect, ok := tt.Find("搜索内容")
@@ -245,15 +245,15 @@ func TestAuxiliaryActualFormInputAndSettingsEscapeRouteCommands(t *testing.T) {
 	tt.ClickAt(rect.X+rect.W+24, rect.Y+rect.H/2)
 	tt.Key(ui.Cmd, ui.KeyA)
 	tt.Type("new draft — not executed")
-	if a.commands.panel.Value("query") != "new draft — not executed" {
-		t.Fatal("form input didn't apply", a.commands.panel.Values(), a.error)
+	if a.commandPanel.Value("query") != "new draft — not executed" {
+		t.Fatal("form input didn't apply", a.commandPanel.Values(), a.error)
 	}
 	records := a.operationStore().Snapshot()
 	if records[len(records)-1].Command.ID != "commands.form" {
 		t.Fatal("input bypassed command")
 	}
 	tt.Key(0, ui.KeyEscape)
-	if a.commands.panel.Open() {
+	if a.commandPanel.Open() {
 		t.Fatal("Escape didn't close form")
 	}
 	records = a.operationStore().Snapshot()
@@ -274,7 +274,7 @@ func TestAuxiliaryActualFormInputAndSettingsEscapeRouteCommands(t *testing.T) {
 
 func TestAuxiliaryCommandFormCompositionAndMenuSwitchKeepTarget(t *testing.T) {
 	a, _, _ := readingFixture(t)
-	a.commands.panel.State = a.commands.panel.WithVisibility(true, a.commands.panel.Session())
+	a.commandPanel.State = a.commandPanel.WithVisibility(true, a.commandPanel.Session())
 	a.selectPanelCommand("history.search")
 	tt := ui.NewTester(a.commandPanelView, 900, 700)
 	rect, ok := tt.Find("搜索内容")
@@ -285,8 +285,8 @@ func TestAuxiliaryCommandFormCompositionAndMenuSwitchKeepTarget(t *testing.T) {
 	tt.Key(ui.Cmd, ui.KeyA)
 	tt.Compose("zhong", 5)
 	tt.Type("中文草稿")
-	if a.commands.panel.Value("query") != "中文草稿" || !a.commands.panel.Open() {
-		t.Fatal("composition failed", a.commands.panel.Values(), a.error)
+	if a.commandPanel.Value("query") != "中文草稿" || !a.commandPanel.Open() {
+		t.Fatal("composition failed", a.commandPanel.Values(), a.error)
 	}
 	if err := tt.Click("选择命令"); err != nil {
 		t.Fatal(err)
@@ -295,8 +295,8 @@ func TestAuxiliaryCommandFormCompositionAndMenuSwitchKeepTarget(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	if a.commands.panel.ID() != "code.search" || a.commands.panel.Value("query") != "Second" {
-		t.Fatal("old field overwrote newly selected form", a.commands.panel.Values(), a.error)
+	if a.commandPanel.ID() != "code.search" || a.commandPanel.Value("query") != "Second" {
+		t.Fatal("old field overwrote newly selected form", a.commandPanel.Values(), a.error)
 	}
 	rect, ok = tt.Find("搜索内容 *")
 	if !ok {
@@ -308,8 +308,8 @@ func TestAuxiliaryCommandFormCompositionAndMenuSwitchKeepTarget(t *testing.T) {
 	tt.ClickAt(rect.X+rect.W+24, rect.Y+rect.H/2)
 	tt.Key(ui.Cmd, ui.KeyA)
 	tt.Type("new target")
-	if a.commands.panel.Value("query") != "new target" || a.error != "" {
-		t.Fatal("new form focus/edit failed", a.commands.panel.Values(), a.error)
+	if a.commandPanel.Value("query") != "new target" || a.error != "" {
+		t.Fatal("new form focus/edit failed", a.commandPanel.Values(), a.error)
 	}
 }
 func TestAuxiliaryModalBackdropAndEscapeUseCloseWithoutReplay(t *testing.T) {
@@ -320,7 +320,7 @@ func TestAuxiliaryModalBackdropAndEscapeUseCloseWithoutReplay(t *testing.T) {
 				var view func(*ui.Context)
 				switch panel {
 				case "commands":
-					a.commands.panel.State = a.commands.panel.WithVisibility(true, a.commands.panel.Session())
+					a.commandPanel.State = a.commandPanel.WithVisibility(true, a.commandPanel.Session())
 					a.selectPanelCommand("history.search")
 					view = a.commandPanelView
 				case "settings":

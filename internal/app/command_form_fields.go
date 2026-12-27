@@ -1,9 +1,12 @@
-// Registration. Visibility, empty-value and normalization rules shared by controls and submission.
 package app
+
+// Registration. Visibility, empty-value and normalization rules shared by controls and
+// submission.
 
 import (
 	"encoding/json"
 	"strings"
+	"xggit/internal/feature/clipboard"
 	"xggit/internal/feature/favorites"
 	"xggit/internal/feature/history"
 	"xggit/internal/feature/search"
@@ -18,14 +21,14 @@ func (f commandForm) shows(a *App, field string, v map[string]string) bool {
 }
 func (a *App) panelCommandArguments(spec UICommandSpec) json.RawMessage {
 	f := commandFormFor(spec.ID)
-	return a.commands.panel.Arguments(spec.Parameters, func(name string, v map[string]string) bool { return f.shows(a, name, v) }, f.includeEmpty)
+	return a.commandPanel.Arguments(spec.Parameters, func(name string, v map[string]string) bool { return f.shows(a, name, v) }, f.includeEmpty)
 }
 func registerFormFields(forms commandForms) {
 	forms.register(func(f *commandForm) {
 		f.visible = func(a *App, field string, v map[string]string) bool { return field != "projectionToken" }
 	}, "commands.form")
 	forms.register(func(f *commandForm) {
-		f.visible = func(a *App, field string, v map[string]string) bool { return clipboardFormField(field, v) }
+		f.visible = func(a *App, field string, v map[string]string) bool { return clipboard.FormField(field, v) }
 	}, "clipboard.copy")
 	forms.register(func(f *commandForm) {
 		f.visible = func(a *App, field string, v map[string]string) bool { return favorites.Asks(field, v) }

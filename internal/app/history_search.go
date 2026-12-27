@@ -1,12 +1,13 @@
 package app
 
-// Cross-feature coordination. Connect result selection and continuation to the
-// original read and cache display matchers.
+// Cross-feature coordination. Connect result selection and continuation to the original read
+// and cache display matchers.
 
 import (
 	"fmt"
 	"regexp"
 	"xggit/internal/cmdexec"
+	"xggit/internal/feature/history"
 	"xggit/internal/gitread"
 	"xggit/internal/pagekind"
 	"xggit/internal/searchterm"
@@ -48,7 +49,7 @@ func (a *App) stepHistory(e *cmdexec.Execution, s *session, p *page, delta int) 
 		a.history(s, p, true)
 		return nil
 	}
-	intent, err := a.resolveHistorySelection(cmdexec.Args{Repository: a.repositoryCommandKey(s), Page: p.id, Mode: "replace", Commits: []string{id}})
+	intent, err := a.resolveHistorySelection(history.SelectRequest{Repository: a.repositoryCommandKey(s), Page: p.id, Mode: "replace", Commits: []string{id}})
 	if err != nil {
 		return err
 	}

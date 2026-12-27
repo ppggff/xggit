@@ -1,5 +1,8 @@
 package app
 
+// Native mount. Mount the About window and route its menu and button reports to the active
+// session.
+
 import (
 	"encoding/json"
 
@@ -28,7 +31,7 @@ func (a *App) aboutAppMenu() *mygo.MenuItem {
 		if a.win != nil {
 			a.win.Show()
 			a.win.Focus()
-			a.win.Update(func() { a.invokeCommand("app.about", "menu", cmdexec.Args{}) })
+			a.win.Update(func() { a.invokeCommand("app.about", "menu", cmdexec.Empty{}) })
 		}
 	}}
 	return &mygo.MenuItem{Role: mygo.RoleAppMenu, Submenu: []*mygo.MenuItem{
@@ -69,7 +72,7 @@ func (a *App) consumeAboutActions(frame updatesview.Snapshot, actions []updatesu
 		switch {
 		case action.Kind == updatesview.Close && (action.Source == "button" || action.Source == "internal"):
 			request.ID = "panel.close"
-			request.Arguments = cmdexec.EncodeArgs(cmdexec.Args{Panel: "about", ProjectionToken: v.Token})
+			request.Arguments = cmdexec.EncodeArgs(aboutCloseInput{Panel: "about", ProjectionToken: v.Token})
 		case action.Source == "link" && ((action.Kind == v.Project.Kind && action.Key == v.Project.Key) ||
 			(action.Kind == v.Releases.Kind && action.Key == v.Releases.Key)):
 			request.ID = "about.link"
@@ -92,3 +95,17 @@ type aboutHost struct{ featureHost }
 
 func (h aboutHost) About() about.State              { return h.a.about.state }
 func (h aboutHost) Browser() func(url string) error { return h.a.openExternal }
+
+type aboutCloseInput struct {
+	cmdexec.Empty
+	ProjectionToken string `json:"projectionToken,omitempty"`
+	Panel           string `json:"panel,omitempty"`
+}
+
+func (a *App) setAboutWindow(open bool, session uint64) {
+	a.about.state = a.about.state.WithOpen(open, session)
+}
+
+func (a *App) loadAbout(notes string) {
+	a.about.state = about.New(notes)
+}

@@ -1,8 +1,14 @@
 package app
 
+// Cross-feature coordination. Coordinate the operation store lifetime and observation with
+// application state.
+
 import (
+	"context"
 	"encoding/json"
+	"path/filepath"
 	"sort"
+	"time"
 	"xggit/internal/feature/operations"
 	"xggit/internal/operation"
 )
@@ -88,7 +94,7 @@ func (a *App) operationState(s *session, target ...*page) []byte {
 			}
 			v.InfoOpen = p.info.Info()
 			v.FileFilter, v.AppFilesLayout, v.AppFilesOrder = p.files.Options().Saved()
-			v.FilesHidden = p.filesHidden
+			v.FilesHidden = p.files.Hidden()
 			v.DetailsHidden = p.info.Hidden()
 			v.TreeCollapsed = p.files.Collapsed()
 			v.StashPart = p.info.Part()
@@ -155,4 +161,19 @@ func (a *App) operationState(s *session, target ...*page) []byte {
 		return []byte(`{"Version":1,"Complete":false}`)
 	}
 	return data
+}
+
+func (a *App) startOperationStore(path string) {
+	if path != "" {
+		a.actions = operation.Open(filepath.Join(filepath.Dir(path), "operations"))
+	} else {
+		a.actions = operation.New()
+	}
+	a.actions.SetEnabled(!a.prefs.OperationsDisabled)
+}
+
+func (a *App) closeOperationStore() {
+	ctx, cancel := context.WithTimeout(context.Background(), 250*time.Millisecond)
+	defer cancel()
+	a.actions.Close(ctx)
 }

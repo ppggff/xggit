@@ -22,7 +22,7 @@ func TestCollaborationFileCompletionProtectsLateInput(t *testing.T) {
 			}
 			t.Run(route+"/"+name, func(t *testing.T) {
 				a, p, wait := collaborationFixture(t)
-				readRun(t, a, wait, "file.select", cmdexec.Args{Path: "other.txt"})
+				readRun(t, a, wait, "file.select", fileSelectionInput{Path: "other.txt"})
 				anchor, err := collaborationLineAnchor(p, "new", 1, 1)
 				if err != nil {
 					t.Fatal(err)
@@ -45,16 +45,16 @@ func TestCollaborationFileCompletionProtectsLateInput(t *testing.T) {
 				tt.Type("saved")
 				draftID := p.id + "/" + p.notes.Editing()
 				q := fileSelectionQueue(a)
-				args := cmdexec.Args{Page: p.id, Path: "README.md"}
+				var args cmdexec.Payload = tabExample{Page: p.id, Path: "README.md"}
 				if route == "detail.mode" {
-					args = cmdexec.Args{Page: p.id, Mode: "tree"}
+					args = actionExample{Page: p.id, Mode: "tree"}
 				}
 				if route == "file.side" {
-					args = cmdexec.Args{Page: p.id, Side: "old"}
+					args = displayExample{Page: p.id, Side: "old"}
 				}
 				if route == "history.select" {
 					p.detailJob.Result = "input_blocked"
-					args = cmdexec.Args{Page: p.id, Mode: "replace", Commits: []string{p.commit.OID}}
+					args = historyChoiceInput{Page: p.id, Mode: "replace", Commits: []string{p.commit.OID}}
 				}
 				result := a.ExecuteUICommand(a.pageCommandRequest(route, string(cmdexec.EncodeArgs(args))))
 				if result.Status != "accepted" {
@@ -105,12 +105,12 @@ func TestCollaborationAsyncPagePublication(t *testing.T) {
 			t.Run(fmt.Sprintf("%s/%v", route, composing), func(t *testing.T) {
 				a, p, wait := collaborationFixture(t)
 				s := a.current()
-				args := cmdexec.Args{Page: p.id}
+				args := tabExample{Page: p.id}
 				if route == "navigation.recent.open" {
-					readRun(t, a, wait, "code.search", cmdexec.Args{Query: cmdexec.Text("new")})
+					readRun(t, a, wait, "code.search", historyExample{Query: cmdexec.Text("new")})
 					visit := rememberRecentPage(t, a, a.current().current())
 					closePageForTest(t, a, s)
-					args = cmdexec.Args{Target: navigator.RecordID(visit)}
+					args = tabExample{Target: navigator.RecordID(visit)}
 				} else if route == "stash.open" {
 					creationStash(t, a, p)
 					args.Target = s.stashes[0].Name
@@ -171,7 +171,7 @@ func TestCollaborationAsyncPagePublication(t *testing.T) {
 
 func TestCollaborationAsyncSaveFailureAndRetry(t *testing.T) {
 	a, p, wait := collaborationFixture(t)
-	readRun(t, a, wait, "file.select", cmdexec.Args{Path: "other.txt"})
+	readRun(t, a, wait, "file.select", fileSelectionInput{Path: "other.txt"})
 	anchor, err := collaborationLineAnchor(p, "new", 1, 1)
 	if err != nil {
 		t.Fatal(err)
@@ -194,7 +194,7 @@ func TestCollaborationAsyncSaveFailureAndRetry(t *testing.T) {
 	tt.Type("saved")
 	draftID := p.id + "/" + p.notes.Editing()
 	q := fileSelectionQueue(a)
-	result := a.ExecuteUICommand(a.pageCommandRequest("file.select", string(cmdexec.EncodeArgs(cmdexec.Args{Page: p.id, Path: "README.md"}))))
+	result := a.ExecuteUICommand(a.pageCommandRequest("file.select", string(cmdexec.EncodeArgs(tabExample{Page: p.id, Path: "README.md"}))))
 	path := filepath.Join(filepath.Dir(prefPath()), "collaboration.json")
 	backup := path + ".old"
 	if err := os.Rename(path, backup); err != nil {
@@ -227,7 +227,7 @@ func TestCollaborationAsyncSaveFailureAndRetry(t *testing.T) {
 	if err := tt.Click("重试保存草稿"); err != nil {
 		t.Fatal(err)
 	}
-	retry := a.ExecuteUICommand(a.pageCommandRequest("file.select", string(cmdexec.EncodeArgs(cmdexec.Args{Page: p.id, Path: "other.txt"}))))
+	retry := a.ExecuteUICommand(a.pageCommandRequest("file.select", string(cmdexec.EncodeArgs(tabExample{Page: p.id, Path: "other.txt"}))))
 	if retry.Status != "accepted" {
 		t.Fatal("same-file retry skipped reading", retry.Status, retry.Error)
 	}
@@ -239,7 +239,7 @@ func TestCollaborationAsyncSaveFailureAndRetry(t *testing.T) {
 
 func TestCollaborationPendingSameTargetKeepsEditor(t *testing.T) {
 	a, p, wait := collaborationFixture(t)
-	readRun(t, a, wait, "file.select", cmdexec.Args{Path: "other.txt"})
+	readRun(t, a, wait, "file.select", fileSelectionInput{Path: "other.txt"})
 	anchor, err := collaborationLineAnchor(p, "new", 1, 1)
 	if err != nil {
 		t.Fatal(err)
@@ -281,7 +281,7 @@ func TestCollaborationPendingSameTargetKeepsEditor(t *testing.T) {
 
 func TestCollaborationExternalDirtyWaitsForInput(t *testing.T) {
 	a, p, wait := collaborationFixture(t)
-	readRun(t, a, wait, "file.select", cmdexec.Args{Path: "other.txt"})
+	readRun(t, a, wait, "file.select", fileSelectionInput{Path: "other.txt"})
 	collabRun(t, a, p, "collaboration.view", collaboration.Request{Kind: "edit", Target: "thread:commit:" + p.commit.OID})
 	tt := ui.NewTester(a.view, 1200, 900)
 	if err := tt.Click("讨论草稿"); err != nil {
@@ -321,9 +321,9 @@ func TestCollaborationWorkingReadRetainsFrozenDraft(t *testing.T) {
 				if err := os.WriteFile(filepath.Join(h.repo.Path, "README.md"), []byte("# working\n"), 0600); err != nil {
 					t.Fatal(err)
 				}
-				readRun(t, a, wait, "workspace.open", cmdexec.Args{})
+				readRun(t, a, wait, "workspace.open", cmdexec.Empty{})
 				p := a.current().current()
-				readRun(t, a, wait, "file.select", cmdexec.Args{Path: "other.txt"})
+				readRun(t, a, wait, "file.select", fileSelectionInput{Path: "other.txt"})
 				anchor := collaborationAnchor(p)
 				if inline {
 					var err error
@@ -341,7 +341,7 @@ func TestCollaborationWorkingReadRetainsFrozenDraft(t *testing.T) {
 				}
 				tt.Type("saved")
 				q := fileSelectionQueue(a)
-				r := a.ExecuteUICommand(a.pageCommandRequest("file.select", string(cmdexec.EncodeArgs(cmdexec.Args{Page: p.id, Path: "README.md"}))))
+				r := a.ExecuteUICommand(a.pageCommandRequest("file.select", string(cmdexec.EncodeArgs(tabExample{Page: p.id, Path: "README.md"}))))
 				if r.Status != "accepted" {
 					t.Fatal(r.Error)
 				}

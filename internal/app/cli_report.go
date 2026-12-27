@@ -1,5 +1,6 @@
-// Cross-feature coordination. Join the current CLI report to its settings session.
 package app
+
+// Cross-feature coordination. Join the current CLI report to its settings session.
 
 import (
 	"xggit/internal/feature/cli"

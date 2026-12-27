@@ -1,12 +1,14 @@
 package app
 
+// Native mount. Mount the log console and record viewer and validate actions against their
+// frames.
+
 import (
 	"fmt"
 	"slices"
 
 	"github.com/egoist/mygo/ui"
 
-	"xggit/internal/cmdexec"
 	"xggit/internal/feature/logs"
 	"xggit/internal/feature/operations"
 	"xggit/internal/logui"
@@ -32,7 +34,7 @@ func (a *App) logsPanel(c *ui.Context) logs.Panel {
 		color := paint.Control(name)
 		f.Icons = append(f.Icons, logview.Icon{Name: name, Image: appIcons[name], Color: color})
 	}
-	if m, err := a.readerMount(cmdexec.Args{Scope: "diagnostic", Target: "source"}); err == nil {
+	if m, err := a.readerMount(readerInput{Scope: "diagnostic", Target: "source"}); err == nil {
 		fields := readerBinding{args: m.args}
 		f.Reader = logs.Reader{Token: m.identity, Source: m.args.Source, FindKey: fields.fieldKey("find"), GoToKey: fields.fieldKey("goto")}
 		if a.readerFocus.Token == m.identity {
@@ -56,9 +58,7 @@ func (a *App) consumeLogs(p logs.Panel, report logui.Report, record bool) error 
 	if err := a.logs.Install(p, report, record); err != nil {
 		return err
 	}
-	if report.FocusConsumed != 0 && report.FocusConsumed == a.readerFocus.Serial && a.readerFocus.Token == detail.ReaderToken {
-		a.readerFocus.Token, a.readerFocus.Kind = "", ""
-	}
+	a.consumeReaderFocus(report.FocusConsumed, detail.ReaderToken)
 	for _, action := range report.Actions {
 		if !slices.Contains([]string{"button", "menu", "shortcut", "internal"}, action.Source) {
 			return fmt.Errorf("未知日志事件来源")
@@ -94,7 +94,7 @@ func (a *App) logsView(c *ui.Context) {
 		report := a.logsUI.Console(c, p.Model)
 		a.logs.Drawn(p)
 		if err := a.consumeLogs(p, report, false); err != nil {
-			a.error = err.Error()
+			a.reportError(err.Error())
 		}
 	}
 	a.logRecordView(c)
@@ -107,7 +107,7 @@ func (a *App) logRecordView(c *ui.Context) {
 	a.mountLogs(c)
 	p := a.logsPanel(c)
 	if err := a.consumeLogs(p, a.logsUI.Detail(c, p.Model), true); err != nil {
-		a.error = err.Error()
+		a.reportError(err.Error())
 	}
 	if shown, ok := a.logs.DrawnText(); ok && a.logs.State.DetailOpen() {
 		a.registerNativeKeyboard("diagnostic/detail/"+a.logs.State.Section(), "log", p.Model.Detail().Scene, "", shown.Identity, shown.Version)

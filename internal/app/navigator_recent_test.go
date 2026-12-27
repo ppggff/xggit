@@ -30,7 +30,7 @@ func TestRecentPagesRealGitReopenReuseAndPersistence(t *testing.T) {
 				if kind == "blame" {
 					command = "file.blame"
 				}
-				readRun(t, a, wait, command, cmdexec.Args{Revision: rev, Path: "other.txt"})
+				readRun(t, a, wait, command, tabExample{Revision: rev, Path: "other.txt"})
 				p := a.current().current()
 				visit := rememberRecentPage(t, a, p)
 				id := navigator.RecordID(visit)
@@ -63,7 +63,7 @@ func TestRecentPagesRealGitReopenReuseAndPersistence(t *testing.T) {
 					t.Fatal("bookmark and recent page did not merge", matches)
 				}
 				a.executeNavigator(matches[0])
-				request := a.commands.order[len(a.commands.order)-1]
+				request := a.commands.LatestID()
 				accepted, _ := a.UICommandResult(request)
 				if accepted.CommandID != "navigation.recent.open" || accepted.Status != "accepted" || s.current() != origin || s.pages.Len() != before {
 					t.Fatal("candidate bypassed command or published before reading", accepted)
@@ -80,7 +80,7 @@ func TestRecentPagesRealGitReopenReuseAndPersistence(t *testing.T) {
 				}
 				// The same stable command reuses the page and keeps its reading.
 				p.files = p.files.WithOptions(p.files.Options().WithFilter("unsubmitted filter"))
-				readRun(t, a, wait, "navigation.recent.open", cmdexec.Args{Target: navigator.RecordID(a.prefs.NavigatorRecent.At(0))})
+				readRun(t, a, wait, "navigation.recent.open", navigatorInput{Target: navigator.RecordID(a.prefs.NavigatorRecent.At(0))})
 				if s.current() != p || s.pages.Len() != before+1 || p.files.Options().Filter() != "unsubmitted filter" {
 					t.Fatal("reuse duplicated/reset the page")
 				}
@@ -150,7 +150,7 @@ func TestRecentPagesFailureAndLateCompletionKeepOrigin(t *testing.T) {
 			a, origin, wait := readingFixture(t)
 			s := a.current()
 			if mode == "reuse-recent-current" {
-				readRun(t, a, wait, "file.blame", cmdexec.Args{Revision: s.repo.Head, Path: "other.txt"})
+				readRun(t, a, wait, "file.blame", tabExample{Revision: s.repo.Head, Path: "other.txt"})
 				origin = s.current()
 			}
 			v := navVisit{Common: s.repo.Identity(), Worktree: s.repo.Path, Kind: "page", PageKind: "blame", Target: s.repo.Head, Path: "other.txt", Label: "blame"}
@@ -175,11 +175,11 @@ func TestRecentPagesFailureAndLateCompletionKeepOrigin(t *testing.T) {
 				before.Query.Text = ""
 				s.pushUndo(undoCommand{kind: "filter", pageID: origin.id, worktree: s.repo.Path, before: before, after: after})
 				if mode == "redo" {
-					readRun(t, a, wait, "history.undo", cmdexec.Args{})
+					readRun(t, a, wait, "history.undo", cmdexec.Empty{})
 				}
 			}
 			if mode == "missing" || mode == "missing-revision" {
-				r := wait(a.ExecuteUICommand(a.pageCommandRequest("navigation.recent.open", string(cmdexec.EncodeArgs(cmdexec.Args{Target: navigator.RecordID(v)})))))
+				r := wait(a.ExecuteUICommand(a.pageCommandRequest("navigation.recent.open", string(cmdexec.EncodeArgs(navigatorInput{Target: navigator.RecordID(v)})))))
 				if r.Status != "failed" || s.current() != origin || s.pages.Len() != 1 || s.recentJob.Err == "" {
 					t.Fatal("failure replaced origin", r)
 				}
@@ -187,7 +187,7 @@ func TestRecentPagesFailureAndLateCompletionKeepOrigin(t *testing.T) {
 			}
 			queue := make(chan func(), 100)
 			a.uiPost = func(fn func()) { queue <- fn }
-			r := a.ExecuteUICommand(a.pageCommandRequest("navigation.recent.open", string(cmdexec.EncodeArgs(cmdexec.Args{Target: navigator.RecordID(v)}))))
+			r := a.ExecuteUICommand(a.pageCommandRequest("navigation.recent.open", string(cmdexec.EncodeArgs(navigatorInput{Target: navigator.RecordID(v)}))))
 			var callback func()
 			select {
 			case callback = <-queue:
@@ -203,15 +203,15 @@ func TestRecentPagesFailureAndLateCompletionKeepOrigin(t *testing.T) {
 			case "switch-away-back":
 				other := newPage(s.repo, "other", "compare")
 				s.pages.Append(other)
-				a.invokeCommand("page.activate", "test", cmdexec.Args{Page: s.pages.At(1).id})
-				a.invokeCommand("page.activate", "test", cmdexec.Args{Page: s.pages.At(0).id})
+				a.invokeCommand("page.activate", "test", cmdexec.Address{Page: s.pages.At(1).id})
+				a.invokeCommand("page.activate", "test", cmdexec.Address{Page: s.pages.At(0).id})
 			case "reuse-current":
 				// Another successful navigation, even to the current page,
 				// supersedes the pending opening.
 				a.executeNavigator(navCandidate{Kind: "page", Owner: s, Page: origin, Common: s.repo.Identity(), Worktree: s.repo.Path})
 			case "reuse-recent-current":
 				other := a.prefs.NavigatorRecent.At(1)
-				steering := a.ExecuteUICommand(a.pageCommandRequest("navigation.recent.open", string(cmdexec.EncodeArgs(cmdexec.Args{Target: navigator.RecordID(other)}))))
+				steering := a.ExecuteUICommand(a.pageCommandRequest("navigation.recent.open", string(cmdexec.EncodeArgs(navigatorInput{Target: navigator.RecordID(other)}))))
 				if steering.Status != "completed" {
 					t.Fatal(steering)
 				}
@@ -220,9 +220,9 @@ func TestRecentPagesFailureAndLateCompletionKeepOrigin(t *testing.T) {
 			case "switch-source":
 				s.repo = &gitread.Repo{Common: "/different/.git", Path: s.repo.Path}
 			case "search-navigation", "undo", "redo":
-				command, args := "search.navigate", cmdexec.Args{Direction: "next"}
+				command, args := "search.navigate", navigatorInput{Direction: "next"}
 				if mode == "undo" || mode == "redo" {
-					command, args = "history."+mode, cmdexec.Args{}
+					command, args = "history."+mode, navigatorInput{}
 				}
 				steering := a.ExecuteUICommand(a.pageCommandRequest(command, string(cmdexec.EncodeArgs(args))))
 				if steering.Status == "rejected" || steering.Status == "failed" {

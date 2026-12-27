@@ -1,5 +1,6 @@
-// Cross-feature coordination. Reconcile runtime tabs with startup and catalog readings.
 package app
+
+// Cross-feature coordination. Reconcile runtime tabs with startup and catalog readings.
 
 import (
 	"xggit/internal/feature/sidebar"
@@ -31,7 +32,7 @@ type savedSession struct {
 }
 
 func (a *App) captureSessions() {
-	a.prefs.OpenSessions, a.prefs.ActiveRepo = a.captureSessionState()
+	a.installOpenReadings(a.captureSessionState())
 }
 
 // Capture the current owner-thread reading, without changing prefs mirrors or

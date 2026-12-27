@@ -21,7 +21,7 @@ func TestStartupPanelRestoreCannotOverwriteAcceptedDraft(t *testing.T) {
 	// Startup installs application panels before exposing input or automation.
 	a.restorePanels()
 	// Repository recovery can still be slow when the first edit arrives.
-	auxiliaryRun(t, a, "settings.edit", cmdexec.Args{Fields: []cmdexec.FormField{{Name: "font", Value: "new-accepted-draft"}, {Name: "fontSize", Value: "1e"}}})
+	auxiliaryRun(t, a, "settings.edit", settingExample{Fields: []cmdexec.FormField{{Name: "font", Value: "new-accepted-draft"}, {Name: "fontSize", Value: "1e"}}})
 	if a.resume.panels != nil || settingsForm(a).Font != "new-accepted-draft" {
 		t.Fatal("application drafts were not installed before command admission")
 	}
@@ -43,7 +43,7 @@ func TestStartupPanelRestoreCannotOverwriteAcceptedDraft(t *testing.T) {
 	}
 	b := &App{prefs: a.prefs, resume: &workspaceRuntime{panels: &saved.Panels}, openQueue: []string{"slow again"}}
 	b.restorePanels()
-	if settingsForm(b).Font != "new-accepted-draft" || b.settings.State.Numbers(b.tr)["fontSize"].Text != "1e" || len(b.commands.executions) != 0 {
+	if settingsForm(b).Font != "new-accepted-draft" || b.settings.State.Numbers(b.tr)["fontSize"].Text != "1e" || b.commands.Count() != 0 {
 		t.Fatal("cold recovery lost drafts or replayed an operation")
 	}
 }
@@ -62,7 +62,7 @@ func TestStartupPickerRestoreUsesOriginalEpoch(t *testing.T) {
 			t.Fatal("picker not deferred")
 		}
 		if changed {
-			auxiliaryRun(t, a, "navigation.files.open", cmdexec.Args{})
+			auxiliaryRun(t, a, "navigation.files.open", cmdexec.Empty{})
 		}
 		raw, err := a.workspaceSnapshot()
 		if err != nil {
@@ -114,8 +114,8 @@ func TestStartupNavigatorBindsContextWithoutReplacingDrafts(t *testing.T) {
 			t.Fatal("bad early navigator installation")
 		}
 		if reopen {
-			auxiliaryRun(t, a, "panel.close", cmdexec.Args{Panel: "navigator"})
-			auxiliaryRun(t, a, "navigation.open", cmdexec.Args{})
+			auxiliaryRun(t, a, "panel.close", panelExample{Panel: "navigator"})
+			auxiliaryRun(t, a, "navigation.open", cmdexec.Empty{})
 		}
 		a.sessions = workspacenav.Of(owner)
 		a.openQueue = nil
@@ -151,7 +151,7 @@ func TestStartupPickerSameFrameInputCannotConsumeOldPose(t *testing.T) {
 	_ = ui.NewTester(func(c *ui.Context) {
 		a.beginKeyboardInputs()
 		if !mounted {
-			auxiliaryRun(t, a, "navigation.files.open", cmdexec.Args{})
+			auxiliaryRun(t, a, "navigation.files.open", cmdexec.Empty{})
 			mounted = true
 		}
 		input := renderTextValueForTest(c, a, key, "new picker text").Element.Width(220).Label("new picker")

@@ -16,7 +16,7 @@ func TestKeyboardInactiveWindowPreservesInputRestorePose(t *testing.T) {
 	if before == "" {
 		t.Fatal("missing focused input")
 	}
-	roots := len(a.commands.order)
+	roots := a.commands.Len()
 	tt.SetFocused(false)
 	settleKeyboard(tt)
 	raw, err := a.workspaceSnapshot()
@@ -30,7 +30,7 @@ func TestKeyboardInactiveWindowPreservesInputRestorePose(t *testing.T) {
 	if saved.Focus != before || !saved.Inputs[before].Focused {
 		t.Fatal("window deactivation erased restoration target", saved.Focus, saved.Inputs[before])
 	}
-	if len(a.commands.order) != roots {
+	if a.commands.Len() != roots {
 		t.Fatal("deactivation replayed commands")
 	}
 	tt.SetFocused(true)

@@ -1,6 +1,7 @@
-// Cross-feature coordination. Bridge this owner's checkpoint to the
-// original workspace schema without replaying its commands.
 package app
+
+// Cross-feature coordination. Convert saved run progress and step errors without executing
+// the sequence again.
 
 import (
 	"maps"

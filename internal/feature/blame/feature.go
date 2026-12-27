@@ -99,7 +99,7 @@ func (p Page) blocked() string {
 		return "请等待读取完成"
 	case !p.Open:
 		return "请先打开 Blame 页面"
-	case len(p.State.Lines()) == 0:
+	case len(p.State.content.lines) == 0:
 		return "当前 Blame 没有可操作的行"
 	}
 	return ""
@@ -139,7 +139,7 @@ func (s State) Navigation(lines, selection string) *Navigation {
 }
 
 func summary(p Page, row int) feature.SelectionSummary {
-	lines := p.State.Lines()
+	lines := p.State.content.lines
 	v := feature.SelectionSummary{Kind: "blame", Revision: p.Revision, Path: p.Path, Count: len(lines)}
 	if row >= 0 && row < len(lines) {
 		v.Line, v.Commit, v.Index, v.SelectedCount = lines[row].Line, lines[row].OID, row+1, 1

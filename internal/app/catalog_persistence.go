@@ -1,11 +1,9 @@
 package app
 
+// Cross-feature coordination. Match persisted open sessions and source readings to the
+// restored catalog.
+
 import (
-	"bytes"
-	"crypto/sha256"
-	"fmt"
-	"os"
-	"path/filepath"
 	"sort"
 
 	"xggit/internal/repocatalog"
@@ -60,7 +58,7 @@ func (a *App) catalogPrepareRestore() {
 					replacement = savedSession{Path: sourceaccess.Location(c, entry.Sources[entry.DefaultSourceID]), EntryID: selected.EntryID, SourceID: selected.SourceID}
 				}
 				if a.prefs.ActiveRepo == saved.Path {
-					a.prefs.ActiveRepo = replacement.Path
+					a.redirectActiveSource(replacement.Path)
 				}
 				saved = replacement
 			}
@@ -71,7 +69,7 @@ func (a *App) catalogPrepareRestore() {
 		}
 		sessions = append(sessions, saved)
 	}
-	a.prefs.OpenSessions = sessions
+	a.installOpenReadings(sessions, a.prefs.ActiveRepo)
 }
 func (a *App) savedCatalogSources() []string {
 	keys := make([]string, 0, len(a.sourceReadings))
@@ -81,49 +79,6 @@ func (a *App) savedCatalogSources() []string {
 	sort.Strings(keys)
 	return keys
 }
-func (a *App) backupWorkspaceSchema() error {
-	w := a.resume
-	if w == nil || len(w.legacySchema) == 0 {
-		return nil
-	}
-	dir := filepath.Join(workspacePath(), "schema-backups")
-	if err := os.MkdirAll(dir, 0700); err != nil {
-		return err
-	}
-	name := filepath.Join(dir, fmt.Sprintf("session-v1-%x.json", sha256.Sum256(w.legacySchema)))
-	if data, err := os.ReadFile(name); err == nil {
-		if !bytes.Equal(data, w.legacySchema) {
-			return fmt.Errorf("会话版本备份不匹配")
-		}
-		w.legacySchema = nil
-		return nil
-	} else if !os.IsNotExist(err) {
-		return err
-	}
-	f, err := os.CreateTemp(dir, ".session-migration-*")
-	if err != nil {
-		return err
-	}
-	defer os.Remove(f.Name())
-	if err = f.Chmod(0600); err == nil {
-		_, err = f.Write(w.legacySchema)
-	}
-	if err == nil {
-		err = f.Sync()
-	}
-	closeErr := f.Close()
-	if err == nil {
-		err = closeErr
-	}
-	if err == nil {
-		err = os.Rename(f.Name(), name)
-	}
-	if err == nil {
-		w.legacySchema = nil
-	}
-	return err
-}
-
 func (a *App) catalogRefForSession(s *session) (repocatalog.Reference, bool) {
 	if a.catalog.Store() == nil {
 		return repocatalog.Reference{}, false

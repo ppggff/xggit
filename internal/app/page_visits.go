@@ -1,5 +1,8 @@
 package app
 
+// Cross-feature coordination. Revisit a page and restore its history window without
+// duplicating the current visit.
+
 import (
 	"context"
 	"fmt"
@@ -67,7 +70,7 @@ func (a *App) applyVisit(e *cmdexec.Execution, s *session, next int, v visit, ve
 		snapshot.Selected = append([]string(nil), v.selected...)
 		destination := newPage(repo, p.title+" · "+a.tr("历史访问"), pagekind.Revision)
 		if p.kind != pagekind.History {
-			destination.pageState = destination.withKind(p.kind)
+			destination.installPageState(destination.withKind(p.kind))
 		}
 		snapshot.Kind, snapshot.PageID = destination.kind, destination.id
 		applyPageInputs(destination, snapshot)
@@ -92,22 +95,23 @@ func (a *App) applyVisit(e *cmdexec.Execution, s *session, next int, v visit, ve
 	if err != nil {
 		return err
 	}
-	s.locateJob.Stop()
+	s.stopLocateRead()
 	if verified == nil {
 		s.workJob.Stop()
 	}
 	cancelResultOpen(s)
-	p.primaryJob.Stop()
+	p.stopPrimaryRead()
 	if cold || !same {
-		p.detailJob.Stop()
-		p.statsJob.Stop()
-		p.fileJob.Stop()
-		p.treeJob.Stop()
+		p.stopDetailRead()
+		p.stopStatsRead()
+		p.stopFileRead()
+		p.stopTreeRead()
 	}
 	var window *page
 	if !cold && !same && hasHistory(p) {
 		// Build geometry on an isolated model before entering the publication.
-		window = &page{historyPageState: historyPageState{timeline: history.State{}.WithFolds(maps.Clone(p.timeline.Folds()))}, pageState: pageState{repo: p.repo}}
+		window = pageProjection(pageState{}.withRepo(p.repo))
+		window.installTimeline(history.State{}.WithFolds(maps.Clone(p.timeline.Folds())))
 		restoreHistoryWindow(window, v)
 		revealCommit(window, v.commit.OID)
 	}
@@ -143,7 +147,7 @@ func (a *App) applyVisit(e *cmdexec.Execution, s *session, next int, v visit, ve
 			copy.ReferenceMode = p.timeline.ReferenceMode()
 			copy.Included, copy.Hidden = cloneFlags(p.timeline.Included()), cloneFlags(p.timeline.Hidden())
 			copy.FailedQuery = failedQuery(p)
-			copy.RequestedQuery = savedRequestedQuery(p)
+			copy.RequestedQuery = p.queries.SavedRequest()
 			applyPageInputs(p, copy)
 			p.awaitRestore(&copy)
 			return
@@ -152,23 +156,24 @@ func (a *App) applyVisit(e *cmdexec.Execution, s *session, next int, v visit, ve
 			return
 		}
 		if window != nil {
-			p.timeline = p.timeline.WithRowsOf(window.timeline).WithQuery(window.timeline.Query())
-			p.timeline = p.timeline.WithStart(window.timeline.Start()).WithMore(window.timeline.More())
-			p.timeline = p.timeline.WithCanFold(window.timeline.CanFold()).WithFolds(window.timeline.Folds())
+			p.installTimeline(p.timeline.WithRowsOf(window.timeline).WithQuery(window.timeline.Query()))
+			p.installTimeline(p.timeline.WithStart(window.timeline.Start()).WithMore(window.timeline.More()))
+			p.installTimeline(p.timeline.WithCanFold(window.timeline.CanFold()).WithFolds(window.timeline.Folds()))
 		}
 		p.retargetDetail(p.detail.next.selected)
 		p.installTarget(v.ReadingTarget)
 		if comparisonReading != nil {
-			p.pageState = p.withMode(comparisonReading.Mode)
+			p.installPageState(p.withMode(comparisonReading.Mode))
 			p.reopenAt(comparisonReading)
 		}
-		p.pageState, p.info = p.withCommit(v.commit), p.info.WithParent(v.parent)
+		p.installPageState(p.withCommit(v.commit))
+		p.installDetailState(p.info.WithParent(v.parent))
 		p.endVisit()
-		p.timeline = p.timeline.Clearing()
-		p.timeline = p.timeline.WithRow(-1)
-		p.timeline = p.timeline.WithHiddenCursor("")
+		p.installTimeline(p.timeline.Clearing())
+		p.installTimeline(p.timeline.WithRow(-1))
+		p.installTimeline(p.timeline.WithHiddenCursor(""))
 		for _, id := range v.selected {
-			p.timeline = p.timeline.Adding(id)
+			p.installTimeline(p.timeline.Adding(id))
 		}
 		cursor := v.cursor
 		if cursor == "" {
@@ -177,7 +182,7 @@ func (a *App) applyVisit(e *cmdexec.Execution, s *session, next int, v visit, ve
 		remapHistoryGraphCursor(p, cursor)
 
 		if p.timeline.Row() >= 0 {
-			p.revealHistoryRow(p.timeline.Row(), 0)
+			p.revealVisitedCommit()
 		}
 	}) {
 		return nil
@@ -237,13 +242,13 @@ func (a *App) stepVisit(e *cmdexec.Execution, s *session, delta int) error {
 }
 
 func restoreHistoryWindow(p *page, v visit) {
-	p.primaryJob.Stop()
-	p.timeline = p.timeline.WithSeries(v.commits)
-	p.timeline = p.timeline.WithQuery(cloneUIQuery(v.query))
-	p.timeline = p.timeline.WithStart(v.start)
-	p.timeline = p.timeline.WithMore(v.more)
-	p.timeline = p.timeline.Rebuilt(p.timeline.Folds())
-	p.timeline = p.timeline.WithCanFold(map[string]bool{})
+	p.stopPrimaryRead()
+	p.installTimeline(p.timeline.WithSeries(v.commits))
+	p.installTimeline(p.timeline.WithQuery(cloneUIQuery(v.query)))
+	p.installTimeline(p.timeline.WithStart(v.start))
+	p.installTimeline(p.timeline.WithMore(v.more))
+	p.installTimeline(p.timeline.Rebuilt(p.timeline.Folds()))
+	p.installTimeline(p.timeline.WithCanFold(map[string]bool{}))
 	foldIndex := p.timeline.FoldIndex()
 	{
 		nextCanFold := p.timeline.CanFold()
@@ -252,7 +257,7 @@ func restoreHistoryWindow(p *page, v visit) {
 				nextCanFold[co.OID] = foldIndex.CanFold(co.OID)
 			}
 		}
-		p.timeline = p.timeline.WithCanFold(nextCanFold)
+		p.installTimeline(p.timeline.WithCanFold(nextCanFold))
 	}
 
 }
@@ -277,3 +282,7 @@ func navigationContextChanged(p *page, v visit) bool {
 	old := p.savedHistoryRange(v.saved)
 	return !current.SameScope(old.Range)
 }
+
+func (s *session) removeVisitedPage(p *page) { s.navigation = s.navigation.WithoutPage(p) }
+
+func (s *session) inheritVisits(old *session) { s.navigation = old.navigation }

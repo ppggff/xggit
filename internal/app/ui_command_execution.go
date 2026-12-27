@@ -1,10 +1,12 @@
 package app
 
+// Cross-feature coordination. Admit requests, run the registered route and coordinate task
+// ownership, receipts, window handoff and completion.
+
 import (
 	"context"
 	"errors"
 	"xggit/internal/feature/sequence"
-	"xggit/internal/feature/undo"
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
@@ -28,10 +30,10 @@ func commandOrigin(state UIStateSnapshot) cmdexec.Context {
 func (a *App) ExecuteUICommand(req UICommandRequest) cmdexec.Result {
 	result := a.executeUICommand(req)
 	if call := req.sequence; call != nil {
-		if a.commands.executions[result.RequestID] == nil && result.Status == "completed" {
+		if a.commands.Execution(result.RequestID) == nil && result.Status == "completed" {
 			// Standalone queries remain unrecorded; a query called by a sequence
 			// still receives an independently inspectable execution identity.
-			if d, ok := findCommand(result.CommandID); ok && commandDefinitionInfo(d).Kind == "query" {
+			if d, ok := findCommand(result.CommandID); ok && d.handler.query() {
 				kernel, err := cmdkernel.New(context.Background(), cmdkernel.Start{ExecutionID: result.RequestID, CommandID: result.CommandID})
 				if err == nil {
 					resultContract := d.contract.info().Result
@@ -47,7 +49,8 @@ func (a *App) ExecuteUICommand(req UICommandRequest) cmdexec.Result {
 	return result
 }
 func (a *App) executeUICommand(req UICommandRequest) cmdexec.Result {
-	before := a.observeUIState(req.ID == "ui.state")
+	d, known := findCommand(req.ID)
+	before := a.observeUIState(d.form.previewState)
 	result := cmdexec.Result{Version: UICommandSchema, RequestID: newCommandRequestID(), CommandID: req.ID, Status: "rejected", BeforeToken: before.Token, AfterToken: before.Token, OriginContext: commandOrigin(before)}
 	if call := req.sequence; call != nil {
 		// Original identity exists throughout preparation, effects and paired
@@ -62,57 +65,29 @@ func (a *App) executeUICommand(req UICommandRequest) cmdexec.Result {
 	if req.Version != UICommandSchema {
 		return reject("unsupported_schema", "不支持的命令版本")
 	}
-	d, ok := findCommand(req.ID)
-	if !ok {
-		if a.commands.definitions.Entry(req.ID) != nil {
-			if a.restarts.Pending() {
-				return reject("unavailable", "重启请求正在处理")
-			}
-			if req.Expected != nil && *req.Expected != before.Token {
-				return reject("stale_state", "界面状态已变化，请重新查询")
-			}
-			return a.executeUserSequence(req, result)
-		}
+	if !known && a.commandBook.Entry(req.ID) == nil {
 		return reject("unknown_command", "未知命令")
 	}
-	if a.restarts.Pending() && commandDefinitionInfo(d).Kind != "query" {
+	if a.restarts.Pending() && (!known || !d.handler.query()) {
 		return reject("unavailable", "重启请求正在处理")
 	}
 	if req.Expected != nil && *req.Expected != before.Token {
 		return reject("stale_state", "界面状态已变化，请重新查询")
 	}
-	args, err := parseCommandArguments(d, req.Arguments)
-	if err != nil {
-		return reject("invalid_arguments", err.Error())
+	if !known {
+		return a.executeUserSequence(req, result)
 	}
-	if commandNeedsPage(d, args) {
-		if args.Page == "" {
-			return reject("invalid_arguments", "请明确指定页面 ID")
-		}
-		if _, _, err := a.commandOwnerPage(args, func(p *page) bool { return p != nil }); err != nil {
-			return reject("invalid_target", err.Error())
-		}
-	}
-	// Explicit owners are checked by the pure resolvers, independently
-	// from a potentially unavailable foreground repository/page.
-	if d.admission.Foreground(args.Repository != "" || args.Page != "") {
-		if reason := a.commandDisabledWith(d, args); reason != "" {
-			return reject("unavailable", reason)
-		}
-	}
-	if d.contract.result == feature.ResultUndo {
-		token := undo.Projection(args.DomainRaw)
-		if s := a.current(); token != "" && (s == nil || token != a.undoState(s).Token) {
-			return reject("invalid_target", "逆向栈已变化，请重新查询")
-		}
+	args, refusal := a.admitCommandInput(d, req.Arguments)
+	if refusal != nil {
+		return reject(refusal.Code, refusal.Message)
 	}
 	if req.sequence == nil && d.contract.result == feature.ResultUndo {
-		for _, run := range a.commands.sequences.live {
+		for _, run := range a.sequences.live {
 			if run.plan.replay != nil && run.owner == a.current() {
 				return reject("unavailable", "组合撤销或重做仍在执行")
 			}
 		}
-		if plan, root := a.sequenceUndoPlan(req.ID == "history.redo"); plan != nil {
+		if plan, root := a.sequenceUndoPlan(d.form.replay == sequence.Redo); plan != nil {
 			return a.startSequencePlan(req, result, plan, root, nil)
 		}
 	}
@@ -145,15 +120,11 @@ func (a *App) executeUICommand(req UICommandRequest) cmdexec.Result {
 	if invocation.action != "" {
 		d.action = invocation.action
 	}
-	runtime := &a.commands
-	if runtime.executions == nil {
-		runtime.executions = map[string]*cmdexec.Execution{}
-	}
 	execution, err := prepared.start(result)
 	if err != nil {
 		return reject("execution_unavailable", err.Error())
 	}
-	if execution != nil && execution.Kernel != nil && (execution.Result.RequestID != result.RequestID || execution.Result.CommandID != req.ID || execution.Kernel.Result.ExecutionID != result.RequestID || execution.Kernel.Result.CommandID != req.ID) {
+	if execution.IdentityMismatch(result.RequestID, req.ID) {
 		return reject("missing_contract", "正式准备返回了其它执行身份")
 	}
 	if execution == nil || execution.Kernel == nil || execution.Observation || !execution.Typed() {
@@ -167,10 +138,10 @@ func (a *App) executeUICommand(req UICommandRequest) cmdexec.Result {
 	if req.sequence != nil {
 		execution.Attach(&sequenceParent{req.sequence.run})
 	}
-	execution.ApplicationControl = invocation.applicationControl || featureDismissCommand(req.ID, args)
+	execution.ApplicationControl = invocation.applicationControl
 	a.rememberCommandExecution(execution)
-	prior, priorTask := runtime.active, runtime.activeTask
-	runtime.active, runtime.activeTask = execution, nil
+	prior, priorTask := a.commands.active, a.commands.activeTask
+	a.commands.active, a.commands.activeTask = execution, nil
 	oldError := a.error
 	owner := invocation.owner
 	a.prepareCommandSteering(execution, d.action, owner)
@@ -191,11 +162,11 @@ func (a *App) executeUICommand(req UICommandRequest) cmdexec.Result {
 			execution.Fail("execution_failed", err.Error())
 		}
 	}
-	if req.Source == "palette" && req.ID != "navigation.open" && (!execution.DismissSource || execution.Kernel.Pending == 0) && applyErr == nil && execution.Kernel.Result.Error == nil {
+	if req.Source == "palette" && !d.form.opensNavigator && (!execution.DismissSource || execution.Kernel.Pending == 0) && applyErr == nil && execution.Kernel.Result.Error == nil {
 		a.coordinatePanelClose(execution, "navigator")
 	}
 	a.startPreviewResources()
-	runtime.active, runtime.activeTask = prior, priorTask
+	a.commands.active, a.commands.activeTask = prior, priorTask
 	if a.error != "" && a.error != oldError && execution.Kernel.Result.Error == nil {
 		execution.Fail("execution_failed", a.error)
 	}
@@ -239,7 +210,7 @@ func rejectionCode(err error) string {
 }
 
 func (a *App) UICommandResult(requestID string) (cmdexec.Result, bool) {
-	e := a.commands.executions[requestID]
+	e := a.commands.Execution(requestID)
 	if e == nil {
 		return cmdexec.Result{}, false
 	}
@@ -249,14 +220,8 @@ func (a *App) UICommandResult(requestID string) (cmdexec.Result, bool) {
 }
 
 func (a *App) taskOwnerAllowed(execution *cmdexec.Execution, parent *cmdexec.Task) bool {
-	message := ""
-	if execution != nil && (execution.Kernel == nil || execution.Observation || !execution.Typed()) {
-		message = "query or unprepared execution cannot own business tasks"
-	} else if execution != nil && (!execution.Kernel.Running() || execution.Kernel.Applying || execution.Kernel.Sealed && parent == nil) {
-		message = "execution is closed for task registration"
-	} else if parent != nil && (execution == nil || parent.Execution != execution || parent.Kernel == nil || parent.Kernel.Owner != execution.Kernel || parent.Done || parent.Kernel.Done) {
-		message = "task parent does not belong to the original execution"
-	} else if execution != nil && featureOwned(execution.Result.CommandID) && !readsInBackground(execution) {
+	message := execution.TaskRejection(parent)
+	if message == "" && execution != nil && builtinCommandExists(execution.Result.CommandID) && !readsInBackground(execution) {
 		message = "a feature's target does not say what its background work may still change"
 	}
 	if message == "" {
@@ -265,7 +230,7 @@ func (a *App) taskOwnerAllowed(execution *cmdexec.Execution, parent *cmdexec.Tas
 	if execution != nil && execution.Kernel != nil {
 		execution.Fail("missing_task_contract", message)
 	} else {
-		a.error = message
+		a.reportError(message)
 	}
 	return false
 }
@@ -278,52 +243,22 @@ func (a *App) trackUICommandTask(execution *cmdexec.Execution, parent *cmdexec.T
 		return true
 	}
 	guard := a.typedTaskGuard(execution, j, generation)
-	var task *cmdkernel.Task
-	var err error
-	if parent != nil {
-		task, err = parent.Kernel.ContinueTask(kindOrBackground(kind), guard, true)
-	} else {
-		task, err = execution.Kernel.BeginTask(kindOrBackground(kind), guard, true)
-	}
+	task, err := j.RegisterTask(execution, parent, guard, kind, run, traceID, generation)
 	if err != nil {
 		execution.Fail("task_registration_failed", err.Error())
 		return false
 	}
-	index := len(execution.Result.Tasks)
-	if index >= 128 {
-		index = -1
-		execution.Result.OmittedTasks++
-	}
-	if kind == "" {
-		kind = "background"
-	}
-	if index >= 0 {
-		state := cmdexec.TaskState{ExecutionID: execution.Result.RequestID, ExecutionTaskID: task.State.ID, SourceID: j.SourceID, Location: j.Location, Run: run, ID: traceID, Kind: kind, Generation: generation, Status: "running"}
-		if j.Binding != nil {
-			info := j.Binding.Info()
-			state.Binding = &info
-		}
-		execution.Result.Tasks = append(execution.Result.Tasks, state)
-	}
-	j.Command = &cmdexec.Task{Execution: execution, Kernel: task, Index: index, Kind: kind, Slot: j, Generation: generation}
-	a.observeCommandTask(execution, task.State.ID, kind, run, traceID)
+	a.observeCommandTask(execution, task.Kernel.State.ID, task.Kind, run, traceID)
 	a.trackCatalogReloadTask(execution, j)
 	return true
 }
 
-func kindOrBackground(kind string) string {
-	if kind == "" {
-		return "background"
-	}
-	return kind
-}
-
 func (a *App) cancelUICommands() {
 	a.logs.Release()
-	for _, run := range a.commands.sequences.live {
+	for _, run := range a.sequences.live {
 		a.stopSequence(run, "interrupted", &cmdkernel.Error{Code: "app_closed", Message: "application closed"})
 	}
-	for _, execution := range a.commands.executions {
+	for _, execution := range a.commands.All() {
 		if a.restarts.Survives(execution.Result.RequestID) {
 			continue
 		}
@@ -345,4 +280,8 @@ func (a *App) commandContentFailure(err error) {
 	if task := a.commands.activeTask; task != nil {
 		task.Override = "content-error"
 	}
+}
+
+func (a *App) rememberCommandExecution(e *cmdexec.Execution) {
+	a.commands.Remember(e)
 }

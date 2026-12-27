@@ -40,7 +40,7 @@ func TestExternalHistoryPreservesDraftSelectionBodyAndReading(t *testing.T) {
 	p.restoreHistoryPosition(stdwidgets.ListPosition{Row: 1, Offset: 3})
 	originalBody := p.fileBody.Model()
 	original := capturePage(p)
-	commands := len(a.commands.executions)
+	commands := a.commands.Count()
 	locSeq := s.locateJob.Seq
 	a.maintainExternalReads()
 	externalDrain(t, a, p, q)
@@ -66,7 +66,7 @@ func TestExternalHistoryPreservesDraftSelectionBodyAndReading(t *testing.T) {
 	a.maintainExternalReads()
 	externalDrain(t, a, p, q)
 	got := capturePage(p)
-	if p.externalDirty || p.timeline.Len() != 3 || got.Commit != original.Commit || got.TopCommit != original.TopCommit || got.SearchText != original.SearchText || !reflect.DeepEqual(got.Inputs, original.Inputs) || p.fileBody.Model() != originalBody || len(a.commands.executions) != commands || s.locateJob.Seq != locSeq {
+	if p.externalDirty || p.timeline.Len() != 3 || got.Commit != original.Commit || got.TopCommit != original.TopCommit || got.SearchText != original.SearchText || !reflect.DeepEqual(got.Inputs, original.Inputs) || p.fileBody.Model() != originalBody || a.commands.Count() != commands || s.locateJob.Seq != locSeq {
 		t.Fatalf("preservation mismatch dirty=%v count=%d old=%+v got=%+v", p.externalDirty, p.timeline.Len(), original, got)
 	}
 }
@@ -84,7 +84,7 @@ func TestExternalHistoryRejectsLateDraftAndPanelChange(t *testing.T) {
 			if change == "draft" {
 				p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("newer unsent"))
 			} else {
-				p.filesHidden = !p.filesHidden
+				p.files = p.files.WithHidden(!p.files.Hidden())
 			}
 			externalDrain(t, a, p, q)
 			if !p.externalDirty || p.fileBody.Model() != original {

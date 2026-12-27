@@ -11,7 +11,7 @@ import (
 func TestSequenceSettingsRevealUsesTheSettingsFieldName(t *testing.T) {
 	a, _, _ := definitionFixture(t)
 	id := saveSequence(t, a, `{"name":"Find font size","steps":[{"command":"settings.edit","arguments":{"reveal":"fontSize"}}]}`)
-	auxiliaryRun(t, a, "settings.open", cmdexec.Args{})
+	auxiliaryRun(t, a, "settings.open", cmdexec.Empty{})
 	before := a.settings.State.Form()
 	result := a.ExecuteUICommand(a.pageCommandRequest(id, `{}`))
 	run := sequenceView(t, result)

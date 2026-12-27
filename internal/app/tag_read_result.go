@@ -1,5 +1,8 @@
 package app
 
+// Cross-feature coordination. Start and publish a tag read only for the matching page, object
+// and task.
+
 import (
 	"context"
 	"fmt"
@@ -25,13 +28,13 @@ func (a *App) prepareTagRead(p *page, e *cmdexec.Execution) (*tagRead, error) {
 		return nil, fmt.Errorf("Tag读取缺少原固定对象页面")
 	}
 	p.captureTagComponentPose()
-	return &tagRead{pageRead: a.newPageRead(s, p, &p.primaryJob, e), target: p.shownTag()}, nil
+	return &tagRead{pageRead: a.newPageRead(s, p, p.primaryReadSlot(), e), target: p.shownTag()}, nil
 }
 
 func (a *App) loadTag(p *page, remember ...bool) {
 	e := a.commands.active
 	if e == nil || e.Kernel == nil || opensTag(e, p) == nil && lifecycleOf(e) == nil && undoOf(e) == nil {
-		a.error = "Tag读取缺少正式执行合同"
+		a.reportError("Tag读取缺少正式执行合同")
 		if e != nil {
 			e.Fail("missing_tag_contract", a.error)
 		}
@@ -43,18 +46,18 @@ func (a *App) loadTag(p *page, remember ...bool) {
 		return
 	}
 	plan.record = len(remember) > 0 && remember[0]
-	plan.resources = a.repositoryTaskResources(e, &p.primaryJob, p.repo)
+	plan.resources = a.repositoryTaskResources(e, p.primaryReadSlot(), p.repo)
 	a.beginTagRead(plan, a.commands.activeTask)
 }
 
 func (a *App) readRestoredTag(origin *pageRestoreRead) {
 	if origin == nil || !a.pageRestoreContinuationCurrent(origin) {
-		a.error = "Tag恢复缺少原快照安装合同"
+		a.reportError("Tag恢复缺少原快照安装合同")
 		return
 	}
 	plan, err := a.prepareTagRead(origin.page, origin.execution)
 	if err != nil {
-		a.error = err.Error()
+		a.reportError(err.Error())
 		return
 	}
 	plan.resources, plan.snapshot = origin.resources, origin.snapshot
@@ -63,7 +66,7 @@ func (a *App) readRestoredTag(origin *pageRestoreRead) {
 
 func (a *App) beginTagRead(plan *tagRead, parent *cmdexec.Task) {
 	if plan == nil || plan.resources.binding == nil && plan.resources.err == nil || plan.execution == nil && plan.snapshot == nil {
-		a.error = "Tag缺少执行或快照结果合同"
+		a.reportError("Tag缺少执行或快照结果合同")
 		if plan != nil && plan.execution != nil {
 			plan.execution.Fail("missing_tag_contract", a.error)
 		}

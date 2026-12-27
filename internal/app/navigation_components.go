@@ -1,6 +1,10 @@
 package app
 
+// Native mount. Share presentation resources and release navigation components only when
+// absent from the frame.
+
 import (
+	"xggit/internal/navigationui"
 	"xggit/internal/navigationview"
 
 	"github.com/egoist/mygo/ui"
@@ -26,22 +30,19 @@ func (a *App) navigationModel(c *ui.Context, values navigationview.Values) navig
 // Embedded native lists can only be released in a frame where their original
 // scene is absent, never after building a list that still awaits layout.
 func (a *App) releaseAbsentNavigationComponents() {
+	a.releaseAbsentSidebar()
 	if a.navigationUI == nil {
-		a.navigationSidebarRows = sidebarFrameRows{}
 		return
-	}
-	owner := a.current()
-	if owner == nil || owner.unavailable.Present() || a.sidebarHidden() || a.sidebarScene(owner) != a.navigationSidebarScene {
-		for _, prior := range a.sessions.All() {
-			a.captureSidebarComponentReading(prior)
-		}
-		a.navigationUI.Release(a.navigationSidebarScene)
-		a.navigationSidebarScene = ""
-		a.navigationSidebarRows = sidebarFrameRows{}
 	}
 	a.releaseVersions()
 	if !a.navigator.Open() {
 		a.navigationUI.Release(a.navigationNavigatorScene)
 		a.navigationNavigatorScene = ""
+	}
+}
+
+func (a *App) ensureNavigationUI() {
+	if a.navigationUI == nil {
+		a.navigationUI = navigationui.New()
 	}
 }

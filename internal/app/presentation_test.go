@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"xggit/internal/feature/history"
 
 	"xggit/internal/bookmark"
 	"xggit/internal/gitread"
@@ -204,7 +205,7 @@ func TestConditionSummaryGroupsReferenceLabels(t *testing.T) {
 		nextQuery.Kind = "提交信息"
 		p.timeline = p.timeline.WithQuery(nextQuery)
 	}
-	got := historyConditionsSummary(historyConditions(s, p))
+	got := history.SummarizeConditions(historyConditions(p), localeText(nil))
 	if got != "引用：a、v1 · 隐藏：origin/old · 提交信息：fix" {
 		t.Fatal(got)
 	}
@@ -348,4 +349,8 @@ func markerInkColors(tt *ui.Tester, r ui.Rect) int {
 		}
 	}
 	return len(colors)
+}
+
+func relativeTime(stamp int64, now time.Time, locale ...string) string {
+	return historyTextFormat(locale...).RelativeTime(stamp, now)
 }

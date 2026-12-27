@@ -36,23 +36,23 @@ func pageRestoreSource(r *Report, rel string, file *ast.File) {
 		"configuredExecutionForLocation": {"a.catalogLookup", "a.catalog.Snapshot", "a.gitExecutor", "sourceaccess.Executor", "gitread.ParseLocation", "endpoint.ID"},
 		"newExecutionBinding":            {"gitread.NewBindingFactory", "a.bindingFactory.Bind", "a.bindingFactory.Transport"},
 		"snapshotReadResources":          {"a.catalogLookup", "a.configuredExecutionForLocation", "a.newExecutionBinding", "r.binding.Executor"},
-		"readRestoredPage":               {"a.beginPageRestore", "a.snapshotReadResources", "err.Error", "p.restoreParked", "p.restoreLocation"},
-		"restoreCommandPage":             {"a.taskOwnerAllowed", "a.catalogLookup", "a.snapshotReadResources", "a.beginPageRestore", "resources.binding.Executor", "e.Fail", "err.Error", "p.restorePending", "p.restoreLocation"},
-		"beginPageRestore":               {"cloneCatalogPageReading", "fmt.Errorf", "string", "applyPageInputs", "saved.target", "saved.target().HeadScopedTarget", "a.historyOwnerGuard", "s.repo.Identity", "a.runTask", "historyread.Restore", "p.blame.Restoring", "a.beginBlameRead", "p.beginPrimary", "p.endPrimary", "a.publishSnapshotPageRead", "a.publishCommandPageRestore", "a.continueRestoredPageRead", "p.withKind"},
+		"readRestoredPage":               {"a.beginPageRestore", "a.snapshotReadResources", "err.Error", "a.reportError", "p.restoreParked", "p.restoreLocation"},
+		"restoreCommandPage":             {"a.taskOwnerAllowed", "a.catalogLookup", "a.snapshotReadResources", "a.beginPageRestore", "resources.binding.Executor", "e.Fail", "err.Error", "a.reportError", "p.restorePending", "p.restoreLocation"},
+		"beginPageRestore":               {"p.installPageState", "p.primaryReadSlot", "cloneCatalogPageReading", "fmt.Errorf", "string", "applyPageInputs", "saved.target", "saved.target().HeadScopedTarget", "a.historyOwnerGuard", "s.repo.Identity", "a.runTask", "historyread.Restore", "p.blame.Restoring", "a.beginBlameRead", "p.beginPrimary", "p.endPrimary", "a.publishSnapshotPageRead", "a.publishCommandPageRestore", "a.continueRestoredPageRead", "p.withKind"},
 		"pageRestoreReadCurrent":         {"a.pageRestoreContextCurrent", "plan.page.primary.reading"},
 		"pageRestoreContextCurrent":      {"plan.guard.Matches", "a.liveOpenPageGuard"},
 		"pageRestoreContinuationCurrent": {"a.pageRestoreContextCurrent", "p.restorePending", "readtarget.SameComparison", "p.fileBody.ArtifactKind"},
 		"pageRestoreResultMatches":       {"result.Repo.Identity"},
-		"discardPageRestoreRead":         {},
-		"installRestoredPageRead":        {"applyRestoredPageInputs", "a.historyOwnerGuard", "p.primary.clear", "p.withRepo", "p.withCommit", "p.info.WithParts"},
-		"publishSnapshotPageRead":        {"a.pageRestoreReadCurrent", "discardPageRestoreRead", "pageRestoreResultMatches", "a.installRestoredPageRead", "hasHistory", "a.reconcileNavigationPage"},
-		"publishCommandPageRestore":      {"a.pageRestoreReadCurrent", "discardPageRestoreRead", "pageRestoreResultMatches", "plan.execution.Fail", "a.lifecycleValue", "a.typedTaskGuard", "len", "plan.task.Kernel.Commit", "a.installRestoredPageRead", "a.uiStateToken", "e.Fail", "err.Error"},
+		"discardPageRestoreRead":         {"plan.page.invalidatePrimaryRead"},
+		"installRestoredPageRead":        {"p.installPageState", "p.installDetailState", "applyRestoredPageInputs", "a.historyOwnerGuard", "p.clearPrimaryTarget", "p.withRepo", "p.withCommit", "p.info.WithParts"},
+		"publishSnapshotPageRead":        {"a.pageRestoreReadCurrent", "plan.page.settlePrimaryRead", "discardPageRestoreRead", "pageRestoreResultMatches", "a.installRestoredPageRead", "hasHistory", "a.reconcileNavigationPage"},
+		"publishCommandPageRestore":      {"a.pageRestoreReadCurrent", "plan.page.invalidatePrimaryRead", "discardPageRestoreRead", "pageRestoreResultMatches", "plan.execution.Fail", "a.lifecycleValue", "a.typedTaskGuard", "len", "plan.task.Kernel.Commit", "p.primaryReadSlot", "a.installRestoredPageRead", "a.uiStateToken", "e.Fail", "err.Error"},
 		"continueRestoredPageRead":       {"a.pageRestoreContinuationCurrent", "discardPageRestoreRead", "func() {\n\tplan.installedRepo = nil\n}", "behaviorOf", "behaviorOf(plan.snapshot.Kind).restore"},
 		"restoreHistoryPage":             {"a.readRestoredHistory"},
 		"restoreTagPage":                 {"a.readRestoredTag"},
 		"restoreArtifactPage":            {"a.prepareArtifactName", "a.readSnapshotFileBody", "a.loadArtifact"},
 		"restoreSearchPage":              {"restoreCodeSearch", "a.readRestoredSearch"},
-		"restoreDetailPage":              {"p.ReadingTarget.StandaloneWorktreeFile", "a.readRestoredDetail", "p.listedFiles", "p.listedFiles().WithFiles", "p.files.First", "a.readSnapshotFileBody", "a.loadFile"},
+		"restoreDetailPage":              {"p.installFilesState", "p.ReadingTarget.StandaloneWorktreeFile", "a.readRestoredDetail", "p.listedFiles", "p.listedFiles().WithFiles", "p.files.First", "a.readSnapshotFileBody", "a.loadFile"},
 		"restoreTodoPage":                {},
 	}
 	aliases := map[string]bool{}
@@ -186,7 +186,7 @@ func pageRestoreSource(r *Report, rel string, file *ast.File) {
 							continue
 						}
 						name := nodePublicationText(lhs)
-						allowedWrite := fn.Name.Name == "newExecutionBinding" && slices.Contains([]string{"a.bindingFactory", "a.sshTransport"}, name) || slices.Contains([]string{"readRestoredPage", "restoreCommandPage"}, fn.Name.Name) && name == "a.error"
+						allowedWrite := fn.Name.Name == "newExecutionBinding" && slices.Contains([]string{"a.bindingFactory", "a.sshTransport"}, name)
 						if !allowedWrite {
 							r.Violations = append(r.Violations, "page restore writes App state through direct or shared alias: "+key)
 						}

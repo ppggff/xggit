@@ -1,5 +1,8 @@
 package app
 
+// Cross-feature coordination. The sidebar can use this repository's detached reference index,
+// along with the current history's scope.
+
 import (
 	"xggit/internal/bookmark"
 	"xggit/internal/feature/sidebar"
@@ -7,8 +10,6 @@ import (
 	"xggit/internal/preferences"
 )
 
-// Cross-feature coordination. The sidebar can use this repository's
-// detached reference index, along with the current history's scope.
 type sidebarRefOrder = sidebar.RefOrder
 
 func sideBookmark(r sideRow) bookmark.Bookmark {

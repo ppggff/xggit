@@ -1,7 +1,7 @@
 package app
 
-// Cross-feature coordination. The page owns the task slot and the window
-// schedules wakeups. The repository pause applies to all its open pages.
+// Cross-feature coordination. The page owns the task slot and the window schedules wakeups.
+// The repository pause applies to all its open pages.
 
 import (
 	"context"
@@ -33,7 +33,7 @@ func (b *historyEnrichment) snapshot(s *session) history.Background {
 func (b *historyEnrichment) status(s *session, now time.Time, locale ...string) (string, string, string) {
 	return b.snapshot(s).Status(now, localeText(locale))
 }
-func (p *page) backgroundPlan(s *session, args cmdexec.Args) (before, after feature.PresentationSummary, swap func(), stored *prefs, err error) {
+func (p *page) backgroundPlan(s *session, args history.Plan) (before, after feature.PresentationSummary, swap func(), stored *prefs, err error) {
 	if p.historyFilter().reading {
 		err = historyReadNotReady()
 		return
@@ -58,7 +58,7 @@ func (p *page) backgroundPlan(s *session, args cmdexec.Args) (before, after feat
 	return
 }
 func (a *App) backgroundRequest(s *session, p *page, mode string) UICommandRequest {
-	return UICommandRequest{Version: UICommandSchema, ID: "history.background", Source: "button", Arguments: cmdexec.EncodeArgs(cmdexec.Args{Repository: a.repositoryCommandKey(s), Page: p.id, Mode: mode, Generation: strconv.FormatUint(p.enrich.state.Progress().Generation, 10)})}
+	return UICommandRequest{Version: UICommandSchema, ID: "history.background", Source: "button", Arguments: cmdexec.EncodeArgs(backgroundInput{Repository: a.repositoryCommandKey(s), Page: p.id, Mode: mode, Generation: strconv.FormatUint(p.enrich.state.Progress().Generation, 10)})}
 }
 func (p *page) stopHistoryWorkers() { p.enrich.task.Stop(); p.scan.task.Stop() }
 func (a *App) advanceHistoryWorkers(c *ui.Context) {
@@ -73,12 +73,12 @@ func (a *App) advanceHistoryWorkers(c *ui.Context) {
 	if !b.state.Current(idx) {
 		b.task.Stop()
 		p.historyFindCache = historyFindCache{}
-		b.task = cmdexec.Slot{Seq: b.task.Seq}
+		b.task.Reset()
 		b.state = b.state.Starting(idx, p.timeline)
 	}
 	if !b.task.Completed && b.task.Err != "" && b.state.Progress().Failure == "" && !b.task.Busy {
 		b.failed(errors.New(b.task.Err), time.Now())
-		b.task.Err = ""
+		b.task.ReportError("")
 	}
 	next, wait, read := b.state.Advance(time.Now(), s.suspension, b.task.Busy)
 	b.state = next
@@ -97,7 +97,7 @@ func (a *App) advanceHistoryWorkers(c *ui.Context) {
 			}
 			if err != nil {
 				b.failed(err, time.Now())
-				b.task.Err = ""
+				b.task.ReportError("")
 				return
 			}
 			before := b.state.Blocks().Len()
@@ -110,4 +110,23 @@ func (a *App) advanceHistoryWorkers(c *ui.Context) {
 }
 func (p *page) fullHistoryRow(co gitread.Commit) gitread.Commit {
 	return p.enrich.state.Full(p.historyIndex, co)
+}
+
+type backgroundInput struct {
+	cmdexec.Empty
+	Generation string `json:"generation,omitempty"`
+	Mode       string `json:"mode,omitempty"`
+	Repository string `json:"repository,omitempty"`
+	Page       string `json:"page,omitempty"`
+}
+
+func (p *page) backgroundStatus(s *session, now time.Time, locale ...string) (string, string, string) {
+	return p.enrich.status(s, now, locale...)
+}
+
+func (s *session) releaseBranchWindows() {
+	if s.branchWindows != nil {
+		s.branchWindows.Close()
+		s.branchWindows = nil
+	}
 }

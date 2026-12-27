@@ -12,6 +12,7 @@ func TestNavigationBoundaryRejectsOwnersCallbacksAndStalePorts(t *testing.T) {
 		{"internal/navigationui/nested/helper.go", `import a "xggit/internal/app";var owner *a.App`, "imports authority"},
 		{"internal/navigationui/helper.go", `import "os";func read(){os.ReadFile("x")}`, "imports authority"},
 		{"internal/navigationui/helper.go", `func(r *Runtime)FilePicker(c *ui.Context,snapshot navigationview.Snapshot,owner *App)Report{return Report{}}`, "API permits hidden authority"},
+		{"internal/app/navigation_components.go", `func(a *App)ensureNavigationUI(){if a.navigationUI==nil{a.navigationUI=navigationui.New()};helper(a)}`, "mount executes outside initialization"},
 		{"internal/app/versions_host.go", `func(a *App)versionsView(c *Context){helper(a)}`, "assembly executes unbounded helper"},
 		{"internal/app/versions_host.go", `func(a *App)consumeVersions(){a.ExecuteUICommand(request)}`, "original target or derived read guard missing"},
 		{"internal/app/versions_host.go", `func(a *App)versionsView(c *Context){a.versions.State=next}`, "assembly writes business state"},

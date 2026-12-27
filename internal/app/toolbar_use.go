@@ -1,5 +1,8 @@
 package app
 
+// Cross-feature coordination. Record toolbar use with the command that committed its visible
+// effect.
+
 import (
 	"fmt"
 
@@ -48,7 +51,7 @@ func (a *App) coordinateToolbarUse(e *cmdexec.Execution, effect cmdkernel.Effect
 		a.commandContentFailure(err)
 		return
 	}
-	if err := e.Kernel.CommitGuard(cmdkernel.Guard{}, cmdkernel.Guard{}, []cmdkernel.Effect{used}, func() cmdkernel.StateToken { a.prefs = next; return a.uiStateToken() }); err != nil {
+	if err := e.Kernel.CommitGuard(cmdkernel.Guard{}, cmdkernel.Guard{}, []cmdkernel.Effect{used}, func() cmdkernel.StateToken { a.installPreferences(next); return a.uiStateToken() }); err != nil {
 		a.commandContentFailure(err)
 	}
 }

@@ -48,17 +48,17 @@ func TestIdentityMenuIntentPublishesActualQueryAndKeepsSource(t *testing.T) {
 	for _, newTab := range []bool{false, true} {
 		a, p, wait := readingFixture(t)
 		s := a.current()
-		before := len(a.commands.order)
+		before := a.commands.Len()
 		oldQuery := cloneUIQuery(p.timeline.Query())
 		mode := "current"
 		if newTab {
 			mode = "new"
 		}
-		a.invokePageCommand("identity.search", "menu", s, p, cmdexec.Args{Kind: "author", Query: cmdexec.Text(searchterm.Identity(p.commit.Author, p.commit.Identity().Email)), Name: p.commit.Author, Mode: mode})
-		if len(a.commands.order) != before+1 {
+		a.invokePageCommand("identity.search", "menu", s, p, focusExample{Kind: "author", Query: cmdexec.Text(searchterm.Identity(p.commit.Author, p.commit.Identity().Email)), Name: p.commit.Author, Mode: mode})
+		if a.commands.Len() != before+1 {
 			t.Fatal("identity menu did not admit one formal intent")
 		}
-		r, _ := a.UICommandResult(a.commands.order[len(a.commands.order)-1])
+		r, _ := a.UICommandResult(a.commands.LatestID())
 		r = wait(r)
 		target := s.current()
 		if r.Status != "completed" || r.CommandID != "identity.search" || target.timeline.Query().Text != "<reading@example.test>" || target.timeline.Len() == 0 || len(r.Receipts) == 0 || !retainedCommandRecord(t, a, r.ActionID).AfterApplied {

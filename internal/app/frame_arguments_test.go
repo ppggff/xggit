@@ -11,8 +11,8 @@ import (
 	"xggit/internal/cmdexec"
 )
 
-func benchmarkCommandValues() []cmdexec.Args {
-	return []cmdexec.Args{
+func benchmarkCommandValues() []encodingExample {
+	return []encodingExample{
 		{},
 		{Repository: "repo", Page: "page001", Target: "history", Path: "src/internal/history.go"},
 		{Visible: cmdexec.Bool(false), CaseSensitive: cmdexec.Bool(true), Query: cmdexec.Text("a<&>🧪\u2028\xff"), Enabled: cmdexec.Bool(false), Mode: "both"},
@@ -27,15 +27,15 @@ func TestSerializedCommandArgsAreDetached(t *testing.T) {
 	for _, v := range values {
 		keep = append(keep, cmdexec.EncodeArgs(v))
 	}
-	check := func(i int, v cmdexec.Args) {
+	check := func(i int, v encodingExample) {
 		data, key := cmdexec.EncodeControlArgs(v)
 		original, _ := json.Marshal(v)
 		wire := original
 		if v.Line == "" && v.Present["line"] {
 			wire, _ = json.Marshal(struct {
-				cmdexec.Args
+				encodingExample
 				Line string `json:"line"`
-			}{Args: v})
+			}{encodingExample: v})
 		}
 		if !bytes.Equal(data, wire) || key != fmt.Sprintf("%x", sha256.Sum256(original)) || !bytes.Equal(keep[i], wire) {
 			t.Errorf("command %d changed bytes or key", i)

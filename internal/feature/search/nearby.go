@@ -2,6 +2,7 @@ package search
 
 import (
 	"context"
+	"slices"
 	"strconv"
 
 	"xggit/internal/gitread"
@@ -36,7 +37,7 @@ func (s State) unreadAt(revision string, row int) (Nearby, bool) {
 	if !ok || row == s.asked {
 		return Nearby{}, false
 	}
-	v := Nearby{Hit: hit, row: row}
+	v := Nearby{Hit: detachedMatch(hit), row: row}
 	// A file in the worktree may have changed since.
 	if revision != "WORKTREE" && s.file.id != 0 && s.file.hit.Path == hit.Path && searchread.Validate(s.file.lines, hit) == nil {
 		v.lines = s.file.lines
@@ -65,18 +66,18 @@ func (s State) Asking(v Nearby) State {
 
 // Asks reports whether the page still wants that file.
 func (s State) Asks(v Nearby) bool {
-	hit, ok := s.Selected()
+	hit, ok := s.at(s.row)
 	return ok && s.row == v.row && s.asked == v.row && targetOf(hit) == targetOf(v.Hit) && hit.Text == v.Hit.Text
 }
 
 func (s State) WithNearby(v Nearby, lines []string) State {
 	s.previous = excerpt{}
-	return s.showing(v, lines, s.file.x, s.file.y)
+	return s.showing(v, slices.Clone(lines), s.file.x, s.file.y)
 }
 
 func (s State) showing(v Nearby, lines []string, x, y float32) State {
 	s.excerpts++
-	s.file = excerpt{id: s.excerpts, hit: v.Hit, lines: lines, found: s.results.index[v.Hit.Path], x: x, y: y}
+	s.file = excerpt{id: s.excerpts, hit: detachedMatch(v.Hit), lines: lines, found: s.results.index[v.Hit.Path], x: x, y: y}
 	return s
 }
 
@@ -98,7 +99,7 @@ func (s State) displayed() excerpt {
 // Displayed is the match whose surroundings can be seen.
 func (s State) Displayed() (gitread.Match, bool) {
 	v := s.displayed()
-	return v.hit, v.id != 0
+	return detachedMatch(v.hit), v.id != 0
 }
 
 // WithScroll records how far the file with that name has been scrolled.

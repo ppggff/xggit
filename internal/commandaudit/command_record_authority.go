@@ -34,24 +34,60 @@ func commandObserverOwner(rel, name, capability string) bool {
 }
 
 func commandObserverSource(r *Report, rel string, file *ast.File) {
+	projections := map[string]string{
+		"beginCommandRecord":       "operations.CommandSource",
+		"finishCommandRecord":      "operations.RecordStatus",
+		"retainCommandPublication": "operations.Publication",
+	}
+	if rel == "internal/feature/operations/publication.go" {
+		// The projection may copy a receipt, never acquire a store or execution.
+		sharedSource(r, rel, file, map[string][]string{
+			"encoding/json": {"Marshal"}, kernelPackage: {"Receipt"},
+			"xggit/internal/operation": {"Effect", "Receipt", "ReceiptToken"},
+		})
+		ast.Inspect(file, func(n ast.Node) bool {
+			switch x := n.(type) {
+			case *ast.FuncDecl:
+				if x.Recv != nil || !slices.Contains([]string{"CommandSource", "RecordStatus", "Publication"}, x.Name.Name) {
+					r.Violations = append(r.Violations, "record projection adds a helper: "+rel)
+				}
+			case *ast.CallExpr:
+				if !slices.Contains([]string{"append", "json.Marshal"}, nodePublicationText(x.Fun)) {
+					r.Violations = append(r.Violations, "record projection calls an unreviewed helper: "+rel)
+				}
+			}
+			return true
+		})
+	}
 	if rel == "internal/app/command_record.go" {
 		for _, imp := range file.Imports {
 			if !slices.Contains([]string{"encoding/json", kernelPackage, executionPackage, featurePackage, operationsFeature, "xggit/internal/operation"}, literal(imp.Path)) || imp.Name != nil {
 				r.Violations = append(r.Violations, "record observer imports unrelated capability: "+rel)
 			}
 		}
+		// A projection can be called only by the observer listed below.
+		// Do not let any other consumer retain a function value.
+		direct := map[ast.Node]bool{}
 		ast.Inspect(file, func(n ast.Node) bool {
+			if call, ok := n.(*ast.CallExpr); ok {
+				name := nodePublicationText(call.Fun)
+				for _, projection := range projections {
+					if name == projection {
+						direct[call.Fun] = true
+					}
+				}
+			}
 			if sel, ok := n.(*ast.SelectorExpr); ok && nodePublicationText(sel.X) == "feature" && receiptFacts[sel.Sel.Name] == "" {
 				r.Violations = append(r.Violations, "record observer uses more than receipts: "+rel)
 			}
-			if sel, ok := n.(*ast.SelectorExpr); ok && nodePublicationText(sel.X) == "operations" && sel.Sel.Name != "Snapshot" {
+			if sel, ok := n.(*ast.SelectorExpr); ok && nodePublicationText(sel.X) == "operations" && sel.Sel.Name != "Snapshot" && !direct[sel] {
 				r.Violations = append(r.Violations, "record observer uses more than snapshots: "+rel)
 			}
 			return true
 		})
 	}
 	capabilities := []string{"prepareCommandSteering", "prepareCommandInvocation", "beginCommandRecord", "finishCommandRecord", "recordCommandRepository", "recordOf", "commandRecord", "retainCommandPublication", "commandPublicationState", "observeCommandTask", "OnTask", "bindCommandRepository", "ObservePublication"}
-	observerCalls := []string{"operationStore", "repoName", "Location", "operationState", "Begin", "Command", "commandSource", "LinkCommand", "Capture", "TaskResult", "finishCommandRecord", "terminal", "Task", "Finish", "Repository", "append", "len", "Marshal", "ObservePublication", "Identity", "catalogSessionMatches"}
+	observerCalls := []string{"operationStore", "repoName", "Location", "operationState", "Begin", "Command", "LinkCommand", "Capture", "TaskResult", "finishCommandRecord", "terminal", "Task", "Finish", "Repository", "append", "len", "Marshal", "ObservePublication", "Identity", "catalogSessionMatches"}
 	for _, declaration := range file.Decls {
 		fn, _ := declaration.(*ast.FuncDecl)
 		name := ""
@@ -147,7 +183,8 @@ func commandObserverSource(r *Report, rel string, file *ast.File) {
 						}
 					}
 					tabOrderRead := name == "commandPublicationState" && slices.Contains([]string{"a.sessions.All", "owner.pages.All"}, nodePublicationText(call.Fun))
-					if !tabOrderRead && !executionLookupCall(call) && !receiptFactRead(call) && !slices.Contains(observerCalls, callee) && !slices.Contains([]string{"e.Attach", "cmdexec.Detach[commandRecord]", "cmdexec.ValueOf[commandRecord]"}, nodePublicationText(call.Fun)) {
+					projection := projections[name]
+					if !(projection != "" && nodePublicationText(call.Fun) == projection) && !tabOrderRead && !executionLookupCall(call) && !receiptFactRead(call) && !slices.Contains(observerCalls, callee) && !slices.Contains([]string{"e.Attach", "cmdexec.Detach[commandRecord]", "cmdexec.ValueOf[commandRecord]"}, nodePublicationText(call.Fun)) {
 						r.Violations = append(r.Violations, "record observer acquires business execution: "+rel+":"+name+":"+callee)
 					}
 				}

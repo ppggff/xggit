@@ -35,8 +35,7 @@ func TestNavigationFrozenTipsKeepExactQueryAndDetachLiveState(t *testing.T) {
 			nextQuery.Tips = slices.Clone(applied)
 			p.timeline = p.timeline.WithQuery(nextQuery)
 		}
-		p.requestedQuery = &QueryFailure{Query: cloneUIQuery(p.timeline.Query()), Status: "applied"}
-		p.failedQuery = &QueryFailure{Query: gitread.Query{Tips: slices.Clone(different)}, Status: "failed"}
+		p.restoreQueryStatus(&QueryFailure{Query: gitread.Query{Tips: slices.Clone(different)}, Status: "failed"}, &QueryFailure{Query: cloneUIQuery(p.timeline.Query()), Status: "applied"})
 		*n = pushVisit(*n, currentVisit(p))
 	}
 	push(0, tips)
@@ -65,8 +64,10 @@ func TestNavigationFrozenTipsKeepExactQueryAndDetachLiveState(t *testing.T) {
 		nextQuery.Tips[1] = "live"
 		p.timeline = p.timeline.WithQuery(nextQuery)
 	}
-	p.requestedQuery.Query.Tips[1] = "request"
-	p.failedQuery.Query.Tips[1] = "failed"
+	requested, failure := p.queries.Requested(), p.queries.Failed()
+	requested.Query.Tips[1] = "request"
+	failure.Query.Tips[1] = "failed"
+	p.restoreQueryStatus(failure, requested)
 	restoreHistoryWindow(p, first)
 	{
 		nextQuery := p.timeline.Query()
@@ -79,7 +80,9 @@ func TestNavigationFrozenTipsKeepExactQueryAndDetachLiveState(t *testing.T) {
 		nextQuery.Tips[2] = "input"
 		p.timeline = p.timeline.WithQuery(nextQuery)
 	}
-	p.requestedQuery.Query.Tips[2] = "input request"
+	requested = p.queries.Requested()
+	requested.Query.Tips[2] = "input request"
+	p.restoreQueryStatus(p.queries.Failed(), requested)
 	after, err := json.Marshal(captureTrail(s))
 	if err != nil || !bytes.Equal(before, after) {
 		t.Fatal("live query changed the saved trail", err)
@@ -156,8 +159,8 @@ func TestNavigationFrozenTipsHistoryCommandsAfterRestore(t *testing.T) {
 	git(commands.String(), "update-ref", "--stdin")
 	a.prefs.AutoHistoryLimit = 100000
 	a.prefs.HistoryBatch = 200
-	run := func(id string, args cmdexec.Args) { t.Helper(); readRun(t, a, wait, id, args) }
-	run("repo.open", cmdexec.Args{Path: dir})
+	run := func(id string, args cmdexec.Payload) { t.Helper(); readRun(t, a, wait, id, args) }
+	run("repo.open", sourceExample{Path: dir})
 	s := a.current()
 	p := s.current()
 	runScope(t, a, wait, "only", "refs/heads/summaries", nil)
@@ -168,7 +171,7 @@ func TestNavigationFrozenTipsHistoryCommandsAfterRestore(t *testing.T) {
 	tips := slices.Clone(p.timeline.Query().Tips)
 	first, last := p.timeline.ID(99), p.timeline.ID(1900)
 	for _, oid := range []string{first, last} {
-		run("history.select", cmdexec.Args{Mode: "replace", Commits: []string{oid}, Cursor: oid})
+		run("history.select", historyChoiceInput{Mode: "replace", Commits: []string{oid}, Cursor: oid})
 	}
 	p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("unsubmitted"))
 	saved := (workspaceState{Version: 2, Sessions: []savedSession{captureSessionReading(s)}})
@@ -190,7 +193,7 @@ func TestNavigationFrozenTipsHistoryCommandsAfterRestore(t *testing.T) {
 		command, target string
 		position        int
 	}{{"navigation.back", first, index - 1}, {"navigation.forward", last, index}} {
-		run(step.command, cmdexec.Args{})
+		run(step.command, cmdexec.Empty{})
 		if s.current() != p || p.commit.OID != step.target || p.commit.SummaryOnly || p.timeline.Draft().Text() != "unsubmitted" || !slices.Equal(p.timeline.Query().Tips, tips) || s.navigation.Index() != step.position || s.navigation.Len() != n {
 			t.Fatalf("lost reading for %s, visits=%d current=%d tips=%d draft=%t detail=%t", step.command, s.navigation.Len(), s.navigation.Index(), len(p.timeline.Query().Tips), p.timeline.Draft().Text() == "unsubmitted", p.commit.OID == step.target)
 		}
@@ -200,8 +203,8 @@ func TestNavigationFrozenTipsHistoryCommandsAfterRestore(t *testing.T) {
 	// stop when its saved history has been read. Neither step should split
 	// equal frozen tips into one large array per trip through repo.open.
 	for range 2 {
-		run("repo.close", cmdexec.Args{Repository: s.repo.Identity()})
-		run("repo.open", cmdexec.Args{Path: dir})
+		run("repo.close", cmdexec.Address{Repository: s.repo.Identity()})
+		run("repo.open", sourceExample{Path: dir})
 		s = a.current()
 		p = s.current()
 		a.maintainPageRestores()

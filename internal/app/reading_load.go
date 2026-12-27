@@ -1,5 +1,8 @@
 package app
 
+// Cross-feature coordination. Join the comparison endpoints, working base, file selection and
+// content as one detached load.
+
 import (
 	"context"
 	"fmt"
@@ -24,6 +27,10 @@ type readingLoad struct {
 	files     []gitread.File
 	chosen    gitread.File
 	content   *filecontent.Content
+}
+
+func (l *readingLoad) selectSide(side int) {
+	l.ReadingTarget = l.ReadingTarget.WithSide(side)
 }
 
 type readingPolicy struct {
@@ -106,10 +113,15 @@ func (l readingLoad) install(p *page) {
 // A successful list read is the only authority for a canonical rename.
 // A temporary inspection never changes the stored comparison's file scope.
 func (p *page) installReadingList(files []gitread.File) {
-	if p.kind == pagekind.Compare && !p.compare.Visiting() && p.SinglePath != "" && len(files) == 1 && files[0].OldPath == p.SinglePath && files[0].Path != "" {
-		target := p.ReadingTarget
-		target.SinglePath = files[0].Path
-		p.installTarget(target)
+	if p.kind.Traits().Comparison && !p.compare.Visiting() {
+		if target, ok := p.ReadingTarget.Renamed(files); ok {
+			p.installTarget(target)
+		}
 	}
-	p.files = p.listedFiles().WithFiles(files, p.mode == 1)
+	p.installFilesState(p.listedFiles().WithFiles(files, p.mode == 1))
+}
+
+// Capture both endpoints together before a new tab is published.
+func (p *page) pinnedReading() readingLoad {
+	return readingLoad{ReadingTarget: readtarget.ReadingTarget{Comparison: p.Comparison}, commit: p.commit, endpoints: p.comparison().Commits()}
 }

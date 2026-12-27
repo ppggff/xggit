@@ -1,5 +1,8 @@
 package app
 
+// Cross-feature coordination. Schedule heap maintenance around window activity and repository
+// lifetimes.
+
 import (
 	"os"
 	"runtime"
@@ -106,3 +109,6 @@ func (h *desktopHeap) stop() {
 	}
 	*h = desktopHeap{}
 }
+
+func (a *App) startHeapMonitor() { a.heap = newDesktopHeap() }
+func (a *App) stopHeapMonitor()  { a.heap.stop() }

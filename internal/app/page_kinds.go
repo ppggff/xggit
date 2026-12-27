@@ -1,5 +1,8 @@
 package app
 
+// Registration. Map each page kind to its view, readiness, saved target and read entry
+// points.
+
 import (
 	"context"
 
@@ -96,7 +99,7 @@ func comparisonHasDetails(p *page) bool {
 }
 func searchReady(p *page) bool      { return !p.searchWaiting() && p.search.Shown() }
 func primaryCompleted(p *page) bool { return p.primaryJob.Completed }
-func hasMatches(p *page) bool       { return len(p.search.Matches()) > 0 }
+func hasMatches(p *page) bool       { return p.search.Count() > 0 }
 func blameShown(p *page) bool       { return p.blame.Shown() }
 func tagShown(p *page) bool         { return p.tagContent.Shows(p.shownTag()) }
 func hasTag(p *page) bool           { return p.tagContent.Loaded() }

@@ -105,8 +105,8 @@ func TestSidebarSelectedModeFollowsHistoryScope(t *testing.T) {
 	a, p, wait, main, topic := referenceFixture(t)
 	s := a.current()
 	before := viewerFingerprint(t, p.repo.Path)
-	preferenceRun(t, a, "sidebar.configure", cmdexec.Args{Mode: "selected"})
-	sidebarRun(t, a, "tree.expand", cmdexec.Args{Tree: "sidebar", Expanded: cmdexec.Bool(true)})
+	preferenceRun(t, a, "sidebar.configure", preferenceExample{Mode: "selected"})
+	sidebarRun(t, a, "tree.expand", sidebarInput{Tree: "sidebar", Expanded: cmdexec.Bool(true)})
 	visible := func(ref string) bool {
 		return slices.ContainsFunc(a.sideRows(s), func(row sideRow) bool { return row.Target == ref && refname.IsReference(row.Kind) })
 	}
@@ -118,7 +118,7 @@ func TestSidebarSelectedModeFollowsHistoryScope(t *testing.T) {
 	if visible(main) || !visible(topic) {
 		t.Fatal("selected scope did not filter branches")
 	}
-	result := a.ExecuteUICommand(a.pageExportRequest("tree.expand", cmdexec.Args{Tree: "sidebar", Page: p.id, Expanded: cmdexec.Bool(false), ProjectionToken: token}))
+	result := a.ExecuteUICommand(a.pageExportRequest("tree.expand", treeExample{Tree: "sidebar", Page: p.id, Expanded: cmdexec.Bool(false), ProjectionToken: token}))
 	if result.Status != "rejected" || !visible(topic) {
 		t.Fatal("accepted expansion for stale scope", result.Status)
 	}

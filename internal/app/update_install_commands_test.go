@@ -253,9 +253,9 @@ func TestLocalUpdateDetectsAndInstallsSignedSameVersionBuild(t *testing.T) {
 	if a.updates.Summary(a.updatesHost()).CandidateBuild != "2" || !a.updates.Offers() {
 		t.Fatal("the inbox did not publish an update for the same version", a.updates.Summary(a.updatesHost()))
 	}
-	roots := len(a.commands.order)
+	roots := a.commands.Len()
 	a.updates.WatchInbox(a.updatesHost())
-	if len(a.commands.order) != roots {
+	if a.commands.Len() != roots {
 		t.Fatal("the same manifest started another check")
 	}
 	// An earlier healthy upgrade must stay recoverable across both a failed
@@ -327,11 +327,11 @@ func TestLocalUpdateDetectsAndInstallsSignedSameVersionBuild(t *testing.T) {
 		if retry := run("updates.check"); retry.Status != "completed" || a.updates.Summary(a.updatesHost()).CandidateBuild != "2" || a.updates.Summary(a.updatesHost()).LocalRejected {
 			t.Fatal(mode, retry.Status, retry.Error, a.updates.Summary(a.updatesHost()))
 		}
-		if _, err := prepareUpdate(a, "updates.install", cmdexec.Args{ProjectionToken: token}); err == nil {
+		if _, err := prepareUpdate(a, "updates.install", formUpdateExample{ProjectionToken: token}); err == nil {
 			t.Fatal("old install token accepted")
 		}
 	}
-	openTestPanel(t, a, "app.updates", cmdexec.Args{})
+	openTestPanel(t, a, "app.updates", cmdexec.Empty{})
 	tt := ui.NewTester(a.updatesView, 800, 640)
 	if err := tt.Click("安装本地更新"); err != nil {
 		t.Fatal(err)
@@ -388,7 +388,7 @@ func TestUpdateInstallPublishesRealOwnedBundleAndIndependentProgress(t *testing.
 	if err := selfupdate.VerifyBundle(t.Context(), m.Metadata().Target, m.Metadata().Identity, "1.1.0", m.Metadata().Architecture); err != nil {
 		t.Fatal(err)
 	}
-	if _, install := updateControl(a).Running(); install != nil || !reflect.DeepEqual(taskGuardOf(a.commands.executions[r.RequestID], a.updates.Task().Seq), feature.Gone()) || updateCandidateVersion(a) != "" || a.updates.State.Installing() {
+	if _, install := updateControl(a).Running(); install != nil || !reflect.DeepEqual(taskGuardOf(a.commands.Execution(r.RequestID), a.updates.Task().Seq), feature.Gone()) || updateCandidateVersion(a) != "" || a.updates.State.Installing() {
 		t.Fatal("terminal retained installation authority")
 	}
 	before := a.updates.Summary(a.updatesHost())
@@ -661,7 +661,7 @@ func TestUpdateInstallLateResultCannotPublishIntoReplacement(t *testing.T) {
 
 func TestUpdateInstallFencesItsSlotAndDownload(t *testing.T) {
 	a, q, r, finish := blockingManagedInstall(t)
-	e, j := a.commands.executions[r.RequestID], a.updates.Task()
+	e, j := a.commands.Execution(r.RequestID), a.updates.Task()
 	want := cmdkernel.Guard{Requests: []cmdkernel.RequestFence{{Lane: "update-install:" + a.updates.Manager().Metadata().Target, Generation: j.Seq}}}
 	if got := taskGuardOf(e, j.Seq); !reflect.DeepEqual(got, want) {
 		t.Fatal("installation lost its fence", got)
@@ -670,7 +670,7 @@ func TestUpdateInstallFencesItsSlotAndDownload(t *testing.T) {
 		t.Fatal("installation fenced another task", got)
 	}
 
-	p, err := prepareUpdate(a, "updates.cancel", cmdexec.Args{})
+	p, err := prepareUpdate(a, "updates.cancel", formUpdateExample{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -710,7 +710,7 @@ func TestUpdateInstallFencesItsSlotAndDownload(t *testing.T) {
 func TestUpdateInstallAdmissionNeedsItsTargetAndNoTask(t *testing.T) {
 	for _, mode := range []string{"task", "target"} {
 		a, _, _, _ := managedUpdateCommandFixture(t)
-		p, err := prepareUpdate(a, "updates.install", cmdexec.Args{})
+		p, err := prepareUpdate(a, "updates.install", formUpdateExample{})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -870,7 +870,7 @@ func TestUpdateInstallSnapshotRestoresPanelAndDraftWithoutRuntimeOrReplay(t *tes
 		b.resume.panels = &saved.Panels
 		b.restorePanels()
 		b.UIState()
-		if !b.updates.State.Open() || b.updates.Task().Busy || b.updates.State.Installing() || updateCandidateVersion(b) != "" || updateControl(b).CancelRequested() || settingsForm(b).GitExecutable != "owned unapplied input" || len(b.commands.executions) != 0 || checks.Load() != 0 {
+		if !b.updates.State.Open() || b.updates.Task().Busy || b.updates.State.Installing() || updateCandidateVersion(b) != "" || updateControl(b).CancelRequested() || settingsForm(b).GitExecutable != "owned unapplied input" || b.commands.Count() != 0 || checks.Load() != 0 {
 			t.Fatal("snapshot replayed update or applied draft", i, b.updates.Summary(b.updatesHost()), checks.Load())
 		}
 	}

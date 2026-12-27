@@ -1,6 +1,7 @@
-// Cross-feature coordination. Bridge this owner's checkpoint to the
-// original workspace schema without replaying its commands.
 package app
+
+// Cross-feature coordination. Rebind saved inverse groups and their receipt identities to
+// each restored session.
 
 import (
 	"xggit/internal/workspacecodec"
@@ -108,4 +109,13 @@ func decodeAppUndoReceiptReference(v workspacesnapshot.AppUndoReceiptReference) 
 	out.Token = decodeAppUIStateToken(v.Token)
 	out.PayloadKey = v.PayloadKey
 	return out
+}
+
+// The candidate is detached. Saving it cannot advance the live stacks or
+// claim that an inverse receipt already exists.
+func (s *session) capturePendingUndo(next *savedSession, cmd undoCommand) {
+	candidate := &session{undo: restoredUndoHistory(loadUndo(next.Undo), loadUndo(next.Redo)), undoRun: undoRuntime{busy: s.undoRun.busy}}
+	candidate.pushUndo(cmd)
+	stacks := candidate.undo.Save()
+	next.Undo, next.Redo = saveUndo(stacks.Undo), saveUndo(stacks.Redo)
 }

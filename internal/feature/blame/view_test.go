@@ -72,10 +72,10 @@ func TestMenusSearchAndCopyAPerson(t *testing.T) {
 			got, disabled = append(got, actions[item.Key]), append(disabled, item.Disabled)
 		}
 	}
-	search := cmdexec.Args{Kind: "author", Query: cmdexec.Text("<ann@x>"), Name: "Ann"}
+	search := ControlInput{Kind: "author", Query: cmdexec.Text("<ann@x>"), Name: "Ann"}
 	here, apart := search, search
 	here.Mode, apart.Mode = "current", "new"
-	want := []Action{{"identity.search", here}, {"identity.search", apart}, {"clipboard.copy", cmdexec.Args{Kind: "author-name", Target: oidA}}, {"clipboard.copy", cmdexec.Args{Kind: "author-email", Target: oidA}}}
+	want := []Action{{"identity.search", here}, {"identity.search", apart}, {"clipboard.copy", ControlInput{Kind: "author-name", Target: oidA}}, {"clipboard.copy", ControlInput{Kind: "author-email", Target: oidA}}}
 	if !reflect.DeepEqual(got, want) || !reflect.DeepEqual(disabled, []bool{true, false, false, false}) || menu[0].Label+menu[1].Label+menu[3].Label+menu[4].Label != "tr 在当前页筛选此身份tr 在新标签页搜索此身份tr 复制姓名tr 复制邮箱" {
 		t.Error(got, disabled, menu)
 	}
@@ -96,11 +96,11 @@ func TestWhatTheComponentReportsBecomesOneCommand(t *testing.T) {
 		in   blameui.Action
 		want Action
 	}{
-		{blameui.Action{Kind: "select", Source: "button", Line: 3, OID: oidB}, Action{"blame.select", cmdexec.Args{Line: "3", Target: oidB, ProjectionToken: "lines", SelectionToken: "selection", Reveal: cmdexec.Bool(false)}}},
-		{blameui.Action{Kind: "open", Source: "shortcut", Line: 3, OID: oidB}, Action{"blame.open", cmdexec.Args{Line: "3", Target: oidB}}},
-		{blameui.Action{Kind: "next-commit", Source: "shortcut"}, Action{"blame.move", cmdexec.Args{Direction: "next-commit", ProjectionToken: "lines", SelectionToken: "selection"}}},
-		{blameui.Action{Kind: "previous-commit", Source: "button"}, Action{"blame.move", cmdexec.Args{Direction: "previous-commit", ProjectionToken: "lines", SelectionToken: "selection"}}},
-		{blameui.Action{Kind: "menu", Source: "menu", Key: key}, Action{"clipboard.copy", cmdexec.Args{Kind: "author-name", Target: oidA}}},
+		{blameui.Action{Kind: "select", Source: "button", Line: 3, OID: oidB}, Action{"blame.select", ControlInput{Line: "3", Target: oidB, ProjectionToken: "lines", SelectionToken: "selection", Reveal: cmdexec.Bool(false)}}},
+		{blameui.Action{Kind: "open", Source: "shortcut", Line: 3, OID: oidB}, Action{"blame.open", ControlInput{Line: "3", Target: oidB}}},
+		{blameui.Action{Kind: "next-commit", Source: "shortcut"}, Action{"blame.move", ControlInput{Direction: "next-commit", ProjectionToken: "lines", SelectionToken: "selection"}}},
+		{blameui.Action{Kind: "previous-commit", Source: "button"}, Action{"blame.move", ControlInput{Direction: "previous-commit", ProjectionToken: "lines", SelectionToken: "selection"}}},
+		{blameui.Action{Kind: "menu", Source: "menu", Key: key}, Action{"clipboard.copy", ControlInput{Kind: "author-name", Target: oidA}}},
 	} {
 		if got, err := Order(f, v, actions, c.in); err != nil || !reflect.DeepEqual(got, c.want) {
 			t.Error(c.in, got, err)
@@ -121,7 +121,7 @@ func TestWhatTheComponentReportsBecomesOneCommand(t *testing.T) {
 func TestDraggedColumnsNameWhatTheyWereDraggedFrom(t *testing.T) {
 	current := tablecolumns.Columns{Order: []string{"line"}}
 	got := Arranged(current, blameui.Report{Order: []string{"text"}, Widths: []blameview.ColumnWidth{{ID: "text", Width: 80}}})
-	want := cmdexec.Args{ColumnOrder: []string{"text"}, ColumnWidths: []cmdexec.ColumnWidth{{ID: "text", Width: "80"}}, ProjectionToken: feature.NewColumnsState(current).Token}
+	want := ControlInput{ColumnOrder: []string{"text"}, ColumnWidths: []cmdexec.ColumnWidth{{ID: "text", Width: "80"}}, ProjectionToken: feature.NewColumnsState(current).Token}
 	if got.Command != "blame.columns" || !reflect.DeepEqual(got.Arguments, want) {
 		t.Error(got)
 	}

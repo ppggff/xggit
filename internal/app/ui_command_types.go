@@ -1,5 +1,8 @@
 package app
 
+// Cross-feature coordination. Keep request identity, task context, observation revision and
+// command execution in the same window.
+
 import (
 	"encoding/json"
 	"xggit/internal/feature/cli"
@@ -24,35 +27,22 @@ type UICommandRequest struct {
 }
 
 type uiCommandRuntime struct {
-	admission   uint64 // Current run only; orders actual execution admission, never restored.
-	sequences   sequenceRuntime
-	definitions definitionRuntime
-	library     commandLibraryPanel
-	run         string
-	revision    cli.Revision
-	active      *cmdexec.Execution
-	activeTask  *cmdexec.Task
-	executions  map[string]*cmdexec.Execution
-	order       []string
-	panel       uiCommandPanel
+	cmdexec.Executions
+	run        string
+	revision   cli.Revision
+	active     *cmdexec.Execution
+	activeTask *cmdexec.Task
 }
 
-func (a *App) invokeCommand(id, source string, args cmdexec.Args) cmdexec.Result {
+func (a *App) invokeCommand(id, source string, args cmdexec.Payload) cmdexec.Result {
 	return a.invokeRawCommand(id, source, cmdexec.EncodeArgs(args))
 }
 func (a *App) invokeRawCommand(id, source string, args json.RawMessage) cmdexec.Result {
 	result := a.ExecuteUICommand(UICommandRequest{Version: UICommandSchema, ID: id, Arguments: args, Source: source})
 	if result.Error != nil {
-		a.error = result.Error.Message
+		a.reportError(result.Error.Message)
 	}
 	return result
-}
-func commandSource(s string) string {
-	switch s {
-	case "button", "link", "menu", "shortcut", "palette", "console", "test", "composite":
-		return s
-	}
-	return "internal"
 }
 func newCommandRequestID() string { return operation.Token() }
 

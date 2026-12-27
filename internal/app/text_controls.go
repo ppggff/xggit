@@ -1,8 +1,10 @@
 package app
 
+// Cross-feature coordination. Bind each native editor to the instance of the page or panel
+// that supplies its text.
+
 import (
 	"fmt"
-
 	"strings"
 )
 
@@ -57,10 +59,10 @@ func (a *App) textLifetime(key string) string {
 		return a.versions.State.Lifetime(run)
 	}
 	if strings.HasPrefix(key, "commands/argument/") {
-		return fmt.Sprintf("%s:form:%d:%s", run, a.commands.panel.InputSession(), a.commands.panel.ID())
+		return fmt.Sprintf("%s:form:%d:%s", run, a.commandPanel.InputSession(), a.commandPanel.ID())
 	}
 	if key == "command-library/query" {
-		return fmt.Sprintf("%s:command-library:%d", run, a.commands.library.Session())
+		return fmt.Sprintf("%s:command-library:%d", run, a.commandLibrary.Session())
 	}
 	if key == "operations/filter" {
 		return fmt.Sprintf("%s:operations:%d", run, a.operations.State.Session())

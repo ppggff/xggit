@@ -1,16 +1,17 @@
 package app
 
+// Cross-feature coordination. Bind each invocation to the live repository, its editor and
+// displayed contents, or to the catalog alone.
+
 import (
 	"iter"
-	"xggit/internal/cmdexec"
+
 	"xggit/internal/collaboration"
 	"xggit/internal/feature"
 	"xggit/internal/feature/discussion"
 	"xggit/internal/pagekind"
 )
 
-// Cross-feature coordination. Bind each invocation to the live repository,
-// its editor and displayed contents, or to the catalog alone.
 type discussionHost struct {
 	featureHost
 	owner *session
@@ -97,8 +98,7 @@ func (h *discussionHost) Handoff(active bool) error {
 }
 func (h *discussionHost) Coordinate(plan discussion.Plan) (feature.Intent[discussion.Host], error) {
 	if plan.Change == nil {
-		args := cmdexec.Args{Repository: plan.Repository, Page: plan.Page, Target: plan.Target, Mode: plan.Mode, Source: plan.Source, Revision: plan.Revision}
-		v, err := h.a.resolveReadLifecycle(plan.Command, args)
+		v, err := h.a.prepareDiscussionRead(plan)
 		if err != nil {
 			return nil, err
 		}

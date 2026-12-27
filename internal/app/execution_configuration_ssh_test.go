@@ -68,19 +68,19 @@ func TestExecutionConfigurationRealSSHProbeCancellation(t *testing.T) {
 		}
 	})
 	profiles := cmdkernel.Key(a.prefs.SSHProfiles)
-	args := cmdexec.Args{Host: f.Host, Git: probeDir + "/git", Adapter: "ssh-native"}
+	args := sourceExample{Host: f.Host, Git: probeDir + "/git", Adapter: "ssh-native"}
 	run := func() cmdexec.Result { return a.ExecuteUICommand(a.pageExportRequest("repo.ssh.probe", args)) }
-	openTestPanel(t, a, "repo.ssh.dialog", cmdexec.Args{})
-	auxiliaryRun(t, a, "repo.draft", cmdexec.Args{Target: "ssh", Fields: []cmdexec.FormField{{Name: "host", Value: f.Host}, {Name: "git", Value: probeDir + "/git"}, {Name: "adapter", Value: "ssh-native"}}})
+	openTestPanel(t, a, "repo.ssh.dialog", cmdexec.Empty{})
+	auxiliaryRun(t, a, "repo.draft", formExample{Target: "ssh", Fields: []cmdexec.FormField{{Name: "host", Value: f.Host}, {Name: "git", Value: probeDir + "/git"}, {Name: "adapter", Value: "ssh-native"}}})
 	tt := ui.NewTester(a.sshOpenView, 700, 650)
-	roots := len(a.commands.order)
+	roots := a.commands.Len()
 	if err := tt.Click(a.tr("测试连接")); err != nil {
 		t.Fatal(err)
 	}
-	if len(a.commands.order) != roots+1 {
+	if a.commands.Len() != roots+1 {
 		t.Fatal("real SSH UI probe did not submit one root", a.error)
 	}
-	r, _ := a.UICommandResult(a.commands.order[len(a.commands.order)-1])
+	r, _ := a.UICommandResult(a.commands.LatestID())
 	r = wait(r.RequestID)
 	if r.Status != "completed" || len(presentationFacts(r, "ssh.probed")) != 1 || testedServer(a) == nil || testedServer(a).GitVersion == "" || a.sessions.Len() != 0 || cmdkernel.Key(a.prefs.SSHProfiles) != profiles {
 		t.Fatal("real SSH verification did not publish isolated success", r.Status, r.Error)
@@ -105,12 +105,12 @@ func TestExecutionConfigurationRealSSHProbeCancellation(t *testing.T) {
 		t.Fatal("controlled remote probe did not start")
 	}
 	tt = ui.NewTester(a.sshOpenView, 700, 650)
-	roots = len(a.commands.order)
+	roots = a.commands.Len()
 	if err := tt.Click(a.tr("取消")); err != nil {
 		t.Fatal(err)
 	}
-	c, _ := a.UICommandResult(a.commands.order[len(a.commands.order)-1])
-	if c.Status != "completed" || c.CommandID != "task.cancel" || len(a.commands.order) != roots+1 {
+	c, _ := a.UICommandResult(a.commands.LatestID())
+	if c.Status != "completed" || c.CommandID != "task.cancel" || a.commands.Len() != roots+1 {
 		t.Fatal("real SSH UI cancellation failed", c.Status, c.CommandID, a.error)
 	}
 	r = wait(r.RequestID)

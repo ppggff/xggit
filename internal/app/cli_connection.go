@@ -1,5 +1,6 @@
-// Cross-feature coordination. Bind a server instance to the live catalog and author store.
 package app
+
+// Cross-feature coordination. Bind a server instance to the live catalog and author store.
 
 import (
 	"errors"

@@ -12,6 +12,10 @@ func TestOnlyTheOwningLifecycleCanInstallCommandWindowValues(t *testing.T) {
  "xggit/internal/feature/palette"
  "xggit/internal/feature/sequence"
  )
+ func(*App) dismissCommandWindow(string,uint64){}
+ func(*App) yieldCommandWindow(string){}
+ func(*App) showCommandPanel(uint64){}
+ func(*App) installCommandReading(string,string,int){}
  type uiCommandPanel struct{palette.State}
  type definitionRuntime struct{palette.Book}
  type sequenceRuntime struct{history sequence.State}
@@ -24,6 +28,9 @@ func TestOnlyTheOwningLifecycleCanInstallCommandWindowValues(t *testing.T) {
  }
  `,
 		[]string{
+			"a.dismissCommandWindow(\"commands\",1)", "a.yieldCommandWindow(\"commands\")",
+			"a.showCommandPanel(2)", "f:=a.showCommandPanel; f(2)",
+			"a.installCommandReading(\"definition\",\"x\",0)",
 			"a.panel.State=b.panel.State",
 			"a.library=b.library",
 			"a.defs.Book=b.defs.Book",
@@ -86,5 +93,38 @@ func TestCommandWindowUsesTheDeclarationForNewIDs(t *testing.T) {
 	}
 	if len(r.Violations) != 7 {
 		t.Fatal(all)
+	}
+}
+
+func TestWindowsKeepHistoryAndSectionInstallationAtTheirOwners(t *testing.T) {
+	judgeControllers(t, "internal/app/helper.go", `
+package app
+import "xggit/internal/feature/panels"
+type App struct{notes panels.State; section panels.Management; change panels.HistoryChange}
+`, []string{
+		"a.notes=panels.State{}", "_=&a.notes", "a.notes.Observe()", "a.notes.Restore()", "a.notes.Read()", "a.notes.Feedback()", "a.change.Apply()",
+		"a.section=panels.Management{}", "a.section.Show()", "a.section.AfterReport()", "a.section.Failed()",
+	}, []string{"a.notes.Active()", "a.notes.Summary()", "a.notes.Save()", "a.change.Effect()", "a.section.Section()"})
+}
+
+// A new command cannot add a parallel dispatch decision to the shared
+// adapters. Include a typed string constant, not only direct literals.
+func TestAdmissionAndActivationUseTheRegisteredPolicy(t *testing.T) {
+	names := []string{"executeUICommand", "applyAuxiliary", "navigatorCandidateIdentity", "lifecycleInvocation", "buildCommandAvailabilityProfiles"}
+	var code strings.Builder
+	code.WriteString("package app\nconst newID = \"extension.open\"\n")
+	for _, name := range names {
+		code.WriteString("func " + name + "(id string) bool {return id==newID}\n")
+	}
+	pkgs := loadControllers(t, map[string]string{"internal/app/helper.go": code.String()})
+	r := Report{Commands: []Command{{ID: "extension.open"}}}
+	if err := checkCommandConsumers(&r, t.TempDir(), pkgs); err != nil {
+		t.Fatal(err)
+	}
+	all := strings.Join(r.Violations, "\n")
+	for _, name := range names {
+		if !strings.Contains(all, "helper.go:"+name) {
+			t.Error(name, all)
+		}
 	}
 }

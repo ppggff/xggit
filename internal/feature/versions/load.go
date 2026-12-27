@@ -79,7 +79,7 @@ func (v *loading) Apply(h Host, e *cmdexec.Execution) error {
 		return err
 	}
 	draft, source, files := v.draft, c.State.source, v.reader.Files
-	h.Worker(e, v.repository.Slot())(feature.Work{Name: "load-version-files", Binding: v.reader.Binding, Location: v.reader.Location, Do: func(ctx context.Context) (func(feature.Answer), error) {
+	h.CommandWork().Worker(e, v.repository.Slot())(feature.Work{Name: "load-version-files", Binding: v.reader.Binding, Location: v.reader.Location, Do: func(ctx context.Context) (func(feature.Answer), error) {
 		commit, entries, err := files(ctx, draft)
 		if err != nil {
 			return nil, err

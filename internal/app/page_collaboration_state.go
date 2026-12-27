@@ -1,9 +1,10 @@
 package app
 
+// Cross-feature coordination. The page, Todo navigation and workspace codec all install
+// discussion values without replaying commands.
+
 import "xggit/internal/feature/discussion"
 
-// Cross-feature coordination. The page, Todo navigation and workspace
-// codec all install discussion values without replaying commands.
 type collaborationView = discussion.View
 type todoPageState = discussion.List
 
@@ -22,3 +23,5 @@ func (p *page) savedCollaborationView() collaborationView {
 func (p *page) restoreCollaborationView(v collaborationView) {
 	p.notes = p.notes.Restored(discussion.Restore(discussion.Saved{Collaboration: v}))
 }
+
+func (p *page) installDiscussionState(next discussion.State) { p.notes = next }

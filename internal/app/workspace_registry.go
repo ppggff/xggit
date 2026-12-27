@@ -1,6 +1,7 @@
-// Registration. Every feature part must have a typed adapter in the
-// capture and install order, sharing its lossless translation to disk.
 package app
+
+// Registration. Every feature part must have a typed adapter in the capture and install
+// order, sharing its lossless translation to disk.
 
 import (
 	"xggit/internal/feature"

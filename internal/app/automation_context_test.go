@@ -105,7 +105,7 @@ func TestAutomationContextPermissionIdentityAndPurity(t *testing.T) {
 	}
 	setBodySourceFixture(p, textCode(p.currentPath, []byte("new one\nnew two\nnew three\n")))
 	a.prefs.AutomationContentRead = false
-	if records != len(a.actions.Snapshot()) || len(a.commands.order) != 0 || p.timeline.Draft().Text() != "PRIVATE DRAFT" {
+	if records != len(a.actions.Snapshot()) || a.commands.Len() != 0 || p.timeline.Draft().Text() != "PRIVATE DRAFT" {
 		t.Fatal("query changed state")
 	}
 }
@@ -137,12 +137,12 @@ func TestAutomationContextWindowsAndStableQuery(t *testing.T) {
 	q.StartLine = 2
 	q.LineCount = 1
 	before := a.UIState()
-	got := a.ExecuteUICommand(a.pageCommandRequest("automation.context", string(cmdexec.EncodeArgs(cmdexec.Args{Run: q.Run, Repository: q.Repository, Page: q.Page, Mode: q.Kind, Revision: q.Revision, Line: "2", Count: "1"}))))
+	got := a.ExecuteUICommand(a.pageCommandRequest("automation.context", string(cmdexec.EncodeArgs(actionExample{Run: q.Run, Repository: q.Repository, Page: q.Page, Mode: q.Kind, Revision: q.Revision, Line: "2", Count: "1"}))))
 	if got.Status != "completed" {
 		t.Fatalf("%+v error=%+v", got, got.Error)
 	}
 	d := contextData(t, got.Data.(automation.Response))
-	if d["text"] != "next" || !reflect.DeepEqual(before, a.UIState()) || len(a.commands.order) != 0 {
+	if d["text"] != "next" || !reflect.DeepEqual(before, a.UIState()) || a.commands.Len() != 0 {
 		t.Fatal("stable query diverged", d)
 	}
 }
@@ -168,7 +168,7 @@ func TestLocalCLIMigrationRequiresNewOptIn(t *testing.T) {
 	}
 	os.Remove(filepath.Join(dir, "settings.json.tmp"))
 	for _, on := range []bool{true, false} {
-		auxiliaryRun(t, a, "automation.configure", cmdexec.Args{Enabled: cmdexec.Bool(on)})
+		auxiliaryRun(t, a, "automation.configure", settingExample{Enabled: cmdexec.Bool(on)})
 		raw, err := os.ReadFile(prefPath())
 		var saved prefs
 		if err != nil || json.Unmarshal(raw, &saved) != nil || saved.AutomationContentRead != on || saved.AutomationEnabled != on {

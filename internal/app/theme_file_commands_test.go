@@ -43,7 +43,7 @@ func TestThemeImportAtomicActualFactSettingsAndSnapshotRestore(t *testing.T) {
 	before := cmdkernel.Key(a.prefs)
 	cancels := 0
 	a.current().undoRun.cancel = func() { cancels++ }
-	r := a.ExecuteUICommand(a.pageExportRequest("theme.import", cmdexec.Args{Path: path}))
+	r := a.ExecuteUICommand(a.pageExportRequest("theme.import", themeExample{Path: path}))
 	if r.Status != "accepted" || len(r.Receipts) != 0 || a.themes.State.Open() || !a.settings.State.Open() || a.chooseJob.Binding != nil || cancels != 0 {
 		t.Fatal("import changed state before read success", r, cancels)
 	}
@@ -71,7 +71,7 @@ func TestThemeImportAtomicActualFactSettingsAndSnapshotRestore(t *testing.T) {
 	}
 	b := &App{prefs: a.prefs, resume: &workspaceRuntime{panels: &w.Panels}}
 	b.restorePanels()
-	if cmdkernel.Key(themeShown(b)) != cmdkernel.Key(themeShown(a)) || b.chooseJob.Busy || b.exports.Slot().Busy || len(b.commands.executions) != 0 || settingsForm(b).Font != "unsubmitted" {
+	if cmdkernel.Key(themeShown(b)) != cmdkernel.Key(themeShown(a)) || b.chooseJob.Busy || b.exports.Slot().Busy || b.commands.Count() != 0 || settingsForm(b).Font != "unsubmitted" {
 		t.Fatal("restore executed import or lost draft")
 	}
 }
@@ -80,8 +80,8 @@ func TestThemeImportFailuresAndDialogCancelLeaveOriginalState(t *testing.T) {
 	for _, scenario := range []string{"invalid", "oversize", "directory", "fifo", "missing", "dialog-error", "dialog-cancel"} {
 		t.Run(scenario, func(t *testing.T) {
 			a, q, path, _ := themeFileFixture(t)
-			themeRun(t, a, "theme.editor", cmdexec.Args{})
-			themeRun(t, a, "theme.draft", cmdexec.Args{Fields: []cmdexec.FormField{{Name: "hex", Value: "#12"}}})
+			themeRun(t, a, "theme.editor", cmdexec.Empty{})
+			themeRun(t, a, "theme.draft", themeExample{Fields: []cmdexec.FormField{{Name: "hex", Value: "#12"}}})
 			before, prefs := cmdkernel.Key(themeShown(a)), cmdkernel.Key(a.prefs)
 			want := "failed"
 			switch scenario {
@@ -106,7 +106,7 @@ func TestThemeImportFailuresAndDialogCancelLeaveOriginalState(t *testing.T) {
 				want = "canceled"
 				a.themeOpen = func(mygo.OpenDialogOptions) ([]string, error) { return nil, nil }
 			}
-			r := waitExport(t, a, q, a.ExecuteUICommand(a.pageExportRequest("theme.import", cmdexec.Args{Path: path})))
+			r := waitExport(t, a, q, a.ExecuteUICommand(a.pageExportRequest("theme.import", themeExample{Path: path})))
 			taskStatus := "error"
 			if want == "canceled" {
 				taskStatus = "canceled"
@@ -134,15 +134,15 @@ func TestThemeImportLateResultsCannotReplaceNewDraftOrRun(t *testing.T) {
 	for _, scenario := range []string{"cancel-reopen", "task-cancel", "settings", "new-run", "exit"} {
 		t.Run(scenario, func(t *testing.T) {
 			a, q, path, _ := themeFileFixture(t)
-			themeRun(t, a, "theme.editor", cmdexec.Args{})
+			themeRun(t, a, "theme.editor", cmdexec.Empty{})
 			entered, release := make(chan struct{}), make(chan struct{})
 			a.themeOpen = func(mygo.OpenDialogOptions) ([]string, error) { close(entered); <-release; return []string{path}, nil }
-			r := a.ExecuteUICommand(a.pageExportRequest("theme.import", cmdexec.Args{}))
+			r := a.ExecuteUICommand(a.pageExportRequest("theme.import", cmdexec.Empty{}))
 			<-entered
 			switch scenario {
 			case "cancel-reopen":
-				themeRun(t, a, "theme.cancel", cmdexec.Args{})
-				themeRun(t, a, "theme.editor", cmdexec.Args{Target: "gitweb"})
+				themeRun(t, a, "theme.cancel", cmdexec.Empty{})
+				themeRun(t, a, "theme.editor", themeExample{Target: "gitweb"})
 			case "task-cancel":
 				a.cancelTaskFromUI(a.jobCancelRequest(&a.chooseJob))
 			case "settings":
@@ -167,18 +167,18 @@ func TestThemeImportLateResultsCannotReplaceNewDraftOrRun(t *testing.T) {
 
 func TestThemeExportFrozenLocalFileAndActualFact(t *testing.T) {
 	a, q, _, _ := themeFileFixture(t)
-	themeRun(t, a, "theme.editor", cmdexec.Args{Target: "gitweb"})
+	themeRun(t, a, "theme.editor", themeExample{Target: "gitweb"})
 	original := themeedit.Clone(themeShown(a).Draft)
 	path := filepath.Join(t.TempDir(), "export.json")
 	entered, release := make(chan struct{}), make(chan struct{})
 	a.exportSave = func(mygo.SaveDialogOptions) (string, error) { close(entered); <-release; return path, nil }
-	r := a.ExecuteUICommand(a.pageExportRequest("theme.export", cmdexec.Args{}))
+	r := a.ExecuteUICommand(a.pageExportRequest("theme.export", cmdexec.Empty{}))
 	if r.Status != "accepted" || len(r.Receipts) != 0 || a.exports.Slot().Binding != nil {
 		t.Fatal(r)
 	}
 	<-entered
-	themeRun(t, a, "theme.edit", cmdexec.Args{Name: "new draft", Role: "ui.Text", Color: "#102030"})
-	themeRun(t, a, "theme.cancel", cmdexec.Args{})
+	themeRun(t, a, "theme.edit", themeExample{Name: "new draft", Role: "ui.Text", Color: "#102030"})
+	themeRun(t, a, "theme.cancel", cmdexec.Empty{})
 	a.sessions = workspacenav.Tabs[*session]{}
 	close(release)
 	r = waitExport(t, a, q, r)
@@ -200,10 +200,10 @@ func TestThemeExportSavedDefinitionAndConfirmedDialogOutcomes(t *testing.T) {
 	for _, scenario := range []string{"saved", "confirmed-replace", "dialog-cancel", "dialog-error"} {
 		t.Run(scenario, func(t *testing.T) {
 			a, q, _, _ := themeFileFixture(t)
-			themeRun(t, a, "theme.editor", cmdexec.Args{Target: "gitweb"})
-			themeRun(t, a, "theme.save", cmdexec.Args{})
+			themeRun(t, a, "theme.editor", themeExample{Target: "gitweb"})
+			themeRun(t, a, "theme.save", cmdexec.Empty{})
 			id := a.prefs.Theme
-			args := cmdexec.Args{Target: id}
+			args := themeExample{Target: id}
 			path := filepath.Join(t.TempDir(), "theme.json")
 			if scenario == "saved" {
 				args.Path = path
@@ -252,7 +252,7 @@ func TestThemeExportExplicitPathNoClobberFailureAndCancel(t *testing.T) {
 	for _, scenario := range []string{"exists", "raced", "cancel", "failure"} {
 		t.Run(scenario, func(t *testing.T) {
 			a, q, _, _ := themeFileFixture(t)
-			themeRun(t, a, "theme.editor", cmdexec.Args{})
+			themeRun(t, a, "theme.editor", cmdexec.Empty{})
 			path := filepath.Join(t.TempDir(), "out.json")
 			if scenario == "exists" {
 				os.WriteFile(path, []byte("owned"), 0600)
@@ -261,7 +261,7 @@ func TestThemeExportExplicitPathNoClobberFailureAndCancel(t *testing.T) {
 				path = filepath.Join(path, "no-parent.json")
 			}
 			before := cmdkernel.Key(themeShown(a))
-			r := a.ExecuteUICommand(a.pageExportRequest("theme.export", cmdexec.Args{Path: path}))
+			r := a.ExecuteUICommand(a.pageExportRequest("theme.export", themeExample{Path: path}))
 			if scenario == "exists" {
 				if r.Status != "rejected" || len(r.Receipts) != 0 {
 					t.Fatal(r)
@@ -304,7 +304,7 @@ func TestThemeFilePaletteDismissalUsesActualOriginalExecution(t *testing.T) {
 	for _, scenario := range []string{"success", "recording-disabled", "failure", "canceled", "replacement", "selection", "selection-aba"} {
 		t.Run(scenario, func(t *testing.T) {
 			a, q, path, _ := themeFileFixture(t)
-			themeRun(t, a, "navigation.open", cmdexec.Args{})
+			themeRun(t, a, "navigation.open", cmdexec.Empty{})
 			if scenario == "recording-disabled" {
 				a.actions.Clear()
 				a.actions.SetEnabled(false)
@@ -313,7 +313,7 @@ func TestThemeFilePaletteDismissalUsesActualOriginalExecution(t *testing.T) {
 			if scenario == "failure" {
 				os.WriteFile(path, []byte(`bad`), 0600)
 			}
-			req := exportRequest("theme.import", cmdexec.Args{Path: path})
+			req := exportRequest("theme.import", themeExample{Path: path})
 			req.Source = "palette"
 			r := a.ExecuteUICommand(req)
 			if !a.navigator.Open() || len(r.Receipts) != 0 {
@@ -321,16 +321,16 @@ func TestThemeFilePaletteDismissalUsesActualOriginalExecution(t *testing.T) {
 			}
 			if scenario == "replacement" {
 				query := "replacement"
-				themeRun(t, a, "navigation.input", cmdexec.Args{Query: &query})
+				themeRun(t, a, "navigation.input", navigatorInput{Query: &query})
 			}
 			if scenario == "selection" || scenario == "selection-aba" {
 				original := a.navigator.SelectedID()
-				themeRun(t, a, "navigation.select", cmdexec.Args{Direction: "next"})
+				themeRun(t, a, "navigation.select", navigatorInput{Direction: "next"})
 				if a.navigator.SelectedID() == original {
 					t.Fatal("fixture has no second candidate")
 				}
 				if scenario == "selection-aba" {
-					themeRun(t, a, "navigation.select", cmdexec.Args{Target: original})
+					themeRun(t, a, "navigation.select", navigatorInput{Target: original})
 				}
 			}
 			if scenario == "canceled" {

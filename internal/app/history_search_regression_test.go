@@ -52,7 +52,7 @@ func TestHistoryLocateMembershipAcrossFolds(t *testing.T) {
 func TestHistoryFilterInterruptedSingleRetry(t *testing.T) {
 	a, p, _ := readingFixture(t)
 	p.filterRunning = true
-	p.failedQuery = &QueryFailure{Kind: "history", Status: "interrupted", Error: "context canceled", Query: p.timeline.Query()}
+	p.restoreQueryStatus(&QueryFailure{Kind: "history", Status: "interrupted", Error: "context canceled", Query: p.timeline.Query()}, nil)
 	p.primaryJob.Err = "context canceled"
 	var v historyview.Values
 	tt := ui.NewTester(func(c *ui.Context) { v = a.projectHistory(c, a.current(), p).model.Values() }, 1100, 400)
@@ -60,8 +60,9 @@ func TestHistoryFilterInterruptedSingleRetry(t *testing.T) {
 	if v.JobError != "" || len(v.JobControls) != 0 || v.Progress != "已取消" || v.ProgressAction.Key == "" || strings.Contains(v.ProgressAction.Tooltip, "context canceled") {
 		t.Fatalf("duplicate cancellation: %q %+v %q %+v", v.JobError, v.JobControls, v.Progress, v.ProgressAction)
 	}
-	p.failedQuery.Status = "failed"
-	p.failedQuery.Error = "real failure"
+	failure := p.queries.Failed()
+	failure.Status, failure.Error = "failed", "real failure"
+	p.restoreQueryStatus(failure, nil)
 	tt.Frame()
 	if v.Progress != "筛选失败" || !strings.Contains(v.ProgressAction.Tooltip, "real failure") || len(v.JobControls) > 0 {
 		t.Fatalf("failure retry %q %v", v.JobError, v.ProgressAction)
@@ -77,7 +78,7 @@ func TestHistoryLocateMembershipAndPausedPreview(t *testing.T) {
 	importSummaryHistory(t, repo, 2100)
 	a.prefs.HistoryBatch = 200
 	a.prefs.AutoHistoryLimit = 100000
-	readRun(t, a, wait, "repo.open", cmdexec.Args{Path: repo})
+	readRun(t, a, wait, "repo.open", sourceExample{Path: repo})
 	s := a.current()
 	t.Cleanup(s.stop)
 	p := s.current()
@@ -108,31 +109,31 @@ func TestHistoryLocateMembershipAndPausedPreview(t *testing.T) {
 			t.Fatal("scan failure", p.scan.tracking.Failure())
 		}
 	}
-	run := func(args cmdexec.Args) { t.Helper(); readRun(t, a, wait, "history.find", args); settle() }
+	run := func(args cmdexec.Payload) { t.Helper(); readRun(t, a, wait, "history.find", args); settle() }
 	t.Run("excluded", func(t *testing.T) {
-		run(cmdexec.Args{Mode: "expression", Query: cmdexec.Text("(/message Summary OR /author Example) AND NOT (/hash " + p.timeline.ID(1) + ")")})
+		run(historyMenuInput{Mode: "expression", Query: cmdexec.Text("(/message Summary OR /author Example) AND NOT (/hash " + p.timeline.ID(1) + ")")})
 		keep, skip := frame.model.Row(0), frame.model.Row(1)
 		if p.scan.tracking.Result().Len() != 2099 || len(keep.SubjectMatches) == 0 || len(skip.SubjectMatches)+len(skip.AuthorMatches)+len(skip.HashMatches) > 0 || skip.FindPreview != "" {
 			t.Fatalf("incorrect hit decorations: hits %d keep %v excluded %v %v", p.scan.tracking.Result().Len(), keep.SubjectMatches, skip.SubjectMatches, skip.AuthorMatches)
 		}
-		run(cmdexec.Args{Mode: "expression", Query: cmdexec.Text("/message Summary AND /author nobody")})
+		run(historyMenuInput{Mode: "expression", Query: cmdexec.Text("/message Summary AND /author nobody")})
 		if len(frame.model.Row(0).SubjectMatches) != 0 {
 			t.Fatal("highlighted empty intersection")
 		}
 	})
 	t.Run("rapid movement", func(t *testing.T) {
-		run(cmdexec.Args{Mode: "expression", Query: cmdexec.Text("/message only-in-body-0100 OR /message only-in-body-0101 OR /message only-in-body-2099")})
+		run(historyMenuInput{Mode: "expression", Query: cmdexec.Text("/message only-in-body-0100 OR /message only-in-body-0101 OR /message only-in-body-2099")})
 		if !frame.model.Row(1).BodyMatch {
 			t.Fatal("initial viewport lost body preview")
 		}
 		initial := p.scan.tracking.Result()
-		readRun(t, a, wait, "history.find", cmdexec.Args{Direction: "previous"})
+		readRun(t, a, wait, "history.find", historyMenuInput{Direction: "previous"})
 		if !p.scan.task.Busy || p.scan.tracking.Pending() != p.timeline.ID(2000) {
 			t.Fatal("expected a pending preview", p.scan.tracking.Pending())
 		}
 		select {
 		case late := <-q:
-			readRun(t, a, wait, "history.find", cmdexec.Args{Direction: "previous"})
+			readRun(t, a, wait, "history.find", historyMenuInput{Direction: "previous"})
 			late()
 		case <-time.After(4 * time.Second):
 			t.Fatal("preview timeout")
@@ -147,21 +148,21 @@ func TestHistoryLocateMembershipAndPausedPreview(t *testing.T) {
 	})
 
 	t.Run("queued direction", func(t *testing.T) {
-		readRun(t, a, wait, "history.find", cmdexec.Args{Mode: "expression", Query: cmdexec.Text("/message only-in-body-0101")})
-		readRun(t, a, wait, "history.find", cmdexec.Args{Mode: "step", Direction: "next"})
+		readRun(t, a, wait, "history.find", historyMenuInput{Mode: "expression", Query: cmdexec.Text("/message only-in-body-0101")})
+		readRun(t, a, wait, "history.find", historyMenuInput{Mode: "step", Direction: "next"})
 		settle()
 		if p.timeline.Find().Current != p.timeline.ID(1999) || !frame.model.Row(1999).BodyMatch {
 			t.Fatal("pending preview lost")
 		}
 	})
 	t.Run("body", func(t *testing.T) {
-		run(cmdexec.Args{Mode: "expression", Query: cmdexec.Text("/message only-in-body-0100")})
-		run(cmdexec.Args{Direction: "next"})
+		run(historyMenuInput{Mode: "expression", Query: cmdexec.Text("/message only-in-body-0100")})
+		run(historyMenuInput{Direction: "next"})
 		row := frame.model.Row(2000)
 		if p.timeline.Find().Current != row.OID || p.historyRevealIndex != 2000 || !row.BodyMatch || !strings.Contains(row.FindPreview, "only-in-body-0100") || !s.suspension.Paused() || p.enrich.state.Progress().Done != 0 || p.commit.OID != original || !p.timeline.Commits()[2000].SummaryOnly {
 			t.Fatal("missing targeted preview", row.FindPreview, row.BodyMatch, p.scan.tracking.Pending(), p.enrich.state.Progress().Done)
 		}
-		run(cmdexec.Args{Mode: "clear"})
+		run(historyMenuInput{Mode: "clear"})
 		if frame.model.Row(2000).FindPreview != "" {
 			t.Fatal("leaked preview")
 		}
@@ -170,17 +171,17 @@ func TestHistoryLocateMembershipAndPausedPreview(t *testing.T) {
 
 func TestHistoryLocateWakeOwnership(t *testing.T) {
 	a, p, wait := readingFixture(t)
-	readRun(t, a, wait, "history.filters.clear", cmdexec.Args{})
-	readRun(t, a, wait, "todo.open", cmdexec.Args{})
+	readRun(t, a, wait, "history.filters.clear", cmdexec.Empty{})
+	readRun(t, a, wait, "todo.open", cmdexec.Empty{})
 	other := a.current().current()
-	readRun(t, a, wait, "page.activate", cmdexec.Args{Page: p.id})
+	readRun(t, a, wait, "page.activate", cmdexec.Address{Page: p.id})
 	q := make(chan func(), 32)
 	a.uiPost = func(fn func()) { q <- fn }
 	t.Cleanup(a.stopHistoryWake)
 	wait = waitReadQueue(a, q, t)
 	find := func(text string) {
 		t.Helper()
-		readRun(t, a, wait, "history.find", cmdexec.Args{Mode: "set", Query: cmdexec.Text(text)})
+		readRun(t, a, wait, "history.find", historyMenuInput{Mode: "set", Query: cmdexec.Text(text)})
 		if a.historyWake == nil {
 			t.Fatal("missing debounce")
 		}
@@ -204,12 +205,12 @@ func TestHistoryLocateWakeOwnership(t *testing.T) {
 		t.Fatal("stale timer consumed new query")
 	}
 	old := queued()
-	readRun(t, a, wait, "page.activate", cmdexec.Args{Page: other.id})
+	readRun(t, a, wait, "page.activate", cmdexec.Address{Page: other.id})
 	old()
 	if a.historyWake != nil || p.scan.task.Busy {
 		t.Fatal("inactive page started a scan")
 	}
-	readRun(t, a, wait, "page.activate", cmdexec.Args{Page: p.id})
+	readRun(t, a, wait, "page.activate", cmdexec.Address{Page: p.id})
 	for p.historyLocate().status == "running" {
 		queued()()
 	}
@@ -218,12 +219,12 @@ func TestHistoryLocateWakeOwnership(t *testing.T) {
 	}
 	find("First")
 	canceled := queued()
-	readRun(t, a, wait, "history.find", cmdexec.Args{Mode: "cancel"})
+	readRun(t, a, wait, "history.find", historyMenuInput{Mode: "cancel"})
 	canceled()
 	if a.historyWake != nil || p.scan.task.Busy || p.historyLocate().status != "canceled" {
 		t.Fatal("canceled query restarted")
 	}
-	readRun(t, a, wait, "history.find", cmdexec.Args{Mode: "retry"})
+	readRun(t, a, wait, "history.find", historyMenuInput{Mode: "retry"})
 	expired := queued()
 	// Model a frame beating a queued wake. Both must share a single task.
 	p.scan.tracking = p.scan.tracking.WithDeadline(time.Time{})
@@ -241,12 +242,12 @@ func TestHistoryLocateWakeOwnership(t *testing.T) {
 
 func TestHistoryLocateRestoreReplacesPendingWake(t *testing.T) {
 	a, p, wait := readingFixture(t)
-	readRun(t, a, wait, "history.filters.clear", cmdexec.Args{})
+	readRun(t, a, wait, "history.filters.clear", cmdexec.Empty{})
 	q := make(chan func(), 10)
 	a.uiPost = func(fn func()) { q <- fn }
 	t.Cleanup(a.stopHistoryWake)
-	readRun(t, a, wait, "history.find", cmdexec.Args{Mode: "set", Query: cmdexec.Text("First")})
-	readRun(t, a, wait, "history.find", cmdexec.Args{Direction: "previous"})
+	readRun(t, a, wait, "history.find", historyMenuInput{Mode: "set", Query: cmdexec.Text("First")})
+	readRun(t, a, wait, "history.find", historyMenuInput{Direction: "previous"})
 	if p.scan.tracking.Step() != "previous" {
 		t.Fatal("expected a queued jump before installation")
 	}
@@ -254,7 +255,7 @@ func TestHistoryLocateRestoreReplacesPendingWake(t *testing.T) {
 	old := a.historyWake
 	saved := captureInputs(p)
 	saved.Find.Query = "Second"
-	commands := len(a.commands.order)
+	commands := a.commands.Len()
 	applyInputs(p, saved)
 	a.reconcileHistoryScan()
 	if old == nil || a.historyWake == nil || a.historyWake == old || p.scan.tracking.Step() != "" || p.scan.tracking.Pending() != "" {
@@ -269,7 +270,7 @@ func TestHistoryLocateRestoreReplacesPendingWake(t *testing.T) {
 			t.Fatal("restored query stalled")
 		}
 	}
-	if len(a.commands.order) != commands || p.scan.tracking.Result().Len() != 1 || p.scan.tracking.Result().ID(0) != p.timeline.ID(0) ||
+	if a.commands.Len() != commands || p.scan.tracking.Result().Len() != 1 || p.scan.tracking.Result().ID(0) != p.timeline.ID(0) ||
 		p.historyRevealSerial != reveal || p.timeline.Find().Current != "" {
 		t.Fatal("restore replayed or searched stale input", p.scan.tracking.Result().IDs())
 	}
@@ -283,14 +284,14 @@ func TestCanceledLocateSurvivesHistoryReads(t *testing.T) {
 			a.uiPost = func(fn func()) { q <- fn }
 			wait := waitReadQueue(a, q, t)
 			t.Cleanup(a.stopHistoryWake)
-			readRun(t, a, wait, "history.find", cmdexec.Args{Mode: "expression", Query: cmdexec.Text("/message More")})
-			readRun(t, a, wait, "history.find", cmdexec.Args{Mode: "cancel"})
+			readRun(t, a, wait, "history.find", historyMenuInput{Mode: "expression", Query: cmdexec.Text("/message More")})
+			readRun(t, a, wait, "history.find", historyMenuInput{Mode: "cancel"})
 			term := p.timeline.Find().Pinned
 			switch mode {
 			case "next":
-				readRun(t, a, wait, "history.load", cmdexec.Args{Mode: "next"})
+				readRun(t, a, wait, "history.load", historyMenuInput{Mode: "next"})
 			case "refresh":
-				readRun(t, a, wait, "page.refresh", cmdexec.Args{})
+				readRun(t, a, wait, "page.refresh", cmdexec.Empty{})
 			case "filter-failure":
 				got := wait(a.ExecuteUICommand(a.pageCommandRequest("history.search", `{"query":"[","kind":"message","regexp":true}`)))
 				if got.Status != "failed" || p.historyFilter().status != "failed" {
@@ -306,7 +307,7 @@ func TestCanceledLocateSurvivesHistoryReads(t *testing.T) {
 					t.Fatal(p.historyFilter().status)
 				}
 			case "filter-success":
-				readRun(t, a, wait, "history.search", cmdexec.Args{Mode: "set", Query: cmdexec.Text("/message First")})
+				readRun(t, a, wait, "history.search", historyMenuInput{Mode: "set", Query: cmdexec.Text("/message First")})
 			}
 			if p.historyLocate().status != "canceled" || !historySearchState(a.current(), p).Stopped || p.timeline.Find().Pinned != term || a.historyWake != nil || p.scan.task.Busy || p.scan.tracking.Result() != nil || p.scan.tracking.Indexed() {
 				t.Fatalf("canceled locate restarted or retained old index: status=%s wake=%t", p.historyLocate().status, a.historyWake != nil)
@@ -316,10 +317,10 @@ func TestCanceledLocateSurvivesHistoryReads(t *testing.T) {
 				want = 0
 			}
 			if mode == "refresh" {
-				readRun(t, a, wait, "history.find", cmdexec.Args{Mode: "expression", Query: cmdexec.Text("/message First")})
+				readRun(t, a, wait, "history.find", historyMenuInput{Mode: "expression", Query: cmdexec.Text("/message First")})
 				want = 1
 			} else {
-				readRun(t, a, wait, "history.find", cmdexec.Args{Mode: "retry"})
+				readRun(t, a, wait, "history.find", historyMenuInput{Mode: "retry"})
 			}
 			deadline := time.After(5 * time.Second)
 			for p.historyLocate().status == "running" {
@@ -340,8 +341,8 @@ func TestCanceledLocateSurvivesHistoryReads(t *testing.T) {
 func TestCanceledLocateDisablesNavigation(t *testing.T) {
 	a, p, wait := readingFixture(t)
 	t.Cleanup(a.stopHistoryWake)
-	readRun(t, a, wait, "history.filters.clear", cmdexec.Args{})
-	readRun(t, a, wait, "history.find", cmdexec.Args{Mode: "set", Query: cmdexec.Text("Reading Fixture")})
+	readRun(t, a, wait, "history.filters.clear", cmdexec.Empty{})
+	readRun(t, a, wait, "history.find", historyMenuInput{Mode: "set", Query: cmdexec.Text("Reading Fixture")})
 	var view historyview.Values
 	tt := ui.NewTester(func(c *ui.Context) { view = a.projectHistory(c, a.current(), p).model.Values() }, 1000, 500)
 	check := func(canceled bool) {
@@ -361,24 +362,24 @@ func TestCanceledLocateDisablesNavigation(t *testing.T) {
 		}
 	}
 	check(false)
-	readRun(t, a, wait, "history.find", cmdexec.Args{Mode: "cancel"})
+	readRun(t, a, wait, "history.find", historyMenuInput{Mode: "cancel"})
 	check(true)
-	readRun(t, a, wait, "history.find", cmdexec.Args{Mode: "set", Query: cmdexec.Text("First")})
+	readRun(t, a, wait, "history.find", historyMenuInput{Mode: "set", Query: cmdexec.Text("First")})
 	check(false)
 }
 
 func TestInvalidLocateDropsQueuedJump(t *testing.T) {
 	a, p, wait := readingFixture(t)
-	readRun(t, a, wait, "history.filters.clear", cmdexec.Args{})
+	readRun(t, a, wait, "history.filters.clear", cmdexec.Empty{})
 	q := make(chan func(), 16)
 	a.uiPost = func(fn func()) { q <- fn }
 	t.Cleanup(a.stopHistoryWake)
-	readRun(t, a, wait, "history.find", cmdexec.Args{Mode: "locate", Query: cmdexec.Text("/author Reading")})
-	readRun(t, a, wait, "history.find", cmdexec.Args{Mode: "step", Direction: "next"})
+	readRun(t, a, wait, "history.find", historyMenuInput{Mode: "locate", Query: cmdexec.Text("/author Reading")})
+	readRun(t, a, wait, "history.find", historyMenuInput{Mode: "step", Direction: "next"})
 	if p.scan.tracking.Step() == "" {
 		t.Fatal("expected queued jump")
 	}
-	readRun(t, a, wait, "history.find", cmdexec.Args{Query: cmdexec.Text("/author Reading AND (")})
+	readRun(t, a, wait, "history.find", historyMenuInput{Query: cmdexec.Text("/author Reading AND (")})
 	serial := p.historyRevealSerial
 	deadline := time.After(4 * time.Second)
 	for p.scan.tracking.Result() == nil {
@@ -399,7 +400,7 @@ func TestInvalidLocateDiscardsLateWindow(t *testing.T) {
 	q := make(chan func(), 16)
 	a.uiPost = func(fn func()) { q <- fn }
 	t.Cleanup(a.stopHistoryWake)
-	readRun(t, a, wait, "history.find", cmdexec.Args{Mode: "locate", Query: cmdexec.Text("/message First")})
+	readRun(t, a, wait, "history.find", historyMenuInput{Mode: "locate", Query: cmdexec.Text("/message First")})
 	deadline := time.After(5 * time.Second)
 	for p.scan.tracking.Result() == nil {
 		select {
@@ -415,7 +416,7 @@ func TestInvalidLocateDiscardsLateWindow(t *testing.T) {
 	if _, visible := historyProjection(p).index.Lookup(p.scan.tracking.Result().ID(0)); visible {
 		t.Fatal("expected hit outside loaded window")
 	}
-	readRun(t, a, wait, "history.find", cmdexec.Args{Direction: "next"})
+	readRun(t, a, wait, "history.find", historyMenuInput{Direction: "next"})
 	if !p.scan.task.Busy || p.scan.tracking.Pending() == "" {
 		t.Fatal("missing pending target")
 	}
@@ -426,7 +427,7 @@ func TestInvalidLocateDiscardsLateWindow(t *testing.T) {
 		t.Fatal("target read stalled")
 	}
 	before, serial := historyReadingRowsToken(p), p.historyRevealSerial
-	readRun(t, a, wait, "history.find", cmdexec.Args{Query: cmdexec.Text("/message First OR")})
+	readRun(t, a, wait, "history.find", historyMenuInput{Query: cmdexec.Text("/message First OR")})
 	deliver()
 	if p.historyLocate().status != "invalid" || p.scan.tracking.Pending() != "" || p.scan.task.Busy || p.historyRevealSerial != serial || historyReadingRowsToken(p) != before {
 		t.Fatal("late target replaced the window")

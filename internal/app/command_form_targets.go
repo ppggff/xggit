@@ -1,30 +1,33 @@
-// Registration. Bind target requirements, direct launch and sequence eligibility.
 package app
 
+// Registration. Bind target requirements, direct launch and sequence eligibility.
+
 import (
+	"xggit/internal/feature/clipboard"
 	"xggit/internal/feature/history"
+	"xggit/internal/feature/sequence"
 )
 
 func registerTargets(forms commandForms) {
+	forms.register(func(f *commandForm) { f.opensNavigator, f.closesCommands = true, true }, "navigation.open")
+	forms.register(func(f *commandForm) { f.closesCommands = true }, "commands.library.open", "commands.definition.new", "commands.definition.edit")
+	forms.register(func(f *commandForm) { f.cancelPage = true }, "page.cancel")
+	forms.register(func(f *commandForm) { f.rebuildOnly = true }, "history.columns", "layout.resize", "layout.reset", "editor.configure", "layout.panel", "search.input", "history.background", "history.find", "page.top")
 	forms.register(func(f *commandForm) { f.previewState = true }, "ui.state")
 	forms.register(func(f *commandForm) { f.navigatorDirect = true }, "commands.open", "settings.open", "commands.library.open", "page.cancel", "repo.close", "page.close", "page.refresh", "page.query.retry")
 	forms.register(func(f *commandForm) { f.keepOutput = true }, "commands.output")
-	forms.register(func(f *commandForm) { f.sequenceLabel = "撤销" }, "history.undo")
-	forms.register(func(f *commandForm) { f.sequenceLabel = "重做" }, "history.redo")
+	forms.register(func(f *commandForm) { f.replay = sequence.Undo }, "history.undo")
+	forms.register(func(f *commandForm) { f.replay = sequence.Redo }, "history.redo")
 	forms.register(func(f *commandForm) { f.page = func(string, string, string) bool { return false } }, "navigation.back", "navigation.forward", "history.main", "worktree.activate", "navigation.recent.open")
 	forms.register(func(f *commandForm) {
+		f.explicitContext = true
 		f.page = func(panel, _, _ string) bool { return panel != "" && panel != "sidebar" }
 	}, "layout.panel")
+	forms.register(func(f *commandForm) { f.explicitContext = true }, "editor.configure")
 	forms.register(func(f *commandForm) { f.page = func(_, scope, _ string) bool { return scope == "page" } }, "editor.configure", "reader.control")
 	forms.register(func(f *commandForm) {
 		f.explicitContext = true
-		f.page = func(_, scope, kind string) bool {
-			switch kind {
-			case "command-result", "operation", "notification", "cli-connection", "cli-ai", "cli-usage":
-				return false
-			}
-			return scope == "page" || scope == ""
-		}
+		f.page = clipboard.NeedsPage
 	}, "clipboard.copy")
 	forms.register(func(f *commandForm) { f.page = func(string, string, string) bool { return true } }, "tree.expand", "history.select", "history.locate", "tag.open", "history.scope", "workspace.open", "sidebar.configure", "sidebar.navigate", "message.open")
 	// Environment and lifetime coordinators do not participate in a sequence.

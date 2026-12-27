@@ -1,5 +1,8 @@
 package app
 
+// Cross-feature coordination. Keep one guarded page read across activation, refresh and
+// restoration.
+
 import (
 	"context"
 
@@ -64,7 +67,7 @@ func (r *pageRead) discard() bool {
 	if r.generation == 0 || r.slot.Seq != r.generation {
 		return false
 	}
-	r.slot.Result, r.slot.Completed = "canceled", false
+	r.slot.Invalidate("canceled")
 	return true
 }
 

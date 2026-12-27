@@ -27,10 +27,10 @@ func TestCommandUsabilitySavedDraftAndShortcutProjection(t *testing.T) {
 	if spec.Title != "Saved" || spec.Definition.Origin != "user" || spec.Disabled != "" || spec.Definition.Shortcut != "cmd+alt+shift+j" {
 		t.Fatal("saved definition shadowed by editor buffer", spec)
 	}
-	if a.savedDefinitionShortcut(id) != "⌘⌥⇧J" || a.definitionRunDisabled(a.commands.definitions.Draft(id)) != "" {
+	if a.savedDefinitionShortcut(id) != "⌘⌥⇧J" || a.definitionRunDisabled(a.commandBook.Draft(id)) != "" {
 		t.Fatal("saved availability")
 	}
-	saved := a.commands.definitions.Draft(id)
+	saved := a.commandBook.Draft(id)
 	setDefinitionSource(t, a, id, strings.ReplaceAll(source, "Saved", "Changed"))
 	if spec := librarySpec(t, a, id); spec.Definition.Origin != "draft" || !strings.Contains(spec.Disabled, "保存") {
 		t.Fatal("dirty source looks executable", spec)
@@ -40,12 +40,12 @@ func TestCommandUsabilitySavedDraftAndShortcutProjection(t *testing.T) {
 	}
 	// Restore this version's own draft, with the saved executable unchanged.
 	b := &App{prefs: defaults()}
-	b.commands.definitions.Book = b.commands.definitions.WithCatalog(a.commands.definitions.Book)
-	b.commands.definitions.restoreDrafts(a.commands.definitions.snapshotDrafts())
-	if !reflect.DeepEqual(librarySpec(t, a, id), librarySpec(t, b, id)) || len(b.commands.order) != 0 || b.savedDefinitionShortcut(id) != "⌘⌥⇧J" {
+	b.commandBook.Book = b.commandBook.WithCatalog(a.commandBook.Book)
+	b.commandBook.restoreDrafts(a.commandBook.snapshotDrafts())
+	if !reflect.DeepEqual(librarySpec(t, a, id), librarySpec(t, b, id)) || b.commands.Len() != 0 || b.savedDefinitionShortcut(id) != "⌘⌥⇧J" {
 		t.Fatal("draft restore changed effective command")
 	}
-	auxiliaryRun(t, a, "commands.definition.discard", cmdexec.Args{Target: id})
+	auxiliaryRun(t, a, "commands.definition.discard", formExample{Target: id})
 	if librarySpec(t, a, id).Definition.Origin != "user" {
 		t.Fatal("discard did not restore saved presentation")
 	}
@@ -84,7 +84,7 @@ func TestCommandUsabilityRemainingGroupSurvivesCurrentSnapshot(t *testing.T) {
 		t.Fatal("whole group count", whole)
 	}
 	run := a.ExecuteUICommand(a.pageCommandRequest("history.undo", `{}`))
-	auxiliaryRun(t, a, "commands.sequence.cancel", cmdexec.Args{Target: run.RequestID})
+	auxiliaryRun(t, a, "commands.sequence.cancel", formExample{Target: run.RequestID})
 	partial := undoState(s)
 	if partial.NextUndo.GroupRemaining != 1 || partial.NextRedo.GroupRemaining != 1 || partial.NextUndo.Group.Count != 2 || partial.Digest == whole.Digest {
 		t.Fatal("partial group counted original size", partial)
@@ -121,18 +121,18 @@ func TestCommandUsabilityFreshEditPreservesSavedMetadata(t *testing.T) {
 	id := saveSequence(t, a, `{"name":"Reopen","shortcut":"cmd+alt+shift+j","undo":"group","steps":[{"command":"ui.state"}]}`)
 	// A fresh editor, as after closing/discarding all editing state. The saved
 	// definition, not an existing Source buffer, must retain all current fields.
-	a.commands.definitions.Book = a.commands.definitions.Restore(savedDefinitionDrafts{})
-	auxiliaryRun(t, a, "commands.definition.edit", cmdexec.Args{Target: id, Mode: "edit"})
-	d := a.commands.definitions.Draft(id)
+	a.commandBook.Book = a.commandBook.Restore(savedDefinitionDrafts{})
+	auxiliaryRun(t, a, "commands.definition.edit", formExample{Target: id, Mode: "edit"})
+	d := a.commandBook.Draft(id)
 	compiled, issues := a.checkDefinitionDraft(d)
 	if len(issues) > 0 || compiled.Shortcut != "cmd+alt+shift+j" || compiled.Undo != "group" || a.definitionDirty(d) || librarySpec(t, a, id).Definition.Origin != "user" {
 		t.Fatal("fresh editor dropped saved metadata", compiled, issues)
 	}
-	state := a.commands.definitions.snapshotDrafts()
+	state := a.commandBook.snapshotDrafts()
 	b := &App{prefs: defaults()}
-	b.commands.definitions.Book = b.commands.definitions.WithCatalog(a.commands.definitions.Book)
-	b.commands.definitions.restoreDrafts(state)
-	restored := b.commands.definitions.Draft(id)
+	b.commandBook.Book = b.commandBook.WithCatalog(a.commandBook.Book)
+	b.commandBook.restoreDrafts(state)
+	restored := b.commandBook.Draft(id)
 	if b.definitionDirty(restored) || palette.Source(restored) != palette.Source(d) {
 		t.Fatal("current restart changed saved editor")
 	}

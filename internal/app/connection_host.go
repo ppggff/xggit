@@ -1,5 +1,7 @@
 package app
 
+// Native mount. Build the Git and SSH forms from the current frame and consume their reports.
+
 import (
 	"encoding/json"
 	"fmt"
@@ -76,7 +78,7 @@ func (a *App) sshFrame(c *ui.Context) connectionFrame {
 	_, testing := a.connections.Slots()
 	window := a.connections.Window(b, v, connections.WindowInput{
 		Servers: connections.Known(a.prefs.SSHProfiles), Token: a.draftFormState("ssh", "").Token, Opening: a.openJob.Busy,
-		Testing: a.connectionJob(c, &f, "ssh-probe", testing), Open: a.connectionJob(c, &f, "open-repository", &a.openJob),
+		Testing: a.connectionJob(c, &f, "ssh-probe", testing), Open: a.connectionJob(c, &f, "open-repository", a.repositoryOpenSlot()),
 	}, a.connectionIcons(c))
 	f.model = window.Model
 	f.current = func() error {
@@ -101,7 +103,7 @@ func (a *App) sshOpenView(c *ui.Context) {
 	frame := a.sshFrame(c)
 	report := a.connectionComponent().SSH(c, frame.model)
 	if err := a.consumeConnectionReport(frame, report); err != nil {
-		a.error = err.Error()
+		a.reportError(err.Error())
 	}
 }
 

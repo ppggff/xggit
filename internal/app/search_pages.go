@@ -1,8 +1,12 @@
 package app
 
+// Cross-feature coordination. Bind search selection, context reads and the mounted reading
+// position to the target page.
+
 import (
 	"fmt"
-	"slices"
+
+	"xggit/internal/feature/history"
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/feature"
@@ -40,8 +44,8 @@ func (h searchHost) Page() search.Page {
 func (h searchHost) SetState(v search.State) { h.page.search = v }
 
 func (h searchHost) StopOpening() {
-	h.page.fileJob.Stop()
-	h.page.fileJob.Err = ""
+	h.page.stopFileRead()
+	h.page.reportFileReadError("")
 }
 
 func (h searchHost) ReadNearby(*cmdexec.Execution) { h.a.searchContext(h.page) }
@@ -138,9 +142,9 @@ func (a *App) selectedSearchTab(s *session, p *page) {
 		subset = append(subset, searchread.Target{Path: hit.Path, Line: hit.Line})
 	}
 	q := newPage(p.repo, "", pagekind.Search)
-	q.pageState = q.withRevision(p.sourceRev)
-	q.timeline = q.timeline.WithDraft(q.timeline.Draft().WithText(query.Text).WithRegexp(query.Regexp))
-	q.fillResults(subset, search.ResultsOf(query, searchread.Result{Hits: slices.Clone(hits), Index: searchread.Index(hits)}))
+	q.installPageState(q.withRevision(p.sourceRev))
+	q.installTimeline(q.timeline.WithDraft(q.timeline.Draft().WithText(query.Text).WithRegexp(query.Regexp)))
+	q.fillResults(subset, search.ResultsOf(query, searchread.Result{Hits: hits, Index: searchread.Index(hits)}))
 	if !a.addPage(s, q) {
 		return
 	}
@@ -155,13 +159,13 @@ func (p *page) fillResults(subset []searchread.Target, results search.Results) {
 
 func (p *page) showResults(target search.Target, results search.Results) {
 	p.search = p.search.WithResults(target, results)
-	p.pageState = p.withTitle(p.search.Title())
+	p.installPageState(p.withTitle(p.search.Title()))
 }
 
 // resolveSearchStep goes to the next result of the page that the command names.
 // It answers nothing for a page that has no results of a search.
-func (a *App) resolveSearchStep(args cmdexec.Args) (*session, search.PageHost, feature.Intent[search.PageHost], error) {
-	target, err := a.commandTarget(true, args)
+func (a *App) resolveSearchStep(args history.Plan) (*session, search.Host, feature.Intent[search.Host], error) {
+	target, err := a.commandTarget(true, commandInput{Repository: args.Repository, Page: args.Page})
 	if err != nil || target.page == nil || target.page.kind != pagekind.Search {
 		return nil, nil, nil, nil
 	}
@@ -175,3 +179,8 @@ func (a *App) resolveSearchStep(args cmdexec.Args) (*session, search.PageHost, f
 	intent, err := search.Step(h, search.StepRequest{Previous: args.Direction == "previous", ProjectionToken: args.ProjectionToken, SelectionToken: args.SelectionToken})
 	return target.owner, h, intent, err
 }
+
+func (p *page) installSearchState(next search.State) { p.search = next }
+
+func (p *page) stopSearchRead()               { p.searchJob.Stop() }
+func (p *page) searchReadSlot() *cmdexec.Slot { return &p.searchJob }

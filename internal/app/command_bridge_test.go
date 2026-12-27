@@ -30,7 +30,7 @@ func TestCommandBridgeVersionTokensAndIdentityWithoutLogging(t *testing.T) {
 	}
 	one.CommittedToken.Revision = 10000
 	one.OriginContext.PageID = "mutated"
-	e := a.commands.executions[r.RequestID]
+	e := a.commands.Execution(r.RequestID)
 	frozen := executionResult(e)
 	e.Fail("late_error", "late failure")
 	if !reflect.DeepEqual(frozen, executionResult(e)) || *executionResult(e).CommittedToken != committed || len(a.actions.Snapshot()) != 0 {
@@ -41,22 +41,22 @@ func TestCommandBridgeVersionTokensAndIdentityWithoutLogging(t *testing.T) {
 func TestCommandBridgeOutputValidationIsPureAndExecutionApplies(t *testing.T) {
 	a, _, _ := operationFixture(t)
 	a.setCommandPanelResult(cmdexec.Result{Data: strings.Repeat("long output ", palette.PreviewBytes)})
-	if !a.commands.panel.Limited() {
+	if !a.commandPanel.Limited() {
 		t.Fatal("fixture not limited")
 	}
 	before := a.UIState().Token
-	output := a.commands.panel.output
-	_, err := prepareWindowCommand(a, "commands.output", cmdexec.Args{Expanded: cmdexec.Bool(true)})
-	if err != nil || a.commands.panel.Expanded() || a.commands.panel.output != output || a.UIState().Token != before || len(a.commands.executions) != 0 {
+	output := a.commandPanel.output
+	_, err := prepareWindowCommand(a, "commands.output", formUpdateExample{Expanded: cmdexec.Bool(true)})
+	if err != nil || a.commandPanel.Expanded() || a.commandPanel.output != output || a.UIState().Token != before || a.commands.Count() != 0 {
 		t.Fatal("target validation changed model", err)
 	}
 	r := a.ExecuteUICommand(a.pageCommandRequest("commands.output", `{"expanded":true}`))
-	if r.Status != "completed" || !a.commands.panel.Expanded() || r.CommittedToken == nil {
+	if r.Status != "completed" || !a.commandPanel.Expanded() || r.CommittedToken == nil {
 		t.Fatal("execution did not apply output change", r)
 	}
 	before = a.UIState().Token
 	for _, query := range []UICommandRequest{commandRequest("ui.state", `{}`), commandRequest("ui.commands", `{}`), commandRequest("ui.result", fmt.Sprintf(`{"requestId":%q}`, r.RequestID))} {
-		if got := a.ExecuteUICommand(query); got.Status != "completed" || a.UIState().Token != before || len(a.commands.executions) != 1 {
+		if got := a.ExecuteUICommand(query); got.Status != "completed" || a.UIState().Token != before || a.commands.Count() != 1 {
 			t.Fatal("query altered model or created execution", got)
 		}
 	}
@@ -225,7 +225,7 @@ func TestCommandBridgeTaskDisplayBudgetDoesNotEndExecution(t *testing.T) {
 func TestCommandBridgeCloseFreezesExecutionBeforeLateCallbacks(t *testing.T) {
 	a, _, p := operationFixture(t)
 	e := testUICommandExecution(t, "closing")
-	a.commands.executions = map[string]*cmdexec.Execution{e.Result.RequestID: e}
+	a.rememberCommandExecution(e)
 	a.commands.active = e
 	p.primaryJob.Busy, p.fileJob.Busy = true, true
 	a.trackUICommandTask(a.commands.active, a.commands.activeTask, &p.primaryJob, "history", "", 0, 0)
@@ -245,11 +245,11 @@ func TestCommandBridgeCloseFreezesExecutionBeforeLateCallbacks(t *testing.T) {
 
 func TestCommandBridgeRestoreDoesNotSaveOrReplayExecution(t *testing.T) {
 	a, _, _ := operationFixture(t)
-	openTestPanel(t, a, "commands.open", cmdexec.Args{Target: "layout.panel"})
-	a.commands.panel.State = a.commands.panel.WithField("visible", "false")
+	openTestPanel(t, a, "commands.open", formExample{Target: "layout.panel"})
+	a.commandPanel.State = a.commandPanel.WithField("visible", "false")
 	a.resume = &workspaceRuntime{inputs: map[string]inputPosition{}}
 	e := testUICommandExecution(t, "pending-runtime-only")
-	a.commands.executions = map[string]*cmdexec.Execution{e.Result.RequestID: e}
+	a.rememberCommandExecution(e)
 	a.commands.active = e
 	j := cmdexec.Slot{Busy: true}
 	a.trackUICommandTask(a.commands.active, a.commands.activeTask, &j, "pending-only", "", 0, 0)
@@ -265,7 +265,7 @@ func TestCommandBridgeRestoreDoesNotSaveOrReplayExecution(t *testing.T) {
 	}
 	b, _, _ := operationFixture(t)
 	b.restoreCommandPanel(workspace.Panels.Commands)
-	if len(b.commands.executions) != 0 || b.prefs.SidebarHidden || b.commands.panel.Value("visible") != "false" || len(b.actions.Snapshot()) != 0 {
+	if b.commands.Count() != 0 || b.prefs.SidebarHidden || b.commandPanel.Value("visible") != "false" || len(b.actions.Snapshot()) != 0 {
 		t.Fatal("restoration resumed execution or submitted draft")
 	}
 }

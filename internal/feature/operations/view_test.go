@@ -80,7 +80,10 @@ func TestControlsOfTheHistoryResolveToCommands(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var args cmdexec.Args
+	var args struct {
+		Target string              `json:"target"`
+		Fields []cmdexec.FormField `json:"fields"`
+	}
 	if err := json.Unmarshal(got.Arguments, &args); err != nil || got.Command != "commands.open" || args.Target != receiptsCommand || len(args.Fields) != 1 || args.Fields[0] != (cmdexec.FormField{Name: "target", Value: id}) {
 		t.Error("receipts", got.Command, string(got.Arguments), err)
 	}

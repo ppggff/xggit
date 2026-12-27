@@ -2,6 +2,7 @@ package search
 
 import (
 	"context"
+	"fmt"
 	"math"
 	"os"
 	"os/exec"
@@ -11,7 +12,10 @@ import (
 	"strings"
 	"testing"
 
+	"xggit/internal/cmdkernel"
+	"xggit/internal/feature"
 	"xggit/internal/gitread"
+	"xggit/internal/readwait"
 	"xggit/internal/searchread"
 	"xggit/internal/searchview"
 	"xggit/internal/stdwidgets"
@@ -102,6 +106,12 @@ func TestOnlyARestoredPageTakesTheSavedScrollPosition(t *testing.T) {
 func TestWaitingForASavedSearch(t *testing.T) {
 	place := Saved{MatchTarget: at("a.go", 3), MatchSelected: []int{1}, SearchY: 4}
 	s := New().Awaiting(Target{Query: query, Place: &place})
+	if !s.Pending() || s.wait.Phase() != readwait.Parked || New().Pending() || s.NotWaiting().wait.Pending() || s.NotWaiting().Pending() {
+		t.Fatal("bad pending search")
+	}
+	if empty, ok := New().Awaiting(Target{Query: query}).Waiting(); !ok || !empty.Saved || empty.Place != nil {
+		t.Fatal(empty)
+	}
 	next, waiting := s.Waiting()
 	if !waiting || !next.Saved || next.Query != query || s.Shown() {
 		t.Fatal(next, waiting)
@@ -306,6 +316,30 @@ func TestFileAroundTheMatch(t *testing.T) {
 	}
 	changed := s.WithSelection(2, nil)
 	changed.file.hit, changed.file.lines = hits[2], []string{"other", "text"}
+	if v, _ := s.WithSelection(0, nil).Unread("rev"); s.WithSelection(0, nil).Asks(v) {
+		t.Error("unrequested row")
+	}
+	if s.previous.id != 0 {
+		t.Error("old contents retained after publication")
+	}
+	alias := hits[0]
+	alias.Path = "other"
+	dup := New().WithResults(Target{}, found(hits[0], alias, hits[0]))
+	request, _ := dup.Unread("rev")
+	dup = dup.Asking(request).WithNearby(request, fileA)
+	switched := dup.WithSelection(1, nil)
+	other, _ := switched.Unread("rev")
+	if other.Known() {
+		t.Error("same text in a different file")
+	}
+	if repeated := dup.WithSelection(2, nil); repeated.Asks(request) {
+		t.Error("same match at another row")
+	}
+	waiting := switched.Asking(other)
+	next, _ := waiting.WithSelection(2, nil).Unread("rev")
+	if hit, ok := waiting.WithSelection(2, nil).Asking(next).Displayed(); !ok || hit.Path != hits[0].Path {
+		t.Error("lost previous display")
+	}
 	if v, _ := changed.Unread("rev"); v.Known() {
 		t.Error("a file that does not hold the match is used for it")
 	}
@@ -426,6 +460,13 @@ func TestPanelOfEarlierSearches(t *testing.T) {
 	if q := (Panel{}).Showing(false); q != (Panel{}) {
 		t.Error("closing a closed panel does something", q)
 	}
+	owner := cmdkernel.Owner{PageID: "p"}
+	closed, effect := p.CloseAfterReplay(owner)
+	if closed != p.Closed() || effect.Kind != "panel.closed" || effect.Before.Owner != owner || effect.After.Owner != owner ||
+		*feature.PresentationFact.In(effect.Before) != (feature.PresentationSummary{Kind: "panel", Field: "search-records", Visible: p.Open()}) ||
+		*feature.PresentationFact.In(effect.After) != (feature.PresentationSummary{Kind: "panel", Field: "search-records", Visible: closed.Open()}) {
+		t.Error("replayed search", closed, effect)
+	}
 	if q := p.Closed(); q.Open() || q.Changes() == p.Changes() || q.Input() != p.Input() {
 		t.Error("a search was chosen", q)
 	}
@@ -434,5 +475,67 @@ func TestPanelOfEarlierSearches(t *testing.T) {
 	}
 	if q := p.Restored(SavedPanel{true, "b"}); q.Changes() == p.Changes() || q.Input() == p.Input() || q.Save() != (SavedPanel{true, "b"}) || RestorePanel(q.Save()).Save() != q.Save() {
 		t.Error("restored", q)
+	}
+}
+
+func TestSearchSnapshotsDoNotExposeStoredRows(t *testing.T) {
+	place := Saved{MatchTarget: at("a", 3), MatchSelected: []int{2}}
+	pending := New().Awaiting(Target{Place: &place})
+	place.MatchTarget.Line = 4
+	next, _ := pending.Waiting()
+	next.Place.MatchSelected[0] = 1
+	if kept := pending.Save(); kept.MatchTarget.Line != 3 || kept.MatchSelected[0] != 2 {
+		t.Error("pending place shared", kept)
+	}
+	input := []gitread.Match{{Path: "a", Line: 1, Text: "hit", Ranges: []gitread.MatchRange{{Start: 0, End: 3}}}}
+	index := searchread.Index(input)
+	list := ResultsOf(query, searchread.Result{Hits: input, Index: index})
+	page := New().Within([]searchread.Target{{Path: "a", Line: 1}}).WithResults(Target{Query: query}, list)
+	if !page.HasSubset() || New().HasSubset() || page.Count() != 1 || page.ListKey() != fmt.Sprintf("%p", &list.hits[0]) || New().ListKey() != "" || page.Identity() != page.WithRead(2).Identity() || page.Identity() == New().Identity() {
+		t.Fatal("unstable result identity")
+	}
+	if !page.WithRead(2).wait.Reading(2) || page.WithRead(2).WithResults(Target{}, list).wait.Pending() {
+		t.Fatal("stale generation")
+	}
+	if row, ok := list.document.Row(0); !ok || row.Hint != "" || row.Path != "a" || row.Line != 1 || row.Text != "hit" || len(row.Ranges) != 1 {
+		t.Fatal("wrong row", row)
+	}
+	sameName := found(gitread.Match{Path: "one/file", Line: 1}, gitread.Match{Path: "two/file", Line: 1})
+	if row, ok := sameName.document.Row(0); !ok || row.Hint != "one/file" {
+		t.Fatal("missing disambiguation", row)
+	}
+	if page.Marked().Revision() == 0 || !page.Marked().Has(0) || page.Marked().Len() != 1 || !slices.Equal(page.Marked().Sorted(), []int{0}) {
+		t.Fatal("unavailable selection")
+	}
+
+	input[0].Text = "other"
+	index["a"][1].Ranges[0].Start = 1
+	if hit, _ := page.Selected(); hit.Text != "hit" || hit.Ranges[0].Start != 0 {
+		t.Error("search input shared", hit)
+	}
+	subset := page.Subset()
+	subset[0].Line = 7
+	mark := page.MarkedMatches()
+	mark[0].Ranges[0].End = 8
+	out := page.Matches()
+	out[0].Text = "changed"
+	list.Matches()[0].Line = 9
+	selected, _ := page.Selected()
+	selected.Ranges[0].Start = 5
+	if hit, _ := page.Selected(); hit.Line != 1 || hit.Text != "hit" || hit.Ranges[0].Start != 0 || hit.Ranges[0].End != 3 || page.Subset()[0].Line != 1 {
+		t.Error("result shared", hit, page.Subset())
+	}
+	v, ok := page.Unread("rev")
+	if !ok {
+		t.Fatal("first file wasn't requested")
+	}
+	lines := []string{"hit"}
+	page = page.Asking(v).WithNearby(v, lines)
+	v.Hit.Ranges[0].Start = 9
+	lines[0] = "different"
+	displayed, _ := page.Displayed()
+	displayed.Ranges[0].End = 99
+	if got, _ := page.Displayed(); got.Ranges[0].Start != 0 || got.Ranges[0].End != 3 || page.displayed().lines[0] != "hit" || page.displayed().found[1].Ranges[0].Start != 0 {
+		t.Error("file shared", got)
 	}
 }

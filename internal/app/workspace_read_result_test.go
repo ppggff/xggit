@@ -18,7 +18,7 @@ func TestWorkspaceReadMissingExecutionPreservesExistingWork(t *testing.T) {
 	p.primaryJob = cmdexec.Slot{Busy: true, Seq: 41, Cancel: func() { canceled++ }}
 	p.detailJob = cmdexec.Slot{Busy: true, Seq: 43, Cancel: func() { canceled++ }}
 	p.fileJob = cmdexec.Slot{Busy: true, Seq: 47, Cancel: func() { canceled++ }}
-	model, path, roots := p.fileBody.Model(), p.currentPath, len(a.commands.order)
+	model, path, roots := p.fileBody.Model(), p.currentPath, a.commands.Len()
 	a.history(a.current(), p, false)
 	a.readCommandDetail(nil, p)
 	a.openJob.Seq = 99
@@ -30,7 +30,7 @@ func TestWorkspaceReadMissingExecutionPreservesExistingWork(t *testing.T) {
 	a.commands.active = observation
 	a.history(a.current(), p, false)
 	a.commands.active = nil
-	if a.error == "" || canceled != 0 || !p.primaryJob.Busy || !p.detailJob.Busy || !p.fileJob.Busy || p.primaryJob.Seq != 41 || p.detailJob.Seq != 43 || p.fileJob.Seq != 47 || p.fileBody.Model() != model || p.currentPath != path || len(a.commands.order) != roots {
+	if a.error == "" || canceled != 0 || !p.primaryJob.Busy || !p.detailJob.Busy || !p.fileJob.Busy || p.primaryJob.Seq != 41 || p.detailJob.Seq != 43 || p.fileJob.Seq != 47 || p.fileBody.Model() != model || p.currentPath != path || a.commands.Len() != roots {
 		t.Fatal("missing formal contract canceled or published existing work", a.error, canceled)
 	}
 }
@@ -41,7 +41,7 @@ func TestHistorySnapshotDiscardsRuntimeIntentWithoutReplayOrMRU(t *testing.T) {
 	p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("unsubmitted restored draft").WithFilter(gitread.HistoryFilter{Path: "unsubmitted/path"}))
 	saved := capturePage(p)
 	before, _ := json.Marshal([]any{a.prefs.NavigatorRecent, a.prefs.Recent, a.prefs.Searches})
-	roots, visits, index := len(a.commands.order), owner.navigation.Len(), owner.navigation.Index()
+	roots, visits, index := a.commands.Len(), owner.navigation.Len(), owner.navigation.Index()
 	// Runtime continuation intent is never saved or resumed with a reading.
 	p.searchAdvance, p.recordSearch, p.recordReadingVisit, p.recordHistoryVisit = true, true, true, true
 	p.awaitRestore(&saved)
@@ -57,7 +57,7 @@ func TestHistorySnapshotDiscardsRuntimeIntentWithoutReplayOrMRU(t *testing.T) {
 		}
 	}
 	after, _ := json.Marshal([]any{a.prefs.NavigatorRecent, a.prefs.Recent, a.prefs.Searches})
-	if len(a.commands.order) != roots || !reflect.DeepEqual(before, after) || owner.navigation.Len() != visits || owner.navigation.Index() != index || p.commit.OID != saved.Commit || p.currentPath != saved.CurrentPath || p.listTarget() != nil || p.timeline.Draft().Text() != "unsubmitted restored draft" || p.timeline.Draft().Filter().Path != "unsubmitted/path" || p.searchAdvance {
+	if a.commands.Len() != roots || !reflect.DeepEqual(before, after) || owner.navigation.Len() != visits || owner.navigation.Index() != index || p.commit.OID != saved.Commit || p.currentPath != saved.CurrentPath || p.listTarget() != nil || p.timeline.Draft().Text() != "unsubmitted restored draft" || p.timeline.Draft().Filter().Path != "unsubmitted/path" || p.searchAdvance {
 		t.Fatal("snapshot continued an old intent, lost reading/draft, or recorded a new visit", a.error, p.commit.OID, p.currentPath)
 	}
 }
@@ -71,17 +71,17 @@ func TestHistorySearchNavigationPublishesSelectionInOriginalExecution(t *testing
 				a.prefs.HistoryBatch = 1
 				a.prefs.AutoHistoryLimit = 0
 			}
-			readRun(t, a, wait, "history.search", cmdexec.Args{Query: cmdexec.Text("First|Second"), Kind: "message", Regexp: cmdexec.Bool(true)})
+			readRun(t, a, wait, "history.search", historyMenuInput{Query: cmdexec.Text("First|Second"), Kind: "message", Regexp: cmdexec.Bool(true)})
 			if mode == "next-window" && (!p.timeline.More() || p.timeline.Len() != 1) {
 				t.Fatal("fixture did not require the original window continuation")
 			}
 			if mode == "body-failure" {
 				a.prefs.GitExecutable = "/definitely/missing/xggit-navigation-git"
 			}
-			roots := len(a.commands.order)
+			roots := a.commands.Len()
 			result := wait(a.ExecuteUICommand(a.pageCommandRequest("search.navigate", `{"direction":"next"}`)))
 			facts := presentationFacts(result, "history.selection.applied")
-			if len(a.commands.order) != roots+1 || len(facts) != 1 || len(facts[0].After.ObjectIDs) != 1 || facts[0].After.ObjectIDs[0] != p.commit.OID || p.commit.Subject() != "First" || p.timeline.Selected().Len() != 1 || !p.timeline.Selected().Has(p.commit.OID) || p.timeline.Row() != 1 {
+			if a.commands.Len() != roots+1 || len(facts) != 1 || len(facts[0].After.ObjectIDs) != 1 || facts[0].After.ObjectIDs[0] != p.commit.OID || p.commit.Subject() != "First" || p.timeline.Selected().Len() != 1 || !p.timeline.Selected().Has(p.commit.OID) || p.timeline.Row() != 1 {
 				t.Fatal("history navigation lost its actual selection or original root", result.Status, result.Error, facts, p.commit.Subject(), p.timeline.Row())
 			}
 			for _, receipt := range result.Receipts {
@@ -137,7 +137,7 @@ func TestDetailSnapshotResultRejectsLateTargetsAndConsumesOnlyOnce(t *testing.T)
 		t.Run(change, func(t *testing.T) {
 			a, p, _ := readingFixture(t)
 			plan, result := snapshotDetailCandidateForTest(t, a, p)
-			model, path, version, roots := p.fileBody.Model(), p.currentPath, p.bodyDocumentVersion, len(a.commands.order)
+			model, path, version, roots := p.fileBody.Model(), p.currentPath, p.bodyDocumentVersion, a.commands.Len()
 			switch change {
 			case "page":
 				replacement := *p
@@ -185,7 +185,7 @@ func TestDetailSnapshotResultRejectsLateTargetsAndConsumesOnlyOnce(t *testing.T)
 			} else if installed || p.fileBody.Model() != model || p.currentPath != path || p.bodyDocumentVersion != version {
 				t.Fatal("late or mismatched result changed the old or replacement document")
 			}
-			if len(a.commands.order) != roots {
+			if a.commands.Len() != roots {
 				t.Fatal("snapshot result created a user root")
 			}
 		})

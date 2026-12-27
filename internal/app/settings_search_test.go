@@ -13,7 +13,7 @@ import (
 
 func TestSettingsSearchNativeRevealPreservesDraftAndReading(t *testing.T) {
 	a, _, _ := operationFixture(t)
-	auxiliaryRun(t, a, "settings.open", cmdexec.Args{})
+	auxiliaryRun(t, a, "settings.open", cmdexec.Empty{})
 	submitSettings(a, settings.Edit{Fields: []settings.Field{{Name: "font", Value: "pending font"}, {Name: "fontSize", Value: "unfinished"}}})
 	before := a.settings.Report(a.settingsHost())
 	tt := ui.NewTester(a.managementView, 680, 410)
@@ -60,8 +60,8 @@ func TestSettingsSearchNativeRevealPreservesDraftAndReading(t *testing.T) {
 
 func TestSettingsListHoverUsesOneDescriptionAndSearchesIt(t *testing.T) {
 	a, _, _ := operationFixture(t)
-	auxiliaryRun(t, a, "settings.open", cmdexec.Args{})
-	auxiliaryRun(t, a, "settings.edit", cmdexec.Args{Category: "list-hover"})
+	auxiliaryRun(t, a, "settings.open", cmdexec.Empty{})
+	auxiliaryRun(t, a, "settings.edit", settingExample{Category: "list-hover"})
 	tt := ui.NewTester(a.managementView, 680, 480)
 	click := func(label string) {
 		t.Helper()
@@ -93,7 +93,7 @@ func TestSettingsListHoverUsesOneDescriptionAndSearchesIt(t *testing.T) {
 
 func TestSettingsSearchCommandBindsResultsToCurrentQueryAndDialog(t *testing.T) {
 	a, _, _ := operationFixture(t)
-	auxiliaryRun(t, a, "settings.open", cmdexec.Args{})
+	auxiliaryRun(t, a, "settings.open", cmdexec.Empty{})
 	q := "diff"
 	if r := submitSettings(a, settings.Edit{Query: &q}); r.Error != nil {
 		t.Fatal(r.Error)
@@ -114,8 +114,8 @@ func TestSettingsSearchCommandBindsResultsToCurrentQueryAndDialog(t *testing.T) 
 			t.Fatal("invalid result changed navigation")
 		}
 	}
-	auxiliaryRun(t, a, "panel.close", cmdexec.Args{Panel: "settings"})
-	auxiliaryRun(t, a, "settings.open", cmdexec.Args{})
+	auxiliaryRun(t, a, "panel.close", panelExample{Panel: "settings"})
+	auxiliaryRun(t, a, "settings.open", cmdexec.Empty{})
 	if state := a.settings.Report(a.settingsHost()); state.SearchQuery != "" || state.RevealedField != "" {
 		t.Fatal("search survived its dialog lifetime")
 	}

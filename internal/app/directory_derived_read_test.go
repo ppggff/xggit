@@ -14,15 +14,15 @@ func TestDirectoryDerivedReadRejectsLateSuccessFailureAndUnrelatedExecution(t *t
 	for _, change := range []string{"configuration", "switch", "close", "revision", "collapse", "cancel"} {
 		t.Run(change, func(t *testing.T) {
 			a, p, wait := readingFixture(t)
-			readRun(t, a, wait, "detail.mode", cmdexec.Args{Mode: "tree"})
+			readRun(t, a, wait, "detail.mode", compareExample{Mode: "tree"})
 			// Applied snapshot expansion is installed as data; no new command is run.
 			p.files = p.files.Opening("deep")
 			q := fileSelectionQueue(a)
-			roots := len(a.commands.order)
+			roots := a.commands.Len()
 			unrelated := &cmdexec.Execution{}
 			a.commands.active = unrelated
 			a.maintainDirectoryReads()
-			if !p.treeJob.Busy || p.treeJob.Command != nil || a.commands.active != unrelated || len(a.commands.order) != roots {
+			if !p.treeJob.Busy || p.treeJob.Command != nil || a.commands.active != unrelated || a.commands.Len() != roots {
 				t.Fatal("derived read borrowed ambient command")
 			}
 			read, model := p.directoryRead, p.files.Directory()
@@ -48,7 +48,7 @@ func TestDirectoryDerivedReadRejectsLateSuccessFailureAndUnrelatedExecution(t *t
 			a.installDirectoryDerivedRead(read, []gitread.File{{Path: "deep/late"}}, nil)
 			a.installDirectoryDerivedRead(read, nil, fmt.Errorf("late failure"))
 			fileSelectionApply(t, q)
-			if p.files.Directory() != model || p.files.Directory().Failure("deep") != expectedFailure || p.treeJob.Err != "" || len(a.commands.order) != roots {
+			if p.files.Directory() != model || p.files.Directory().Failure("deep") != expectedFailure || p.treeJob.Err != "" || a.commands.Len() != roots {
 				t.Fatal("late metadata/failure changed old target", p.treeJob.Err)
 			}
 		})
@@ -56,11 +56,11 @@ func TestDirectoryDerivedReadRejectsLateSuccessFailureAndUnrelatedExecution(t *t
 }
 func TestDirectoryBatchExpansionPublishesOneRootAndActualTargets(t *testing.T) {
 	a, p, wait := readingFixture(t)
-	readRun(t, a, wait, "detail.mode", cmdexec.Args{Mode: "tree"})
-	readRun(t, a, wait, "tree.expand", cmdexec.Args{Tree: "files", Expanded: cmdexec.Bool(true)})
-	before := len(a.commands.order)
-	result := readRun(t, a, wait, "tree.expand", cmdexec.Args{Tree: "files", TreeChanges: []cmdexec.DirectoryChange{{Target: "deep", Expanded: false}, {Target: "deep/nested", Expanded: false}}})
-	if len(a.commands.order) != before+1 || len(result.Receipts) != 1 || len(result.Receipts[0].Effects) != 2 || p.files.Opened("deep") || p.files.Opened("deep/nested") {
+	readRun(t, a, wait, "detail.mode", compareExample{Mode: "tree"})
+	readRun(t, a, wait, "tree.expand", treeExample{Tree: "files", Expanded: cmdexec.Bool(true)})
+	before := a.commands.Len()
+	result := readRun(t, a, wait, "tree.expand", treeExample{Tree: "files", TreeChanges: []cmdexec.DirectoryChange{{Target: "deep", Expanded: false}, {Target: "deep/nested", Expanded: false}}})
+	if a.commands.Len() != before+1 || len(result.Receipts) != 1 || len(result.Receipts[0].Effects) != 2 || p.files.Opened("deep") || p.files.Opened("deep/nested") {
 		t.Fatal("batch did not retain one root/real effects", result)
 	}
 	for i, path := range []string{"deep", "deep/nested"} {
@@ -71,9 +71,9 @@ func TestDirectoryBatchExpansionPublishesOneRootAndActualTargets(t *testing.T) {
 	}
 	// Overlapping recursive targets reject atomically, before any publication.
 	beforeState := cmdkernel.Key(capturePage(p))
-	roots := len(a.commands.order)
-	bad := a.ExecuteUICommand(a.pageCommandRequest("tree.expand", string(cmdexec.EncodeArgs(cmdexec.Args{Tree: "files", TreeChanges: []cmdexec.DirectoryChange{{Target: "deep", Expanded: true, Recursive: true}, {Target: "deep/nested", Expanded: true}}}))))
-	if bad.Status != "rejected" || len(a.commands.order) != roots || cmdkernel.Key(capturePage(p)) != beforeState {
+	roots := a.commands.Len()
+	bad := a.ExecuteUICommand(a.pageCommandRequest("tree.expand", string(cmdexec.EncodeArgs(treeExample{Tree: "files", TreeChanges: []cmdexec.DirectoryChange{{Target: "deep", Expanded: true, Recursive: true}, {Target: "deep/nested", Expanded: true}}}))))
+	if bad.Status != "rejected" || a.commands.Len() != roots || cmdkernel.Key(capturePage(p)) != beforeState {
 		t.Fatal("overlapping batch partly applied", bad)
 	}
 }

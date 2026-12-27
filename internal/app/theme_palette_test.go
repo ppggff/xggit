@@ -17,10 +17,10 @@ import (
 
 func TestCustomThemeExtendedColorsAndSafetyScope(t *testing.T) {
 	a, _, _ := operationFixture(t)
-	themeRun(t, a, "theme.editor", cmdexec.Args{Target: "prism-dark"})
+	themeRun(t, a, "theme.editor", themeExample{Target: "prism-dark"})
 	edits := map[string]string{"status.modified": "#f12390", "status.modified.selected": "#f5ee12", "status.added": "#01fe77", "status.deleted": "#fe0144", "icon.branch": "#10c3f5", "icon.folder": "#fa4201", "search.match.background": "#7b14c2", "search.match.text": "#ffffff", "search.navigation.text": "#2fefaa", "widget.input.border": "#f652a2", "widget.action.border": "#13edaa"}
 	for role, color := range edits {
-		themeRun(t, a, "theme.edit", cmdexec.Args{Role: role, Color: color})
+		themeRun(t, a, "theme.edit", themeExample{Role: role, Color: color})
 	}
 	ui.NewTester(func(c *ui.Context) {
 		c.SetTheme(a.colors.Theme())
@@ -93,19 +93,19 @@ func TestLegacyThemeNewRolesRestoreAndCommands(t *testing.T) {
 	}
 	a.prefs.CustomThemes = map[string]themeedit.Definition{legacy.ID: legacy}
 	a.prefs.Theme = legacy.ID
-	themeRun(t, a, "theme.editor", cmdexec.Args{Target: legacy.ID})
+	themeRun(t, a, "theme.editor", themeExample{Target: legacy.ID})
 	if themeReport(a).Dirty {
 		t.Fatal("inherited new defaults marked legacy theme dirty")
 	}
 	if len(a.prefs.CustomThemes[legacy.ID].Colors) != 71 {
 		t.Fatal("opening migrated saved theme in place")
 	}
-	themeRun(t, a, "theme.group", cmdexec.Args{Group: "status"})
+	themeRun(t, a, "theme.group", themeExample{Group: "status"})
 	if a.UIState().Drafts.ThemeEditor.Group != "文件状态" || !strings.HasPrefix(themeShown(a).Role, "status.") {
 		t.Fatal("group command missing in state")
 	}
-	themeRun(t, a, "theme.edit", cmdexec.Args{Role: "status.modified", Color: "#ee60ab"})
-	themeRun(t, a, "theme.save", cmdexec.Args{})
+	themeRun(t, a, "theme.edit", themeExample{Role: "status.modified", Color: "#ee60ab"})
+	themeRun(t, a, "theme.save", cmdexec.Empty{})
 	b := &App{}
 	b.load()
 	b.refreshTheme()
@@ -133,7 +133,7 @@ func TestLegacyThemeEffectiveColorInheritanceAndDraftRestore(t *testing.T) {
 	a.refreshTheme()
 	iconBefore := ui.Color{}
 	ui.NewTester(func(c *ui.Context) { c.SetTheme(a.colors.Theme()); iconBefore = a.paint(c).Icon("file") }, 200, 100)
-	themeRun(t, a, "theme.editor", cmdexec.Args{Target: legacy.ID})
+	themeRun(t, a, "theme.editor", themeExample{Target: legacy.ID})
 	if themeReport(a).Dirty {
 		t.Fatal("opening legacy custom foregrounds marked dirty")
 	}
@@ -155,9 +155,9 @@ func TestLegacyThemeEffectiveColorInheritanceAndDraftRestore(t *testing.T) {
 	if themeShown(b).Hex != "#12" || themeShown(b).Draft.Colors["icon.file"] != "#40cabb" || len(b.prefs.CustomThemes[legacy.ID].Colors) != 71 {
 		t.Fatal("old session draft lost raw input or mutated saved colors")
 	}
-	themeRun(t, a, "theme.cancel", cmdexec.Args{})
-	themeRun(t, a, "theme.editor", cmdexec.Args{Target: legacy.ID})
-	themeRun(t, a, "theme.save", cmdexec.Args{})
+	themeRun(t, a, "theme.cancel", cmdexec.Empty{})
+	themeRun(t, a, "theme.editor", themeExample{Target: legacy.ID})
+	themeRun(t, a, "theme.save", cmdexec.Empty{})
 	if a.prefs.CustomThemes[legacy.ID].Colors["icon.file"] != "#40cabb" {
 		t.Fatal("saving changed inherited icon")
 	}

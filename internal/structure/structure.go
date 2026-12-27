@@ -38,16 +38,17 @@ var kinds = []string{"split", "mount", "coordination", "registry"}
 
 // Owners are the features, plus the parts shared by features: the pages, the
 // command kernel, text, and the application itself.
-var owners = strings.Fields(`about activity app avatars blame body browse catalog cli collaboration compare connections
-	detail export external favorites files history kernel keyboard logs navigator operations page palette
-	repositories restart search sequence settings sidebar tag text theme undo updates versions workspace`)
+var owners = strings.Fields(`about activity app avatars blame body browse catalog cli clipboard collaboration
+	compare connections detail export external favorites files history kernel keyboard logs
+	navigator operations page pages palette panels presentation repositories restart search sequence
+	settings sidebar tag tasks text theme undo updates versions workspace`)
 
 // Classes of fields: chosen by the user, read from a source, computed from the
 // two, or belonging to a running task or component.
 var classes = []string{"state", "content", "derived", "runtime"}
 
 // Shared lists the host structs whose fields several features still use.
-var shared = []string{"App", "session", "page", "pageState", "historyPageState", "detailSlot"}
+var shared = []string{"App", "session", "page", "pageState", "historyPageState", "detailSlot", "uiCommandPanel", "definitionRuntime", "sequenceRuntime", "workspaceRuntime"}
 
 // Values are the shared structs that change only by being replaced. Their
 // fields are written by their own methods, which work on a copy.
@@ -232,14 +233,20 @@ func CheckFields(table []Field, files []File, host *appsource.Package) []string 
 		if !slices.Contains(classes, f.Class) {
 			issues = append(issues, "unknown class: "+id+" "+f.Class)
 		}
+		if f.Outside != 0 {
+			issues = append(issues, "outside writes cannot be allowed: "+id)
+		}
 		if f.Saved != "-" {
 			for name := range strings.SplitSeq(f.Saved, ",") {
 				if !savedField(host.Host, f.Struct, name) {
 					issues = append(issues, "no such saved field: "+id+" "+name)
 				}
 			}
-			if f.Class == "derived" {
+			switch f.Class {
+			case "derived":
 				issues = append(issues, "saves what a computation provides: "+id)
+			case "content", "runtime":
+				issues = append(issues, "saves "+f.Class+" instead of state: "+id)
 			}
 		}
 	}
@@ -249,22 +256,30 @@ func CheckFields(table []Field, files []File, host *appsource.Package) []string 
 		}
 	}
 	outside := Outside(table, fileOwner, host)
-	for _, name := range shared {
-		for _, v := range structFields(host.Host, name) {
-			id := name + "." + v.Name()
-			f, ok := known[id]
-			if !ok {
-				issues = append(issues, "new shared field has no owner: "+id)
-				continue
-			}
-			delete(known, id)
-			if n := outside[id]; n > f.Outside {
-				issues = append(issues, fmt.Sprintf("%s is written %d times outside %s, was %d", id, n, f.Owner, f.Outside))
-			} else if n < f.Outside {
-				issues = append(issues, fmt.Sprintf("lower the count of %s to %d", id, n))
-			}
+	listed := maps.Clone(known)
+	visitSharedFields(host.Host, func(id string, field *types.Var) {
+		f, ok := known[id]
+		if !ok {
+			issues = append(issues, "new shared field has no owner: "+id)
+			return
 		}
-	}
+		// State is a value inside the controller, not the controller itself.
+		if strings.HasSuffix(id, ".State") && strings.Count(id, ".") == 2 {
+			parent := strings.TrimSuffix(id, ".State")
+			if listed[parent].Owner != f.Owner {
+				issues = append(issues, "feature state changes owner: "+id)
+			}
+			if f.Class != "state" {
+				issues = append(issues, "feature value is not state: "+id)
+			}
+		} else if engineState(field) != nil && f.Class != "runtime" {
+			issues = append(issues, "feature engine is not runtime: "+id)
+		}
+		delete(known, id)
+		if n := outside[id]; n > 0 {
+			issues = append(issues, fmt.Sprintf("%s is written %d times outside %s, was 0", id, n, f.Owner))
+		}
+	})
 	for id := range known {
 		issues = append(issues, "listed but gone: "+id)
 	}
@@ -278,7 +293,7 @@ func savedField(pkg *types.Package, owner, name string) bool {
 	if owner == "App" && name == "prefs" {
 		return true
 	}
-	archive := map[string]string{"App": "workspaceState", "session": "savedSession"}[owner]
+	archive := map[string]string{"App": "workspaceState", "session": "savedSession", "uiCommandPanel": "workspaceState", "definitionRuntime": "workspaceState", "sequenceRuntime": "workspaceState", "workspaceRuntime": "workspaceState"}[owner]
 	if archive == "" {
 		archive = "savedPage"
 	}
@@ -314,6 +329,30 @@ func structFields(pkg *types.Package, name string) []*types.Var {
 	return slices.Collect(st.Fields())
 }
 
+// Feature engines own both the active resources and a separate State value.
+// Follow the declared type so aliases do not hide writes to an engine's State.
+func engineState(field *types.Var) *types.Var {
+	named, ok := types.Unalias(field.Type()).(*types.Named)
+	if !ok || named.Obj().Name() != "Engine" || named.Obj().Pkg() == nil || !strings.HasPrefix(named.Obj().Pkg().Path(), "xggit/internal/feature/") {
+		return nil
+	}
+	obj, _, _ := types.LookupFieldOrMethod(named, true, named.Obj().Pkg(), "State")
+	state, _ := obj.(*types.Var)
+	return state
+}
+
+func visitSharedFields(pkg *types.Package, visit func(string, *types.Var)) {
+	for _, name := range shared {
+		for _, v := range structFields(pkg, name) {
+			id := name + "." + v.Name()
+			visit(id, v)
+			if state := engineState(v); state != nil {
+				visit(id+".State", state)
+			}
+		}
+	}
+}
+
 // Outside counts, for each shared field, the writes from files of other owners.
 // A write is an assignment to the field or into it, setting it in a literal,
 // taking its address, or a call that can change it in place. It does not follow
@@ -327,21 +366,19 @@ func Outside(table []Field, fileOwner map[string]string, host *appsource.Package
 	for _, f := range table {
 		owner[f.Struct+"."+f.Name] = f.Owner
 	}
-	for _, name := range shared {
-		for _, v := range structFields(host.Host, name) {
-			ids[v] = name + "." + v.Name()
-			// An embedded value from another package is written through its fields.
-			named, _ := types.Unalias(v.Type()).(*types.Named)
-			if !v.Embedded() || named == nil || named.Obj().Pkg() == host.Host {
-				continue
-			}
-			if t, ok := named.Underlying().(*types.Struct); ok {
-				for part := range t.Fields() {
-					ids[part] = ids[v]
-				}
+	visitSharedFields(host.Host, func(id string, v *types.Var) {
+		ids[v] = id
+		// An embedded value from another package is written through its fields.
+		named, _ := types.Unalias(v.Type()).(*types.Named)
+		if !v.Embedded() || named == nil || named.Obj().Pkg() == host.Host {
+			return
+		}
+		if t, ok := named.Underlying().(*types.Struct); ok {
+			for part := range t.Fields() {
+				ids[part] = id
 			}
 		}
-	}
+	})
 	counts := map[string]int{}
 	for _, file := range host.Files {
 		name := path.Base(host.File(host.FileSet.Position(file.Pos()).Filename))
@@ -656,4 +693,51 @@ func CheckStates(host *appsource.Package) []string {
 	}
 	slices.Sort(issues)
 	return issues
+}
+
+// CheckServices counts the methods a feature actually requires from its host,
+// including methods supplied by embedded interfaces.
+func CheckServices(host *appsource.Package) []string {
+	const limit = 12
+	var issues []string
+	for _, p := range host.Host.Imports() {
+		if !strings.HasPrefix(p.Path(), "xggit/internal/feature/") {
+			continue
+		}
+		for _, name := range p.Scope().Names() {
+			obj, ok := p.Scope().Lookup(name).(*types.TypeName)
+			if !ok || !obj.Exported() {
+				continue
+			}
+			if iface, ok := obj.Type().Underlying().(*types.Interface); ok && iface.Complete().NumMethods() > limit {
+				issues = append(issues, fmt.Sprintf("%s.%s exposes %d methods (limit %d including embedded interfaces)", p.Name(), name, iface.NumMethods(), limit))
+			}
+		}
+	}
+	slices.Sort(issues)
+	return issues
+}
+
+// CheckRole requires the explanation on each host file to match its entry in
+// files.txt. Read only the header so a string or a later comment cannot stand
+// in for the file's role. Build directives may precede the package clause.
+func CheckRole(f File, source []byte) error {
+	header, err := parser.ParseFile(token.NewFileSet(), f.Name, source, parser.ImportsOnly|parser.ParseComments)
+	if err != nil {
+		return err
+	}
+	role := map[string]string{"mount": "Native mount", "coordination": "Cross-feature coordination", "registry": "Registration"}[f.Kind]
+	prefix := "// " + role + ". "
+	for _, group := range header.Comments {
+		if group.Pos() <= header.Name.End() {
+			continue
+		}
+		if len(header.Decls) > 0 && group.Pos() >= header.Decls[0].Pos() {
+			break
+		}
+		if text, ok := strings.CutPrefix(group.List[0].Text, prefix); ok && role != "" && strings.TrimSpace(text) != "" {
+			return nil
+		}
+	}
+	return fmt.Errorf("%s must describe its role after the package clause (%s)", f.Name, role)
 }

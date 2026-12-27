@@ -13,7 +13,7 @@ func BenchmarkFoldParameterSuggestions(b *testing.B) {
 	a := stateScaleFixture("history", 0)
 	p := a.current().current()
 	p.id = "fold"
-	a.commands.panel.State = a.commands.panel.WithForm(a.commands.panel.ID(), map[string]string{"page": p.id})
+	a.commandPanel.State = a.commandPanel.WithForm(a.commandPanel.ID(), map[string]string{"page": p.id})
 	p.timeline = p.timeline.WithCommits(make([]gitread.Commit, n))
 	{
 		nextCommits := p.timeline.Commits()
@@ -37,7 +37,7 @@ func BenchmarkFoldParameterSuggestions(b *testing.B) {
 		}
 
 		for _, q := range []string{"", "abc"} {
-			a.commands.panel.State = a.commands.panel.WithField("target", q)
+			a.commandPanel.State = a.commandPanel.WithField("target", q)
 			b.Run(fmt.Sprintf("candidates=%d/input=%s", len(p.timeline.CanFold()), q), func(b *testing.B) {
 				b.ReportAllocs()
 				for b.Loop() {

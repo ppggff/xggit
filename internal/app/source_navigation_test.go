@@ -29,27 +29,27 @@ func TestSourceNavigationRemembersRepositoryPageAndWorktree(t *testing.T) {
 	a, home, source, wait := catalogActivationFixture(t)
 	s := a.current()
 	path := linkedNavigationTree(t, s)
-	readRun(t, a, wait, "todo.open", cmdexec.Args{})
+	readRun(t, a, wait, "todo.open", cmdexec.Empty{})
 	todo := s.current()
 	// The Todo belongs to the original worktree even as the first slot changes.
-	readRun(t, a, wait, "worktree.activate", cmdexec.Args{Path: path})
+	readRun(t, a, wait, "worktree.activate", tabExample{Path: path})
 	linked := s.current()
 	if linked == home || s.pages.At(0) != linked || linked.repo.Path != path || s.workPages[home.repo.Path] != home {
 		t.Fatal("original main lost during switch")
 	}
-	readRun(t, a, wait, "page.activate", cmdexec.Args{Page: todo.id})
-	readRun(t, a, wait, "repo.open", cmdexec.Args{Path: path})
+	readRun(t, a, wait, "page.activate", cmdexec.Address{Page: todo.id})
+	readRun(t, a, wait, "repo.open", sourceExample{Path: path})
 	if todo.repo.Location() != home.repo.Location() || s.current() != todo || s.pages.At(0) != linked {
 		t.Fatal("rediscovering source rebound a sibling page", todo.repo.Location())
 	}
 	peer := openOtherNavigationRepo(t, a, wait)
-	readRun(t, a, wait, "catalog.activate", cmdexec.Args{Repository: source.SourceID})
+	readRun(t, a, wait, "catalog.activate", cmdexec.Address{Repository: source.SourceID})
 	if a.current() != s || s.current() != todo || s.pages.At(0) != linked {
 		t.Fatal("source activation replaced remembered page")
 	}
-	readRun(t, a, wait, "repo.activate", cmdexec.Args{Repository: peer.repo.Identity()})
-	readRun(t, a, wait, "repo.activate", cmdexec.Args{Repository: source.SourceID})
-	readRun(t, a, wait, "worktree.activate", cmdexec.Args{Path: home.repo.Path})
+	readRun(t, a, wait, "repo.activate", cmdexec.Address{Repository: peer.repo.Identity()})
+	readRun(t, a, wait, "repo.activate", cmdexec.Address{Repository: source.SourceID})
+	readRun(t, a, wait, "worktree.activate", tabExample{Path: home.repo.Path})
 	if s.current() != home || s.pages.At(0) != home || s.pages.At(1) != todo || s.workPages[path] != linked {
 		t.Fatal("worktree return did not select original instance")
 	}
@@ -60,15 +60,15 @@ func TestSourceNavigationRestartAndColdMainRevisit(t *testing.T) {
 	s := a.current()
 	path := linkedNavigationTree(t, s)
 	home.timeline = home.timeline.WithDraft(home.timeline.Draft().WithText("main draft"))
-	readRun(t, a, wait, "page.activate", cmdexec.Args{Page: home.id})
-	readRun(t, a, wait, "worktree.activate", cmdexec.Args{Path: path})
+	readRun(t, a, wait, "page.activate", cmdexec.Address{Page: home.id})
+	readRun(t, a, wait, "worktree.activate", tabExample{Path: path})
 	linked := s.current()
 	linked.timeline = linked.timeline.WithDraft(linked.timeline.Draft().WithText("linked draft"))
-	readRun(t, a, wait, "todo.open", cmdexec.Args{})
+	readRun(t, a, wait, "todo.open", cmdexec.Empty{})
 	todo := s.current()
 	peer := openOtherNavigationRepo(t, a, wait)
 	bOwner := a.current()
-	readRun(t, a, wait, "repo.activate", cmdexec.Args{Repository: source.SourceID})
+	readRun(t, a, wait, "repo.activate", cmdexec.Address{Repository: source.SourceID})
 	if a.current() != s || s.current() != todo {
 		t.Fatal("fixture")
 	}
@@ -93,23 +93,23 @@ func TestSourceNavigationRestartAndColdMainRevisit(t *testing.T) {
 		}
 	})
 	bs := b.current()
-	if bs == nil || bs.current().id != todo.id || bs.pages.At(0).id != linked.id || bs.repo.Path != path || !slices.Equal(trailPageIDs(bs), trail) || len(b.commands.order) != 0 {
+	if bs == nil || bs.current().id != todo.id || bs.pages.At(0).id != linked.id || bs.repo.Path != path || !slices.Equal(trailPageIDs(bs), trail) || b.commands.Len() != 0 {
 		t.Fatal("startup did not restore the selected repository, page and visits")
 	}
 	bw := waitReadQueue(b, queue, t)
-	readRun(t, b, bw, "repo.activate", cmdexec.Args{Repository: bOwner.repo.Identity()})
+	readRun(t, b, bw, "repo.activate", cmdexec.Address{Repository: bOwner.repo.Identity()})
 	if b.current().current().id != peer.id {
 		t.Fatal("peer repository lost its reading")
 	}
-	readRun(t, b, bw, "repo.activate", cmdexec.Args{Repository: source.SourceID})
+	readRun(t, b, bw, "repo.activate", cmdexec.Address{Repository: source.SourceID})
 	// Navigate through the persisted trail while the original main is still dormant.
 	for bs.current().id != home.id && bs.navigation.Can(-1) {
-		readRun(t, b, bw, "navigation.back", cmdexec.Args{})
+		readRun(t, b, bw, "navigation.back", cmdexec.Empty{})
 	}
 	if bs.current().id != home.id || bs.pages.At(0) != bs.current() || bs.repo.Location() != home.repo.Location() || bs.current().repo.Location() != bs.repo.Location() || bs.current().timeline.Draft().Text() != "main draft" || bs.pages.Len() != 2 {
 		t.Fatal("cold visit lost its worktree, slot or reading")
 	}
-	readRun(t, b, bw, "worktree.activate", cmdexec.Args{Path: path})
+	readRun(t, b, bw, "worktree.activate", tabExample{Path: path})
 	if bs.current().id != linked.id || bs.current().timeline.Draft().Text() != "linked draft" || bs.pages.At(1).id != todo.id {
 		t.Fatal("linked main or secondary tab lost on return")
 	}
@@ -122,20 +122,20 @@ func TestSourceNavigationLateOpenPreservesReturnedMain(t *testing.T) {
 			s := a.current()
 			path := linkedNavigationTree(t, s)
 			peer := openOtherNavigationRepo(t, a, wait)
-			readRun(t, a, wait, "repo.activate", cmdexec.Args{Repository: home.repo.Identity()})
+			readRun(t, a, wait, "repo.activate", cmdexec.Address{Repository: home.repo.Identity()})
 			q := fileSelectionQueue(a)
 			var cmd cmdexec.Result
 			switch mode {
 			case "open":
-				cmd = a.ExecuteUICommand(a.pageExportRequest("repo.open", cmdexec.Args{Path: path}))
+				cmd = a.ExecuteUICommand(a.pageExportRequest("repo.open", sourceExample{Path: path}))
 			case "worktree":
-				cmd = a.ExecuteUICommand(a.pageExportRequest("worktree.activate", cmdexec.Args{Path: path}))
+				cmd = a.ExecuteUICommand(a.pageExportRequest("worktree.activate", tabExample{Path: path}))
 			default:
 				a.readRepositorySnapshot(path)
 			}
 			late := receiveProfileCallback(t, q)
-			readRun(t, a, wait, "repo.activate", cmdexec.Args{Repository: peer.repo.Identity()})
-			readRun(t, a, wait, "repo.activate", cmdexec.Args{Repository: home.repo.Identity()})
+			readRun(t, a, wait, "repo.activate", cmdexec.Address{Repository: peer.repo.Identity()})
+			readRun(t, a, wait, "repo.activate", cmdexec.Address{Repository: home.repo.Identity()})
 			visits := workspaceVisits(t, a)
 			late()
 			if mode != "startup" {
@@ -156,7 +156,7 @@ func TestSourceNavigationStartupKeepsNewerSelection(t *testing.T) {
 	a, home, wait := readingFixture(t)
 	first := a.current()
 	peer := openOtherNavigationRepo(t, a, wait)
-	readRun(t, a, wait, "repo.activate", cmdexec.Args{Repository: home.repo.Identity()})
+	readRun(t, a, wait, "repo.activate", cmdexec.Address{Repository: home.repo.Identity()})
 	// The saved foreground is A, which is already installed. A final new
 	// repository is still being discovered when the user explicitly selects B.
 	later := secondSourceRepo(t)
@@ -165,7 +165,7 @@ func TestSourceNavigationStartupKeepsNewerSelection(t *testing.T) {
 	q := fileSelectionQueue(a)
 	a.readRepositorySnapshot(later)
 	late := receiveProfileCallback(t, q)
-	readRun(t, a, wait, "repo.activate", cmdexec.Args{Repository: peer.repo.Identity()})
+	readRun(t, a, wait, "repo.activate", cmdexec.Address{Repository: peer.repo.Identity()})
 	oldTrail := slices.Clone(trailPageIDs(first))
 	peerTrail := slices.Clone(trailPageIDs(a.current()))
 	late()
@@ -184,7 +184,7 @@ func TestSourceNavigationExplicitBackgroundWorktree(t *testing.T) {
 	path := linkedNavigationTree(t, owner)
 	peer := openOtherNavigationRepo(t, a, wait)
 	before := workspaceVisits(t, a)
-	r := readRun(t, a, wait, "worktree.activate", cmdexec.Args{Page: home.id, Path: path})
+	r := readRun(t, a, wait, "worktree.activate", tabExample{Page: home.id, Path: path})
 	if len(presentationFacts(r, "repository.worktree.applied")) != 1 || owner.repo.Path != path || owner.pages.At(0) != owner.workPages[path] || owner.workPages[home.repo.Path] != home || a.current().current() != peer || workspaceVisits(t, a) != before {
 		t.Fatal("explicit background switch missed its owner, steered focus or recorded visits")
 	}
@@ -196,9 +196,9 @@ func TestSourceNavigationColdVisitRejectsChangedWorktree(t *testing.T) {
 			a, home, wait := readingFixture(t)
 			s := a.current()
 			path := linkedNavigationTree(t, s)
-			readRun(t, a, wait, "page.activate", cmdexec.Args{Page: home.id})
-			readRun(t, a, wait, "worktree.activate", cmdexec.Args{Path: path})
-			readRun(t, a, wait, "worktree.activate", cmdexec.Args{Path: home.repo.Path})
+			readRun(t, a, wait, "page.activate", cmdexec.Address{Page: home.id})
+			readRun(t, a, wait, "worktree.activate", tabExample{Path: path})
+			readRun(t, a, wait, "worktree.activate", tabExample{Path: home.repo.Path})
 			a.restoreSession(s, captureSessionReading(s))
 			first := s.current()
 			if mode == "identity" {
@@ -211,7 +211,7 @@ func TestSourceNavigationColdVisitRejectsChangedWorktree(t *testing.T) {
 				}
 			}
 			q := fileSelectionQueue(a)
-			r := a.ExecuteUICommand(a.pageExportRequest("navigation.back", cmdexec.Args{}))
+			r := a.ExecuteUICommand(a.pageExportRequest("navigation.back", cmdexec.Empty{}))
 			if r.Status != "accepted" || !s.workJob.Busy {
 				t.Fatal("validation was not admitted", r.Status)
 			}
@@ -223,7 +223,7 @@ func TestSourceNavigationColdVisitRejectsChangedWorktree(t *testing.T) {
 					t.Fatal("worktree read did not cancel")
 				}
 			case "leave":
-				readRun(t, a, waitReadQueue(a, q, t), "todo.open", cmdexec.Args{})
+				readRun(t, a, waitReadQueue(a, q, t), "todo.open", cmdexec.Empty{})
 			}
 			current, visits := s.current(), workspaceVisits(t, a)
 			late()
@@ -237,14 +237,14 @@ func TestSourceNavigationColdVisitRejectsChangedWorktree(t *testing.T) {
 
 func TestSourceNavigationReturnsToSavedCatalogSource(t *testing.T) {
 	a, home, ref, wait := catalogActivationFixture(t)
-	readRun(t, a, wait, "todo.open", cmdexec.Args{})
+	readRun(t, a, wait, "todo.open", cmdexec.Empty{})
 	todo := a.current().current()
-	r := readRun(t, a, wait, "repo.source.configure", cmdexec.Args{Repository: ref.SourceID, Path: secondSourceRepo(t)})
+	r := readRun(t, a, wait, "repo.source.configure", sourceExample{Repository: ref.SourceID, Path: secondSourceRepo(t)})
 	other := a.current()
 	if !r.Data.(catalogSourceResult).ReadingReady || other.pages.At(0).id == home.id {
 		t.Fatal("new source has no independent main")
 	}
-	r = readRun(t, a, wait, "repo.source.select", cmdexec.Args{Repository: ref.EntryID, Target: ref.SourceID})
+	r = readRun(t, a, wait, "repo.source.select", sourceExample{Repository: ref.EntryID, Target: ref.SourceID})
 	s := a.current()
 	if !r.Data.(catalogSourceResult).ReadingReady || s == other || s.pages.At(0).id != home.id || s.current().id != todo.id || s.repo.Location() != home.repo.Location() || len(presentationFacts(r, "repository.reconfigured")) != 1 {
 		t.Fatal("selecting saved source did not restore both page identities", r.Data)
@@ -255,9 +255,9 @@ func TestWorktreeMetadataUpdatesHiddenMainAndItsOpenPages(t *testing.T) {
 	a, home, _, wait := catalogActivationFixture(t)
 	s := a.current()
 	linkedPath := linkedNavigationTree(t, s)
-	readRun(t, a, wait, "todo.open", cmdexec.Args{Page: home.id})
+	readRun(t, a, wait, "todo.open", cmdexec.Address{Page: home.id})
 	todo := s.current()
-	readRun(t, a, wait, "worktree.activate", cmdexec.Args{Path: linkedPath})
+	readRun(t, a, wait, "worktree.activate", tabExample{Path: linkedPath})
 	linked := s.repo
 	creationGit(t, home.repo.Path, "commit", "--allow-empty", "-m", "new head on inactive worktree")
 	fresh, err := gitread.Open(t.Context(), home.repo.Path)

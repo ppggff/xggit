@@ -17,9 +17,9 @@ import (
 // the public command and query against actual pages created by navigation.
 func TestNavigationReadMatrix(t *testing.T) {
 	a, home, wait := readingFixture(t)
-	readRun(t, a, wait, "history.search", cmdexec.Args{Page: home.id, Query: cmdexec.Text(""), Kind: "commit"})
-	readRun(t, a, wait, "history.select", cmdexec.Args{Page: home.id, Mode: "replace", Commits: []string{home.timeline.ID(0), home.timeline.ID(1)}})
-	readRun(t, a, wait, "comparison.pin", cmdexec.Args{Page: home.id})
+	readRun(t, a, wait, "history.search", historyMenuInput{Page: home.id, Query: cmdexec.Text(""), Kind: "commit"})
+	readRun(t, a, wait, "history.select", historyChoiceInput{Page: home.id, Mode: "replace", Commits: []string{home.timeline.ID(0), home.timeline.ID(1)}})
+	readRun(t, a, wait, "comparison.pin", cmdexec.Address{Page: home.id})
 	fixed := a.current().current()
 	for _, name := range []string{"README.md", "other.txt"} {
 		path := filepath.Join(home.repo.Path, name)
@@ -31,8 +31,8 @@ func TestNavigationReadMatrix(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	readRun(t, a, wait, "page.activate", cmdexec.Args{Page: home.id})
-	readRun(t, a, wait, "workspace.open", cmdexec.Args{Page: home.id})
+	readRun(t, a, wait, "page.activate", cmdexec.Address{Page: home.id})
+	readRun(t, a, wait, "workspace.open", cmdexec.Address{Page: home.id})
 	working := a.current().current()
 	if fixed.kind != "compare" || working.kind != "working" {
 		t.Fatal(fixed.kind, working.kind)
@@ -49,9 +49,9 @@ func TestNavigationReadMatrix(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			p := tc.target
-			readRun(t, a, wait, "page.activate", cmdexec.Args{Page: p.id})
+			readRun(t, a, wait, "page.activate", cmdexec.Address{Page: p.id})
 			if tc.scope != "" {
-				readRun(t, a, wait, "comparison.configure", cmdexec.Args{Page: p.id, Scope: tc.scope})
+				readRun(t, a, wait, "comparison.configure", compareExample{Page: p.id, Scope: tc.scope})
 			}
 			for _, scene := range []string{"foreground", "sibling", "repository", "headless"} {
 				t.Run(scene, func(t *testing.T) {
@@ -62,8 +62,8 @@ func TestNavigationReadMatrix(t *testing.T) {
 					case "repository", "headless":
 						front = peer
 					}
-					readRun(t, a, wait, "page.activate", cmdexec.Args{Page: front.id})
-					readRun(t, a, wait, "file.select", cmdexec.Args{Page: p.id, Path: "README.md"})
+					readRun(t, a, wait, "page.activate", cmdexec.Address{Page: front.id})
+					readRun(t, a, wait, "file.select", fileSelectionInput{Page: p.id, Path: "README.md"})
 					a.fileCache.Clear()
 					if scene == "headless" {
 						post := a.uiPost
@@ -77,7 +77,7 @@ func TestNavigationReadMatrix(t *testing.T) {
 					slices.Sort(homeBefore.Selected) // The comparison origin has an unordered set of two commits.
 					comparison := p.Comparison
 					expected := a.historyOwnerGuard(owner, p).Owner
-					r := a.ExecuteUICommand(commandRequest("file.select", string(cmdexec.EncodeArgs(cmdexec.Args{Repository: p.repo.Identity(), Page: p.id, Path: "other.txt"}))))
+					r := a.ExecuteUICommand(commandRequest("file.select", string(cmdexec.EncodeArgs(tabExample{Repository: p.repo.Identity(), Page: p.id, Path: "other.txt"}))))
 					if scene == "headless" && r.Status != "completed" {
 						t.Fatalf("windowless admission: %s", r.Status)
 					}
@@ -129,17 +129,17 @@ func TestNavigationReadMatrix(t *testing.T) {
 func TestNavigationLateFileError(t *testing.T) {
 	a, p, wait := readingFixture(t)
 	peer := openOtherNavigationRepo(t, a, wait)
-	readRun(t, a, wait, "page.activate", cmdexec.Args{Page: p.id})
-	readRun(t, a, wait, "detail.mode", cmdexec.Args{Page: p.id, Mode: "tree"})
-	readRun(t, a, wait, "file.select", cmdexec.Args{Page: p.id, Path: "README.md"})
+	readRun(t, a, wait, "page.activate", cmdexec.Address{Page: p.id})
+	readRun(t, a, wait, "detail.mode", compareExample{Page: p.id, Mode: "tree"})
+	readRun(t, a, wait, "file.select", fileSelectionInput{Page: p.id, Path: "README.md"})
 	path := "deep/missing.go"
 	q := fileSelectionQueue(a)
-	failed := a.ExecuteUICommand(commandRequest("file.select", string(cmdexec.EncodeArgs(cmdexec.Args{Page: p.id, Repository: p.repo.Identity(), Path: path}))))
+	failed := a.ExecuteUICommand(commandRequest("file.select", string(cmdexec.EncodeArgs(tabExample{Page: p.id, Repository: p.repo.Identity(), Path: path}))))
 	if failed.Status != "accepted" {
 		t.Fatal("expected queued read", failed)
 	}
 	deliver := receiveProfileCallback(t, q)
-	readRun(t, a, waitReadQueue(a, q, t), "page.activate", cmdexec.Args{Page: peer.id})
+	readRun(t, a, waitReadQueue(a, q, t), "page.activate", cmdexec.Address{Page: peer.id})
 	trail, focus := workspaceVisits(t, a), a.navigationFocus()
 	oldReading, peerReading := capturePage(p), capturePage(peer)
 	oldBody, peerBody := p.fileBody.Model(), peer.fileBody.Model()
@@ -183,15 +183,15 @@ func TestNavigationSamePathOverSSH(t *testing.T) {
 		}
 	})
 	creationGit(t, seed.repo.Path, "clone", "-q", "--no-local", seed.repo.Path, f.Repo)
-	readRun(t, a, wait, "repo.open", cmdexec.Args{Path: f.Repo})
+	readRun(t, a, wait, "repo.open", sourceExample{Path: f.Repo})
 	local := a.current().current()
-	readRun(t, a, wait, "repo.ssh.open", cmdexec.Args{Host: f.Host, Path: f.Repo, Git: remoteDir + "/git", Adapter: "ssh-native"})
+	readRun(t, a, wait, "repo.ssh.open", sourceExample{Host: f.Host, Path: f.Repo, Git: remoteDir + "/git", Adapter: "ssh-native"})
 	remote := a.current().current()
 	if local.id == remote.id || local.repo.Identity() == remote.repo.Identity() || remote.repo.Endpoint.Host != f.Host {
 		t.Fatal("same path collapsed across sources")
 	}
 	// Start on a different file so switching back must read the SSH payload.
-	readRun(t, a, wait, "detail.mode", cmdexec.Args{Page: remote.id, Mode: "tree"})
+	readRun(t, a, wait, "detail.mode", compareExample{Page: remote.id, Mode: "tree"})
 	files := strings.Split(f.remote(t, "git -C "+sshRecoveryShellQuote(f.Repo)+" ls-tree -rz --name-only HEAD"), "\x00")
 	var other string
 	for _, name := range files {
@@ -203,13 +203,13 @@ func TestNavigationSamePathOverSSH(t *testing.T) {
 	if other == "" {
 		t.Fatal("remote fixture needs a second file")
 	}
-	readRun(t, a, wait, "file.select", cmdexec.Args{Page: remote.id, Path: other})
+	readRun(t, a, wait, "file.select", fileSelectionInput{Page: remote.id, Path: other})
 	want := f.remote(t, "git -C "+sshRecoveryShellQuote(f.Repo)+" show HEAD:README.md")
-	readRun(t, a, wait, "page.activate", cmdexec.Args{Page: local.id})
-	readRun(t, a, wait, "file.select", cmdexec.Args{Page: local.id, Path: "README.md"})
+	readRun(t, a, wait, "page.activate", cmdexec.Address{Page: local.id})
+	readRun(t, a, wait, "file.select", fileSelectionInput{Page: local.id, Path: "README.md"})
 	before, visits := capturePage(local), workspaceVisits(t, a)
 	a.fileCache.Clear()
-	result := readRun(t, a, wait, "file.select", cmdexec.Args{Repository: remote.repo.Identity(), Page: remote.id, Path: "README.md"})
+	result := readRun(t, a, wait, "file.select", fileSelectionInput{Repository: remote.repo.Identity(), Page: remote.id, Path: "README.md"})
 	if want == string(local.fileBody.Raw()) || string(remote.fileBody.Raw()) != want || len(result.Tasks) != 1 || result.Tasks[0].Binding == nil || result.Tasks[0].Binding.Backend != "ssh-native" || len(result.Receipts) != 1 || len(result.Receipts[0].Effects) != 1 || result.Receipts[0].Effects[0].After.Owner.PageID != remote.id {
 		t.Fatal("same-path remote read lost original content, task or receipt", result.Status)
 	}
@@ -222,26 +222,26 @@ func TestBackgroundFileSelectionAfterSameWorktreeRediscovery(t *testing.T) {
 	for _, state := range []string{"background", "returned", "advanced-head"} {
 		t.Run(state, func(t *testing.T) {
 			a, p, wait := readingFixture(t)
-			readRun(t, a, wait, "file.select", cmdexec.Args{Page: p.id, Path: "README.md"})
+			readRun(t, a, wait, "file.select", fileSelectionInput{Page: p.id, Path: "README.md"})
 			q := fileSelectionQueue(a)
 			wait = waitReadQueue(a, q, t)
-			r := a.ExecuteUICommand(commandRequest("file.select", string(cmdexec.EncodeArgs(cmdexec.Args{Page: p.id, Path: "other.txt"}))))
+			r := a.ExecuteUICommand(commandRequest("file.select", string(cmdexec.EncodeArgs(tabExample{Page: p.id, Path: "other.txt"}))))
 			if r.Status != "accepted" {
 				t.Fatal(r)
 			}
 			deliver := receiveProfileCallback(t, q)
-			readRun(t, a, wait, "todo.open", cmdexec.Args{Page: p.id})
+			readRun(t, a, wait, "todo.open", cmdexec.Address{Page: p.id})
 			front := a.current().current()
 			original := p.repo
 			if state == "advanced-head" {
 				creationGit(t, p.repo.Path, "commit", "--allow-empty", "-m", "advance HEAD after pinned read")
 			}
-			readRun(t, a, wait, "repo.open", cmdexec.Args{Path: original.Path})
+			readRun(t, a, wait, "repo.open", sourceExample{Path: original.Path})
 			if p.repo == original || state == "advanced-head" && original.Head == p.repo.Head || front == p || a.current().current() != front {
 				t.Fatal("expected a new descriptor for the background page")
 			}
 			if state == "returned" {
-				readRun(t, a, wait, "page.activate", cmdexec.Args{Page: p.id})
+				readRun(t, a, wait, "page.activate", cmdexec.Address{Page: p.id})
 				front = p
 			}
 			focus, trail := a.navigationFocus(), navState(a.current())
@@ -291,22 +291,22 @@ func TestBackgroundWorkingReadAfterObservedHeadChange(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	readRun(t, a, wait, "workspace.open", cmdexec.Args{Page: home.id})
+	readRun(t, a, wait, "workspace.open", cmdexec.Address{Page: home.id})
 	p := a.current().current()
-	readRun(t, a, wait, "comparison.configure", cmdexec.Args{Page: p.id, Scope: "all"})
-	readRun(t, a, wait, "file.select", cmdexec.Args{Page: p.id, Path: "README.md"})
+	readRun(t, a, wait, "comparison.configure", compareExample{Page: p.id, Scope: "all"})
+	readRun(t, a, wait, "file.select", fileSelectionInput{Page: p.id, Path: "README.md"})
 	q := fileSelectionQueue(a)
 	wait = waitReadQueue(a, q, t)
-	r := a.ExecuteUICommand(commandRequest("file.select", string(cmdexec.EncodeArgs(cmdexec.Args{Page: p.id, Path: "other.txt"}))))
+	r := a.ExecuteUICommand(commandRequest("file.select", string(cmdexec.EncodeArgs(tabExample{Page: p.id, Path: "other.txt"}))))
 	if r.Status != "accepted" {
 		t.Fatal(r)
 	}
 	deliver := receiveProfileCallback(t, q)
-	readRun(t, a, wait, "todo.open", cmdexec.Args{Page: p.id})
+	readRun(t, a, wait, "todo.open", cmdexec.Address{Page: p.id})
 	oldHead := p.repo.Head
 	creationGit(t, p.repo.Path, "add", ".")
 	creationGit(t, p.repo.Path, "commit", "-m", "commit pending working files")
-	readRun(t, a, wait, "repo.open", cmdexec.Args{Path: p.repo.Path})
+	readRun(t, a, wait, "repo.open", sourceExample{Path: p.repo.Path})
 	if a.current().repo.Head == oldHead {
 		t.Fatal("new HEAD was not observed")
 	}
@@ -322,21 +322,21 @@ func TestPinnedHistoryAfterObservedHeadChange(t *testing.T) {
 	a, origin, wait := readingFixture(t)
 	recentHistoryFixture(t, a, "revision")
 	target := a.UIState().Repositories[0].RecentPages[0].ID
-	readRun(t, a, wait, "navigation.recent.open", cmdexec.Args{Target: target})
+	readRun(t, a, wait, "navigation.recent.open", navigatorInput{Target: target})
 	p := a.current().current()
 	if p.kind != "revision" || len(p.timeline.Query().Tips) == 0 {
 		t.Fatal("missing pinned history", p.kind, p.timeline.Query())
 	}
 	q := fileSelectionQueue(a)
 	wait = waitReadQueue(a, q, t)
-	r := a.ExecuteUICommand(commandRequest("history.search", string(cmdexec.EncodeArgs(cmdexec.Args{Page: p.id, Kind: "message", Query: cmdexec.Text("")}))))
+	r := a.ExecuteUICommand(commandRequest("history.search", string(cmdexec.EncodeArgs(termExample{Page: p.id, Kind: "message", Query: cmdexec.Text("")}))))
 	if r.Status != "accepted" {
 		t.Fatal(r)
 	}
 	deliver := receiveProfileCallback(t, q)
 	oldHead := p.repo.Head
 	creationGit(t, origin.repo.Path, "commit", "--allow-empty", "-m", "unrelated new HEAD")
-	readRun(t, a, wait, "repo.open", cmdexec.Args{Path: p.repo.Path})
+	readRun(t, a, wait, "repo.open", sourceExample{Path: p.repo.Path})
 	if p.repo.Head == oldHead {
 		t.Fatal("pinned page did not get new descriptor")
 	}
@@ -350,14 +350,14 @@ func TestPinnedHistoryAfterObservedHeadChange(t *testing.T) {
 
 func TestDynamicHistoryAfterSideBranchAppears(t *testing.T) {
 	a, p, wait := readingFixture(t)
-	readRun(t, a, wait, "repo.open", cmdexec.Args{Path: p.repo.Path})
+	readRun(t, a, wait, "repo.open", sourceExample{Path: p.repo.Path})
 	if !p.dynamicReferences() {
 		t.Fatalf("not dynamic: %q", p.timeline.ReferenceMode())
 	}
 	oldHead := p.repo.Head
 	q := fileSelectionQueue(a)
 	wait = waitReadQueue(a, q, t)
-	r := a.ExecuteUICommand(commandRequest("history.search", string(cmdexec.EncodeArgs(cmdexec.Args{Page: p.id, Kind: "message", Query: cmdexec.Text("side-probe")}))))
+	r := a.ExecuteUICommand(commandRequest("history.search", string(cmdexec.EncodeArgs(termExample{Page: p.id, Kind: "message", Query: cmdexec.Text("side-probe")}))))
 	if r.Status != "accepted" {
 		t.Fatal(r)
 	}
@@ -365,7 +365,7 @@ func TestDynamicHistoryAfterSideBranchAppears(t *testing.T) {
 	creationGit(t, p.repo.Path, "switch", "-c", "side-probe")
 	creationGit(t, p.repo.Path, "commit", "--allow-empty", "-m", "side-probe")
 	creationGit(t, p.repo.Path, "switch", "-")
-	readRun(t, a, wait, "repo.open", cmdexec.Args{Path: p.repo.Path})
+	readRun(t, a, wait, "repo.open", sourceExample{Path: p.repo.Path})
 	if oldHead != p.repo.Head || len(a.current().tips(p)) < 2 {
 		t.Fatalf("heads %s %s tips=%v", oldHead, p.repo.Head, a.current().tips(p))
 	}
@@ -385,9 +385,9 @@ func TestDynamicHistoryAfterSideBranchAppears(t *testing.T) {
 	if failure := queryFailureState(restored); failure == nil || failure.Status != "interrupted" || failure.Query.Text != "side-probe" || !failure.CanRetry || restored.primaryJob.Busy {
 		t.Fatalf("cold installation lost the retry or started a task: %+v", failure)
 	}
-	readRun(t, a, wait, "page.query.retry", cmdexec.Args{Page: p.id})
-	if p.timeline.Len() != 1 || p.requestedQuery.Status != "applied" || failedQuery(p) != nil {
-		t.Fatalf("retry found %d matching commits and left status %s", p.timeline.Len(), p.requestedQuery.Status)
+	readRun(t, a, wait, "page.query.retry", cmdexec.Address{Page: p.id})
+	if p.timeline.Len() != 1 || p.queries.Requested().Status != "applied" || failedQuery(p) != nil {
+		t.Fatalf("retry found %d matching commits and left status %s", p.timeline.Len(), p.queries.Requested().Status)
 	}
 }
 

@@ -21,7 +21,7 @@ func TestDiscoverySettingsTextAndKeyboard(t *testing.T) {
 		{"新页显示", "showWhitespace", false}, {"显示不可见字符", "showWhitespace", false}, {"保留天数", "logDays", false},
 	} {
 		a, _, _ := operationFixture(t)
-		auxiliaryRun(t, a, "settings.open", cmdexec.Args{})
+		auxiliaryRun(t, a, "settings.open", cmdexec.Empty{})
 		tt := ui.NewTester(a.managementView, 684, 465)
 		if err := tt.Click("搜索设置项"); err != nil {
 			t.Fatal(err)
@@ -41,7 +41,7 @@ func TestDiscoverySettingsTextAndKeyboard(t *testing.T) {
 }
 func TestDiscoverySettingsEscape(t *testing.T) {
 	a, _, _ := operationFixture(t)
-	auxiliaryRun(t, a, "settings.open", cmdexec.Args{})
+	auxiliaryRun(t, a, "settings.open", cmdexec.Empty{})
 	tt := ui.NewTester(a.managementView, 684, 465)
 	if err := tt.Click("搜索设置项"); err != nil {
 		t.Fatal(err)
@@ -61,7 +61,7 @@ func TestDiscoverySettingsEscape(t *testing.T) {
 }
 func TestDiscoveryShortCategoryLists(t *testing.T) {
 	a := sidebarFixture(t)
-	auxiliaryRun(t, a, "navigation.open", cmdexec.Args{})
+	auxiliaryRun(t, a, "navigation.open", cmdexec.Empty{})
 	tt := ui.NewTester(a.paletteView, 545, 325)
 	if err := tt.Click("快速跳转输入"); err != nil {
 		t.Fatal(err)
@@ -98,7 +98,7 @@ func TestDiscoveryShortCategoryLists(t *testing.T) {
 			}
 			h.Key(0, ui.KeyEnter)
 			settleKeyboard(h)
-			r := mustUICommandResult(t, b, b.commands.order[len(b.commands.order)-1])
+			r := mustUICommandResult(t, b, b.commands.LatestID())
 			if r.CommandID != "search.input" || r.Status != "completed" || p.timeline.Draft().Kind() != tc.kind || p.timeline.Draft().Text() != tc.query {
 				t.Fatal("history choice", r.CommandID, r.Status, p.timeline.Draft().Kind(), p.timeline.Draft().Text())
 			}
@@ -125,7 +125,7 @@ func TestDiscoveryTemplateResize(t *testing.T) {
 		t.Fatal(err)
 	}
 	settleKeyboard(tt)
-	if a.commands.library.Selected() != d.ID {
+	if a.commandLibrary.Selected() != d.ID {
 		t.Fatal("draft target changed")
 	}
 }
@@ -176,15 +176,15 @@ func TestDiscoveryConditionPanelPreservesFilters(t *testing.T) {
 		if p.timeline.ConditionsHidden() != hide || tt.HasText("当前筛选条件") == hide || p.timeline.Draft().Filter().Path != "unsent" || len(p.timeline.Included()) != 1 || len(p.timeline.Hidden()) != 1 {
 			t.Fatal(label, a.error, tt.Texts())
 		}
-		r := mustUICommandResult(t, a, a.commands.order[len(a.commands.order)-1])
+		r := mustUICommandResult(t, a, a.commands.LatestID())
 		if r.CommandID != "layout.panel" || r.Status != "completed" {
 			t.Fatal(r.CommandID, r.Status)
 		}
 		restored := newPage(p.repo, "restored", "history")
 		state := decodeAppPageInputs(encodeAppPageInputs(*captureInputs(p)))
-		count := len(a.commands.order)
+		count := a.commands.Len()
 		applyInputs(restored, &state)
-		if restored.timeline.ConditionsHidden() != hide || restored.timeline.Draft().Filter().Path != "unsent" || len(a.commands.order) != count {
+		if restored.timeline.ConditionsHidden() != hide || restored.timeline.Draft().Filter().Path != "unsent" || a.commands.Len() != count {
 			t.Fatal("condition visibility not restored")
 		}
 	}
@@ -223,7 +223,7 @@ func TestDiscoveryReferenceFocus(t *testing.T) {
 }
 func TestDiscoveryInlineDraftUsesSpace(t *testing.T) {
 	a, p, wait := collaborationFixture(t)
-	readRun(t, a, wait, "file.select", cmdexec.Args{Path: "other.txt"})
+	readRun(t, a, wait, "file.select", fileSelectionInput{Path: "other.txt"})
 	anchor, err := collaborationLineAnchor(p, "new", 1, 1)
 	if err != nil {
 		t.Fatal(err)
@@ -249,10 +249,10 @@ func TestDiscoveryInlineDraftUsesSpace(t *testing.T) {
 
 func TestDiscoveryEmptyFocusCue(t *testing.T) {
 	a, _, p, tt := keyboardFixture(t)
-	themeRun(t, a, "ui.focus", cmdexec.Args{Page: p.id, Target: "sidebar"})
+	themeRun(t, a, "ui.focus", panelExample{Page: p.id, Target: "sidebar"})
 	settleKeyboard(tt)
 	side := append([]byte(nil), tt.Image().Pix...)
-	themeRun(t, a, "ui.focus", cmdexec.Args{Page: p.id, Target: "history"})
+	themeRun(t, a, "ui.focus", panelExample{Page: p.id, Target: "history"})
 	settleKeyboard(tt)
 	if a.UIState().Focus.Region != "history" || bytes.Equal(side, tt.Image().Pix) {
 		t.Fatal("empty list focus is invisible")

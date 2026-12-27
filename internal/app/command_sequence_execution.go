@@ -1,5 +1,7 @@
-// Cross-feature coordination. Run each frozen step under the original execution and task barriers.
 package app
+
+// Cross-feature coordination. Run each frozen step under the original execution and task
+// barriers.
 
 import (
 	"context"
@@ -10,33 +12,10 @@ import (
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature"
+	"xggit/internal/feature/operations"
 	"xggit/internal/feature/sequence"
 )
 
-func (a *App) rememberCommandExecution(e *cmdexec.Execution) {
-	a.commands.admission++
-	e.Admission = a.commands.admission
-	r := &a.commands
-	if r.executions == nil {
-		r.executions = map[string]*cmdexec.Execution{}
-	}
-	r.executions[e.Result.RequestID] = e
-	r.order = append(r.order, e.Result.RequestID)
-	for len(r.order) > 100 {
-		removed := false
-		for i, id := range r.order {
-			if old := r.executions[id]; old != nil && !old.Kernel.Running() {
-				delete(r.executions, id)
-				r.order = append(r.order[:i], r.order[i+1:]...)
-				removed = true
-				break
-			}
-		}
-		if !removed {
-			break
-		}
-	}
-}
 func (a *App) executeUserSequence(req UICommandRequest, result cmdexec.Result) cmdexec.Result {
 	reject := func(code string, err error) cmdexec.Result {
 		result.Status = "rejected"
@@ -46,7 +25,7 @@ func (a *App) executeUserSequence(req UICommandRequest, result cmdexec.Result) c
 	if a.closing {
 		return reject("unavailable", fmt.Errorf("应用正在关闭"))
 	}
-	if len(a.commands.sequences.live) >= sequence.LiveLimit {
+	if len(a.sequences.live) >= sequence.LiveLimit {
 		return reject("unavailable", fmt.Errorf("同时运行的组合已达 4 项"))
 	}
 	plan, err := a.freezeSequence(req.ID)
@@ -71,7 +50,7 @@ func (a *App) startSequencePlan(req UICommandRequest, result cmdexec.Result, pla
 		result.Error = &cmdkernel.Error{Code: code, Message: a.tr(err.Error())}
 		return result
 	}
-	if a.closing || len(a.commands.sequences.live) >= sequence.LiveLimit {
+	if a.closing || len(a.sequences.live) >= sequence.LiveLimit {
 		return reject("unavailable", fmt.Errorf("组合执行当前不可用"))
 	}
 	r := &commandSequenceRun{plan: plan, sources: map[*session]*sequenceSource{}, pages: map[*page]uint64{}, waitingIndex: -1,
@@ -85,7 +64,7 @@ func (a *App) startSequencePlan(req UICommandRequest, result cmdexec.Result, pla
 			r.view.Mode = "redo"
 		}
 	}
-	r.invocationSource = commandSource(req.Source)
+	r.invocationSource = operations.CommandSource(req.Source)
 	for _, s := range a.sessions.All() {
 		if s.repo == nil {
 			continue
@@ -120,15 +99,11 @@ func (a *App) startSequencePlan(req UICommandRequest, result cmdexec.Result, pla
 	}
 	r.stack = append(r.stack, frame)
 	r.view.ActionID = frame.execution.Result.ActionID
-	if a.commands.sequences.live == nil {
-		a.commands.sequences.live = map[string]*commandSequenceRun{}
+	if a.sequences.live == nil {
+		a.sequences.live = map[string]*commandSequenceRun{}
 	}
-	a.commands.sequences.live[result.RequestID] = r
-	prior := a.commands.active
-	a.commands.active = frame.execution
-	a.coordinatePanelClose(frame.execution, "command-library")
-	a.coordinatePanelClose(frame.execution, "navigator")
-	a.commands.active = prior
+	a.sequences.live[result.RequestID] = r
+	a.closeSequencePanels(frame.execution)
 	a.driveSequence(r)
 	return executionResult(frame.execution)
 }
@@ -285,7 +260,7 @@ func (a *App) driveSequence(r *commandSequenceRun) {
 			a.stopSequence(r, "failed", result.Error)
 			return
 		}
-		child := a.commands.executions[result.RequestID]
+		child := a.commands.Execution(result.RequestID)
 		if child == nil {
 			a.stopSequence(r, "failed", &cmdkernel.Error{Code: "execution_missing", Message: "step execution was not retained"})
 			return
@@ -321,26 +296,7 @@ func (a *App) executeSequenceLeaf(r *commandSequenceRun, frame *sequenceFrame, s
 		return cmdexec.Result{RequestID: newCommandRequestID(), CommandID: step.Command, Status: "rejected", Error: &cmdkernel.Error{Code: "context_changed", Message: a.tr(err.Error())}}
 	}
 	raw, _ = sequence.JSON(values)
-	priorCommand, priorTask := a.commands.active, a.commands.activeTask
-	priorExecutor, priorBinding, priorSource := a.taskExecutor, a.taskBinding, a.taskSourceID
-	a.commands.active, a.commands.activeTask = nil, nil
-	defer func() {
-		a.commands.active, a.commands.activeTask = priorCommand, priorTask
-		a.taskExecutor, a.taskBinding, a.taskSourceID = priorExecutor, priorBinding, priorSource
-	}()
-	if owner != nil {
-		source := r.sources[owner]
-		if source.binding == nil {
-			source.binding, err = a.bindingForTask(source.executor)
-			if err != nil {
-				return cmdexec.Result{RequestID: newCommandRequestID(), CommandID: step.Command, Status: "rejected", Error: &cmdkernel.Error{Code: "execution_unavailable", Message: err.Error()}}
-			}
-		}
-		a.taskExecutor, a.taskBinding, a.taskSourceID = &source.executor, source.binding, a.historyOwner(owner, p).SourceID
-	} else {
-		a.taskExecutor, a.taskBinding, a.taskSourceID = nil, nil, ""
-	}
-	return a.ExecuteUICommand(UICommandRequest{Version: UICommandSchema, ID: step.Command, Arguments: raw, Source: "composite", sequence: &sequenceInvocation{run: r, parent: frame.execution.Result.RequestID, root: r.view.RequestID, step: step.ID}})
+	return a.dispatchSequenceStep(UICommandRequest{Version: UICommandSchema, ID: step.Command, Arguments: raw, Source: "composite", sequence: &sequenceInvocation{run: r, parent: frame.execution.Result.RequestID, root: r.view.RequestID, step: step.ID}}, owner, p)
 }
 func (a *App) finishSequenceFrame(r *commandSequenceRun, f *sequenceFrame, status string, reason *cmdkernel.Error) {
 	if !f.execution.Kernel.Running() {
@@ -455,8 +411,8 @@ func (a *App) finishSequenceRun(r *commandSequenceRun, status string, reason *cm
 	r.view.Status = status
 	r.view.Error = cmdkernel.CloneError(reason)
 	r.view.Finished = time.Now()
-	delete(a.commands.sequences.live, r.view.RequestID)
-	a.commands.sequences.history = a.commands.sequences.history.WithCompleted(r.view)
+	delete(a.sequences.live, r.view.RequestID)
+	a.sequences.history = a.sequences.history.WithCompleted(r.view)
 	r.plan, r.sources, r.pages, r.stack, r.active = nil, nil, nil, nil, nil
 	r.owner, r.page = nil, nil
 	r.groupOwner, r.groupEntries = nil, nil

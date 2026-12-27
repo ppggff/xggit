@@ -1,5 +1,8 @@
 package app
 
+// Cross-feature coordination. Bind blame commands and saved positions to the page and its
+// active read.
+
 import (
 	"xggit/internal/blameui"
 	"xggit/internal/cmdexec"
@@ -37,7 +40,7 @@ func (h blameHost) Page() blame.Page {
 func (h blameHost) SetState(v blame.State) { h.page.blame = v }
 
 func (h blameHost) StopOpening() {
-	for _, e := range h.a.commands.executions {
+	for _, e := range h.a.commands.All() {
 		if opensFromBlame(e, h.page) {
 			h.a.cancelLocationExecution(e, "superseded", "Blame selection changed")
 		}
@@ -122,7 +125,7 @@ func (a *App) blameNavigationState(p *page) *blame.Navigation {
 		return nil
 	}
 	v := p.blame.Navigation(resultProjectionToken(p), resultSelectionToken(p))
-	for _, e := range a.commands.executions {
+	for _, e := range a.commands.All() {
 		if opensFromBlame(e, p) {
 			v.OpeningCommit, v.OpenRequestID = locateOf(e).oid, e.Result.RequestID
 			break
@@ -130,3 +133,5 @@ func (a *App) blameNavigationState(p *page) *blame.Navigation {
 	}
 	return v
 }
+
+func (p *page) installBlameState(next blame.State) { p.blame = next }

@@ -19,6 +19,12 @@ type Host interface {
 	Page() Page
 	// Token names what is listed, for a client that asks for a row of it.
 	Token() string
+	List() ListHost
+}
+
+// ListHost runs folder reads and installs the resulting list. Column commands
+// share the page binding without depending on the folder slot or its reader.
+type ListHost interface {
 	// Binding is what the folders are read with.
 	Binding() (*gitread.Binding, error)
 	// Entries reads the revision of the page, for work in the background.

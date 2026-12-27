@@ -1,5 +1,8 @@
 package app
 
+// Registration. Bind the inverse implementations declared by each feature to the undo
+// catalog.
+
 import (
 	"fmt"
 	"xggit/internal/feature"

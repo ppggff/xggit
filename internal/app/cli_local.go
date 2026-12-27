@@ -1,5 +1,6 @@
-// Cross-feature coordination. Resolve local shorthand and snapshot repository access.
 package app
+
+// Cross-feature coordination. Resolve local shorthand and snapshot repository access.
 
 import (
 	"encoding/json"

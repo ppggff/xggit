@@ -1,9 +1,13 @@
 package app
 
+// Cross-feature coordination. Route a list-top request through the current page's registered
+// list behavior.
+
 import (
 	"fmt"
 	"xggit/internal/feature"
-	"xggit/internal/pageview"
+	"xggit/internal/feature/presentation"
+
 	"xggit/internal/stdwidgets"
 )
 
@@ -22,14 +26,8 @@ func (p *page) pageListTopPlan() (before, after feature.PresentationSummary, swa
 		return before, after, nil, fmt.Errorf("%s", reason)
 	}
 	top := p.behavior().top(p)
-	before, swap = top.at, top.move
-	before.Kind = "page-list-position"
-	after = before
-	after.Target, after.Size = 0, 0
-	after.Serial++
-	if before.Field == "todo" {
-		after.Serial = 0
-	}
+	before, after = presentation.Top(top.at)
+	swap = top.move
 	return
 }
 
@@ -40,22 +38,18 @@ type listTop struct {
 	move func()
 }
 
-func historyTop(p *page) listTop {
-	return listTop{at: feature.PresentationSummary{Field: "history", Target: p.historyViewportPosition().Row, Serial: p.historyReadingVersion},
-		move: func() { p.restoreHistoryPosition(stdwidgets.ListPosition{}) }}
-}
 func searchTop(p *page) listTop {
 	return listTop{at: feature.PresentationSummary{Field: "search", Target: p.searchViewport().Row, Serial: p.search.Version()},
-		move: func() { p.search = p.search.MovedTo(stdwidgets.ListPosition{}) }}
+		move: func() { p.installSearchState(p.search.MovedTo(stdwidgets.ListPosition{})) }}
 }
 func blameTop(p *page) listTop {
 	return listTop{at: feature.PresentationSummary{Field: "blame", Target: p.blameViewport().Row, Serial: p.blame.Version()},
-		move: func() { p.blame = p.blame.MovedTo(stdwidgets.ListPosition{}) }}
+		move: func() { p.installBlameState(p.blame.MovedTo(stdwidgets.ListPosition{})) }}
 }
 func filesTop(p *page) listTop {
 	position, _ := p.fileTreeViewport()
 	return listTop{at: feature.PresentationSummary{Field: "files", Target: position.Row, Serial: p.files.Place().Version},
-		move: func() { p.files = p.files.MovedTo(stdwidgets.ListPosition{}, "") }}
+		move: func() { p.installFilesState(p.files.MovedTo(stdwidgets.ListPosition{}, "")) }}
 }
 func todoTop(p *page) listTop {
 	todo := p.todoListValue()
@@ -65,9 +59,4 @@ func todoTop(p *page) listTop {
 			v.ListScroll, v.FindReveal = 0, 0
 			p.installCollaborationView(v)
 		}}
-}
-func tagTop(p *page) listTop {
-	reading := p.tagReadingValue()
-	return listTop{at: feature.PresentationSummary{Field: "tag", Size: reading.Y, Serial: p.tag.Moved()},
-		move: func() { p.tag = p.tag.MovedTo(pageview.Reading{X: reading.X}) }}
 }

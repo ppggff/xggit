@@ -1,7 +1,7 @@
 package app
 
-// Cross-feature coordination. Pair the immutable selection with the current
-// owner and table projection.
+// Cross-feature coordination. Pair the immutable selection with the current owner and table
+// projection.
 
 import (
 	"fmt"
@@ -67,8 +67,8 @@ func selectionOf(e *cmdexec.Execution) *historySelectionIntent {
 	return cmdexec.ValueOf[historySelectionIntent](e)
 }
 
-func (a *App) historySelectionPage(args cmdexec.Args) (*session, *page, error) {
-	return a.commandOwnerPageByID(args, func(p *page) bool { return p.historyState() != nil })
+func (a *App) historySelectionPage(owner cmdexec.Address) (*session, *page, error) {
+	return a.commandOwnerPageByID(owner, func(p *page) bool { return p.historyState() != nil })
 }
 
 func (p *page) selectedProjection() history.Projection {
@@ -92,12 +92,12 @@ func (a *App) selectionProjection(s *session, p *page) history.Projection {
 	v.Token = token
 	return v
 }
-func (a *App) resolveHistorySelection(args cmdexec.Args) (*historySelectionIntent, error) {
-	s, p, err := a.historySelectionPage(args)
+func (a *App) resolveHistorySelection(args history.SelectRequest) (*historySelectionIntent, error) {
+	s, p, err := a.historySelectionPage(cmdexec.Address{Repository: args.Repository, Page: args.Page})
 	if err != nil {
 		return nil, err
 	}
-	choice, err := a.selectionProjection(s, p).Choose(history.SelectRequest{Repository: args.Repository, Page: args.Page, Mode: args.Mode, Commits: args.Commits, Cursor: args.Cursor, Target: args.Target, ProjectionToken: args.ProjectionToken, SelectionToken: args.SelectionToken, First: args.First, Last: args.Last, Operation: args.Operation, Ranges: args.Ranges}, args.Present)
+	choice, err := a.selectionProjection(s, p).Choose(args, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -108,7 +108,7 @@ func (a *App) bindSelection(s *session, p *page, choice *history.Choice) *histor
 	intent := &historySelectionIntent{owner: s, page: p, choice: choice, chosen: choice.Commits(), before: before, target: after}
 	if len(intent.chosen) == 1 && selectedCommitMatches(p, intent.chosen[0]) {
 		intent.ready = detailMatchesSnapshot(p) && !p.detailJob.Busy && !p.fileJob.Busy && p.detailJob.Result != "input_blocked" && p.fileJob.Result != "input_blocked"
-		for _, j := range []*cmdexec.Slot{&p.detailJob, &p.fileJob} {
+		for _, j := range []*cmdexec.Slot{p.detailReadSlot(), p.fileReadSlot()} {
 			if j.Busy && j.Command != nil {
 				old := j.Command.Execution
 				if selectionOf(old) != nil && !old.Kernel.Reused && old.Kernel.Running() && old.Kernel.Result.Target.Equal(intent.target) && old.Kernel.Guard.Matches(a.historyOwnerGuard(s, p)) {

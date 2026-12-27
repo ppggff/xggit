@@ -51,12 +51,12 @@ func TestOperationControlsStableTargetsTokensAndBoundedQueries(t *testing.T) {
 	other := seedOperation(a, "search", "other", "/other")
 	installOperationsViewFixture(a)
 	before := a.UIState()
-	auxiliaryRun(t, a, "operations.filter", cmdexec.Args{Query: cmdexec.Text("main"), Scope: "repository", Result: "all", ProjectionToken: before.Operations.Token})
+	auxiliaryRun(t, a, "operations.filter", logExample{Query: cmdexec.Text("main"), Scope: "repository", Result: "all", ProjectionToken: before.Operations.Token})
 	v := a.UIState().Operations
 	if v.Query != "main" || v.Scope != "repository" || v.Visible != 1 || v.Candidates[0].ID != id {
 		t.Fatal(v)
 	}
-	r := auxiliaryRun(t, a, "operations.select", cmdexec.Args{Target: id, Visible: cmdexec.Bool(true), ProjectionToken: v.Token})
+	r := auxiliaryRun(t, a, "operations.select", logExample{Target: id, Visible: cmdexec.Bool(true), ProjectionToken: v.Token})
 	if a.operations.State.Expanded() != id || len(presentationFacts(r, "operations.view.applied")) != 1 {
 		t.Fatal(r)
 	}
@@ -71,12 +71,12 @@ func TestOperationControlsStableTargetsTokensAndBoundedQueries(t *testing.T) {
 		t.Fatal(r)
 	}
 	// Expansion belongs to the record and survives a filter hiding its row.
-	auxiliaryRun(t, a, "operations.filter", cmdexec.Args{Query: cmdexec.Text("other"), Scope: "all"})
+	auxiliaryRun(t, a, "operations.filter", logExample{Query: cmdexec.Text("other"), Scope: "all"})
 	if a.UIState().Operations.Expanded != id || a.UIState().Operations.Candidates[0].ID != other {
 		t.Fatal("filter lost identity")
 	}
-	auxiliaryRun(t, a, "operations.filter", cmdexec.Args{Query: cmdexec.Text("")})
-	auxiliaryRun(t, a, "operations.select", cmdexec.Args{Target: id, Visible: cmdexec.Bool(false)})
+	auxiliaryRun(t, a, "operations.filter", logExample{Query: cmdexec.Text("")})
+	auxiliaryRun(t, a, "operations.select", logExample{Target: id, Visible: cmdexec.Bool(false)})
 	if a.operations.State.Expanded() != "" {
 		t.Fatal("collapse ignored")
 	}
@@ -91,7 +91,7 @@ func TestOperationControlsStableTargetsTokensAndBoundedQueries(t *testing.T) {
 	if a.UIState().Operations.Candidates[0].Target == "mutated query" {
 		t.Fatal("query aliases")
 	}
-	auxiliaryRun(t, a, "panel.close", cmdexec.Args{Panel: "operations"})
+	auxiliaryRun(t, a, "panel.close", panelExample{Panel: "operations"})
 	closed := a.UIState().Operations
 	if closed.CandidatesAvailable || len(closed.Candidates) != 0 || closed.Retained == 0 {
 		t.Fatal("closed query copied record payloads", closed)
@@ -110,7 +110,7 @@ func TestOperationControlsClearRemovesOwnRecordPreservesUndoAndReads(t *testing.
 			s.undoRun.cancel = func() { canceled++ }
 			p.fileJob = cmdexec.Slot{Busy: true, Seq: 10}
 			undo := a.UIState().Repositories[0].Undo
-			r := auxiliaryRun(t, a, "operations.clear", cmdexec.Args{ProjectionToken: a.operations.Token(a.operationsHost())})
+			r := auxiliaryRun(t, a, "operations.clear", logExample{ProjectionToken: a.operations.Token(a.operationsHost())})
 			if len(a.actions.Snapshot()) != 0 || a.operations.State.Expanded() != "" || !p.fileJob.Busy || p.fileJob.Seq != 10 || canceled != 0 || a.UIState().Repositories[0].Undo.Digest != undo.Digest {
 				t.Fatal("clear changed business state", r)
 			}
@@ -136,8 +136,8 @@ func TestOperationControlsRecoveryDoesNotExecuteAndExpiredRecordIsSafe(t *testin
 	a, _, _ := operationFixture(t)
 	id := seedOperation(a, "favorite", "main", "/repo")
 	installOperationsViewFixture(a)
-	auxiliaryRun(t, a, "operations.select", cmdexec.Args{Target: id})
-	auxiliaryRun(t, a, "operations.filter", cmdexec.Args{Query: cmdexec.Text("hidden draft"), Scope: "repository", Result: "abnormal"})
+	auxiliaryRun(t, a, "operations.select", logExample{Target: id})
+	auxiliaryRun(t, a, "operations.filter", logExample{Query: cmdexec.Text("hidden draft"), Scope: "repository", Result: "abnormal"})
 	a.resume = &workspaceRuntime{inputs: map[string]inputPosition{}}
 	data, err := a.workspaceSnapshot()
 	if err != nil {
@@ -149,7 +149,7 @@ func TestOperationControlsRecoveryDoesNotExecuteAndExpiredRecordIsSafe(t *testin
 	}
 	b := &App{prefs: a.prefs, actions: a.actions, resume: &workspaceRuntime{panels: &w.Panels}}
 	b.restorePanels()
-	if b.operations.State.Query() != "hidden draft" || b.operations.State.Result() != "abnormal" || b.operations.State.Scope() != "repository" || b.operations.State.Expanded() != id || len(b.commands.executions) != 0 || b.logs.State.Open() {
+	if b.operations.State.Query() != "hidden draft" || b.operations.State.Result() != "abnormal" || b.operations.State.Scope() != "repository" || b.operations.State.Expanded() != id || b.commands.Count() != 0 || b.logs.State.Open() {
 		t.Fatal("restored action replayed/lost")
 	}
 	if b.UIState().Operations.Token == a.UIState().Operations.Token {
@@ -178,7 +178,7 @@ func TestOperationControlsDiagnosticsUsesRecordedRunAndRejectsForeignTask(t *tes
 	if r.Status != "rejected" || !a.operations.State.Open() || a.logs.State.Query() != "stale" {
 		t.Fatal(r)
 	}
-	r = a.ExecuteUICommand(a.pageCommandRequest("operations.diagnostics", string(cmdexec.EncodeArgs(cmdexec.Args{Target: id, Task: "older-run/7", ProjectionToken: token}))))
+	r = a.ExecuteUICommand(a.pageCommandRequest("operations.diagnostics", string(cmdexec.EncodeArgs(logExample{Target: id, Task: "older-run/7", ProjectionToken: token}))))
 	if r.Status != "accepted" {
 		t.Fatalf("%+v %v", r, r.Error)
 	}
@@ -200,7 +200,7 @@ func TestOperationControlsCapacityRechecksSelectedRecord(t *testing.T) {
 	for i := 1; i < operation.Capacity; i++ {
 		seedOperation(a, "favorite", "other", "/repo")
 	}
-	r := a.ExecuteUICommand(a.pageCommandRequest("operations.select", string(cmdexec.EncodeArgs(cmdexec.Args{Target: id}))))
+	r := a.ExecuteUICommand(a.pageCommandRequest("operations.select", string(cmdexec.EncodeArgs(actionExample{Target: id}))))
 	if r.Status != "failed" || a.operations.State.Expanded() != "" || len(r.Receipts) != 0 {
 		t.Fatal("own record eviction left stale selection", r)
 	}
@@ -222,7 +222,7 @@ func TestOperationControlsClearRepairsCorruptHistoryWithRecordingDisabled(t *tes
 	if a.actions.Status() != "read-failed" {
 		t.Fatal(a.actions.Status())
 	}
-	r := auxiliaryRun(t, a, "operations.clear", cmdexec.Args{})
+	r := auxiliaryRun(t, a, "operations.clear", cmdexec.Empty{})
 	if len(presentationFacts(r, "operations.history.cleared")) != 1 {
 		t.Fatal("recovery clear skipped", r)
 	}
@@ -264,7 +264,7 @@ func TestOperationControlsWidgetsAndUndoUseStableCommands(t *testing.T) {
 		t.Fatal("input")
 	}
 	last := func() string {
-		return a.commands.executions[a.commands.order[len(a.commands.order)-1]].Result.CommandID
+		return a.commands.Execution(a.commands.LatestID()).Result.CommandID
 	}
 	if last() != "operations.filter" {
 		t.Fatal("filter bypass")
@@ -272,7 +272,7 @@ func TestOperationControlsWidgetsAndUndoUseStableCommands(t *testing.T) {
 	if err := tt.Click("清除操作搜索"); err != nil || a.operations.State.Query() != "" {
 		t.Fatal(err)
 	}
-	auxiliaryRun(t, a, "operations.select", cmdexec.Args{Target: id})
+	auxiliaryRun(t, a, "operations.select", logExample{Target: id})
 	tt.Frame()
 	// The favorite created before opening the modal retains its real inverse.
 	tt.Frame()
@@ -310,9 +310,9 @@ func TestModalDismissalsShareFeatureCommandsAndKeepSideEffects(t *testing.T) {
 					want = "catalog.open"
 				case "theme":
 					installSettingsViewFixture(a)
-					themeRun(t, a, "theme.editor", cmdexec.Args{})
+					themeRun(t, a, "theme.editor", cmdexec.Empty{})
 					fileSelectionQueue(a)
-					if r := a.ExecuteUICommand(a.pageExportRequest("theme.import", cmdexec.Args{Path: "/missing"})); r.Status != "accepted" {
+					if r := a.ExecuteUICommand(a.pageExportRequest("theme.import", themeExample{Path: "/missing"})); r.Status != "accepted" {
 						t.Fatal(r)
 					}
 					draw = a.themeEditorView
@@ -349,10 +349,10 @@ func TestModalDismissalsShareFeatureCommandsAndKeepSideEffects(t *testing.T) {
 				} else {
 					tt.Key(0, ui.KeyEscape)
 				}
-				if len(a.commands.order) == 0 {
+				if a.commands.Len() == 0 {
 					t.Fatal("dismissal bypassed command")
 				}
-				last := a.commands.executions[a.commands.order[len(a.commands.order)-1]].Result
+				last := a.commands.Execution(a.commands.LatestID()).Result
 				if last.CommandID != want || last.Status != "completed" {
 					t.Fatalf("%s: %+v %v", want, last, last.Error)
 				}

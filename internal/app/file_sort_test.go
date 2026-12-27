@@ -65,18 +65,18 @@ func TestFileSortSiblingsAndFolds(t *testing.T) {
 func TestFilesViewSortCommandsMenuAndRestore(t *testing.T) {
 	a, p, wait := readingFixture(t)
 	old, body, path := fileTreeToken(p), p.fileBody.Model(), p.currentPath
-	r := readRun(t, a, wait, "files.sort", cmdexec.Args{Sort: "name-desc", ProjectionToken: old})
+	r := readRun(t, a, wait, "files.sort", filesExample{Sort: "name-desc", ProjectionToken: old})
 	e := r.Receipts[0].Effects[0]
 	if e.Kind != "files.view.applied" || files.ListFact.In(e.Before).Sort != "default" || files.ListFact.In(e.After).Sort != "name-desc" || p.fileBody.Model() != body || p.currentPath != path || !slices.Equal(p.files.Tree().Roots(), []string{"README.md", "other.txt"}) {
 		t.Fatal(e, p.files.Tree().Roots())
 	}
-	for _, args := range []cmdexec.Args{{}, {Sort: "bogus"}, {Sort: "name", ProjectionToken: old}} {
+	for _, args := range []filesExample{{}, {Sort: "bogus"}, {Sort: "name", ProjectionToken: old}} {
 		args.Page = p.id
 		if got := a.ExecuteUICommand(a.pageCommandRequest("files.sort", string(cmdexec.EncodeArgs(args)))); got.Status == "completed" || got.Status == "accepted" || p.files.Options().Order().Sort != "name-desc" {
 			t.Fatal(got)
 		}
 	}
-	readRun(t, a, wait, "detail.mode", cmdexec.Args{Mode: "tree"})
+	readRun(t, a, wait, "detail.mode", compareExample{Mode: "tree"})
 	if !slices.Equal(p.files.Tree().Roots(), []string{"README.md", "other.txt", "linked", "deep"}) {
 		t.Fatal(p.files.Tree().Roots())
 	}
@@ -91,7 +91,7 @@ func TestFilesViewSortCommandsMenuAndRestore(t *testing.T) {
 			t.Fatal(err)
 		}
 		tt.Frame()
-		got, _ := a.UICommandResult(a.commands.order[len(a.commands.order)-1])
+		got, _ := a.UICommandResult(a.commands.LatestID())
 		if got.CommandID != "files.sort" || got.Status != "completed" {
 			t.Fatal(got)
 		}
@@ -111,12 +111,12 @@ func TestFilesViewSortCommandsMenuAndRestore(t *testing.T) {
 	if restored.files.Options().Order().Sort != "name" || !restored.files.Options().Order().FoldersFirst {
 		t.Fatal(saved)
 	}
-	readRun(t, a, wait, "files.layout", cmdexec.Args{Mode: "list"})
-	readRun(t, a, wait, "files.layout", cmdexec.Args{Mode: "tree"})
+	readRun(t, a, wait, "files.layout", filesExample{Mode: "list"})
+	readRun(t, a, wait, "files.layout", filesExample{Mode: "tree"})
 	if !p.files.Options().Order().FoldersFirst || p.files.Options().Order().Sort != "name" {
 		t.Fatal("layout lost sort")
 	}
-	readRun(t, a, wait, "files.sort", cmdexec.Args{Sort: "default", FoldersFirst: cmdexec.Bool(false)})
+	readRun(t, a, wait, "files.sort", filesExample{Sort: "default", FoldersFirst: cmdexec.Bool(false)})
 	if p.files.Options().Order().Sort != filelist.SortDefault || p.files.Options().Order().FoldersFirst {
 		t.Fatal("reset failed")
 	}
@@ -124,14 +124,14 @@ func TestFilesViewSortCommandsMenuAndRestore(t *testing.T) {
 
 func TestFilesViewSortDuringDirectoryRead(t *testing.T) {
 	a, p, wait := readingFixture(t)
-	readRun(t, a, wait, "detail.mode", cmdexec.Args{Mode: "tree"})
+	readRun(t, a, wait, "detail.mode", compareExample{Mode: "tree"})
 	q := fileSelectionQueue(a)
 	pending := a.ExecuteUICommand(a.pageCommandRequest("files.layout", `{"mode":"list"}`))
 	if pending.Status != "accepted" || !p.treeJob.Busy {
 		t.Fatal(pending)
 	}
 	seq := p.treeJob.Seq
-	readRun(t, a, wait, "files.sort", cmdexec.Args{Sort: "name-desc", FoldersFirst: cmdexec.Bool(true)})
+	readRun(t, a, wait, "files.sort", filesExample{Sort: "name-desc", FoldersFirst: cmdexec.Bool(true)})
 	if !p.treeJob.Busy || p.treeJob.Seq != seq || p.files.Options().Flat() || p.files.Tree().Roots()[0] != "deep" {
 		t.Fatal("reordering interrupted directory read", p.files.Tree().Roots())
 	}
@@ -147,9 +147,9 @@ func TestFilesViewSortDuringDirectoryRead(t *testing.T) {
 
 func TestDefaultFileOrderFollowsLazyTree(t *testing.T) {
 	a, p, wait := readingFixture(t)
-	readRun(t, a, wait, "detail.mode", cmdexec.Args{Mode: "tree"})
+	readRun(t, a, wait, "detail.mode", compareExample{Mode: "tree"})
 	for _, dir := range []string{"deep", "deep/nested"} {
-		readRun(t, a, wait, "tree.expand", cmdexec.Args{Tree: "files", Target: dir, Expanded: cmdexec.Bool(true)})
+		readRun(t, a, wait, "tree.expand", treeExample{Tree: "files", Target: dir, Expanded: cmdexec.Bool(true)})
 	}
 	const child = "deep/nested/你好 file.go"
 	original := slices.Clone(p.files.Files())
@@ -170,18 +170,18 @@ func TestDefaultFileOrderFollowsLazyTree(t *testing.T) {
 	if !found || !ok || n.Y >= root.Y {
 		t.Fatal(n, root, tt.Texts())
 	}
-	readRun(t, a, wait, "file.select", cmdexec.Args{Path: child})
+	readRun(t, a, wait, "file.select", fileSelectionInput{Path: child})
 	if next, reason := listOf(p).Adjacent(false); next != "linked" || reason != "" {
 		t.Fatal(next, reason)
 	}
-	readRun(t, a, wait, "files.sort", cmdexec.Args{Sort: "name"})
-	readRun(t, a, wait, "files.sort", cmdexec.Args{Sort: "default"})
-	readRun(t, a, wait, "tree.expand", cmdexec.Args{Tree: "files", Target: "deep", Expanded: cmdexec.Bool(false)})
+	readRun(t, a, wait, "files.sort", filesExample{Sort: "name"})
+	readRun(t, a, wait, "files.sort", filesExample{Sort: "default"})
+	readRun(t, a, wait, "tree.expand", treeExample{Tree: "files", Target: "deep", Expanded: cmdexec.Bool(false)})
 	check()
 	if p.currentPath != child {
 		t.Fatal(p.currentPath)
 	}
-	readRun(t, a, wait, "file.select", cmdexec.Args{Path: "linked"})
+	readRun(t, a, wait, "file.select", fileSelectionInput{Path: "linked"})
 	if prev, reason := listOf(p).Adjacent(true); prev != child || reason != "" {
 		t.Fatal(prev, reason)
 	}

@@ -83,7 +83,7 @@ func TestCLIUIReportsDisplayedCommitWhileReplacementReads(t *testing.T) {
 	p.timeline = p.timeline.WithCommits(commits).WithGraph(graph.Build(commits, nil))
 	before := cliUIViewFor(t, a, req)
 	target := commits[1].OID
-	r := selectHistory(t, a, p, cmdexec.Args{Mode: "replace", Commits: []string{target}})
+	r := selectHistory(t, a, p, historyChoiceInput{Mode: "replace", Commits: []string{target}})
 	if r.Status != "accepted" {
 		t.Fatal(r)
 	}
@@ -105,7 +105,7 @@ func TestCLIUIReadsLoadingAndShowsWithoutStealingForeground(t *testing.T) {
 	a, p, wait, req, _ := cliUIFixture(t)
 	s := a.current()
 	before := cliUIViewFor(t, a, req)
-	r := a.ExecuteUICommand(a.pageCommandRequest("file.select", string(cmdexec.EncodeArgs(cmdexec.Args{Path: "other.txt"}))))
+	r := a.ExecuteUICommand(a.pageCommandRequest("file.select", string(cmdexec.EncodeArgs(tabExample{Path: "other.txt"}))))
 	if r.Status != "accepted" {
 		t.Fatal(r.Error, r.Status)
 	}
@@ -137,9 +137,9 @@ func TestCLIUIReadsLoadingAndShowsWithoutStealingForeground(t *testing.T) {
 	if !ok || oldResult.Status != "accepted" {
 		t.Fatalf("missing async admission: %+v", oldResult)
 	}
-	readRun(t, a, wait, "todo.open", cmdexec.Args{})
+	readRun(t, a, wait, "todo.open", cmdexec.Empty{})
 	todo := s.current()
-	readRun(t, a, wait, "page.activate", cmdexec.Args{Page: p.id})
+	readRun(t, a, wait, "page.activate", cmdexec.Address{Page: p.id})
 	if todo == p || s.current() != p {
 		t.Fatal("fixture switch failed")
 	}
@@ -163,7 +163,7 @@ func TestCLIUIReadsLoadingAndShowsWithoutStealingForeground(t *testing.T) {
 
 func TestCLIUIAuthorsMarkSameDiffAndClearIndependently(t *testing.T) {
 	a, p, wait, first, second := cliUIFixture(t)
-	readRun(t, a, wait, "file.select", cmdexec.Args{Path: "other.txt"})
+	readRun(t, a, wait, "file.select", fileSelectionInput{Path: "other.txt"})
 	anchor, err := collaborationLineAnchor(p, "new", 1, 1)
 	if err != nil {
 		t.Fatal(err)
@@ -205,7 +205,7 @@ func TestCLIUIAuthorsMarkSameDiffAndClearIndependently(t *testing.T) {
 	check(first, one, "not_found")
 	check(second, two, "")
 	current := cliUIViewFor(t, a, second)
-	res := a.ExecuteUICommand(a.pageCommandRequest("ui.mark.clear", string(cmdexec.EncodeArgs(cmdexec.Args{Page: p.id, Target: fmt.Sprint(two.Number), Revision: fmt.Sprint(two.Revision), ProjectionToken: current.View}))))
+	res := a.ExecuteUICommand(a.pageCommandRequest("ui.mark.clear", string(cmdexec.EncodeArgs(actionExample{Page: p.id, Target: fmt.Sprint(two.Number), Revision: fmt.Sprint(two.Revision), ProjectionToken: current.View}))))
 	if res.Status != "completed" {
 		t.Fatal(res.Error, res.Status)
 	}
@@ -214,7 +214,7 @@ func TestCLIUIAuthorsMarkSameDiffAndClearIndependently(t *testing.T) {
 
 func TestCLIUISourceAndDiffSelectionCoordinates(t *testing.T) {
 	a, p, wait, _, _ := cliUIFixture(t)
-	readRun(t, a, wait, "file.select", cmdexec.Args{Path: "other.txt"})
+	readRun(t, a, wait, "file.select", fileSelectionInput{Path: "other.txt"})
 	selected := filebodyview.Reading{Diff: stdreader.DiffReadingState{HasSelection: true, Selected: editor.DiffLineRange{Side: editor.DiffOld, Start: 0, End: 0}}}
 	spans := cliUISelections(p, selected)
 	if len(spans) != 1 || spans[0].side != "old" || spans[0].start != 1 || spans[0].end != 1 {
@@ -256,7 +256,7 @@ func TestCLIUIActionsRespectAuthorAndModal(t *testing.T) {
 		t.Fatal(v.Actions, v.Readiness)
 	}
 	a.current().unavailable = unavailableSession{}
-	auxiliaryRun(t, a, "navigation.open", cmdexec.Args{})
+	auxiliaryRun(t, a, "navigation.open", cmdexec.Empty{})
 	v = actions(req)
 	if v.Actions["ui.show"] != "view_not_ready" || v.Actions["ui.mark.set"] != "view_not_ready" {
 		t.Fatal(v.Actions)

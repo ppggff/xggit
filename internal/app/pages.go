@@ -1,12 +1,15 @@
 package app
 
+// Cross-feature coordination. Coordinate page refresh and detail selection through the
+// registered page behaviors.
+
 import (
 	"context"
 	"path/filepath"
 
 	"xggit/internal/bookmark"
 	"xggit/internal/cmdexec"
-	"xggit/internal/gitread"
+
 	"xggit/internal/historyread"
 	"xggit/internal/pagekind"
 )
@@ -21,11 +24,11 @@ func (a *App) refreshPage(e *cmdexec.Execution, s *session, p *page) {
 		before := a.lifecycleValue(s, p, p.repo, "reading")
 		after := before
 		after.Phase = "refresh-deferred"
-		a.publishReadLifecycle(e, "page.refresh.deferred", before, after, func() { p.refreshPending = true })
+		a.publishReadLifecycle(e, "page.refresh.deferred", before, after, func() { p.deferRefreshRequest() })
 		return
 	}
-	a.fileCache.Clear()
-	s.mergeChanges = nil
+	a.clearFileCache()
+	s.forgetMergeChanges()
 	if a.current() == s && s.current() == p {
 		cancelResultOpen(s)
 	}
@@ -92,8 +95,7 @@ func (a *App) refreshDetailPage(_ *session, p *page) {
 }
 
 func (a *App) refreshTodoPage(s *session, p *page) {
-	p.collaborationIndexEpoch++
-	p.collaborationIndex = collaborationIndex{}
+	p.invalidateDiscussionIndex()
 	a.maintainCollaborationIndex(s, p)
 }
 
@@ -123,17 +125,17 @@ func (a *App) filePage(s *session, source *page, rev, path string, kind pagekind
 	{
 		nextQuery := p.timeline.Query()
 		nextQuery.Tips = []string{rev}
-		p.timeline = p.timeline.WithQuery(nextQuery)
+		p.installTimeline(p.timeline.WithQuery(nextQuery))
 	}
 	p.pageState = p.withRevision(rev).withPath(path)
 	if kind == pagekind.File {
 		{
 			nextQuery := p.timeline.Query()
 			nextQuery.Path = path
-			p.timeline = p.timeline.WithQuery(nextQuery)
+			p.installTimeline(p.timeline.WithQuery(nextQuery))
 		}
 	}
-	p.recordReadingVisit = true
+	p.requestReadingVisit()
 	if !a.addReadingPage(s, p) {
 		return
 	}
@@ -145,10 +147,10 @@ func (a *App) filePage(s *session, source *page, rev, path string, kind pagekind
 	}
 }
 
-func (a *App) codeSearch(s *session, source *page) {
+func (a *App) codeSearch(s *session, source *page, query string, regexp bool) {
 	rev := codeSearchRevision(s, source)
-	p := newPage(source.repo, "搜索 · "+source.timeline.Draft().Text(), pagekind.Search)
-	p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText(source.timeline.Draft().Text()).WithRegexp(source.timeline.Draft().Regexp()))
+	p := newPage(source.repo, "搜索 · "+query, pagekind.Search)
+	p.installTimeline(p.timeline.WithDraft(p.timeline.Draft().WithText(query).WithRegexp(regexp)))
 	p.pageState = p.withRevision(rev)
 	if !a.addPage(s, p) {
 		return
@@ -166,7 +168,8 @@ func (a *App) stashPage(s *session, source *page, target string) {
 		}
 		return func() {
 			p := newPage(r, "Stash · "+a.short(commit.OID), pagekind.Stash)
-			p.pageState, p.info = p.withCommit(commit).withComparison(parts[0]), p.info.WithParts(parts)
+			p.installPageState(p.withCommit(commit).withComparison(parts[0]))
+			p.installDetailState(p.info.WithParts(parts))
 			if !a.addReadingPage(s, p) {
 				return
 			}
@@ -175,35 +178,14 @@ func (a *App) stashPage(s *session, source *page, target string) {
 	})
 }
 
-func (a *App) loadModules(s *session) {
-	r := s.repo
-	s.modules = nil
-	a.taskRepo(&s.moduleJob, r, "load-submodules", func(ctx context.Context) (func(), error) {
-		if r.Head == "" {
-			return nil, nil
-		}
-		files, err := r.Tree(ctx, r.Head)
-		if err != nil {
-			return nil, err
-		}
-		var modules []gitread.File
-		for _, f := range files {
-			if f.Mode == "160000" {
-				modules = append(modules, f)
-			}
-		}
-		return func() { s.modules = modules }, nil
-	})
-}
-
 func (s *session) stop() {
 	s.releaseBranchWindows()
-	s.externalJob.Stop()
-	s.versionFilesJob.Stop()
-	s.recentJob.Stop()
-	s.locateJob.Stop()
-	s.workJob.Stop()
-	s.moduleJob.Stop()
+	s.stopExternalRead()
+	s.stopVersionFilesRead()
+	s.stopRecentRead()
+	s.stopLocateRead()
+	s.stopWorktreeRead()
+	s.stopModuleRead()
 	seen := map[*page]bool{}
 	stop := func(p *page) {
 		if p == nil || seen[p] {
@@ -211,18 +193,18 @@ func (s *session) stop() {
 		}
 		seen[p] = true
 		p.sourceJob.Stop()
-		p.locationJob.Stop()
-		p.metadataJob.Stop()
+		p.stopLocationRead()
+		p.stopMetadataRead()
 		p.stopHistoryWorkers()
-		p.referenceJob.Stop()
+		p.stopReferenceRead()
 		stopPreviewResources(p)
 		p.primaryJob.Stop()
-		p.detailJob.Stop()
-		p.statsJob.Stop()
-		p.fileJob.Stop()
-		p.treeJob.Stop()
-		p.searchJob.Stop()
-		p.avatarJob.Stop()
+		p.stopDetailRead()
+		p.stopStatsRead()
+		p.stopFileRead()
+		p.stopTreeRead()
+		p.stopSearchRead()
+		p.stopAvatarRead()
 	}
 	for _, p := range s.pages.All() {
 		stop(p)
@@ -234,15 +216,15 @@ func (s *session) stop() {
 
 func (a *App) retireRepository(target *session) {
 	active := a.current()
-	a.fileCache.Clear()
+	a.clearFileCache()
 	a.rememberCatalogSession(target)
 	if active == target {
-		a.openQueue = nil
-		a.openJob.Stop()
+		a.discardPendingOpens()
+		a.stopRepositoryOpen()
 	} else if target.unavailable.Present() && a.openJob.Location == target.repo.Location() {
 		// A retry is application-scoped, but closing its retained placeholder
 		// still owns cancellation even after the user has switched tabs.
-		a.openJob.Stop()
+		a.stopRepositoryOpen()
 	}
 	target.stop()
 }
@@ -256,3 +238,6 @@ func prepareHistoryRefresh(p *page) {
 	saved := capturePage(p)
 	p.awaitList(&saved)
 }
+
+func (p *page) deferRefreshRequest()  { p.refreshPending = true }
+func (p *page) finishRefreshRequest() { p.refreshPending = false }

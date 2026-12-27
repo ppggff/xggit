@@ -51,8 +51,8 @@ func TestReadingSessionInspectionBoundaries(t *testing.T) {
 	g := automation.GitRequest{Old: origin.commit.Parents[0], New: origin.repo.Head, Path: "README.md", Side: "old"}
 	q := showFile(t, a, req, wait)(g)
 	target, key := q.persistentTarget(), q.readingKey()
-	run := func(id string, args cmdexec.Args) { t.Helper(); readRun(t, a, wait, id, args) }
-	run("comparison.inspect", cmdexec.Args{Target: g.Old})
+	run := func(id string, args cmdexec.Payload) { t.Helper(); readRun(t, a, wait, id, args) }
+	run("comparison.inspect", compareExample{Target: g.Old})
 	saved := decodeAppSavedPage(encodeAppSavedPage(capturePage(q)))
 	if q.SinglePath != "" || q.Comparison.New != g.Old || q.displayedReading().new != g.Old {
 		t.Fatal("temporary detail inherited the file restriction or wrong version")
@@ -60,7 +60,7 @@ func TestReadingSessionInspectionBoundaries(t *testing.T) {
 	if q.persistentTarget() != target || q.readingKey() != key || currentVisit(q).ReadingTarget != target || saved.target() != target {
 		t.Fatal("navigation, workspace and reader disagree about the original target")
 	}
-	run("comparison.inspect", cmdexec.Args{})
+	run("comparison.inspect", cmdexec.Empty{})
 	if q.ReadingTarget != target || q.currentPath != g.Path || q.displayedReading().version != g.Old {
 		t.Fatal("return lost single-file scope or old side")
 	}
@@ -74,7 +74,7 @@ func TestReadingFenceRejectsReactivation(t *testing.T) {
 		t.Fatal("fresh source rejected")
 	}
 	showFile(t, a, req, wait)(automation.GitRequest{Old: p.repo.Head, New: p.repo.Head, Path: "README.md"})
-	readRun(t, a, wait, "page.activate", cmdexec.Args{Page: p.id})
+	readRun(t, a, wait, "page.activate", cmdexec.Address{Page: p.id})
 	if f.current(a, s, p) {
 		t.Fatal("stale source survived leave and return")
 	}
@@ -92,7 +92,7 @@ func TestNavigationRestoresDistinctSidesInOneComparisonTab(t *testing.T) {
 	target.Side = 1
 	p.installTarget(target)
 	p.detail.next.path = r.Path
-	readRun(t, a, wait, "page.refresh", cmdexec.Args{})
+	readRun(t, a, wait, "page.refresh", cmdexec.Empty{})
 	trail := navigation{}
 	trail = pushVisit(trail, first)
 	trail = pushVisit(trail, currentVisit(p))
@@ -101,7 +101,7 @@ func TestNavigationRestoresDistinctSidesInOneComparisonTab(t *testing.T) {
 		{"navigation.back", "new", r.New},
 		{"navigation.forward", "old", r.Old},
 	} {
-		readRun(t, a, wait, step.command, cmdexec.Args{})
+		readRun(t, a, wait, step.command, cmdexec.Empty{})
 		displayed := p.displayedReading()
 		if s.current() != p || p.SinglePath != r.Path || displayed.side != step.side || displayed.version != step.version {
 			t.Fatalf("%s restored %+v on page %v", step.command, displayed, s.current() == p)

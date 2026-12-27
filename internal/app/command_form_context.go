@@ -1,5 +1,7 @@
-// Cross-feature coordination. Read the current page, connection and editor settings before applying declared defaults.
 package app
+
+// Cross-feature coordination. Read the current page, connection and editor settings before
+// applying declared defaults.
 
 import (
 	"strconv"

@@ -1,5 +1,8 @@
 package app
 
+// Native mount. Mount and release the version list and retain its position for the same
+// scene.
+
 import (
 	"encoding/json"
 	"fmt"
@@ -15,20 +18,18 @@ func (a *App) versionsView(c *ui.Context) {
 	if !a.versions.State.Open() {
 		return
 	}
-	if a.navigationUI == nil {
-		a.navigationUI = navigationui.New()
-	}
+	a.ensureNavigationUI()
 	frame := a.versionsFrame(c)
 	report := a.navigationUI.FilePicker(c, frame)
 	a.navigationFilePickerScene = frame.Values().FilePicker.Scene
 	if err := a.consumeVersions(frame, report); err != nil {
-		a.error = err.Error()
+		a.reportError(err.Error())
 	}
 }
 
 func (a *App) versionsFrame(c *ui.Context) navigationview.Snapshot {
 	t := func(key string) string { return localize(c.Locale(), key) }
-	look := versions.Look{Short: a.short, NoRowHover: a.prefs.NoListHover("version-files"), CommandsOpen: a.commands.panel.Open()}
+	look := versions.Look{Short: a.short, NoRowHover: a.prefs.NoListHover("version-files"), CommandsOpen: a.commandPanel.Open()}
 	return a.navigationModel(c, navigationview.Values{FilePicker: a.versions.Window(a.versionsHost(), t, look)})
 }
 

@@ -1,5 +1,6 @@
-// Cross-feature coordination. Project application reports and live task identities.
 package app
+
+// Cross-feature coordination. Project application reports and live task identities.
 
 import (
 	"maps"
@@ -47,17 +48,17 @@ func summarizeCommands(f *appSummary) {
 	a := f.app
 	v := f.state
 	commands := f.commands
-	runtime := &f.app.commands
+
 	v.CommandSequences = a.sequenceState()
 	v.CommandForm = a.commandFormState()
-	v.CommandOutput = UICommandOutputState{ProjectionToken: a.commandOutputToken(), Bytes: len(runtime.panel.JSON()), PreviewLimit: palette.PreviewBytes, Limited: runtime.panel.Limited(), Expanded: runtime.panel.Expanded()}
+	v.CommandOutput = UICommandOutputState{ProjectionToken: a.commandOutputToken(), Bytes: len(a.commandPanel.JSON()), PreviewLimit: palette.PreviewBytes, Limited: a.commandPanel.Limited(), Expanded: a.commandPanel.Expanded()}
 	v.Commands = commands.users
 	v.CommandLibrary = a.commandLibraryStateFrom(commands)
 	v.CommandDefinitions = a.definitionState()
-	v.Panels.CommandLibrary = a.commands.library.Open()
-	v.Panels.Commands = runtime.panel.Open()
-	v.Drafts.CommandID = runtime.panel.ID()
-	v.Drafts.CommandArguments = maps.Clone(runtime.panel.Values())
+	v.Panels.CommandLibrary = a.commandLibrary.Open()
+	v.Panels.Commands = a.commandPanel.Open()
+	v.Drafts.CommandID = a.commandPanel.ID()
+	v.Drafts.CommandArguments = maps.Clone(a.commandPanel.Values())
 }
 
 func summarizeExport(f *appSummary) {
@@ -128,7 +129,7 @@ func summarizeReaders(f *appSummary) {
 		f.readerContent = a.contentUIState(f.readerPage)
 	}
 	v.Readers = a.readerStates(f.readerPage, f.readerContent)
-	v.FilePayloadCache = a.fileCache.Usage()
+	v.FilePayloadCache = a.fileCacheUsage()
 }
 
 func summarizeSettings(f *appSummary) {

@@ -20,7 +20,7 @@ import (
 func TestRefusedPageReadLeavesTheSlotToItsOwner(t *testing.T) {
 	a, _, _ := blameFixture(t)
 	s := a.current()
-	closed := a.commands.executions[a.commands.order[len(a.commands.order)-1]]
+	closed := a.commands.Execution(a.commands.LatestID())
 	if closed.Kernel.Running() {
 		t.Fatal("fixture execution still runs")
 	}
@@ -329,7 +329,7 @@ func TestBlameReceiptReportsTheRepositoryItRead(t *testing.T) {
 	moved.Head = "moved"
 	p.repo = &moved
 	late()
-	result := mustUICommandResult(t, a, a.commands.order[len(a.commands.order)-1])
+	result := mustUICommandResult(t, a, a.commands.LatestID())
 	for _, receipt := range result.Receipts {
 		for _, effect := range receipt.Effects {
 			if effect.Kind == "page.body.ready" {

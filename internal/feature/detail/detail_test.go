@@ -228,6 +228,10 @@ func TestReadRequestKeepsSourceAndAppliedSide(t *testing.T) {
 	if r.Kind != Tree || r.Operation() != "load-tree" || !slices.Equal(r.ListRequest.Tips, []string{"first"}) || !r.ListRequest.Follow || r.ListRequest.FilterPath != "path" {
 		t.Fatal(r)
 	}
+	file := gitread.File{Path: "a"}
+	if next := r.ForSide(0, 0, file); next.Kind != Side || next.Mode != 0 || next.File != file || next.Side != 0 || next.Comparison != pair || !next.PreserveOnFileError || next.ListRequest.RestorePath != "a" || r.Side != 1 || r.PreserveOnFileError {
+		t.Fatal(next, r)
+	}
 	known := TreeCache{Comparison: pair, Changes: map[string]gitread.File{"a": {Path: "a"}}}
 	r = r.ForTree("key", "current", true, known)
 	if !r.Whole || !r.TreeRequest.ExactPath || r.Side != 1 || r.TreeRequest.Path != "a" || r.TreeRequest.CachedChanges == nil || r.TreeRequest.Comparison == nil || *r.TreeRequest.Comparison != pair {

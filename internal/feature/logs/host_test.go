@@ -37,6 +37,8 @@ func (h *fakeHost) Post(do func())                   { do() }
 
 func (h *fakeHost) Raise(_ *cmdexec.Execution, linked bool) { h.raised = append(h.raised, linked) }
 
+func (h *fakeHost) CommandWork() feature.CommandWork { return h }
+
 func (h *fakeHost) Answer(e *cmdexec.Execution) feature.Answer {
 	return answer{h, e, func() bool { return true }}
 }

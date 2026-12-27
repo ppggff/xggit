@@ -13,8 +13,8 @@ func BenchmarkCommandExecutionContext(b *testing.B) {
 	} {
 		b.Run(tc.name, func(b *testing.B) {
 			a := stateScaleFixture(tc.kind, tc.n)
-			a.commands.panel.State = a.commands.panel.WithVisibility(true, a.commands.panel.Session())
-			a.commands.panel.State = a.commands.panel.WithForm("history.search", a.commands.panel.Values())
+			a.commandPanel.State = a.commandPanel.WithVisibility(true, a.commandPanel.Session())
+			a.commandPanel.State = a.commandPanel.WithForm("history.search", a.commandPanel.Values())
 			key := a.commandPanelProjectionToken()
 			b.ReportAllocs()
 			for b.Loop() {

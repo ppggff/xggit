@@ -1,5 +1,7 @@
-// Cross-feature coordination. Adapt the workspace record at the owner boundary.
 package app
+
+// Cross-feature coordination. Restore the saved editor position and pending focus without
+// replaying input.
 
 import (
 	"xggit/internal/workspacecodec"

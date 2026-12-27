@@ -1,5 +1,6 @@
-// Cross-feature coordination. Translate the runtime records through the registered codecs.
 package app
+
+// Cross-feature coordination. Translate the runtime records through the registered codecs.
 
 import (
 	"xggit/internal/workspacesnapshot"

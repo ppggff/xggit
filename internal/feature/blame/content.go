@@ -4,6 +4,7 @@ package blame
 
 import (
 	"context"
+	"slices"
 
 	"xggit/internal/blameview"
 	"xggit/internal/gitread"
@@ -22,6 +23,11 @@ type Content struct {
 // ContentOf prepares the lines for display, which takes long enough to belong to
 // the read.
 func ContentOf(path string, lines []gitread.BlameLine) Content {
+	return ownedContent(path, slices.Clone(lines))
+}
+
+// The Git reader hands a newly allocated result to this feature.
+func ownedContent(path string, lines []gitread.BlameLine) Content {
 	colors := tokens(path, lines)
 	rows := make([]blameview.Row, len(lines))
 	for i, line := range lines {
@@ -49,11 +55,11 @@ func Read(ctx context.Context, repo *gitread.Repo, common string, target Target)
 	if err != nil {
 		return repo, Content{}, err
 	}
-	return repo, ContentOf(target.Path, lines), nil
+	return repo, ownedContent(target.Path, lines), nil
 }
 
-// Lines returns the lines, which callers must not change.
-func (c Content) Lines() []gitread.BlameLine { return c.lines }
+func (c Content) Len() int                   { return len(c.lines) }
+func (c Content) Lines() []gitread.BlameLine { return slices.Clone(c.lines) }
 
 func (c Content) rowOf(v Target) int {
 	if v.Line > 0 {

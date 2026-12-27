@@ -152,7 +152,7 @@ func (p Place) component(target string) (name, reason string) {
 		switch {
 		case p.Unchosen:
 			return "", "请先选择提交"
-		case p.Kind == pagekind.Blame || p.Kind == pagekind.Search || p.Kind == pagekind.Tag || p.Kind == pagekind.Artifact || p.Loading:
+		case !p.Kind.Traits().AcceptsFileFocus() || p.Loading:
 			return "", "当前页面没有可操作的文件列表"
 		case target == "file-filter":
 			return "file-filter", ""

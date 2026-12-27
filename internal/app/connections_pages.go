@@ -1,12 +1,15 @@
 package app
 
+// Cross-feature coordination. Connect connection checks to saved profiles, Git bindings and
+// SSH page opening.
+
 import (
 	"fmt"
 	"slices"
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
-	"xggit/internal/connectionform"
+
 	"xggit/internal/feature"
 	"xggit/internal/feature/connections"
 	"xggit/internal/gitread"
@@ -146,7 +149,7 @@ func (a *App) rememberSSHServer(e *cmdexec.Execution, cfg gitread.SSHConfig) boo
 // been found, the first reading of its page belongs to the same command. A
 // command that closes the window itself, because it is done, goes on.
 func (a *App) stopSSHWindow() {
-	for _, e := range a.commands.executions {
+	for _, e := range a.commands.All() {
 		if lifecycleOf(e) == nil || lifecycleOf(e).sshOpen == nil {
 			continue
 		}
@@ -162,7 +165,7 @@ func (a *App) stopSSHWindow() {
 		}
 	}
 	if a.openJob.Busy && a.openJob.Seq == a.connections.State.Opening() {
-		a.openJob.Stop()
+		a.stopRepositoryOpen()
 	}
 	a.connections.StopWindow()
 }
@@ -173,13 +176,21 @@ func (a *App) sshWindowGone(fromWindow bool, session uint64) bool {
 	if s := a.connections.State; !fromWindow || s.Open() && s.Session() == session {
 		return false
 	}
-	a.openJob.Result, a.openJob.Completed, a.openJob.Err = "canceled", false, ""
+	a.settleRepositoryOpen("canceled", false, "")
 	if task := a.commands.activeTask; task != nil {
 		task.Override = "canceled"
 	}
 	return true
 }
 
-func sshAddress(args cmdexec.Args) connectionform.Address {
-	return connectionform.Address{Host: args.Host, User: args.User, Port: args.Port, Path: args.Path, Git: args.Git, Python: args.Python, Adapter: args.Adapter}
+func (a *App) setSSHForm(next connections.Form) {
+	a.connections.State = a.connections.State.WithForm(next)
+}
+
+func (a *App) noteSSHOpening() {
+	a.connections.State = a.connections.State.WithOpening(a.openJob.Seq)
+}
+
+func (a *App) setSSHWindow(form connections.Form, session uint64) {
+	a.connections.State = a.connections.State.WithWindow(form, session)
 }

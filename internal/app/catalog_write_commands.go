@@ -1,5 +1,8 @@
 package app
 
+// Cross-feature coordination. Validate a catalog write against the current source and
+// coordinate its reload or failure.
+
 import (
 	"context"
 	"errors"
@@ -43,32 +46,21 @@ type catalogWriteResult struct {
 	Activated      bool   `json:"activated"`
 }
 
-func catalogWriteCommand(id string) bool {
-	return id == catalog.AddCommand || id == catalog.EditCommand
+func (h catalogHost) SaveCatalogEntry(change *catalog.Saving, open bool) (feature.Intent[catalog.Host], error) {
+	v, err := h.a.resolveCatalogWrite(change, open)
+	if err != nil {
+		return nil, err
+	}
+	return coordinateRead[catalog.Host](h.a, v), nil
 }
 
-func (a *App) resolveCatalogWrite(id string, args cmdexec.Args) (*readLifecycleIntent, error) {
-	h, v := a.catalogHost(), &catalogWriteIntent{firstGeneration: a.catalog.Slot().Seq + 1, foreground: a.current(), window: a.catalog.Showing()}
+func (a *App) resolveCatalogWrite(change *catalog.Saving, open bool) (*readLifecycleIntent, error) {
+	id := change.Command()
+	v := &catalogWriteIntent{saving: change, opens: open, firstGeneration: a.catalog.Slot().Seq + 1, foreground: a.current(), window: a.catalog.Showing()}
 	if v.foreground != nil {
 		v.origin = v.foreground.current()
 	}
 	var err error
-	switch id {
-	case catalog.AddCommand:
-		v.opens = args.Open != nil && *args.Open
-		v.saving, err = catalog.PrepareAdding(h, catalogFields(args), args.ProjectionToken)
-	case catalog.EditCommand:
-		change := catalog.Properties{Repository: args.Repository, Fields: catalogFields(args), Direction: args.Direction, Token: args.ProjectionToken}
-		if args.Present["target"] {
-			change.Alias = &args.Target
-		}
-		v.saving, err = catalog.PrepareProperties(h, change)
-	default:
-		err = fmt.Errorf("未知目录保存命令")
-	}
-	if err != nil {
-		return nil, err
-	}
 	if v.saving.Verifies() {
 		if v.reloads, err = a.catalogReloads(v.saving.Reference()); err != nil {
 			return nil, err
@@ -88,25 +80,7 @@ func (a *App) resolveCatalogWrite(id string, args cmdexec.Args) (*readLifecycleI
 	v.result = catalogWriteResult{EntryID: ref.EntryID, SourceID: ref.SourceID, ReloadTotal: len(v.reloads)}
 	// Verifying the repository and reading its pages may run different programs,
 	// so the command itself names none.
-	return &readLifecycleIntent{id: id, route: id, args: args, application: true, location: v.saving.Location(), catalogWrite: v, state: feature.LifecycleSummary{Operation: id, Phase: "prepared", SourceID: ref.SourceID, Location: v.saving.Location(), Repository: v.saving.Expected()}}, nil
-}
-
-// catalogFields are the fields of a source that the arguments name.
-func catalogFields(args cmdexec.Args) catalog.Fields {
-	named := func(name string, value string) *string {
-		if !args.Present[name] {
-			return nil
-		}
-		return &value
-	}
-	f := catalog.Fields{Kind: named("kind", args.Kind), Path: named("path", args.Path), Host: named("host", args.Host), User: named("user", args.User), Port: named("port", args.Port),
-		Name: named("name", args.Name), Group: named("group", args.Group), Git: named("git", args.Git), Python: named("python", args.Python),
-		Connection: named("connection", args.Connection), Execution: named("execution", args.Execution), Adapter: named("adapter", args.Adapter)}
-	if args.Favorite != nil {
-		value := *args.Favorite
-		f.Favorite = &value
-	}
-	return f
+	return &readLifecycleIntent{operation: (*App).applyCatalogWrite, id: id, route: id, application: true, location: v.saving.Location(), catalogWrite: v, state: feature.LifecycleSummary{Operation: id, Phase: "prepared", SourceID: ref.SourceID, Location: v.saving.Location(), Repository: v.saving.Expected()}}, nil
 }
 
 // catalogReloads are the open pages that show a source.
@@ -142,7 +116,7 @@ func (a *App) catalogWriteValid(v *catalogWriteIntent) error {
 
 // catalogFound is what reading a repository tells the catalog about it.
 func catalogFound(r *gitread.Repo) catalog.Found {
-	return catalog.Found{Identity: r.Identity(), Path: r.Path, Location: r.Location(), Name: repoName(&session{repo: r})}
+	return catalog.Found{Identity: r.Identity(), Path: r.Path, Location: r.Location(), Name: discoveredName(r)}
 }
 
 func (a *App) publishCatalogWrite(e *cmdexec.Execution) error {
@@ -250,7 +224,7 @@ func (a *App) continueCatalogWrite(e *cmdexec.Execution) error {
 	v := lifecycleOf(e).catalogWrite
 	ref := v.saving.Reference()
 	if v.opens {
-		activation, binding, err := a.prepareCatalogActivation(cmdexec.Args{Repository: ref.SourceID}, &v.defaultExecutor)
+		activation, binding, err := a.prepareCatalogActivation(catalog.EntryRequest{Repository: ref.SourceID}, &v.defaultExecutor)
 		if err != nil {
 			return err
 		}

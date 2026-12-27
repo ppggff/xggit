@@ -1,5 +1,6 @@
-// Cross-feature coordination. Saved pages retain the original field order.
 package app
+
+// Cross-feature coordination. Saved pages retain the original field order.
 
 import (
 	"xggit/internal/feature/blame"

@@ -1,5 +1,6 @@
-// Registration. Ordered application, repository, page and display projections.
 package app
+
+// Registration. Ordered application, repository, page and display projections.
 
 import (
 	"xggit/internal/feature/cli"

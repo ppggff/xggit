@@ -1,6 +1,7 @@
-// Cross-feature coordination. Bridge this owner's checkpoint to the
-// original workspace schema without replaying its commands.
 package app
+
+// Cross-feature coordination. Restore the saved console view separately from the current
+// diagnostic stream.
 
 import (
 	"xggit/internal/feature/logs"

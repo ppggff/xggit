@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 	"xggit/internal/cmdexec"
+	"xggit/internal/feature/history"
 )
 
 func TestHistoryInputPreparationOwnsTargetAndDoesNotPublish(t *testing.T) {
@@ -17,7 +18,7 @@ func TestHistoryInputPreparationOwnsTargetAndDoesNotPublish(t *testing.T) {
 	text := "First"
 	before := a.UIState().Token
 	old := historyInputSnapshot(p)
-	v, err := a.resolveReadLifecycle("history.search", cmdexec.Args{Query: &text, Kind: "message"})
+	v, err := a.prepareHistoryCommand(history.Plan{Command: "history.search", Query: &text, Kind: "message"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -25,7 +26,7 @@ func TestHistoryInputPreparationOwnsTargetAndDoesNotPublish(t *testing.T) {
 	if v.inputs == nil || v.inputs.Text() != "First" || !reflect.DeepEqual(historyInputSnapshot(p), old) || a.UIState().Token != before || p.primaryJob.Busy {
 		t.Fatal("preparation wrote live inputs or retained argument pointer")
 	}
-	if _, err := a.resolveReadLifecycle("future.unhandled", cmdexec.Args{}); err == nil {
+	if _, err := a.prepareHistoryCommand(history.Plan{Command: "future.unhandled"}); err == nil {
 		t.Fatal("missing reader contract admitted")
 	}
 	if err := a.applyReadLifecycle(cmdexec.New(cmdexec.Result{}, nil, &readLifecycleIntent{route: "future.unhandled"})); err == nil {
@@ -64,7 +65,7 @@ func TestHistoryInputsFailureCancellationAndReplacementKeepActualPrefix(t *testi
 				a.prefs.GitExecutable = filepath.Join(t.TempDir(), "missing-git")
 			}
 			r := a.ExecuteUICommand(a.pageCommandRequest("history.filter.add", `{"path":"README.md"}`))
-			if r.Status != "accepted" || len(p.requestedQuery.Query.Filters) != 1 || !reflect.DeepEqual(p.timeline.Query(), applied) || len(presentationFacts(r, "history.inputs.applied")) != 1 {
+			if r.Status != "accepted" || len(p.queries.Requested().Query.Filters) != 1 || !reflect.DeepEqual(p.timeline.Query(), applied) || len(presentationFacts(r, "history.inputs.applied")) != 1 {
 				t.Fatal("missing accepted actual prefix", r.Status, r.Error)
 			}
 			var replacement *page
@@ -90,7 +91,7 @@ func TestHistoryInputsFailureCancellationAndReplacementKeepActualPrefix(t *testi
 			if replacement != nil && (replacement.timeline.Len() != 0 || len(replacement.timeline.Query().Filters) != 0) {
 				t.Fatal("late result changed replacement")
 			}
-			if lifecycleOf(a.commands.executions[r.RequestID]).inputs != nil {
+			if lifecycleOf(a.commands.Execution(r.RequestID)).inputs != nil {
 				t.Fatal("terminal retained input candidate")
 			}
 		})

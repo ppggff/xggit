@@ -1,87 +1,42 @@
 package app
 
-import (
-	"context"
-	"errors"
-	"strings"
+// Cross-feature coordination. History and code searches share the primary task, retry
+// command, CLI projection and workspace fields.
 
-	"xggit/internal/gitread"
+import (
+	"xggit/internal/feature/history"
 	"xggit/internal/pagekind"
 )
 
-// QueryFailure records a submitted request, independently of successful results
-// and editable inputs. No result rows, task handles or executor are persisted.
-type QueryFailure struct {
-	Status   string        `json:"status,omitempty"`
-	Scope    *filterState  `json:"scope,omitempty"`
-	Kind     string        `json:"kind"`
-	Query    gitread.Query `json:"query"`
-	Revision string        `json:"revision,omitempty"`
-	All      bool          `json:"all"`
-	Error    string        `json:"error"`
-}
+type QueryFailure = history.QueryFailure
 
-func cloneQueryFailure(v *QueryFailure) *QueryFailure {
-	if v == nil {
-		return nil
-	}
-	out := *v
-	out.Query = cloneUIQuery(v.Query)
-	out.Scope = cloneFilterState(v.Scope)
-	return &out
-}
 func failedQuery(p *page) *QueryFailure {
 	if p == nil {
 		return nil
 	}
-	return cloneQueryFailure(p.failedQuery)
+	return p.queries.Failed()
 }
-func beginQuery(p *page, request QueryFailure) *QueryFailure {
-	pending := cloneQueryFailure(&request)
-	pending.Status = "running"
-	p.requestedQuery = pending
-	p.failedQuery = nil
-	return pending
+
+func beginQuery(p *page, request QueryFailure) history.QueryAttempt {
+	p.queries = p.queries.Start(request)
+	return p.queries.Attempt()
 }
+
 func trackQuery(p *page, request QueryFailure) {
 	pending := beginQuery(p, request)
-	p.primaryJob.OnResult = func(err error) { settleQuery(p, pending, err) }
+	p.primaryJob.Observe(func(err error) { settleQuery(p, pending, err) })
 }
-func settleQuery(p *page, pending *QueryFailure, err error) {
-	if pending == nil || p.requestedQuery != pending {
-		return
-	}
-	if err == nil {
-		pending.Status = "applied"
-		pending.Error = ""
-		p.failedQuery = nil
-		return
-	}
-	pending.Status = "failed"
-	if errors.Is(err, context.Canceled) {
-		pending.Status = "interrupted"
-	}
-	pending.Error = err.Error()
-	if len(pending.Error) > 8192 {
-		pending.Error = strings.ToValidUTF8(pending.Error[:8192], "�") + "…"
-	}
-	p.failedQuery = cloneQueryFailure(pending)
+func settleQuery(p *page, pending history.QueryAttempt, err error) {
+	p.queries = p.queries.Settled(pending, err)
 }
 func retryQueryDisabled(p *page) string {
-	if p == nil || p.failedQuery == nil {
-		return "没有可重试的失败查询"
+	if p == nil {
+		return (history.Queries{}).RetryDisabled(history.RetryContext{})
 	}
-	f := p.failedQuery
-	if p.primaryJob.Busy || p.detailJob.Busy || p.fileJob.Busy || p.listWaiting() || p.historySourcePending() {
-		return "请等待读取或恢复完成"
-	}
-	if f.Kind == "code" && (p.kind != pagekind.Search || f.Revision != p.sourceRev || len(p.search.Subset()) > 0) || f.Kind == "history" && !hasHistory(p) {
-		return "失败查询与当前页面不匹配"
-	}
-	if f.Kind != "code" && f.Kind != "history" {
-		return "失败查询类型不受支持"
-	}
-	return ""
+	return p.queries.RetryDisabled(history.RetryContext{
+		Reading: p.primaryJob.Busy || p.detailJob.Busy || p.fileJob.Busy || p.listWaiting() || p.historySourcePending(),
+		Search:  p.kind == pagekind.Search, History: hasHistory(p), Revision: p.sourceRev, Subset: p.search.HasSubset(),
+	})
 }
 
 type UIQueryFailure struct {
@@ -113,12 +68,6 @@ func appliedCodeQueryState(p *page) *UIAppliedCodeQuery {
 	return &UIAppliedCodeQuery{Text: p.search.Query().Text, Regexp: p.search.Query().Regexp, Revision: p.sourceRev}
 }
 
-// A saved running request cannot resume its old task after process exit.
-func savedRequestedQuery(p *page) *QueryFailure {
-	v := cloneQueryFailure(p.requestedQuery)
-	if v != nil && v.Status == "running" {
-		v.Status = "interrupted"
-		v.Error = "查询在保存时尚未完成，请重试"
-	}
-	return v
+func (p *page) restoreQueryStatus(failed, requested *QueryFailure) {
+	p.queries = history.RestoreQueries(failed, requested)
 }

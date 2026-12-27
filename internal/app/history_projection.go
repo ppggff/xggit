@@ -1,7 +1,6 @@
 package app
 
-// Native mount. Assemble native history rows, theme, input fields and frame
-// identity.
+// Native mount. Assemble native history rows, theme, input fields and frame identity.
 
 import (
 	"fmt"
@@ -66,7 +65,7 @@ func (a *App) historyFrameTokenForMenu(s *session, p *page, menuToken string) st
 	if p.timeline.Find().Enabled && !p.hasComparisonTable() {
 		locate = p.historyLocate()
 	}
-	return cmdkernel.Key([]any{a.historyScene(s, p), menuToken, historyProjectionToken(p), historySelectionToken(p), captureInputs(p), p.failedQuery, p.primaryJob.Seq, p.historyFilter().editable, p.timeline.Draft().Term(), p.timeline.TermSelection().Token(), locate.status, locate.failure, p.historyFindRevision, locate.generation, p.primaryJob.Busy, p.primaryJob.Err, a.exports.Slot().Seq, a.exports.Slot().Busy, a.prefs.HashLength, a.prefs.GraphLaneSpacing, a.prefs.Searches[recordKey(p.repo)], p.searchPanel, p.onlyFile, p.timeline.Follow(), p.historyReadingVersion, p.historyGraphReadingVersion, p.historyConditionReadingVersion, a.tabLayouts[p.kind].revision, p.Comparison, p.compare.Only(), p.comparison().Observe()})
+	return cmdkernel.Key([]any{a.historyScene(s, p), menuToken, historyProjectionToken(p), historySelectionToken(p), captureInputs(p), p.queries.Failed(), p.primaryJob.Seq, p.historyFilter().editable, p.timeline.Draft().Term(), p.timeline.TermSelection().Token(), locate.status, locate.failure, p.historyFindRevision, locate.generation, p.primaryJob.Busy, p.primaryJob.Err, a.exports.Slot().Seq, a.exports.Slot().Busy, a.prefs.HashLength, a.prefs.GraphLaneSpacing, a.prefs.Searches[recordKey(p.repo)], p.searchPanel, p.onlyFile, p.timeline.Follow(), p.historyReadingVersion, p.historyGraphReadingVersion, p.historyConditionReadingVersion, a.tabLayouts[p.kind].revision, p.Comparison, p.compare.Only(), p.comparison().Observe()})
 }
 func historyMenuValues(items []navigationview.MenuItem) []historyview.MenuItem {
 	out := make([]historyview.MenuItem, len(items))
@@ -75,7 +74,7 @@ func historyMenuValues(items []navigationview.MenuItem) []historyview.MenuItem {
 	}
 	return out
 }
-func (f *historyFrame) item(label, id string, args cmdexec.Args, disabled, checked bool) historyview.MenuItem {
+func (f *historyFrame) item(label, id string, args historyMenuInput, disabled, checked bool) historyview.MenuItem {
 	if f.editBlocked {
 		switch id {
 		case "history.find", "history.search", "history.filter.add", "history.filters.clear":
@@ -90,10 +89,13 @@ func (f *historyFrame) item(label, id string, args cmdexec.Args, disabled, check
 			args.Page = f.page.id
 		}
 	}
-	item := f.plan.item(label, id, args, disabled, checked)
+	if f.plan.needsMenuPage(id, args.Page, commandInput{Kind: args.Kind, Panel: args.Panel}) {
+		args.Page = f.plan.page.id
+	}
+	item := recordMenuItem(f.plan, label, id, args, disabled, checked)
 	return historyview.MenuItem{Key: item.Key, Label: item.Label, Disabled: item.Disabled, Checked: item.Checked}
 }
-func (f *historyFrame) control(label, icon, id string, args cmdexec.Args, disabled, selected bool) historyview.Control {
+func (f *historyFrame) control(label, icon, id string, args historyMenuInput, disabled, selected bool) historyview.Control {
 	item := f.item(label, id, args, disabled, selected)
 	return historyview.Control{Key: item.Key, Label: label, Tooltip: label, Icon: icon, Disabled: item.Disabled, Selected: selected}
 }
@@ -110,16 +112,16 @@ func (a *App) historyIdentityMenu(f *historyFrame, co gitread.Commit, role strin
 		target, query = co.OID, nil
 	}
 	return []historyview.MenuItem{
-		f.item(f.tr("在当前页筛选此身份"), "identity.search", cmdexec.Args{Kind: role, Target: target, Query: query, Name: name, Mode: "current"}, missing || !hasHistory(f.page), false),
-		f.item(f.tr("在新标签页搜索此身份"), "identity.search", cmdexec.Args{Kind: role, Target: target, Query: query, Name: name, Mode: "new"}, missing, false),
-		{Separator: true}, f.item(f.tr("复制姓名"), "clipboard.copy", cmdexec.Args{Kind: prefix + "-name", Target: co.OID}, !co.SummaryOnly && name == "", false), f.item(f.tr("复制邮箱"), "clipboard.copy", cmdexec.Args{Kind: prefix + "-email", Target: co.OID}, !co.SummaryOnly && email == "", false),
+		f.item(f.tr("在当前页筛选此身份"), "identity.search", historyMenuInput{Kind: role, Target: target, Query: query, Name: name, Mode: "current"}, missing || !hasHistory(f.page), false),
+		f.item(f.tr("在新标签页搜索此身份"), "identity.search", historyMenuInput{Kind: role, Target: target, Query: query, Name: name, Mode: "new"}, missing, false),
+		{Separator: true}, f.item(f.tr("复制姓名"), "clipboard.copy", historyMenuInput{Kind: prefix + "-name", Target: co.OID}, !co.SummaryOnly && name == "", false), f.item(f.tr("复制邮箱"), "clipboard.copy", historyMenuInput{Kind: prefix + "-email", Target: co.OID}, !co.SummaryOnly && email == "", false),
 	}
 }
 func (a *App) historyResultMenu(f *historyFrame) []historyview.MenuItem {
 	p := f.page
 	empty, selected := p.timeline.Len() == 0, len(selectedHistory(p)) == 0
 	busy := p.primaryJob.Busy
-	items := []historyview.MenuItem{f.item(f.tr("所选结果在新标签页打开"), "results.open", cmdexec.Args{}, selected || busy, false), {Separator: true}}
+	items := []historyview.MenuItem{f.item(f.tr("所选结果在新标签页打开"), "results.open", historyMenuInput{}, selected || busy, false), {Separator: true}}
 	for _, format := range []string{"csv", "json"} {
 		for _, mode := range []string{"all", "selected"} {
 			label := "导出全部结果 · CSV…"
@@ -133,7 +135,7 @@ func (a *App) historyResultMenu(f *historyFrame) []historyview.MenuItem {
 			if mode == "selected" {
 				disabled = selected
 			}
-			items = append(items, f.item(f.tr(label), "results.export", cmdexec.Args{Mode: mode, Format: format}, disabled || busy || a.exports.Slot().Busy, false))
+			items = append(items, f.item(f.tr(label), "results.export", historyMenuInput{Mode: mode, Format: format}, disabled || busy || a.exports.Slot().Busy, false))
 		}
 	}
 	return items
@@ -141,10 +143,10 @@ func (a *App) historyResultMenu(f *historyFrame) []historyview.MenuItem {
 func (a *App) historyRowMenus(f *historyFrame, co gitread.Commit, refs []refname.Badge) ([]historyview.MenuItem, []historyview.MenuItem) {
 	items := []historyview.MenuItem{}
 	for _, entry := range []struct{ label, kind string }{{"复制完整 message", "message"}, {"复制默认短 hash", "short-hash"}, {"复制完整 hash", "hash"}} {
-		items = append(items, f.item(f.tr(entry.label), "clipboard.copy", cmdexec.Args{Kind: entry.kind, Target: co.OID}, false, false))
+		items = append(items, f.item(f.tr(entry.label), "clipboard.copy", historyMenuInput{Kind: entry.kind, Target: co.OID}, false, false))
 	}
-	items = append(items, f.item(f.tr("在新标签页查看相关分支 / tag"), "history.related.open", cmdexec.Args{Target: co.OID}, !historyread.FixedRevision(co.OID), false))
-	items = append(items, f.item(f.tr("完整提交信息"), "message.open", cmdexec.Args{Target: co.OID}, false, false))
+	items = append(items, f.item(f.tr("在新标签页查看相关分支 / tag"), "history.related.open", historyMenuInput{Target: co.OID}, !historyread.FixedRevision(co.OID), false))
+	items = append(items, f.item(f.tr("完整提交信息"), "message.open", historyMenuInput{Target: co.OID}, false, false))
 	identity := []historyview.MenuItem{{Label: f.tr("搜索作者"), Children: a.historyIdentityMenu(f, co, "author")}, {Label: f.tr("搜索提交者"), Children: a.historyIdentityMenu(f, co, "committer")}}
 	normal := append(slices.Clone(items), identity...)
 	author := append(a.historyIdentityMenu(f, co, "author"), historyview.MenuItem{Separator: true})
@@ -165,7 +167,7 @@ func (a *App) historyRowMenus(f *historyFrame, co gitread.Commit, refs []refname
 			if kind == "patch" {
 				label = "生成 Patch…"
 			}
-			base = append(base, f.item(f.tr(label), "artifact.open", cmdexec.Args{Kind: kind, Target: co.OID}, disabled, false))
+			base = append(base, f.item(f.tr(label), "artifact.open", historyMenuInput{Kind: kind, Target: co.OID}, disabled, false))
 		}
 		base = append(base, historyview.MenuItem{Separator: true})
 		base = append(base, a.historyResultMenu(f)...)
@@ -194,8 +196,8 @@ func (a *App) projectHistory(c *ui.Context, s *session, p *page) historyFrame {
 	f.editBlocked = !v.LocalSearch && !filter.editable
 	v.FindInputDisabled = f.editBlocked && v.LocateMode
 	v.SearchMode = []historyview.MenuItem{
-		f.item(f.tr("过滤"), "history.find", cmdexec.Args{Mode: "filter"}, false, !v.LocateMode),
-		f.item(f.tr("定位"), "history.find", cmdexec.Args{Mode: "locate"}, false, v.LocateMode),
+		f.item(f.tr("过滤"), "history.find", historyMenuInput{Mode: "filter"}, false, !v.LocateMode),
+		f.item(f.tr("定位"), "history.find", historyMenuInput{Mode: "locate"}, false, v.LocateMode),
 	}
 	if p.timeline.Draft().Kind() == "提交 ID / 引用" {
 		v.Query.Placeholder = f.tr("提交 ID、分支或标签…")
@@ -223,19 +225,19 @@ func (a *App) projectHistory(c *ui.Context, s *session, p *page) historyFrame {
 	v.Selected, v.Cursor = display.selected, display.cursor
 	// No native widget or mutable business reference leaves Core.
 	v.Reading = historyview.Reading{Rows: historyReadingRowsToken(p), Version: p.historyReadingVersion, ColumnsVersion: a.tabLayouts[p.kind].revision, GraphVersion: p.historyGraphReadingVersion, ConditionVersion: p.historyConditionReadingVersion, Position: p.timeline.Position(), Columns: tablecolumns.Of(tablecolumns.Columns(a.tabLayouts[p.kind].Primary)), GraphX: p.timeline.GraphX(), ConditionX: p.timeline.ConditionX(), ConditionY: p.timeline.ConditionY(), RevealSerial: p.historyRevealSerial, RevealIndex: p.historyRevealIndex, RevealAlign: uint8(p.historyRevealAlign)}
-	v.Search = f.control(f.tr("搜索"), "search", "history.search", cmdexec.Args{}, false, false)
+	v.Search = f.control(f.tr("搜索"), "search", "history.search", historyMenuInput{}, false, false)
 	clearID := "history.search"
 	if p.timeline.Draft().Kind() == "提交 ID / 引用" || p.timeline.Draft().Kind() == "版本代码" {
 		clearID = "search.input"
 	}
-	v.ClearQuery = f.control(f.tr("清除历史搜索"), "close", clearID, cmdexec.Args{Query: cmdexec.Text("")}, false, false)
-	v.RegexpControl = f.control(f.tr("正则表达式"), "regex", "search.input", cmdexec.Args{Regexp: cmdexec.Bool(!p.timeline.Draft().Regexp())}, false, p.timeline.Draft().Regexp())
-	v.Records = f.control(f.tr("搜索记录与收藏"), "clock", "layout.panel", cmdexec.Args{Panel: "search-records", Visible: cmdexec.Bool(!p.searchPanel.Open())}, false, false)
-	v.AddFilter = f.control(f.tr("添加筛选"), "", "history.filter.add", cmdexec.Args{Path: p.timeline.Draft().Filter().Path, Since: p.timeline.Draft().Filter().Since, Until: p.timeline.Draft().Filter().Until}, p.timeline.Draft().Filter() == (gitread.HistoryFilter{}), false)
-	v.CloseFilters = f.control(f.tr("关闭筛选条"), "close", "layout.panel", cmdexec.Args{Panel: "filters", Visible: cmdexec.Bool(false)}, false, false)
-	v.OnlyFileControl = f.control(f.tr("详情仅看此文件"), "", "file.history.configure", cmdexec.Args{OnlyFile: cmdexec.Bool(!p.onlyFile)}, false, p.onlyFile)
-	v.FollowControl = f.control(f.tr("追溯改名前的历史"), "", "file.history.configure", cmdexec.Args{Follow: cmdexec.Bool(!p.timeline.Follow())}, false, p.timeline.Follow())
-	v.More = []historyview.MenuItem{f.item(f.tr("日期优先（保持父子顺序）"), "history.order", cmdexec.Args{Sort: "date"}, false, p.timeline.Criteria().Order != "topo"), f.item(f.tr("拓扑分组（连续展示支线）"), "history.order", cmdexec.Args{Sort: "topo"}, false, p.timeline.Criteria().Order == "topo"), {Separator: true}, f.item(f.tr("路径与日期…"), "layout.panel", cmdexec.Args{Panel: "filters", Visible: cmdexec.Bool(!p.timeline.FiltersOpen())}, false, p.timeline.FiltersOpen()), f.item(f.tr("清除历史条件"), "history.filters.clear", cmdexec.Args{}, false, false)}
+	v.ClearQuery = f.control(f.tr("清除历史搜索"), "close", clearID, historyMenuInput{Query: cmdexec.Text("")}, false, false)
+	v.RegexpControl = f.control(f.tr("正则表达式"), "regex", "search.input", historyMenuInput{Regexp: cmdexec.Bool(!p.timeline.Draft().Regexp())}, false, p.timeline.Draft().Regexp())
+	v.Records = f.control(f.tr("搜索记录与收藏"), "clock", "layout.panel", historyMenuInput{Panel: "search-records", Visible: cmdexec.Bool(!p.searchPanel.Open())}, false, false)
+	v.AddFilter = f.control(f.tr("添加筛选"), "", "history.filter.add", historyMenuInput{Path: p.timeline.Draft().Filter().Path, Since: p.timeline.Draft().Filter().Since, Until: p.timeline.Draft().Filter().Until}, p.timeline.Draft().Filter() == (gitread.HistoryFilter{}), false)
+	v.CloseFilters = f.control(f.tr("关闭筛选条"), "close", "layout.panel", historyMenuInput{Panel: "filters", Visible: cmdexec.Bool(false)}, false, false)
+	v.OnlyFileControl = f.control(f.tr("详情仅看此文件"), "", "file.history.configure", historyMenuInput{OnlyFile: cmdexec.Bool(!p.onlyFile)}, false, p.onlyFile)
+	v.FollowControl = f.control(f.tr("追溯改名前的历史"), "", "file.history.configure", historyMenuInput{Follow: cmdexec.Bool(!p.timeline.Follow())}, false, p.timeline.Follow())
+	v.More = []historyview.MenuItem{f.item(f.tr("日期优先（保持父子顺序）"), "history.order", historyMenuInput{Sort: "date"}, false, p.timeline.Criteria().Order != "topo"), f.item(f.tr("拓扑分组（连续展示支线）"), "history.order", historyMenuInput{Sort: "topo"}, false, p.timeline.Criteria().Order == "topo"), {Separator: true}, f.item(f.tr("路径与日期…"), "layout.panel", historyMenuInput{Panel: "filters", Visible: cmdexec.Bool(!p.timeline.FiltersOpen())}, false, p.timeline.FiltersOpen()), f.item(f.tr("清除历史条件"), "history.filters.clear", historyMenuInput{}, false, false)}
 	v.ResultMenu = a.historyResultMenu(&f)
 	if a.sidebarHidden() && s.current() == p {
 		scope, explanation := historyScope(s, c.Locale())
@@ -295,26 +297,26 @@ func (a *App) projectHistory(c *ui.Context, s *session, p *page) historyFrame {
 				}
 			}
 		}
-		v.ClearQuery = f.control(f.tr("清除定位词"), "close", "history.find", cmdexec.Args{Query: cmdexec.Text("")}, false, false)
+		v.ClearQuery = f.control(f.tr("清除定位词"), "close", "history.find", historyMenuInput{Query: cmdexec.Text("")}, false, false)
 		canStep := count > 0
 		if !v.LocalSearch {
 			canStep = locate.canStep(count)
 		}
-		v.Search = f.control(f.tr("下一个命中"), "down", "history.find", cmdexec.Args{Direction: "next"}, !canStep, false)
-		v.Navigation = []historyview.Control{f.control(f.tr("上一个命中"), "up", "history.find", cmdexec.Args{Direction: "previous"}, !canStep, false)}
+		v.Search = f.control(f.tr("下一个命中"), "down", "history.find", historyMenuInput{Direction: "next"}, !canStep, false)
+		v.Navigation = []historyview.Control{f.control(f.tr("上一个命中"), "up", "history.find", historyMenuInput{Direction: "previous"}, !canStep, false)}
 	} else if p.timeline.Criteria().Text != "" || p.timeline.ExactCount() > 0 {
-		v.Navigation = []historyview.Control{f.control(f.tr("上一个搜索结果"), "up", "search.navigate", cmdexec.Args{Direction: "previous"}, p.timeline.Visible() == 0 || p.timeline.Row() <= 0 || p.primaryJob.Busy, false), f.control(f.tr("下一个搜索结果"), "down", "search.navigate", cmdexec.Args{Direction: "next"}, p.timeline.Visible() == 0 || p.timeline.Row() >= p.timeline.Visible()-1 && !p.timeline.More() || p.primaryJob.Busy, false)}
+		v.Navigation = []historyview.Control{f.control(f.tr("上一个搜索结果"), "up", "search.navigate", historyMenuInput{Direction: "previous"}, p.timeline.Visible() == 0 || p.timeline.Row() <= 0 || p.primaryJob.Busy, false), f.control(f.tr("下一个搜索结果"), "down", "search.navigate", historyMenuInput{Direction: "next"}, p.timeline.Visible() == 0 || p.timeline.Row() >= p.timeline.Visible()-1 && !p.timeline.More() || p.primaryJob.Busy, false)}
 	}
 	if p.timeline.More() {
-		v.LoadControls = append(v.LoadControls, f.control(f.tr("加载更多"), "", "history.load", cmdexec.Args{Mode: "next"}, p.primaryJob.Busy, false))
+		v.LoadControls = append(v.LoadControls, f.control(f.tr("加载更多"), "", "history.load", historyMenuInput{Mode: "next"}, p.primaryJob.Busy, false))
 	}
 	if p.timeline.More() || p.timeline.Start() > 0 {
-		v.LoadControls = append(v.LoadControls, f.control(f.tr("加载全部"), "", "history.load", cmdexec.Args{Mode: "all"}, p.primaryJob.Busy, false))
+		v.LoadControls = append(v.LoadControls, f.control(f.tr("加载全部"), "", "history.load", historyMenuInput{Mode: "all"}, p.primaryJob.Busy, false))
 	}
 	if p.timeline.Selected().Len() == 2 {
-		v.Compare = f.control(f.tr("固定比较"), "", "comparison.pin", cmdexec.Args{}, false, false)
+		v.Compare = f.control(f.tr("固定比较"), "", "comparison.pin", historyMenuInput{}, false, false)
 		if p.comparison().Explicit() {
-			v.LoadControls = append(v.LoadControls, f.control(f.tr("仅显示比较项"), "", "layout.panel", cmdexec.Args{Panel: "comparison-items", Visible: cmdexec.Bool(true)}, false, false))
+			v.LoadControls = append(v.LoadControls, f.control(f.tr("仅显示比较项"), "", "layout.panel", historyMenuInput{Panel: "comparison-items", Visible: cmdexec.Bool(true)}, false, false))
 		}
 	} else if p.timeline.Selected().Len() > 2 {
 		v.SelectionWarning = fmt.Sprintf(f.tr("已选 %d 个提交 · 选 1 个查看详情，选 2 个比较"), p.timeline.Selected().Len())
@@ -331,10 +333,10 @@ func (a *App) projectHistory(c *ui.Context, s *session, p *page) historyFrame {
 			} else {
 				v.JobError = f.tr("查询失败：") + failed.Query.SearchLabel() + " · " + jobErrorLabel(c, failed.Error)
 			}
-			v.JobControls = append(v.JobControls, f.control(label, "refresh", "page.query.retry", cmdexec.Args{}, filter.action != "retry", false))
+			v.JobControls = append(v.JobControls, f.control(label, "refresh", "page.query.retry", historyMenuInput{}, filter.action != "retry", false))
 		}
 	} else if p.primaryJob.Err != "" {
-		v.JobError = jobErrorFor(c, &p.primaryJob)
+		v.JobError = jobErrorFor(c, p.primaryReadSlot())
 	}
 	palette := a.historyLaneColors(c)
 	a.historyDetails(&f, c, &v, palette)
@@ -435,9 +437,9 @@ func (a *App) projectHistory(c *ui.Context, s *session, p *page) historyFrame {
 	if !comparing {
 		if cached.hiddenOwner != "" && p.timeline.Row() < 0 && p.timeline.Selected().Has(v.Cursor) {
 			v.HiddenOwner = cached.hiddenOwner
-			v.LoadControls = append([]historyview.Control{f.control(f.tr("当前选择已折叠 · 展开定位"), "", "history.fold", cmdexec.Args{Mode: "reveal", ProjectionToken: projection}, false, false)}, v.LoadControls...)
+			v.LoadControls = append([]historyview.Control{f.control(f.tr("当前选择已折叠 · 展开定位"), "", "history.fold", historyMenuInput{Mode: "reveal", ProjectionToken: projection}, false, false)}, v.LoadControls...)
 		}
-		v.TableMenu = []historyview.MenuItem{f.item(f.tr("全部折叠（当前已加载区域）"), "history.fold", cmdexec.Args{Mode: "collapse-all", ProjectionToken: projection}, false, false), f.item(f.tr("全部展开"), "history.fold", cmdexec.Args{Mode: "expand-all", ProjectionToken: projection}, false, false)}
+		v.TableMenu = []historyview.MenuItem{f.item(f.tr("全部折叠（当前已加载区域）"), "history.fold", historyMenuInput{Mode: "collapse-all", ProjectionToken: projection}, false, false), f.item(f.tr("全部展开"), "history.fold", historyMenuInput{Mode: "expand-all", ProjectionToken: projection}, false, false)}
 	}
 	background, highlight := a.colors.Match(c.Theme().Dark)
 	paint := a.paint(c)
@@ -497,4 +499,29 @@ func (a *App) projectHistory(c *ui.Context, s *session, p *page) historyFrame {
 		a.historyRows.trim()
 	}
 	return f
+}
+
+type historyMenuInput struct {
+	cmdexec.Empty
+	Format          string  `json:"format,omitempty"`
+	OnlyFile        *bool   `json:"onlyFile,omitempty"`
+	Follow          *bool   `json:"follow,omitempty"`
+	Job             string  `json:"job,omitempty"`
+	Generation      string  `json:"generation,omitempty"`
+	ProjectionToken string  `json:"projectionToken,omitempty"`
+	Sort            string  `json:"sort,omitempty"`
+	Mode            string  `json:"mode,omitempty"`
+	Name            string  `json:"name,omitempty"`
+	Direction       string  `json:"direction,omitempty"`
+	Repository      string  `json:"repository,omitempty"`
+	Page            string  `json:"page,omitempty"`
+	Target          string  `json:"target,omitempty"`
+	Path            string  `json:"path,omitempty"`
+	Kind            string  `json:"kind,omitempty"`
+	Query           *string `json:"query,omitempty"`
+	Panel           string  `json:"panel,omitempty"`
+	Visible         *bool   `json:"visible,omitempty"`
+	Regexp          *bool   `json:"regexp,omitempty"`
+	Since           string  `json:"since,omitempty"`
+	Until           string  `json:"until,omitempty"`
 }

@@ -1,9 +1,10 @@
 package app
 
+// Cross-feature coordination. The session owns a replaceable projection. Every page uses
+// fresh drafts and grants, including failed local saves.
+
 import "xggit/internal/feature/discussion"
 
-// Cross-feature coordination. The session owns a replaceable projection.
-// Every page uses fresh drafts and grants, including failed local saves.
 type collaborationProjection = discussion.Projection
 type collaborationListCache = discussion.ListCache
 type collaborationRowsCache = discussion.RowsCache

@@ -59,7 +59,7 @@ func TestCollaborationCommandsDraftsAndIsolation(t *testing.T) {
 	if !reflect.DeepEqual(q.notes.Panel(), p.notes.Panel()) {
 		t.Fatal("view not restored")
 	}
-	readRun(t, a, wait, "todo.open", cmdexec.Args{})
+	readRun(t, a, wait, "todo.open", cmdexec.Empty{})
 	todoPage := a.current().current()
 	if todoPage.kind != "todo" || p.timeline.Draft().Text() != "original search draft" {
 		t.Fatal("page creation altered original")
@@ -155,7 +155,7 @@ func TestCollaborationResumeCommitDraftFromClosedPage(t *testing.T) {
 	r, _, _ := discussion.DraftRequest(a.collaboration.store.Snapshot(), space, p.id, edit)
 	r.Body = "保留的评论"
 	collabRun(t, a, p, "collaboration.draft", r)
-	readRun(t, a, wait, "todo.open", cmdexec.Args{})
+	readRun(t, a, wait, "todo.open", cmdexec.Empty{})
 	q := a.current().current()
 	collabRun(t, a, q, "collaboration.view", collaboration.Request{Kind: "resume", Target: r.DraftID})
 	r, cmd, e := discussion.DraftRequest(a.collaboration.store.Snapshot(), space, q.id, q.notes.Editing())
@@ -240,7 +240,7 @@ func TestCollaborationReadCommandsArePureAndBodyPrivate(t *testing.T) {
 
 func TestCollaborationTodoSnapshotRestoresWithoutDetailOrReplay(t *testing.T) {
 	a, p, wait := collaborationFixture(t)
-	readRun(t, a, wait, "todo.open", cmdexec.Args{})
+	readRun(t, a, wait, "todo.open", cmdexec.Empty{})
 	original := a.current().current()
 	original.restoreCollaborationView(collaborationView{Filter: "doing", Query: "独立筛选", Editing: "todo:new", Scroll: 24, ListScroll: 12})
 	saved := capturePage(original)
@@ -249,7 +249,7 @@ func TestCollaborationTodoSnapshotRestoresWithoutDetailOrReplay(t *testing.T) {
 	s := a.current()
 	s.pages.Append(q)
 	queue := fileSelectionQueue(a)
-	count := len(a.commands.order)
+	count := a.commands.Len()
 	a.readRestoredPage(s, q)
 	deadline := time.After(10 * time.Second)
 	for q.restoring() || q.primaryJob.Busy {
@@ -260,7 +260,7 @@ func TestCollaborationTodoSnapshotRestoresWithoutDetailOrReplay(t *testing.T) {
 			t.Fatal("Todo restore timed out", q.primaryJob.Err)
 		}
 	}
-	if q.primaryJob.Err != "" || q.parkedReading() != nil || !reflect.DeepEqual(q.collaborationValue(), original.collaborationValue()) || q.detailJob.Busy || q.fileJob.Busy || len(a.commands.order) != count {
+	if q.primaryJob.Err != "" || q.parkedReading() != nil || !reflect.DeepEqual(q.collaborationValue(), original.collaborationValue()) || q.detailJob.Busy || q.fileJob.Busy || a.commands.Len() != count {
 		t.Fatal("Todo restoration changed view, failed or replayed work", q.primaryJob.Err, q.notes.Panel())
 	}
 }

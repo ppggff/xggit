@@ -36,7 +36,7 @@ func TestMessageOpenExplicitSnapshotFactsAndNoSteering(t *testing.T) {
 		canceled := 0
 		s.undoRun.cancel = func() { canceled++ }
 		p.fileJob = cmdexec.Slot{Busy: true, Seq: 17}
-		r := a.ExecuteUICommand(a.pageCommandRequest("message.open", string(cmdexec.EncodeArgs(cmdexec.Args{Target: target, Repository: s.repo.Identity(), Page: p.id}))))
+		r := a.ExecuteUICommand(a.pageCommandRequest("message.open", string(cmdexec.EncodeArgs(tabExample{Target: target, Repository: s.repo.Identity(), Page: p.id}))))
 		if r.Error != nil {
 			t.Fatal(*r.Error)
 		}
@@ -48,7 +48,7 @@ func TestMessageOpenExplicitSnapshotFactsAndNoSteering(t *testing.T) {
 			t.Fatal("wrong fixed target fact", r)
 		}
 		raw, _ := json.Marshal(r)
-		if strings.Contains(string(raw), "Full body") || !releasedMessage(a.commands.executions[r.RequestID]) {
+		if strings.Contains(string(raw), "Full body") || !releasedMessage(a.commands.Execution(r.RequestID)) {
 			t.Fatal("receipt retained body/closures")
 		}
 		state := a.UIState().CommitMessage
@@ -56,7 +56,7 @@ func TestMessageOpenExplicitSnapshotFactsAndNoSteering(t *testing.T) {
 			t.Fatal(state)
 		}
 		// Same snapshot is idempotent. Parent arrays are detached from the page.
-		if repeat := auxiliaryRun(t, a, "message.open", cmdexec.Args{Target: target}); len(presentationFacts(repeat, "message.opened")) != 0 {
+		if repeat := auxiliaryRun(t, a, "message.open", tabExample{Target: target}); len(presentationFacts(repeat, "message.opened")) != 0 {
 			t.Fatal("same snapshot emitted a second fact")
 		}
 		{
@@ -67,7 +67,7 @@ func TestMessageOpenExplicitSnapshotFactsAndNoSteering(t *testing.T) {
 		if a.messagePanel.Commit().Parents[0] == "mutated" {
 			t.Fatal("message aliases page metadata")
 		}
-		for _, args := range []cmdexec.Args{{Target: "missing"}, {Target: strings.Repeat("f", width)}, {Target: target, Page: "closed"}} {
+		for _, args := range []tabExample{{Target: "missing"}, {Target: strings.Repeat("f", width)}, {Target: target, Page: "closed"}} {
 			before := a.commitMessageState()
 			if result := a.ExecuteUICommand(a.pageCommandRequest("message.open", string(cmdexec.EncodeArgs(args)))); result.Status != "rejected" || a.commitMessageState() != before {
 				t.Fatal("invalid target replaced message", result)
@@ -88,18 +88,18 @@ func TestMessageOpenHistoryMenuAndCurrentRowSharePublication(t *testing.T) {
 	if err := tt.ChooseMenuItem("完整提交信息"); err != nil {
 		t.Fatal(err)
 	}
-	if len(a.commands.order) == 0 {
+	if a.commands.Len() == 0 {
 		t.Fatal("menu command rejected", a.error)
 	}
-	r, _ := a.UICommandResult(a.commands.order[len(a.commands.order)-1])
+	r, _ := a.UICommandResult(a.commands.LatestID())
 	if r.CommandID != "message.open" || r.Status != "completed" || a.messagePanel.Commit().OID != p.timeline.ID(1) || p.timeline.Row() != 1 {
 		t.Fatal("menu bypassed target command", r)
 	}
 	canceled := 0
 	s.undoRun.cancel = func() { canceled++ }
-	auxiliaryRun(t, a, "panel.close", cmdexec.Args{Panel: "message"})
+	auxiliaryRun(t, a, "panel.close", panelExample{Panel: "message"})
 	p.timeline = p.timeline.WithRow(0)
-	r = auxiliaryRun(t, a, "search.open", cmdexec.Args{})
+	r = auxiliaryRun(t, a, "search.open", cmdexec.Empty{})
 	if r.CommandID != "search.open" || a.messagePanel.Commit().OID != p.timeline.ID(0) || len(presentationFacts(r, "message.opened")) != 1 || canceled != 0 {
 		t.Fatal("legacy current row no longer shares safe publication", r)
 	}
@@ -108,9 +108,9 @@ func TestMessageOpenHistoryMenuAndCurrentRowSharePublication(t *testing.T) {
 
 func TestMessageOpenRecoveryKeepsSnapshotAndUnsubmittedCommand(t *testing.T) {
 	a, _, p := selectionFixture(t, 2, 40)
-	auxiliaryRun(t, a, "message.open", cmdexec.Args{Target: p.timeline.ID(1)})
-	a.commands.panel.State = a.commands.panel.WithVisibility(true, a.commands.panel.Session()).WithForm("message.open", a.commands.panel.Values())
-	a.commands.panel.State = a.commands.panel.WithForm(a.commands.panel.ID(), map[string]string{"target": p.timeline.ID(0)})
+	auxiliaryRun(t, a, "message.open", tabExample{Target: p.timeline.ID(1)})
+	a.commandPanel.State = a.commandPanel.WithVisibility(true, a.commandPanel.Session()).WithForm("message.open", a.commandPanel.Values())
+	a.commandPanel.State = a.commandPanel.WithForm(a.commandPanel.ID(), map[string]string{"target": p.timeline.ID(0)})
 	a.messagePanel = a.messagePanel.At(a.messagePanel.X(), 27)
 	a.resume = &workspaceRuntime{inputs: map[string]inputPosition{}}
 	data, err := a.workspaceSnapshot()
@@ -124,7 +124,7 @@ func TestMessageOpenRecoveryKeepsSnapshotAndUnsubmittedCommand(t *testing.T) {
 	// No source page needs to survive for the application snapshot to be read.
 	b := &App{prefs: defaults(), resume: &workspaceRuntime{panels: &saved.Panels}}
 	b.restorePanels()
-	if b.commitMessageState() != a.commitMessageState() || b.messagePanel.Y() != 27 || b.commands.panel.Value("target") != p.timeline.ID(0) || len(b.commands.executions) != 0 {
+	if b.commitMessageState() != a.commitMessageState() || b.messagePanel.Y() != 27 || b.commandPanel.Value("target") != p.timeline.ID(0) || b.commands.Count() != 0 {
 		t.Fatal("restore opened draft target or lost snapshot")
 	}
 	if len(b.operationStore().Snapshot()) != 0 {
@@ -159,7 +159,7 @@ func TestUnavailableRetryButtonPreservesSavedSessionAcrossFailureAndSuccess(t *t
 	if err := tt.Click("重试"); err != nil {
 		t.Fatal(err)
 	}
-	r, _ := a.UICommandResult(a.commands.order[len(a.commands.order)-1])
+	r, _ := a.UICommandResult(a.commands.LatestID())
 	r = waitReadLifecycle(t, a, q, r)
 	a.captureSessions()
 	if r.CommandID != "repo.open" || r.Status != "failed" || !a.current().unavailable.Present() || !reflect.DeepEqual(saved, a.prefs.OpenSessions[0]) {
@@ -170,14 +170,14 @@ func TestUnavailableRetryButtonPreservesSavedSessionAcrossFailureAndSuccess(t *t
 	}
 	before := viewerFingerprint(t, p.repo.Path)
 	tt.Frame() // The posted failure has re-enabled the native retry button.
-	count := len(a.commands.order)
+	count := a.commands.Len()
 	if err := tt.Click("重试"); err != nil {
 		t.Fatal(err)
 	}
-	if len(a.commands.order) != count+1 {
+	if a.commands.Len() != count+1 {
 		t.Fatal("retry button did not dispatch again")
 	}
-	r, _ = a.UICommandResult(a.commands.order[len(a.commands.order)-1])
+	r, _ = a.UICommandResult(a.commands.LatestID())
 	r = waitReadLifecycle(t, a, q, r)
 	if r.Error != nil {
 		t.Log("retry error", *r.Error, a.current().unavailable.Reason(), a.openJob.Err)
@@ -205,7 +205,7 @@ func TestUnavailableRetrySSHButtonUsesFullLocation(t *testing.T) {
 	if err := tt.Click("重试"); err != nil {
 		t.Fatal(err)
 	}
-	r, _ := a.UICommandResult(a.commands.order[len(a.commands.order)-1])
+	r, _ := a.UICommandResult(a.commands.LatestID())
 	if r.CommandID != "repo.open" || a.openJob.Executor.SSH.Host != cfg.Host {
 		t.Fatal("retry attempted local path", r)
 	}
@@ -233,7 +233,7 @@ func TestUnavailableRetryBackgroundCloseRejectsLateSuccessAndFailure(t *testing.
 				t.Cleanup(func() { os.Rename(offline, p.repo.Path) })
 			}
 			q := fileSelectionQueue(a)
-			r := a.ExecuteUICommand(a.pageCommandRequest("repo.open", string(cmdexec.EncodeArgs(cmdexec.Args{Path: saved.Path}))))
+			r := a.ExecuteUICommand(a.pageCommandRequest("repo.open", string(cmdexec.EncodeArgs(tabExample{Path: saved.Path}))))
 			if r.Status != "accepted" {
 				t.Fatal(r)
 			}
@@ -246,8 +246,8 @@ func TestUnavailableRetryBackgroundCloseRejectsLateSuccessAndFailure(t *testing.
 			otherRepo := &gitread.Repo{Path: "/other", Common: "/other/.git"}
 			other := &session{repo: otherRepo, pages: workspacenav.Of(newPage(otherRepo, "other", "history"))}
 			a.sessions.Append(other)
-			auxiliaryRun(t, a, "repo.activate", cmdexec.Args{Repository: otherRepo.Identity()})
-			auxiliaryRun(t, a, "repo.close", cmdexec.Args{Repository: unavailable.repo.Identity()})
+			auxiliaryRun(t, a, "repo.activate", cmdexec.Address{Repository: otherRepo.Identity()})
+			auxiliaryRun(t, a, "repo.close", cmdexec.Address{Repository: unavailable.repo.Identity()})
 			late()
 			done, _ := a.UICommandResult(r.RequestID)
 			if done.Status != "canceled" || len(done.Receipts) != 0 || a.sessions.Len() != 1 || a.current() != other || a.openJob.Busy {
@@ -277,14 +277,14 @@ func TestUnavailableRetryMergeKeepsLaterWorktreeAndPage(t *testing.T) {
 	a.addUnavailable(saved, os.ErrNotExist, true)
 	a.sessions.Append(b)
 	q := fileSelectionQueue(a)
-	r := a.ExecuteUICommand(a.pageCommandRequest("repo.open", string(cmdexec.EncodeArgs(cmdexec.Args{Path: saved.Path}))))
+	r := a.ExecuteUICommand(a.pageCommandRequest("repo.open", string(cmdexec.EncodeArgs(tabExample{Path: saved.Path}))))
 	var late func()
 	select {
 	case late = <-q:
 	case <-time.After(10 * time.Second):
 		t.Fatal("retry completion missing")
 	}
-	auxiliaryRun(t, a, "repo.activate", cmdexec.Args{Repository: rb.Identity()})
+	auxiliaryRun(t, a, "repo.activate", cmdexec.Address{Repository: rb.Identity()})
 	// The placeholder shares only a path identity until discovery succeeds.
 	if a.current() != b {
 		t.Fatal("did not activate linked worktree")
@@ -317,14 +317,14 @@ func TestUnavailableRetryMergePrefersLiveMainOverSavedCache(t *testing.T) {
 	a.addUnavailable(saved, os.ErrNotExist, true)
 	a.sessions.Append(b)
 	q := fileSelectionQueue(a)
-	r := a.ExecuteUICommand(a.pageCommandRequest("repo.open", string(cmdexec.EncodeArgs(cmdexec.Args{Path: saved.Path}))))
+	r := a.ExecuteUICommand(a.pageCommandRequest("repo.open", string(cmdexec.EncodeArgs(tabExample{Path: saved.Path}))))
 	var late func()
 	select {
 	case late = <-q:
 	case <-time.After(10 * time.Second):
 		t.Fatal("retry completion missing")
 	}
-	auxiliaryRun(t, a, "repo.activate", cmdexec.Args{Repository: rb.Identity()})
+	auxiliaryRun(t, a, "repo.activate", cmdexec.Address{Repository: rb.Identity()})
 	late()
 	r = waitReadLifecycle(t, a, q, r)
 	if r.Status != "completed" || a.current().current() != main || a.current().pages.At(0) != main || a.current().workPages[linked] != main || main.timeline.Draft().Text() != "live B draft" {
@@ -336,7 +336,7 @@ func TestUnavailableRetryMergePrefersLiveMainOverSavedCache(t *testing.T) {
 func TestHistorySearchOpenFreezesMessageAtPreparationAndReleasesIt(t *testing.T) {
 	a, _, p := selectionFixture(t, 2, 40)
 	p.timeline, p.commit = p.timeline.WithRow(0), p.timeline.Commits()[0]
-	v, err := a.resolveReadLifecycle("search.open", cmdexec.Args{})
+	v, err := a.registeredPageRequest("search.open", `{}`)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -368,8 +368,8 @@ func TestHistorySearchOpenFreezesMessageAtPreparationAndReleasesIt(t *testing.T)
 
 func TestPreparedMessageFailureDoesNotDismissCommandSource(t *testing.T) {
 	a, s, p := selectionFixture(t, 2, 40)
-	a.commands.panel.State = a.commands.panel.WithVisibility(true, a.commands.panel.Session())
-	v, err := a.resolveMessageOpen(cmdexec.Args{Target: p.timeline.ID(0)})
+	a.commandPanel.State = a.commandPanel.WithVisibility(true, a.commandPanel.Session())
+	v, err := a.resolveMessageOpen(detail.MessageRequest{Target: p.timeline.ID(0)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -381,7 +381,7 @@ func TestPreparedMessageFailureDoesNotDismissCommandSource(t *testing.T) {
 	s.pages = workspacenav.Tabs[*page]{}
 	a.commands.active = e
 	defer func() { a.commands.active = nil }()
-	if err := a.applyAuxiliary(e); err == nil || !a.commands.panel.Open() || a.messagePanel.Open() || len(e.Kernel.Result.Receipts) != 0 {
+	if err := a.applyAuxiliary(e); err == nil || !a.commandPanel.Open() || a.messagePanel.Open() || len(e.Kernel.Result.Receipts) != 0 {
 		t.Fatal("failed primary message dismissed its source", err)
 	}
 }

@@ -62,14 +62,14 @@ func (a *App) describeSidebarMenu(frame sidebarFrame, target navigationcommand.T
 		owner := a.repositoryCommandKey(frame.owner)
 		sorts := make([]navigationview.MenuItem, 0, len(v.Sorts)+2)
 		for _, choice := range v.Sorts {
-			args := cmdexec.Args{Repository: owner, Sort: choice.ID}
+			args := referenceMenuInput{Repository: owner, Sort: choice.ID}
 			sorts = append(sorts, plan.item(choice.Label, "sidebar.configure", args, false, choice.ID == v.Sort))
 		}
 		sorts = append(sorts, navigationview.MenuItem{Separator: true},
-			plan.item(a.tr("文件夹优先"), "sidebar.configure", cmdexec.Args{Repository: owner, FoldersFirst: cmdexec.Bool(!v.FoldersFirst)}, false, v.FoldersFirst))
+			plan.item(a.tr("文件夹优先"), "sidebar.configure", referenceMenuInput{Repository: owner, FoldersFirst: cmdexec.Bool(!v.FoldersFirst)}, false, v.FoldersFirst))
 		modes := make([]navigationview.MenuItem, 0, len(v.Modes))
 		for _, choice := range v.Modes {
-			args := cmdexec.Args{Repository: owner, Mode: choice.ID}
+			args := referenceMenuInput{Repository: owner, Mode: choice.ID}
 			modes = append(modes, plan.item(choice.Label, "sidebar.configure", args, false, choice.ID == v.Mode))
 		}
 		items = []navigationview.MenuItem{{Label: frame.model.Text("默认引用排序"), Children: sorts}, {Label: frame.model.Text("侧栏显示"), Children: modes}}
@@ -89,7 +89,7 @@ func (a *App) describeSidebarMenu(frame sidebarFrame, target navigationcommand.T
 	// A different native menu or an intervening command (including A→B→A)
 	// cannot reuse a scope. Hash the ordered descriptions because native
 	// choices are delivered by index and label.
-	scope := cmdkernel.Key([]any{frame.token, target, plan.token, a.commands.admission, frame.page.primaryJob.Seq, items})
+	scope := cmdkernel.Key([]any{frame.token, target, plan.token, a.commands.Admission(), frame.page.primaryJob.Seq, items})
 	return navigationcommand.Description{Scope: scope, Items: items}, plan
 }
 
@@ -114,7 +114,7 @@ func (a *App) resolveSidebarAction(frame sidebarFrame, action navigationui.Actio
 		if ok && !row.Header && !row.Folder {
 			for _, quick := range a.sidebarQuickActions(frame.owner, row) {
 				if quick.view.Key == action.Target {
-					if d, found := findCommand(quick.command); found && quick.args.Page == "" && commandNeedsPage(d, quick.args) {
+					if d, found := findCommand(quick.command); found && quick.args.Page == "" && commandNeedsPage(d, commandInput{Kind: quick.args.Kind, Panel: quick.args.Panel}) {
 						quick.args.Page = frame.page.id
 					}
 					return UICommandRequest{Version: UICommandSchema, ID: quick.command, Arguments: cmdexec.EncodeArgs(quick.args), Source: "button"}, nil
@@ -128,13 +128,13 @@ func (a *App) resolveSidebarAction(frame sidebarFrame, action navigationui.Actio
 type sidebarQuickAction struct {
 	view    navigationview.QuickAction
 	command string
-	args    cmdexec.Args
+	args    referenceMenuInput
 }
 
 func (a *App) sidebarQuickActions(s *session, row sideRow) []sidebarQuickAction {
 	owner := a.repositoryCommandKey(s)
 	var actions []sidebarQuickAction
-	add := func(slot navigationview.SidebarSlot, text, label, id string, args cmdexec.Args) {
+	add := func(slot navigationview.SidebarSlot, text, label, id string, args referenceMenuInput) {
 		key := id + ":" + args.Mode + ":" + text
 		actions = append(actions, sidebarQuickAction{navigationview.QuickAction{Key: key, Text: text, Label: a.tr(label), Slot: slot}, id, args})
 	}
@@ -143,21 +143,21 @@ func (a *App) sidebarQuickActions(s *session, row sideRow) []sidebarQuickAction 
 		if s.current().timeline.Includes(row.Target) {
 			mark = "✓"
 		}
-		add(navigationview.SidebarSelection, mark, "加入/移出历史范围", "history.scope", cmdexec.Args{Repository: owner, Mode: "include", Target: row.Target, Enabled: cmdexec.Bool(!s.current().timeline.Includes(row.Target))})
+		add(navigationview.SidebarSelection, mark, "加入/移出历史范围", "history.scope", referenceMenuInput{Repository: owner, Mode: "include", Target: row.Target, Enabled: cmdexec.Bool(!s.current().timeline.Includes(row.Target))})
 		hidden := s.current().timeline.Excludes(row.Target)
 		mark, label := "eye", "隐藏此引用"
 		if hidden {
 			mark, label = "eye-off", "恢复此引用"
 		}
-		add(navigationview.SidebarVisibility, mark, label, "history.scope", cmdexec.Args{Repository: owner, Mode: "hide", Target: row.Target, Enabled: cmdexec.Bool(!hidden)})
+		add(navigationview.SidebarVisibility, mark, label, "history.scope", referenceMenuInput{Repository: owner, Mode: "hide", Target: row.Target, Enabled: cmdexec.Bool(!hidden)})
 	}
 	if row.Kind == "worktree" {
-		args := cmdexec.Args{Repository: owner, Target: row.Target, Worktree: s.repo.Path}
+		args := referenceMenuInput{Repository: owner, Target: row.Target, Worktree: s.repo.Path}
 		if s.pages.Len() > 0 {
 			args.Page = s.pages.At(0).id
 		}
 		mark := "＋"
-		if sidebarContextMarker(s, row) == "当前" {
+		if row.Marker(s.repo.Path, s.repo.Branch) == "当前" {
 			mark = "✓"
 		}
 		add(navigationview.SidebarSelection, mark, "定位此工作区的 HEAD，不切换工作区", "history.locate", args)
@@ -171,7 +171,7 @@ func (a *App) sidebarQuickActions(s *session, row sideRow) []sidebarQuickAction 
 		if refname.IsReference(row.Kind) {
 			label = refname.Label(row.Target)
 		}
-		add(navigationview.SidebarFavorite, mark, "收藏 / 取消收藏", "favorite.set", cmdexec.Args{Repository: owner, Kind: row.Kind, Target: row.Target, Path: row.Path, Name: label, Enabled: cmdexec.Bool(!starred)})
+		add(navigationview.SidebarFavorite, mark, "收藏 / 取消收藏", "favorite.set", referenceMenuInput{Repository: owner, Kind: row.Kind, Target: row.Target, Path: row.Path, Name: label, Enabled: cmdexec.Bool(!starred)})
 	}
 	return actions
 }

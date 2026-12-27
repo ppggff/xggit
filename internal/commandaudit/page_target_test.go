@@ -32,7 +32,7 @@ func TestPageEventAndReadTargetAudit(t *testing.T) {
 	write("internal/exampleui/action.go", `package exampleui
 type Action struct{ Value string }
 type Report struct{ Actions []Action }`)
-	write("internal/cmdexec/arguments.go", "package cmdexec\ntype Args struct{ Page, Repository, Path string }\n")
+	write("internal/cmdexec/arguments.go", "package cmdexec\ntype Empty struct{}\n")
 	write("internal/app/host.go", `package app
 import (
  "context"
@@ -43,7 +43,8 @@ import (
 type page struct{id,body string}
 type session struct{pages nav.Tabs[*page]}
 type App struct{sessions nav.Tabs[*session]}
-type commandArgs = cmdexec.Args
+type pagePayload struct{cmdexec.Empty;Page,Repository,Path string}
+type commandArgs = pagePayload
 type UICommandRequest struct{Arguments []byte}
 type notice = widget.Report
 func (a *App) current()*session{return a.sessions.Current()}

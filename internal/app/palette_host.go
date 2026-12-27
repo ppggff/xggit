@@ -1,5 +1,7 @@
-// Cross-feature coordination. Bind definitions, workspace, focus and panel transitions to one original execution.
 package app
+
+// Cross-feature coordination. Bind definitions, workspace, focus and panel transitions to one
+// original execution.
 
 import (
 	"encoding/json"
@@ -14,9 +16,8 @@ type paletteHost struct{ featureHost }
 
 func (h paletteHost) Window() palette.Window { return h.a.commandWindow() }
 func (a *App) commandWindow() palette.Window {
-	r := &a.commands
-	w := palette.Window{Book: r.definitions.Book, Library: r.library, Panel: r.panel.State, Run: a.commandRun(), Registry: commandSchemas(), Text: a.tr, Stored: r.definitions.store != nil, Storage: fmt.Sprintf("%p", r.definitions.store)}
-	if doc := r.panel.output; doc != nil {
+	w := palette.Window{Book: a.commandBook.Book, Library: a.commandLibrary, Panel: a.commandPanel.State, Run: a.commandRun(), Registry: commandSchemas(), Text: a.tr, Stored: a.commandBook.store != nil, Storage: fmt.Sprintf("%p", a.commandBook.store)}
+	if doc := a.commandPanel.output; doc != nil {
 		w.OutputID, w.Output = doc.identity, doc.index
 	}
 	return w
@@ -32,7 +33,7 @@ func (h paletteHost) Arguments(id string) json.RawMessage {
 func (h paletteHost) Matching() []string         { return h.a.commandLibraryState().Matching }
 func (h paletteHost) Capture(scope string) error { return h.a.captureCommandNativeReading(scope) }
 func (h paletteHost) Mount(id string) (palette.SourceReading, error) {
-	m, err := h.a.readerMount(cmdexec.Args{Scope: "definition", Source: id, Target: "source"})
+	m, err := h.a.readerMount(readerInput{Scope: "definition", Source: id, Target: "source"})
 	if err != nil {
 		return palette.SourceReading{}, err
 	}
@@ -58,7 +59,7 @@ func (h paletteHost) Coordinate(change *palette.Change) (feature.Intent[palette.
 			return nil, err
 		}
 	}
-	return &linkedCommand[palette.Host, auxiliaryIntent]{value: v, start: a.beginAuxiliary, apply: a.applyAuxiliary}, nil
+	return coordinateAuxiliary[palette.Host](a, v), nil
 }
 
 // Install a change on the same auxiliary execution. Persist the library before
@@ -73,7 +74,7 @@ func (a *App) paletteIntent(change *palette.Change) *auxiliaryIntent {
 	if change.Writes() {
 		v.persist = func() error {
 			var err error
-			key, err = change.Persist(a.commands.definitions.store)
+			key, err = change.Persist(a.commandBook.store)
 			return err
 		}
 	}
@@ -83,25 +84,48 @@ func (a *App) paletteIntent(change *palette.Change) *auxiliaryIntent {
 		doc = &commandText{index: output, lifetime: operation.Token(), identity: operation.Token()}
 	}
 	v.swap = func() {
-		r := &a.commands
-		r.definitions.Book, r.library, r.panel.State = change.Apply(r.definitions.Book, r.library, r.panel.State, key)
+		a.commandBook.Book, a.commandLibrary, a.commandPanel.State = change.Apply(a.commandBook.Book, a.commandLibrary, a.commandPanel.State, key)
 		if change.BindPage() {
 			a.bindPanelPage()
 		}
 		if doc != nil {
-			r.panel.output = doc
+			a.commandPanel.output = doc
 		}
 		if remove != "" {
-			delete(r.definitions.texts, remove)
+			delete(a.commandBook.texts, remove)
 		}
 		if update != "" {
-			a.definitionText(r.definitions.Draft(update))
+			a.definitionText(a.commandBook.Draft(update))
 		}
 		if find {
-			if m, err := a.readerMount(cmdexec.Args{Scope: "definition", Source: update, Target: "source"}); err == nil {
-				a.readerFocus = readerFocusRequest{Token: m.identity, Kind: "find", Serial: a.readerFocus.Serial + 1}
+			if m, err := a.readerMount(readerInput{Scope: "definition", Source: update, Target: "source"}); err == nil {
+				a.requestReaderFocus(m.identity, "find")
 			}
 		}
 	}
 	return v
+}
+
+// A close command captures the final native layout before installing the
+// session recorded in its receipt. Yielding to another panel instead uses
+// the window's own session and leaves a window that was closed alone.
+func (a *App) dismissCommandWindow(panel string, session uint64) {
+	a.captureCommandLayout()
+	switch panel {
+	case "command-library":
+		a.commandLibrary = a.commandLibrary.Close(session)
+	case "commands":
+		a.commandPanel.State = a.commandPanel.WithVisibility(false, session)
+	}
+}
+func (a *App) yieldCommandWindow(panel string) {
+	switch panel {
+	case "command-library":
+		a.commandLibrary = a.commandLibrary.Closed()
+	case "commands":
+		a.commandPanel.State = a.commandPanel.Closed()
+	}
+}
+func (a *App) showCommandPanel(session uint64) {
+	a.commandPanel.State = a.commandPanel.WithVisibility(true, session)
 }

@@ -1,5 +1,8 @@
 package app
 
+// Cross-feature coordination. Connect stored undo entries to their metadata and detached
+// feature payloads.
+
 import (
 	"xggit/internal/bookmark"
 	"xggit/internal/feature/undo"

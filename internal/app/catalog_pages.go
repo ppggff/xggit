@@ -1,5 +1,8 @@
 package app
 
+// Cross-feature coordination. Connect catalog commands to the active workspace, its panels
+// and their failure reports.
+
 import (
 	"xggit/internal/cmdexec"
 	"xggit/internal/connectionview"
@@ -15,8 +18,8 @@ func (a *App) catalogHost() catalog.Host { return catalogHost{featureHost{a}} }
 func (h catalogHost) Catalog() *catalog.Engine { return &h.a.catalog }
 func (h catalogHost) Opening() bool            { return h.a.openJob.Busy || len(h.a.openQueue) > 0 }
 func (h catalogHost) Covered() bool            { return h.a.navigator.Open() || h.a.otherWorkspacePanelOpen() }
-func (h catalogHost) Front() bool              { return h.a.managementSection == "catalog" }
-func (h catalogHost) ShowFront()               { h.a.managementSection = "catalog" }
+func (h catalogHost) Front() bool              { return h.a.management.Section() == "catalog" }
+func (h catalogHost) ShowFront()               { h.a.showCatalogSection() }
 
 func (h catalogHost) Reading() (string, connectionview.Reading, bool) {
 	return h.a.connectionUI.CatalogReading()
@@ -27,20 +30,7 @@ func (h catalogHost) Rename(renames []catalog.Rename) {
 	if w == nil {
 		return
 	}
-	for _, rename := range renames {
-		renameInputs(rename, w.inputs)
-		renameInputs(rename, w.restoreInputs)
-		w.focus, w.restoreFocus = rename.Apply(w.focus), rename.Apply(w.restoreFocus)
-	}
-}
-
-func renameInputs(rename catalog.Rename, positions map[string]inputPosition) {
-	for key, position := range positions {
-		if next := rename.Apply(key); next != key {
-			positions[next] = position
-			delete(positions, key)
-		}
-	}
+	w.renameInputKeys(renames)
 }
 
 func (h catalogHost) CloseOthers(e *cmdexec.Execution) {
@@ -54,7 +44,7 @@ func (a *App) catalogToken() string { return a.catalog.Token(a.commandRun()) }
 // catalogProblem is why the last command of the window failed, or "".
 func (a *App) catalogProblem() string {
 	return a.catalog.State.Problem(func(request string) string {
-		if e := a.commands.executions[request]; e != nil && e.Kernel.Result.Status == "failed" && e.Kernel.Result.Error != nil {
+		if e := a.commands.Execution(request); e != nil && e.Kernel.Result.Status == "failed" && e.Kernel.Result.Error != nil {
 			return e.Kernel.Result.Error.Message
 		}
 		return ""
@@ -65,13 +55,13 @@ func (a *App) catalogProblem() string {
 // application already shows another problem.
 func (a *App) catalogFailure(err error) {
 	if old, notice := a.catalog.Failed(err); a.error == "" || a.error == old {
-		a.error = notice
+		a.reportError(notice)
 	}
 }
 
 func (a *App) catalogRecovered() {
 	if old := a.catalog.Recovered(); a.error == old {
-		a.error = ""
+		a.reportError("")
 	}
 }
 
@@ -84,4 +74,8 @@ func (a *App) openSources() []repocatalog.Reference {
 		}
 	}
 	return out
+}
+
+func (a *App) setCatalogPath(value string) {
+	a.catalog.State = a.catalog.State.WithPath(value)
 }

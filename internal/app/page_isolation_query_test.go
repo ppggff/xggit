@@ -10,12 +10,12 @@ import (
 func TestPageIsolationAppliedRefreshKeepsNewScopeIntent(t *testing.T) {
 	a, p, wait, main, topic := referenceFixture(t)
 	s := a.current()
-	readRun(t, a, wait, "history.scope", cmdexec.Args{Page: p.id, Mode: "only", Target: main})
+	readRun(t, a, wait, "history.scope", historyMenuInput{Page: p.id, Mode: "only", Target: main})
 	applied := cloneFilterState(p.timeline.AppliedFilter())
 	p.timeline = p.timeline.WithReferenceMode("selected")
 	p.timeline = p.timeline.WithIncluded(map[string]bool{topic: true})
 	p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("unsubmitted draft"))
-	p.failedQuery = &QueryFailure{Kind: "history", Status: "failed", Scope: &filterState{ReferenceMode: "selected", Included: cloneFlags(p.timeline.Included())}, Error: "fixture failure"}
+	p.restoreQueryStatus(&QueryFailure{Kind: "history", Status: "failed", Scope: &filterState{ReferenceMode: "selected", Included: cloneFlags(p.timeline.Included())}, Error: "fixture failure"}, nil)
 	before := captureInputs(p)
 	prepareHistoryRefresh(p)
 	q := restoreHistoryQuery(s, p, *p.listTarget(), a.historyBatchSize())
@@ -25,7 +25,7 @@ func TestPageIsolationAppliedRefreshKeepsNewScopeIntent(t *testing.T) {
 	if !reflect.DeepEqual(q.Tips, s.tips(&context)) {
 		t.Fatal("refresh submitted failed scope instead of Applied")
 	}
-	if !p.timeline.Included()[topic] || p.failedQuery == nil || !reflect.DeepEqual(before, captureInputs(p)) {
+	if !p.timeline.Included()[topic] || p.queries.Failed() == nil || !reflect.DeepEqual(before, captureInputs(p)) {
 		t.Fatal("refresh erased requested range or draft")
 	}
 	saved := decodeAppSavedPage(encodeAppSavedPage(capturePage(p)))
@@ -42,16 +42,16 @@ func TestPageIsolationPendingQueryRestoresAsRetryableIntent(t *testing.T) {
 	trackQuery(p, request)
 	p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("new unsubmitted draft"))
 	saved := decodeAppSavedPage(encodeAppSavedPage(capturePage(p)))
-	if p.requestedQuery.Status != "running" || saved.RequestedQuery.Status != "interrupted" {
+	if p.queries.Requested().Status != "running" || saved.RequestedQuery.Status != "interrupted" {
 		t.Fatal("serialization mutated live task or lost interrupted intent")
 	}
 	restored := newPage(p.repo, "restored", "history")
 	applyPageInputs(restored, saved)
-	if restored.failedQuery == nil || restored.failedQuery.Query.Text != "submitted" || restored.timeline.Draft().Text() != "new unsubmitted draft" || retryQueryDisabled(restored) != "" {
+	if restored.queries.Failed() == nil || restored.queries.Failed().Query.Text != "submitted" || restored.timeline.Draft().Text() != "new unsubmitted draft" || retryQueryDisabled(restored) != "" {
 		t.Fatal("cold restore lost retry or submitted live draft")
 	}
 	p.primaryJob.Stop()
-	if p.requestedQuery.Status != "interrupted" || p.failedQuery == nil {
+	if p.queries.Requested().Status != "interrupted" || p.queries.Failed() == nil {
 		t.Fatal("cancel silently discarded user intent")
 	}
 }
@@ -59,15 +59,15 @@ func TestPageIsolationPendingQueryRestoresAsRetryableIntent(t *testing.T) {
 func TestPageIsolationRefreshDefersRunningQuery(t *testing.T) {
 	a, p, queue := historyReadFixture(t)
 	s := a.current()
-	query := a.ExecuteUICommand(commandRequest("history.search", string(cmdexec.EncodeArgs(cmdexec.Args{Page: p.id, Query: cmdexec.Text("First"), Kind: "message"}))))
+	query := a.ExecuteUICommand(commandRequest("history.search", string(cmdexec.EncodeArgs(termExample{Page: p.id, Query: cmdexec.Text("First"), Kind: "message"}))))
 	if query.Status != "accepted" {
 		t.Fatalf("query: %s %+v", query.Status, query.Error)
 	}
-	request := p.requestedQuery
+	request := p.queries.Attempt()
 	generation := p.primaryJob.Seq
 	p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("new unsubmitted draft"))
-	refreshed := a.ExecuteUICommand(commandRequest("page.refresh", string(cmdexec.EncodeArgs(cmdexec.Args{Page: p.id}))))
-	if refreshed.Status != "completed" || !p.refreshPending || p.requestedQuery != request || p.primaryJob.Seq != generation {
+	refreshed := a.ExecuteUICommand(commandRequest("page.refresh", string(cmdexec.EncodeArgs(cmdexec.Address{Page: p.id}))))
+	if refreshed.Status != "completed" || !p.refreshPending || p.queries.Attempt() != request || p.primaryJob.Seq != generation {
 		t.Fatalf("refresh interrupted pending query: %s %+v", refreshed.Status, refreshed.Error)
 	}
 	query = waitReadLifecycle(t, a, queue, query)

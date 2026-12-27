@@ -55,7 +55,7 @@ type ColumnsRequest struct {
 
 // ColumnsRequestOf reads them from the arguments that the application's own
 // commands share.
-func ColumnsRequestOf(args cmdexec.Args) ColumnsRequest {
+func ColumnsRequestOf(args ColumnEdit) ColumnsRequest {
 	return ColumnsRequest{ColumnOrder: args.ColumnOrder, ColumnWidths: args.ColumnWidths, Reset: args.Reset != nil && *args.Reset, ProjectionToken: args.ProjectionToken, Repository: args.Repository, Page: args.Page}
 }
 
@@ -75,13 +75,24 @@ func ArrangeColumns(table string, columns tablecolumns.Table, current tablecolum
 	return columns.Apply(current, edit)
 }
 
+// ColumnEdit distinguishes a request to reset the layout from sending an empty order.
+type ColumnEdit struct {
+	cmdexec.Empty
+	ColumnOrder     []string              `json:"columnOrder,omitempty"`
+	ColumnWidths    []cmdexec.ColumnWidth `json:"columnWidths,omitempty"`
+	Reset           *bool                 `json:"reset,omitempty"`
+	ProjectionToken string                `json:"projectionToken,omitempty"`
+	Repository      string                `json:"repository,omitempty"`
+	Page            string                `json:"page,omitempty"`
+}
+
 // ColumnArguments ask for the arrangement a person dragged into place, or for
 // the default when nothing is arranged.
-func ColumnArguments(v tablecolumns.Layout) cmdexec.Args {
+func ColumnArguments(v tablecolumns.Layout) ColumnEdit {
 	if len(v.Order) == 0 && len(v.Widths) == 0 {
-		return cmdexec.Args{Reset: cmdexec.Bool(true)}
+		return ColumnEdit{Reset: cmdexec.Bool(true)}
 	}
-	return cmdexec.Args{ColumnOrder: slices.Clone(v.Order), ColumnWidths: columnWidths(v.Widths)}
+	return ColumnEdit{ColumnOrder: slices.Clone(v.Order), ColumnWidths: columnWidths(v.Widths)}
 }
 
 func ColumnsPresentation(kind string, columns tablecolumns.Columns) PresentationSummary {
@@ -154,4 +165,9 @@ func (v *arrangement[H]) Apply(h H, e *cmdexec.Execution) error {
 		return fmt.Errorf("列布局保存结算已失效")
 	}
 	return nil
+}
+
+func (v ColumnEdit) WithOwner(owner cmdexec.Address) cmdexec.Payload {
+	v.Repository, v.Page = owner.Repository, owner.Page
+	return v
 }

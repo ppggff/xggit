@@ -48,7 +48,7 @@ func comparisonStrip(a *App, p *page) string {
 			state += " selected"
 		}
 		request := f.plan.requests[c.Key]
-		var args cmdexec.Args
+		var args panelExample
 		if err := json.Unmarshal(request.Arguments, &args); err != nil {
 			panic(err)
 		}
@@ -81,17 +81,17 @@ func TestComparisonListControls(t *testing.T) {
 	}
 	panel := func(name string, visible bool) {
 		t.Helper()
-		readRun(t, a, wait, "layout.panel", cmdexec.Args{Panel: name, Visible: cmdexec.Bool(visible)})
+		readRun(t, a, wait, "layout.panel", panelExample{Panel: name, Visible: cmdexec.Bool(visible)})
 	}
 
-	readRun(t, a, wait, "history.select", cmdexec.Args{Mode: "replace", Commits: []string{old.OID, next.OID}})
+	readRun(t, a, wait, "history.select", historyChoiceInput{Mode: "replace", Commits: []string{old.OID, next.OID}})
 	shows("two commits of the history", p, sides, "state: false false 0",
 		"固定比较: comparison.pin", "仅显示比较项: layout.panel comparison-items true", "count: 2 条")
 	panel(compare.Items, true)
 	shows("only the two", p, "view: endpoints", sides, "state: false false -1",
 		"固定比较: comparison.pin", "显示全部历史: layout.panel comparison-items false", "count: 2 条")
-	readRun(t, a, wait, "history.find", cmdexec.Args{Query: cmdexec.Text("First")})
-	readRun(t, a, wait, "history.find", cmdexec.Args{Direction: "next"})
+	readRun(t, a, wait, "history.find", historyMenuInput{Query: cmdexec.Text("First")})
+	readRun(t, a, wait, "history.find", historyMenuInput{Direction: "next"})
 	if p.historyFindReveal == 0 {
 		t.Fatal("the search did not move to its match")
 	}
@@ -102,13 +102,13 @@ func TestComparisonListControls(t *testing.T) {
 	if got := comparisonStrip(a, p); !strings.Contains(got, "state: false false -1\n") {
 		t.Fatal("a row of the whole history is scrolled to", got)
 	}
-	readRun(t, a, wait, "history.find", cmdexec.Args{Query: cmdexec.Text("")})
-	readRun(t, a, wait, "comparison.inspect", cmdexec.Args{Target: old.OID})
+	readRun(t, a, wait, "history.find", historyMenuInput{Query: cmdexec.Text("")})
+	readRun(t, a, wait, "comparison.inspect", compareExample{Target: old.OID})
 	shows("only the two, one opened", p, "view: endpoints", sides, "state: false false -1",
 		"返回比较: comparison.inspect", "count: 2 条")
-	readRun(t, a, wait, "comparison.inspect", cmdexec.Args{})
+	readRun(t, a, wait, "comparison.inspect", cmdexec.Empty{})
 
-	readRun(t, a, wait, "comparison.pin", cmdexec.Args{})
+	readRun(t, a, wait, "comparison.pin", cmdexec.Empty{})
 	q := a.current().current()
 	shows("pinned", q, "view: endpoints", sides, "state: true false -1",
 		"提交差距: layout.panel comparison-history true", "紧凑显示: layout.panel comparison-compact true")
@@ -148,10 +148,10 @@ func TestComparisonListControls(t *testing.T) {
 	between("of the file, being read", "README.md", ofFile, "empty: 正在读取比较历史…")
 	read(nil)
 	between("of the file", "README.md", ofFile, "warning: 旧侧独有 0 · 新侧独有 1 · README.md", "short: 旧 0 · 新 1", "path: README.md")
-	readRun(t, a, wait, "comparison.inspect", cmdexec.Args{Target: next.OID})
+	readRun(t, a, wait, "comparison.inspect", compareExample{Target: next.OID})
 	between("of the file, one opened", "README.md", append([]string{"返回比较: comparison.inspect"}, ofFile...),
 		"warning: 旧侧独有 0 · 新侧独有 1 · README.md", "short: 旧 0 · 新 1", "path: README.md")
-	readRun(t, a, wait, "comparison.inspect", cmdexec.Args{})
+	readRun(t, a, wait, "comparison.inspect", cmdexec.Empty{})
 
 	q.pageState = q.withPath("")
 	between("of no file", "", ofFile, "empty: 选择文件以筛选比较历史")

@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"os"
 	"reflect"
 	"slices"
 	"strings"
@@ -56,7 +57,7 @@ func TestAboutLinkAnswersForEveryStateOfItsWindow(t *testing.T) {
 		}
 		if tried := tc.status != "rejected"; (opened == 1) != tried || (len(r.Receipts) == 1) != (tc.status == "completed") {
 			t.Error(tc.name, "opened", opened, r.Receipts)
-		} else if e := a.commands.executions[r.RequestID]; tried && !e.ApplicationControl {
+		} else if e := a.commands.Execution(r.RequestID); tried && !e.ApplicationControl {
 			t.Error(tc.name, "closing the window would cancel other work")
 		}
 	}
@@ -91,7 +92,7 @@ func installSample(t *testing.T, f feature.Feature[sampleHost]) {
 	bound := bindFeature(f, func(target availabilityContext) sampleHost {
 		return sampleHost{featureHost{target.App}, target.owner, target.page}
 	})
-	definitions := buildCommandDefinitions()
+	definitions := buildCommandDefinitions(registeredFeatures())
 	for _, c := range bound.commands {
 		formalCommandRoutes[featureHandler(c.ID)] = c.route
 		definitions = append(definitions, c.command())
@@ -157,7 +158,7 @@ func TestFeatureRulesAndPreparationSeeTheNamedPage(t *testing.T) {
 	repository := s.repo.Identity()
 	form := func(id string, values map[string]string) string {
 		asked = ""
-		a.commands.panel.State = a.commands.panel.WithForm(a.commands.panel.ID(), values)
+		a.commandPanel.State = a.commandPanel.WithForm(a.commandPanel.ID(), values)
 		d, _ := findCommand(id)
 		return a.commandFormDisabled(d.UICommandSpec)
 	}
@@ -218,7 +219,7 @@ func TestFeatureRulesAndPreparationSeeTheNamedPage(t *testing.T) {
 		t.Error("a repository without pages", code, prepared)
 	}
 	page, _ := findCommand("sample.page")
-	named := cmdexec.Args{DomainRaw: json.RawMessage(`{}`)}
+	named := commandInput{DomainRaw: json.RawMessage(`{}`)}
 	if asked = ""; a.commandDisabledWith(page, named) == "" || asked != "" {
 		t.Error("asked without a page", asked)
 	}
@@ -242,8 +243,8 @@ func TestFeatureRuleNeedsACondition(t *testing.T) {
 func TestRulesReadingArgumentsBelongToCommandsThatNameTheirPage(t *testing.T) {
 	for _, d := range commandDefinitions() {
 		switch d.contract.availability {
-		case availablePageCreation, "page-close", "history-load":
-			if d.admission == feature.AdmitForeground || d.admission == feature.AdmitExplicitOwner && !commandNeedsPage(d, cmdexec.Args{}) {
+		case "page-creation", "page-close", "history-load":
+			if d.admission == feature.AdmitForeground || d.admission == feature.AdmitExplicitOwner && !commandNeedsPage(d, commandInput{}) {
 				t.Error("asked about the foreground with arguments:", d.ID)
 			}
 		}
@@ -274,6 +275,19 @@ func TestEveryFeatureCommandIsListedOnce(t *testing.T) {
 			t.Fatal("missing or repeated feature", f.name)
 		}
 		names[f.name] = true
+		if len(f.commands) == 0 && len(f.states) == 0 && len(f.parts) == 0 {
+			t.Errorf("%s declares neither commands nor observation or checkpoint state", f.name)
+		}
+		for _, contract := range f.states {
+			if contract.ID == "" || len(contract.Fields) == 0 || len(contract.Owners) == 0 || contract.Default == "" || contract.Restore == "" || contract.Save == "" || contract.SaveFailure == "" {
+				t.Errorf("incomplete state declaration for %s", f.name)
+			}
+			for _, field := range contract.Fields {
+				if !commandStateFieldExists(reflect.TypeFor[UIStateSnapshot](), strings.Split(field, ".")) {
+					t.Errorf("unknown state field for %s: %s", f.name, field)
+				}
+			}
+		}
 		for _, c := range f.commands {
 			d, ok := findCommand(c.ID)
 			if !ok || d.handler != featureHandler(c.ID) {
@@ -281,6 +295,24 @@ func TestEveryFeatureCommandIsListedOnce(t *testing.T) {
 			}
 			listed[string(d.handler)] = true
 		}
+	}
+	// A feature without commands must also declare how its observations
+	// survive a page change or restart.
+	entries, err := os.ReadDir("../feature")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, entry := range entries {
+		if !entry.IsDir() || entry.Name() == "testdata" {
+			continue
+		}
+		if !names[entry.Name()] {
+			t.Errorf("missing feature registration for %s", entry.Name())
+		}
+		delete(names, entry.Name())
+	}
+	for extra := range names {
+		t.Errorf("registration without a feature package: %s", extra)
 	}
 	for _, d := range commandDefinitions() {
 		if strings.HasPrefix(string(d.handler), "feature:") && !listed[string(d.handler)] {

@@ -109,15 +109,15 @@ func TestSearchMenuActsOnce(t *testing.T) {
 	p.search = marked
 
 	broken, unable, wrong := menu()
-	broken.menu["broken"] = search.Action{Command: "results.export", Arguments: cmdexec.Args{Mode: "bad"}}
+	broken.menu["broken"] = search.Action{Command: "results.export", Arguments: search.ControlInput{Mode: "bad"}}
 	if r := unable.Choose(searchcommand.MenuChoice{Scope: wrong.Scope(), Key: "broken"}); r.Error == "" || r.Status != "rejected" {
 		t.Error("the command refused and nobody is told", r)
 	}
 	refused("after a refusal", unable.Choose(searchcommand.MenuChoice{Scope: wrong.Scope(), Key: "broken"}), gone)
 
-	before := len(a.commands.order)
+	before := a.commands.Len()
 	r := client.Choose(searchcommand.MenuChoice{Scope: shown.Scope(), Key: open})
-	if r.RequestID == "" || r.Status == "rejected" || r.Error != "" || len(a.commands.order) != before+1 || a.commands.executions[r.RequestID].Result.CommandID != "results.open" {
+	if r.RequestID == "" || r.Status == "rejected" || r.Error != "" || a.commands.Len() != before+1 || a.commands.Execution(r.RequestID).Result.CommandID != "results.open" {
 		t.Fatal(r)
 	}
 	refused("twice", client.Choose(searchcommand.MenuChoice{Scope: shown.Scope(), Key: open}), gone)
@@ -132,11 +132,11 @@ func TestSelectingMatchesElsewhereKeepsWhatIsOpening(t *testing.T) {
 	for _, command := range []string{"search.select", "search.navigate"} {
 		a, p, _ := resultSearchFixture(t)
 		s := a.current()
-		args := func(row int) cmdexec.Args {
+		args := func(row int) cmdexec.Payload {
 			hit := p.search.Matches()[row]
-			v := cmdexec.Args{Page: p.id, Repository: s.repo.Identity(), Path: hit.Path, Line: strconv.Itoa(hit.Line)}
+			v := searchExample{Page: p.id, Repository: s.repo.Identity(), Path: hit.Path, Line: strconv.Itoa(hit.Line)}
 			if command == "search.navigate" {
-				v = cmdexec.Args{Page: p.id, Repository: s.repo.Identity(), Direction: "next"}
+				v = searchExample{Page: p.id, Repository: s.repo.Identity(), Direction: "next"}
 			}
 			return v
 		}
@@ -204,7 +204,7 @@ func TestWhichCodeSearchesAreRecorded(t *testing.T) {
 	if got := records(); len(got) == 0 || !got[0].Code() || got[0].Query.Text != "e" || got[0].Revision != p.sourceRev {
 		t.Fatal("the search was not recorded", got)
 	}
-	ran := func(command string, args cmdexec.Args, status, body string, count, kept int) {
+	ran := func(command string, args searchExample, status, body string, count, kept int) {
 		t.Helper()
 		delete(a.prefs.Searches, recordKey(p.repo))
 		args.Page, args.Repository = p.id, p.repo.Identity()
@@ -222,11 +222,11 @@ func TestWhichCodeSearchesAreRecorded(t *testing.T) {
 			t.Error(command, r.Status, r.Error, got, records())
 		}
 	}
-	code := func(text string, regexp bool) cmdexec.Args {
-		return cmdexec.Args{Kind: "code", Query: cmdexec.Text(text), Regexp: cmdexec.Bool(regexp)}
+	code := func(text string, regexp bool) searchExample {
+		return searchExample{Kind: "code", Query: cmdexec.Text(text), Regexp: cmdexec.Bool(regexp)}
 	}
 	ran("history.search", code("^", true), "completed", "ready", 5, 1)
-	ran("page.refresh", cmdexec.Args{}, "completed", "ready", 5, 0)
+	ran("page.refresh", searchExample{}, "completed", "ready", 5, 0)
 	ran("history.search", code("[", true), "failed", "failed", 0, 0)
 	chosen := p.search.Matches()[0]
 	p.search = p.search.Within([]searchread.Target{{Path: chosen.Path, Line: chosen.Line}})

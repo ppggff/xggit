@@ -1,10 +1,9 @@
 package app
 
-// Cross-feature coordination. Bind the editor, pending Git scan and focus
-// transfer to one page.
+// Cross-feature coordination. Bind the editor, pending Git scan and focus transfer to one
+// page.
 
 import (
-	"xggit/internal/cmdexec"
 	"xggit/internal/feature"
 	"xggit/internal/feature/history"
 	"xggit/internal/gitread"
@@ -76,8 +75,8 @@ func (p *page) locateSteps(l historyLocateState) history.Steps {
 
 // All entry points use this preparation before publication. Rejection must
 // leave the previous intent, result and timer intact.
-func (p *page) historyLocateAction(args cmdexec.Args, focus navigationFocus, after feature.PresentationSummary) (feature.PresentationSummary, func(), error) {
-	if err := historyEdit(args).ValidateAction(); err != nil {
+func (p *page) historyLocateAction(args history.Plan, focus navigationFocus, after feature.PresentationSummary) (feature.PresentationSummary, func(), error) {
+	if err := args.ValidateAction(); err != nil {
 		return after, nil, err
 	}
 	l := p.historyLocate()

@@ -1,5 +1,8 @@
 package app
 
+// Cross-feature coordination. Connect the repository undo stack to live pages and
+// feature-specific inverse actions.
+
 import (
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
@@ -77,4 +80,12 @@ type inverseAction interface {
 }
 type inversePlan interface {
 	applyInverse(*App, *cmdexec.Execution, *undoReplayIntent) error
+}
+
+func (s *session) sealUndoGroup(entries []string, group undo.Group) {
+	s.undo = s.undo.Seal(entries, group)
+}
+
+func (s *session) bindUndoRead(p *page) {
+	s.undoRun.cancel = func() { p.stopPrimaryRead() }
 }

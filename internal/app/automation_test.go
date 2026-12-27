@@ -21,11 +21,11 @@ func TestAutomationProjectionsPureAndAllowlisted(t *testing.T) {
 	setPathInput(a, "PRIVATE-DRAFT")
 	p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("PRIVATE-DRAFT"))
 	a.prefs.GitExecutable = "PRIVATE-PROGRAM"
-	r := auxiliaryRun(t, a, "layout.panel", cmdexec.Args{Panel: "sidebar", Visible: cmdexec.Bool(false)})
-	a.commands.executions[r.RequestID].Result.Data = "PRIVATE-BODY"
+	r := auxiliaryRun(t, a, "layout.panel", panelExample{Panel: "sidebar", Visible: cmdexec.Bool(false)})
+	a.commands.Execution(r.RequestID).Result.Data = "PRIVATE-BODY"
 	before := a.UIState()
 	records := len(a.actions.Snapshot())
-	n := len(a.commands.order)
+	n := a.commands.Len()
 	for _, q := range []automation.Request{{Method: "state"}, {Method: "commands"}, {Method: "result", Run: a.commandRun(), RequestID: r.RequestID}} {
 		got := a.readAutomation(q)
 		if got.Error != nil {
@@ -47,14 +47,14 @@ func TestAutomationProjectionsPureAndAllowlisted(t *testing.T) {
 	if query.Status != "completed" || query.Data.(cli.Status).ReadOnly {
 		t.Fatal(query)
 	}
-	if !reflect.DeepEqual(before, a.UIState()) || len(a.commands.order) != n || len(a.actions.Snapshot()) != records {
+	if !reflect.DeepEqual(before, a.UIState()) || a.commands.Len() != n || len(a.actions.Snapshot()) != records {
 		t.Fatal("observation changed state")
 	}
 }
 func TestAutomationSettingsDraftRestoreDoesNotApply(t *testing.T) {
 	a, _, _ := operationFixture(t)
 	installSettingsViewFixture(a)
-	auxiliaryRun(t, a, "settings.edit", cmdexec.Args{Fields: []cmdexec.FormField{{Name: "automationEnabled", Value: "true"}}})
+	auxiliaryRun(t, a, "settings.edit", settingExample{Fields: []cmdexec.FormField{{Name: "automationEnabled", Value: "true"}}})
 	if a.prefs.AutomationEnabled || a.automation.server != nil || settingsForm(a).AutomationEnabled == nil || !*settingsForm(a).AutomationEnabled {
 		t.Fatal("draft enabled access")
 	}
@@ -70,7 +70,7 @@ func TestAutomationSettingsDraftRestoreDoesNotApply(t *testing.T) {
 	b, _, _ := operationFixture(t)
 	b.resume = &workspaceRuntime{panels: &v.Panels, inputs: v.Inputs}
 	b.restorePanels()
-	if b.prefs.AutomationEnabled || settingsForm(b).AutomationEnabled == nil || !*settingsForm(b).AutomationEnabled || b.automation.server != nil || len(b.commands.order) != 0 {
+	if b.prefs.AutomationEnabled || settingsForm(b).AutomationEnabled == nil || !*settingsForm(b).AutomationEnabled || b.automation.server != nil || b.commands.Len() != 0 {
 		t.Fatal("restore executed draft")
 	}
 	snapshot := a.UIState()
@@ -102,7 +102,7 @@ func TestAutomationConfigureSaveLifecycleAndExpiredUIRead(t *testing.T) {
 	os.Remove(filepath.Join(dir, "settings.json.tmp"))
 	queue := make(chan func(), 32)
 	a.uiPost = func(fn func()) { queue <- fn }
-	auxiliaryRun(t, a, "automation.configure", cmdexec.Args{Enabled: cmdexec.Bool(true)})
+	auxiliaryRun(t, a, "automation.configure", settingExample{Enabled: cmdexec.Bool(true)})
 	if !a.automationState().Running {
 		t.Fatal(a.automationState())
 	}
@@ -125,7 +125,7 @@ func TestAutomationConfigureSaveLifecycleAndExpiredUIRead(t *testing.T) {
 	result := make(chan automation.Response, 1)
 	go func() { result <- a.queryAutomation(context.Background(), automation.Request{Method: "state"}) }()
 	fn = <-queue
-	auxiliaryRun(t, a, "automation.configure", cmdexec.Args{Enabled: cmdexec.Bool(false)})
+	auxiliaryRun(t, a, "automation.configure", settingExample{Enabled: cmdexec.Bool(false)})
 	fn()
 	if v := <-result; v.Error == nil || v.Error.Code != "access_disabled" {
 		t.Fatal("pending query survived disable", v)
@@ -133,7 +133,7 @@ func TestAutomationConfigureSaveLifecycleAndExpiredUIRead(t *testing.T) {
 	if _, err = os.Stat(automation.DiscoveryPath(dir)); !os.IsNotExist(err) {
 		t.Fatal("disabled discovery remains")
 	}
-	auxiliaryRun(t, a, "automation.configure", cmdexec.Args{Enabled: cmdexec.Bool(true)})
+	auxiliaryRun(t, a, "automation.configure", settingExample{Enabled: cmdexec.Bool(true)})
 	next, _ := automation.ReadDiscoveryFile(automation.DiscoveryPath(dir))
 	if old.Token == next.Token || old.Instance != next.Instance || old.Run != next.Run {
 		t.Fatal("reconfiguring should rotate only the transport credential")

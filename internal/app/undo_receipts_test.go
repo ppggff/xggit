@@ -35,21 +35,21 @@ func TestForwardInversePayloadMissingPublicationContractFailsClosed(t *testing.T
 			a, p, wait := readingFixture(t)
 			ensureUndoStorage(t, a)
 			s := a.current()
-			args := cmdexec.Args{Kind: "commit", Target: p.commit.OID, Enabled: cmdexec.Bool(true)}
+			args := refExample{Kind: "commit", Target: p.commit.OID, Enabled: cmdexec.Bool(true)}
 			if id == "page.close" {
 				p = newPage(p.repo, "retain this page", "history")
 				s.pages.Append(p)
 				s.pages.SelectAt(s.pages.Len() - 1)
-				args = cmdexec.Args{Page: p.id}
+				args = refExample{Page: p.id}
 			} else if id == "history.filter.add" {
-				args = cmdexec.Args{Path: "other.txt"}
+				args = refExample{Path: "other.txt"}
 			}
 			before, oldQuery, pages := saveUndo(s.undo.Entries(false)), cloneUIQuery(p.timeline.Query()), s.pages.Len()
 			stars, applied := cmdkernel.Key(a.prefs.Stars), p.timeline.FilterKey()
 			i := builtinCommandRegistry.byID[id]
 			d := builtinCommandRegistry.definitions[i]
 			defer func() { builtinCommandRegistry.definitions[i] = d }()
-			builtinCommandRegistry.definitions[i].formalRoute.prepare = func(a *App, req UICommandRequest, args cmdexec.Args) (*preparedCommand, error) {
+			builtinCommandRegistry.definitions[i].formalRoute.prepare = func(a *App, req UICommandRequest, args commandInput) (*preparedCommand, error) {
 				prepared, err := d.formalRoute.prepare(a, req, args)
 				if err != nil {
 					return nil, err
@@ -77,19 +77,19 @@ func makeLinkedUndo(t *testing.T, kind string) (*App, *session, *page, func(cmde
 	var r cmdexec.Result
 	switch kind {
 	case "favorite":
-		r = readRun(t, a, wait, "favorite.set", cmdexec.Args{Kind: "commit", Target: p.commit.OID, Name: "Fixture", Enabled: cmdexec.Bool(true)})
+		r = readRun(t, a, wait, "favorite.set", referenceMenuInput{Kind: "commit", Target: p.commit.OID, Name: "Fixture", Enabled: cmdexec.Bool(true)})
 	case "filter":
-		r = readRun(t, a, wait, "history.filter.add", cmdexec.Args{Path: "other.txt"})
+		r = readRun(t, a, wait, "history.filter.add", historyMenuInput{Path: "other.txt"})
 	case "scope":
 		refs, err := p.repo.Refs(t.Context())
 		if err != nil {
 			t.Fatal(err)
 		}
 		s.refs = refs
-		r = readRun(t, a, wait, "history.scope", cmdexec.Args{Mode: "only", Target: "refs/heads/" + p.repo.Branch})
+		r = readRun(t, a, wait, "history.scope", historyMenuInput{Mode: "only", Target: "refs/heads/" + p.repo.Branch})
 	case "close-page":
-		readRun(t, a, wait, "file.blame", cmdexec.Args{Revision: p.commit.OID, Path: "README.md"})
-		r = readRun(t, a, wait, "page.close", cmdexec.Args{})
+		readRun(t, a, wait, "file.blame", tabExample{Revision: p.commit.OID, Path: "README.md"})
+		r = readRun(t, a, wait, "page.close", cmdexec.Empty{})
 	default:
 		t.Fatal(kind)
 	}
@@ -142,7 +142,7 @@ func TestUndoReceiptAllOriginalPayloadsBindOnlyCommittedEffects(t *testing.T) {
 				t.Fatal("association did not round-trip")
 			}
 			count := s.undo.Len(false)
-			e := a.commands.executions[r.RequestID]
+			e := a.commands.Execution(r.RequestID)
 			for _, receipt := range r.Receipts {
 				a.consumeUndoReceipt(e, receipt)
 			}
@@ -158,7 +158,7 @@ func TestUndoReceiptReplayAndRestartKeepOriginAndLatest(t *testing.T) {
 		t.Run(kind, func(t *testing.T) {
 			a, s, _, wait, _ := makeLinkedUndo(t, kind)
 			original := s.undo.At(false, 0)
-			r := readRun(t, a, wait, "history.undo", cmdexec.Args{})
+			r := readRun(t, a, wait, "history.undo", cmdexec.Empty{})
 			if s.undo.Len(false) != 0 || s.undo.Len(true) != 1 {
 				t.Fatal("undo position not moved")
 			}
@@ -189,9 +189,9 @@ func TestUndoReceiptReplayAndRestartKeepOriginAndLatest(t *testing.T) {
 			s.undo = restoredUndoHistory(s.undo.Entries(false), loadUndo(saved))
 			b := &App{prefs: a.prefs, sessions: workspacenav.Of(s), resume: a.resume}
 			q := fileSelectionQueue(b)
-			count := len(b.commands.order)
+			count := b.commands.Len()
 			b.UIState()
-			if len(b.commands.order) != count || !reflect.DeepEqual(c.origin, s.undo.At(true, 0).origin) {
+			if b.commands.Len() != count || !reflect.DeepEqual(c.origin, s.undo.At(true, 0).origin) {
 				t.Fatal("restore/query replayed a command")
 			}
 			redo := b.ExecuteUICommand(b.pageCommandRequest("history.redo", `{}`))
@@ -215,7 +215,7 @@ func TestUndoReceiptRecordingClearAndLegacyRemainIndependent(t *testing.T) {
 		a.actions.Clear()
 		a.actions.SetEnabled(false)
 		a.prefs.OperationsDisabled = true
-		r := readRun(t, a, wait, "favorite.set", cmdexec.Args{Kind: "commit", Target: p.commit.OID, Enabled: cmdexec.Bool(true)})
+		r := readRun(t, a, wait, "favorite.set", referenceMenuInput{Kind: "commit", Target: p.commit.OID, Enabled: cmdexec.Bool(true)})
 		c := a.current().undo.At(false, 0)
 		if c.origin == nil || c.origin.OperationID != "" || len(a.actions.Snapshot()) != 0 {
 			t.Fatal("disabled recorder blocked original inverse association")
@@ -227,13 +227,13 @@ func TestUndoReceiptRecordingClearAndLegacyRemainIndependent(t *testing.T) {
 	a.actions.Clear()
 	a.actions.SetEnabled(false)
 	a.prefs.OperationsDisabled = true
-	r := readRun(t, a, wait, "history.undo", cmdexec.Args{})
+	r := readRun(t, a, wait, "history.undo", cmdexec.Empty{})
 	c := s.undo.At(true, 0)
 	if len(a.actions.Snapshot()) != 0 || !reflect.DeepEqual(c.origin, original.origin) || c.latest.OperationID != "" {
 		t.Fatal("operation retention controlled undo")
 	}
 	assertUndoLink(t, c.latest, r, "undo.applied", c)
-	if r := a.ExecuteUICommand(a.pageCommandRequest("operations.receipts", string(cmdexec.EncodeArgs(cmdexec.Args{Target: original.origin.OperationID})))); r.Status != "rejected" {
+	if r := a.ExecuteUICommand(a.pageCommandRequest("operations.receipts", string(cmdexec.EncodeArgs(actionExample{Target: original.origin.OperationID})))); r.Status != "rejected" {
 		t.Fatal("cleared record unexpectedly restored")
 	}
 	// Legacy payloads remain unknown; an explicit Undo can add a new Latest but
@@ -248,7 +248,7 @@ func TestUndoReceiptRecordingClearAndLegacyRemainIndependent(t *testing.T) {
 	if before.Linked || before.ID != "" || before.Origin != nil || before.Latest != nil {
 		t.Fatal("legacy load invented provenance")
 	}
-	r = readRun(t, a, wait, "history.undo", cmdexec.Args{})
+	r = readRun(t, a, wait, "history.undo", cmdexec.Empty{})
 	legacy := s.undo.At(true, 0)
 	if legacy.origin != nil || legacy.latest == nil || legacy.id == "" || a.UIState().Repositories[0].Undo.NextRedo.Linked {
 		t.Fatal("legacy original origin was fabricated")
@@ -260,7 +260,7 @@ func TestUndoReceiptNoChangePersistenceFailureAndAsyncCancel(t *testing.T) {
 	t.Run("no-change", func(t *testing.T) {
 		a, s, p, wait, _ := makeLinkedUndo(t, "favorite")
 		c := s.undo.At(false, 0)
-		r := readRun(t, a, wait, "favorite.set", cmdexec.Args{Kind: "commit", Target: p.commit.OID, Enabled: cmdexec.Bool(true)})
+		r := readRun(t, a, wait, "favorite.set", referenceMenuInput{Kind: "commit", Target: p.commit.OID, Enabled: cmdexec.Bool(true)})
 		if len(r.Receipts) != 0 || s.undo.Len(false) != 1 || !reflect.DeepEqual(c, s.undo.At(false, 0)) {
 			t.Fatal("no-change favorite invented undo")
 		}
@@ -291,7 +291,7 @@ func TestUndoReceiptNoChangePersistenceFailureAndAsyncCancel(t *testing.T) {
 		case <-time.After(10 * time.Second):
 			t.Fatal("no queued undo history")
 		}
-		auxiliaryRun(t, a, "search.input", cmdexec.Args{Query: cmdexec.Text("unsubmitted newer draft")})
+		auxiliaryRun(t, a, "search.input", historyMenuInput{Query: cmdexec.Text("unsubmitted newer draft")})
 		late()
 		got, _ := a.UICommandResult(r.RequestID)
 		if got.Status != "canceled" || s.undo.Len(true) != 0 || s.undo.Len(false) != 1 || !reflect.DeepEqual(original, s.undo.At(false, 0)) || p.timeline.Draft().Text() != "unsubmitted newer draft" {
@@ -387,21 +387,21 @@ func TestUndoReceiptInvalidLinksPreserveOriginalPayload(t *testing.T) {
 			}
 		})
 	}
-	count := len(a.commands.order)
+	count := a.commands.Len()
 	state := a.UIState()
 	state.Repositories[0].Undo.NextUndo.Origin.CommandID = "mutated"
-	if len(a.commands.order) != count || s.undo.At(false, 0).origin.CommandID == "mutated" {
+	if a.commands.Len() != count || s.undo.At(false, 0).origin.CommandID == "mutated" {
 		t.Fatal("pure query changed link")
 	}
 }
 
 func TestUndoReceiptWorkspaceRoundTripKeepsDraftWithoutReplay(t *testing.T) {
 	a, s, p, wait, _ := makeLinkedUndo(t, "favorite")
-	readRun(t, a, wait, "history.undo", cmdexec.Args{})
+	readRun(t, a, wait, "history.undo", cmdexec.Empty{})
 	p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("unsubmitted undo draft"))
-	a.commands.panel.State = a.commands.panel.WithVisibility(true, a.commands.panel.Session())
-	a.commands.panel.State = a.commands.panel.WithForm("history.redo", a.commands.panel.Values())
-	a.commands.panel.State = a.commands.panel.WithForm(a.commands.panel.ID(), map[string]string{})
+	a.commandPanel.State = a.commandPanel.WithVisibility(true, a.commandPanel.Session())
+	a.commandPanel.State = a.commandPanel.WithForm("history.redo", a.commandPanel.Values())
+	a.commandPanel.State = a.commandPanel.WithForm(a.commandPanel.ID(), map[string]string{})
 	a.resume = &workspaceRuntime{inputs: map[string]inputPosition{}}
 	data, err := a.workspaceSnapshot()
 	if err != nil {
@@ -415,7 +415,7 @@ func TestUndoReceiptWorkspaceRoundTripKeepsDraftWithoutReplay(t *testing.T) {
 	s.undo = restoredUndoHistory(s.undo.Entries(false), loadUndo(w.Sessions[0].Redo))
 	b := &App{prefs: a.prefs, sessions: workspacenav.Of(s), resume: &workspaceRuntime{panels: &w.Panels}}
 	b.restorePanels()
-	if !reflect.DeepEqual(before, saveUndo(s.undo.Entries(true))) || b.commands.panel.ID() != "history.redo" || len(b.commands.order) != 0 || p.timeline.Draft().Text() != "unsubmitted undo draft" {
+	if !reflect.DeepEqual(before, saveUndo(s.undo.Entries(true))) || b.commandPanel.ID() != "history.redo" || b.commands.Len() != 0 || p.timeline.Draft().Text() != "unsubmitted undo draft" {
 		t.Fatal("workspace restore replayed/lost undo or drafts")
 	}
 	// Schema and original input state are not converted into executable history.

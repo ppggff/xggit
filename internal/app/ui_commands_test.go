@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 	"unicode"
+	"xggit/internal/feature/pages"
 
 	"xggit/internal/bookmark"
 	"xggit/internal/cmdexec"
@@ -22,12 +23,17 @@ func commandRequest(id, args string) UICommandRequest {
 
 func testUICommandExecution(t *testing.T, id string) *cmdexec.Execution {
 	t.Helper()
+	return testCommandWithIntent(t, id, &auxiliaryIntent{})
+}
+
+func testCommandWithIntent(t *testing.T, id string, intent any) *cmdexec.Execution {
+	t.Helper()
 	result := cmdexec.Result{Version: 1, RequestID: newCommandRequestID(), CommandID: id}
 	k, err := cmdkernel.New(context.Background(), cmdkernel.Start{ExecutionID: result.RequestID, CommandID: id})
 	if err != nil {
 		t.Fatal(err)
 	}
-	e := cmdexec.New(result, k, &auxiliaryIntent{})
+	e := cmdexec.New(result, k, intent)
 	t.Cleanup(func() { e.Kernel.Cancel("test_cleanup", "test ended") })
 	return e
 }
@@ -194,13 +200,13 @@ func TestCommandFileSourcePreservesRenameOldSideAndExplicitTargets(t *testing.T)
 	p.currentPath = "new.go"
 	p.Side = 1
 	p.Comparison = gitread.Comparison{Old: strings.Repeat("a", 40), New: strings.Repeat("b", 40)}
-	rev, file := commandFileSource("file.history", p, cmdexec.Args{})
+	rev, file := (openingLocations{page: p}).File(true, "", "")
 	if rev != p.Comparison.Old || file != "old.go" {
 		t.Fatal(rev, file)
 	}
 	p.file.Mode = "160000"
-	args := cmdexec.Args{Revision: p.Comparison.New, Path: "normal.go"}
-	if _, _, err := a.preparePageCreation("file.blame", args, a.current(), p); err != nil {
+	args := tabExample{Revision: p.Comparison.New, Path: "normal.go"}
+	if _, err := pages.File(cmdexec.Address{}, args.Revision, args.Path, true).Prepare(openingSource{a: a, owner: a.current(), origin: p}); err != nil {
 		t.Fatal("unrelated selected submodule blocked explicit file", err)
 	}
 }
@@ -209,14 +215,16 @@ func TestRepeatedEmptyLocateSearchRemainsInvalid(t *testing.T) {
 	p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithKind("提交 ID / 引用"))
 	for i := 0; i < 2; i++ {
 		d, _ := findCommand("history.search")
-		if _, err := d.formalRoute.prepare(a, commandRequest("history.search", `{"query":""}`), cmdexec.Args{}); err == nil {
+		if _, err := d.formalRoute.prepare(a, commandRequest("history.search", `{"query":""}`), commandInput{}); err == nil {
 			t.Fatal("empty locate accepted")
 		}
 	}
 }
 func TestCommandKeepsLoadedListButReportsNestedContentError(t *testing.T) {
 	a, _, p := operationFixture(t)
-	e := testUICommandExecution(t, "file.history")
+	// This fixture exercises task settlement without opening a page. The
+	// execution needs a reader, with the same empty target as its nested slot.
+	e := testCommandWithIntent(t, "file.history", workIntent{})
 	a.commands.active = e
 	j := cmdexec.Slot{Busy: true}
 	a.trackUICommandTask(a.commands.active, a.commands.activeTask, &j, "load-commit", "r", 1, 0)
@@ -233,15 +241,15 @@ func TestCommandKeepsLoadedListButReportsNestedContentError(t *testing.T) {
 }
 func TestRestoredCommandFormNeverReplaysMutation(t *testing.T) {
 	a, _, _ := operationFixture(t)
-	openTestPanel(t, a, "commands.open", cmdexec.Args{Target: "layout.panel"})
-	a.commands.panel.State = a.commands.panel.WithField("visible", "false")
+	openTestPanel(t, a, "commands.open", formExample{Target: "layout.panel"})
+	a.commandPanel.State = a.commandPanel.WithField("visible", "false")
 	saved := a.snapshotCommandPanel()
 	b, _, _ := operationFixture(t)
 	b.restoreCommandPanel(saved)
-	if b.prefs.SidebarHidden || !b.commands.panel.Open() || b.commands.panel.ID() != "layout.panel" || b.commands.panel.Value("visible") != "false" {
+	if b.prefs.SidebarHidden || !b.commandPanel.Open() || b.commandPanel.ID() != "layout.panel" || b.commandPanel.Value("visible") != "false" {
 		t.Fatal("form was lost or executed")
 	}
-	if b.commands.panel.result.CommandID != "ui.state" || len(b.actions.Snapshot()) != 0 {
+	if b.commandPanel.result.CommandID != "ui.state" || len(b.actions.Snapshot()) != 0 {
 		t.Fatal("restoration replayed action")
 	}
 }
@@ -282,7 +290,7 @@ func TestCommandStateReportsTreeExpansionAndGuardsUndoChanges(t *testing.T) {
 // directly and therefore exercise the production admission unchanged.
 func (a *App) pageCommandRequest(id, raw string) UICommandRequest {
 	req := commandRequest(id, raw)
-	var args cmdexec.Args
+	var args commandInput
 	if json.Unmarshal(req.Arguments, &args) != nil {
 		return req
 	}
@@ -300,6 +308,6 @@ func (a *App) pageCommandRequest(id, raw string) UICommandRequest {
 	return req
 }
 
-func (a *App) pageExportRequest(id string, args cmdexec.Args) UICommandRequest {
+func (a *App) pageExportRequest(id string, args cmdexec.Payload) UICommandRequest {
 	return a.pageCommandRequest(id, string(cmdexec.EncodeArgs(args)))
 }

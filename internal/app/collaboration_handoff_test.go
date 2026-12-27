@@ -15,7 +15,7 @@ import (
 
 func TestCollaborationTodoInlineCreateAndUpdateShowsSavedDetails(t *testing.T) {
 	a, history, wait := collaborationFixture(t)
-	readRun(t, a, wait, "todo.open", cmdexec.Args{})
+	readRun(t, a, wait, "todo.open", cmdexec.Empty{})
 	p := a.current().current()
 	tt := ui.NewTester(a.view, 1200, 900)
 	click := func(label string) {
@@ -29,8 +29,8 @@ func TestCollaborationTodoInlineCreateAndUpdateShowsSavedDetails(t *testing.T) {
 	tt.Type("Review inline layout")
 	click("Todo 正文")
 	tt.Type("Keep the description aligned")
-	readRun(t, a, wait, "page.activate", cmdexec.Args{Page: history.id})
-	readRun(t, a, wait, "page.activate", cmdexec.Args{Page: p.id})
+	readRun(t, a, wait, "page.activate", cmdexec.Address{Page: history.id})
+	readRun(t, a, wait, "page.activate", cmdexec.Address{Page: p.id})
 	tt.Frame()
 	click("创建 Todo")
 	state := a.collaboration.snapshot()
@@ -66,7 +66,7 @@ func TestCollaborationHandoffCompositionBlocksBeforeSteering(t *testing.T) {
 	for _, kind := range []string{"todo", "commit", "line"} {
 		t.Run(kind, func(t *testing.T) {
 			a, h, wait := collaborationFixture(t)
-			readRun(t, a, wait, "todo.open", cmdexec.Args{})
+			readRun(t, a, wait, "todo.open", cmdexec.Empty{})
 			other := a.current().current()
 			p := h
 			if kind == "todo" {
@@ -74,10 +74,10 @@ func TestCollaborationHandoffCompositionBlocksBeforeSteering(t *testing.T) {
 				other = h
 				collabRun(t, a, p, "collaboration.view", collaboration.Request{Kind: "edit", Target: "todo:new"})
 			} else {
-				readRun(t, a, wait, "page.activate", cmdexec.Args{Page: p.id})
+				readRun(t, a, wait, "page.activate", cmdexec.Address{Page: p.id})
 				target := "thread:commit:" + p.commit.OID
 				if kind == "line" {
-					readRun(t, a, wait, "file.select", cmdexec.Args{Path: "other.txt"})
+					readRun(t, a, wait, "file.select", fileSelectionInput{Path: "other.txt"})
 					anchor, err := collaborationLineAnchor(p, "new", 1, 1)
 					if err != nil {
 						t.Fatal(err)
@@ -101,13 +101,13 @@ func TestCollaborationHandoffCompositionBlocksBeforeSteering(t *testing.T) {
 			cancelled := false
 			a.current().undoRun.cancel = func() { cancelled = true }
 			before := a.collaboration.store.Snapshot()
-			roots := len(a.commands.order)
-			request := a.pageCommandRequest("page.activate", string(cmdexec.EncodeArgs(cmdexec.Args{Page: other.id})))
+			roots := a.commands.Len()
+			request := a.pageCommandRequest("page.activate", string(cmdexec.EncodeArgs(cmdexec.Address{Page: other.id})))
 			result := a.ExecuteUICommand(request)
 			if result.Status != "rejected" || result.Error == nil || result.Error.Code != "input_in_progress" {
 				t.Fatalf("not rejected %+v error=%+v", result, result.Error)
 			}
-			if a.current().current() != p || cancelled || len(a.commands.order) != roots {
+			if a.current().current() != p || cancelled || a.commands.Len() != roots {
 				t.Fatal("rejection had navigation/steering effects")
 			}
 			after := a.collaboration.store.Snapshot()
@@ -116,7 +116,7 @@ func TestCollaborationHandoffCompositionBlocksBeforeSteering(t *testing.T) {
 			if string(b) != string(c) {
 				t.Fatal("composition rejection saved input")
 			}
-			same := a.ExecuteUICommand(a.pageCommandRequest("page.activate", string(cmdexec.EncodeArgs(cmdexec.Args{Page: p.id}))))
+			same := a.ExecuteUICommand(a.pageCommandRequest("page.activate", string(cmdexec.EncodeArgs(cmdexec.Address{Page: p.id}))))
 			if same.Error != nil {
 				t.Fatal("same page blocked", same.Error)
 			}
@@ -128,8 +128,8 @@ func TestCollaborationHandoffCompositionBlocksBeforeSteering(t *testing.T) {
 			}
 			tt.Type("中文")
 			tt.Frame()
-			readRun(t, a, wait, "page.activate", cmdexec.Args{Page: other.id})
-			readRun(t, a, wait, "page.activate", cmdexec.Args{Page: p.id})
+			readRun(t, a, wait, "page.activate", cmdexec.Address{Page: other.id})
+			readRun(t, a, wait, "page.activate", cmdexec.Address{Page: p.id})
 			tt.Frame()
 			found := false
 			for _, d := range a.collaboration.store.Snapshot().Drafts {
@@ -146,9 +146,9 @@ func TestCollaborationHandoffCompositionBlocksBeforeSteering(t *testing.T) {
 
 func TestCollaborationHandoffPendingSaveKeepsPage(t *testing.T) {
 	a, p, wait := collaborationFixture(t)
-	readRun(t, a, wait, "todo.open", cmdexec.Args{})
+	readRun(t, a, wait, "todo.open", cmdexec.Empty{})
 	other := a.current().current()
-	readRun(t, a, wait, "page.activate", cmdexec.Args{Page: p.id})
+	readRun(t, a, wait, "page.activate", cmdexec.Address{Page: p.id})
 	collabRun(t, a, p, "collaboration.view", collaboration.Request{Kind: "edit", Target: "thread:commit:" + p.commit.OID})
 	tt := ui.NewTester(a.view, 1200, 900)
 	tt.Frame()
@@ -168,7 +168,7 @@ func TestCollaborationHandoffPendingSaveKeepsPage(t *testing.T) {
 	if a.collaboration.local.Count() != 1 {
 		t.Fatal("failed save not pending")
 	}
-	result := a.ExecuteUICommand(a.pageCommandRequest("page.activate", string(cmdexec.EncodeArgs(cmdexec.Args{Page: other.id}))))
+	result := a.ExecuteUICommand(a.pageCommandRequest("page.activate", string(cmdexec.EncodeArgs(cmdexec.Address{Page: other.id}))))
 	if result.Error == nil || result.Error.Code != "input_save_failed" || a.current().current() != p {
 		t.Fatal("pending input navigated", result.Error)
 	}
@@ -185,7 +185,7 @@ func TestCollaborationHandoffPendingSaveKeepsPage(t *testing.T) {
 	if a.collaboration.local.Count() != 0 {
 		t.Fatal("retry not saved")
 	}
-	readRun(t, a, wait, "page.activate", cmdexec.Args{Page: other.id})
+	readRun(t, a, wait, "page.activate", cmdexec.Address{Page: other.id})
 	for _, d := range a.collaboration.store.Snapshot().Drafts {
 		if d.Page == p.id && d.Body != "saved pending" {
 			t.Fatal("draft changed", d.Body)
@@ -197,9 +197,9 @@ func TestCollaborationHandoffBeforeFrame(t *testing.T) {
 	for _, mode := range []string{"save", "failure", "foreign-draft"} {
 		t.Run(mode, func(t *testing.T) {
 			a, p, wait := collaborationFixture(t)
-			readRun(t, a, wait, "todo.open", cmdexec.Args{})
+			readRun(t, a, wait, "todo.open", cmdexec.Empty{})
 			other := a.current().current()
-			readRun(t, a, wait, "page.activate", cmdexec.Args{Page: p.id})
+			readRun(t, a, wait, "page.activate", cmdexec.Address{Page: p.id})
 			collabRun(t, a, p, "collaboration.view", collaboration.Request{Kind: "edit", Target: "thread:commit:" + p.commit.OID})
 			var hook func()
 			tt := ui.NewTester(func(c *ui.Context) {
@@ -240,7 +240,7 @@ func TestCollaborationHandoffBeforeFrame(t *testing.T) {
 					}
 					return
 				}
-				result := a.ExecuteUICommand(a.pageCommandRequest("page.activate", string(cmdexec.EncodeArgs(cmdexec.Args{Page: other.id}))))
+				result := a.ExecuteUICommand(a.pageCommandRequest("page.activate", string(cmdexec.EncodeArgs(cmdexec.Address{Page: other.id}))))
 				if mode == "save" {
 					if result.Error != nil || a.current().current() != other {
 						t.Fatal("handoff failed", result.Error)
@@ -264,7 +264,7 @@ func TestCollaborationHandoffBeforeFrame(t *testing.T) {
 
 func TestCollaborationHandoffMergeIsIdempotent(t *testing.T) {
 	a, _, wait := collaborationFixture(t)
-	readRun(t, a, wait, "todo.open", cmdexec.Args{})
+	readRun(t, a, wait, "todo.open", cmdexec.Empty{})
 	p := a.current().current()
 	collabRun(t, a, p, "collaboration.view", collaboration.Request{Kind: "edit", Target: "todo:new"})
 	var hook func()
@@ -315,9 +315,9 @@ func TestCollaborationHandoffResumeProtectsSource(t *testing.T) {
 	for _, composing := range []bool{false, true} {
 		t.Run(fmt.Sprint(composing), func(t *testing.T) {
 			a, p, wait := collaborationFixture(t)
-			readRun(t, a, wait, "todo.open", cmdexec.Args{})
+			readRun(t, a, wait, "todo.open", cmdexec.Empty{})
 			dest := a.current().current()
-			readRun(t, a, wait, "page.activate", cmdexec.Args{Page: p.id})
+			readRun(t, a, wait, "page.activate", cmdexec.Address{Page: p.id})
 			collabRun(t, a, p, "collaboration.view", collaboration.Request{Kind: "edit", Target: "thread:commit:" + p.commit.OID})
 			var hook func()
 			tt := ui.NewTester(func(c *ui.Context) {

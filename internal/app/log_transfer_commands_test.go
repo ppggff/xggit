@@ -30,7 +30,7 @@ func TestDiagnosticClipboardUsesActualContentAndReleasesPayload(t *testing.T) {
 		if expected != "" && copied != expected || expected == "" && !strings.Contains(copied, "timeout") {
 			t.Fatal("copy lost the actual content", scope)
 		}
-		if len(facts) != 1 || feature.ClipboardFact.In(facts[0].After).Bytes != len(copied) || feature.ClipboardFact.In(facts[0].After).Key != clipboardKey(copied) || clipboardOf(a.commands.executions[public.RequestID]).text != "" {
+		if len(facts) != 1 || feature.ClipboardFact.In(facts[0].After).Bytes != len(copied) || feature.ClipboardFact.In(facts[0].After).Key != clipboardKey(copied) || clipboardOf(a.commands.Execution(public.RequestID)).text != "" {
 			t.Fatal("public copy lacked actual content fact or retained payload")
 		}
 	}

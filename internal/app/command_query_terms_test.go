@@ -19,15 +19,15 @@ import (
 func TestCommandQueryTermEditingTarget(t *testing.T) {
 	f := newQueryFixture(t)
 	a, p := f.app, f.page
-	run := func(args cmdexec.Args) {
+	run := func(args cmdexec.Payload) {
 		t.Helper()
 		readRun(t, a, f.wait, "history.find", args)
 	}
-	run(cmdexec.Args{Mode: "expression", Query: cmdexec.Text("/message First OR /message Other")})
-	run(cmdexec.Args{Mode: "edit", Target: "1"})
-	run(cmdexec.Args{Query: cmdexec.Text("Second")})
+	run(termExample{Mode: "expression", Query: cmdexec.Text("/message First OR /message Other")})
+	run(actionExample{Mode: "edit", Target: "1"})
+	run(termExample{Query: cmdexec.Text("Second")})
 	tt := ui.NewTester(func(c *ui.Context) { a.historyView(c, a.current(), p) }, 1060, 510)
-	before := len(a.commands.order)
+	before := a.commands.Len()
 	if err := tt.Click("OR"); err != nil {
 		t.Fatal(err)
 	}
@@ -36,17 +36,17 @@ func TestCommandQueryTermEditingTarget(t *testing.T) {
 	if len(terms) != 2 || terms[1].Or || terms[1].Text != "Second" || p.timeline.Find().Editing != "1" {
 		t.Fatalf("changing a join must not append the replacement draft: %+v", terms)
 	}
-	run(cmdexec.Args{Mode: "remove", Target: "0"})
+	run(actionExample{Mode: "remove", Target: "0"})
 	if p.timeline.Find().Editing != "0" || p.timeline.Find().Query != "Second" {
 		t.Fatal("removing an earlier condition lost the edit target", p.timeline.Find())
 	}
-	run(cmdexec.Args{Mode: "group", Target: "0:0"})
-	run(cmdexec.Args{Mode: "negate-group", Target: "0:0:0"})
+	run(actionExample{Mode: "group", Target: "0:0"})
+	run(actionExample{Mode: "negate-group", Target: "0:0:0"})
 	saved := roundTripFindPage(t, capturePage(p))
 	if v := saved.Inputs.Find; v != p.timeline.Find() || len(searchterm.Of(v)) != 1 || searchterm.Of(v)[0].Open != "!" {
 		t.Fatal("edited term or its group lost on restore", v)
 	}
-	run(cmdexec.Args{Mode: "remove-group", Target: "0:0:0"})
+	run(actionExample{Mode: "remove-group", Target: "0:0:0"})
 	if v := p.timeline.Find(); v.Editing != "" || v.Query != "" || len(searchterm.Of(v)) != 0 {
 		t.Fatal("deleting the edited group revived its draft", v)
 	}
@@ -90,8 +90,8 @@ func TestCommandQueryTermCommand(t *testing.T) {
 func TestCommandQueryTermEffectiveDraft(t *testing.T) {
 	f := newQueryFixture(t)
 	a, p := f.app, f.page
-	readRun(t, a, f.wait, "history.find", cmdexec.Args{Mode: "expression", Query: cmdexec.Text("/message First")})
-	readRun(t, a, f.wait, "history.find", cmdexec.Args{Query: cmdexec.Text("/message Second")})
+	readRun(t, a, f.wait, "history.find", historyMenuInput{Mode: "expression", Query: cmdexec.Text("/message First")})
+	readRun(t, a, f.wait, "history.find", historyMenuInput{Query: cmdexec.Text("/message Second")})
 	before := f.pageState(t).HistorySearch.Locate
 	for range 2 {
 		v := f.find(t, automation.UIFindRequest{Action: "join", Target: "1", Join: "or"})
@@ -112,17 +112,17 @@ func TestCommandQueryTermParity(t *testing.T) {
 		t.Run(scope, func(t *testing.T) {
 			f := newQueryFixture(t)
 			a, p := f.app, f.page
-			readRun(t, a, f.wait, "history.filters.clear", cmdexec.Args{})
+			readRun(t, a, f.wait, "history.filters.clear", cmdexec.Empty{})
 			id := "history.search"
 			if scope == "locate" {
 				id = "history.find"
 			}
-			run := func(args cmdexec.Args) {
+			run := func(args cmdexec.Payload) {
 				t.Helper()
 				readRun(t, a, f.wait, id, args)
 			}
 			start := func() {
-				run(cmdexec.Args{Mode: "expression", Query: cmdexec.Text("/message First OR /message Second")})
+				run(termExample{Mode: "expression", Query: cmdexec.Text("/message First OR /message Second")})
 			}
 			type observed struct {
 				terms []gitread.HistoryTerm
@@ -179,20 +179,20 @@ func TestCommandQueryTermParity(t *testing.T) {
 			start()
 			var expected []observed
 			for _, step := range steps {
-				args := cmdexec.Args{Mode: step.action, Target: step.target}
+				args := termExample{Mode: step.action, Target: step.target}
 				switch step.action {
 				case "add":
 					args.Mode, args.Query = "append", &step.expr
 					if scope == "locate" {
-						run(cmdexec.Args{Query: &step.expr})
-						args = cmdexec.Args{Mode: "pin"}
+						run(termExample{Query: &step.expr})
+						args = termExample{Mode: "pin"}
 					}
 				case "replace":
 					args.Query, args.Kind = cmdexec.Text("First"), "message"
 					if scope == "locate" {
-						run(cmdexec.Args{Mode: "edit", Target: step.target})
-						run(cmdexec.Args{Query: args.Query})
-						args = cmdexec.Args{Mode: "pin"}
+						run(actionExample{Mode: "edit", Target: step.target})
+						run(termExample{Query: args.Query})
+						args = termExample{Mode: "pin"}
 					}
 				}
 				run(args)
@@ -209,7 +209,7 @@ func TestCommandQueryTermParity(t *testing.T) {
 					r.Expr = &step.expr
 				}
 				v := f.locateState(t)
-				before := len(a.commands.order)
+				before := a.commands.Len()
 				response := f.call(t, "cli.ui.find", automation.UIRequest{View: v.Find.ViewToken, Find: &r}, 5000, "")
 				f.command(t, before, id)
 				got := check(step.hits)
@@ -235,12 +235,12 @@ func TestCommandQueryTermRejections(t *testing.T) {
 	f := newQueryFixture(t)
 	a, p := f.app, f.page
 	const expr = "(/message First OR /message Second) AND /author Fixture"
-	readRun(t, a, f.wait, "history.search", cmdexec.Args{Mode: "expression", Query: cmdexec.Text(expr)})
+	readRun(t, a, f.wait, "history.search", historyMenuInput{Mode: "expression", Query: cmdexec.Text(expr)})
 	f.find(t, automation.UIFindRequest{Action: "set", Expr: cmdexec.Text(expr)})
-	reject := func(id string, args cmdexec.Args, r *automation.UIFindRequest) {
+	reject := func(id string, args termExample, r *automation.UIFindRequest) {
 		t.Helper()
 		token := f.locateState(t).Find.ViewToken
-		roots, saved, receipt, index := len(a.commands.order), queryCheckpoint(p), a.automation.ui.search, p.historyIndex
+		roots, saved, receipt, index := a.commands.Len(), queryCheckpoint(p), a.automation.ui.search, p.historyIndex
 		if r != nil {
 			cliUICall(t, a, f.req, "find", automation.UIRequest{View: token, Find: r}, "invalid_arguments")
 		}
@@ -248,7 +248,7 @@ func TestCommandQueryTermRejections(t *testing.T) {
 		if result.Status != "rejected" || result.Error == nil || result.Error.Code != "invalid_arguments" {
 			t.Fatalf("%s %v: %v %v", id, args.Mode, result.Status, result.Error)
 		}
-		if queryCheckpoint(p) != saved || f.locateState(t).Find.ViewToken != token || a.automation.ui.search != receipt || p.historyIndex != index || len(a.commands.order) != roots {
+		if queryCheckpoint(p) != saved || f.locateState(t).Find.ViewToken != token || a.automation.ui.search != receipt || p.historyIndex != index || a.commands.Len() != roots {
 			t.Fatal("rejected edit changed a command, query, token, index or receipt", args.Mode)
 		}
 	}
@@ -264,9 +264,9 @@ func TestCommandQueryTermRejections(t *testing.T) {
 			if id == "history.search" {
 				r.Scope = "filter"
 			}
-			reject(id, cmdexec.Args{Mode: r.Action, Scope: "effective", Target: r.Target, Join: r.Join, Query: r.Expr}, &r)
+			reject(id, termExample{Mode: r.Action, Scope: "effective", Target: r.Target, Join: r.Join, Query: r.Expr}, &r)
 		}
-		for _, v := range []cmdexec.Args{
+		for _, v := range []termExample{
 			{Mode: "join", Scope: "effective", Target: "1"},
 			{Mode: "append", Scope: "effective"},
 			{Mode: "replace", Scope: "effective", Target: "1", Query: cmdexec.Text("x"), Kind: "message"},
@@ -276,11 +276,11 @@ func TestCommandQueryTermRejections(t *testing.T) {
 			reject(id, v, nil)
 		}
 	}
-	readRun(t, a, f.wait, "history.find", cmdexec.Args{Query: cmdexec.Text("/message")})
-	reject("history.find", cmdexec.Args{Mode: "exclude", Target: "0", Scope: "effective"}, &automation.UIFindRequest{Action: "exclude", Target: "0"})
-	readRun(t, a, f.wait, "history.find", cmdexec.Args{Mode: "discard"})
-	readRun(t, a, f.wait, "history.find", cmdexec.Args{Mode: "filter"})
-	reject("history.search", cmdexec.Args{Mode: "convert"}, &automation.UIFindRequest{Action: "convert"})
+	readRun(t, a, f.wait, "history.find", historyMenuInput{Query: cmdexec.Text("/message")})
+	reject("history.find", termExample{Mode: "exclude", Target: "0", Scope: "effective"}, &automation.UIFindRequest{Action: "exclude", Target: "0"})
+	readRun(t, a, f.wait, "history.find", historyMenuInput{Mode: "discard"})
+	readRun(t, a, f.wait, "history.find", historyMenuInput{Mode: "filter"})
+	reject("history.search", termExample{Mode: "convert"}, &automation.UIFindRequest{Action: "convert"})
 }
 
 func TestCommandQueryTermSmallEditLargeExpression(t *testing.T) {
@@ -289,9 +289,9 @@ func TestCommandQueryTermSmallEditLargeExpression(t *testing.T) {
 	// Build valid terms in several ordinary commands. Sending their full
 	// printed form back as command arguments would exceed the 16 KiB cap.
 	for i := 0; i < 6; i++ {
-		run := cmdexec.Args{Mode: "locate", Kind: "message", Query: cmdexec.Text(strings.Repeat("x", 3000))}
+		run := termExample{Mode: "locate", Kind: "message", Query: cmdexec.Text(strings.Repeat("x", 3000))}
 		readRun(t, a, f.wait, "history.find", run)
-		readRun(t, a, f.wait, "history.find", cmdexec.Args{Mode: "pin"})
+		readRun(t, a, f.wait, "history.find", historyMenuInput{Mode: "pin"})
 	}
 	for p.historyLocate().status == "running" {
 		fileSelectionApply(t, f.queue)
@@ -311,7 +311,7 @@ func TestCommandQueryTermPanel(t *testing.T) {
 	f := newQueryFixture(t)
 	a, p := f.app, f.page
 	for _, id := range []string{"history.search", "history.find"} {
-		readRun(t, a, f.wait, id, cmdexec.Args{Mode: "expression", Query: cmdexec.Text("/message First OR /message Second")})
+		readRun(t, a, f.wait, id, termExample{Mode: "expression", Query: cmdexec.Text("/message First OR /message Second")})
 		d, _ := findCommand(id)
 		values := a.commandFormDefaults(id)
 		// Stale text and field defaults must not leak into a join or a
@@ -320,7 +320,7 @@ func TestCommandQueryTermPanel(t *testing.T) {
 		values["kind"], values["query"], values["regexp"], values["direction"] = "message", "unused", "true", "next"
 		for _, mode := range []string{"join", "remove"} {
 			values["mode"] = mode
-			a.commands.panel.State = a.commands.panel.WithForm(a.commands.panel.ID(), values)
+			a.commandPanel.State = a.commandPanel.WithForm(a.commandPanel.ID(), values)
 			raw := a.panelCommandArguments(d.UICommandSpec)
 			parsed, err := parseCommandArguments(d, raw)
 			if err != nil {
@@ -330,7 +330,7 @@ func TestCommandQueryTermPanel(t *testing.T) {
 			if err != nil || args.Mode != mode || args.Scope != "effective" || args.Target != "1" || args.Kind != "" || args.Query != nil || args.Regexp != nil || args.Direction != "" || (args.Join == "and") != (mode == "join") {
 				t.Fatalf("%s %s unexpected fields: %s %v", id, mode, raw, err)
 			}
-			readRun(t, a, f.wait, id, cmdexec.Args{Mode: args.Mode, Target: args.Target, Scope: args.Scope, Join: args.Join, Kind: args.Kind, Query: args.Query, Regexp: args.Regexp, Direction: args.Direction, Repository: args.Repository, Page: args.Page})
+			readRun(t, a, f.wait, id, termExample{Mode: args.Mode, Target: args.Target, Scope: args.Scope, Join: args.Join, Kind: args.Kind, Query: args.Query, Regexp: args.Regexp, Direction: args.Direction, Repository: args.Repository, Page: args.Page})
 			terms := p.timeline.Terms()
 			if id == "history.find" {
 				terms = searchterm.Of(p.timeline.Find())
@@ -346,14 +346,14 @@ func TestCommandQueryTermIndependentInput(t *testing.T) {
 	f := newQueryFixture(t)
 	a, p := f.app, f.page
 	for _, kind := range []string{"ref", "code"} {
-		readRun(t, a, f.wait, "history.search", cmdexec.Args{Mode: "expression", Query: cmdexec.Text("/message First OR /message Second")})
-		readRun(t, a, f.wait, "search.input", cmdexec.Args{Kind: kind, Query: cmdexec.Text("")})
-		readRun(t, a, f.wait, "history.search", cmdexec.Args{Mode: "join", Target: "1"})
+		readRun(t, a, f.wait, "history.search", historyMenuInput{Mode: "expression", Query: cmdexec.Text("/message First OR /message Second")})
+		readRun(t, a, f.wait, "search.input", historyMenuInput{Kind: kind, Query: cmdexec.Text("")})
+		readRun(t, a, f.wait, "history.search", historyMenuInput{Mode: "join", Target: "1"})
 		if terms := p.timeline.Query().Terms(); len(terms) != 2 || terms[1].Or || p.historyIndex.Len() != 0 {
 			t.Fatal("chip operation used the unrelated input mode", kind)
 		}
-		readRun(t, a, f.wait, "search.input", cmdexec.Args{Kind: kind, Query: cmdexec.Text("")})
-		b := len(a.commands.order)
+		readRun(t, a, f.wait, "search.input", historyMenuInput{Kind: kind, Query: cmdexec.Text("")})
+		b := a.commands.Len()
 		f.call(t, "cli.ui.find", automation.UIRequest{Find: &automation.UIFindRequest{Scope: "filter", Action: "join", Target: "1", Join: "or"}}, 5000, "")
 		f.command(t, b, "history.search")
 		if terms := p.timeline.Query().Terms(); len(terms) != 2 || !terms[1].Or || p.historyIndex.Len() != 2 || p != a.current().current() {
@@ -366,15 +366,15 @@ func TestCommandQueryTermFilterUndo(t *testing.T) {
 	f := newQueryFixture(t)
 	a, p := f.app, f.page
 	ensureUndoStorage(t, a)
-	readRun(t, a, f.wait, "history.search", cmdexec.Args{Mode: "expression", Query: cmdexec.Text("(/message First OR /message Second) AND /author Fixture")})
-	readRun(t, a, f.wait, "history.filter.add", cmdexec.Args{Path: "README.md"})
+	readRun(t, a, f.wait, "history.search", historyMenuInput{Mode: "expression", Query: cmdexec.Text("(/message First OR /message Second) AND /author Fixture")})
+	readRun(t, a, f.wait, "history.filter.add", historyMenuInput{Path: "README.md"})
 	before := p.timeline.Query().Terms()
 	ids := slices.Clone(p.historyIndex.IDs())
 	filters := slices.Clone(p.timeline.Query().Filters)
 	if len(filters) == 0 || len(ids) != 2 {
 		t.Fatal("expected a filtered two-commit baseline", p.timeline.Query(), ids)
 	}
-	roots := len(a.commands.order)
+	roots := a.commands.Len()
 	f.call(t, "cli.ui.find", automation.UIRequest{Find: &automation.UIFindRequest{
 		Scope: "filter", Action: "replace", Target: "1", Expr: cmdexec.Text("/message missing"),
 	}}, 5000, "")
@@ -384,11 +384,11 @@ func TestCommandQueryTermFilterUndo(t *testing.T) {
 		!slices.Equal(p.historyIndex.IDs(), ids[1:]) || !slices.Equal(p.timeline.Query().Filters, filters) {
 		t.Fatal("replacement lost grouping or the separate path filter", p.timeline.Query())
 	}
-	readRun(t, a, f.wait, "history.undo", cmdexec.Args{})
+	readRun(t, a, f.wait, "history.undo", cmdexec.Empty{})
 	if !slices.Equal(p.timeline.Query().Terms(), before) || !slices.Equal(p.historyIndex.IDs(), ids) || !slices.Equal(p.timeline.Query().Filters, filters) {
 		t.Fatal("undo did not restore the exact previous query")
 	}
-	readRun(t, a, f.wait, "history.redo", cmdexec.Args{})
+	readRun(t, a, f.wait, "history.redo", cmdexec.Empty{})
 	if !slices.Equal(p.timeline.Query().Terms(), after) || !slices.Equal(p.historyIndex.IDs(), ids[1:]) || !slices.Equal(p.timeline.Query().Filters, filters) {
 		t.Fatal("redo changed the query or scope")
 	}

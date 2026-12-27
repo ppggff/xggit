@@ -1,5 +1,8 @@
 package app
 
+// Native mount. Capture and restore component positions only for the matching document and
+// text side.
+
 import (
 	"fmt"
 	"math"
@@ -88,8 +91,8 @@ func (p *page) installBodyComponentPose(report filebodyui.Report) {
 		p.fileBody = p.fileBody.WithReading(p.mergeBodyPose(p.fileBody.Reading(), report))
 	}
 }
-func (a *App) capturePageBodyReading(args cmdexec.Args) error {
-	owner, p, err := a.commandOwnerPage(args, func(p *page) bool { return contentAvailable(p) || p.kind == pagekind.Artifact && p.hasSource() })
+func (a *App) capturePageBodyReading(args readerInput) error {
+	owner, p, err := a.commandOwnerPage(cmdexec.Address{Repository: args.Repository, Page: args.Page}, func(p *page) bool { return contentAvailable(p) || p.kind == pagekind.Artifact && p.hasSource() })
 	if err != nil {
 		return err
 	}

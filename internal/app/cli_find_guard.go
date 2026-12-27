@@ -1,5 +1,6 @@
-// Cross-feature coordination. Freeze the identity of a live search across page transitions.
 package app
+
+// Cross-feature coordination. Freeze the identity of a live search across page transitions.
 
 import (
 	"fmt"

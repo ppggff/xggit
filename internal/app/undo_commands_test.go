@@ -125,7 +125,7 @@ func TestUndoMissingStoreUnknownPayloadAndStaleProjectionFailClosed(t *testing.T
 	a.UIState()
 	token := a.undoState(s).Token
 	toggleFavoriteForTest(t, a, s, bookmark.Bookmark{Kind: "branch", Target: "other"})
-	if r := a.ExecuteUICommand(a.pageExportRequest("history.undo", cmdexec.Args{ProjectionToken: token})); r.Status != "rejected" || s.undo.Len(true) != 0 {
+	if r := a.ExecuteUICommand(a.pageExportRequest("history.undo", historyMenuInput{ProjectionToken: token})); r.Status != "rejected" || s.undo.Len(true) != 0 {
 		t.Fatal("stale inverse projection admitted", r.Status)
 	}
 	s.undo = restoredUndoHistory(append(s.undo.Entries(false), undoCommand{kind: "unknown"}), s.undo.Entries(true))
@@ -161,15 +161,15 @@ func TestUndoReopenedPageDoesNotOwnTheStoredInverseMaps(t *testing.T) {
 	a, history, wait := readingFixture(t)
 	ensureUndoStorage(t, a)
 	s := a.current()
-	readRun(t, a, wait, "file.history", cmdexec.Args{Revision: history.commit.OID, Path: "README.md"})
+	readRun(t, a, wait, "file.history", tabExample{Revision: history.commit.OID, Path: "README.md"})
 	filePage := s.current()
 	{
 		nextFolds := filePage.timeline.Folds()
 		nextFolds["initial"] = true
 		filePage.timeline = filePage.timeline.WithFolds(nextFolds)
 	}
-	readRun(t, a, wait, "page.close", cmdexec.Args{Page: filePage.id})
-	result := readRun(t, a, wait, "history.undo", cmdexec.Args{})
+	readRun(t, a, wait, "page.close", cmdexec.Address{Page: filePage.id})
+	result := readRun(t, a, wait, "history.undo", cmdexec.Empty{})
 	if result.Status != "completed" {
 		t.Fatal(result.Error)
 	}
@@ -228,7 +228,7 @@ func TestUndoFavoritePreparationFailureAndPairedColdSnapshotInstall(t *testing.T
 			t.Fatal("paired recovery failed", b.error)
 		}
 		saved := b.prefs.OpenSessions[0]
-		if len(b.prefs.Stars[s.repo.Identity()]) != 0 || len(saved.Undo) != 0 || len(saved.Redo) != 1 || saved.Redo[0].Latest != nil || saved.Pages[0].Inputs.Text != p.timeline.Draft().Text() || len(b.commands.executions) != 0 || b.openJob.Busy {
+		if len(b.prefs.Stars[s.repo.Identity()]) != 0 || len(saved.Undo) != 0 || len(saved.Redo) != 1 || saved.Redo[0].Latest != nil || saved.Pages[0].Inputs.Text != p.timeline.Draft().Text() || b.commands.Count() != 0 || b.openJob.Busy {
 			t.Fatal("paired installer lost payload/draft or replayed action")
 		}
 		if b.resume.store.HasPairedSnapshot() {

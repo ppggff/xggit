@@ -1,11 +1,13 @@
 package app
 
+// Cross-feature coordination. Resolve a source change against the catalog, page guards and
+// open sessions.
+
 import (
 	"fmt"
 	"maps"
 	"slices"
 
-	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature/catalog"
 	"xggit/internal/gitread"
@@ -55,10 +57,6 @@ type catalogSourcePageFence struct {
 	key   string
 }
 
-func catalogSourceCommand(id string) bool {
-	return id == catalog.ConfigureSourceCommand || id == catalog.SelectSourceCommand
-}
-
 func catalogSourcePageKey(p *page) string {
 	return cmdkernel.Key(struct {
 		Kind, Revision, Path string
@@ -69,30 +67,24 @@ func catalogSourcePageKey(p *page) string {
 	}{string(p.kind), p.sourceRev, p.currentPath, p.Comparison, p.mode, p.Side, p.info.Parent(), p.timeline.Selected().Revision(), p.timeline.Query()})
 }
 
-func (a *App) resolveCatalogSource(id string, args cmdexec.Args) (*catalogSourceIntent, error) {
-	if reason := a.catalogChangeDisabled(); reason != "" {
-		return nil, fmt.Errorf("%s", reason)
+func (h catalogHost) CanRebind() error {
+	if reason := h.a.catalogChangeDisabled(); reason != "" {
+		return fmt.Errorf("%s", reason)
 	}
-	if a.win == nil && a.uiPost == nil {
-		return nil, fmt.Errorf("此命令需要应用窗口")
+	if h.a.win == nil && h.a.uiPost == nil {
+		return fmt.Errorf("此命令需要应用窗口")
 	}
-	h, v := a.catalogHost(), &catalogSourceIntent{firstGeneration: a.catalog.Slot().Seq + 1, foreground: a.current()}
-	var err error
-	switch id {
-	case catalog.ConfigureSourceCommand:
-		v.change, err = catalog.PrepareConfigured(h, args.Repository, catalogFields(args), args.ProjectionToken)
-	case catalog.SelectSourceCommand:
-		if v.change, err = catalog.PrepareSelected(h, args.Repository, args.Target, args.ProjectionToken); err == nil {
-			if saved, ok := a.catalogReading(v.change.Reference()); ok {
-				v.change.Reopen(gitread.Placeholder(saved.Path).Path)
-			}
+	return nil
+}
+
+func (a *App) resolveCatalogSource(change *catalog.Rebinding) (*catalogSourceIntent, error) {
+	v := &catalogSourceIntent{change: change, firstGeneration: a.catalog.Slot().Seq + 1, foreground: a.current()}
+	if change.Command() == catalog.SelectSourceCommand {
+		if saved, ok := a.catalogReading(change.Reference()); ok {
+			change.Reopen(gitread.Placeholder(saved.Path).Path)
 		}
-	default:
-		err = fmt.Errorf("未知来源命令")
 	}
-	if err != nil {
-		return nil, err
-	}
+	var err error
 	if err := v.change.Reach(a.gitExecutor()); err != nil {
 		return nil, err
 	}

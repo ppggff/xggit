@@ -16,12 +16,14 @@ type readingHost struct {
 	binding *gitread.Binding
 }
 
+func (h readingHost) List() ListHost { return h }
+
 func (h readingHost) Binding() (*gitread.Binding, error) { return h.binding, nil }
 
 func TestFolderBatchChoosesASingleBindingAndRetiresTheOldRead(t *testing.T) {
 	h := readingHost{newHost(browsing()), gitread.NewBinding(gitread.Executor{})}
 	batch := func(first, second string) (feature.Intent[Host], error) {
-		return Expand(h, cmdexec.Args{Tree: "files", TreeChanges: []cmdexec.DirectoryChange{{Target: first, Expanded: true}, {Target: second, Expanded: true}}})
+		return Expand(h, Expansion{Tree: "files", TreeChanges: []cmdexec.DirectoryChange{{Target: first, Expanded: true}, {Target: second, Expanded: true}}})
 	}
 	for _, pair := range [][2]string{{"a", "b"}, {"b", "a"}} {
 		v, err := batch(pair[0], pair[1])

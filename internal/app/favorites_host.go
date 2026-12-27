@@ -1,5 +1,8 @@
 package app
 
+// Cross-feature coordination. Connect bookmark edits to the repository listing, saved
+// preferences and undo record.
+
 import (
 	"fmt"
 	"maps"
@@ -33,12 +36,6 @@ func (h favoritesHost) Listed() favorites.Listing {
 	}
 }
 
-// arrangedFavorites makes a sidebar show the favorites in the order that the
-// user gave them.
-func arrangedFavorites(v sidebar.State) sidebar.State {
-	return v.WithOrder(sidebar.Favorites, sidebar.Order{Order: sidebar.Custom})
-}
-
 func (h favoritesHost) Save(e *cmdexec.Execution, c favorites.Change) (func(), error) {
 	s := h.owner
 	stored := h.a.prefs
@@ -58,9 +55,9 @@ func (h favoritesHost) Save(e *cmdexec.Execution, c favorites.Change) (func(), e
 		return nil, err
 	}
 	return func() {
-		h.a.prefs.Stars = stored.Stars
+		h.a.installFavoriteLists(stored.Stars)
 		if c.Arranged {
-			s.current().sidebar = arrangedFavorites(s.current().sidebar)
+			s.current().installFavoriteOrder()
 		}
 		if undo != nil {
 			stageUndo(e, s, *undo)
@@ -82,10 +79,7 @@ func (a *App) saveFavorites(request cmdexec.Result, s *session, stored prefs, un
 	}
 	next := &pair.after.Sessions[index]
 	if undo != nil {
-		candidate := &session{undo: restoredUndoHistory(loadUndo(next.Undo), loadUndo(next.Redo)), undoRun: undoRuntime{busy: s.undoRun.busy}}
-		candidate.pushUndo(*undo)
-		stacks := candidate.undo.Save()
-		next.Undo, next.Redo = saveUndo(stacks.Undo), saveUndo(stacks.Redo)
+		s.capturePendingUndo(next, *undo)
 	}
 	if arranged {
 		if next.GroupSort == nil {

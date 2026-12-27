@@ -55,13 +55,13 @@ func TestPageEventOwnershipAcrossNavigation(t *testing.T) {
 				replacement.id = p.id
 				s.pages.Replace(0, replacement)
 			}
-			before, pos := len(a.commands.order), p.files.Place().Position
+			before, pos := a.commands.Len(), p.files.Place().Position
 			check := func() {
 				t.Helper()
 				_ = a.consumeFileTreeReport(tree, pose)
 				_ = a.consumeMarkdownReport(p, markdown, edit)
-				if p.files.Place().Position != pos || p.fileBody.Outline().Filter() == "stale" || p.fileBody.Outline().Y() == 77 || len(a.commands.order) != before {
-					t.Fatalf("expired report changed pose, input or commands: %v %q %v %d", p.files.Place().Position, p.fileBody.Outline().Filter(), p.fileBody.Outline().Y(), len(a.commands.order)-before)
+				if p.files.Place().Position != pos || p.fileBody.Outline().Filter() == "stale" || p.fileBody.Outline().Y() == 77 || a.commands.Len() != before {
+					t.Fatalf("expired report changed pose, input or commands: %v %q %v %d", p.files.Place().Position, p.fileBody.Outline().Filter(), p.fileBody.Outline().Y(), a.commands.Len()-before)
 				}
 			}
 			check()
@@ -99,12 +99,12 @@ func TestPageEventOldMarkdownPressAfterReturn(t *testing.T) {
 	}
 	x, y := button.X+button.W/2, button.Y+button.H/2
 	tt.Press(x, y)
-	before, open := len(a.commands.order), p.fileBody.Outline().Open()
+	before, open := a.commands.Len(), p.fileBody.Outline().Open()
 	s.pages.Select(other)
 	s.pages.Select(p)
 	tt.Frame()
 	tt.Release(x, y)
-	if p.fileBody.Outline().Open() != open || len(a.commands.order) != before {
+	if p.fileBody.Outline().Open() != open || a.commands.Len() != before {
 		t.Fatal("old press toggled the returned page")
 	}
 	if err := tt.Click("文档目录"); err != nil || p.fileBody.Outline().Open() == open {
@@ -120,16 +120,16 @@ func TestPageReadAfterCloseAndUndoUsesOriginalInstance(t *testing.T) {
 	// with the same real Git fixture, and hold its delivery outside the UI queue.
 	home := newPage(p.repo, "home", "history")
 	s.pages.Install([]*page{home, p}, 1)
-	readRun(t, a, wait, "file.select", cmdexec.Args{Page: p.id, Path: "README.md"})
+	readRun(t, a, wait, "file.select", fileSelectionInput{Page: p.id, Path: "README.md"})
 	q := fileSelectionQueue(a)
 	drain := func(r cmdexec.Result) cmdexec.Result { return waitReadLifecycle(t, a, q, r) }
-	result := a.ExecuteUICommand(a.pageCommandRequest("file.select", string(cmdexec.EncodeArgs(cmdexec.Args{Page: p.id, Path: "other.txt"}))))
+	result := a.ExecuteUICommand(a.pageCommandRequest("file.select", string(cmdexec.EncodeArgs(tabExample{Page: p.id, Path: "other.txt"}))))
 	if result.Status != "accepted" {
 		t.Fatal(result)
 	}
 	deliver := receiveProfileCallback(t, q)
-	readRun(t, a, drain, "page.close", cmdexec.Args{Page: p.id})
-	readRun(t, a, drain, "history.undo", cmdexec.Args{})
+	readRun(t, a, drain, "page.close", cmdexec.Address{Page: p.id})
+	readRun(t, a, drain, "history.undo", cmdexec.Empty{})
 	reopened := s.current()
 	if reopened == p || reopened.id != p.id || reopened.commandInstance == p.commandInstance || reopened.currentPath != "README.md" {
 		t.Fatal("undo did not restore an independent reader", reopened.id, reopened.currentPath)
@@ -145,17 +145,17 @@ func TestPageReadAfterCloseAndUndoUsesOriginalInstance(t *testing.T) {
 func TestFileTreeActionPortExpiresOnReturn(t *testing.T) {
 	a, p, wait := readingFixture(t)
 	s := a.current()
-	readRun(t, a, wait, "file.select", cmdexec.Args{Page: p.id, Path: "README.md"})
+	readRun(t, a, wait, "file.select", fileSelectionInput{Page: p.id, Path: "README.md"})
 	var f fileTreeFrame
 	tester := ui.NewTester(func(c *ui.Context) { f = a.projectFileTree(c, s, p) }, 600, 400)
 	old := mountedFileTreeCommands{app: a, frame: f, source: "button"}
 	other := newPage(p.repo, "other", "history")
 	s.pages.Append(other)
-	readRun(t, a, wait, "page.activate", cmdexec.Args{Page: other.id})
-	readRun(t, a, wait, "page.activate", cmdexec.Args{Page: p.id})
-	count := len(a.commands.order)
+	readRun(t, a, wait, "page.activate", cmdexec.Address{Page: other.id})
+	readRun(t, a, wait, "page.activate", cmdexec.Address{Page: p.id})
+	count := a.commands.Len()
 	intent := filetreeui.Action{Kind: filetreeview.SelectFile, Target: "other.txt"}
-	if err := intent.Dispatch(old); err == nil || len(a.commands.order) != count || p.currentPath != "README.md" {
+	if err := intent.Dispatch(old); err == nil || a.commands.Len() != count || p.currentPath != "README.md" {
 		t.Fatal("old mount submitted a read", err)
 	}
 	tester.Frame()
@@ -164,7 +164,7 @@ func TestFileTreeActionPortExpiresOnReturn(t *testing.T) {
 		t.Fatal(err)
 	}
 	fileSelectionApply(t, queue)
-	if p.currentPath != "other.txt" || len(a.commands.order) != count+1 {
+	if p.currentPath != "other.txt" || a.commands.Len() != count+1 {
 		t.Fatal("fresh mount failed to select original target", p.currentPath)
 	}
 }
@@ -177,7 +177,7 @@ func TestPageCommandCannotInferTargetAfterReturn(t *testing.T) {
 	s.pages.Select(other)
 	s.pages.Select(p)
 	path := p.currentPath
-	result := a.invokeCommand("file.select", "button", cmdexec.Args{Path: "other.txt"})
+	result := a.invokeCommand("file.select", "button", fileSelectionInput{Path: "other.txt"})
 	if result.Status != "rejected" || result.Error == nil || result.Error.Code != "invalid_arguments" || p.fileJob.Busy || p.currentPath != path {
 		t.Fatal("accepted a page command without a bound target", result)
 	}

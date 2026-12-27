@@ -1,5 +1,8 @@
 package app
 
+// Cross-feature coordination. Record the session and its reading position when a catalog
+// entry is used.
+
 import (
 	"fmt"
 	"time"

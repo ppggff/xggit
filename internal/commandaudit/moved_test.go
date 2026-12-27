@@ -231,6 +231,23 @@ func (v *change) Apply(h Host, e *cmdexec.Execution) error {
 	if got := scan(good); strings.Contains(got, issue) {
 		t.Fatal(got)
 	}
+	search := strings.NewReplacer("package favorites", "package search", "*change", "*manage", "h.Save(e, c)", "h.SavedSearches().Save(next)").Replace(good)
+	const records = "internal/feature/search/manage.go"
+	if got := scanAs(records, search); strings.Contains(got, issue) {
+		t.Fatal(got)
+	}
+	for _, bad := range []string{
+		strings.Replace(search, "h.SavedSearches().Save(next)", "h.Save(next)", 1),
+		strings.Replace(search, "*manage", "*selecting", 1),
+		strings.Replace(search, "Apply(", "Prepare(", 1),
+		strings.Replace(search, "install()", "go install()", 1),
+		strings.Replace(search, "install()", "", 1),
+		strings.Replace(search, "CommitGuard", "OnReceipt", 1),
+	} {
+		if got := scanAs(records, bad); !strings.Contains(got, issue) {
+			t.Error("record publication escape", bad)
+		}
+	}
 	const place = "package search\ntype State struct{}\nfunc (s State) Save() int { return 1 }\nfunc (s State) move() int { return s.Save() }\n"
 	if got := scanAs("internal/feature/search/state.go", place); strings.Contains(got, issue) {
 		t.Fatal(got)
@@ -254,6 +271,67 @@ func (v *change) Apply(h Host, e *cmdexec.Execution) error {
 	} {
 		if got := scan(strings.Replace(good, change[0], change[1], 1)); !strings.Contains(got, issue) {
 			t.Error(name, "was accepted", got)
+		}
+	}
+}
+
+// Requests use the cmdexec payload marker even when they live outside the
+// execution package. Neither aliases nor pointer methods grant a UI a route.
+func TestTypedEventPayloadsKeepTheirOriginalOwner(t *testing.T) {
+	const markers = `package cmdexec
+type Empty struct{}
+type Payload interface { commandPayload() }
+func(Empty) commandPayload(){}
+type Address struct { Repository string @json:"repository"@;Page string @json:"page"@ }
+`
+	for _, tc := range []struct{ decl, body, issue string }{
+		{"type choice struct{cmdexec.Empty;Path string}", `_ = choice{Path:r.Actions[0].Value}`, ""},
+		{"type choice struct{cmdexec.Empty;Page string @json:\"page\"@}", `_ = choice{Page:r.Actions[0].Value}`, "event supplies command Page"},
+		{"type origin = cmdexec.Address;type choice struct{origin}", `var v choice;v.Repository=r.Actions[0].Value`, "event supplies command Repository"},
+		{"type choice struct{cmdexec.Empty;Path string @json:\"page\"@}", `_ = choice{Path:r.Actions[0].Value}`, "aliases an owner field"},
+		{"type choice struct{cmdexec.Empty};func(*choice) MarshalJSON()([]byte,error){return nil,nil}", "_ = choice{}", "overrides its encoding"},
+		{"type odd struct{Page string};type choice struct{cmdexec.Empty;odd}", `_ = choice{}`, "embeds an unchecked type"},
+		{"", `_ = struct{cmdexec.Empty; Alias string @json:"page"@}{Alias:r.Actions[0].Value}`, "aliases an owner field"},
+		{"", `type choice struct{cmdexec.Empty;Owner string @json:"repository"@};_ = choice{Owner:r.Actions[0].Value}`, "aliases an owner field"},
+		{"type choice = struct{cmdexec.Empty; Alias string @json:\"page\"@}", `_ = choice{Alias:r.Actions[0].Value}`, "aliases an owner field"},
+		{"type choice struct{cmdexec.Payload;Path string}", `_ = choice{Path:r.Actions[0].Value}`, "embeds an unchecked type"},
+	} {
+		got := violations(t, map[string]string{
+			"internal/cmdexec/target.go": strings.ReplaceAll(markers, "@", string(rune(96))),
+			"internal/app/order.go":      "package app\nimport \"xggit/internal/cmdexec\"\nimport \"xggit/internal/exampleui\"\n" + strings.ReplaceAll(tc.decl, "@", string(rune(96))) + "\nfunc (a *App) dispatch(r exampleui.Report){" + strings.ReplaceAll(tc.body, "@", string(rune(96))) + "}",
+		})
+		if tc.issue != "" && !strings.Contains(got, tc.issue) || tc.issue == "" && strings.Contains(got, "unbound page target") {
+			t.Error(tc, got)
+		}
+	}
+}
+
+// The former dispatch switch cannot be bypassed by installing an arbitrary
+// function or calling a prepared operation from a widget or worker.
+func TestReadingOperationBelongsToItsPreparation(t *testing.T) {
+	const declarations = `package app
+type readOperation func(*App, int) error
+type readLifecycleIntent struct{operation readOperation}
+func (a *App) applyPageRequest(e int)error{return nil}
+func (a *App) applyCatalogWrite(e int)error{return nil}
+`
+	check := func(extra string) string {
+		return violations(t, map[string]string{"internal/app/page_request.go": declarations + extra})
+	}
+	const reason = "unreviewed reading operation"
+	if got := check(`func(a *App)preparePageRequest(){v:=&readLifecycleIntent{};v.operation=(*App).applyPageRequest}`); strings.Contains(got, reason) {
+		t.Fatal(got)
+	}
+	for _, body := range []string{
+		`func(a *App)preparePageRequest(){v:=&readLifecycleIntent{};v.operation=(*App).applyCatalogWrite}`,
+		`func(a *App)act(){_=&readLifecycleIntent{operation:(*App).applyPageRequest}}`,
+		`func(a *App)act(v *readLifecycleIntent){_=&v.operation}`,
+		`func(a *App)act(v *readLifecycleIntent){run:=v.operation;run(a,0)}`,
+		`func(a *App)act(v *readLifecycleIntent){v.operation(a,0)}`,
+		`func(a *App)act(){_=&readLifecycleIntent{(*App).applyPageRequest}}`,
+	} {
+		if got := check(body); !strings.Contains(got, reason) {
+			t.Error(body, got)
 		}
 	}
 }

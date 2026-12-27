@@ -19,7 +19,7 @@ import (
 
 func TestDirectoryReadContinuationsRetainOwnerBindingAndFacts(t *testing.T) {
 	a, p, wait := readingFixture(t, "sha256")
-	readRun(t, a, wait, "detail.mode", cmdexec.Args{Mode: "tree"})
+	readRun(t, a, wait, "detail.mode", compareExample{Mode: "tree"})
 	// Saved descendants may already be expanded before their parent is loaded.
 	p.files = p.files.Opening("deep/nested")
 	q := fileSelectionQueue(a)
@@ -57,7 +57,7 @@ func TestDirectoryReadContinuationsRetainOwnerBindingAndFacts(t *testing.T) {
 	if !files.FolderFact.In(*actual.Target).Expanded || !files.FolderFact.In(actual.Receipts[1].Effects[0].After).Loaded {
 		t.Fatal("directory result aliases kernel")
 	}
-	if taskGuardOf(a.commands.executions[r.RequestID], p.treeJob.Seq).Owner.PageID != "" {
+	if taskGuardOf(a.commands.Execution(r.RequestID), p.treeJob.Seq).Owner.PageID != "" {
 		t.Fatal("terminal execution retained live page")
 	}
 	b := &App{prefs: defaults()}
@@ -75,7 +75,7 @@ func TestDirectoryReadContinuationsRetainOwnerBindingAndFacts(t *testing.T) {
 		fileSelectionApply(t, queue)
 		b.maintainDirectoryReads()
 	}
-	if dest.files.Reading().Paused || len(b.commands.executions) != 0 || !dest.files.Opened("deep/nested") || len(dest.files.Directory().Folders()["deep/nested"]) != 1 {
+	if dest.files.Reading().Paused || b.commands.Count() != 0 || !dest.files.Opened("deep/nested") || len(dest.files.Directory().Folders()["deep/nested"]) != 1 {
 		t.Fatal("pending intent did not reconstruct without execution replay")
 	}
 	owner.stop()
@@ -88,7 +88,7 @@ func TestDirectoryBulkPreparedPublicationFailureAndCancellation(t *testing.T) {
 	for _, mode := range []string{"success", "failure", "cancel", "collapse", "closed", "mode", "side", "scope", "selection", "background"} {
 		t.Run(mode, func(t *testing.T) {
 			a, p, wait := readingFixture(t)
-			readRun(t, a, wait, "detail.mode", cmdexec.Args{Mode: "tree"})
+			readRun(t, a, wait, "detail.mode", compareExample{Mode: "tree"})
 			q := fileSelectionQueue(a)
 			oldModel, oldPath, oldCode := p.files.Directory(), p.currentPath, p.fileBody.Model()
 			if mode == "failure" {
@@ -149,7 +149,7 @@ func TestDirectoryBulkPreparedPublicationFailureAndCancellation(t *testing.T) {
 
 func TestDirectoryRetryNativeCommandAndFailureDoNotReplaceReader(t *testing.T) {
 	a, p, wait := readingFixture(t)
-	readRun(t, a, wait, "detail.mode", cmdexec.Args{Mode: "tree"})
+	readRun(t, a, wait, "detail.mode", compareExample{Mode: "tree"})
 	q := fileSelectionQueue(a)
 	// Break a real subtree object, then restore it for the retry command.
 	out, err := exec.Command("git", "-C", p.repo.Path, "rev-parse", "HEAD:deep").Output()
@@ -183,7 +183,7 @@ func TestDirectoryRetryNativeCommandAndFailureDoNotReplaceReader(t *testing.T) {
 	if err = tt.Click("重试目录"); err != nil {
 		t.Fatal(err)
 	}
-	rid := a.commands.order[len(a.commands.order)-1]
+	rid := a.commands.LatestID()
 	r, _ = a.UICommandResult(rid)
 	if r.CommandID != "tree.retry" || r.Status != "accepted" || !p.files.Opened("deep") {
 		t.Fatal(r)
@@ -205,7 +205,7 @@ func TestDirectoryRetryNativeCommandAndFailureDoNotReplaceReader(t *testing.T) {
 
 func TestDirectoryReplacementExplicitOwnerAndRestoreWithoutReplay(t *testing.T) {
 	a, p, wait := readingFixture(t)
-	readRun(t, a, wait, "detail.mode", cmdexec.Args{Mode: "tree"})
+	readRun(t, a, wait, "detail.mode", compareExample{Mode: "tree"})
 	q := fileSelectionQueue(a)
 	r := a.ExecuteUICommand(a.pageCommandRequest("tree.expand", `{"tree":"files","target":"deep","expanded":true}`))
 	// A newer complete expansion replaces the lazy demand without undoing its
@@ -219,8 +219,8 @@ func TestDirectoryReplacementExplicitOwnerAndRestoreWithoutReplay(t *testing.T) 
 	if first.Status != "canceled" || second.Status != "completed" || !p.files.Opened("deep/nested") {
 		t.Fatal(first, second)
 	}
-	openTestPanel(t, a, "commands.open", cmdexec.Args{Target: "tree.retry"})
-	a.commands.panel.State = a.commands.panel.WithField("target", "deep")
+	openTestPanel(t, a, "commands.open", formExample{Target: "tree.retry"})
+	a.commandPanel.State = a.commandPanel.WithField("target", "deep")
 	draft := a.snapshotCommandPanel()
 	data, _ := json.Marshal(capturePage(p))
 	var saved savedPage
@@ -232,7 +232,7 @@ func TestDirectoryReplacementExplicitOwnerAndRestoreWithoutReplay(t *testing.T) 
 	owner := &session{repo: p.repo, pages: workspacenav.Of(dest)}
 	b.sessions = workspacenav.Of(owner)
 	b.restoreCommandPanel(draft)
-	if b.commands.panel.ID() != "tree.retry" || b.commands.panel.Value("target") != "deep" || len(b.commands.executions) != 0 {
+	if b.commandPanel.ID() != "tree.retry" || b.commandPanel.Value("target") != "deep" || b.commands.Count() != 0 {
 		t.Fatal("retry form restore ran the command or lost draft")
 	}
 	queue := fileSelectionQueue(b)
@@ -246,7 +246,7 @@ func TestDirectoryReplacementExplicitOwnerAndRestoreWithoutReplay(t *testing.T) 
 		fileSelectionApply(t, queue)
 		b.maintainDirectoryReads()
 	}
-	if len(b.commands.executions) != 0 || !slices.Contains(capturePage(dest).OpenDirs, "deep/nested") || dest.currentPath != saved.CurrentPath || (&App{}).folderReadState(dest) != nil {
+	if b.commands.Count() != 0 || !slices.Contains(capturePage(dest).OpenDirs, "deep/nested") || dest.currentPath != saved.CurrentPath || (&App{}).folderReadState(dest) != nil {
 		t.Fatal("restoration replayed commands or lost applied state")
 	}
 }
@@ -255,7 +255,7 @@ func TestDirectoryCanceledDemandAndQueuedFailuresStayPausedAndRetryable(t *testi
 	for _, mode := range []string{"cancel", "replace"} {
 		t.Run(mode, func(t *testing.T) {
 			a, p, wait := readingFixture(t)
-			readRun(t, a, wait, "detail.mode", cmdexec.Args{Mode: "tree"})
+			readRun(t, a, wait, "detail.mode", compareExample{Mode: "tree"})
 			next := p.files.Directory()
 			next = next.WithFailure("deep", "first failure").WithFailure("deep/nested", "unattempted failure")
 			p.files = p.files.WithDirectory(next, p.mode == 1)
@@ -295,7 +295,7 @@ func TestDirectoryCanceledDemandAndQueuedFailuresStayPausedAndRetryable(t *testi
 	// Two pending visible folders demonstrate that the ordinary frame pump
 	// would have read the second folder after canceling the first demand.
 	a, p, wait := readingFixture(t)
-	readRun(t, a, wait, "detail.mode", cmdexec.Args{Mode: "tree"})
+	readRun(t, a, wait, "detail.mode", compareExample{Mode: "tree"})
 	next := p.files.Directory()
 	next = next.WithFolder("", append(slices.Clone(next.Folders()[""]), gitread.File{Path: "other-folder", Mode: "040000"}))
 	p.files = p.files.WithDirectory(next, p.mode == 1)
@@ -336,10 +336,10 @@ func TestDirectoryLiteralStarIsNotFullTreeRequest(t *testing.T) {
 			t.Fatal(err, string(out))
 		}
 	}
-	readRun(t, a, wait, "page.refresh", cmdexec.Args{})
-	readRun(t, a, wait, "history.search", cmdexec.Args{Query: cmdexec.Text("Literal star folder"), Kind: "message"})
-	readRun(t, a, wait, "file.select", cmdexec.Args{Path: "README.md"})
-	readRun(t, a, wait, "detail.mode", cmdexec.Args{Mode: "tree"})
+	readRun(t, a, wait, "page.refresh", cmdexec.Empty{})
+	readRun(t, a, wait, "history.search", historyMenuInput{Query: cmdexec.Text("Literal star folder"), Kind: "message"})
+	readRun(t, a, wait, "file.select", fileSelectionInput{Path: "README.md"})
+	readRun(t, a, wait, "detail.mode", compareExample{Mode: "tree"})
 	q := fileSelectionQueue(a)
 	r := a.ExecuteUICommand(a.pageCommandRequest("tree.expand", `{"tree":"files","target":"*","expanded":true}`))
 	if r.Status != "accepted" || p.files.Reading().All || (&App{}).folderReadState(p).Kind != "load-directory" {

@@ -84,7 +84,7 @@ func TestRecentTagRebuildFrozenObjectsRealGit(t *testing.T) {
 				if !slicesContain(a.commandSuggestions("navigation.recent.open", "target"), state.ID) {
 					t.Fatal("no command candidate")
 				}
-				r := a.ExecuteUICommand(a.pageCommandRequest("navigation.recent.open", string(cmdexec.EncodeArgs(cmdexec.Args{Target: state.ID}))))
+				r := a.ExecuteUICommand(a.pageCommandRequest("navigation.recent.open", string(cmdexec.EncodeArgs(navigatorInput{Target: state.ID}))))
 				if r.Status != "accepted" || a.current().current() != origin || a.current().pages.Len() != 1 {
 					t.Fatal("published before read", r)
 				}
@@ -105,7 +105,7 @@ func TestRecentTagRebuildFrozenObjectsRealGit(t *testing.T) {
 					t.Fatal("read current reference", p.tagContent)
 				}
 				detail := p.tagContent
-				readRun(t, a, wait, "navigation.recent.open", cmdexec.Args{Target: state.ID})
+				readRun(t, a, wait, "navigation.recent.open", navigatorInput{Target: state.ID})
 				if a.current().pages.Len() != 2 || a.current().current() != p || p.tagContent != detail {
 					t.Fatal("exact reuse rebuilt page")
 				}
@@ -140,7 +140,7 @@ func TestRecentTagMissingOrInvalidKeepsOrigin(t *testing.T) {
 				v.PageTarget = nil
 			}
 			a.prefs.NavigatorRecent = navigator.Records([]navVisit{v})
-			r := wait(a.ExecuteUICommand(a.pageCommandRequest("navigation.recent.open", string(cmdexec.EncodeArgs(cmdexec.Args{Target: navigator.RecordID(v)})))))
+			r := wait(a.ExecuteUICommand(a.pageCommandRequest("navigation.recent.open", string(cmdexec.EncodeArgs(navigatorInput{Target: navigator.RecordID(v)})))))
 			want := "rejected"
 			if mode == "missing" {
 				want = "failed"
@@ -163,7 +163,7 @@ func TestRecentTagExplicitReadRecordsButRestoreReadDoesNot(t *testing.T) {
 		t.Fatal(err)
 	}
 	s.refs = refs
-	r := a.ExecuteUICommand(a.pageExportRequest("tag.open", cmdexec.Args{Repository: a.repositoryCommandKey(s), Target: "refs/tags/explicit"}))
+	r := a.ExecuteUICommand(a.pageExportRequest("tag.open", tabExample{Repository: a.repositoryCommandKey(s), Target: "refs/tags/explicit"}))
 	if r.Status != "accepted" {
 		t.Fatal("formal tag open failed", r.Status, r.Error)
 	}
@@ -187,7 +187,7 @@ func TestRecentTagExplicitReadRecordsButRestoreReadDoesNot(t *testing.T) {
 		t.Fatal("normal UI open did not record frozen page")
 	}
 	saved, _ := json.Marshal(a.prefs.NavigatorRecent)
-	r = a.ExecuteUICommand(a.pageExportRequest("page.refresh", cmdexec.Args{Page: p.id}))
+	r = a.ExecuteUICommand(a.pageExportRequest("page.refresh", cmdexec.Address{Page: p.id}))
 	r = waitReadLifecycle(t, a, queue, r)
 	if r.Status != "completed" {
 		t.Fatal("formal refresh failed", r.Status, r.Error)
@@ -201,11 +201,11 @@ func TestRecentTagExplicitReadRecordsButRestoreReadDoesNot(t *testing.T) {
 	if len(states) == 0 || states[0].Disabled != "" || states[0].PageID != "" {
 		t.Fatal("normal close lost reconstructable target", states)
 	}
-	r = a.ExecuteUICommand(a.pageExportRequest("tag.open", cmdexec.Args{Repository: a.repositoryCommandKey(s), Target: "refs/tags/does-not-exist"}))
+	r = a.ExecuteUICommand(a.pageExportRequest("tag.open", tabExample{Repository: a.repositoryCommandKey(s), Target: "refs/tags/does-not-exist"}))
 	if r.Status != "rejected" || len(r.Tasks) != 0 || len(r.Receipts) != 0 {
 		t.Fatal("unknown tag was not rejected before publication", r)
 	}
-	r = a.ExecuteUICommand(a.pageExportRequest("tag.open", cmdexec.Args{Repository: a.repositoryCommandKey(s), Target: strings.Repeat("f", 40)}))
+	r = a.ExecuteUICommand(a.pageExportRequest("tag.open", tabExample{Repository: a.repositoryCommandKey(s), Target: strings.Repeat("f", 40)}))
 	if r.Status != "accepted" {
 		t.Fatal("missing frozen object read was not admitted", r.Status, r.Error)
 	}
@@ -222,7 +222,7 @@ func TestRecentTagExplicitReadRecordsButRestoreReadDoesNot(t *testing.T) {
 func TestRecentTagExplicitReuseSupersedesPendingRecentOpen(t *testing.T) {
 	a, history, wait := readingFixture(t)
 	v := recentTagFixture(t, a, "annotated")
-	readRun(t, a, wait, "navigation.recent.open", cmdexec.Args{Target: navigator.RecordID(v)})
+	readRun(t, a, wait, "navigation.recent.open", navigatorInput{Target: navigator.RecordID(v)})
 	s := a.current()
 	origin := s.current()
 	refs, err := s.repo.Refs(context.Background())
@@ -237,14 +237,14 @@ func TestRecentTagExplicitReuseSupersedesPendingRecentOpen(t *testing.T) {
 	closePageForTest(t, a, s)
 	queue := make(chan func(), 10)
 	a.uiPost = func(fn func()) { queue <- fn }
-	r := a.ExecuteUICommand(a.pageCommandRequest("navigation.recent.open", string(cmdexec.EncodeArgs(cmdexec.Args{Target: navigator.RecordID(compare)}))))
+	r := a.ExecuteUICommand(a.pageCommandRequest("navigation.recent.open", string(cmdexec.EncodeArgs(navigatorInput{Target: navigator.RecordID(compare)}))))
 	var callback func()
 	select {
 	case callback = <-queue:
 	case <-time.After(10 * time.Second):
 		t.Fatal("recent read did not finish")
 	}
-	explicit := a.ExecuteUICommand(a.pageExportRequest("tag.open", cmdexec.Args{Repository: a.repositoryCommandKey(s), Target: v.PageTarget.Name}))
+	explicit := a.ExecuteUICommand(a.pageExportRequest("tag.open", tabExample{Repository: a.repositoryCommandKey(s), Target: v.PageTarget.Name}))
 	if explicit.Status != "completed" {
 		t.Fatal("explicit tag reuse failed", explicit.Status, explicit.Error)
 	}

@@ -1,5 +1,8 @@
 package app
 
+// Cross-feature coordination. Check source and page identity before refreshing a view
+// affected by external changes.
+
 import (
 	"context"
 	"maps"
@@ -157,7 +160,7 @@ func (a *App) installExternalObservation(read *externalRead, found external.Foun
 	state, change := s.external.Observed(time.Now(), read.check, found, err, s.refs)
 	s.external = state
 	if err == nil && read.manual {
-		read.page.refreshPending = false
+		read.page.finishRefreshRequest()
 		read.page.externalDirty = true
 	}
 	if state.Issue() != "" {
@@ -165,9 +168,9 @@ func (a *App) installExternalObservation(read *externalRead, found external.Foun
 	}
 	if fresh := change.Fresh; fresh != nil {
 		s.updateWorktreeRepository(fresh.Repo)
-		s.refs, s.worktrees, s.stashes = fresh.Refs, fresh.Worktrees, fresh.Stashes
+		s.installReferences(*fresh)
 		for _, p := range s.pages.All() {
-			p.membership = p.membership.Invalidated()
+			p.invalidateMembership()
 		}
 	}
 	pages := s.pages.Snapshot()
@@ -201,7 +204,7 @@ func (a *App) readExternalPage(s *session, p *page) {
 	}
 	saved := capturePage(p)
 	if p.repo.Path == s.repo.Path {
-		p.pageState = p.withRepo(s.repo)
+		p.installPageState(p.withRepo(s.repo))
 	}
 	if hasHistory(p) {
 		q := restoreHistoryQuery(s, p, saved, a.historyBatchSize())
@@ -216,7 +219,7 @@ func (a *App) readExternalPage(s *session, p *page) {
 	if externalWorkingPage(p) {
 		p.reopenFile(p.currentPath)
 		// A worktree directory cache is not immutable across external edits.
-		p.files = p.files.WithoutKept()
+		p.installFilesState(p.files.WithoutKept())
 		plan, err := a.prepareDetailRead(p, nil)
 		if err != nil {
 			s.externalFailed(p.repo, err)
@@ -237,7 +240,7 @@ func (a *App) readExternalPage(s *session, p *page) {
 }
 
 func (a *App) externalCommandPending() bool {
-	for _, e := range a.commands.executions {
+	for _, e := range a.commands.All() {
 		if e.Kernel != nil && e.Kernel.Running() {
 			return true
 		}
@@ -250,4 +253,15 @@ func externalHistoryBoundary(p *page) []string {
 		return nil
 	}
 	return []string{p.timeline.ID(0), p.timeline.ID(p.timeline.Len() - 1)}
+}
+
+func (s *session) stopExternalRead() { s.externalJob.Stop() }
+
+// A stale or blocked publication is still dirty. A moved HEAD instead
+// needs a new discovery before retrying the page.
+func (p *page) retryExternalRead() { p.externalDirty = true }
+func (p *page) retryChangedHead()  { p.externalDirty = false; p.deferRefreshRequest() }
+func (s *session) settleExternalRead(p *page) {
+	s.external = s.external.Settled()
+	p.externalDirty = false
 }

@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"github.com/egoist/mygo/ui/editor"
-	"xggit/internal/cmdexec"
+
 	"xggit/internal/stdreader"
 )
 
@@ -51,7 +51,7 @@ func TestObservedReaderSummariesFollowMountsAndOwnTargets(t *testing.T) {
 			t.Fatalf("content or reader count changed for %v", sides)
 		}
 		for i, side := range sides {
-			args := cmdexec.Args{Scope: "page", Repository: a.repositoryCommandKey(s), Page: p.id, Target: side}
+			args := readerInput{Scope: "page", Repository: a.repositoryCommandKey(s), Page: p.id, Target: side}
 			mount, err := a.readerMount(args)
 			if err != nil {
 				t.Fatal(err)

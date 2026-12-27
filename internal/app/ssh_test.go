@@ -57,7 +57,7 @@ func useFakeSSH(t *testing.T) {
 func TestSSHCommandsSeparateEndpointIdentityAndPreserveDrafts(t *testing.T) {
 	a, repo, wait := appSSHFixture(t)
 	for _, host := range []string{"host-a", "host-b"} {
-		args := cmdexec.Args{Host: host, Path: repo}
+		args := sourceExample{Host: host, Path: repo}
 		request := a.ExecuteUICommand(a.pageCommandRequest("repo.ssh.open", string(cmdexec.EncodeArgs(args))))
 		if request.Status != "accepted" {
 			t.Fatal(request)
@@ -66,7 +66,7 @@ func TestSSHCommandsSeparateEndpointIdentityAndPreserveDrafts(t *testing.T) {
 			t.Fatal(done)
 		}
 	}
-	local := a.ExecuteUICommand(a.pageCommandRequest("repo.open", string(cmdexec.EncodeArgs(cmdexec.Args{Path: repo}))))
+	local := a.ExecuteUICommand(a.pageCommandRequest("repo.open", string(cmdexec.EncodeArgs(tabExample{Path: repo}))))
 	if done := wait(local.RequestID); done.Status != "completed" {
 		t.Fatal(done)
 	}
@@ -108,7 +108,7 @@ func TestSSHCommandsSeparateEndpointIdentityAndPreserveDrafts(t *testing.T) {
 func TestSSHDialogDismissDoesNotOpenOrSaveConnection(t *testing.T) {
 	a, repo, wait := appSSHFixture(t)
 	showSSH(a, true)
-	result := a.ExecuteUICommand(a.pageCommandRequest("repo.ssh.open", string(cmdexec.EncodeArgs(cmdexec.Args{Host: "host-a", Path: repo}))))
+	result := a.ExecuteUICommand(a.pageCommandRequest("repo.ssh.open", string(cmdexec.EncodeArgs(sourceExample{Host: "host-a", Path: repo}))))
 	showSSH(a, false)
 	if done := wait(result.RequestID); done.Status != "canceled" || a.sessions.Len() != 0 || len(a.prefs.SSHProfiles) != 0 {
 		t.Fatal(done, a.sessions.Len())
@@ -165,7 +165,7 @@ func TestSSHProbeDoesNotSaveEndpointAndDismissalCancels(t *testing.T) {
 
 func TestSSHRefreshFailurePreservesReadingAndRetry(t *testing.T) {
 	a, repo, wait := appSSHFixture(t)
-	opened := a.ExecuteUICommand(a.pageCommandRequest("repo.ssh.open", string(cmdexec.EncodeArgs(cmdexec.Args{Host: "host-a", Path: repo}))))
+	opened := a.ExecuteUICommand(a.pageCommandRequest("repo.ssh.open", string(cmdexec.EncodeArgs(sourceExample{Host: "host-a", Path: repo}))))
 	if done := wait(opened.RequestID); done.Status != "completed" {
 		t.Fatal(done)
 	}

@@ -64,6 +64,11 @@ func (a *App) refreshPage(p *page) { behaviorOf(p.kind).refresh(a, p) }
 func TestPageKindsStayInTheirTables(t *testing.T) {
 	for _, tc := range []struct{ body, want string }{
 		{"_ = p.kind == pagekind.Tag", ""},
+		{"other:=&page{}; _ = p.kind==pagekind.Tag || other.kind==pagekind.Todo", ""},
+		{"_ = p.kind == pagekind.Tag || p.kind == pagekind.Todo", "groups page kinds outside their table"},
+		{"_ = pagekind.Todo != p.kind && (p == nil || p.kind != pagekind.Tag)", "groups page kinds outside their table"},
+		{"if p.kind == pagekind.Tag && p!=nil || p.kind == pagekind.Todo {}", "groups page kinds outside their table"},
+		{"if p.kind == pagekind.Tag {} else if p.kind == pagekind.Todo {}", "groups page kinds outside their table"},
 		{"_ = string(p.kind)", ""},
 		{"seen := map[pagekind.Kind]bool{}; seen[p.kind] = true", ""},
 		{"p.kind = pagekind.Kind(\"tag\")", "written as text \"tag\""},

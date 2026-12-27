@@ -31,7 +31,7 @@ func TestRevisitOrderBackForwardAndRecentBranch(t *testing.T) {
 	a, origin, wait := readingFixture(t)
 	s := a.current()
 	open := func(id, path string) *page {
-		readRun(t, a, wait, id, cmdexec.Args{Revision: origin.repo.Head, Path: path})
+		readRun(t, a, wait, id, tabExample{Revision: origin.repo.Head, Path: path})
 		return s.current()
 	}
 	first := open("file.blame", "other.txt")
@@ -47,13 +47,13 @@ func TestRevisitOrderBackForwardAndRecentBranch(t *testing.T) {
 		id    string
 		index int
 	}{{"navigation.back", 2}, {"navigation.back", 1}, {"navigation.forward", 2}} {
-		r := readRun(t, a, wait, step.id, cmdexec.Args{})
+		r := readRun(t, a, wait, step.id, cmdexec.Empty{})
 		if len(presentationFacts(r, "navigation.applied")) != 1 || s.current().id != order[step.index] || s.navigation.Index() != step.index ||
 			!slices.Equal(trailPageIDs(s), order) || !slices.Equal(recentPageIDs(a, s), recent) {
 			t.Fatal(step, trailPageIDs(s), s.navigation.Index(), recentPageIDs(a, s))
 		}
 	}
-	r := readRun(t, a, wait, "navigation.recent.open", cmdexec.Args{Target: firstID})
+	r := readRun(t, a, wait, "navigation.recent.open", navigatorInput{Target: firstID})
 	want[3] = first.id
 	if len(presentationFacts(r, "page.activated")) != 1 || s.current() != first || !slices.Equal(trailPageIDs(s), want) ||
 		s.navigation.Can(1) || !slices.Equal(recentPageIDs(a, s), []string{firstID, recent[0], recent[1]}) {
@@ -69,9 +69,9 @@ func TestRevisitOrderBackForwardAndRecentBranch(t *testing.T) {
 func TestRevisitRestoreSkipsMissingPageBeforeCursor(t *testing.T) {
 	a, p, wait := readingFixture(t)
 	s := a.current()
-	readRun(t, a, wait, "todo.open", cmdexec.Args{})
+	readRun(t, a, wait, "todo.open", cmdexec.Empty{})
 	todo := s.current()
-	readRun(t, a, wait, "workspace.open", cmdexec.Args{})
+	readRun(t, a, wait, "workspace.open", cmdexec.Empty{})
 	working := s.current()
 	saved := savedTrail{Visits: []savedPage{{PageID: p.id}, {PageID: "removed"}, {PageID: todo.id}, {PageID: working.id}}}
 	for _, tc := range []struct{ index, want int }{{2, 1}, {1, 0}, {3, 2}, {-1, 0}, {99, 2}} {
@@ -91,21 +91,21 @@ func TestRevisitLateRecentDoesNotStealFocus(t *testing.T) {
 				s := a.current()
 				other := openOtherNavigationRepo(t, a, wait)
 				otherRepo := a.current()
-				readRun(t, a, wait, "repo.activate", cmdexec.Args{Repository: origin.repo.Identity()})
-				readRun(t, a, wait, "todo.open", cmdexec.Args{})
+				readRun(t, a, wait, "repo.activate", cmdexec.Address{Repository: origin.repo.Identity()})
+				readRun(t, a, wait, "todo.open", cmdexec.Empty{})
 				todo := s.current()
-				readRun(t, a, wait, "page.activate", cmdexec.Args{Page: origin.id})
+				readRun(t, a, wait, "page.activate", cmdexec.Address{Page: origin.id})
 				var v navVisit
 				if kind == "blame" {
-					readRun(t, a, wait, "file.blame", cmdexec.Args{Revision: origin.repo.Head, Path: "other.txt"})
+					readRun(t, a, wait, "file.blame", tabExample{Revision: origin.repo.Head, Path: "other.txt"})
 					v = rememberRecentPage(t, a, s.current())
 					closePageForTest(t, a, s)
 				} else {
 					v = typedRecentFixture(t, a, kind)
 				}
-				readRun(t, a, wait, "page.activate", cmdexec.Args{Page: origin.id})
+				readRun(t, a, wait, "page.activate", cmdexec.Address{Page: origin.id})
 				q := fileSelectionQueue(a)
-				r := a.ExecuteUICommand(a.pageExportRequest("navigation.recent.open", cmdexec.Args{Target: navigator.RecordID(v)}))
+				r := a.ExecuteUICommand(a.pageExportRequest("navigation.recent.open", navigatorInput{Target: navigator.RecordID(v)}))
 				if r.Status != "accepted" || len(r.Receipts) != 0 {
 					t.Fatal(r)
 				}
@@ -117,11 +117,11 @@ func TestRevisitLateRecentDoesNotStealFocus(t *testing.T) {
 				}
 				switch route {
 				case "page":
-					readRun(t, a, wait, "page.activate", cmdexec.Args{Page: todo.id})
-					readRun(t, a, wait, "page.activate", cmdexec.Args{Page: origin.id})
+					readRun(t, a, wait, "page.activate", cmdexec.Address{Page: todo.id})
+					readRun(t, a, wait, "page.activate", cmdexec.Address{Page: origin.id})
 				case "repo":
-					readRun(t, a, wait, "repo.activate", cmdexec.Args{Repository: other.repo.Identity()})
-					readRun(t, a, wait, "repo.activate", cmdexec.Args{Repository: origin.repo.Identity()})
+					readRun(t, a, wait, "repo.activate", cmdexec.Address{Repository: other.repo.Identity()})
+					readRun(t, a, wait, "repo.activate", cmdexec.Address{Repository: origin.repo.Identity()})
 				// Exercise the lifetime check independently of eager job cancellation.
 				case "page-lifetime":
 					s.pages.Select(todo)
@@ -150,24 +150,24 @@ func TestRevisitColdTrailCompletionKeepsNewFocus(t *testing.T) {
 				a, origin, wait := readingFixture(t)
 				s := a.current()
 				other := openOtherNavigationRepo(t, a, wait)
-				readRun(t, a, wait, "repo.activate", cmdexec.Args{Repository: origin.repo.Identity()})
-				readRun(t, a, wait, "file.history", cmdexec.Args{Revision: origin.repo.Head, Path: "other.txt"})
+				readRun(t, a, wait, "repo.activate", cmdexec.Address{Repository: origin.repo.Identity()})
+				readRun(t, a, wait, "file.history", tabExample{Revision: origin.repo.Head, Path: "other.txt"})
 				file := s.current()
 				dest, away := origin, file
 				if direction == "forward" {
-					readRun(t, a, wait, "navigation.back", cmdexec.Args{})
+					readRun(t, a, wait, "navigation.back", cmdexec.Empty{})
 					dest, away = file, origin
 				}
 				restoreTrail(s, captureTrail(s))
 				q := fileSelectionQueue(a)
-				r := a.ExecuteUICommand(a.pageExportRequest("navigation."+direction, cmdexec.Args{}))
+				r := a.ExecuteUICommand(a.pageExportRequest("navigation."+direction, cmdexec.Empty{}))
 				if r.Status != "accepted" || s.current() != dest || len(presentationFacts(r, "navigation.applied")) != 1 {
 					t.Fatal(r)
 				}
 				if route == "page" {
-					readRun(t, a, wait, "page.activate", cmdexec.Args{Page: away.id})
+					readRun(t, a, wait, "page.activate", cmdexec.Address{Page: away.id})
 				} else {
-					readRun(t, a, wait, "repo.activate", cmdexec.Args{Repository: other.repo.Identity()})
+					readRun(t, a, wait, "repo.activate", cmdexec.Address{Repository: other.repo.Identity()})
 				}
 				front := a.current()
 				active := front.current()
@@ -189,33 +189,33 @@ func TestRevisitColdRecentLoadsExistingPageWithoutReplaying(t *testing.T) {
 			a, origin, wait := readingFixture(t)
 			v := typedRecentFixture(t, a, "tag")
 			s := a.current()
-			readRun(t, a, wait, "navigation.recent.open", cmdexec.Args{Target: navigator.RecordID(v)})
+			readRun(t, a, wait, "navigation.recent.open", navigatorInput{Target: navigator.RecordID(v)})
 			loaded := s.current()
 			if !loaded.tagContent.Loaded() {
 				t.Fatal("fixture did not read tag")
 			}
 			saved := capturePage(loaded)
-			readRun(t, a, wait, "page.activate", cmdexec.Args{Page: origin.id})
+			readRun(t, a, wait, "page.activate", cmdexec.Address{Page: origin.id})
 			cold := newPage(origin.repo, loaded.title, loaded.kind)
 			applyPageInputs(cold, saved)
 			cold.awaitRestore(&saved)
 			s.pages.Replace(s.pages.IndexOf(loaded), cold)
 			q := fileSelectionQueue(a)
-			r := a.ExecuteUICommand(a.pageExportRequest("navigation.recent.open", cmdexec.Args{Target: navigator.RecordID(v)}))
+			r := a.ExecuteUICommand(a.pageExportRequest("navigation.recent.open", navigatorInput{Target: navigator.RecordID(v)}))
 			if r.Status != "accepted" || len(presentationFacts(r, "page.activated")) != 0 || s.current() != origin || s.pages.Len() != 2 || !cold.primaryJob.Busy {
 				t.Fatal("cold recent moved focus before snapshot read", r.Status, s.current().kind, s.pages.Len())
 			}
 			if route == "switch" {
-				readRun(t, a, waitReadQueue(a, q, t), "todo.open", cmdexec.Args{})
-				readRun(t, a, waitReadQueue(a, q, t), "page.activate", cmdexec.Args{Page: origin.id})
+				readRun(t, a, waitReadQueue(a, q, t), "todo.open", cmdexec.Empty{})
+				readRun(t, a, waitReadQueue(a, q, t), "page.activate", cmdexec.Address{Page: origin.id})
 			}
 			before := string(navigationJSON(t, a))
-			commandCount := len(a.commands.order)
+			commandCount := a.commands.Len()
 			done := waitReadLifecycle(t, a, q, r)
 			for readingJob(cold) != nil {
 				fileSelectionApply(t, q)
 			}
-			if !cold.tagContent.Loaded() || cold.tagContent.Info().OID != v.PageTarget.Revision || len(a.commands.order) != commandCount {
+			if !cold.tagContent.Loaded() || cold.tagContent.Info().OID != v.PageTarget.Revision || a.commands.Len() != commandCount {
 				t.Fatal("restoration lost the tag or replayed a command")
 			}
 			if route == "complete" {
@@ -232,14 +232,14 @@ func TestRevisitColdRecentLoadsExistingPageWithoutReplaying(t *testing.T) {
 func TestRevisitNavigatorProjectionExpiresAfterRoundTrip(t *testing.T) {
 	a, origin, wait := readingFixture(t)
 	s := a.current()
-	readRun(t, a, wait, "todo.open", cmdexec.Args{})
+	readRun(t, a, wait, "todo.open", cmdexec.Empty{})
 	todo := s.current()
-	readRun(t, a, wait, "page.activate", cmdexec.Args{Page: origin.id})
-	auxiliaryRun(t, a, "navigation.open", cmdexec.Args{})
+	readRun(t, a, wait, "page.activate", cmdexec.Address{Page: origin.id})
+	auxiliaryRun(t, a, "navigation.open", cmdexec.Empty{})
 	token := a.navigatorToken()
 	s.pages.Select(todo)
 	s.pages.Select(origin)
-	r := a.ExecuteUICommand(a.pageExportRequest("navigation.select", cmdexec.Args{Target: a.navigator.Candidate(0).ID, ProjectionToken: token}))
+	r := a.ExecuteUICommand(a.pageExportRequest("navigation.select", navigatorInput{Target: a.navigator.Candidate(0).ID, ProjectionToken: token}))
 	if r.Status != "rejected" || len(r.Receipts) != 0 || a.navigatorToken() == token {
 		t.Fatal("stale navigator selection accepted", r)
 	}
@@ -249,7 +249,7 @@ func TestRevisitRegisteredWorktreeMain(t *testing.T) {
 	a, origin, wait := readingFixture(t)
 	s := a.current()
 	s.workPages = map[string]*page{origin.repo.Path: origin}
-	readRun(t, a, wait, "page.activate", cmdexec.Args{Page: origin.id})
+	readRun(t, a, wait, "page.activate", cmdexec.Address{Page: origin.id})
 	path := filepath.Join(t.TempDir(), "linked-main")
 	creationGit(t, origin.repo.Path, "worktree", "add", "--detach", path, origin.repo.Head)
 	path, err := filepath.EvalSymlinks(path)
@@ -260,7 +260,7 @@ func TestRevisitRegisteredWorktreeMain(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	readRun(t, a, wait, "worktree.activate", cmdexec.Args{Path: path})
+	readRun(t, a, wait, "worktree.activate", tabExample{Path: path})
 	linked := s.current()
 	if linked == origin || linked.repo.Path != path || s.pages.Len() != 1 {
 		t.Fatal("linked main was not installed")
@@ -269,7 +269,7 @@ func TestRevisitRegisteredWorktreeMain(t *testing.T) {
 		dir    string
 		target *page
 	}{{"back", origin}, {"forward", linked}} {
-		r := readRun(t, a, wait, "navigation."+step.dir, cmdexec.Args{})
+		r := readRun(t, a, wait, "navigation."+step.dir, cmdexec.Empty{})
 		if s.pages.Len() != 1 || s.pages.At(0) != step.target || s.current() != step.target || s.repo.Path != step.target.repo.Path || len(presentationFacts(r, "navigation.applied")) != 1 {
 			t.Fatal("revisit did not restore registered main slot", step.dir, s.repo.Path, trailPageIDs(s))
 		}
@@ -279,7 +279,7 @@ func TestRevisitRegisteredWorktreeMain(t *testing.T) {
 func TestRevisitOldBackPressCannotAcquireReturnedPage(t *testing.T) {
 	a, origin, wait := readingFixture(t)
 	s := a.current()
-	readRun(t, a, wait, "todo.open", cmdexec.Args{})
+	readRun(t, a, wait, "todo.open", cmdexec.Empty{})
 	todo := s.current()
 	tt := ui.NewTester(func(c *ui.Context) { a.pageHeaderView(c, s) }, 1100, 100)
 	back, ok := tt.Find("后退")
@@ -291,10 +291,10 @@ func TestRevisitOldBackPressCannotAcquireReturnedPage(t *testing.T) {
 	// Change only selection, without an intervening frame or job cancellation.
 	s.pages.Select(origin)
 	s.pages.Select(todo)
-	before, roots := navState(s), len(a.commands.order)
+	before, roots := navState(s), a.commands.Len()
 	tt.Frame()
 	tt.Release(x, y)
-	if s.current() != todo || navState(s) != before || len(a.commands.order) != roots {
+	if s.current() != todo || navState(s) != before || a.commands.Len() != roots {
 		t.Fatal("released old press navigated after returning")
 	}
 }

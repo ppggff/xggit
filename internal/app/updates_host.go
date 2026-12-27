@@ -1,5 +1,8 @@
 package app
 
+// Native mount. Present update state and route installation and restart actions from the
+// current panel.
+
 import (
 	"encoding/json"
 	"fmt"
@@ -20,7 +23,7 @@ func (a *App) updatesPanel(c *ui.Context) updates.Panel {
 			d, _ := findCommand(command)
 			return a.commandDisabled(d)
 		},
-		Restart: updates.Action{Command: "app.restart", Arguments: cmdexec.EncodeArgs(cmdexec.Args{ProjectionToken: a.restarts.Token(a.restartHost())})},
+		Restart: updates.Action{Command: "app.restart", Arguments: cmdexec.EncodeArgs(restartInput{ProjectionToken: a.restarts.Token(a.restartHost())})},
 		Style: updatesview.Values{
 			PrimaryDecorated:  paint.Decorated("primary"),
 			PrimaryBackground: paint.Widget("primary.background"), PrimaryHover: paint.Widget("primary.hover"),
@@ -62,4 +65,9 @@ func (a *App) updatesView(c *ui.Context) {
 	}
 	panel := a.updatesPanel(c)
 	a.consumeUpdatesActions(panel, a.updatesUI.Render(c, panel.Model))
+}
+
+type restartInput struct {
+	cmdexec.Empty
+	ProjectionToken string `json:"projectionToken,omitempty"`
 }

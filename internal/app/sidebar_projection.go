@@ -60,7 +60,7 @@ func (a *App) sidebarProjection(c *ui.Context, owner *session) sidebarFrame {
 	v.Font, v.FontSize = typeface.Of(a.prefs.Typefaces, "sidebar", "", 0)
 	v.FilterLifetime = a.textLifetime(v.FilterKey)
 	v.RevealSerial, v.RevealIndex = owner.current().sideReading.Serial(), owner.current().sideReading.Index()
-	for _, j := range []*cmdexec.Slot{&owner.workJob, &owner.moduleJob, &owner.current().referenceJob} {
+	for _, j := range []*cmdexec.Slot{owner.worktreeReadSlot(), owner.moduleReadSlot(), owner.current().referenceReadSlot()} {
 		if j.Err != "" {
 			v.Errors = append(v.Errors, jobErrorFor(c, j))
 		}
@@ -102,7 +102,7 @@ func (a *App) sidebarProjection(c *ui.Context, owner *session) sidebarFrame {
 	v.Rows = slices.Grow(v.Rows, len(rows))
 	for i, row := range rows {
 		key := sidebarRowKey(row)
-		label := sideDisplayLabel(row, c.Locale())
+		label := row.DisplayLabel(localeText([]string{c.Locale()}))
 		tip := row.Target
 		if row.Kind == "worktree" {
 			tip = row.Path + "\n" + row.Target
@@ -111,7 +111,7 @@ func (a *App) sidebarProjection(c *ui.Context, owner *session) sidebarFrame {
 			tip = localize(c.Locale(), "展开/收起分组 · ") + row.Path
 		}
 		closed := view.closed(row.Target)
-		value := navigationview.SidebarRow{Key: key, NativeKey: f.scene + ":" + key, Label: label, Tooltip: tip, Icon: sidebarIcon(row), Depth: row.Depth, Header: row.Header, Folder: row.Folder, Reference: refname.IsReference(row.Kind), Closed: closed}
+		value := navigationview.SidebarRow{Key: key, NativeKey: f.scene + ":" + key, Label: label, Tooltip: tip, Icon: row.Icon(), Depth: row.Depth, Header: row.Header, Folder: row.Folder, Reference: refname.IsReference(row.Kind), Closed: closed}
 		if value.Reference {
 			value.LabelHead, value.LabelTail = pathlabel.Split(label)
 			value.LabelFocus = snapshot.labelFocus[i]
@@ -121,7 +121,7 @@ func (a *App) sidebarProjection(c *ui.Context, owner *session) sidebarFrame {
 				value.CustomOrder = slices.Contains(sidebar.Choices(row.Target), order.Order)
 			}
 		}
-		value.ContextMarker = sidebarContextMarker(owner, row)
+		value.ContextMarker = row.Marker(owner.repo.Path, owner.repo.Branch)
 		if value.ContextMarker == "当前" {
 			value.ContextMarker = ""
 			value.Markers[navigationview.SidebarSelection] = navigationview.SidebarMarker{

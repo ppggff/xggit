@@ -1,5 +1,8 @@
 package app
 
+// Cross-feature coordination. Bind a prepared destination to page membership and active
+// selection.
+
 import (
 	"fmt"
 	"xggit/internal/gitread"
@@ -47,7 +50,7 @@ func (a *App) preparePageOpen(s *session, origin *page, plan pageOpenPlan) (page
 
 func (plan pageOpenPlan) install() {
 	if plan.options != nil {
-		plan.destination.readingOptions = plan.options
+		plan.destination.installOpeningOptions(plan.options)
 	}
 	if plan.mainRepo != nil {
 		plan.owner.installWorktreeMain(plan.mainRepo, plan.destination, true)

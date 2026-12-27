@@ -6,108 +6,9 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"reflect"
 	"sync"
-
-	"xggit/internal/cmdkernel"
 )
-
-// Args are the parameters commands accept. Present names those the caller gave.
-type Args struct {
-	DomainRaw       json.RawMessage   `json:"-"`
-	TreeChanges     []DirectoryChange `json:"treeChanges,omitempty"`
-	ColumnOrder     []string          `json:"columnOrder,omitempty"`
-	ColumnWidths    []ColumnWidth     `json:"columnWidths,omitempty"`
-	Folds           string            `json:"folds,omitempty"`
-	TaskToken       string            `json:"taskToken,omitempty"`
-	Run             string            `json:"run,omitempty"`
-	ContentRead     *bool             `json:"contentRead,omitempty"`
-	Input           string            `json:"input,omitempty"`
-	Step            string            `json:"step,omitempty"`
-	Binding         string            `json:"binding,omitempty"`
-	Fields          []FormField       `json:"fields,omitempty"`
-	Format          string            `json:"format,omitempty"`
-	FoldersFirst    *bool             `json:"foldersFirst,omitempty"`
-	StarredFirst    *bool             `json:"starredFirst,omitempty"`
-	Reset           *bool             `json:"reset,omitempty"`
-	Columns         string            `json:"columns,omitempty"`
-	WrapEditor      string            `json:"wrapEditor,omitempty"`
-	Wrap            *bool             `json:"wrap,omitempty"`
-	Value           string            `json:"value,omitempty"`
-	OnlyFile        *bool             `json:"onlyFile,omitempty"`
-	Follow          *bool             `json:"follow,omitempty"`
-	Reveal          *bool             `json:"reveal,omitempty"`
-	Side            string            `json:"side,omitempty"`
-	Part            string            `json:"part,omitempty"`
-	Parent          string            `json:"parent,omitempty"`
-	IgnoreSpace     *bool             `json:"ignoreSpace,omitempty"`
-	Job             string            `json:"job,omitempty"`
-	Generation      string            `json:"generation,omitempty"`
-	Recursive       *bool             `json:"recursive,omitempty"`
-	Worktree        string            `json:"worktree,omitempty"`
-	Commits         []string          `json:"commits,omitempty"`
-	Ranges          []SelectionRange  `json:"ranges,omitempty"`
-	First           string            `json:"first,omitempty"`
-	Last            string            `json:"last,omitempty"`
-	Cursor          string            `json:"cursor,omitempty"`
-	ProjectionToken string            `json:"projectionToken,omitempty"`
-	SelectionToken  string            `json:"selectionToken,omitempty"`
-	Count           string            `json:"count,omitempty"`
-	Source          string            `json:"source,omitempty"`
-	Result          string            `json:"result,omitempty"`
-	Level           string            `json:"level,omitempty"`
-	Operation       string            `json:"operation,omitempty"`
-	Task            string            `json:"task,omitempty"`
-	Action          string            `json:"action,omitempty"`
-	Section         string            `json:"section,omitempty"`
-	Scope           string            `json:"scope,omitempty"`
-	Enabled         *bool             `json:"enabled,omitempty"`
-	CaseSensitive   *bool             `json:"caseSensitive,omitempty"`
-	WholeWord       *bool             `json:"wholeWord,omitempty"`
-	InSelection     *bool             `json:"inSelection,omitempty"`
-	Connection      string            `json:"connection,omitempty"`
-	Execution       string            `json:"execution,omitempty"`
-	Favorite        *bool             `json:"favorite,omitempty"`
-	Open            *bool             `json:"open,omitempty"`
-	Sort            string            `json:"sort,omitempty"`
-	Present         map[string]bool   `json:"-"`
-	Line            string            `json:"line,omitempty"`
-	Mode            string            `json:"mode,omitempty"`
-	ModifiedOnly    *bool             `json:"modifiedOnly,omitempty"`
-	Group           string            `json:"group,omitempty"`
-	Name            string            `json:"name,omitempty"`
-	Role            string            `json:"role,omitempty"`
-	Color           string            `json:"color,omitempty"`
-	Host            string            `json:"host,omitempty"`
-	User            string            `json:"user,omitempty"`
-	Port            string            `json:"port,omitempty"`
-	Git             string            `json:"git,omitempty"`
-	Python          string            `json:"python,omitempty"`
-	Adapter         string            `json:"adapter,omitempty"`
-	Executable      *string           `json:"executable,omitempty"`
-	Context         string            `json:"context,omitempty"`
-	Category        string            `json:"category,omitempty"`
-	Region          string            `json:"region,omitempty"`
-	Edge            string            `json:"edge,omitempty"`
-	Direction       string            `json:"direction,omitempty"`
-	TabWidth        string            `json:"tabWidth,omitempty"`
-	Whitespace      *bool             `json:"whitespace,omitempty"`
-	RequestID       string            `json:"requestId,omitempty"`
-	Repository      string            `json:"repository,omitempty"`
-	Page            string            `json:"page,omitempty"`
-	Target          string            `json:"target,omitempty"`
-	Join            string            `json:"join,omitempty"`
-	Path            string            `json:"path,omitempty"`
-	Revision        string            `json:"revision,omitempty"`
-	Kind            string            `json:"kind,omitempty"`
-	Query           *string           `json:"query,omitempty"`
-	Panel           string            `json:"panel,omitempty"`
-	Tree            string            `json:"tree,omitempty"`
-	Visible         *bool             `json:"visible,omitempty"`
-	Expanded        *bool             `json:"expanded,omitempty"`
-	Regexp          *bool             `json:"regexp,omitempty"`
-	Since           string            `json:"since,omitempty"`
-	Until           string            `json:"until,omitempty"`
-}
 
 type FormField struct {
 	Name  string `json:"name"`
@@ -151,46 +52,67 @@ type DirectoryChange struct {
 func Bool(v bool) *bool     { return &v }
 func Text(v string) *string { return &v }
 
-// Only the struct storage is pooled. Callers own the encoded JSON.
-type argsBuffer struct {
-	Args
-	Line string `json:"line"`
+// Payload marks the concrete request values that controls can submit.
+// Embed Empty for an unaddressed request, or Address for a scoped one.
+type Payload interface{ commandPayload() }
+type Empty struct{}
+
+func (Empty) commandPayload()   {}
+func (Address) commandPayload() {}
+
+// A typed pool avoids copying each large parameter value into a heap
+// interface on every frame. Only zeroed structs enter the pool; the caller
+// owns the JSON and it is never recycled.
+var argPools sync.Map
+
+func argumentPool[T Payload]() *sync.Pool {
+	key := reflect.TypeFor[T]()
+	if p, ok := argPools.Load(key); ok {
+		return p.(*sync.Pool)
+	}
+	p, _ := argPools.LoadOrStore(key, &sync.Pool{New: func() any { return new(T) }})
+	return p.(*sync.Pool)
 }
 
-var argsBuffers = sync.Pool{New: func() any { return new(argsBuffer) }}
-
 // EncodeArgs returns the JSON form of v. The caller owns it.
-func EncodeArgs(v Args) json.RawMessage {
+func EncodeArgs[T Payload](v T) json.RawMessage {
 	data, _ := encodeArgs(v, false)
 	return data
 }
 
-// EncodeControlArgs also returns a key that identifies the arguments.
-func EncodeControlArgs(v Args) (json.RawMessage, string) {
-	return encodeArgs(v, true)
-}
+// EncodeControlArgs also returns the original control key.
+func EncodeControlArgs[T Payload](v T) (json.RawMessage, string) { return encodeArgs(v, true) }
 
-func encodeArgs(v Args, control bool) (json.RawMessage, string) {
-	buf := argsBuffers.Get().(*argsBuffer)
-	buf.Args = v
-	var data []byte
-	var key string
-	if v.Line == "" && v.Present["line"] {
-		// Clearing the mounted Go To field sends an explicit empty line.
-		// Control keys still hash the ordinary encoding with line omitted.
-		data, _ = json.Marshal(buf)
-		if control {
-			key = cmdkernel.Key(&buf.Args)
-		}
-	} else {
-		data, _ = json.Marshal(&buf.Args)
-		if control {
-			sum := sha256.Sum256(data)
-			key = hex.EncodeToString(sum[:])
-		}
+func encodeArgs[T Payload](v T, control bool) (json.RawMessage, string) {
+	pool := argumentPool[T]()
+	buf := pool.Get().(*T)
+	*buf = v
+	data, _ := json.Marshal(buf)
+	// Inspect the pooled pointer while it is live. Converting a concrete
+	// request value to an interface here would allocate again for each control.
+	var request any = buf
+	if reflect.TypeFor[T]().Kind() != reflect.Struct {
+		request = any(*buf) // interface or pointer passed by a command bridge
 	}
-	// Do not retain a page, draft, selection, or connection argument between calls.
-	*buf = argsBuffer{}
-	argsBuffers.Put(buf)
+	line, hasLine := request.(interface{ SendEmptyLine() bool })
+	clearLine := hasLine && len(data) > 0 && data[0] == '{' && line.SendEmptyLine()
+	var zero T
+	*buf = zero
+	pool.Put(buf)
+
+	var key string
+	if control {
+		sum := sha256.Sum256(data)
+		key = hex.EncodeToString(sum[:])
+	}
+	// A mounted Go To control distinguishes omission (open) from clearing
+	// the field. The explicit empty line does not contribute to its key.
+	if clearLine {
+		data = data[:len(data)-1]
+		if len(data) > 1 {
+			data = append(data, ',')
+		}
+		data = append(data, `"line":""}`...)
+	}
 	return data, key
 }

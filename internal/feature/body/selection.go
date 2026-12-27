@@ -53,7 +53,7 @@ func ValidateFile(name string, tree, known bool) error {
 // Selection keeps only a version key and path after completion.
 type Selection struct {
 	choice             Choice
-	h                  Host
+	h                  SelectionHost
 	repo               *gitread.Repo
 	guard              cmdkernel.Guard
 	version, expansion uint64
@@ -65,7 +65,8 @@ func prepareSelect(h Host, r SelectRequest) (feature.Intent[Host], error) {
 	if r.Page == "" {
 		return nil, fmt.Errorf("请明确指定页面 ID")
 	}
-	p := h.FilePage(r.Path)
+	selected := h.FileSelection()
+	p := selected.FilePage(r.Path)
 	if p.Blocked != "" {
 		return nil, fmt.Errorf("%s", p.Blocked)
 	}
@@ -74,19 +75,19 @@ func prepareSelect(h Host, r SelectRequest) (feature.Intent[Host], error) {
 	}
 	ready := r.Path == p.Current && !p.Busy && !p.Failed
 	if !ready {
-		if err := h.HandoffFileInput(); err != nil {
+		if err := selected.HandoffFileInput(); err != nil {
 			return nil, err
 		}
-		p = h.FilePage(r.Path)
+		p = selected.FilePage(r.Path)
 	}
-	return &Selection{choice: p.Choice, h: h, repo: p.Repo, guard: p.Guard, version: p.Document, expansion: p.Expansion, path: r.Path, ready: ready}, nil
+	return &Selection{choice: p.Choice, h: selected, repo: p.Repo, guard: p.Guard, version: p.Document, expansion: p.Expansion, path: r.Path, ready: ready}, nil
 }
 
 func (v *Selection) Start(h Host) (feature.Start, error) {
 	var binding *gitread.Binding
 	if !v.ready {
 		var err error
-		binding, err = h.BindFile()
+		binding, err = h.FileSelection().BindFile()
 		if err != nil {
 			return feature.Start{}, err
 		}
@@ -122,7 +123,7 @@ func (v *Selection) Apply(h Host, e *cmdexec.Execution) error {
 	if !v.guard.Matches(v.live()) {
 		return fmt.Errorf("历史目标已失效")
 	}
-	return h.BeginFile(e, v.path, v.ready)
+	return h.FileSelection().BeginFile(e, v.path, v.ready)
 }
 
 // SelectionInput contains the read-only list and Git services used by one task.

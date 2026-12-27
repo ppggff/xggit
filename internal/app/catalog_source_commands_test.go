@@ -4,7 +4,6 @@ import (
 	"context"
 	"testing"
 
-	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature/catalog"
 	"xggit/internal/gitread"
@@ -20,19 +19,19 @@ func TestCatalogSourcePreparationOwnsParametersAndIgnoresForeignRawDraft(t *test
 	raw.Name = "unsubmitted source name"
 	setCatalog(a, func(v *catalog.SavedWindow) { v.Selected, v.Drafts[ref.SourceID] = ref.SourceID, &raw })
 	before := cmdkernel.Key(a.catalog.Store().Snapshot())
-	roots := len(a.commands.executions)
+	roots := a.commands.Count()
 	favorite := true
-	args := cmdexec.Args{Repository: ref.SourceID, Path: "/owned-unobserved-source-target", Favorite: &favorite, Present: map[string]bool{"repository": true, "path": true, "favorite": true}}
-	v, err := a.resolveCatalogSource("repo.source.configure", args)
+	args := map[string]any{"repository": ref.SourceID, "path": "/owned-unobserved-source-target", "favorite": &favorite}
+	v, err := a.sourceRequest("repo.source.configure", args)
 	if err != nil {
 		t.Fatal(err)
 	}
 	favorite = false
-	args.Present["git"] = true
+	args["git"] = ""
 	if !v.change.FromWindow() || v.binding == nil || v.change.Reference().SourceID != "" || len(v.owners) != 1 || v.owners[0].owner != a.current() || v.owners[0].active != p || !a.catalogSourceOwnersValid(v) {
 		t.Fatal("preparation borrowed raw state or lost the original target")
 	}
-	if cmdkernel.Key(a.catalog.Store().Snapshot()) != before || len(a.commands.executions) != roots || a.catalog.Slot().Busy || p.primaryJob.Busy {
+	if cmdkernel.Key(a.catalog.Store().Snapshot()) != before || a.commands.Count() != roots || a.catalog.Slot().Busy || p.primaryJob.Busy {
 		t.Fatal("preparation executed or published business state")
 	}
 }
@@ -48,14 +47,14 @@ func TestCatalogSourcePreparationProgramEditDetachesExplicitChoiceOnly(t *testin
 		t.Fatal(err)
 	}
 	current := a.catalog.Fresh(ref.SourceID)
-	v, err := a.resolveCatalogSource("repo.source.configure", cmdexec.Args{Repository: ref.SourceID, Git: "/owned-candidate-program", Present: map[string]bool{"repository": true, "git": true}})
+	v, err := a.sourceRequest("repo.source.configure", map[string]any{"repository": ref.SourceID, "git": "/owned-candidate-program"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if v.change.Executor().Executable != "/owned-candidate-program" || v.change.Expected() != p.repo.Identity() || v.change.Reference() != ref {
 		t.Fatal("explicit program edit was silently replaced by old shared profile")
 	}
-	v, err = a.resolveCatalogSource("repo.source.configure", cmdexec.Args{Repository: ref.SourceID, Execution: current.Execution, Git: "inactive raw program", Present: map[string]bool{"repository": true, "execution": true, "git": true}})
+	v, err = a.sourceRequest("repo.source.configure", map[string]any{"repository": ref.SourceID, "execution": current.Execution, "git": "inactive raw program"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -81,14 +80,14 @@ func TestCatalogSourcePreparationSelectUsesSavedLinkedReadingAndStableIdentity(t
 	// This is an unprobed saved locator; resolving a command must not read it.
 	saved := savedSession{EntryID: ref.EntryID, SourceID: ref.SourceID, Path: p.repo.Path + "/saved-linked-worktree"}
 	a.sourceReadings = map[string]savedSession{catalogSessionKey(ref): saved}
-	v, err := a.resolveCatalogSource("repo.source.select", cmdexec.Args{Repository: ref.EntryID, Target: ref.SourceID})
+	v, err := a.sourceRequest("repo.source.select", map[string]any{"repository": ref.EntryID, "target": ref.SourceID})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if v.change.Reference() != ref || v.change.Expected() != p.repo.Identity() || v.change.Location() != saved.Path || v.change.FromWindow() || len(v.owners) != 1 || v.owners[0].ref != ref {
 		t.Fatal("retained source selected a different identity/reading")
 	}
-	if _, err := a.resolveCatalogSource("repo.source.select", cmdexec.Args{Repository: ref.EntryID, Target: "unknown-other-source"}); err == nil {
+	if _, err := a.sourceRequest("repo.source.select", map[string]any{"repository": ref.EntryID, "target": "unknown-other-source"}); err == nil {
 		t.Fatal("missing source accepted")
 	}
 }
@@ -96,15 +95,15 @@ func TestCatalogSourcePreparationSelectUsesSavedLinkedReadingAndStableIdentity(t
 func TestCatalogSourcePreparationFencesRuntimeReplacementAndKeepsBusyUndo(t *testing.T) {
 	a, p, ref, _ := catalogActivationFixture(t)
 	s := a.current()
-	args := cmdexec.Args{Repository: ref.SourceID, Path: "/owned-source-target", Present: map[string]bool{"repository": true, "path": true}}
+	args := map[string]any{"repository": ref.SourceID, "path": "/owned-source-target"}
 	canceled := 0
 	s.undoRun.busy = true
 	s.undoRun.cancel = func() { canceled++ }
-	if _, err := a.resolveCatalogSource("repo.source.configure", args); err == nil || canceled != 0 || !s.undoRun.busy {
+	if _, err := a.sourceRequest("repo.source.configure", args); err == nil || canceled != 0 || !s.undoRun.busy {
 		t.Fatal("source preparation consumed in-flight inverse work")
 	}
 	s.undoRun.busy = false
-	v, err := a.resolveCatalogSource("repo.source.configure", args)
+	v, err := a.sourceRequest("repo.source.configure", args)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -137,7 +136,7 @@ func TestCatalogSourceObservedPlanRequiresActualValidationAndPreservesOmittedMet
 		t.Fatal(err)
 	}
 	target := secondSourceRepo(t)
-	v, err := a.resolveCatalogSource("repo.source.configure", cmdexec.Args{Repository: ref.SourceID, Path: target, Present: map[string]bool{"repository": true, "path": true}})
+	v, err := a.sourceRequest("repo.source.configure", map[string]any{"repository": ref.SourceID, "path": target})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -167,8 +166,8 @@ func TestCatalogSourceObservedPlanRequiresActualValidationAndPreservesOmittedMet
 func TestCatalogSourcePreparedScopeRejectsPanelReplacementStoreChangeAndNavigationABA(t *testing.T) {
 	a, _, ref, _ := catalogActivationFixture(t)
 	openCatalogWindow(t, a)
-	args := cmdexec.Args{Repository: ref.SourceID, Path: "/owned-source-choice", Present: map[string]bool{"repository": true, "path": true}}
-	v, err := a.resolveCatalogSource("repo.source.configure", args)
+	args := map[string]any{"repository": ref.SourceID, "path": "/owned-source-choice"}
+	v, err := a.sourceRequest("repo.source.configure", args)
 	if err != nil || a.catalogSourceValid(v) != nil {
 		t.Fatal("valid prepared source rejected", err)
 	}

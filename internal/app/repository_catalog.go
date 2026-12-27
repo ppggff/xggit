@@ -1,5 +1,8 @@
 package app
 
+// Cross-feature coordination. Load and synchronize the repository catalog with legacy
+// preferences and backup snapshots.
+
 import (
 	"encoding/json"
 	"errors"

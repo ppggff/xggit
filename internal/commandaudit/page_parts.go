@@ -25,8 +25,8 @@ var pageParts = map[string]map[string][]string{
 		"page_collaboration_state.go:restoreCollaborationView":    {"p.notes.Restored"},
 	},
 	".timeline": {
-		"navigator_recent_typed.go:reviveRevision":    {"history.State{}.WithQuery"},
-		"page_creation_commands.go:applyPageCreation": {"history.State{}.WithDraft"},
+		"navigator_recent_typed.go:reviveRevision": {"history.State{}.WithQuery"},
+
 		"app.go:newPage":                                       {"history.State{}.WithDraft(historyread.NewDraft()).WithRow", "h.timeline.WithFolds(map[string]bool{}).WithCanFold", "h.timeline.WithIncluded(map[string]bool{}).WithHidden", "p.timeline.WithReferenceMode"},
 		"comparison_pages.go:ShowCommit":                       {"p.timeline.Selecting"},
 		"comparison_pages.go:ShowCompared":                     {"p.timeline.Selecting"},
@@ -61,8 +61,8 @@ var pageParts = map[string]map[string][]string{
 		"page_visits.go:restoreHistoryWindow":                  {"p.timeline.Rebuilt", "p.timeline.WithCanFold", "p.timeline.WithMore", "p.timeline.WithQuery", "p.timeline.WithSeries", "p.timeline.WithStart"},
 		"pages.go:codeSearch":                                  {"p.timeline.WithDraft"},
 		"pages.go:filePage":                                    {"p.timeline.WithQuery"},
-		"reading_presentation.go:readingPresentationPlan":      {"p.timeline.WithConditionFocus", "p.timeline.WithConditionsHidden", "p.timeline.WithFiltersOpen"},
-		"reading_presentation.go:searchInputPlan":              {"p.timeline.WithConditionFocus", "p.timeline.WithDraft", "p.timeline.WithFiltersOpen", "p.timeline.WithTermSelection"},
+		"display_panels.go:panelPlan":                          {"p.timeline.WithConditionFocus", "p.timeline.WithConditionsHidden", "p.timeline.WithFiltersOpen"},
+		"search_input.go:searchInputPlan":                      {"change.Next"},
 		"reference_scope_commands.go:applyReferenceScope":      {"p.timeline.WithScope"},
 		"related_references.go:openRelatedReferences":          {"p.timeline.WithIncluded", "p.timeline.WithReferenceMode"},
 		"history_checkpoint.go:installAppliedHistory":          {"p.timeline.Restored"},
@@ -101,7 +101,7 @@ var pageParts = map[string]map[string][]string{
 		"page_restore_read.go:installRestoredPageRead":            {"p.info.WithParts"},
 		"page_visits.go:applyVisit":                               {"p.info.WithParent"},
 		"pages.go:stashPage":                                      {"p.info.WithParts"},
-		"reading_presentation.go:readingPresentationPlan":         {"p.info.WithHidden", "p.info.WithFocused", "p.info.WithInfo"},
+		"display_panels.go:panelPlan":                             {"p.info.WithHidden", "p.info.WithFocused", "p.info.WithInfo"},
 		"reading_target.go:activateReadingTarget":                 {"dest.info.WithHidden"},
 		"reading_transition.go:SetLayout":                         {"s"},
 		"reading_transition.go:BeginTransition":                   {"p.info.WithHidden"},
@@ -112,31 +112,31 @@ var pageParts = map[string]map[string][]string{
 		"detail_checkpoint.go:installInfoReading":                 {"p.info.Positioned"},
 	},
 	".messagePanel": {
-		"auxiliary_commands.go:resolveAuxiliary":      {"a.messagePanel.WithOpen", "a.messagePanel.WithSession"},
+		"auxiliary_commands.go:resolvePanelClose":     {"a.messagePanel.WithOpen", "a.messagePanel.WithSession"},
 		"message_commands.go:messagePlan":             {"opening.NewPanel"},
 		"message_host.go:captureMessageComponentPose": {"a.messagePanel.At"},
 		"detail_checkpoint.go:installMessageWindow":   {"a.messagePanel.Restored"},
 	},
 	".fileBody": {
-		"app.go:newPage":                                          {"body.New"},
-		"app.go:clearCommitDetailsState":                          {"p.fileBody.Cleared"},
-		"artifact_pages.go:artifactPage":                          {"p.fileBody.WithArtifact"},
-		"artifact_pages.go:prepareArtifactName":                   {"p.fileBody.WithArtifact"},
-		"body_pages.go:PublishBody":                               {"u.State"},
-		"cli_ui_show.go:installCLIShow":                           {"p.fileBody.WithFull"},
-		"collaboration_index.go:openCollaborationLocation":        {"q.fileBody.WithFull"},
-		"comparison_pages.go:ShowCompared":                        {"p.fileBody.WithContext"},
-		"detail_requests.go:rememberDetail":                       {"p.fileBody.Shown"},
-		"diff_options.go:configurePageDiff":                       {"p.fileBody.WithReading"},
-		"file_content.go:installFileContent":                      {"p.fileBody.WithContent", "p.fileBody.WithReading"},
-		"filebody_host.go:revealCommentLine":                      {"p.fileBody.WithReading"},
-		"filebody_reading.go:installBodyComponentPose":            {"p.fileBody.At", "p.fileBody.WithReading"},
-		"filebody_result.go:installFileBodyResult":                {"p.fileBody.WithRaw(result.Artifact).WithModel"},
-		"markdown_host.go:consumeMarkdownReport":                  {"p.fileBody.Scrolled"},
-		"page_display.go:installFileIdentity":                     {"p.fileBody.Cleared"},
+		"app.go:newPage":                                   {"body.New"},
+		"body_pages.go:clearBodyDocument":                  {"p.fileBody.Cleared"},
+		"artifact_pages.go:artifactPage":                   {"p.fileBody.WithArtifact"},
+		"artifact_pages.go:prepareArtifactName":            {"p.fileBody.WithArtifact"},
+		"body_pages.go:PublishBody":                        {"u.State"},
+		"cli_ui_show.go:installCLIShow":                    {"p.fileBody.WithFull"},
+		"collaboration_index.go:openCollaborationLocation": {"q.fileBody.WithFull"},
+		"comparison_pages.go:ShowCompared":                 {"p.fileBody.WithContext"},
+		"body_pages.go:copyDisplayedBody":                  {"p.fileBody.Shown"},
+		"diff_options.go:configurePageDiff":                {"p.fileBody.WithReading"},
+		"file_content.go:installFileContent":               {"p.fileBody.WithContent", "p.fileBody.WithReading"},
+		"filebody_host.go:revealCommentLine":               {"p.fileBody.WithReading"},
+		"filebody_reading.go:installBodyComponentPose":     {"p.fileBody.At", "p.fileBody.WithReading"},
+		"filebody_result.go:installFileBodyResult":         {"p.fileBody.WithRaw(result.Artifact).WithModel"},
+		"markdown_host.go:consumeMarkdownReport":           {"p.fileBody.Scrolled"},
+
 		"reader_pages.go:InstallReader":                           {"p.fileBody.WithReading"},
-		"reading_presentation.go:readingPresentationPlan":         {"p.fileBody.WithContext"},
-		"reading_target.go:install":                               {"dest.fileBody.WithReading"},
+		"page_reading_options.go:installEditorOverride":           {"p.fileBody.WithContext"},
+		"body_pages.go:installReadingPosition":                    {"dest.fileBody.WithReading"},
 		"body_checkpoint.go:installBodyPage":                      {"p.fileBody.Restored"},
 		"body_checkpoint.go:restoreReadingPreview":                {"p.fileBody.WithSavedDocument", "p.fileBody.RestoredPanel"},
 		"working_comment_locations.go:openWorkingCommentLocation": {"q.fileBody.WithFull"},
@@ -144,6 +144,9 @@ var pageParts = map[string]map[string][]string{
 		"body_checkpoint.go:installImageScale":                    {"p.fileBody.WithZoom"},
 	},
 	".files": {
+		"display_panels.go:panelPlan":                           {"p.files.WithHidden"},
+		"keyboard_pages.go:Show":                                {"p.files.WithHidden"},
+		"files_checkpoint.go:installFilesVisibility":            {"p.files.WithHidden"},
 		"files_checkpoint.go:installFileInputs":                 {"p.files.WithInput"},
 		"files_checkpoint.go:installFileTreeReading":            {"p.files.MovedTo"},
 		"file_selection_execution.go:commitFileSelection":       {"p.listedFiles().WithDirectory"},
@@ -170,7 +173,7 @@ var pageParts = map[string]map[string][]string{
 		"page_restore_read.go:restoreDetailPage":                {"p.listedFiles().WithFiles"},
 		"files_checkpoint.go:installPageFiles":                  {"p.files.Restored"},
 		"body_checkpoint.go:restoreReadingPreview":              {"p.files.MovedTo"},
-		"detail_requests.go:rememberDetail":                     {"p.shownFiles"},
+		"file_list.go:copyDisplayedFiles":                       {"p.shownFiles"},
 		"detail_requests.go:setFileIdentity":                    {"p.files.Revealing"},
 		"detail_requests.go:archiveDisplayedFilePose":           {"display.files.At"},
 	},
@@ -188,7 +191,7 @@ var pageParts = map[string]map[string][]string{
 		"blame_checkpoint.go:installBlameSelection": {"p.blame.WithSelection"},
 	},
 	".compare": {
-		"detail_requests.go:rememberDetail":                    {"p.compare.OfDetails"},
+		"comparison_pages.go:copyDisplayedComparison":          {"p.compare.OfDetails"},
 		"comparison_pages.go:ShowCommit":                       {"p.compare.WithVisit"},
 		"comparison_pages.go:ShowCompared":                     {"p.compare.WithEnds"},
 		"comparison_pages.go:endVisit":                         {"p.compare.WithoutVisit"},
@@ -198,14 +201,14 @@ var pageParts = map[string]map[string][]string{
 		"history_read_result.go:installHistoryReading":         {"p.compare.WithEnds", "p.compare.WithOnly"},
 		"history_selection_execution.go:applyHistorySelection": {"p.compare.WithEnds", "p.compare.WithOnly"},
 		"list_find.go:historyFindPlan":                         {"p.compare.WithFind"},
-		"reading_presentation.go:readingPresentationPlan":      {"shown"},
+		"display_panels.go:panelPlan":                          {"shown"},
 		"compare_checkpoint.go:installPageComparison":          {"p.comparison().Restored"},
 		"compare_checkpoint.go:installComparisonInputs":        {"p.compare.WithInputs"},
 	},
 	".compared": {
-		"detail_requests.go:rememberDetail": {"p.compared"},
-		"comparison_pages.go:ShowCommit":    {"&saved"},
-		"comparison_pages.go:endVisit":      {"nil"},
+		"comparison_pages.go:copyDisplayedComparison": {"p.compared"},
+		"comparison_pages.go:ShowCommit":              {"&saved"},
+		"comparison_pages.go:endVisit":                {"nil"},
 	},
 	".search": {
 		"app.go:newPage":                             {"search.New"},
@@ -224,9 +227,9 @@ var pageParts = map[string]map[string][]string{
 		"search_checkpoint.go:installPageSearch":     {"p.search.Within"},
 	},
 	".searchPanel": {
-		"reading_presentation.go:readingPresentationPlan":  {"p.searchPanel.Showing"},
-		"reading_presentation.go:searchInputPlan":          {"p.searchPanel.Filtered"},
-		"panel_coordination.go:closeReplayedSearchRecords": {"p.searchPanel.Closed"},
+		"display_panels.go:panelPlan":                      {"p.searchPanel.Showing"},
+		"search_input.go:searchInputPlan":                  {"p.searchPanel.Filtered"},
+		"panel_coordination.go:closeReplayedSearchRecords": {"next"},
 		"search_checkpoint.go:installSearchRecordInputs":   {"p.searchPanel.Restored"},
 	},
 }
@@ -237,12 +240,12 @@ var featureOnly = []string{"InstallSelection", "SetSpacing", "BeginTransition", 
 // Check every use, including returns, address expressions and composite
 // literals. A pointer to the page before a visit also exposes its maps.
 var visitAccess = []string{
-	"comparison_pages.go:ShowCommit",    // save
-	"comparison_pages.go:ShowCompared",  // return
-	"comparison_pages.go:endVisit",      // discard
-	"detail_requests.go:rememberDetail", // keep the previous frame
-	"compare_checkpoint.go:coveredPage", // copy the saved value
-	"page_visits.go:currentVisit",       // read the parent and copy the selection
+	"comparison_pages.go:ShowCommit",              // save
+	"comparison_pages.go:ShowCompared",            // return
+	"comparison_pages.go:endVisit",                // discard
+	"comparison_pages.go:copyDisplayedComparison", // keep the previous frame
+	"compare_checkpoint.go:coveredPage",           // copy the saved value
+	"page_visits.go:currentVisit",                 // read the parent and copy the selection
 }
 
 // nearbyReaders have an execution, or have just installed the search of a page
@@ -258,6 +261,42 @@ var pagePartNames = []string{
 	"cli_ui_find.go:cliUIFind a.automation.ui.search",
 }
 
+// A publication from a different owner passes a whole immutable value.
+// Check the creating expression at its call site against the original
+// producer list, and require the installation itself to be a single swap.
+var pageInstallations = map[string]struct{ field, where string }{
+	"installPageState":       {".pageState", "page_state.go:installPageState"},
+	"installDiscussionState": {".notes", "page_collaboration_state.go:installDiscussionState"},
+	"installTimeline":        {".timeline", "page_history_state.go:installTimeline"},
+	"installDetailState":     {".info", "detail_state.go:installDetailState"},
+	"installFilesState":      {".files", "file_list.go:installFilesState"},
+	"installBodyState":       {".fileBody", "body_pages.go:installBodyState"},
+	"installComparisonState": {".compare", "comparison_pages.go:installComparisonState"},
+	"installBlameState":      {".blame", "blame_pages.go:installBlameState"},
+	"installSearchState":     {".search", "search_pages.go:installSearchState"},
+	"installSearchPanel":     {".searchPanel", "search_records.go:installSearchPanel"},
+	"installMessagePanel":    {".messagePanel", "message_commands.go:installMessagePanel"},
+}
+
+// Page identity and reading target changes are derived from the same page.
+// Check the root of a chain such as p.withMode(0).withSide(0).
+func samePageUpdate(receiver ast.Expr, value ast.Expr) bool {
+	for {
+		call, ok := ast.Unparen(value).(*ast.CallExpr)
+		if !ok {
+			return false
+		}
+		method, ok := ast.Unparen(call.Fun).(*ast.SelectorExpr)
+		if !ok || !strings.HasPrefix(method.Sel.Name, "with") {
+			return false
+		}
+		if nodePublicationText(receiver) == nodePublicationText(method.X) {
+			return true
+		}
+		value = method.X
+	}
+}
+
 func pagePartSource(r *Report, rel string, file *ast.File) {
 	name, ok := strings.CutPrefix(rel, "internal/app/")
 	if !ok {
@@ -268,6 +307,15 @@ func pagePartSource(r *Report, rel string, file *ast.File) {
 		where := name + ":"
 		if fn, ok := decl.(*ast.FuncDecl); ok {
 			where += fn.Name.Name
+			if step, known := pageInstallations[fn.Name.Name]; known {
+				receiver := "p"
+				if step.field == ".messagePanel" {
+					receiver = "a"
+				}
+				if step.where != where || fn.Body == nil || len(fn.Body.List) != 1 || nodePublicationText(fn.Body.List[0]) != receiver+step.field+" = next" {
+					issue("installation changes outside its owner " + where)
+				}
+			}
 		}
 		edited := func(v ast.Expr) {
 			for field := range pageParts {
@@ -279,6 +327,27 @@ func pagePartSource(r *Report, rel string, file *ast.File) {
 		ast.PreorderStack(decl, nil, func(n ast.Node, stack []ast.Node) bool {
 			switch x := n.(type) {
 			case *ast.SelectorExpr:
+				if step, known := pageInstallations[x.Sel.Name]; known {
+					call, ok := stack[len(stack)-1].(*ast.CallExpr)
+					if !ok || call.Fun != x || len(call.Args) != 1 {
+						issue("installation escapes its owner " + where)
+						break
+					}
+					if step.field == ".pageState" {
+						if !samePageUpdate(x.X, call.Args[0]) {
+							issue("replaces a page from another owner " + where)
+						}
+					} else if !slices.Contains(pageParts[step.field][where], madeBy(call.Args[0])) {
+						issue("changes outside its owner " + where)
+					}
+				}
+				switch x.Sel.Name {
+				case "copyDisplayedComparison", "copyDisplayedFiles", "copyDisplayedBody", "frozenReadingPage":
+					c, direct := stack[len(stack)-1].(*ast.CallExpr)
+					if !direct || c.Fun != x || where != "detail_requests.go:rememberDetail" {
+						issue("copies the display outside its owner " + where)
+					}
+				}
 				// Only the two launch sites may call this method. A method
 				// value or expression would let other owners bypass both.
 				if x.Sel.Name == "readNearby" {
@@ -343,6 +412,11 @@ func pagePartSource(r *Report, rel string, file *ast.File) {
 						}
 						if !strings.HasSuffix(text, field) {
 							continue
+						}
+						if method, ok := decl.(*ast.FuncDecl); ok {
+							if step := pageInstallations[method.Name.Name]; step.where == where && field == step.field {
+								continue // The entire body is checked at the declaration.
+							}
 						}
 						if len(x.Lhs) == len(x.Rhs) && x.Tok == token.ASSIGN && slices.Contains(changes[where], madeBy(x.Rhs[i])) {
 							continue

@@ -1,5 +1,8 @@
 package app
 
+// Cross-feature coordination. Describe recent repository and page visits using their saved
+// reading targets.
+
 import (
 	"path/filepath"
 	"strings"

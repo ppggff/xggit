@@ -1,8 +1,12 @@
 package app
 
+// Cross-feature coordination. Preserve a single reading execution, guard, task lineage and
+// publication across features.
+
 import (
-	"context"
 	"fmt"
+	"xggit/internal/feature/history"
+	"xggit/internal/feature/pages"
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
@@ -20,6 +24,8 @@ type bodySummary = feature.BodySummary
 // Repository discovery owns the application's open collection. Reads in an
 // already known source retain the stricter repository/page root owner.
 type readLifecycleIntent struct {
+	display                             *displayChange
+	pageAction                          pages.Step
 	artifact                            *export.Artifact
 	sshOpen                             *sshOpening
 	inputs                              *historyInputIntent
@@ -35,7 +41,11 @@ type readLifecycleIntent struct {
 	cliShow                             *cliShowAdmission
 	id, location                        string
 	route, sideKey                      string
-	args                                cmdexec.Args
+	operation                           readOperation
+	inline                              bool
+	historyPlan                         history.Plan
+	noteTarget                          string
+	newTodo                             bool
 	record                              *search.Record
 	referenceScope                      *referenceScopeIntent
 	reading                             *readingTransitionIntent
@@ -57,209 +67,6 @@ type readLifecycleIntent struct {
 
 func lifecycleOf(e *cmdexec.Execution) *readLifecycleIntent {
 	return cmdexec.ValueOf[readLifecycleIntent](e)
-}
-
-func readLifecycleCommand(id string) bool {
-	if catalogWriteCommand(id) || catalogSourceCommand(id) {
-		return true
-	}
-	if id == "history.fold" {
-		return true
-	}
-	if readingPresentationCommand(id) {
-		return true
-	}
-	if pageCreationCommand(id) {
-		return true
-	}
-	switch id {
-	case "repo.open", "repo.ssh.open", "catalog.activate", "page.refresh", "page.query.retry", "navigation.recent.open", "navigation.files.load", "worktree.activate", "history.main", "navigation.back", "navigation.forward", "history.order", "history.condition.remove", "history.load", "history.filter.add", "history.filters.clear", "search.navigate", "history.scope", "file.history.configure":
-		return true
-	}
-	return false
-}
-
-func (a *App) resolveReadLifecycle(id string, args cmdexec.Args) (*readLifecycleIntent, error) {
-	if !readLifecycleCommand(id) && id != "history.search" {
-		return nil, fmt.Errorf("missing formal reading resolver: %s", id)
-	}
-	if id == "repo.open" || id == "repo.ssh.open" {
-		if err := a.validateRepositoryOpen(id, args); err != nil {
-			return nil, err
-		}
-	}
-	if catalogSourceCommand(id) {
-		return a.resolveCatalogSourceLifecycle(id, args)
-	}
-	if catalogWriteCommand(id) {
-		return a.resolveCatalogWrite(id, args)
-	}
-	if id == "catalog.activate" {
-		return a.resolveCatalogActivation(args)
-	}
-	if id == "todo.item.open" {
-		return a.resolveTodoItemOpen(args)
-	}
-	var recent *navVisit
-	if id == "navigation.recent.open" {
-		s, _, err := a.commandOwnerPage(args, func(p *page) bool { return p != nil })
-		if err != nil {
-			return nil, err
-		}
-		target, err := a.recentPageVisit(s, args.Target)
-		if err != nil {
-			return nil, err
-		}
-		if target.TargetVersion == 0 && target.PageKind.Traits().ByPath {
-			return a.resolveFixedFileNavigation(id, args, target, s, nil)
-		}
-		recent = &target
-	}
-	if id == "editor.configure" && args.Scope == "page" && args.Page == "" {
-		return nil, fmt.Errorf("本页显示设置需要明确页面 ID")
-	}
-	v := &readLifecycleIntent{id: id, location: args.Path, route: id, args: args, recentPage: recent, startFocus: a.navigationFocus()}
-	v.application = id == "repo.open" || id == "repo.ssh.open" || id == "catalog.activate" || globalReadingPresentation(id, args)
-	if (id == "search.navigate" || readingPresentationCommand(id) || id == "file.history.configure" || id == "history.fold") && a.workspaceModalOpen() {
-		return nil, fmt.Errorf("请先关闭当前面板")
-	}
-	if a.closing {
-		return nil, fmt.Errorf("应用正在关闭")
-	}
-	if !v.application {
-		s, p, err := a.commandOwnerPage(args, func(p *page) bool { return p != nil })
-		if err != nil {
-			return nil, err
-		}
-		focus := s.current()
-		actor := p
-		visible := false
-		for _, candidate := range s.pages.All() {
-			visible = visible || candidate == p
-		}
-		if !visible {
-			return nil, fmt.Errorf("目标仓库或页面已关闭，请重新选择")
-		}
-		if s.unavailable.Present() && id != "page.refresh" {
-			return nil, fmt.Errorf("仓库暂不可用，请重试")
-		}
-		if id == "page.query.retry" {
-			if hasHistory(p) && p.historyFilter().reading {
-				return nil, historyReadNotReady()
-			}
-			if reason := retryQueryDisabled(p); reason != "" {
-				return nil, fmt.Errorf("%s", reason)
-			}
-		}
-		v.owner, v.origin, v.location = s, p, p.repo.Location()
-		if id == "worktree.activate" {
-			if err := validateWorktreeActivation(s, p, args); err != nil {
-				return nil, err
-			}
-		}
-		if id == "history.load" {
-			v.load, err = prepareHistoryLoad(p, args)
-			if err != nil {
-				return nil, err
-			}
-		}
-		if id == "history.fold" {
-			v.fold, err = prepareHistoryFold(p, args)
-			if err != nil {
-				return nil, err
-			}
-		}
-		if err := validateHistoryConfiguration(id, args, s, p); err != nil {
-			return nil, err
-		}
-		v.inputs, err = prepareHistoryInputs(id, args, p)
-		if err != nil {
-			return nil, err
-		}
-		if v.inputs != nil && id == "history.search" && v.inputs.Kind() == "版本代码" && p.kind != pagekind.Search {
-			v.route = "code.search"
-			v.args.Query, v.args.Regexp = cmdexec.Text(v.inputs.Text()), cmdexec.Bool(v.inputs.Regexp())
-			v.args, v.record, err = a.preparePageCreation(v.route, v.args, s, p)
-			if err != nil {
-				return nil, err
-			}
-		}
-		v.referenceScope, err = prepareReferenceScope(id, args, s, p)
-		if err != nil {
-			return nil, err
-		}
-		if id == "search.navigate" {
-			if reason := historyResultsDisabled(p, id); reason != "" {
-				return nil, fmt.Errorf("%s", reason)
-			}
-		}
-		if err := validateFileReadingOptions(id, args, p); err != nil {
-			return nil, err
-		}
-		v.originGuard = a.historyOwnerGuard(s, p)
-		v.focus = focus
-		v.activate = a.current() == s && (args.Page == "" || focus == actor)
-		if pageCreationCommand(id) {
-			v.args, v.record, err = a.preparePageCreation(id, args, s, p)
-			if err != nil {
-				return nil, err
-			}
-		}
-		if id == "artifact.open" {
-			v.artifact, err = export.NewArtifact(artifactOrigin(p, v.args.Target), v.args.Target)
-			if err != nil {
-				return nil, err
-			}
-		}
-		if id == "search.open" && p.kind != pagekind.Search {
-			v.message, err = a.resolveMessageOpen(cmdexec.Args{Repository: a.repositoryCommandKey(s), Page: p.id, Target: p.timeline.VisibleID(p.timeline.Row())})
-			if err != nil {
-				return nil, err
-			}
-		}
-		restore := p.restorePending()
-		if restore {
-			v.location = p.restoreLocation()
-		}
-		if s.unavailable.Present() || restore && p.restoreLocation() != p.repo.Location() {
-			// A saved cross-worktree page still has its placeholder repo until
-			// discovery succeeds. Coordinate that requested source explicitly.
-			v.application = true
-		} else {
-			v.guard = a.historyOwnerGuard(s, p)
-		}
-		if id == "worktree.activate" || id == "navigation.back" || id == "navigation.forward" || v.record != nil && v.record.Worktree != p.repo.Path {
-			v.application, v.guard = true, cmdkernel.Guard{}
-		}
-		if id == "comment.locate" {
-			v.commentLocation, err = a.prepareCommentLocation(s, p, v.args.Target)
-			if err != nil {
-				return nil, err
-			}
-			target := v.commentLocation.page
-			v.guard, v.location = a.liveOpenPageGuard(s, target), target.repo.Location()
-		}
-	}
-	if v.origin != nil {
-		v.origin.captureBodyComponentPose()
-	}
-	if readingPresentationCommand(id) {
-		_, after, _, _, err := a.readingPresentationPlan(id, args, v.origin)
-		if err != nil {
-			return nil, err
-		}
-		v.presentation = &after
-	}
-	if a.win == nil && a.uiPost == nil && id != "history.main" && v.presentation == nil && v.fold == nil {
-		return nil, fmt.Errorf("此命令需要应用窗口")
-	}
-	if source := lifecycleCommentHandoffPage(v); source != nil {
-		if err := a.handoffCollaborationInput(v.owner, source); err != nil {
-			return nil, err
-		}
-	}
-	v.state = feature.LifecycleSummary{Operation: id, Phase: "requested", Location: v.location}
-	return v, nil
 }
 
 func (a *App) beginReadLifecycle(v *readLifecycleIntent) (feature.Start, error) {
@@ -288,7 +95,7 @@ func (a *App) beginReadLifecycle(v *readLifecycleIntent) (feature.Start, error) 
 	if v.fold != nil {
 		value := historyGraphSummary(v.origin)
 		graphFact.Set(&target, &value)
-		target.Revision = v.args.Target
+		target.Revision = v.historyPlan.Target
 	}
 	if v.load != nil {
 		value := v.load.Window()
@@ -332,6 +139,10 @@ func (a *App) beginReadLifecycle(v *readLifecycleIntent) (feature.Start, error) 
 			v.catalogActivation = nil
 		}
 
+		v.pageAction = pages.Step{}
+		v.operation = nil
+		v.historyPlan = history.Plan{}
+		v.display = nil
 		v.artifact = nil
 		v.message = nil
 		v.commentLocation = nil
@@ -346,57 +157,21 @@ func (a *App) beginReadLifecycle(v *readLifecycleIntent) (feature.Start, error) 
 		}
 	}}, nil
 }
-func (a *App) newReadLifecycleExecution(result cmdexec.Result, v *readLifecycleIntent) (*cmdexec.Execution, error) {
-	w, err := a.beginReadLifecycle(v)
-	if err != nil {
-		return nil, err
-	}
-	k, err := cmdkernel.New(context.Background(), cmdkernel.Start{ExecutionID: result.RequestID, CommandID: result.CommandID, Target: w.Target, Guard: w.Guard, Binding: w.Binding})
-	if err != nil {
-		return nil, err
-	}
-	e := cmdexec.New(result, k, v)
-	k.OnTerminal = w.Release
-	return e, nil
+
+// Each coordinator supplies a concrete operation when it binds the original
+// request. Invoking the read never consults a command ID or reconstructs inputs.
+type readOperation func(*App, *cmdexec.Execution) error
+
+func readValue(run func(*App, *readLifecycleIntent) error) readOperation {
+	return func(a *App, e *cmdexec.Execution) error { return run(a, lifecycleOf(e)) }
 }
 
 func (a *App) applyReadLifecycle(e *cmdexec.Execution) error {
 	v := lifecycleOf(e)
-	if v == nil {
+	if v == nil || v.operation == nil {
 		return fmt.Errorf("missing formal reading execution contract")
 	}
-	if v.catalogSource != nil {
-		return a.applyCatalogSource(e)
-	}
-	args := v.args
-	if catalogSourceCommand(v.id) {
-		return fmt.Errorf("缺少正式仓库来源合同")
-	}
-	if v.catalogWrite != nil {
-		return a.applyCatalogWrite(e)
-	}
-	if catalogWriteCommand(v.id) {
-		return fmt.Errorf("缺少正式仓库保存合同")
-	}
-	if v.catalogActivation != nil {
-		return a.applyCatalogActivation(e)
-	}
-	if v.id == "catalog.activate" {
-		return fmt.Errorf("缺少正式仓库激活合同")
-	}
-	if v.fixedFile != nil {
-		return a.applyFixedFileNavigation(e)
-	}
-	if v.presentation != nil {
-		return a.applyReadingPresentation(e, v)
-	}
-	if v.id == "file.history.configure" {
-		return a.applyFileReadingOptions(v)
-	}
-	if v.fold != nil {
-		return a.applyHistoryFold(v)
-	}
-	if v.focus != nil {
+	if v.focus != nil && !v.inline {
 		v.fence = a.readingFence(v.owner, v.focus)
 		v.focusLocate, v.focusWork, v.focusRecent = v.owner.locateJob.Seq, v.owner.workJob.Seq, v.owner.recentJob.Seq
 	}
@@ -405,82 +180,8 @@ func (a *App) applyReadLifecycle(e *cmdexec.Execution) error {
 			return err
 		}
 	}
-	if v.inputs != nil {
-		return a.applyHistoryInputs(e)
-	}
-	if v.message != nil {
-		if v.route != "search.open" || v.origin == nil || v.origin.kind == pagekind.Search {
-			return fmt.Errorf("消息准备目标无效")
-		}
-		if v.message.messageRead != nil {
-			return a.loadMessageIntent(e, v.message)
-		}
-		if err := a.publishAuxiliary(e, v.message); err != nil {
-			return err
-		}
-		return a.coordinatePanelClose(e, "commands")
-	}
-	if v.cliShow != nil {
-		return a.applyCLIShow(v)
-	}
-	if pageCreationCommand(v.route) {
-		return a.applyPageCreation(v)
-	}
-	if v.referenceScope != nil {
-		return a.applyReferenceScope(v)
-	}
 
-	switch v.route {
-	case "repo.open":
-		if v.location == "" {
-			a.choose(e)
-		} else {
-			if err := a.closeBrowser(e, v.route, v.args); err != nil {
-				return err
-			}
-			a.openConfigured(e, v.location, nil)
-		}
-	case "repo.ssh.open":
-		cfg, location, err := sshAddress(v.args).Resolve()
-		if err != nil {
-			return err
-		}
-		if err := a.closeBrowser(e, v.route, v.args); err != nil {
-			return err
-		}
-		a.openConfigured(e, location, &cfg)
-	case "history.order", "history.condition.remove":
-		a.applyHistoryConfiguration(v)
-	case "history.load":
-		return a.applyHistoryLoad(v)
-	case "search.navigate":
-		delta := 1
-		if args.Direction == "previous" {
-			delta = -1
-		}
-		return a.stepHistory(e, v.owner, v.origin, delta)
-	case "navigation.back":
-		return a.stepVisit(e, v.owner, -1)
-	case "navigation.forward":
-		return a.stepVisit(e, v.owner, 1)
-	case "worktree.activate":
-		a.switchWorktree(v.owner, v.args.Path, v.activate)
-	case "history.main":
-		cancelResultOpen(v.owner)
-		a.openJob.Stop()
-		v.owner.locateJob.Stop()
-		v.owner.workJob.Stop()
-		a.activateLifecyclePage(v.owner, v.owner.pages.At(0))
-	case "page.refresh":
-		a.refreshPage(e, v.owner, v.origin)
-	case "page.query.retry":
-		return a.retryQuery(v.owner, v.origin)
-	case "navigation.recent.open":
-		a.openRecentPage(e, v.owner, *v.recentPage)
-	default:
-		return fmt.Errorf("missing formal reading execution contract: %s", v.route)
-	}
-	return nil
+	return v.operation(a, e)
 }
 
 // Each actual job is resolved again on the owner thread. Cached worktree pages
@@ -509,7 +210,7 @@ func (a *App) readLifecycleGuard(e *cmdexec.Execution, j *cmdexec.Slot, generati
 	if v != nil && v.catalogReload != nil {
 		reading := v.catalogReload
 		target := catalogReloadTaskTarget(reading, j)
-		if !a.catalogReloadTargetValid(reading, target) || j == &target.owner.workJob && generation != target.generation {
+		if !a.catalogReloadTargetValid(reading, target) || j == target.owner.worktreeReadSlot() && generation != target.generation {
 			return invalidLifecycleGuard()
 		}
 	}
@@ -520,7 +221,7 @@ func (a *App) readLifecycleGuard(e *cmdexec.Execution, j *cmdexec.Slot, generati
 		if !a.fixedFileFence(v.fixedFile) {
 			return invalidLifecycleGuard()
 		}
-		if v.fixedFile.owner != nil && j == &v.fixedFile.owner.recentJob {
+		if v.fixedFile.owner != nil && j == v.fixedFile.owner.recentReadSlot() {
 			return a.fixedFileReadGuard(v.fixedFile, generation)
 		}
 	}
@@ -658,7 +359,7 @@ func readsPages(e *cmdexec.Execution) bool {
 
 func (a *App) publishReadModel(e *cmdexec.Execution, kind string, b, z cmdkernel.Target, apply func()) bool {
 	if e == nil || e.Kernel == nil || !readsPages(e) || a.commands.active != e || !a.taskOwnerAllowed(e, a.commands.activeTask) {
-		a.error = "阅读发布缺少原执行合同"
+		a.reportError("阅读发布缺少原执行合同")
 		if e != nil && e.Kernel != nil {
 			e.Fail("missing_read_contract", a.error)
 		}
@@ -714,16 +415,4 @@ func (a *App) activateLifecyclePage(s *session, p *page) {
 			a.readRestoredPage(s, p)
 		}
 	}
-}
-
-func validateWorktreeActivation(s *session, p *page, args cmdexec.Args) error {
-	if p.restoreUnfinished() {
-		return fmt.Errorf("请等待页面恢复完成")
-	}
-	for _, w := range s.worktrees {
-		if w.Path == args.Path {
-			return nil
-		}
-	}
-	return fmt.Errorf("工作区已不存在：%s", args.Path)
 }

@@ -1,5 +1,8 @@
 package app
 
+// Cross-feature coordination. Describe graph candidates, selection and receipt facts for the
+// displayed history.
+
 import (
 	"fmt"
 
@@ -66,10 +69,10 @@ func historyGraphState(p *page) *UIHistoryGraphState {
 type historyFoldIntent = history.Fold
 
 func historyGraphSummary(p *page) UIHistoryGraphSummary { return p.timeline.GraphSummary() }
-func historyFoldRequest(args cmdexec.Args) history.FoldRequest {
+func historyFoldRequest(args history.Plan) history.FoldRequest {
 	return history.FoldRequest{Target: args.Target, Mode: args.Mode, ProjectionToken: args.ProjectionToken}
 }
-func prepareHistoryFold(p *page, args cmdexec.Args) (*historyFoldIntent, error) {
+func prepareHistoryFold(p *page, args history.Plan) (*historyFoldIntent, error) {
 	if reason := historyConditionsFor(p).Disabled("history.fold", ""); reason != "" {
 		return nil, fmt.Errorf("%s", reason)
 	}
@@ -77,7 +80,7 @@ func prepareHistoryFold(p *page, args cmdexec.Args) (*historyFoldIntent, error) 
 }
 func (a *App) applyHistoryFold(v *readLifecycleIntent) error {
 	p := v.origin
-	now, err := prepareHistoryFold(p, v.args)
+	now, err := prepareHistoryFold(p, v.historyPlan)
 	if err != nil {
 		return err
 	}
@@ -85,7 +88,7 @@ func (a *App) applyHistoryFold(v *readLifecycleIntent) error {
 		return fmt.Errorf("历史图已变化，请重新查询")
 	}
 
-	next, changed := p.timeline.ApplyFold(v.fold, historyFoldRequest(v.args), p.historyViewportPosition())
+	next, changed := p.timeline.ApplyFold(v.fold, historyFoldRequest(v.historyPlan), p.historyViewportPosition())
 	if !changed {
 		return nil
 	}
@@ -93,7 +96,7 @@ func (a *App) applyHistoryFold(v *readLifecycleIntent) error {
 	if !a.publishReadModel(a.commands.active, "history.graph.applied", before, after, func() {
 		p.timeline = next
 		p.restoreHistoryPosition(next.Position())
-		if v.args.Mode == "reveal" && next.Row() >= 0 {
+		if v.historyPlan.Mode == "reveal" && next.Row() >= 0 {
 			p.revealHistoryRow(next.Row(), ui.Center)
 		}
 	}) {
@@ -117,6 +120,20 @@ func (a *App) foldFrom(p *page, id string, on bool, source string) {
 		mode = "collapse"
 	}
 	if s := a.sessionForPage(p); s != nil {
-		a.invokePageCommand("history.fold", source, s, p, cmdexec.Args{Mode: mode, Target: id, ProjectionToken: historyProjectionToken(p)})
+		a.invokePageCommand("history.fold", source, s, p, historyFoldInput{Mode: mode, Target: id, ProjectionToken: historyProjectionToken(p)})
 	}
+}
+
+type historyFoldInput struct {
+	cmdexec.Empty
+	ProjectionToken string `json:"projectionToken,omitempty"`
+	Mode            string `json:"mode,omitempty"`
+	Repository      string `json:"repository,omitempty"`
+	Page            string `json:"page,omitempty"`
+	Target          string `json:"target,omitempty"`
+}
+
+func (v historyFoldInput) WithOwner(owner cmdexec.Address) cmdexec.Payload {
+	v.Repository, v.Page = owner.Repository, owner.Page
+	return v
 }

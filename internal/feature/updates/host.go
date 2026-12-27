@@ -15,10 +15,7 @@ type Host interface {
 	feature.Host
 	Updates() *Engine
 	Environment() Environment
-	// Answer writes to the receipt of a running command.
-	Answer(*cmdexec.Execution) feature.Answer
-	// Worker starts work of a command in one of the engine's slots.
-	Worker(*cmdexec.Execution, *cmdexec.Slot) func(feature.Work)
+	CommandWork() feature.CommandWork
 	// Checkpoint saves the workspace and the window as they are now.
 	Checkpoint() error
 	// Snapshot is a copy of everything that an older version may need back.

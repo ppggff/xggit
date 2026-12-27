@@ -1,5 +1,7 @@
-// Cross-feature coordination. Read the foreground view, permissions and current selection together.
 package app
+
+// Cross-feature coordination. Read the foreground view, permissions and current selection
+// together.
 
 import (
 	"xggit/internal/feature/cli"
@@ -46,7 +48,7 @@ func (a *App) cliViewToken(s *session, p *page) string {
 	// selected file, sort or filter. Scrolling and folding keep this order.
 	return cmdkernel.Key([]any{a.fileBodyScene(s, p), a.fileBodyDocumentIdentity(p), p.preview, p.displayedReading().side, p.commit.OID, p.timeline.Selected().Revision(), rows, p.timeline.Row(),
 		p.fileJob.Seq, p.fileJob.Busy, p.detailJob.Seq, p.detailJob.Busy, p.primaryJob.Seq, p.primaryJob.Busy, p.detail.next.selected,
-		p.files.Generation(), p.files.Options(), p.todoListValue().Selected, a.automation.ui.steering, p.info.Hidden(), p.filesHidden, a.workspaceModalOpen()})
+		p.files.Generation(), p.files.Options(), p.todoListValue().Selected, a.automation.ui.steering, p.info.Hidden(), p.files.Hidden(), a.workspaceModalOpen()})
 }
 
 func (a *App) cliUIPage(g cliScope, id string) (*session, *page, string) {
@@ -355,7 +357,7 @@ func cliViewPanels(f *cliViewFrame) {
 	r := f.view
 	v := f.out
 	if slices.Contains(r.Include, "panels") {
-		v.Panels = map[string]bool{"fileList": !p.filesHidden && !p.info.Hidden() && p.kind != pagekind.Todo, "details": !p.info.Hidden(), "todo": p.kind == pagekind.Todo, "discussion": p.notes.Open()}
+		v.Panels = map[string]bool{"fileList": !p.files.Hidden() && !p.info.Hidden() && p.kind != pagekind.Todo, "details": !p.info.Hidden(), "todo": p.kind == pagekind.Todo, "discussion": p.notes.Open()}
 	}
 }
 

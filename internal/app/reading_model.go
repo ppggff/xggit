@@ -1,8 +1,9 @@
 package app
 
+// Cross-feature coordination. Join the stored target, navigation key and current page without
+// publishing an inspection as a new tab.
+
 import (
-	"path"
-	"strings"
 	"xggit/internal/feature/navigator"
 
 	"xggit/internal/feature"
@@ -61,18 +62,6 @@ func (p *page) readingOnSide(side string) displayedTarget {
 	return d
 }
 
-func targetNavigation(t readtarget.ReadingTarget) *navPageTarget {
-	c := t.Comparison
-	if c.Old == "" && (c.New == "" || t.SinglePath == "") {
-		return nil
-	}
-	v := &navPageTarget{Kind: pagekind.Compare, Comparison: &c, Scope: t.Scope, Path: t.SinglePath}
-	if t.SinglePath != "" {
-		v.Side = t.Side
-	}
-	return v
-}
-
 func (p *page) navigationTarget() readtarget.ReadingTarget {
 	t := p.persistentTarget()
 	if t.Comparison.Old == "" && t.SinglePath == "" {
@@ -94,20 +83,7 @@ type readingKey struct {
 }
 
 func keyForReading(common, worktree string, kind pagekind.Kind, locator, path string, value *navPageTarget) readingKey {
-	if kind == pagekind.Compare && path != "" && value != nil && value.Comparison != nil {
-		c := *value.Comparison
-		if c.Old == c.New && c.Fixed() {
-			normalized := *value
-			c.Old = ""
-			normalized.Comparison = &c
-			locator, _ = navigator.TargetKey(&normalized)
-		} else if target, live := (readtarget.ReadingTarget{Comparison: c, Scope: value.Scope}).HeadScopedTarget(); live {
-			normalized := *value
-			normalized.Comparison, normalized.Scope = &target.Comparison, target.Scope
-			locator, _ = navigator.TargetKey(&normalized)
-		}
-	}
-	return readingKey{common, worktree, kind, locator, path}
+	return readingKey{common, worktree, kind, navigator.ReadingLocator(kind, locator, path, value), path}
 }
 
 func (p *page) readingKey() readingKey {
@@ -140,24 +116,6 @@ func (a *App) comparisonVisitPage(p *page) *page {
 	return &page{pageState: pageState{kind: pagekind.Compare, repo: p.repo, ReadingTarget: t, title: a.short(t.Comparison.Old) + " ↔ " + a.short(t.Comparison.New)}}
 }
 
-// Move the scope with the ordered pair before any asynchronous read starts.
-// The eventual change record remains authoritative for legacy checkpoints.
-func (p *page) configureReading(next feature.ConfigurationSummary, swap bool) {
-	t := p.ReadingTarget
-	t.Comparison, t.Scope = next.Comparison, next.Scope
-	if swap && t.SinglePath != "" && p.file.Path == t.SinglePath && p.file.OldPath != "" && strings.HasPrefix(p.file.Status, "R") {
-		t.SinglePath = p.file.OldPath
-	}
-	p.installTarget(t)
-}
-func (p *page) installTarget(next readtarget.ReadingTarget) {
-	title := p.title
-	if p.SinglePath != "" && next.SinglePath != "" && title == path.Base(p.SinglePath) {
-		title = path.Base(next.SinglePath)
-	}
-	p.pageState = p.withTitle(title).withTarget(next)
-}
-
 func (v *visit) restoreTarget(saved *savedPage) {
 	v.commit.OID, v.ReadingTarget, v.parent = saved.Commit, saved.target(), saved.Parent
 }
@@ -168,4 +126,13 @@ func (p *page) unlimitTarget() {
 	target := p.ReadingTarget
 	target.SinglePath = ""
 	p.pageState = p.withTarget(target)
+}
+
+func (p *page) configureReading(next feature.ConfigurationSummary, swap bool) {
+	p.installTarget(p.ReadingTarget.Configured(next.Comparison, next.Scope, swap, p.file))
+}
+
+func (p *page) installTarget(next readtarget.ReadingTarget) {
+	title := p.ReadingTarget.FileTitle(p.title, next)
+	p.pageState = p.withTitle(title).withTarget(next)
 }

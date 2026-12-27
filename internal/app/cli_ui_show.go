@@ -1,5 +1,7 @@
-// Cross-feature coordination. Prepare and install a guarded navigation to a source or discussion.
 package app
+
+// Cross-feature coordination. Prepare and install a guarded navigation to a source or
+// discussion.
 
 import (
 	"context"
@@ -9,6 +11,7 @@ import (
 	"path"
 	"strings"
 	"xggit/internal/feature/cli"
+	"xggit/internal/filereading"
 
 	"xggit/internal/automation"
 	"xggit/internal/cmdexec"
@@ -131,7 +134,7 @@ func (a *App) cliShow(req automation.Request, r automation.UIRequest, g cliScope
 			return cli.TodoFailure(err)
 		}
 	}
-	args := cmdexec.Args{Page: p.id, Repository: a.repositoryCommandKey(s), ProjectionToken: r.View}
+	args := showInput{Page: p.id, Repository: a.repositoryCommandKey(s), ProjectionToken: r.View}
 	a.automation.ui.showAdmission = plan
 	defer func() { a.automation.ui.showAdmission = nil }()
 	result := a.ExecuteUICommand(UICommandRequest{Version: UICommandSchema, ID: "ui.show", Source: "automation", Arguments: cmdexec.EncodeArgs(args)})
@@ -228,7 +231,7 @@ func (a *App) prepareShowIntent(command string, s *session, p *page, d *cliShowA
 		return nil, err
 	}
 	guard := a.historyOwnerGuard(s, p)
-	v := &readLifecycleIntent{id: command, route: command, cliShow: d, owner: s, origin: p,
+	v := &readLifecycleIntent{operation: readValue((*App).applyCLIShow), id: command, route: command, cliShow: d, owner: s, origin: p,
 		focus: p, activate: true, guard: guard, originGuard: guard, startFocus: a.navigationFocus(), location: p.repo.Location(),
 		state: feature.LifecycleSummary{Operation: command, Phase: "requested", Location: p.repo.Location()}}
 	if d.source && d.line.Start == 0 {
@@ -275,7 +278,7 @@ func (a *App) applyCLIShow(v *readLifecycleIntent) error {
 	e, parent := a.commands.active, a.commands.activeTask
 	reader := a.fileReader()
 	admitted := *d
-	a.runTask(e, parent, &p.sourceJob, d.binding.Location, "cli-show-source",
+	a.runTask(e, parent, p.sourceReadSlot(), d.binding.Location, "cli-show-source",
 		taskResources{binding: v.binding}, cmdkernel.DiscardCanceledRead, func(ctx context.Context) (func(), error) {
 			snapshot, err := readCLIShow(ctx, reader, v.binding, admitted)
 			sourceErr, precise := err.(*automation.Error)
@@ -342,14 +345,15 @@ func readCLIShow(ctx context.Context, reader filecontent.Reader, binding *gitrea
 	}
 	v.repo = repo
 
-	v.readingLoad = readingLoad{ReadingTarget: readtarget.ReadingTarget{Scope: source.Scope, Comparison: gitread.Comparison{Old: source.Old, New: source.New, Scope: source.Scope}, SinglePath: source.Path}}
+	target := readtarget.ForFile(gitread.Comparison{Old: source.Old, New: source.New, Scope: source.Scope}, source.Scope, source.Path, 0)
 	head := source.Head
 	if source.Kind == "file" {
 		if source.Version == "HEAD" {
 			source.Version = head
 		}
-		v.Comparison = gitread.Comparison{Old: source.Version, New: source.Version}
+		target = target.WithComparison(gitread.Comparison{Old: source.Version, New: source.Version})
 	}
+	v.readingLoad = readingLoad{ReadingTarget: target}
 	if head == "" && historyread.FixedRevision(v.Comparison.New) {
 		head = v.Comparison.New
 	}
@@ -363,7 +367,7 @@ func readCLIShow(ctx context.Context, reader filecontent.Reader, binding *gitrea
 		v.line = d.target.Start
 	}
 	if source.Side == "old" {
-		v.Side = 1
+		v.readingLoad.selectSide(1)
 	}
 	policy := readingPolicy{listOnly: source.Path == ""}
 	if source.Path != "" {
@@ -393,7 +397,7 @@ func readCLIShow(ctx context.Context, reader filecontent.Reader, binding *gitrea
 	}
 	if v.mode == 1 {
 		v.revealSide = "source"
-	} else if v.line > 0 && diffReadingRow(v.content.Model.Document(), v.revealSide, v.line) == 0 {
+	} else if v.line > 0 && filereading.DiffRow(v.content.Model.Document(), v.revealSide, v.line) == 0 {
 		if strictDiff {
 			return v, cli.TodoError("target_changed", "target_changed")
 		}
@@ -422,7 +426,14 @@ func (a *App) installCLIShow(plan *readLifecycleIntent, v cliShowSnapshot) {
 	}
 	p := newReadingPage(v.repo, title, v.readingLoad)
 	restorePageSidebar(p, capturePageSidebar(plan.origin))
-	p.primaryReady = true
-	p.fileBody = p.fileBody.WithFull(v.line > 0)
+	p.markPrimaryReady()
+	p.installBodyState(p.fileBody.WithFull(v.line > 0))
 	a.openPreparedReading(plan, p, v.content, v.revealSide, v.line)
+}
+
+type showInput struct {
+	cmdexec.Empty
+	ProjectionToken string `json:"projectionToken,omitempty"`
+	Repository      string `json:"repository,omitempty"`
+	Page            string `json:"page,omitempty"`
 }

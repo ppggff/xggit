@@ -48,12 +48,12 @@ func TestCatalogActivationCachedNoopAndOriginalPanelClose(t *testing.T) {
 		t.Fatal("cache noop invented effects or IO", r.Status, r.Error)
 	}
 	openCatalogWindow(t, a)
-	before := len(a.commands.executions)
+	before := a.commands.Count()
 	r = catalogRun(t, a, "catalog.activate", map[string]any{"repository": ref.SourceID, "projectionToken": a.catalogToken()})
-	if shownCatalog(a).Open || len(presentationFacts(r, "panel.closed")) != 1 || len(presentationFacts(r, "repository.activated")) != 0 || len(a.commands.executions) != before+1 {
+	if shownCatalog(a).Open || len(presentationFacts(r, "panel.closed")) != 1 || len(presentationFacts(r, "repository.activated")) != 0 || a.commands.Count() != before+1 {
 		t.Fatal("cached activation did not coordinate original panel only", r.Status, r.Error)
 	}
-	if e := a.commands.executions[r.RequestID]; lifecycleOf(e).catalogActivation != nil || lifecycleOf(e).binding != nil {
+	if e := a.commands.Execution(r.RequestID); lifecycleOf(e).catalogActivation != nil || lifecycleOf(e).binding != nil {
 		t.Fatal("terminal retained owner or binding")
 	}
 }
@@ -65,7 +65,7 @@ func TestCatalogActivationColdReopenWaitsForPrimaryAndKeepsRawReading(t *testing
 	catalogRun(t, a, "catalog.close", map[string]any{"repository": ref.SourceID})
 	openCatalogWindow(t, a)
 	q := fileSelectionQueue(a)
-	before := len(a.commands.executions)
+	before := a.commands.Count()
 	r := catalogRun(t, a, "catalog.activate", map[string]any{"repository": ref.SourceID})
 	if r.Status != "accepted" || a.sessions.Len() != 0 || !shownCatalog(a).Open || feature.LifecycleFact.In(*r.Target).SourceID != ref.SourceID {
 		t.Fatal("cold activation published before discovery", r.Status, r.Error)
@@ -76,7 +76,7 @@ func TestCatalogActivationColdReopenWaitsForPrimaryAndKeepsRawReading(t *testing
 	}
 	r = waitReadLifecycle(t, a, q, r)
 	current := a.current().current()
-	if r.Status != "completed" || !primaryPageReady(current) || current.timeline.Draft().Text() != oldReading || shownCatalog(a).Open || len(presentationFacts(r, "repository.installed")) != 1 || len(presentationFacts(r, "panel.closed")) != 1 || len(a.commands.executions) != before+1 {
+	if r.Status != "completed" || !primaryPageReady(current) || current.timeline.Draft().Text() != oldReading || shownCatalog(a).Open || len(presentationFacts(r, "repository.installed")) != 1 || len(presentationFacts(r, "panel.closed")) != 1 || a.commands.Count() != before+1 {
 		t.Fatal("cold reading/attached close lost ownership", r.Status, r.Error)
 	}
 	for _, receipt := range r.Receipts {
@@ -482,18 +482,18 @@ func TestCatalogActivationAsyncFailureFeedbackIsReadOnlyAndNotRestored(t *testin
 	if err := tt.Click(a.tr("打开")); err != nil {
 		t.Fatal(err)
 	}
-	r, _ := a.UICommandResult(a.commands.order[len(a.commands.order)-1])
+	r, _ := a.UICommandResult(a.commands.LatestID())
 	if r.Status != "accepted" || waitingRequest(a) != r.RequestID || a.catalogProblem() != "" {
 		t.Fatal("component feedback did not reference admitted result")
 	}
 	r = waitReadLifecycle(t, a, q, r)
-	before := len(a.commands.executions)
+	before := a.commands.Count()
 	for range 3 {
 		if a.catalogUIState().InteractionError != r.Error.Message {
 			t.Fatal("async failure is invisible in original panel")
 		}
 	}
-	if len(a.commands.executions) != before {
+	if a.commands.Count() != before {
 		t.Fatal("feedback query executed a command")
 	}
 	snapshot := a.catalog.Saved(a.catalogHost()).Catalog

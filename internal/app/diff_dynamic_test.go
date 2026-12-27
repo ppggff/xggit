@@ -84,7 +84,7 @@ func TestDynamicDiffRangesButtonsMergeRestore(t *testing.T) {
 			if got := bodyDiffViewForTest(t, a, q).Visible; len(got) != 1 || got[0].OldStart != 57 || got[0].OldEnd != 164 {
 				t.Fatal(got)
 			}
-			if r := a.invokeDiffReading(p, "diff.context", "test", cmdexec.Args{Context: "full"}); r.Status != "completed" {
+			if r := a.invokeDiffReading(p, "diff.context", "test", diffInput{Context: "full"}); r.Status != "completed" {
 				t.Fatal(r)
 			}
 			if h := a.diffUIState(p).VisibleHunks; len(h) != 1 || h[0].Header != "@@ -1,240 +1,240 @@" {
@@ -175,13 +175,13 @@ func TestDynamicDiffOneLineGapRestores(t *testing.T) {
 	setBodyDiffFixture(p, &stdreader.DiffState{DiffState: editor.DiffState{}})
 	setBodyFullPatchFixture(p, full)
 	p.fileBody = p.fileBody.WithHeaders(&filecontent.DiffHeaders{})
-	if r := a.invokeDiffReading(p, "diff.context", "test", cmdexec.Args{Context: "0"}); r.Status != "completed" {
+	if r := a.invokeDiffReading(p, "diff.context", "test", diffInput{Context: "0"}); r.Status != "completed" {
 		t.Fatal(r)
 	}
 	if got := bodyDiffViewForTest(t, a, p).Visible; len(got) != 2 || got[0].Header("") != "@@ -2 +2 @@" {
 		t.Fatal(got)
 	}
-	if result := a.invokeDiffReading(p, "diff.expand", "test", cmdexec.Args{Region: "2", Direction: "all"}); result.Status != "completed" {
+	if result := a.invokeDiffReading(p, "diff.expand", "test", diffInput{Region: "2", Direction: "all"}); result.Status != "completed" {
 		t.Fatal("missing single-line gap", result)
 	}
 	saved := p.fileBodyReadingValue().Diff
@@ -203,16 +203,16 @@ func TestReservedDriverNameNoLongerDisablesExpansion(t *testing.T) {
 	}
 	p.fileBody = p.fileBody.WithFull(true)
 	p.fileBody = p.fileBody.WithContext("full", p.fileBody.Full())
-	readRun(t, a, wait, "page.refresh", cmdexec.Args{})
-	readRun(t, a, wait, "file.select", cmdexec.Args{Path: "README.md"})
+	readRun(t, a, wait, "page.refresh", cmdexec.Empty{})
+	readRun(t, a, wait, "file.select", fileSelectionInput{Path: "README.md"})
 	if p.fileBody.Headers() == nil || !p.bodyDocumentValue().Values().FullPatch {
 		t.Fatal("driver inspection still blocked expansion")
 	}
 	if len(bodyDiffViewForTest(t, a, p).Headers) == 0 {
 		t.Fatal("original Git headers lost")
 	}
-	readRun(t, a, wait, "diff.context", cmdexec.Args{Context: "0"})
-	readRun(t, a, wait, "diff.expand", cmdexec.Args{Direction: "all"})
+	readRun(t, a, wait, "diff.context", diffInput{Context: "0"})
+	readRun(t, a, wait, "diff.expand", diffInput{Direction: "all"})
 	state := a.diffUIState(p)
 	if state.Fallback != "" || state.HeaderLoading || state.HeaderError != "" || !state.Expanded {
 		t.Fatal(state)

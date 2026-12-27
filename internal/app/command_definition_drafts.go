@@ -1,5 +1,7 @@
-// Cross-feature coordination. Join the definition store and workspace to editing, translation and sequence availability.
 package app
+
+// Cross-feature coordination. Join the definition store and workspace to editing, translation
+// and sequence availability.
 
 import (
 	"fmt"
@@ -10,7 +12,7 @@ import (
 )
 
 func (a *App) loadCommandDefinitions() {
-	r := &a.commands.definitions
+	r := &a.commandBook
 	if a.resume == nil || a.resume.blocked || prefPath() == "" {
 		r.Book = r.Unavailable("会话状态不可用，用户定义未加载")
 		return
@@ -31,12 +33,12 @@ func (r *definitionRuntime) restoreDrafts(saved savedDefinitionDrafts) {
 }
 func (a *App) definitionState() UICommandDefinitionsState { return a.commandWindow().Definitions() }
 func (a *App) definitionDraftToken(d *definitionDraft) string {
-	return palette.DraftToken(a.commandRun(), fmt.Sprintf("%p", a.commands.definitions.store), d)
+	return palette.DraftToken(a.commandRun(), fmt.Sprintf("%p", a.commandBook.store), d)
 }
 func (a *App) checkDefinitionDraft(d *definitionDraft) (*userCommandDefinition, []definitionIssue) {
-	return a.commands.definitions.Check(d, commandSchemas())
+	return a.commandBook.Check(d, commandSchemas())
 }
-func (a *App) definitionDirty(d *definitionDraft) bool { return a.commands.definitions.Dirty(d) }
+func (a *App) definitionDirty(d *definitionDraft) bool { return a.commandBook.Dirty(d) }
 func (a *App) definitionIssueText(s string) string     { return a.commandWindow().IssueText(s) }
 func (a *App) definitionIssueLocation(s string) string { return a.commandWindow().IssueLocation(s) }
 func (a *App) definitionIssues(v []definitionIssue) []definitionIssue {

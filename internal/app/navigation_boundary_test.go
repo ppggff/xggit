@@ -23,7 +23,7 @@ func TestNavigationReportsRejectReplacedOriginalOwnersAndScenes(t *testing.T) {
 				a := sidebarFixture(t)
 				s := a.current()
 				p := s.current()
-				auxiliaryRun(t, a, "navigation.open", cmdexec.Args{})
+				auxiliaryRun(t, a, "navigation.open", cmdexec.Empty{})
 				var frame navigationFrame
 				var side sidebarFrame
 				_ = ui.NewTester(func(c *ui.Context) {
@@ -59,17 +59,17 @@ func TestNavigationReportsRejectReplacedOriginalOwnersAndScenes(t *testing.T) {
 				case "refs":
 					s.refs[0].OID = "replacement-oid"
 				case "reopen":
-					auxiliaryRun(t, a, "panel.close", cmdexec.Args{Panel: "navigator"})
-					auxiliaryRun(t, a, "navigation.open", cmdexec.Args{})
+					auxiliaryRun(t, a, "panel.close", panelExample{Panel: "navigator"})
+					auxiliaryRun(t, a, "navigation.open", cmdexec.Empty{})
 				}
-				roots, selected, filter := len(a.commands.order), a.navigator.SelectedID(), s.current().sidebar.Filter()
+				roots, selected, filter := a.commands.Len(), a.navigator.SelectedID(), s.current().sidebar.Filter()
 				var err error
 				if kind == "navigator" {
 					err = a.consumeNavigatorReport(frame, report)
 				} else {
 					err = a.consumeSidebarReport(side, report)
 				}
-				if err == nil || len(a.commands.order) != roots || a.navigator.SelectedID() != selected || s.current().sidebar.Filter() != filter {
+				if err == nil || a.commands.Len() != roots || a.navigator.SelectedID() != selected || s.current().sidebar.Filter() != filter {
 					t.Fatal("stale UI report published business state", err)
 				}
 			})
@@ -115,16 +115,16 @@ func TestNavigationFrozenMenuCannotRetargetLaterReferenceOrPage(t *testing.T) {
 			case "executor":
 				a.prefs.GitExecutable = "missing-new-executor"
 			}
-			roots := len(a.commands.order)
+			roots := a.commands.Len()
 			before := cmdkernel.Key(a.prefs.Stars)
 			if err := tt.ChooseMenuItem("收藏 / 取消收藏"); err != nil {
 				t.Fatal(err)
 			}
 			if change == "unchanged" {
-				if len(a.commands.order) != roots+1 || !a.isStarred(s, row) {
+				if a.commands.Len() != roots+1 || !a.isStarred(s, row) {
 					t.Fatal("real menu did not publish favorite")
 				}
-			} else if a.navigationMenuValid(frame.plan) || len(a.commands.order) != roots || cmdkernel.Key(a.prefs.Stars) != before {
+			} else if a.navigationMenuValid(frame.plan) || a.commands.Len() != roots || cmdkernel.Key(a.prefs.Stars) != before {
 				t.Fatal("old native menu retargeted current state")
 			}
 		})
@@ -153,7 +153,7 @@ func TestSidebarGroupLayoutMenuUsesOriginalProjection(t *testing.T) {
 				break
 			}
 		}
-		if key == "" || len(a.commands.order) != 0 {
+		if key == "" || a.commands.Len() != 0 {
 			t.Fatal("missing group expansion menu, or rendering executed a command")
 		}
 		if stale {
@@ -164,10 +164,10 @@ func TestSidebarGroupLayoutMenuUsesOriginalProjection(t *testing.T) {
 		}})
 		_, view := a.sidebarRowsSnapshot(s)
 		if stale {
-			if err == nil || len(a.commands.order) != 0 || !view.closed("BRANCHES") {
+			if err == nil || a.commands.Len() != 0 || !view.closed("BRANCHES") {
 				t.Fatal("stale menu changed branch expansion", err)
 			}
-		} else if err != nil || len(a.commands.order) != 1 || view.closed("BRANCHES") {
+		} else if err != nil || a.commands.Len() != 1 || view.closed("BRANCHES") {
 			t.Fatal("group menu did not expand original branch group", err)
 		}
 	}
@@ -177,7 +177,7 @@ func TestNavigationMissingSelectionQueriesMatchDerivedUIWithoutInstalling(t *tes
 	a := sidebarFixture(t)
 	s := a.current()
 	s.current().sidebar = s.current().sidebar.WithCursor("missing-saved-row")
-	auxiliaryRun(t, a, "navigation.open", cmdexec.Args{})
+	auxiliaryRun(t, a, "navigation.open", cmdexec.Empty{})
 	a.navigator = a.navigator.WithSelection("missing-saved-candidate")
 	a.prepareNavigatorPresentation()
 	var nav navigationFrame
@@ -188,7 +188,7 @@ func TestNavigationMissingSelectionQueriesMatchDerivedUIWithoutInstalling(t *tes
 		side = a.sidebarProjection(c, s)
 		runtime.Sidebar(c, side.model, a.bindSidebarCommands(side))
 	}, 600, 500)
-	roots := len(a.commands.order)
+	roots := a.commands.Len()
 	state := a.UIState()
 	nv, sv := nav.model.Values().Navigator, side.model.Values().Sidebar
 	if nv.Selected < 0 || sv.Cursor < 0 || !sv.CursorIsFallback {
@@ -197,7 +197,7 @@ func TestNavigationMissingSelectionQueriesMatchDerivedUIWithoutInstalling(t *tes
 	if state.Navigator.Selected != nv.Rows[nv.Selected].ID || state.Navigator.RequestedSelection != "missing-saved-candidate" || state.Repositories[0].SidebarCursorKey != sv.Rows[sv.Cursor].Key || state.Repositories[0].SidebarRequestedCursorKey != "missing-saved-row" {
 		t.Fatal("query does not describe visible selection")
 	}
-	if a.navigator.SelectedID() != "missing-saved-candidate" || s.current().sidebar.Cursor() != "missing-saved-row" || len(a.commands.order) != roots || !reflect.DeepEqual(a.UIState(), state) {
+	if a.navigator.SelectedID() != "missing-saved-candidate" || s.current().sidebar.Cursor() != "missing-saved-row" || a.commands.Len() != roots || !reflect.DeepEqual(a.UIState(), state) {
 		t.Fatal("query installed selection or changed token")
 	}
 	row := sv.Rows[sv.Cursor]
@@ -216,15 +216,15 @@ func TestNavigationMissingSelectionQueriesMatchDerivedUIWithoutInstalling(t *tes
 
 func TestNavigatorStaleActionIsDiscardedWithoutExecuting(t *testing.T) {
 	a := navFixture()
-	auxiliaryRun(t, a, "navigation.open", cmdexec.Args{})
+	auxiliaryRun(t, a, "navigation.open", cmdexec.Empty{})
 	var frame navigationFrame
 	_ = ui.NewTester(func(c *ui.Context) { frame = a.navigatorProjection(c) }, 650, 550)
-	roots := len(a.commands.order)
+	roots := a.commands.Len()
 	v := frame.model.Values().Navigator
 	report := navigationui.Report{Scene: frame.scene, Reading: v.Reading, Actions: []navigationui.Action{{
 		Kind: navigationview.Activate, Scene: frame.scene, Token: "old-candidates", Target: v.Rows[0].ID, Source: "palette",
 	}}}
-	if err := a.consumeNavigatorReport(frame, report); err != errStaleNavigatorEvent || len(a.commands.order) != roots || !a.navigator.Open() || a.navigator.Err() != "" {
+	if err := a.consumeNavigatorReport(frame, report); err != errStaleNavigatorEvent || a.commands.Len() != roots || !a.navigator.Open() || a.navigator.Err() != "" {
 		t.Fatal("stale action escaped the discard path", err)
 	}
 	report.Actions[0].Token, report.Actions[0].Source = frame.token, "invalid"
@@ -241,8 +241,8 @@ func TestNavigationSameReportSelectionPrefixStillActivatesOriginalTarget(t *test
 			first := s.current()
 			second := newPage(s.repo, "second page", "history")
 			s.pages.Append(second)
-			auxiliaryRun(t, a, "navigation.open", cmdexec.Args{})
-			auxiliaryRun(t, a, "navigation.input", cmdexec.Args{Category: "pages"})
+			auxiliaryRun(t, a, "navigation.open", cmdexec.Empty{})
+			auxiliaryRun(t, a, "navigation.input", navigatorInput{Category: "pages"})
 			var frame navigationFrame
 			_ = ui.NewTester(func(c *ui.Context) { frame = a.navigatorProjection(c) }, 700, 600)
 			target := ""
@@ -257,11 +257,11 @@ func TestNavigationSameReportSelectionPrefixStillActivatesOriginalTarget(t *test
 			// Force a distinct starting selection through the actual formal path.
 			for id, candidate := range frame.candidates {
 				if candidate.Page == first {
-					auxiliaryRun(t, a, "navigation.select", cmdexec.Args{Target: id})
+					auxiliaryRun(t, a, "navigation.select", navigatorInput{Target: id})
 				}
 			}
 			_ = ui.NewTester(func(c *ui.Context) { frame = a.navigatorProjection(c) }, 700, 600)
-			roots := len(a.commands.order)
+			roots := a.commands.Len()
 			report := navigationui.Report{Scene: frame.scene, Reading: frame.model.Values().Navigator.Reading, Actions: []navigationui.Action{
 				{Kind: navigationview.Select, Scene: frame.scene, Token: frame.token, Target: target, Source: "internal"},
 				{Kind: kind, Scene: frame.scene, Token: frame.token, Target: target, Source: "palette"},
@@ -269,10 +269,10 @@ func TestNavigationSameReportSelectionPrefixStillActivatesOriginalTarget(t *test
 			if err := a.consumeNavigatorReport(frame, report); err != nil {
 				t.Fatal(err)
 			}
-			if s.current() != second || a.navigator.Open() || len(a.commands.order) != roots+2 {
+			if s.current() != second || a.navigator.Open() || a.commands.Len() != roots+2 {
 				t.Fatal("successful same-report selection prefix swallowed activation")
 			}
-			result := mustUICommandResult(t, a, a.commands.order[len(a.commands.order)-1])
+			result := mustUICommandResult(t, a, a.commands.LatestID())
 			if result.CommandID != "page.activate" || result.Status != "completed" {
 				t.Fatal("actual activation missing", result.Status)
 			}
@@ -282,13 +282,13 @@ func TestNavigationSameReportSelectionPrefixStillActivatesOriginalTarget(t *test
 func TestNavigationSnapshotInstallDoesNotRequestFocusOrReplay(t *testing.T) {
 	a := sidebarFixture(t)
 	a.resume = &workspaceRuntime{panels: &savedPanels{savedNavigator: savedNavigator{Palette: true, NavigatorQuery: "draft", NavigatorSelection: "missing", NavigatorCategory: ""}}, restoreFocus: "repo/retained/input"}
-	roots := len(a.commands.order)
+	roots := a.commands.Len()
 	a.restorePanels()
-	if !a.navigator.Open() || a.navigator.Query() != "draft" || a.navigator.SelectedID() != "missing" || a.navigator.Category() != "全部" || a.navigator.Focus() || a.resume.restoreFocus != "repo/retained/input" || len(a.commands.order) != roots {
+	if !a.navigator.Open() || a.navigator.Query() != "draft" || a.navigator.SelectedID() != "missing" || a.navigator.Category() != "全部" || a.navigator.Focus() || a.resume.restoreFocus != "repo/retained/input" || a.commands.Len() != roots {
 		t.Fatal("snapshot replayed command or requested fresh focus")
 	}
 	_ = ui.NewTester(a.paletteView, 700, 600)
-	if a.navigator.Focus() || a.navigator.SelectedID() != "missing" || len(a.commands.order) != roots {
+	if a.navigator.Focus() || a.navigator.SelectedID() != "missing" || a.commands.Len() != roots {
 		t.Fatal("rendering restored navigator replayed selection/focus")
 	}
 }

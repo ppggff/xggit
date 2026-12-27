@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"xggit/internal/feature"
 
 	"github.com/egoist/mygo/ui"
 
@@ -166,7 +167,7 @@ func TestSummarySaysWhatIsGoingOn(t *testing.T) {
 func shown() *fakeHost {
 	return &fakeHost{front: "repo",
 		tasks:   []Task{{Identity: "job", Name: "history", Context: "xggit", Cancel: &Request{ID: "page.cancel", Arguments: json.RawMessage(`{"page":"p"}`)}}, {Identity: "fixed", Name: "file"}},
-		recents: []Recent{{ID: "place", Title: "main", Icon: "branch", Command: "navigator.open", Arguments: cmdexec.Args{Target: "t"}}, {ID: "gone", Icon: "commit", Command: "navigator.open", Disabled: "why"}},
+		recents: []Recent{{ID: "place", Title: "main", Icon: "branch", Command: "navigator.open", Arguments: feature.Destination{Target: "t"}}, {ID: "gone", Icon: "commit", Command: "navigator.open", Disabled: "why"}},
 	}
 }
 
@@ -232,7 +233,7 @@ func TestControlsOfThePanelResolveToCommands(t *testing.T) {
 		{activityui.Action{Kind: activityui.OpenDiagnostics}, "diagnostics.open", `{}`, ""},
 		{activityui.Action{Kind: activityui.ActivateUpdate}, "app.updates", `{}`, ""},
 		{activityui.Action{Kind: activityui.CancelJob, Key: "job"}, "page.cancel", `{"page":"p"}`, ""},
-		{activityui.Action{Kind: activityui.OpenRecent, Key: "place"}, "navigator.open", string(cmdexec.EncodeArgs(cmdexec.Args{Target: "t"})), "place"},
+		{activityui.Action{Kind: activityui.OpenRecent, Key: "place"}, "navigator.open", string(cmdexec.EncodeArgs(feature.Destination{Target: "t"})), "place"},
 	} {
 		got, err := h.engine.Resolve(h, p, tc.used)
 		if err != nil || got.Command != tc.command || string(got.Arguments) != tc.arguments || got.Recent != tc.recent {

@@ -1,5 +1,7 @@
 package app
 
+// Native mount. Reconcile native tree positions with the rows belonging to the current list.
+
 import (
 	"xggit/internal/feature"
 	"xggit/internal/feature/files"
@@ -100,7 +102,7 @@ func (a *App) filesView(c *ui.Context, p *page) {
 	})
 	report := a.fileTreeUI.Render(c, frame.model, menus)
 	if err := a.consumeFileTreeReport(frame, report); err != nil {
-		a.error = err.Error()
+		a.reportError(err.Error())
 	}
 	if report.HasColumns {
 		a.fileTreeUI.ColumnsOutcome(frame.scene)

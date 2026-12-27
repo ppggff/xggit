@@ -19,7 +19,7 @@ func TestBrowserStartsBesideTheLocalRepository(t *testing.T) {
 	a, repo, wait := appSSHFixture(t)
 	home := t.TempDir()
 	t.Setenv("HOME", home)
-	open := func(id string, args cmdexec.Args) {
+	open := func(id string, args cmdexec.Payload) {
 		t.Helper()
 		r := a.ExecuteUICommand(a.pageCommandRequest(id, string(cmdexec.EncodeArgs(args))))
 		if r.Status == "accepted" {
@@ -34,24 +34,24 @@ func TestBrowserStartsBesideTheLocalRepository(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	open("repo.open", cmdexec.Args{Path: repo})
-	open("repo.open", cmdexec.Args{})
+	open("repo.open", sourceExample{Path: repo})
+	open("repo.open", cmdexec.Empty{})
 	if shown() != beside {
 		t.Error("beside a local repository", shown())
 	}
-	open("repo.browse", cmdexec.Args{Mode: "close"})
-	open("repo.ssh.open", cmdexec.Args{Host: "host-a", Path: repo, Adapter: "ssh-native"})
-	open("repo.open", cmdexec.Args{})
+	open("repo.browse", browseExample{Mode: "close"})
+	open("repo.ssh.open", sourceExample{Host: "host-a", Path: repo, Adapter: "ssh-native"})
+	open("repo.open", cmdexec.Empty{})
 	if shown() != home {
 		t.Error("with a remote repository in front", shown())
 	}
 
 	session := a.browse.State.Session()
-	open("repo.open", cmdexec.Args{})
+	open("repo.open", cmdexec.Empty{})
 	if a.browse.State.Session() != session {
 		t.Error("the open window started over")
 	}
-	open("repo.browse", cmdexec.Args{Mode: "close"})
+	open("repo.browse", browseExample{Mode: "close"})
 	a.chooseJob = cmdexec.Slot{Busy: true}
 	a.ExecuteUICommand(a.pageCommandRequest("repo.open", `{}`))
 	if a.browse.State.Open() {
@@ -69,13 +69,13 @@ func TestReportOfAnEarlierBrowserIsLeftOut(t *testing.T) {
 	}
 	var frame connectionview.Snapshot
 	_ = ui.NewTester(func(c *ui.Context) { frame = a.browseFrame(c) }, 800, 650)
-	auxiliaryRun(t, a, "repo.browse", cmdexec.Args{Mode: "close"})
+	auxiliaryRun(t, a, "repo.browse", browseExample{Mode: "close"})
 	r = a.ExecuteUICommand(a.pageCommandRequest("repo.open", `{}`))
 	wait(r.RequestID)
-	roots := len(a.commands.order)
+	roots := a.commands.Len()
 	v := frame.Values()
 	stale := connectionui.Report{Actions: []connectionui.Action{{Kind: connectionview.ActionKind(0), Source: "button", Scene: v.Scene, DraftToken: a.browse.Report(a.browseHost()).Token}}}
-	if err := a.consumeBrowseReport(frame, stale); err != nil || len(a.commands.order) != roots {
+	if err := a.consumeBrowseReport(frame, stale); err != nil || a.commands.Len() != roots {
 		t.Error("used a report of the closed window", err)
 	}
 }
@@ -168,13 +168,13 @@ func TestFoldersThatAreReadAreNamedInTheLogs(t *testing.T) {
 	cfg := gitread.SSHConfig{Host: "host-a", User: "dev", Adapter: "ssh-native"}
 	a.prefs.SSHProfiles = map[string]gitread.SSHConfig{cfg.ID(): cfg}
 	wait(a.ExecuteUICommand(a.pageCommandRequest("repo.open", `{}`)).RequestID)
-	auxiliaryRun(t, a, "repo.browse", cmdexec.Args{Mode: "address", Value: repo})
+	auxiliaryRun(t, a, "repo.browse", browseExample{Mode: "address", Value: repo})
 	for _, c := range []struct {
-		args cmdexec.Args
+		args cmdexec.Payload
 		want string
 	}{
-		{cmdexec.Args{Mode: "go"}, repo},
-		{cmdexec.Args{Mode: "source", Target: cfg.ID()}, cfg.Location("")},
+		{browseExample{Mode: "go"}, repo},
+		{browseExample{Mode: "source", Target: cfg.ID()}, cfg.Location("")},
 	} {
 		r := a.ExecuteUICommand(a.pageCommandRequest("repo.browse", string(cmdexec.EncodeArgs(c.args))))
 		if at := a.chooseJob.Location; r.Status != "accepted" || at != c.want {
@@ -189,7 +189,7 @@ func TestFolderOfTheCatalogIsReadAsItsSource(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	wait(a.ExecuteUICommand(a.pageCommandRequest("repo.open", `{}`)))
 	for folder, want := range map[string]string{p.repo.Path: ref.SourceID, filepath.Dir(p.repo.Path): ""} {
-		auxiliaryRun(t, a, "repo.browse", cmdexec.Args{Mode: "address", Value: folder})
+		auxiliaryRun(t, a, "repo.browse", browseExample{Mode: "address", Value: folder})
 		r := wait(a.ExecuteUICommand(a.pageCommandRequest("repo.browse", `{"mode":"go"}`)))
 		if r.Status != "completed" || len(r.Tasks) != 1 || r.Tasks[0].SourceID != want || a.chooseJob.SourceID != want {
 			t.Errorf("%s read as %q, not %q: %+v", folder, a.chooseJob.SourceID, want, r)
@@ -200,20 +200,20 @@ func TestFolderOfTheCatalogIsReadAsItsSource(t *testing.T) {
 func TestOnlyWhatTheBrowserShowsIsOpenedFromIt(t *testing.T) {
 	a, repo, wait := appSSHFixture(t)
 	t.Setenv("HOME", filepath.Dir(repo))
-	run := func(id string, args cmdexec.Args) cmdexec.Result {
+	run := func(id string, args cmdexec.Payload) cmdexec.Result {
 		r := a.ExecuteUICommand(a.pageCommandRequest(id, string(cmdexec.EncodeArgs(args))))
 		if r.Status == "accepted" {
 			r = wait(r.RequestID)
 		}
 		return r
 	}
-	run("repo.open", cmdexec.Args{})
-	run("repo.browse", cmdexec.Args{Mode: "select", Target: filepath.Base(repo)})
+	run("repo.open", cmdexec.Empty{})
+	run("repo.browse", browseExample{Mode: "select", Target: filepath.Base(repo)})
 	shown, ready := a.browse.Opening(a.browseHost())
 	if !ready || shown.Command != "repo.open" {
 		t.Fatal(shown, ready)
 	}
-	args := cmdexec.Args{Path: t.TempDir(), ProjectionToken: shown.Token}
+	args := tabExample{Path: t.TempDir(), ProjectionToken: shown.Token}
 	if r := run("repo.open", args); r.Status == "completed" || !a.browse.State.Open() || a.current() != nil {
 		t.Fatal("opened a folder that is not the chosen one", r.Status)
 	}

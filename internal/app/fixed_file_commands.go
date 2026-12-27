@@ -1,5 +1,8 @@
 package app
 
+// Cross-feature coordination. Coordinate restoration of a fixed file with its primary page
+// and cached read.
+
 import (
 	"context"
 	"fmt"
@@ -13,8 +16,6 @@ import (
 	"xggit/internal/gitread"
 	"xggit/internal/historyread"
 	"xggit/internal/pagekind"
-
-	"github.com/egoist/mygo/ui"
 )
 
 type fixedFileNavigationIntent struct {
@@ -68,15 +69,15 @@ func (a *App) beginCachedFixedFileRestore(e *cmdexec.Execution, cached *page) er
 		}
 		cached.awaitRestore(&saved)
 	}
-	cached.detailJob.Stop()
-	cached.statsJob.Stop()
+	cached.stopDetailRead()
+	cached.stopStatsRead()
 	cached.fileJob.Stop()
-	cached.treeJob.Stop()
+	cached.stopTreeRead()
 	a.restoreCommandPage(e, a.commands.activeTask, v.owner, cached)
 	return nil
 }
 
-func (a *App) resolveFixedFileNavigation(id string, args cmdexec.Args, target navVisit, s *session, chosen *versions.Choice) (*readLifecycleIntent, error) {
+func (a *App) resolveFixedFileNavigation(id, recentID string, target navVisit, s *session, chosen *versions.Choice) (*readLifecycleIntent, error) {
 	if a.closing {
 		return nil, fmt.Errorf("应用正在关闭")
 	}
@@ -104,26 +105,22 @@ func (a *App) resolveFixedFileNavigation(id string, args cmdexec.Args, target na
 	guard := a.historyOwnerGuard(s, p)
 	f := &fixedFileNavigationIntent{fence: a.readingFence(s, p), steering: s.recentJob.Seq, owner: s, origin: p, target: target, chosen: chosen, request: historyread.FixedFileRequest{Location: s.repo.Location(), Common: target.Common, Revision: target.Target, Path: target.Path, Kind: string(target.PageKind), Batch: a.historyBatchSize(), AutoLimit: a.prefs.AutoHistoryLimit, All: a.prefs.HistoryBatch == 0}}
 	if chosen == nil {
-		f.recentID = args.Target
+		f.recentID = recentID
 	}
-	return &readLifecycleIntent{id: id, route: id, args: args, location: s.repo.Location(), owner: s, origin: p, guard: guard, originGuard: guard, binding: binding, fixedFile: f, state: feature.LifecycleSummary{Operation: id, Phase: "requested", Location: s.repo.Location(), Revision: target.Target, Path: target.Path}}, nil
+	return &readLifecycleIntent{operation: (*App).applyFixedFileNavigation, id: id, route: id, location: s.repo.Location(), owner: s, origin: p, guard: guard, originGuard: guard, binding: binding, fixedFile: f, state: feature.LifecycleSummary{Operation: id, Phase: "requested", Location: s.repo.Location(), Revision: target.Target, Path: target.Path}}, nil
 }
 
 // OpenFile joins the version picker to the fixed-file reader. An omitted
 // path still means the selection validated by the picker.
 func (r versionsRepository) OpenFile(request versions.OpenRequest, chosen *versions.Choice) (feature.Intent[versions.Host], error) {
 	a := r.a
-	args := cmdexec.Args{Kind: request.Kind, ProjectionToken: request.Token}
-	if request.Path != nil {
-		args.Path = *request.Path
-	}
 	kind := pagekind.File
 	if chosen.Blame {
 		kind = pagekind.Blame
 	}
 	source := chosen.Source
 	target := navVisit{Common: source.Common, Worktree: source.Worktree, SourceID: source.Catalog, Kind: "page", PageKind: kind, Target: chosen.Revision, Path: chosen.Path}
-	v, err := a.resolveFixedFileNavigation(versions.ActivateCommand, args, target, r.s, chosen)
+	v, err := a.resolveFixedFileNavigation(versions.ActivateCommand, "", target, r.s, chosen)
 	if err != nil {
 		return nil, err
 	}
@@ -164,8 +161,8 @@ func (a *App) applyFixedFileNavigation(e *cmdexec.Execution) error {
 	cancelResultOpen(s)
 	v.steering = s.recentJob.Seq
 	a.retireFixedFileSource(s, e)
-	s.locateJob.Stop()
-	s.workJob.Stop()
+	s.stopLocateRead()
+	s.stopWorktreeRead()
 	if cached := recentPageMatch(s, v.target); cached != nil {
 		if !primaryPageReady(cached) {
 			return a.beginCachedFixedFileRestore(e, cached)
@@ -174,7 +171,7 @@ func (a *App) applyFixedFileNavigation(e *cmdexec.Execution) error {
 	}
 	r, request := s.repo, v.request
 	v.steering = s.recentJob.Seq + 1
-	a.taskRepo(&s.recentJob, r, "open-fixed-file-page", func(ctx context.Context) (func(), error) {
+	a.taskRepo(s.recentReadSlot(), r, "open-fixed-file-page", func(ctx context.Context) (func(), error) {
 		prepared, err := historyread.FixedFile(ctx, request)
 		if err != nil {
 			return nil, err
@@ -203,18 +200,19 @@ func (a *App) applyFixedFileNavigation(e *cmdexec.Execution) error {
 				return
 			}
 			p := newPage(prepared.Repo, request.Kind+" · "+filepath.Base(request.Path), pagekind.Kind(request.Kind))
-			p.primaryReady = true
-			p.pageState = p.withRevision(request.Revision).withPath(request.Path)
-			p.timeline = p.timeline.WithQuery(prepared.Query)
+			p.markPrimaryReady()
+			p.installPageState(p.withRevision(request.Revision).withPath(request.Path))
+			p.installTimeline(p.timeline.WithQuery(prepared.Query))
 			if request.Kind == "blame" {
 				p.showBlame(blame.Target{Location: prepared.Repo.Location(), Revision: request.Revision, Path: request.Path, Row: -1}, lines)
 			}
-			p.timeline, p.historyIndex = p.timeline.Accept(prepared.Commits, prepared.Layout).WithMore(prepared.More).WithCanFold(prepared.CanFold), prepared.Index
+			p.installTimeline(p.timeline.Accept(prepared.Commits, prepared.Layout).WithMore(prepared.More).WithCanFold(prepared.CanFold))
+			p.installHistoryIndex(prepared.Index)
 			if p.timeline.Len() > 0 {
-				p.timeline = p.timeline.WithRow(0)
-				p.timeline = p.timeline.Adding(p.timeline.ID(0))
+				p.installTimeline(p.timeline.WithRow(0))
+				p.installTimeline(p.timeline.Adding(p.timeline.ID(0)))
 				a.applySelectedCommitState(p, p.timeline.Commit(0))
-				p.revealHistoryRow(0, ui.Start)
+				p.revealFirstCommit()
 			}
 			if err := a.publishFixedFileNavigation(e, p, true); err != nil {
 				a.commandContentFailure(err)
@@ -255,7 +253,7 @@ func (a *App) publishFixedFileNavigation(e *cmdexec.Execution, p *page, created 
 		count := p.timeline.Len()
 		if p.kind == pagekind.Blame {
 			bodyKind = "blame"
-			count = len(p.blame.Lines())
+			count = p.blame.Count()
 		}
 		feature.BodyFact.Set(&base.After, &bodySummary{Kind: bodyKind, Status: "ready", Revision: v.target.Target, Path: v.target.Path, Count: count})
 		if p.timeline.Len() > 0 {
@@ -300,7 +298,7 @@ func (a *App) publishFixedFileNavigation(e *cmdexec.Execution, p *page, created 
 // retireFileChoices ends the commands that open a file which is no longer there
 // to choose.
 func (a *App) retireFileChoices(current *cmdexec.Execution) {
-	for _, e := range a.commands.executions {
+	for _, e := range a.commands.All() {
 		if e == current || lifecycleOf(e) == nil || lifecycleOf(e).fixedFile == nil || !e.Kernel.Running() {
 			continue
 		}
@@ -321,7 +319,7 @@ func (a *App) retireFixedFileSource(owner *session, current *cmdexec.Execution) 
 	if owner == nil {
 		return
 	}
-	for _, e := range a.commands.executions {
+	for _, e := range a.commands.All() {
 		if e == current || !e.Kernel.Running() || lifecycleOf(e) == nil || lifecycleOf(e).fixedFile == nil {
 			continue
 		}

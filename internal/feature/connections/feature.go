@@ -10,7 +10,7 @@ const (
 	configureCommand = "git.configure"
 	connectCommand   = "repo.ssh.probe"
 	guideCommand     = "repo.ssh.help"
-	// SettingsCommand is the application's own; it saves with ApplySettings.
+	// SettingsCommand verifies the program and saves the current settings together.
 	SettingsCommand = "settings.apply"
 
 	// Available admits the commands that verify a program or a server.
@@ -110,6 +110,18 @@ func Feature() feature.Feature[Host] {
 				ID: "execution.remove", Title: "删除执行配置", Action: "catalog", Parameters: []feature.Parameter{required(profile), token},
 				Admission: feature.AdmitForeground, Availability: feature.AvailableCatalog, State: feature.StateCatalog, Result: feature.ResultCatalog, ApplicationControl: true,
 			}, prepareRemoveExecution),
+			feature.NewCommand(feature.Definition{
+				ID:                 "settings.apply",
+				Title:              "保存设置",
+				Action:             "settings",
+				Async:              true,
+				CheckTypes:         true,
+				ApplicationControl: true,
+				Admission:          feature.AdmitForeground,
+				Availability:       Available,
+				State:              feature.StateExecution,
+				Result:             feature.ResultExecution,
+			}, prepareSettings),
 		},
 	}
 }

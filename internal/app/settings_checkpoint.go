@@ -1,6 +1,7 @@
-// Cross-feature coordination. Bridge this owner's checkpoint to the
-// original workspace schema without replaying its commands.
 package app
+
+// Cross-feature coordination. Install the saved settings panel without applying the editor's
+// draft.
 
 import (
 	"xggit/internal/viewstate"

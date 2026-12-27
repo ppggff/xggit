@@ -41,7 +41,7 @@ func TestUpdateHealthStartsFromCompletedStartupWithoutUserRootOrPaint(t *testing
 	if err != nil {
 		t.Fatal(err)
 	}
-	roots := len(a.commands.executions)
+	roots := a.commands.Count()
 	a.UIState()
 	a.UIState()
 	tt := ui.NewTester(func(c *ui.Context) { a.updatesView(c) }, 800, 800)
@@ -51,7 +51,7 @@ func TestUpdateHealthStartsFromCompletedStartupWithoutUserRootOrPaint(t *testing
 		t.Fatal("projection or drawing started health", actual, err)
 	}
 	a.nextOpen()
-	if !a.updates.Summary(a.updatesHost()).HealthChecking || !a.updates.Confirming() || len(a.commands.executions) != roots {
+	if !a.updates.Summary(a.updatesHost()).HealthChecking || !a.updates.Confirming() || a.commands.Count() != roots {
 		t.Fatal("startup did not own independent original health", a.updates.Summary(a.updatesHost()))
 	}
 	if restart := a.ExecuteUICommand(a.pageCommandRequest("app.restart", `{}`)); restart.Status != "rejected" || a.restarts.Pending() {
@@ -59,7 +59,7 @@ func TestUpdateHealthStartsFromCompletedStartupWithoutUserRootOrPaint(t *testing
 	}
 	awaitDiagnosticOwner(t, q)()
 	actual, err = m.Load()
-	if err != nil || actual.Phase != "healthy" || actual.ID != original.ID || a.updates.State.Transaction() != actual || a.updates.Confirming() || a.updates.Summary(a.updatesHost()).HealthChecking || a.updates.Summary(a.updatesHost()).HealthError != "" || len(a.commands.executions) != roots {
+	if err != nil || actual.Phase != "healthy" || actual.ID != original.ID || a.updates.State.Transaction() != actual || a.updates.Confirming() || a.updates.Summary(a.updatesHost()).HealthChecking || a.updates.Summary(a.updatesHost()).HealthError != "" || a.commands.Count() != roots {
 		t.Fatal("actual health was not installed independently", actual, err, a.updates.Summary(a.updatesHost()))
 	}
 	saved, err := os.ReadFile(filepath.Join(m.Metadata().StateDir, "updates/transaction.json"))
@@ -70,7 +70,7 @@ func TestUpdateHealthStartsFromCompletedStartupWithoutUserRootOrPaint(t *testing
 	a.finishWorkspaceStartup()
 	a.UIState()
 	after, err := os.ReadFile(filepath.Join(m.Metadata().StateDir, "updates/transaction.json"))
-	if err != nil || string(after) != string(saved) || a.updates.Confirming() || len(a.commands.executions) != roots {
+	if err != nil || string(after) != string(saved) || a.updates.Confirming() || a.commands.Count() != roots {
 		t.Fatal("startup confirmation repeated", err)
 	}
 }
@@ -117,7 +117,7 @@ func TestUpdateHealthWaitsForStartupOwnersAndSnapshotInstallation(t *testing.T) 
 	a.resume.panels = &saved.Panels
 	a.resume.inputs = saved.Inputs
 	original := a.updates.State.Transaction()
-	roots := len(a.commands.executions)
+	roots := a.commands.Count()
 	// Direct snapshot installation remains separate from startup confirmation.
 	a.restorePanels()
 	a.UIState()
@@ -127,7 +127,7 @@ func TestUpdateHealthWaitsForStartupOwnersAndSnapshotInstallation(t *testing.T) 
 	}
 	a.nextOpen()
 	awaitDiagnosticOwner(t, q)()
-	if a.updates.State.Transaction().Phase != "healthy" || len(a.commands.executions) != roots || a.prefs.GitExecutable == "unsubmitted startup input" {
+	if a.updates.State.Transaction().Phase != "healthy" || a.commands.Count() != roots || a.prefs.GitExecutable == "unsubmitted startup input" {
 		t.Fatal("startup submitted draft or created a command root")
 	}
 }
@@ -207,7 +207,7 @@ func TestUpdateHealthActualSaveFailureVisibleWithoutChangingOriginalJournal(t *t
 	b.resume.panels = &saved.Panels
 	b.restorePanels()
 	b.UIState()
-	if b.updates.Summary(b.updatesHost()).HealthChecking || b.updates.Summary(b.updatesHost()).HealthError != "" || b.updates.Confirming() || len(b.commands.executions) != 0 {
+	if b.updates.Summary(b.updatesHost()).HealthChecking || b.updates.Summary(b.updatesHost()).HealthError != "" || b.updates.Confirming() || b.commands.Count() != 0 {
 		t.Fatal("snapshot restored health execution or runtime failure")
 	}
 }

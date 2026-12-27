@@ -122,6 +122,14 @@ func TestInteractionReprojectsBeforePublishingAndPreservesOtherValues(t *testing
 	}
 }
 func TestInteractionNoOpFailureAndInvisibleCursor(t *testing.T) {
+	owner := cmdkernel.Owner{PageID: "p"}
+	was := State{}.WithCursor("before")
+	moved, effect := was.SelectCursor(owner, "next")
+	if moved.Cursor() != "next" || was.Cursor() != "before" || effect.Kind != "sidebar.cursor.applied" ||
+		!effect.Before.Equal(cmdkernel.Target{Owner: owner, Reference: was.Cursor()}) || !effect.After.Equal(cmdkernel.Target{Owner: owner, Reference: moved.Cursor()}) {
+		t.Error(moved, effect)
+	}
+
 	row := Row{Kind: "branch", Target: "visible"}
 	rows := []Row{row}
 	key := RowKey(row)
@@ -234,6 +242,20 @@ func TestInteractionTargetsAFolderAndRemapsAStaleKey(t *testing.T) {
 	}
 	project := func(State) []Row { return rows }
 	state := State{}.WithCursor("retired").WithCollapsed(map[string]bool{"left": true, "right": false})
+	// The native list and the command plan must agree on the starting row.
+	// A missing key falls back to the first row. No selection starts before it.
+	for _, cursor := range []string{"", "retired", RowKey(other), key} {
+		from := state.WithCursor(cursor)
+		plan, err := from.Prepare("next", "", nil, rows, nil, project)
+		if err != nil {
+			t.Fatal(err)
+		}
+		picked, reading, _ := plan.Install(from, Reading{})
+		want := min(len(rows)-1, CursorIndex(rows, cursor)+1)
+		if reading.Cursor() != want || picked.Cursor() != RowKey(rows[want]) {
+			t.Error(cursor, want, reading, picked.Cursor())
+		}
+	}
 	v, err := state.Prepare("", key, cmdexec.Bool(false), rows, nil, project)
 	if err != nil {
 		t.Fatal(err)

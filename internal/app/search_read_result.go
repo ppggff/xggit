@@ -1,5 +1,8 @@
 package app
 
+// Cross-feature coordination. Connect search reads to the page lifecycle and publish results
+// for the matching request.
+
 import (
 	"context"
 
@@ -36,7 +39,7 @@ func (a *App) searchText(p *page, text string, regexp, record bool) {
 	e := a.commands.active
 	s := a.sessionForPage(p)
 	if e == nil || e.Kernel == nil || !readsPages(e) || s == nil || p.repo == nil || p.kind != pagekind.Search {
-		a.error = "Search读取缺少正式执行合同"
+		a.reportError("Search读取缺少正式执行合同")
 		if e != nil {
 			e.Fail("missing_search_contract", a.error)
 		}
@@ -55,7 +58,7 @@ func (a *App) searchText(p *page, text string, regexp, record bool) {
 		next = p.search.Again()
 	}
 	plan := a.newSearchRead(s, p, e, next)
-	plan.resources = a.repositoryTaskResources(e, &p.primaryJob, p.repo)
+	plan.resources = a.repositoryTaskResources(e, p.primaryReadSlot(), p.repo)
 	query := gitread.Query{Text: next.Query.Text, Kind: "版本代码", Regexp: next.Query.Regexp}
 	if record {
 		v := makeSearchRecord(s, p, query, true)
@@ -68,14 +71,14 @@ func (a *App) searchText(p *page, text string, regexp, record bool) {
 }
 
 func (a *App) newSearchRead(s *session, p *page, e *cmdexec.Execution, next search.Target) *searchRead {
-	return &searchRead{pageRead: a.newPageRead(s, p, &p.primaryJob, e), revision: p.sourceRev, subset: p.search.Subset(), next: next}
+	return &searchRead{pageRead: a.newPageRead(s, p, p.primaryReadSlot(), e), revision: p.sourceRev, subset: p.search.Subset(), next: next}
 }
 
 // readRestoredSearch runs the search of a saved page whose repository has just
 // been confirmed.
 func (a *App) readRestoredSearch(origin *pageRestoreRead) {
 	if origin == nil || !a.pageRestoreContinuationCurrent(origin) {
-		a.error = "Search恢复缺少原快照读取合同"
+		a.reportError("Search恢复缺少原快照读取合同")
 		return
 	}
 	p := origin.page
@@ -88,7 +91,7 @@ func (a *App) readRestoredSearch(origin *pageRestoreRead) {
 
 func (a *App) beginSearchRead(plan *searchRead, parent *cmdexec.Task) {
 	p := plan.page
-	p.fileJob.Stop()
+	p.stopFileRead()
 	p.searchJob.Stop()
 	if plan.start(a, parent, plan.repo.Location(), "search-code", func(ctx context.Context) (func(), error) {
 		var result searchReadResult
@@ -111,7 +114,7 @@ func (a *App) publishSearchResult(plan *searchRead, result searchReadResult) boo
 	}
 	body := bodySummary{Kind: "search", Status: pageReadStatus(result.failure), Revision: plan.revision}
 	if result.failure == nil {
-		body.Count = len(result.results.Matches())
+		body.Count = result.results.Len()
 	}
 	p := plan.page
 	if !plan.publish(a, pageReadResult{body: body, install: func() {

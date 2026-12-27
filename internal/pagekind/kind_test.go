@@ -48,6 +48,25 @@ func TestTraits(t *testing.T) {
 		if got := (row{v.List, v.Reading, v.ByPath, v.Name, v.Icon, v.Fixed, v.Loading, v.SplitMin, v.SplitMax}); got != want {
 			t.Errorf("%q\n got %v\nwant %v", kind, got, want)
 		}
+		// These combinations used to be repeated in navigation, cancellation,
+		// export, keyboard focus and the workspace checkpoint.
+		if v.ScopedHistory != (kind == File || kind == Revision) ||
+			v.MultipleRevisions != (kind == Compare || kind == Stash) ||
+			v.StandaloneDetail() != (kind == Working || kind == Compare || kind == Stash) ||
+			v.ResultList() != (kind == Search || kind == Blame) ||
+			v.AcceptsFileFocus() != (kind != Search && kind != Blame && kind != Tag && kind != Artifact) {
+			t.Errorf("page traits disagree for %q", kind)
+		}
+		for _, first := range []bool{false, true} {
+			if v.ReopensFile(first) != (kind != Blame && (first || kind == Artifact)) {
+				t.Errorf("reopen %q with path %v", kind, first)
+			}
+			for _, second := range []bool{false, true} {
+				if v.RecordHistoryVisit(first, second) != (kind == File && second || kind == Revision && first) {
+					t.Errorf("visit %q, query %v file %v", kind, first, second)
+				}
+			}
+		}
 		if v.HasPaneSplit() != (want.splitMax > 0) {
 			t.Errorf("%q pane split %v", kind, v.HasPaneSplit())
 		}
@@ -69,7 +88,7 @@ func TestTitlePrefixes(t *testing.T) {
 		{Compare, "Submodule", "子模块"}, {Search, "搜索", "代码搜索"}, {Tag, "Tags", "标签"}, {Blame, "blame", "Blame"}, {Working, "Uncommitted", "未提交"}, {Artifact, "Commit Patch", "提交 Patch"},
 		{History, "组合", ""}, {Tag, "组合", ""}, {Stash, "文件", ""}, {Todo, "Todo", ""}, {"later", "文件", ""},
 	} {
-		if got := tc.kind.Traits().Titles[tc.prefix]; got != tc.want {
+		if got := tc.kind.Traits().titles[tc.prefix]; got != tc.want {
 			t.Errorf("%q %q: %q, want %q", tc.kind, tc.prefix, got, tc.want)
 		}
 	}

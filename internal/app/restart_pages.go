@@ -1,5 +1,8 @@
 package app
 
+// Cross-feature coordination. Coordinate restart tasks with active undos, saved settings and
+// a guarded workspace checkpoint.
+
 import (
 	"context"
 	"errors"
@@ -108,7 +111,7 @@ func (t *restartTask) Finish(code string, err error) {
 			result, status = "error", 1
 		}
 		if !t.a.closing {
-			t.a.error = err.Error()
+			t.a.reportError(err.Error())
 		}
 	}
 	t.endTrace(result, status)

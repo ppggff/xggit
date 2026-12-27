@@ -1,5 +1,8 @@
 package app
 
+// Cross-feature coordination. Obtain the active intent's task guard for the current slot and
+// generation.
+
 import (
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
@@ -15,7 +18,7 @@ type guardedIntent interface {
 func (a *App) typedTaskGuard(e *cmdexec.Execution, j *cmdexec.Slot, generation uint64) cmdkernel.Guard {
 	if collaborationOf(e) != nil {
 		v := collaborationOf(e)
-		if j != &v.page.sourceJob {
+		if j != v.page.sourceReadSlot() {
 			return cmdkernel.Guard{}
 		}
 		g := a.liveOpenPageGuard(v.owner, v.page)
@@ -50,7 +53,7 @@ func (a *App) typedTaskGuard(e *cmdexec.Execution, j *cmdexec.Slot, generation u
 		if !v.originGuard.Matches(a.liveLocationOrigin(v)) {
 			return cmdkernel.Guard{}
 		}
-		if j == &v.source.locationJob {
+		if j == v.source.locationReadSlot() {
 			g := a.liveHistoryGuard(v.owner, v.history)
 			if g.Owner.PageID == "" {
 				return g

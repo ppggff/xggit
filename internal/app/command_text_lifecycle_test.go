@@ -32,10 +32,10 @@ func TestCommandUIExternalABACannotReauthorizeUnpublishedNativeInput(t *testing.
 	tt.Type("unpublished old input")
 	setDefinitionSource(t, a, d.ID, source+"\n")
 	setDefinitionSource(t, a, d.ID, source)
-	roots := len(a.commands.order)
+	roots := a.commands.Len()
 	consume = true
 	tt.Frame()
-	if palette.Source(a.commands.definitions.Draft(d.ID)) != source || len(a.commands.order) != roots {
+	if palette.Source(a.commandBook.Draft(d.ID)) != source || a.commands.Len() != roots {
 		t.Fatal("new content identity reauthorized an old native candidate")
 	}
 }
@@ -56,12 +56,12 @@ func TestCommandUIExternalCloseArchivesFinalNativeReading(t *testing.T) {
 	if !ok || native.Reading.Y == value.Y {
 		t.Fatal("fixture did not produce a final native clamp", native.Reading.Y)
 	}
-	roots := len(a.commands.order)
+	roots := a.commands.Len()
 	closed := a.ExecuteUICommand(a.pageCommandRequest("panel.close", `{"panel":"command-library"}`))
-	if closed.Status != "completed" || len(a.commands.order) != roots+1 {
+	if closed.Status != "completed" || a.commands.Len() != roots+1 {
 		t.Fatal("public close failed", closed)
 	}
-	saved := a.commands.definitions.snapshotDrafts().Drafts[d.ID]
+	saved := a.commandBook.snapshotDrafts().Drafts[d.ID]
 	if saved.Reading == nil || saved.Reading.Y != native.Reading.Y {
 		t.Fatal("external close lost final native pose", saved.Reading, native.Reading.Y)
 	}
@@ -69,13 +69,13 @@ func TestCommandUIExternalCloseArchivesFinalNativeReading(t *testing.T) {
 
 func TestCommandUIExternalCloseArchivesOutputAndRestoresWithoutExecution(t *testing.T) {
 	a, _, _ := operationFixture(t)
-	a.commands.panel.State = a.commands.panel.WithVisibility(true, a.commands.panel.Session())
+	a.commandPanel.State = a.commandPanel.WithVisibility(true, a.commandPanel.Session())
 	a.selectPanelCommand("ui.state")
 	a.setCommandPanelResult(cmdexec.Result{CommandID: "ui.state", Status: "completed", Data: "short result"})
-	value := palette.ReadingValue(a.commands.panel.Reading())
+	value := palette.ReadingValue(a.commandPanel.Reading())
 	value.Y = 1e9
-	a.commands.panel.State = a.commands.panel.WithReading(&value)
-	a.commands.panel.State = a.commands.panel.WithReaderAction(palette.ReadingValue(a.commands.panel.Reading()), a.commands.panel.Reveal(), false)
+	a.commandPanel.State = a.commandPanel.WithReading(&value)
+	a.commandPanel.State = a.commandPanel.WithReaderAction(palette.ReadingValue(a.commandPanel.Reading()), a.commandPanel.Reveal(), false)
 	a.commandUI = commandui.New()
 	_ = ui.NewTester(func(c *ui.Context) {
 		frame := a.commandProjection(c, false)
@@ -85,15 +85,15 @@ func TestCommandUIExternalCloseArchivesOutputAndRestoresWithoutExecution(t *test
 	if !ok || native.Reading.Y == value.Y {
 		t.Fatal("fixture did not produce final output clamp", native.Reading.Y)
 	}
-	roots := len(a.commands.order)
+	roots := a.commands.Len()
 	closed := a.ExecuteUICommand(a.pageCommandRequest("panel.close", `{"panel":"commands"}`))
 	saved := a.snapshotCommandPanel()
-	if closed.Status != "completed" || len(a.commands.order) != roots+1 || saved.Reading == nil || saved.Reading.Y != native.Reading.Y || saved.Open {
+	if closed.Status != "completed" || a.commands.Len() != roots+1 || saved.Reading == nil || saved.Reading.Y != native.Reading.Y || saved.Open {
 		t.Fatal("close lost final output pose", closed.Status, saved.Reading, native.Reading.Y)
 	}
 	b := &App{prefs: defaults()}
 	b.restoreCommandPanel(saved)
-	if len(b.commands.order) != 0 || b.commands.panel.output != nil || b.snapshotCommandPanel().Reading.Y != native.Reading.Y {
+	if b.commands.Len() != 0 || b.commandPanel.output != nil || b.snapshotCommandPanel().Reading.Y != native.Reading.Y {
 		t.Fatal("closed output restore replayed or lost final pose")
 	}
 }

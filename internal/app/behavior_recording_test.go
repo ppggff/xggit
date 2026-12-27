@@ -541,7 +541,7 @@ func (r *behaviorRun) stop() {
 	}
 	r.a.openJob.Stop()
 	r.a.collaboration.store.Close()
-	r.a.commands.definitions.store.Close()
+	r.a.commandBook.store.Close()
 	r.a.catalog.Store().Close()
 	r.a.resume.store.Close()
 }
@@ -741,7 +741,7 @@ func TestRecordedOldWorkspace(t *testing.T) {
 	}
 	r := startBehaviorRun(t, recorder)
 	r.observe()
-	if n := len(r.a.commands.order); n != 0 {
+	if n := r.a.commands.Len(); n != 0 {
 		t.Errorf("restore ran %d commands", n)
 	}
 	for _, page := range workspace.Sessions[0].Pages {

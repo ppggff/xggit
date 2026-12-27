@@ -16,7 +16,7 @@ func TestLayoutPassSettingsOverflowAndStableChrome(t *testing.T) {
 		a, _, _ := operationFixture(t)
 		a.prefs.Language = c.locale
 		a.refreshTheme()
-		auxiliaryRun(t, a, "settings.open", cmdexec.Args{})
+		auxiliaryRun(t, a, "settings.open", cmdexec.Empty{})
 		tt := ui.NewTester(a.managementView, c.w, 500)
 		tt.SetLocale(c.locale)
 		settleKeyboard(tt)
@@ -33,7 +33,7 @@ func TestLayoutPassSettingsOverflowAndStableChrome(t *testing.T) {
 		}
 	}
 	a, _, _ := collaborationFixture(t)
-	auxiliaryRun(t, a, "settings.open", cmdexec.Args{})
+	auxiliaryRun(t, a, "settings.open", cmdexec.Empty{})
 	tt := ui.NewTester(a.managementView, 1024, 735)
 	settleKeyboard(tt)
 	nav, _ := tt.Find("仓库管理")
@@ -53,7 +53,7 @@ func TestLayoutPassSettingsOverflowAndStableChrome(t *testing.T) {
 
 func TestLayoutPassFieldRevealPreservesDraft(t *testing.T) {
 	a, _, _ := operationFixture(t)
-	auxiliaryRun(t, a, "settings.open", cmdexec.Args{})
+	auxiliaryRun(t, a, "settings.open", cmdexec.Empty{})
 	editSetting(a, "fontSize", "bad")
 	before := a.prefs.FontSize
 	tt := ui.NewTester(a.managementView, 715, 480)
@@ -73,7 +73,7 @@ func TestLayoutPassStashManualExpand(t *testing.T) {
 	a, p, wait := readingFixture(t)
 	s := a.current()
 	creationStash(t, a, p)
-	readRun(t, a, wait, "stash.open", cmdexec.Args{Target: s.stashes[0].Name})
+	readRun(t, a, wait, "stash.open", tabExample{Target: s.stashes[0].Name})
 	page := s.current()
 	tt := ui.NewTester(a.view, 675, 535)
 	for _, z := range []int{100, 125} {
@@ -110,7 +110,7 @@ func TestLayoutPassStashManualExpand(t *testing.T) {
 	if err := tt.ChooseMenuItem("已暂存"); err != nil {
 		t.Fatal(err)
 	}
-	r := wait(mustUICommandResult(t, a, a.commands.order[len(a.commands.order)-1]))
+	r := wait(mustUICommandResult(t, a, a.commands.LatestID()))
 	if r.CommandID != "comparison.configure" || r.Status != "completed" || page.info.Part() != 1 {
 		t.Fatal(r.CommandID, r.Status, page.info.Part(), a.error)
 	}
@@ -119,9 +119,9 @@ func TestLayoutPassStashManualExpand(t *testing.T) {
 func TestLayoutPassOutsideFilterNeverEditsAnotherTarget(t *testing.T) {
 	a, _, _ := operationFixture(t)
 	a.refreshTheme()
-	themeRun(t, a, "theme.editor", cmdexec.Args{Target: "macos-dark"})
+	themeRun(t, a, "theme.editor", themeExample{Target: "macos-dark"})
 	original := themeShown(a).Role
-	themeRun(t, a, "theme.filter", cmdexec.Args{Query: cmdexec.Text("status.added"), ModifiedOnly: cmdexec.Bool(true)})
+	themeRun(t, a, "theme.filter", themeExample{Query: cmdexec.Text("status.added"), ModifiedOnly: cmdexec.Bool(true)})
 	tt := ui.NewTester(a.themeEditorView, 685, 515)
 	settleKeyboard(tt)
 	if err := tt.Click("显示此项"); err != nil {
@@ -135,7 +135,7 @@ func TestLayoutPassOutsideFilterNeverEditsAnotherTarget(t *testing.T) {
 	openCatalogWindow(t, b)
 	catalogRun(t, b, "catalog.section", map[string]any{"mode": "connections"})
 	catalogRun(t, b, "catalog.profile.select", map[string]any{"kind": "connection", "target": "test-connection"})
-	auxiliaryRun(t, b, "catalog.filter", cmdexec.Args{Query: cmdexec.Text("staging")})
+	auxiliaryRun(t, b, "catalog.filter", browseExample{Query: cmdexec.Text("staging")})
 	prev := shownCatalog(b).ProfileSelected
 	u := ui.NewTester(b.managementView, 650, 505)
 	settleKeyboard(u)
@@ -160,7 +160,7 @@ func TestLayoutPassDraftFilterAndDiscardConfirmation(t *testing.T) {
 	if err := a.collaboration.store.Commit(state.Revision, state); err != nil {
 		t.Fatal(err)
 	}
-	auxiliaryRun(t, a, "settings.open", cmdexec.Args{Target: "drafts"})
+	auxiliaryRun(t, a, "settings.open", settingExample{Target: "drafts"})
 	managementRun(t, a, "collaboration.management", collaboration.Request{Kind: "drafts", Target: space})
 	tt := ui.NewTester(a.managementView, 535, 440)
 	settleKeyboard(tt)
@@ -195,9 +195,9 @@ func TestLayoutPassDraftFilterAndDiscardConfirmation(t *testing.T) {
 
 func TestLayoutPassImageResetAndCurrentSection(t *testing.T) {
 	a, p, wait := previewReadingFixture(t)
-	readRun(t, a, wait, "file.select", cmdexec.Args{Path: "pixel.png"})
-	readRun(t, a, wait, "file.view", cmdexec.Args{Mode: "preview"})
-	readRun(t, a, wait, "image.zoom", cmdexec.Args{Direction: "set", Value: "1.6"})
+	readRun(t, a, wait, "file.select", fileSelectionInput{Path: "pixel.png"})
+	readRun(t, a, wait, "file.view", displayExample{Mode: "preview"})
+	readRun(t, a, wait, "image.zoom", displayExample{Direction: "set", Value: "1.6"})
 	tt := ui.NewTester(func(c *ui.Context) { a.detailView(c, a.current(), p) }, 820, 360)
 	settleKeyboard(tt)
 	if err := tt.Click("160%"); err != nil {

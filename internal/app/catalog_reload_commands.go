@@ -1,5 +1,8 @@
 package app
 
+// Cross-feature coordination. Bind a catalog reload to the original sources, reading targets
+// and task generations.
+
 import (
 	"context"
 	"fmt"
@@ -46,7 +49,7 @@ func (a *App) startCatalogReload(e *cmdexec.Execution, v *catalogReloadIntent, b
 		}
 		target.generation = target.owner.workJob.Seq + 1
 		location, identity := target.owner.repo.Location(), target.owner.repo.Identity()
-		a.runTask(e, a.commands.activeTask, &target.owner.workJob, location, "catalog-reload", taskResources{executor: binding.Executor(), binding: binding, sourceID: v.route.Reference().SourceID}, cmdkernel.DiscardCanceledRead, func(ctx context.Context) (func(), error) {
+		a.runTask(e, a.commands.activeTask, target.owner.worktreeReadSlot(), location, "catalog-reload", taskResources{executor: binding.Executor(), binding: binding, sourceID: v.route.Reference().SourceID}, cmdkernel.DiscardCanceledRead, func(ctx context.Context) (func(), error) {
 			prepared, err := historyread.Discover(ctx, location, identity)
 			if err != nil {
 				return nil, err
@@ -90,7 +93,7 @@ func catalogReloadTaskTarget(v *catalogReloadIntent, j *cmdexec.Slot) *catalogRe
 	}
 	for _, target := range v.targets {
 		p, s := target.page, target.owner
-		if s != nil && p != nil && (j == &s.workJob || j == &s.moduleJob || j == &p.primaryJob || j == &p.detailJob || j == &p.fileJob || j == &p.treeJob || j == &p.searchJob) {
+		if s != nil && p != nil && (j == s.worktreeReadSlot() || j == s.moduleReadSlot() || j == p.primaryReadSlot() || j == p.detailReadSlot() || j == p.fileReadSlot() || j == p.treeReadSlot() || j == p.searchReadSlot()) {
 			return target
 		}
 	}
@@ -125,14 +128,14 @@ func (a *App) installCatalogReload(e *cmdexec.Execution, target *catalogReloadTa
 	if err != nil {
 		return err
 	}
-	for _, j := range []*cmdexec.Slot{&p.primaryJob, &p.detailJob, &p.fileJob, &p.treeJob, &p.searchJob} {
+	for _, j := range []*cmdexec.Slot{p.primaryReadSlot(), p.detailReadSlot(), p.fileReadSlot(), p.treeReadSlot(), p.searchReadSlot()} {
 		j.Stop()
 	}
 	before, after := a.lifecycleValue(s, p, p.repo, "reading"), a.lifecycleValue(s, p, prepared.Repo, "reloaded")
 	after.References, after.Worktrees, after.Stashes = len(prepared.Refs), len(prepared.Worktrees), len(prepared.Stashes)
 	if !a.publishReadLifecycle(e, "repository.reloaded", before, after, func() {
 		s.updateWorktreeRepository(prepared.Repo)
-		s.refs, s.worktrees, s.stashes = prepared.Refs, prepared.Worktrees, prepared.Stashes
+		s.installReferences(prepared)
 		p.awaitRestore(&saved)
 		target.prepared = true
 		target.emptySearch = p.kind == pagekind.Search && !restoreCodeSearch(saved)

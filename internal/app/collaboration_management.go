@@ -1,12 +1,13 @@
 package app
 
+// Cross-feature coordination. A management command can outlive any page. Once the store
+// accepted a discard, close matching editors in all sources.
+
 import (
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 )
 
-// Cross-feature coordination. A management command can outlive any page.
-// Once the store accepted a discard, close matching editors in all sources.
 func (a *App) applyPagelessCollaboration(e *cmdexec.Execution, v *collaborationIntent) error {
 	if !e.Kernel.Running() {
 		return cmdkernel.ErrClosed

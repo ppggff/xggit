@@ -1,5 +1,8 @@
 package app
 
+// Cross-feature coordination. Share the profile store and verification slot between the
+// catalog and connection editor.
+
 import (
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
@@ -36,7 +39,7 @@ func (s sharedProfiles) Settle(v connections.Settlement) ([]cmdkernel.Effect, fu
 	effects, install := s.a.catalog.Settle(catalog.Settlement{Kind: v.Kind, Target: v.Target, Saved: v.Saved, Owned: v.Owned})
 	return effects, func() {
 		install()
-		s.a.navigator = s.a.navigator.WithDirty(true)
+		s.a.invalidateNavigator()
 	}
 }
 

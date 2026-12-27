@@ -19,7 +19,7 @@ func TestSidebarDragHeaderTracksPreviewWithoutSavingEveryFrame(t *testing.T) {
 		t.Fatal("missing divider")
 	}
 	before := a.prefs.Sidebar
-	roots := len(a.commands.order)
+	roots := a.commands.Len()
 	x, y := d.X+d.W/2, d.Y+d.H/2
 	tt.Press(x, y)
 	tt.Move(x+70, y)
@@ -29,12 +29,12 @@ func TestSidebarDragHeaderTracksPreviewWithoutSavingEveryFrame(t *testing.T) {
 	if math.Abs(float64(seam.X-moved.X)) > 3 {
 		t.Fatalf("header stayed behind during drag: header=%v divider=%v", seam, moved)
 	}
-	if a.prefs.Sidebar != before || len(a.commands.order) != roots {
+	if a.prefs.Sidebar != before || a.commands.Len() != roots {
 		t.Fatal("drag preview saved before release")
 	}
 	tt.Release(x+70, y)
 	settleKeyboard(tt)
-	if a.prefs.Sidebar <= before || len(a.commands.order) != roots+1 {
+	if a.prefs.Sidebar <= before || a.commands.Len() != roots+1 {
 		t.Fatal("release did not save exactly once")
 	}
 }
@@ -58,13 +58,13 @@ func TestSidebarUpwardScrollKeepsReadingWithoutNotice(t *testing.T) {
 	if before.Row < 5 {
 		t.Fatal("fixture did not scroll", before)
 	}
-	roots := len(a.commands.order)
+	roots := a.commands.Len()
 	tt.Scroll(x, y, 0, -21)
 	settleKeyboard(tt)
 	if a.error != "" || a.UIState().Notifications.Count != 0 {
 		t.Fatal("ordinary upward scroll generated error", a.error)
 	}
-	if s.current().sideReading.Position().Offset < 0 || s.current().sideReading.Position().Row >= before.Row || len(a.commands.order) != roots {
+	if s.current().sideReading.Position().Offset < 0 || s.current().sideReading.Position().Row >= before.Row || a.commands.Len() != roots {
 		t.Fatal("invalid final pose or replay", before, s.current().sideReading.Position())
 	}
 }

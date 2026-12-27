@@ -29,14 +29,14 @@ func TestPreviewResourcesAreIndependentOfUserRootsAndStayOutOfSnapshots(t *testi
 	}
 	id := p.previewResources.ID()
 	before := a.actions.Snapshot()
-	count := len(a.commands.order)
+	count := a.commands.Len()
 	completed, result, failure, generation := p.fileJob.Completed, p.fileJob.Result, p.fileJob.Err, p.fileJob.Seq
 	body := p.fileBody.Text()
 	source, err := p.previewResources.Client().LoadImage("/README.md")
 	if err == nil || source != nil {
 		t.Fatal("text unexpectedly decoded as image")
 	}
-	if p.previewResources.ID() != id || p.fileJob.Completed != completed || p.fileJob.Result != result || p.fileJob.Err != failure || p.fileJob.Seq != generation || p.fileBody.Text() != body || len(a.commands.order) != count || !reflect.DeepEqual(a.actions.Snapshot(), before) {
+	if p.previewResources.ID() != id || p.fileJob.Completed != completed || p.fileJob.Result != result || p.fileJob.Err != failure || p.fileJob.Seq != generation || p.fileBody.Text() != body || a.commands.Len() != count || !reflect.DeepEqual(a.actions.Snapshot(), before) {
 		t.Fatal("derived failure changed body result or created a user root")
 	}
 	first, second := a.UIState(), a.UIState()
@@ -53,30 +53,30 @@ func TestPreviewResourcesRefreshCloseUndoAndRepositoryRelease(t *testing.T) {
 	a, p, wait := readingFixture(t)
 	ensureUndoStorage(t, a)
 	first := p.previewResources
-	readRun(t, a, wait, "page.refresh", cmdexec.Args{})
+	readRun(t, a, wait, "page.refresh", cmdexec.Empty{})
 	waitPreviewClosed(t, first)
 	if first.Client().Active() || p.previewResources == nil || p.previewResources.ID() == first.ID() {
 		t.Fatal("refresh reused invalid resource client")
 	}
 	main := p.previewResources
-	readRun(t, a, wait, "file.history", cmdexec.Args{Revision: p.commit.OID, Path: p.currentPath})
+	readRun(t, a, wait, "file.history", tabExample{Revision: p.commit.OID, Path: p.currentPath})
 	q := a.current().current()
 	if q == p || q.previewResources == nil || q.previewResources.ID() == main.ID() {
 		t.Fatal("another page shared a file-reading lifetime")
 	}
 	reading := q.previewResources
-	readRun(t, a, wait, "page.close", cmdexec.Args{})
+	readRun(t, a, wait, "page.close", cmdexec.Empty{})
 	waitPreviewClosed(t, reading)
 	if reading.Client().Active() || !main.Client().Active() {
 		t.Fatal("closing one page canceled another owner")
 	}
-	readRun(t, a, wait, "history.undo", cmdexec.Args{})
+	readRun(t, a, wait, "history.undo", cmdexec.Empty{})
 	q = a.current().current()
 	if q.previewResources == nil || q.previewResources.ID() == reading.ID() || !q.previewResources.Client().Active() {
 		t.Fatal("Undo revived canceled resource execution")
 	}
 	restored := q.previewResources
-	readRun(t, a, wait, "repo.close", cmdexec.Args{})
+	readRun(t, a, wait, "repo.close", cmdexec.Empty{})
 	waitPreviewClosed(t, main)
 	waitPreviewClosed(t, restored)
 	if main.Client().Active() || restored.Client().Active() {
@@ -88,7 +88,7 @@ func TestPreviewResourcesMergeRetiresOnlyTrulyDiscardedPages(t *testing.T) {
 	for _, mode := range []string{"discard", "preserve-foreground", "navigation-cache"} {
 		t.Run(mode, func(t *testing.T) {
 			a, p, wait := readingFixture(t)
-			readRun(t, a, wait, "file.history", cmdexec.Args{Revision: p.commit.OID, Path: p.currentPath})
+			readRun(t, a, wait, "file.history", tabExample{Revision: p.commit.OID, Path: p.currentPath})
 			old := a.current()
 			other := old.current()
 			retained := other.previewResources

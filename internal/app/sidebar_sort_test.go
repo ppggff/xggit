@@ -40,7 +40,7 @@ func TestSidebarFolderPriorityPreservesSiblingSort(t *testing.T) {
 				continue
 			}
 			if r.Depth == 1 {
-				roots = append(roots, sideDisplayLabel(r))
+				roots = append(roots, r.DisplayLabel(localeText(nil)))
 			}
 			if r.Depth == 2 && (r.Target == "refs/heads/z/new" || r.Target == "refs/heads/z/old") {
 				z = append(z, r.Label)
@@ -117,7 +117,7 @@ func TestSidebarGroupHoverExcludesGroupGap(t *testing.T) {
 	label := ""
 	for _, r := range a.sideRows(s) {
 		if r.Header && r.Target == "BRANCHES" {
-			label = sideDisplayLabel(r)
+			label = r.DisplayLabel(localeText(nil))
 		}
 	}
 	tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(theme); a.sidebar(c, s) }, 280, 500)
@@ -167,7 +167,7 @@ func TestSidebarDefaultSortMenuKeepsFolderPriority(t *testing.T) {
 		if len(choices) != 4 || choices[0].Checked != (order == "name") || choices[1].Checked != (order == "recent") || !choices[2].Separator || choices[3].Checked != folders {
 			t.Fatal("unexpected default sort menu", choices)
 		}
-		got, _ := a.UICommandResult(a.commands.order[len(a.commands.order)-1])
+		got, _ := a.UICommandResult(a.commands.LatestID())
 		if got.CommandID != "sidebar.configure" || got.Status != "completed" {
 			t.Fatal(got)
 		}
@@ -178,7 +178,7 @@ func TestSidebarDefaultSortMenuKeepsFolderPriority(t *testing.T) {
 		var rows []string
 		for _, row := range a.sideRows(s) {
 			if row.Group == "BRANCHES" && row.Depth == 1 {
-				rows = append(rows, sideDisplayLabel(row))
+				rows = append(rows, row.DisplayLabel(localeText(nil)))
 			}
 		}
 		if !reflect.DeepEqual(rows, want) {

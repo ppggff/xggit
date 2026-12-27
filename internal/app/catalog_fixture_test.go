@@ -46,8 +46,8 @@ func openCatalogWindow(t *testing.T, a *App) {
 	if !ok {
 		t.Fatal("the window has no command")
 	}
-	req := a.pageExportRequest(catalog.OpenCommand, cmdexec.Args{})
-	prepared, err := route.prepare(a, req, cmdexec.Args{})
+	req := a.pageExportRequest(catalog.OpenCommand, cmdexec.Empty{})
+	prepared, err := route.prepare(a, req, commandInput{})
 	if err != nil {
 		t.Fatal(err)
 	}

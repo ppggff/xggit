@@ -1,6 +1,7 @@
-// Cross-feature coordination. Bridge this owner's checkpoint to the
-// original workspace schema without replaying its commands.
 package app
+
+// Cross-feature coordination. Adapt saved page reading options and their legacy wrapping
+// defaults.
 
 import (
 	"xggit/internal/preferences"

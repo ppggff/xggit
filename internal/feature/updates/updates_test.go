@@ -86,6 +86,8 @@ func (h *fakeHost) Snapshot() ([]selfupdate.StateFile, error) { return nil, nil 
 func (h *fakeHost) Announce(version string)                   { h.announced = append(h.announced, version) }
 func (h *fakeHost) Post(do func())                            { do() }
 func (h *fakeHost) Check() bool                               { h.checks++; return !h.refuse }
+func (h *fakeHost) CommandWork() feature.CommandWork          { return h }
+
 func (h *fakeHost) Answer(e *cmdexec.Execution) feature.Answer {
 	return answer{h, e}
 }

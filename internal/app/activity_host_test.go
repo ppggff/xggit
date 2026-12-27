@@ -30,8 +30,8 @@ func TestActivityNativePendingCancelCannotCrossTaskReplacement(t *testing.T) {
 	tt.Press(bounds.X+bounds.W/2, bounds.Y+bounds.H/2)
 	replace = true
 	tt.Release(bounds.X+bounds.W/2, bounds.Y+bounds.H/2)
-	if !p.fileJob.Busy || p.fileJob.Seq != 5 || len(a.commands.order) != 0 {
-		t.Fatal("pending native click canceled replacement task", p.fileJob.Busy, p.fileJob.Seq, len(a.commands.order))
+	if !p.fileJob.Busy || p.fileJob.Seq != 5 || a.commands.Len() != 0 {
+		t.Fatal("pending native click canceled replacement task", p.fileJob.Busy, p.fileJob.Seq, a.commands.Len())
 	}
 }
 
@@ -59,14 +59,14 @@ func TestActivityNativePendingCancelCannotCrossSameSavedIDPageRebuild(t *testing
 	tt.Press(bounds.X+bounds.W/2, bounds.Y+bounds.H/2)
 	replace = true
 	tt.Release(bounds.X+bounds.W/2, bounds.Y+bounds.H/2)
-	if !replacement.fileJob.Busy || replacement.fileJob.Seq != 4 || len(a.commands.order) != 0 {
+	if !replacement.fileJob.Busy || replacement.fileJob.Seq != 4 || a.commands.Len() != 0 {
 		t.Fatal("old native click crossed reconstructed page")
 	}
 }
 func TestActivityRecentUIUsesOneRootAndItsActualAuxiliaryClose(t *testing.T) {
 	a, p, wait := readingFixture(t)
-	readRun(t, a, wait, "file.blame", cmdexec.Args{Revision: p.commit.OID, Path: "README.md"})
-	readRun(t, a, wait, "page.activate", cmdexec.Args{Page: p.id})
+	readRun(t, a, wait, "file.blame", tabExample{Revision: p.commit.OID, Path: "README.md"})
+	readRun(t, a, wait, "page.activate", cmdexec.Address{Page: p.id})
 	showActivity(a, true)
 	var recent activityRecent
 	for _, row := range a.activityRecents() {
@@ -78,15 +78,15 @@ func TestActivityRecentUIUsesOneRootAndItsActualAuxiliaryClose(t *testing.T) {
 	if recent.ID == "" {
 		t.Fatal("missing blame recent")
 	}
-	before := len(a.commands.order)
+	before := a.commands.Len()
 	tt := ui.NewTester(func(c *ui.Context) { a.activityPanel(c, a.activityJobs()) }, 420, 360)
 	if err := tt.Click(recent.Title); err != nil {
 		t.Fatal(err)
 	}
-	if len(a.commands.order) != before+1 {
-		t.Fatal("recent UI created unrelated roots", len(a.commands.order)-before)
+	if a.commands.Len() != before+1 {
+		t.Fatal("recent UI created unrelated roots", a.commands.Len()-before)
 	}
-	id := a.commands.order[len(a.commands.order)-1]
+	id := a.commands.LatestID()
 	pending, _ := a.UICommandResult(id)
 	result := wait(pending)
 	if result.Status != "completed" || a.current().current().kind != "blame" || a.current().current().currentPath != "README.md" || a.activity.State.Open() {

@@ -20,7 +20,7 @@ func TestHistoryLogicPrecedenceAndLegacy(t *testing.T) {
 	a, p, wait := readingFixture(t)
 	run := func(expr string, want int) {
 		t.Helper()
-		readRun(t, a, wait, "history.search", cmdexec.Args{Mode: "expression", Query: cmdexec.Text(expr)})
+		readRun(t, a, wait, "history.search", historyMenuInput{Mode: "expression", Query: cmdexec.Text(expr)})
 		if p.timeline.Len() != want {
 			t.Fatalf("%q got %d want %d", expr, p.timeline.Len(), want)
 		}
@@ -58,7 +58,7 @@ func TestHistoryLogicPrecedenceAndLegacy(t *testing.T) {
 func TestHistoryLogicGroupControls(t *testing.T) {
 	a, p, wait := readingFixture(t)
 	expr := "/message First OR /message Second AND /author Fixture"
-	readRun(t, a, wait, "history.search", cmdexec.Args{Mode: "expression", Query: cmdexec.Text(expr)})
+	readRun(t, a, wait, "history.search", historyMenuInput{Mode: "expression", Query: cmdexec.Text(expr)})
 	tt := ui.NewTester(func(c *ui.Context) { a.bindClipboard(c); a.historyView(c, a.current(), p) }, 820, 184)
 	selectRange := func(first, last string) {
 		t.Helper()
@@ -74,7 +74,7 @@ func TestHistoryLogicGroupControls(t *testing.T) {
 		if err := tt.ChooseMenuItem("添加分组"); err != nil {
 			t.Fatal(err, p.timeline.TermSelection(), tt.Texts())
 		}
-		r := wait(mustUICommandResult(t, a, a.commands.order[len(a.commands.order)-1]))
+		r := wait(mustUICommandResult(t, a, a.commands.LatestID()))
 		if r.Status != "completed" {
 			t.Fatal(r.Error)
 		}
@@ -127,27 +127,27 @@ func TestHistoryLogicGroupControls(t *testing.T) {
 	if err := tt.ChooseMenuItem("排除整组"); err != nil {
 		t.Fatal(err)
 	}
-	r := wait(mustUICommandResult(t, a, a.commands.order[len(a.commands.order)-1]))
+	r := wait(mustUICommandResult(t, a, a.commands.LatestID()))
 	if r.Status != "completed" || p.timeline.Len() != 0 {
 		t.Fatal(r.Error, p.timeline.Query().SearchLabel())
 	}
 	tt.Frame()
-	copyRun(t, a, cmdexec.Args{Kind: "condition", Target: "expression"})
+	copyRun(t, a, historyMenuInput{Kind: "condition", Target: "expression"})
 	if tt.Clipboard() != searchterm.Format(p.timeline.Query().Terms()) {
 		t.Fatal(tt.Clipboard())
 	}
-	readRun(t, a, wait, "history.search", cmdexec.Args{Mode: "ungroup", Target: "0:2:0"})
+	readRun(t, a, wait, "history.search", historyMenuInput{Mode: "ungroup", Target: "0:2:0"})
 	if len(searchterm.Groups(p.timeline.Query().Terms())) != 1 {
 		t.Fatal(p.timeline.Query())
 	}
-	readRun(t, a, wait, "history.search", cmdexec.Args{Mode: "remove-group", Target: "0:1:0"})
+	readRun(t, a, wait, "history.search", historyMenuInput{Mode: "remove-group", Target: "0:1:0"})
 	if len(p.timeline.Query().Terms()) != 1 || p.timeline.Query().Terms()[0].Or || p.timeline.Query().Terms()[0].Close != 0 {
 		t.Fatal(p.timeline.Query())
 	}
 }
 func TestHistoryLogicDraftAndLocate(t *testing.T) {
 	a, p, wait := readingFixture(t)
-	readRun(t, a, wait, "history.search", cmdexec.Args{Kind: "commit", Query: cmdexec.Text("")})
+	readRun(t, a, wait, "history.search", historyMenuInput{Kind: "commit", Query: cmdexec.Text("")})
 	tt := ui.NewTester(func(c *ui.Context) { a.historyView(c, a.current(), p) }, 960, 580)
 	if err := tt.Click("历史搜索"); err != nil {
 		t.Fatal(err)
@@ -182,21 +182,21 @@ func TestHistoryLogicDraftAndLocate(t *testing.T) {
 		t.Fatal("close", p.timeline.Draft().Text(), tt.Texts())
 	}
 	tt.Key(0, ui.KeyEnter)
-	r := wait(mustUICommandResult(t, a, a.commands.order[len(a.commands.order)-1]))
+	r := wait(mustUICommandResult(t, a, a.commands.LatestID()))
 	if r.CommandID != "history.search" || r.Status != "completed" || len(p.timeline.Query().Terms()) != 2 || p.timeline.Len() != 2 {
 		t.Fatal(r.CommandID, r.Error, p.timeline.Query(), p.timeline.Draft().Text(), a.error)
 	}
-	readRun(t, a, wait, "history.find", cmdexec.Args{Mode: "locate", Query: cmdexec.Text("First")})
-	readRun(t, a, wait, "history.find", cmdexec.Args{Query: cmdexec.Text("/( ")})
+	readRun(t, a, wait, "history.find", historyMenuInput{Mode: "locate", Query: cmdexec.Text("First")})
+	readRun(t, a, wait, "history.find", historyMenuInput{Query: cmdexec.Text("/( ")})
 	if got := searchterm.Of(p.timeline.Find()); len(got) != 1 || got[0].Text != "First" {
 		t.Fatal("lost complete match", got)
 	}
-	readRun(t, a, wait, "history.find", cmdexec.Args{Query: cmdexec.Text("/( First /or Second /)")})
-	readRun(t, a, wait, "history.find", cmdexec.Args{Mode: "pin"})
+	readRun(t, a, wait, "history.find", historyMenuInput{Query: cmdexec.Text("/( First /or Second /)")})
+	readRun(t, a, wait, "history.find", historyMenuInput{Mode: "pin"})
 	if got := searchterm.Of(p.timeline.Find()); len(got) != 2 || got[0].Open != "(" {
 		t.Fatal(got)
 	}
-	readRun(t, a, wait, "history.find", cmdexec.Args{Mode: "negate-group", Target: "0:1:0"})
+	readRun(t, a, wait, "history.find", historyMenuInput{Mode: "negate-group", Target: "0:1:0"})
 	if !strings.HasPrefix(searchterm.Format(searchterm.Of(p.timeline.Find())), "NOT (") {
 		t.Fatal(p.timeline.Find())
 	}

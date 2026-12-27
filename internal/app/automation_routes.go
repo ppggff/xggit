@@ -1,5 +1,6 @@
-// Registration. Bind the allowlisted CLI readers to UI-thread and background services.
 package app
+
+// Registration. Bind the allowlisted CLI readers to UI-thread and background services.
 
 import (
 	"xggit/internal/feature/cli"

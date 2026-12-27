@@ -45,13 +45,13 @@ func TestViewShowsTheStateUnderTheNamesOfThePage(t *testing.T) {
 		t.Error(v.Text("results"))
 	}
 	for key, want := range map[string]Action{
-		values.Search.Key:        {"history.search", cmdexec.Args{Kind: "code", Query: cmdexec.Text("hit"), Regexp: cmdexec.Bool(false)}},
-		values.ClearQuery.Key:    {"history.search", cmdexec.Args{Kind: "code", Query: cmdexec.Text(""), Regexp: cmdexec.Bool(false)}},
-		values.RegexpControl.Key: {"search.input", cmdexec.Args{Regexp: cmdexec.Bool(true)}},
-		values.Records.Key:       {"layout.panel", cmdexec.Args{Panel: "search-records", Visible: cmdexec.Bool(true)}},
-		values.Previous.Key:      {"search.navigate", cmdexec.Args{Direction: "previous"}},
-		values.Next.Key:          {"search.navigate", cmdexec.Args{Direction: "next"}},
-		values.OpenResults.Key:   {"results.open", cmdexec.Args{}},
+		values.Search.Key:        {"history.search", ControlInput{Kind: "code", Query: cmdexec.Text("hit"), Regexp: cmdexec.Bool(false)}},
+		values.ClearQuery.Key:    {"history.search", ControlInput{Kind: "code", Query: cmdexec.Text(""), Regexp: cmdexec.Bool(false)}},
+		values.RegexpControl.Key: {"search.input", ControlInput{Regexp: cmdexec.Bool(true)}},
+		values.Records.Key:       {"layout.panel", ControlInput{Panel: "search-records", Visible: cmdexec.Bool(true)}},
+		values.Previous.Key:      {"search.navigate", ControlInput{Direction: "previous"}},
+		values.Next.Key:          {"search.navigate", ControlInput{Direction: "next"}},
+		values.OpenResults.Key:   {"results.open", ControlInput{}},
 	} {
 		if got := orders[key]; !reflect.DeepEqual(got, want) {
 			t.Error(key, got)
@@ -118,7 +118,7 @@ func TestViewSaysWhatWasSearched(t *testing.T) {
 	}
 	none := New().WithResults(Target{}, found())
 	v, orders := View(none, frame())
-	if got := v.Values(); got.EmptyTitle != "tr 此版本中没有找到「hit」" || !reflect.DeepEqual(orders[got.EmptyFocusKey], Action{"ui.focus", cmdexec.Args{Target: "search-input"}}) {
+	if got := v.Values(); got.EmptyTitle != "tr 此版本中没有找到「hit」" || !reflect.DeepEqual(orders[got.EmptyFocusKey], Action{"ui.focus", ControlInput{Target: "search-input"}}) {
 		t.Error(got.EmptyTitle, orders[got.EmptyFocusKey])
 	}
 	reading, failed := frame(), frame()
@@ -216,9 +216,9 @@ func TestViewListsEarlierSearches(t *testing.T) {
 		t.Fatal(got)
 	}
 	for key, want := range map[string]Action{
-		got[0].Replay.Key: {"search.replay", cmdexec.Args{Target: "s"}}, got[0].Delete.Key: {"search.record.manage", cmdexec.Args{Target: "s", Mode: "delete"}},
-		got[0].Star.Key: {"search.record.manage", cmdexec.Args{Target: "s", Mode: "unstar"}}, got[1].Star.Key: {"search.record.manage", cmdexec.Args{Target: "r", Mode: "star"}},
-		v.Values().ClearRecords.Key: {"search.record.manage", cmdexec.Args{Mode: "clear-recent"}},
+		got[0].Replay.Key: {"search.replay", ControlInput{Target: "s"}}, got[0].Delete.Key: {"search.record.manage", ControlInput{Target: "s", Mode: "delete"}},
+		got[0].Star.Key: {"search.record.manage", ControlInput{Target: "s", Mode: "unstar"}}, got[1].Star.Key: {"search.record.manage", ControlInput{Target: "r", Mode: "star"}},
+		v.Values().ClearRecords.Key: {"search.record.manage", ControlInput{Mode: "clear-recent"}},
 	} {
 		if !reflect.DeepEqual(orders[key], want) {
 			t.Error(orders[key], want)
@@ -250,12 +250,12 @@ func TestMenuOfTheResults(t *testing.T) {
 		label  string
 		action Action
 	}{
-		{"tr 所选结果在新标签页打开 (2)", Action{"results.open", cmdexec.Args{}}},
+		{"tr 所选结果在新标签页打开 (2)", Action{"results.open", ControlInput{}}},
 		{},
-		{"tr 导出全部结果 · CSV…", Action{"results.export", cmdexec.Args{Mode: "all", Format: "csv"}}},
-		{"tr 导出所选结果 · CSV… (2)", Action{"results.export", cmdexec.Args{Mode: "selected", Format: "csv"}}},
-		{"tr 导出全部结果 · JSON…", Action{"results.export", cmdexec.Args{Mode: "all", Format: "json"}}},
-		{"tr 导出所选结果 · JSON… (2)", Action{"results.export", cmdexec.Args{Mode: "selected", Format: "json"}}},
+		{"tr 导出全部结果 · CSV…", Action{"results.export", ControlInput{Mode: "all", Format: "csv"}}},
+		{"tr 导出所选结果 · CSV… (2)", Action{"results.export", ControlInput{Mode: "selected", Format: "csv"}}},
+		{"tr 导出全部结果 · JSON…", Action{"results.export", ControlInput{Mode: "all", Format: "json"}}},
+		{"tr 导出所选结果 · JSON… (2)", Action{"results.export", ControlInput{Mode: "selected", Format: "json"}}},
 	}
 	if len(menu) != len(want) || !menu[1].Separator {
 		t.Fatal(menu)
@@ -306,13 +306,13 @@ func TestWhatTheComponentReportsBecomesOneCommand(t *testing.T) {
 		in   searchui.Action
 		want Action
 	}{
-		{searchui.Action{Kind: "control", Source: "button", Key: v.Values().Next.Key}, Action{"search.navigate", cmdexec.Args{Direction: "next"}}},
-		{searchui.Action{Kind: "control", Source: "menu", Key: v.Menu()[2].Key}, Action{"results.export", cmdexec.Args{Mode: "all", Format: "csv"}}},
-		{searchui.Action{Kind: "edit", Source: "button", Name: "query", Value: "x"}, Action{"search.input", cmdexec.Args{Query: cmdexec.Text("x")}}},
-		{searchui.Action{Kind: "edit", Source: "button", Name: "search-records", Value: "x"}, Action{"search.input", cmdexec.Args{Query: cmdexec.Text("x"), Target: "search-records"}}},
-		{searchui.Action{Kind: "submit", Source: "shortcut", Value: "x"}, Action{"history.search", cmdexec.Args{Kind: "code", Query: cmdexec.Text("x"), Regexp: cmdexec.Bool(true)}}},
-		{searchui.Action{Kind: "records", Source: "button", Enabled: true}, Action{"layout.panel", cmdexec.Args{Panel: "search-records", Visible: cmdexec.Bool(true)}}},
-		{searchui.Action{Kind: "open", Source: "button", Name: "a.go", Value: "3"}, Action{"search.open", cmdexec.Args{Path: "a.go", Line: "3"}}},
+		{searchui.Action{Kind: "control", Source: "button", Key: v.Values().Next.Key}, Action{"search.navigate", ControlInput{Direction: "next"}}},
+		{searchui.Action{Kind: "control", Source: "menu", Key: v.Menu()[2].Key}, Action{"results.export", ControlInput{Mode: "all", Format: "csv"}}},
+		{searchui.Action{Kind: "edit", Source: "button", Name: "query", Value: "x"}, Action{"search.input", ControlInput{Query: cmdexec.Text("x")}}},
+		{searchui.Action{Kind: "edit", Source: "button", Name: "search-records", Value: "x"}, Action{"search.input", ControlInput{Query: cmdexec.Text("x"), Target: "search-records"}}},
+		{searchui.Action{Kind: "submit", Source: "shortcut", Value: "x"}, Action{"history.search", ControlInput{Kind: "code", Query: cmdexec.Text("x"), Regexp: cmdexec.Bool(true)}}},
+		{searchui.Action{Kind: "records", Source: "button", Enabled: true}, Action{"layout.panel", ControlInput{Panel: "search-records", Visible: cmdexec.Bool(true)}}},
+		{searchui.Action{Kind: "open", Source: "button", Name: "a.go", Value: "3"}, Action{"search.open", ControlInput{Path: "a.go", Line: "3"}}},
 	} {
 		if got, err := Order(v, orders, c.in); err != nil || !reflect.DeepEqual(got, c.want) {
 			t.Error(c.in, got, err)
@@ -334,7 +334,7 @@ func TestSelectionInTheTable(t *testing.T) {
 	p := newPageHost().page
 	in := searchview.Selection{Projection: "list", Base: "selection", Source: "button", Mode: "ranges", Cursor: 2, Ranges: []searchview.Range{{First: 2, Last: 3, Operation: "add"}}}
 	got, after, err := Selected(p, in)
-	want := cmdexec.Args{Mode: "ranges", ProjectionToken: "list", SelectionToken: "selection", Cursor: "2", Reveal: cmdexec.Bool(false), Ranges: []cmdexec.SelectionRange{{First: "2", Last: "3", Operation: "add"}}}
+	want := ControlInput{Mode: "ranges", ProjectionToken: "list", SelectionToken: "selection", Cursor: "2", Reveal: cmdexec.Bool(false), Ranges: []cmdexec.SelectionRange{{First: "2", Last: "3", Operation: "add"}}}
 	if err != nil || got.Command != "search.select" || !reflect.DeepEqual(got.Arguments, want) {
 		t.Error(got, err)
 	}
@@ -363,11 +363,11 @@ func TestSelectionInTheTable(t *testing.T) {
 func TestDraggedLayoutNamesWhatItWasDraggedFrom(t *testing.T) {
 	current := tablecolumns.Columns{Order: []string{"line"}}
 	got := Arranged(current, searchui.Report{Order: []string{"text"}, Widths: []searchview.ColumnWidth{{ID: "text", Width: 80}}})
-	want := cmdexec.Args{ColumnOrder: []string{"text"}, ColumnWidths: []cmdexec.ColumnWidth{{ID: "text", Width: "80"}}, ProjectionToken: feature.NewColumnsState(current).Token}
+	want := ControlInput{ColumnOrder: []string{"text"}, ColumnWidths: []cmdexec.ColumnWidth{{ID: "text", Width: "80"}}, ProjectionToken: feature.NewColumnsState(current).Token}
 	if got.Command != "search.columns" || !reflect.DeepEqual(got.Arguments, want) {
 		t.Error(got)
 	}
-	if got = Divided(0.55); !reflect.DeepEqual(got, Action{"layout.resize", cmdexec.Args{Panel: "search-results", Value: "0.55"}}) {
+	if got = Divided(0.55); !reflect.DeepEqual(got, Action{"layout.resize", ControlInput{Panel: "search-results", Value: "0.55"}}) {
 		t.Error(got)
 	}
 }

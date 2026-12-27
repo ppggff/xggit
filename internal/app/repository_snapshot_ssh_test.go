@@ -58,13 +58,13 @@ func TestRepositorySnapshotReadRealSSHFailureRecoveryAndCancellation(t *testing.
 			a.bindingFactory.Close()
 		}
 	})
-	count := len(a.commands.order)
+	count := a.commands.Len()
 	f.remote(t, "printf fail > "+owned+"/mode")
 	a.readRepositorySnapshot(saved.Path)
 	for a.openJob.Busy {
 		fileSelectionApply(t, queue)
 	}
-	if a.current() == nil || !a.current().unavailable.Present() || a.current().unavailable.Snapshot().Pages[0].PageID != p.id || len(a.commands.order) != count {
+	if a.current() == nil || !a.current().unavailable.Present() || a.current().unavailable.Snapshot().Pages[0].PageID != p.id || a.commands.Len() != count {
 		t.Fatal("actual SSH failure lost snapshot or created user root")
 	}
 	f.remote(t, "printf normal > "+owned+"/mode")
@@ -73,7 +73,7 @@ func TestRepositorySnapshotReadRealSSHFailureRecoveryAndCancellation(t *testing.
 		fileSelectionApply(t, queue)
 	}
 	s := a.current()
-	if s.unavailable.Present() || s.repo.Identity() != r.Identity() || s.current().id != p.id || s.current().timeline.Draft().Text() != p.timeline.Draft().Text() || len(a.commands.order) != count || a.openJob.Binding.Executor().SSH.Git != cfg.Git {
+	if s.unavailable.Present() || s.repo.Identity() != r.Identity() || s.current().id != p.id || s.current().timeline.Draft().Text() != p.timeline.Draft().Text() || a.commands.Len() != count || a.openJob.Binding.Executor().SSH.Git != cfg.Git {
 		t.Fatal("actual SSH restore lost target, applied binding or raw input")
 	}
 	f.remote(t, "printf slow > "+owned+"/mode")
@@ -95,15 +95,15 @@ func TestRepositorySnapshotReadRealSSHFailureRecoveryAndCancellation(t *testing.
 	if err := tt.Click("取消 · 读取仓库"); err != nil {
 		t.Fatal(err)
 	}
-	if len(a.commands.order) != count+1 {
+	if a.commands.Len() != count+1 {
 		t.Fatal("SSH activity cancel created unrelated roots")
 	}
-	canceled, _ := a.UICommandResult(a.commands.order[len(a.commands.order)-1])
+	canceled, _ := a.UICommandResult(a.commands.LatestID())
 	if canceled.Status != "completed" {
 		t.Fatal(canceled.Status, canceled.Error)
 	}
 	receiveProfileCallback(t, queue)()
-	if a.current() != s || s.current().id != p.id || s.current().timeline.Draft().Text() != p.timeline.Draft().Text() || a.openJob.Result != "canceled" || len(a.commands.order) != count+1 {
+	if a.current() != s || s.current().id != p.id || s.current().timeline.Draft().Text() != p.timeline.Draft().Text() || a.openJob.Result != "canceled" || a.commands.Len() != count+1 {
 		t.Fatal("canceled SSH result changed saved/current owner")
 	}
 	for _, pid := range pids {

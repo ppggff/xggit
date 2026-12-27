@@ -1,10 +1,10 @@
 package app
 
-// Cross-feature coordination. Join sidebar checkpoints to the page and its workspace projection.
+// Cross-feature coordination. Join sidebar checkpoints to the page and its workspace
+// projection.
 
 import (
 	"xggit/internal/feature/sidebar"
-	"xggit/internal/workspacenav"
 )
 
 // Only durable view values belong in a page snapshot. Tasks and projections are
@@ -16,18 +16,6 @@ func restorePageSidebar(p *page, v *savedSidebar) {
 	if v != nil {
 		p.sidebar, p.sideReading = v.Install(p.sideReading)
 	}
-}
-
-// A short-lived projection context shares repository facts and binds a specific
-// page. It is never installed as a session or used as a command owner.
-func sidebarContext(s *session, p *page) session {
-	v := *s
-	v.pages = workspacenav.Of(p)
-	v.repo = p.repo
-	if p.repo.Path != s.repo.Path || p.repo.Head != s.repo.Head {
-		v.modules = nil
-	}
-	return v
 }
 
 // Speculative projection changes must not mutate the live page via copied pointers.
@@ -61,3 +49,14 @@ func (a *App) pageSidebarState(s *session, p *page, refs *sessionReferences) *UI
 }
 
 func sameSidebarIntent(a, b *savedSidebar) bool { return sidebar.SameIntent(a, b) }
+
+func (p *page) initialSidebar()       { p.sidebar = p.sidebar.WithSort("名称") }
+func (p *page) invalidateMembership() { p.membership = p.membership.Invalidated() }
+
+// arrangedFavorites makes a sidebar show the favorites in the order that the
+// user gave them.
+func arrangedFavorites(v sidebar.State) sidebar.State {
+	return v.WithOrder(sidebar.Favorites, sidebar.Order{Order: sidebar.Custom})
+}
+func (p *page) installFavoriteOrder()  { p.sidebar = arrangedFavorites(p.sidebar) }
+func (p *page) useSelectedReferences() { p.sidebar = p.sidebar.WithMode("选定引用") }

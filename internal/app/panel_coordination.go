@@ -1,5 +1,8 @@
 package app
 
+// Cross-feature coordination. Resolve panel handoffs and their effects before applying a
+// cross-panel command.
+
 import (
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
@@ -134,11 +137,9 @@ func (a *App) closeReplayedSearchRecords(e *cmdexec.Execution, v *panelCoordinat
 	if !v.sourceGuard.Matches(live) {
 		return
 	}
-	before := cmdkernel.Target{Owner: v.sourceGuard.Owner, Facts: cmdkernel.Facts{feature.PresentationFact.Of(&feature.PresentationSummary{Kind: "panel", Field: "search-records", Visible: true})}}
-	after := before.Clone()
-	feature.PresentationFact.In(after).Visible = false
-	if err := e.Kernel.CommitGuard(v.sourceGuard, live, []cmdkernel.Effect{{Kind: "panel.closed", Before: before, After: after}}, func() cmdkernel.StateToken {
-		p.searchPanel = p.searchPanel.Closed()
+	next, effect := p.searchPanel.CloseAfterReplay(v.sourceGuard.Owner)
+	if err := e.Kernel.CommitGuard(v.sourceGuard, live, []cmdkernel.Effect{effect}, func() cmdkernel.StateToken {
+		p.installSearchPanel(next)
 		return a.uiStateToken()
 	}); err != nil {
 		e.Fail("coordination_failed", err.Error())

@@ -1,5 +1,8 @@
 package app
 
+// Cross-feature coordination. One trail per repository, shared by its tabs. Page pointers
+// keep loaded view state alive. Closing a tab removes its trail entries.
+
 import (
 	"slices"
 	"xggit/internal/feature/navigator"
@@ -9,9 +12,6 @@ import (
 	"xggit/internal/readtarget"
 )
 
-// Cross-feature coordination. One trail per repository, shared by its tabs.
-// Page pointers keep
-// loaded view state alive; closing a tab explicitly removes its trail entries.
 type visit struct {
 	selectionRevision uint64
 	historyGeneration uint64

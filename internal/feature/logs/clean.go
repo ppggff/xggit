@@ -175,9 +175,9 @@ func (v *cleaning) Apply(h Host, e *cmdexec.Execution) error {
 	}
 	l := h.Logs()
 	v.started = true
-	h.Answer(e).Report(v.result)
+	h.CommandWork().Answer(e).Report(v.result)
 	l.follow.Stop()
-	scope, prepared, work := v.scope, v.prepared, h.Worker(e, &l.task)
+	scope, prepared, work := v.scope, v.prepared, h.CommandWork().Worker(e, &l.task)
 	work(feature.Work{Name: "prepare-log-maintenance", Do: func(ctx context.Context) (func(feature.Answer), error) {
 		lease, err := scope.Prepare(ctx)
 		if err == nil {

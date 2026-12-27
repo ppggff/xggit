@@ -10,10 +10,10 @@ import (
 
 func TestThemeBrowserSearchCommandsAndRestore(t *testing.T) {
 	a, _, _ := operationFixture(t)
-	themeRun(t, a, "theme.editor", cmdexec.Args{Target: "accent-dark"})
+	themeRun(t, a, "theme.editor", themeExample{Target: "accent-dark"})
 	original := themeShown(a).Role
 	for _, query := range []string{"文件状态 新增", "status.added", "file status added", "STATUS ADDED"} {
-		themeRun(t, a, "theme.filter", cmdexec.Args{Query: &query})
+		themeRun(t, a, "theme.filter", themeExample{Query: &query})
 		roles := themeReport(a).VisibleRoles
 		if len(roles) != 2 || roles[0] != "status.added" {
 			t.Fatalf("%q: %+v", query, roles)
@@ -22,17 +22,17 @@ func TestThemeBrowserSearchCommandsAndRestore(t *testing.T) {
 			t.Fatal("search retargeted color")
 		}
 	}
-	themeRun(t, a, "theme.role.move", cmdexec.Args{Direction: "next"})
+	themeRun(t, a, "theme.role.move", themeExample{Direction: "next"})
 	if themeShown(a).Role != "status.added" {
 		t.Fatal(themeShown(a).Role)
 	}
-	themeRun(t, a, "theme.role.move", cmdexec.Args{Direction: "next"})
+	themeRun(t, a, "theme.role.move", themeExample{Direction: "next"})
 	if themeShown(a).Role != "status.added.selected" {
 		t.Fatal(themeShown(a).Role)
 	}
-	themeRun(t, a, "theme.role.move", cmdexec.Args{Direction: "previous"})
-	themeRun(t, a, "theme.edit", cmdexec.Args{Role: "status.added", Color: "#123456"})
-	themeRun(t, a, "theme.filter", cmdexec.Args{ModifiedOnly: cmdexec.Bool(true)})
+	themeRun(t, a, "theme.role.move", themeExample{Direction: "previous"})
+	themeRun(t, a, "theme.edit", themeExample{Role: "status.added", Color: "#123456"})
+	themeRun(t, a, "theme.filter", themeExample{ModifiedOnly: cmdexec.Bool(true)})
 	if len(themeReport(a).VisibleRoles) != 1 {
 		t.Fatal("modified filter")
 	}
@@ -59,14 +59,14 @@ func TestThemeBrowserSearchCommandsAndRestore(t *testing.T) {
 	if themeReport(b).VisibleRoles[0] != "status.added" {
 		t.Fatal("state aliased")
 	}
-	themeRun(t, b, "theme.group", cmdexec.Args{Group: "icons"})
+	themeRun(t, b, "theme.group", themeExample{Group: "icons"})
 	if themeShown(b).Query != "" || !themeShown(b).ModifiedOnly {
 		t.Fatal("group switch browser policy")
 	}
 	query := "does not exist"
-	themeRun(t, b, "theme.filter", cmdexec.Args{Query: &query})
+	themeRun(t, b, "theme.filter", themeExample{Query: &query})
 	role := themeShown(b).Role
-	themeRun(t, b, "theme.role.move", cmdexec.Args{Direction: "next"})
+	themeRun(t, b, "theme.role.move", themeExample{Direction: "next"})
 	if themeShown(b).Role != role {
 		t.Fatal("empty search retargeted role")
 	}
@@ -78,14 +78,14 @@ func TestThemeBrowserSearchCommandsAndRestore(t *testing.T) {
 
 func TestThemeBrowserLabelsAndModifiedBaseline(t *testing.T) {
 	a, _, _ := operationFixture(t)
-	themeRun(t, a, "theme.editor", cmdexec.Args{})
-	themeRun(t, a, "theme.edit", cmdexec.Args{Name: "Edited", Role: "ui.Background", Color: "#102030"})
-	themeRun(t, a, "theme.save", cmdexec.Args{})
-	themeRun(t, a, "theme.editor", cmdexec.Args{})
+	themeRun(t, a, "theme.editor", cmdexec.Empty{})
+	themeRun(t, a, "theme.edit", themeExample{Name: "Edited", Role: "ui.Background", Color: "#102030"})
+	themeRun(t, a, "theme.save", cmdexec.Empty{})
+	themeRun(t, a, "theme.editor", cmdexec.Empty{})
 	if themeReport(a).Dirty || !themeRoleModified(a, "ui.Background") {
 		t.Fatal("modified must compare with base, dirty with saved")
 	}
-	themeRun(t, a, "theme.reset", cmdexec.Args{Role: "ui.Background"})
+	themeRun(t, a, "theme.reset", themeExample{Role: "ui.Background"})
 	if themeRoleModified(a, "ui.Background") {
 		t.Fatal("reset marker")
 	}
@@ -96,7 +96,7 @@ func TestThemeBrowserKeyboardAndSmallLayout(t *testing.T) {
 		for _, size := range [][2]int{{900, 850}, {620, 480}, {460, 400}} {
 			a, _, _ := operationFixture(t)
 			a.prefs.Language = lang
-			themeRun(t, a, "theme.editor", cmdexec.Args{})
+			themeRun(t, a, "theme.editor", cmdexec.Empty{})
 			tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(a.colors.Theme()); ui.Box(c).Fill(); a.themeEditorView(c) }, size[0], size[1])
 			tt.SetLocale(lang)
 			tt.Frame()
@@ -126,7 +126,7 @@ func TestThemeBrowserKeyboardAndSmallLayout(t *testing.T) {
 }
 func TestThemeBrowserCompositionDoesNotNavigate(t *testing.T) {
 	a, _, _ := operationFixture(t)
-	themeRun(t, a, "theme.editor", cmdexec.Args{})
+	themeRun(t, a, "theme.editor", cmdexec.Empty{})
 	tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(a.colors.Theme()); ui.Box(c).Fill(); a.themeEditorView(c) }, 900, 850)
 	tt.Frame()
 	tt.Key(ui.Cmd, ui.KeyF)

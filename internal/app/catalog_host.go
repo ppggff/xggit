@@ -1,5 +1,8 @@
 package app
 
+// Native mount. Draw the repository welcome page and route reports for its current catalog
+// frame.
+
 import (
 	"fmt"
 	"slices"
@@ -18,7 +21,7 @@ func (a *App) welcome(c *ui.Context) {
 	frame := a.welcomeFrame(c)
 	report := a.connectionComponent().Welcome(c, frame.model)
 	if err := a.consumeConnectionReport(frame, report); err != nil {
-		a.error = err.Error()
+		a.reportError(err.Error())
 	}
 }
 

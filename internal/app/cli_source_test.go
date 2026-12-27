@@ -20,7 +20,7 @@ func TestCLISourceReadsOldSideOffPageAndRechecksAccess(t *testing.T) {
 	a, p, wait := collaborationFixture(t)
 	space := a.collaborationSpace(a.current())
 	_, excluded := registerManagementRepo(t, a, p)
-	readRun(t, a, wait, "file.select", cmdexec.Args{Path: "other.txt"})
+	readRun(t, a, wait, "file.select", fileSelectionInput{Path: "other.txt"})
 	anchor, err := collaborationLineAnchor(p, "old", 1, 1)
 	if err != nil {
 		t.Fatal(err)
@@ -37,7 +37,7 @@ func TestCLISourceReadsOldSideOffPageAndRechecksAccess(t *testing.T) {
 	collabRun(t, a, p, "collaboration.draft", draft)
 	root := collabRun(t, a, p, cmd, draft).Data.(collaboration.Result)
 	thread := fmt.Sprint(store.PublicNumber(space, "thread", root.ID))
-	readRun(t, a, wait, "todo.open", cmdexec.Args{})
+	readRun(t, a, wait, "todo.open", cmdexec.Empty{})
 	foreground := a.current().current()
 	managementRun(t, a, "collaboration.client", collaboration.Request{Kind: "create", Title: "Source reader"})
 	clientID, key := a.collaboration.local.Client(), a.collaboration.local.Secret()
@@ -142,7 +142,7 @@ func TestCLIFixedFileLineOpensSourceThroughCommentLocate(t *testing.T) {
 	if err := store.Commit(before, next); err != nil {
 		t.Fatal(err)
 	}
-	readRun(t, a, wait, "comment.locate", cmdexec.Args{Target: "thread:" + result.ID})
+	readRun(t, a, wait, "comment.locate", actionExample{Target: "thread:" + result.ID})
 	got := a.current().current()
 	if got == p || got.mode != 1 || got.currentPath != anchor.Path || got.sourceRev != anchor.OID || !got.hasSource() {
 		t.Fatalf("native location did not load source: mode=%d path=%q revision=%q", got.mode, got.currentPath, got.sourceRev)

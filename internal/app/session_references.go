@@ -1,5 +1,8 @@
 package app
 
+// Cross-feature coordination. Coordinate reference lookup and visible commit badges with the
+// session's current snapshot.
+
 import (
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature/sidebar"

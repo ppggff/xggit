@@ -12,6 +12,7 @@ import (
 // Submitting an installation through its original command/restore path also
 // matters: a page helper must not bypass the receipt by calling a writer.
 var rosterInstallCallers = map[string][]string{
+	"session.installPlaceholder":  {"App.addUnavailable"},
 	"pageOpenPlan.install":        {"App.addPage", "App.activateLifecyclePage", "App.applyVisit", "App.rebuildRecentTypedPage", "App.publishHistoryLocation", "App.publishFixedFileNavigation", "tagHost.Open", "App.openTodoPageDestination", "App.activateReadingTarget"},
 	"workspaceTabs.install":       {"App.applyWorkspace", "closedPageInverse.applyInverse", "App.installCatalogClosingSnapshot"},
 	"session.installSourcePages":  {"App.prepareCatalogSourceInstallation", "installSessionPages", "App.installCatalogSource"},

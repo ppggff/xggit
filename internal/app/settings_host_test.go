@@ -20,10 +20,10 @@ import (
 
 func TestSettingsProjectionCoversDeclaredFieldsWithoutAliasingDraft(t *testing.T) {
 	a, _, _ := operationFixture(t)
-	auxiliaryRun(t, a, "settings.open", cmdexec.Args{})
+	auxiliaryRun(t, a, "settings.open", cmdexec.Empty{})
 	var names []string
 	before := a.settings.Report(a.settingsHost())
-	roots := len(a.commands.order)
+	roots := a.commands.Len()
 	_ = ui.NewTester(func(c *ui.Context) {
 		frame := a.settingsFrame(c)
 		fields := frame.model.Fields()
@@ -37,13 +37,13 @@ func TestSettingsProjectionCoversDeclaredFieldsWithoutAliasingDraft(t *testing.T
 	want := slices.Clone(settings.Fields)
 	slices.Sort(want)
 	slices.Sort(names)
-	if !reflect.DeepEqual(want, names) || !reflect.DeepEqual(a.settings.Report(a.settingsHost()), before) || len(a.commands.order) != roots {
+	if !reflect.DeepEqual(want, names) || !reflect.DeepEqual(a.settings.Report(a.settingsHost()), before) || a.commands.Len() != roots {
 		t.Fatal("projection omits fields, aliases draft or executes", names)
 	}
 }
 func TestOpeningSettingsReportsTheFormThatIsShown(t *testing.T) {
 	a, _, _ := operationFixture(t)
-	r := auxiliaryRun(t, a, "settings.open", cmdexec.Args{})
+	r := auxiliaryRun(t, a, "settings.open", cmdexec.Empty{})
 	shown, _ := a.panelAux("settings")
 	if after := feature.PanelFact.In(r.Receipts[0].Effects[0].After); after == nil || !after.Visible || *after != *shown {
 		t.Fatal("the receipt tells of another form", after, shown)
@@ -56,13 +56,13 @@ func TestSettingsPanelJumpClosesAlongTheOpeningExecution(t *testing.T) {
 			a, _, _ := operationFixture(t)
 			queue := fileSelectionQueue(a)
 			t.Cleanup(func() { a.cancelUICommands(); logTask(a).Stop(); logFollow(a).Stop() })
-			auxiliaryRun(t, a, "settings.open", cmdexec.Args{})
+			auxiliaryRun(t, a, "settings.open", cmdexec.Empty{})
 			editSetting(a, "font", "unsubmitted font")
 			if surface == "诊断控制台" {
 				submitSettings(a, settings.Edit{Category: "diagnostics"})
 			}
 			draft := settingsForm(a).Font
-			before := len(a.commands.order)
+			before := a.commands.Len()
 			tt := ui.NewTester(a.settingsView, 520, 700)
 			tt.Frame()
 			if err := tt.Click(surface); err != nil {
@@ -71,10 +71,10 @@ func TestSettingsPanelJumpClosesAlongTheOpeningExecution(t *testing.T) {
 			for logTask(a).Busy {
 				fileSelectionApply(t, queue)
 			}
-			if len(a.commands.order) != before+1 || a.settings.State.Open() || settingsForm(a).Font != draft {
-				t.Fatal("jump lost draft or created extra close root", len(a.commands.order)-before, a.settings.State.Open(), a.error)
+			if a.commands.Len() != before+1 || a.settings.State.Open() || settingsForm(a).Font != draft {
+				t.Fatal("jump lost draft or created extra close root", a.commands.Len()-before, a.settings.State.Open(), a.error)
 			}
-			result, _ := a.UICommandResult(a.commands.order[len(a.commands.order)-1])
+			result, _ := a.UICommandResult(a.commands.LatestID())
 			found := false
 			for _, receipt := range result.Receipts {
 				for _, effect := range receipt.Effects {
@@ -91,7 +91,7 @@ func TestSettingsPanelJumpClosesAlongTheOpeningExecution(t *testing.T) {
 }
 func TestSettingsNativePendingSaveCannotApplyReplacementDraft(t *testing.T) {
 	a, _, _ := operationFixture(t)
-	auxiliaryRun(t, a, "settings.open", cmdexec.Args{})
+	auxiliaryRun(t, a, "settings.open", cmdexec.Empty{})
 	replace := false
 	tt := ui.NewTester(func(c *ui.Context) {
 		if replace {
@@ -104,12 +104,12 @@ func TestSettingsNativePendingSaveCannotApplyReplacementDraft(t *testing.T) {
 	if !ok {
 		t.Fatal("save absent")
 	}
-	before := len(a.commands.order)
+	before := a.commands.Len()
 	prefs := cmdkernel.Key(a.prefs)
 	tt.Press(bounds.X+bounds.W/2, bounds.Y+bounds.H/2)
 	replace = true
 	tt.Release(bounds.X+bounds.W/2, bounds.Y+bounds.H/2)
-	if !a.settings.State.Open() || settingsForm(a).Font != "replacement font" || cmdkernel.Key(a.prefs) != prefs || len(a.commands.order) != before+1 {
+	if !a.settings.State.Open() || settingsForm(a).Font != "replacement font" || cmdkernel.Key(a.prefs) != prefs || a.commands.Len() != before+1 {
 		t.Fatal("old pending click applied a new draft")
 	}
 }
@@ -117,7 +117,7 @@ func TestSettingsNativePendingSaveCannotApplyReplacementDraft(t *testing.T) {
 func TestSettingsSameReportProbesTheAcceptedEditPrefix(t *testing.T) {
 	a, _, _ := operationFixture(t)
 	_, wait := gitSettingQueue(t, a)
-	auxiliaryRun(t, a, "settings.open", cmdexec.Args{})
+	auxiliaryRun(t, a, "settings.open", cmdexec.Empty{})
 	wrapper := appGitWrapper(t)
 	var frame settingsFrame
 	_ = ui.NewTester(func(c *ui.Context) { frame = a.settingsFrame(c) }, 520, 700)
@@ -129,7 +129,7 @@ func TestSettingsSameReportProbesTheAcceptedEditPrefix(t *testing.T) {
 	if err := a.consumeSettingsReport(frame, report); err != nil {
 		t.Fatal(err)
 	}
-	id := a.commands.order[len(a.commands.order)-1]
+	id := a.commands.LatestID()
 	result := wait(id)
 	if result.Status != "completed" || gitProgram(a).Candidate != wrapper || gitProgram(a).Probe == nil || gitProgram(a).Probe.Executable != wrapper || settingsForm(a).GitExecutable != wrapper || a.prefs.GitExecutable != "" {
 		t.Fatal("probe lost accepted draft or applied settings", result.Status, result.Error, gitProgram(a).Candidate)
@@ -137,7 +137,7 @@ func TestSettingsSameReportProbesTheAcceptedEditPrefix(t *testing.T) {
 }
 func TestSettingsNumericReadingIsInstalledAfterTheBusinessDraft(t *testing.T) {
 	a, _, _ := operationFixture(t)
-	auxiliaryRun(t, a, "settings.open", cmdexec.Args{})
+	auxiliaryRun(t, a, "settings.open", cmdexec.Empty{})
 	tt := ui.NewTester(func(c *ui.Context) { renderSettingsNumberFixture(t, c, a, "fontSize") }, 520, 350)
 	bounds, ok := tt.Find("size")
 	if !ok {
@@ -154,7 +154,7 @@ func TestSettingsNumericReadingIsInstalledAfterTheBusinessDraft(t *testing.T) {
 
 func TestSettingsKeepTheCursorWhenTheSameReportLeavesTheField(t *testing.T) {
 	a, _, _ := operationFixture(t)
-	auxiliaryRun(t, a, "settings.open", cmdexec.Args{})
+	auxiliaryRun(t, a, "settings.open", cmdexec.Empty{})
 	editSetting(a, "fontSize", "18")
 	var frame settingsFrame
 	_ = ui.NewTester(func(c *ui.Context) { frame = a.settingsFrame(c) }, 520, 700)
@@ -176,7 +176,7 @@ func TestSettingsNativeSaveAndFailurePreserveDraftAndRestart(t *testing.T) {
 	for _, fail := range []bool{false, true} {
 		t.Run(map[bool]string{false: "saved", true: "write-failed"}[fail], func(t *testing.T) {
 			a, _, _ := operationFixture(t)
-			auxiliaryRun(t, a, "settings.open", cmdexec.Args{})
+			auxiliaryRun(t, a, "settings.open", cmdexec.Empty{})
 			editSetting(a, "font", "native saved font")
 			before := cmdkernel.Key(a.prefs)
 			if fail {
@@ -187,16 +187,16 @@ func TestSettingsNativeSaveAndFailurePreserveDraftAndRestart(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			roots := len(a.commands.order)
+			roots := a.commands.Len()
 			tt := ui.NewTester(a.settingsView, 520, 700)
 			tt.Frame()
 			if err := tt.Click("保存"); err != nil {
 				t.Fatal(err)
 			}
-			if len(a.commands.order) != roots+1 {
+			if a.commands.Len() != roots+1 {
 				t.Fatal("save created extra roots")
 			}
-			result, _ := a.UICommandResult(a.commands.order[len(a.commands.order)-1])
+			result, _ := a.UICommandResult(a.commands.LatestID())
 			if fail {
 				if result.Status != "failed" || !a.settings.State.Open() || cmdkernel.Key(a.prefs) != before || settingsForm(a).Font != "native saved font" {
 					t.Fatal("save failure lost state", result.Status, result.Error)
@@ -207,7 +207,7 @@ func TestSettingsNativeSaveAndFailurePreserveDraftAndRestart(t *testing.T) {
 				}
 				b := &App{}
 				b.load()
-				if b.prefs.Font != "native saved font" || len(b.commands.order) != 0 || gitTask(b).Busy {
+				if b.prefs.Font != "native saved font" || b.commands.Len() != 0 || gitTask(b).Busy {
 					t.Fatal("restart lost value or replayed operation")
 				}
 			}
@@ -216,7 +216,7 @@ func TestSettingsNativeSaveAndFailurePreserveDraftAndRestart(t *testing.T) {
 }
 func TestSettingsNativeScrollSnapshotAndRestoreRejectOldComponent(t *testing.T) {
 	a, _, _ := operationFixture(t)
-	auxiliaryRun(t, a, "settings.open", cmdexec.Args{})
+	auxiliaryRun(t, a, "settings.open", cmdexec.Empty{})
 	editSetting(a, "font", "pending scroll draft")
 	a.resume = &workspaceRuntime{inputs: map[string]inputPosition{}}
 	submitSettings(a, settings.Edit{Category: "diagnostics"})
@@ -257,14 +257,14 @@ func TestSettingsNativeScrollSnapshotAndRestoreRejectOldComponent(t *testing.T) 
 	b := &App{prefs: a.prefs, resume: &workspaceRuntime{panels: &saved.Panels}}
 	b.restorePanels()
 	_ = ui.NewTester(b.settingsView, 520, 700)
-	if settingsForm(b).Font != "pending scroll draft" || b.prefs.Font == settingsForm(b).Font || len(b.commands.order) != 0 || gitTask(b).Busy {
+	if settingsForm(b).Font != "pending scroll draft" || b.prefs.Font == settingsForm(b).Font || b.commands.Len() != 0 || gitTask(b).Busy {
 		t.Fatal("restore replayed or applied draft")
 	}
 }
 
 func TestCLINarrowSettingsHasOneConnectionSurface(t *testing.T) {
 	a, _, _ := collaborationFixture(t)
-	auxiliaryRun(t, a, "settings.open", cmdexec.Args{})
+	auxiliaryRun(t, a, "settings.open", cmdexec.Empty{})
 	submitSettings(a, settings.Edit{Category: "connection"})
 	for _, width := range []int{530, 1024} {
 		tt := ui.NewTester(a.managementView, width, 590)
@@ -284,9 +284,9 @@ func TestCLINarrowSettingsHasOneConnectionSurface(t *testing.T) {
 func TestSettingsFrameShowsTheTriedProgramAndTheRunningServer(t *testing.T) {
 	a, _, _ := operationFixture(t)
 	_, wait := gitSettingQueue(t, a)
-	auxiliaryRun(t, a, "settings.open", cmdexec.Args{})
+	auxiliaryRun(t, a, "settings.open", cmdexec.Empty{})
 	wrapper := appGitWrapper(t)
-	result := a.ExecuteUICommand(a.pageCommandRequest("git.configure", string(cmdexec.EncodeArgs(cmdexec.Args{Executable: cmdexec.Text(wrapper)}))))
+	result := a.ExecuteUICommand(a.pageCommandRequest("git.configure", string(cmdexec.EncodeArgs(settingExample{Executable: cmdexec.Text(wrapper)}))))
 	var running, idle settingsFrame
 	draw := func(into *settingsFrame) {
 		ui.NewTester(func(c *ui.Context) { *into = a.settingsFrame(c) }, 720, 400).Frame()
@@ -308,7 +308,7 @@ func TestSettingsFrameShowsTheTriedProgramAndTheRunningServer(t *testing.T) {
 	if err := a.cancelSettingsTask(running, identity); err == nil {
 		t.Fatal("a trial that has ended was canceled")
 	}
-	result = a.ExecuteUICommand(a.pageCommandRequest("git.configure", string(cmdexec.EncodeArgs(cmdexec.Args{Executable: cmdexec.Text(wrapper)}))))
+	result = a.ExecuteUICommand(a.pageCommandRequest("git.configure", string(cmdexec.EncodeArgs(settingExample{Executable: cmdexec.Text(wrapper)}))))
 	if err := a.cancelSettingsTask(running, identity); err == nil || !gitTask(a).Busy {
 		t.Fatal("the button of the last trial canceled the next one", err)
 	}
@@ -348,7 +348,7 @@ func TestSettingsUnderTheThemeEditorAreRestoredWhole(t *testing.T) {
 
 func TestSettingsWindowOffersItsTextsToTheKeyboard(t *testing.T) {
 	a, _, _ := operationFixture(t)
-	auxiliaryRun(t, a, "settings.open", cmdexec.Args{})
+	auxiliaryRun(t, a, "settings.open", cmdexec.Empty{})
 	submitSettings(a, settings.Edit{Category: "repository"})
 	var want string
 	_ = ui.NewTester(func(c *ui.Context) {

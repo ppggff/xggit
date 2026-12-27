@@ -1,6 +1,7 @@
-// Cross-feature coordination. Bridge this owner's checkpoint to the
-// original workspace schema without replaying its commands.
 package app
+
+// Cross-feature coordination. Match saved search inputs and reading positions to the
+// requested and displayed results.
 
 import (
 	"slices"

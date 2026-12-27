@@ -14,7 +14,7 @@ import (
 func TestLayoutResizeCommandsSaveAndRestoreWithoutReplay(t *testing.T) {
 	a, _, p := operationFixture(t)
 	for panel, value := range map[string]string{"sidebar": "310", "history": "340", "files": "320"} {
-		r := a.ExecuteUICommand(a.pageCommandRequest("layout.resize", string(cmdexec.EncodeArgs(cmdexec.Args{Panel: panel, Value: value}))))
+		r := a.ExecuteUICommand(a.pageCommandRequest("layout.resize", string(cmdexec.EncodeArgs(panelExample{Panel: panel, Value: value}))))
 		if r.Status != "completed" || len(r.Receipts) != 1 || r.Target == nil {
 			t.Fatal(panel, r)
 		}
@@ -27,7 +27,7 @@ func TestLayoutResizeCommandsSaveAndRestoreWithoutReplay(t *testing.T) {
 	ensureUndoStorage(t, a)
 	p.kind = "search"
 	before, _ := os.ReadFile(prefPath())
-	r := a.invokeReadingPresentation(p, "layout.resize", "test", cmdexec.Args{Panel: "search-results", Value: "72"})
+	r := a.invokeReadingPresentation(p, "layout.resize", "test", focusExample{Panel: "search-results", Value: "72"})
 	if r.Status != "completed" || len(r.Receipts) != 1 {
 		t.Fatal(r)
 	}
@@ -65,17 +65,17 @@ func TestLayoutResizeDiffSidesSavesPerKind(t *testing.T) {
 	tt := render(p)
 	line := divider(tt)
 	x, y := line.X+line.W/2, line.Y+line.H/2
-	roots := len(a.commands.order)
+	roots := a.commands.Len()
 	tt.Press(x, y)
 	tt.Move(x+100, y)
-	if preview := divider(tt); preview.X <= line.X || a.tabLayouts[p.kind].DiffSplit != 0 || len(a.commands.order) != roots {
+	if preview := divider(tt); preview.X <= line.X || a.tabLayouts[p.kind].DiffSplit != 0 || a.commands.Len() != roots {
 		t.Fatal("drag failed to preview privately", preview, a.tabLayouts[p.kind].DiffSplit, a.error)
 	}
 	tt.Release(x+100, y)
-	if a.tabLayouts[p.kind].DiffSplit <= 50 || len(a.commands.order) != roots+1 {
+	if a.tabLayouts[p.kind].DiffSplit <= 50 || a.commands.Len() != roots+1 {
 		t.Fatal("drag did not submit one resize", a.tabLayouts[p.kind].DiffSplit, a.error)
 	}
-	drag := mustUICommandResult(t, a, a.commands.order[roots])
+	drag := mustUICommandResult(t, a, a.commands.RequestID(roots))
 	if drag.CommandID != "layout.resize" || drag.Status != "completed" || len(drag.Receipts) != 1 {
 		t.Fatal(drag)
 	}
@@ -83,14 +83,14 @@ func TestLayoutResizeDiffSidesSavesPerKind(t *testing.T) {
 	if state := a.UIState(); state.Repositories[0].Pages[0].DiffSplitPercent != percent {
 		t.Fatal("resize missing from public state")
 	}
-	readRun(t, a, wait, "file.select", cmdexec.Args{Path: "other.txt"})
+	readRun(t, a, wait, "file.select", fileSelectionInput{Path: "other.txt"})
 	tt.Frame()
 	tt.Frame()
 	if next := divider(tt); next.X < x+90 {
 		t.Fatal("switching files lost the page split", next, line)
 	}
 
-	r := a.ExecuteUICommand(a.pageExportRequest("layout.resize", cmdexec.Args{Panel: "diff-sides", Value: "42"}))
+	r := a.ExecuteUICommand(a.pageExportRequest("layout.resize", panelExample{Panel: "diff-sides", Value: "42"}))
 	if a.tabLayouts[p.kind].DiffSplit != 42 || r.Status != "completed" || len(r.Receipts) != 1 {
 		t.Fatal("stable command did not set split", r)
 	}
@@ -99,18 +99,18 @@ func TestLayoutResizeDiffSidesSavesPerKind(t *testing.T) {
 	if next := divider(tt); next.X >= line.X {
 		t.Fatal("stable command did not change the mounted divider", next, line)
 	}
-	r = a.ExecuteUICommand(a.pageExportRequest("layout.resize", cmdexec.Args{Panel: "diff-sides", Value: "100"}))
+	r = a.ExecuteUICommand(a.pageExportRequest("layout.resize", panelExample{Panel: "diff-sides", Value: "100"}))
 	if r.Status != "rejected" || a.tabLayouts[p.kind].DiffSplit != 42 {
 		t.Fatal("invalid ratio changed state", r)
 	}
 
-	roots = len(a.commands.order)
+	roots = a.commands.Len()
 	saved := readTabLayoutFixtureWorkspace(t)
 	other := newPage(p.repo, "new history", "history")
 	comparison := newPage(p.repo, "new comparison", "compare")
 	restarted := &App{}
 	restarted.restoreTabLayouts(saved.TabLayouts, saved.ActiveRepo, saved.Sessions, saved.SourceReadings)
-	if restarted.layoutSize("diff-sides", other) != 42 || restarted.layoutSize("diff-sides", comparison) != 50 || saved.Sessions[0].Pages[0].Reading.DiffSplitPercent != 0 || len(a.commands.order) != roots {
+	if restarted.layoutSize("diff-sides", other) != 42 || restarted.layoutSize("diff-sides", comparison) != 50 || saved.Sessions[0].Pages[0].Reading.DiffSplitPercent != 0 || a.commands.Len() != roots {
 		t.Fatal("workspace restore lost the shared split, changed another tab kind, or replayed a command")
 	}
 }
@@ -131,7 +131,7 @@ func readTabLayoutFixtureWorkspace(t *testing.T) workspaceState {
 func TestLayoutResizeRejectsInvalidAndFailedPersistence(t *testing.T) {
 	a, _, _ := operationFixture(t)
 	for _, value := range []string{"NaN", "Inf", "-1", "99", "10001", "bad"} {
-		r := a.ExecuteUICommand(a.pageCommandRequest("layout.resize", string(cmdexec.EncodeArgs(cmdexec.Args{Panel: "sidebar", Value: value}))))
+		r := a.ExecuteUICommand(a.pageCommandRequest("layout.resize", string(cmdexec.EncodeArgs(panelExample{Panel: "sidebar", Value: value}))))
 		if r.Status != "rejected" {
 			t.Fatal(value, r)
 		}
@@ -163,8 +163,8 @@ func TestLayoutDragOnlyCommitsAtReleaseAndKeyboardIsACommand(t *testing.T) {
 	settleKeyboard(tt)
 	tt.Move(x+60, y)
 	settleKeyboard(tt)
-	if a.prefs.Sidebar != before || len(a.commands.order) != 0 {
-		t.Fatal("drag frames committed", a.prefs.Sidebar, a.commands.order)
+	if a.prefs.Sidebar != before || a.commands.Len() != 0 {
+		t.Fatal("drag frames committed", a.prefs.Sidebar, a.commands.RequestIDs())
 	}
 	divider, _ = tt.Find("Divider")
 	if divider.X <= before {
@@ -172,24 +172,24 @@ func TestLayoutDragOnlyCommitsAtReleaseAndKeyboardIsACommand(t *testing.T) {
 	}
 	tt.Release(x+60, y)
 	settleKeyboard(tt)
-	if len(a.commands.order) != 1 || a.prefs.Sidebar <= before {
-		t.Fatal("release did not produce one resize", a.prefs.Sidebar, a.commands.order, a.error)
+	if a.commands.Len() != 1 || a.prefs.Sidebar <= before {
+		t.Fatal("release did not produce one resize", a.prefs.Sidebar, a.commands.RequestIDs(), a.error)
 	}
-	r, _ := a.UICommandResult(a.commands.order[0])
+	r, _ := a.UICommandResult(a.commands.RequestID(0))
 	if r.CommandID != "layout.resize" || len(r.Receipts) != 1 {
 		t.Fatal(r)
 	}
 	before = a.prefs.Sidebar
 	tt.Key(0, ui.KeyRight)
 	settleKeyboard(tt)
-	if a.prefs.Sidebar <= before || len(a.commands.order) != 2 {
-		t.Fatal("keyboard resize bypassed", a.prefs.Sidebar, a.commands.order, a.error)
+	if a.prefs.Sidebar <= before || a.commands.Len() != 2 {
+		t.Fatal("keyboard resize bypassed", a.prefs.Sidebar, a.commands.RequestIDs(), a.error)
 	}
-	count := len(a.commands.order)
+	count := a.commands.Len()
 	saved := a.prefs.Sidebar
 	tt.SetSize(220, 300)
 	settleKeyboard(tt)
-	if a.prefs.Sidebar != saved || len(a.commands.order) != count {
+	if a.prefs.Sidebar != saved || a.commands.Len() != count {
 		t.Fatal("window fitting became preference change")
 	}
 }

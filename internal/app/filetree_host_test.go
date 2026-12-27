@@ -22,7 +22,7 @@ import (
 func TestFileTreeColumnsFactsSaveFailureRetryAndSnapshotInstallation(t *testing.T) {
 	a, p, _ := readingFixture(t)
 	ensureUndoStorage(t, a)
-	args := cmdexec.Args{Page: p.id, ColumnOrder: []string{"name", "stats", "status"}, ColumnWidths: []cmdexec.ColumnWidth{{ID: "name", Width: "140"}}}
+	args := rectExample{Page: p.id, ColumnOrder: []string{"name", "stats", "status"}, ColumnWidths: []cmdexec.ColumnWidth{{ID: "name", Width: "140"}}}
 	r := a.ExecuteUICommand(a.pageCommandRequest("files.columns", string(cmdexec.EncodeArgs(args))))
 	if r.Status != "completed" || a.tabLayouts[p.kind].Files.Widths["name"] != 140 || len(presentationFacts(r, "reading.presentation.applied")) != 1 {
 		t.Fatal(r)
@@ -77,10 +77,10 @@ func TestFileTreeColumnsFactsSaveFailureRetryAndSnapshotInstallation(t *testing.
 			t.Fatal("current saved layout lost")
 		}
 	}
-	beforeState, roots := cmdkernel.Key(capturePage(p)), len(a.commands.order)
-	for _, args := range []cmdexec.Args{{ColumnWidths: []cmdexec.ColumnWidth{{ID: "name", Width: "NaN"}}}, {ColumnOrder: []string{"name", "name"}}, {ColumnOrder: []string{"unknown"}}, {ColumnOrder: []string{"name"}, ProjectionToken: "stale"}} {
+	beforeState, roots := cmdkernel.Key(capturePage(p)), a.commands.Len()
+	for _, args := range []rectExample{{ColumnWidths: []cmdexec.ColumnWidth{{ID: "name", Width: "NaN"}}}, {ColumnOrder: []string{"name", "name"}}, {ColumnOrder: []string{"unknown"}}, {ColumnOrder: []string{"name"}, ProjectionToken: "stale"}} {
 		result := a.ExecuteUICommand(a.pageCommandRequest("files.columns", string(cmdexec.EncodeArgs(args))))
-		if result.Status != "rejected" || cmdkernel.Key(capturePage(p)) != beforeState || len(a.commands.order) != roots {
+		if result.Status != "rejected" || cmdkernel.Key(capturePage(p)) != beforeState || a.commands.Len() != roots {
 			t.Fatal("invalid columns changed model", result)
 		}
 	}
@@ -96,9 +96,9 @@ func TestFileTreeNativePendingClickCannotSelectSamePathFromReplacementComparison
 	tt.Press(x, y)
 	p.Comparison = gitread.Comparison{Old: p.Comparison.New, New: p.Comparison.Old}
 	p.files = p.files.Arranged(p.mode == 1, true)
-	roots := len(a.commands.order)
+	roots := a.commands.Len()
 	tt.Release(x, y)
-	if len(a.commands.order) != roots || p.fileJob.Busy {
+	if a.commands.Len() != roots || p.fileJob.Busy {
 		t.Fatal("old native gesture selected replacement source", a.error)
 	}
 }
@@ -154,13 +154,13 @@ func TestFileTreeRejectedFileReadResetsNativeCandidateToAppliedFile(t *testing.T
 	a.bindingFactory.Close()
 	original, body := p.currentPath, p.fileBody.Model()
 	tt := ui.NewTester(func(c *ui.Context) { a.filesView(c, p) }, 500, 500)
-	roots := len(a.commands.order)
+	roots := a.commands.Len()
 	if err := tt.Click("other.txt"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Frame()
 	pose, ok := a.fileTreeUI.Reading(a.fileTreeScene(a.current(), p))
-	if !ok || pose.Cursor != original || p.currentPath != original || p.fileBody.Model() != body || len(a.commands.order) != roots || p.fileJob.Busy {
+	if !ok || pose.Cursor != original || p.currentPath != original || p.fileBody.Model() != body || a.commands.Len() != roots || p.fileJob.Busy {
 		t.Fatal("rejected selection retained pending business cursor", pose.Cursor, original, a.error)
 	}
 }
@@ -223,17 +223,17 @@ func TestFileTreeNativeColumnPreviewPublishesOnlyAfterRelease(t *testing.T) {
 		t.Fatal("missing status header")
 	}
 	x, y := header.X-12, header.Y+header.H/2
-	roots := len(a.commands.order)
+	roots := a.commands.Len()
 	tt.Press(x, y)
 	tt.Move(x-30, y)
-	if len(a.commands.order) != roots || len(a.tabLayouts[p.kind].Files.Widths) != 0 || len(captureReading(p).FilesColumns.Widths) != 0 {
+	if a.commands.Len() != roots || len(a.tabLayouts[p.kind].Files.Widths) != 0 || len(captureReading(p).FilesColumns.Widths) != 0 {
 		t.Fatal("native column preview leaked into business snapshot")
 	}
 	tt.Release(x-30, y)
-	if len(a.commands.order) != roots+1 || a.tabLayouts[p.kind].Files.Widths["name"] <= 0 {
-		t.Fatal("native release did not publish one actual column root", len(a.commands.order)-roots, a.tabLayouts[p.kind].Files)
+	if a.commands.Len() != roots+1 || a.tabLayouts[p.kind].Files.Widths["name"] <= 0 {
+		t.Fatal("native release did not publish one actual column root", a.commands.Len()-roots, a.tabLayouts[p.kind].Files)
 	}
-	result := mustUICommandResult(t, a, a.commands.order[len(a.commands.order)-1])
+	result := mustUICommandResult(t, a, a.commands.LatestID())
 	if result.CommandID != "files.columns" || result.Status != "completed" || len(presentationFacts(result, "reading.presentation.applied")) != 1 {
 		t.Fatal("native column result missing actual fact", result)
 	}
@@ -256,13 +256,13 @@ func TestFileTreeOptionDragsFilenameEdgeWithoutHeader(t *testing.T) {
 		t.Fatal("Option did not expose filename edge below the header", handle, header)
 	}
 	x, y := handle.X+handle.W/2, handle.Y+handle.H/2
-	roots := len(a.commands.order)
+	roots := a.commands.Len()
 	path := p.currentPath
 	tt.Press(x, y)
 	tt.Move(x-45, y)
 	tt.CancelPress()
 	tt.Frame()
-	if len(a.commands.order) != roots || len(a.tabLayouts[p.kind].Files.Widths) != 0 || p.currentPath != path {
+	if a.commands.Len() != roots || len(a.tabLayouts[p.kind].Files.Widths) != 0 || p.currentPath != path {
 		t.Fatal("canceled resize applied a width or selected a file", a.error)
 	}
 	tt.Frame()
@@ -273,16 +273,16 @@ func TestFileTreeOptionDragsFilenameEdgeWithoutHeader(t *testing.T) {
 	x, y = handle.X+handle.W/2, handle.Y+handle.H/2
 	tt.Press(x, y)
 	tt.Move(x-45, y)
-	if len(a.commands.order) != roots || len(a.tabLayouts[p.kind].Files.Widths) != 0 {
+	if a.commands.Len() != roots || len(a.tabLayouts[p.kind].Files.Widths) != 0 {
 		t.Fatal("file drag preview published while held")
 	}
 	tt.Release(x-45, y)
 	tt.HoldModifiers(0)
 	tt.Frame()
-	if len(a.commands.order) != roots+1 || a.tabLayouts[p.kind].Files.Widths["name"] <= 0 || p.currentPath != path {
+	if a.commands.Len() != roots+1 || a.tabLayouts[p.kind].Files.Widths["name"] <= 0 || p.currentPath != path {
 		t.Fatal("filename resize did not publish exactly once", a.tabLayouts[p.kind].Files, a.error)
 	}
-	if r := mustUICommandResult(t, a, a.commands.order[roots]); r.CommandID != "files.columns" || r.Status != "completed" {
+	if r := mustUICommandResult(t, a, a.commands.RequestID(roots)); r.CommandID != "files.columns" || r.Status != "completed" {
 		t.Fatal(r)
 	}
 }
@@ -332,11 +332,11 @@ func TestFileTreeRowCacheAndLazyMenuKeepOriginalComparison(t *testing.T) {
 	old := p.Comparison
 	p.Comparison.Old, p.Comparison.New = old.New, old.Old
 	p.files = p.files.Arranged(p.mode == 1, true)
-	roots := len(a.commands.order)
+	roots := a.commands.Len()
 	if err := tester.ChooseMenuItem("文件历史"); err != nil {
 		t.Fatal(err)
 	}
-	if len(a.commands.order) != roots || s.current() != p {
+	if a.commands.Len() != roots || s.current() != p {
 		t.Fatal("the old menu executed against a replacement comparison")
 	}
 	p.Comparison = old
@@ -348,10 +348,10 @@ func TestFileTreeRowCacheAndLazyMenuKeepOriginalComparison(t *testing.T) {
 	if err := tester.ChooseMenuItem("旧版本", "文件历史"); err != nil {
 		t.Fatal(err)
 	}
-	if len(a.commands.order) != roots+1 {
+	if a.commands.Len() != roots+1 {
 		t.Fatal("menu did not issue exactly one command", a.error)
 	}
-	result, _ := a.UICommandResult(a.commands.order[len(a.commands.order)-1])
+	result, _ := a.UICommandResult(a.commands.LatestID())
 	result = wait(result)
 	if result.Status != "completed" || s.current().kind != "file" || s.current().timeline.Query().Path != "README.md" || !slices.Contains(s.current().timeline.Query().Tips, old.Old) {
 		t.Fatal("old-side history did not retain its original target", result.Status, result.Error)
@@ -389,8 +389,8 @@ func TestFileDirectoryTransitionCommandsAndRows(t *testing.T) {
 	if p.files.Len() != 5 {
 		t.Fatal(p.files)
 	}
-	readRun(t, a, wait, "file.select", cmdexec.Args{Path: "other"})
-	readRun(t, a, wait, "tree.expand", cmdexec.Args{Tree: "files", Target: "node", Expanded: cmdexec.Bool(true)})
+	readRun(t, a, wait, "file.select", fileSelectionInput{Path: "other"})
+	readRun(t, a, wait, "tree.expand", treeExample{Tree: "files", Target: "node", Expanded: cmdexec.Bool(true)})
 	var frame fileTreeFrame
 	tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(a.colors.Theme()); frame = a.projectFileTree(c, a.current(), p) }, 400, 400)
 	tt.Frame()
@@ -412,7 +412,7 @@ func TestFileDirectoryTransitionCommandsAndRows(t *testing.T) {
 		if err := port.SelectFile(leaf.Key); err != nil {
 			t.Fatal(err)
 		}
-		result, _ := a.UICommandResult(a.commands.order[len(a.commands.order)-1])
+		result, _ := a.UICommandResult(a.commands.LatestID())
 		if result = wait(result); result.Status != "completed" || p.currentPath != name || p.fileJob.Err != "" || !p.hasDiff() {
 			t.Fatal(name, result.Status, result.Error, p.currentPath, p.fileJob.Err)
 		}
@@ -426,9 +426,9 @@ func TestFileDirectoryTransitionCommandsAndRows(t *testing.T) {
 		t.Fatal(saved.CurrentPath, saved.OpenDirs)
 	}
 	for _, mode := range []string{"list", "tree"} {
-		readRun(t, a, wait, "files.layout", cmdexec.Args{Mode: mode})
+		readRun(t, a, wait, "files.layout", filesExample{Mode: mode})
 		for _, name := range []string{"node", "node/new", "dir", "dir/inner", "other"} {
-			readRun(t, a, wait, "file.select", cmdexec.Args{Path: name})
+			readRun(t, a, wait, "file.select", fileSelectionInput{Path: name})
 			if p.currentPath != name || !p.hasDiff() {
 				t.Fatal(mode, name, p.currentPath, p.fileJob.Err)
 			}

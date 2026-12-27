@@ -59,13 +59,13 @@ func (h *fakeHost) Settle(leaving bool) error {
 func (h *fakeHost) Lifecycle(phase string) feature.LifecycleSummary {
 	return feature.LifecycleSummary{Phase: phase, Revision: h.page.Commit.OID, Path: h.page.Path}
 }
-func (h *fakeHost) Publish(e *cmdexec.Execution, kind string, before, after cmdkernel.Facts, apply func()) bool {
+func (h *fakeHost) Publish(e *cmdexec.Execution, kind string, before, after cmdkernel.Facts, apply func(Display)) bool {
 	if h.refuse {
 		return false
 	}
 	_, guard := h.Place()
 	return e.Kernel.Commit(guard, []cmdkernel.Effect{{Kind: kind, Before: cmdkernel.Target{Owner: guard.Owner, Facts: before}, After: cmdkernel.Target{Owner: guard.Owner, Facts: after}}}, func() cmdkernel.StateToken {
-		apply()
+		apply(h)
 		return cmdkernel.StateToken{}
 	}) == nil
 }

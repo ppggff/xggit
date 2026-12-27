@@ -190,14 +190,14 @@ func shellHostSource(r *Report, rel string, file *ast.File) {
 						if closure, ok := arg.(*ast.FuncLit); ok {
 							ast.Inspect(closure.Body, func(n ast.Node) bool {
 								if inner, ok := n.(*ast.CallExpr); ok {
-									allowed := []string{"a.titleBarView", "a.activityButton", "a.sidebar", "a.renderSidebar", "a.consumeSidebarReport", "a.workspace", "a.welcome", "shellui.RenderStatus", "a.shellUI.RenderLayout", "a.consumeShellStatus", "a.consumeShellLayout", "a.shellStatusToken", "body.Sidebar.Children", "body.Workspace.Children", "len", "err.Error"}
+									allowed := []string{"a.titleBarView", "a.activityButton", "a.sidebar", "a.renderSidebar", "a.consumeSidebarReport", "a.workspace", "a.welcome", "shellui.RenderStatus", "a.shellUI.RenderLayout", "a.consumeShellStatus", "a.consumeShellLayout", "a.shellStatusToken", "body.Sidebar.Children", "body.Workspace.Children", "len", "a.reportError", "err.Error"}
 									if !slices.Contains(allowed, callName(inner.Fun)) {
 										issue("slot closure executes business helper")
 									}
 								}
 								if assign, ok := n.(*ast.AssignStmt); ok {
 									for _, lhs := range assign.Lhs {
-										if target, ok := lhs.(*ast.SelectorExpr); ok && nodePublicationText(target) != "a.error" {
+										if _, ok := lhs.(*ast.SelectorExpr); ok {
 											issue("slot closure writes business state")
 										}
 									}

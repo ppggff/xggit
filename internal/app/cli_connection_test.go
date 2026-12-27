@@ -71,15 +71,15 @@ func TestCLIConnectionScopesAuthorsAndSharing(t *testing.T) {
 	if v := request("cli.status", key, authorKey, "", ""); v.Error == nil || v.Error.Code != "permission_denied" {
 		t.Fatal("disabled client retained access", v.Error)
 	}
-	readRun(t, a, wait, "repo.activate", cmdexec.Args{Repository: p.repo.Identity()})
-	readRun(t, a, wait, "todo.open", cmdexec.Args{})
+	readRun(t, a, wait, "repo.activate", cmdexec.Address{Repository: p.repo.Identity()})
+	readRun(t, a, wait, "todo.open", cmdexec.Empty{})
 	p = original.current()
 	collabRun(t, a, p, "todo.create", collaboration.Request{Title: "Share this selected task"})
 	for id := range a.collaboration.store.Snapshot().Todos {
 		collabRun(t, a, p, "collaboration.view", collaboration.Request{Kind: "select", Target: id})
 	}
 	tester := ui.NewTester(func(c *ui.Context) { a.bindClipboard(c); ui.Text(c, "clipboard") }, 320, 160)
-	copyRun(t, a, cmdexec.Args{Kind: "cli-connection"})
+	copyRun(t, a, actionExample{Kind: "cli-connection"})
 	shared := tester.Clipboard()
 	if !strings.Contains(shared, "xggitctl'") || !strings.Contains(shared, " status") || !strings.Contains(shared, "xggit://") || !strings.Contains(shared, "/collab/todo/") || !strings.Contains(shared, "instance="+instance) || !strings.Contains(shared, "space="+space) ||
 		strings.Contains(shared, otherKey) || strings.Contains(shared, authorKey) {

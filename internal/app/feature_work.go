@@ -1,5 +1,8 @@
 package app
 
+// Cross-feature coordination. Deliver receipts and background work for admitted executions
+// through their guarded task slots.
+
 import (
 	"context"
 	"errors"
@@ -57,7 +60,7 @@ func (v commandAnswer) FailContent(code, message string) {
 
 func (v commandAnswer) FailWork(code, message string) {
 	if v.slot != nil {
-		v.slot.Completed, v.slot.Result, v.slot.Err = false, "error", message
+		v.slot.SetOutcome("error", false, message)
 		if task := v.a.commands.activeTask; task != nil && task.Execution == v.e {
 			task.Override = "error"
 		}
@@ -72,6 +75,8 @@ func (v commandAnswer) Cancel(code, message string) { v.e.Kernel.Cancel(code, me
 func (h featureHost) Background(name string, slot *cmdexec.Slot, work func(context.Context) (func(), error)) {
 	h.a.fileTask(slot, name, work)
 }
+
+func (h featureHost) CommandWork() feature.CommandWork { return h }
 
 func (h featureHost) Answer(e *cmdexec.Execution) feature.Answer {
 	return commandAnswer{a: h.a, e: e}

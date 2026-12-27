@@ -19,7 +19,7 @@ func TestThemeUIActualSaveAndFailureKeepDraftAndAppliedSeparate(t *testing.T) {
 	for _, failure := range []bool{false, true} {
 		t.Run(map[bool]string{false: "save", true: "failure"}[failure], func(t *testing.T) {
 			a, _, _ := operationFixture(t)
-			themeRun(t, a, "theme.editor", cmdexec.Args{Target: "macos-dark"})
+			themeRun(t, a, "theme.editor", themeExample{Target: "macos-dark"})
 			tt := ui.NewTester(a.themeEditorView, 1000, 900)
 			if err := tt.Click("主题名称"); err != nil {
 				t.Fatal(err)
@@ -41,7 +41,7 @@ func TestThemeUIActualSaveAndFailureKeepDraftAndAppliedSeparate(t *testing.T) {
 			if err := tt.Click("保存并应用"); err != nil {
 				t.Fatal(err)
 			}
-			r, _ := a.UICommandResult(a.commands.order[len(a.commands.order)-1])
+			r, _ := a.UICommandResult(a.commands.LatestID())
 			if failure {
 				if r.Status != "failed" || !a.themes.State.Open() || cmdkernel.Key(a.prefs) != before || themeShown(a).Hex != "#123456" || themeReport(a).Error == "" || len(presentationFacts(r, "theme.state.applied")) != 0 {
 					t.Fatal("save failure changed applied theme or lost draft", r.Status, r.Error, a.error)
@@ -62,16 +62,16 @@ func TestThemeUIActualSaveAndFailureKeepDraftAndAppliedSeparate(t *testing.T) {
 
 func TestThemeUIMenuCannotAdoptReplacementDraftAndNewMenuWorks(t *testing.T) {
 	a, _, _ := operationFixture(t)
-	themeRun(t, a, "theme.editor", cmdexec.Args{})
+	themeRun(t, a, "theme.editor", cmdexec.Empty{})
 	tt := ui.NewTester(a.themeEditorView, 1000, 900)
 	if err := tt.Click("主题"); err != nil {
 		t.Fatal(err)
 	}
-	themeRun(t, a, "theme.duplicate", cmdexec.Args{Target: "ocean"})
-	before, roots := themeReport(a), len(a.commands.order)
+	themeRun(t, a, "theme.duplicate", themeExample{Target: "ocean"})
+	before, roots := themeReport(a), a.commands.Len()
 	_ = tt.ChooseMenuItem("Gitweb 浅色")
 	tt.Frame()
-	if !reflect.DeepEqual(themeReport(a), before) || len(a.commands.order) != roots {
+	if !reflect.DeepEqual(themeReport(a), before) || a.commands.Len() != roots {
 		t.Fatal("old theme menu replaced new draft", a.error)
 	}
 	if err := tt.Click("主题"); err != nil {
@@ -87,7 +87,7 @@ func TestThemeUIMenuCannotAdoptReplacementDraftAndNewMenuWorks(t *testing.T) {
 
 func TestThemeUIReadingAndInvalidDraftRestoreWithoutReplay(t *testing.T) {
 	a, _, _ := operationFixture(t)
-	themeRun(t, a, "theme.editor", cmdexec.Args{})
+	themeRun(t, a, "theme.editor", cmdexec.Empty{})
 	a.resume = &workspaceRuntime{inputs: map[string]inputPosition{}}
 	tt := ui.NewTester(a.themeEditorView, 900, 600)
 	if err := tt.Click("颜色值"); err != nil {
@@ -109,15 +109,15 @@ func TestThemeUIReadingAndInvalidDraftRestoreWithoutReplay(t *testing.T) {
 	}
 	b := &App{prefs: a.prefs, resume: &workspaceRuntime{panels: &saved.Panels}}
 	b.restorePanels()
-	roots := len(b.commands.order)
+	roots := b.commands.Len()
 	_ = ui.NewTester(b.themeEditorView, 900, 600)
-	if themeShown(b).Hex != "#12" || themeShown(b).Draft.Colors[themeShown(b).Role] == "#12" || len(b.commands.order) != roots || b.chooseJob.Busy || b.exports.Slot().Busy {
+	if themeShown(b).Hex != "#12" || themeShown(b).Draft.Colors[themeShown(b).Role] == "#12" || b.commands.Len() != roots || b.chooseJob.Busy || b.exports.Slot().Busy {
 		t.Fatal("restoration submitted raw color or replayed operation", b.error)
 	}
 	var frame themeFrame
 	_ = ui.NewTester(func(c *ui.Context) { frame = a.themeFrame(c) }, 900, 600)
 	v := frame.model.Values()
-	themeRun(t, a, "theme.duplicate", cmdexec.Args{Target: "ocean"})
+	themeRun(t, a, "theme.duplicate", themeExample{Target: "ocean"})
 	if err := a.consumeThemeReport(frame, themeui.Report{Reading: v.Reading, Actions: []themeui.Action{{Kind: themeview.Edit, Scene: v.Scene, Token: v.Token, Name: "hex", Value: "#ffffff", Source: "button"}}}); err == nil {
 		t.Fatal("old UI frame changed replacement draft")
 	}
@@ -125,7 +125,7 @@ func TestThemeUIReadingAndInvalidDraftRestoreWithoutReplay(t *testing.T) {
 
 func TestThemeUIImportExportMenusUseActualOwnedTasks(t *testing.T) {
 	a, _, _ := operationFixture(t)
-	themeRun(t, a, "theme.editor", cmdexec.Args{})
+	themeRun(t, a, "theme.editor", cmdexec.Empty{})
 	_, wait := gitSettingQueue(t, a)
 	path := filepath.Join(t.TempDir(), "theme.json")
 	a.exportSave = func(_ mygo.SaveDialogOptions) (string, error) { return path, nil }
@@ -136,7 +136,7 @@ func TestThemeUIImportExportMenusUseActualOwnedTasks(t *testing.T) {
 	if err := tt.ChooseMenuItem("导出"); err != nil {
 		t.Fatal(err)
 	}
-	id := a.commands.order[len(a.commands.order)-1]
+	id := a.commands.LatestID()
 	if r := wait(id); r.Status != "completed" || len(presentationFacts(r, "file.exported")) != 1 {
 		t.Fatal("theme export menu", r.Status, r.Error, a.error)
 	}
@@ -151,7 +151,7 @@ func TestThemeUIImportExportMenusUseActualOwnedTasks(t *testing.T) {
 	if err := tt.ChooseMenuItem("导入"); err != nil {
 		t.Fatal(err)
 	}
-	id = a.commands.order[len(a.commands.order)-1]
+	id = a.commands.LatestID()
 	if r := wait(id); r.Status != "completed" || len(presentationFacts(r, "theme.imported")) != 1 || !themeShown(a).Preview || len(a.prefs.CustomThemes) != 0 {
 		t.Fatal("theme import menu did not keep preview separate", r.Status, r.Error, a.error)
 	}
@@ -159,7 +159,7 @@ func TestThemeUIImportExportMenusUseActualOwnedTasks(t *testing.T) {
 
 func TestThemeUIConsumedFocusDoesNotReplayAfterFilterScrollReset(t *testing.T) {
 	a, _, _ := operationFixture(t)
-	themeRun(t, a, "theme.editor", cmdexec.Args{})
+	themeRun(t, a, "theme.editor", cmdexec.Empty{})
 	tt := ui.NewTester(a.themeEditorView, 1000, 900)
 	if err := tt.Click("ui.Background"); err != nil {
 		t.Fatal(err)
@@ -181,38 +181,38 @@ func TestThemeUIConsumedFocusDoesNotReplayAfterFilterScrollReset(t *testing.T) {
 
 func TestThemeUIColorPickerPublishesAndOldPopupCannotChangeNewDraft(t *testing.T) {
 	a, _, _ := operationFixture(t)
-	themeRun(t, a, "theme.editor", cmdexec.Args{})
+	themeRun(t, a, "theme.editor", cmdexec.Empty{})
 	tt := ui.NewTester(a.themeEditorView, 1000, 900)
 	if err := tt.Click("ui.Background color"); err != nil {
 		t.Fatal(err)
 	}
-	roots := len(a.commands.order)
+	roots := a.commands.Len()
 	if err := tt.Click("Green"); err != nil {
 		t.Fatal(err)
 	}
-	if themeShown(a).Draft.Colors["ui.Background"] != "#22c55e" || len(a.commands.order) != roots+1 {
+	if themeShown(a).Draft.Colors["ui.Background"] != "#22c55e" || a.commands.Len() != roots+1 {
 		t.Fatal("native picker did not publish actual color", themeShown(a).Draft.Colors["ui.Background"], a.error)
 	}
-	r, _ := a.UICommandResult(a.commands.order[len(a.commands.order)-1])
+	r, _ := a.UICommandResult(a.commands.LatestID())
 	if r.CommandID != "theme.draft" || len(presentationFacts(r, "theme.draft.applied")) != 1 {
 		t.Fatal("picker bypassed formal draft", r.Status, r.Error)
 	}
 	if !tt.HasText("Red") {
 		t.Fatal("publishing picker color unexpectedly closed gesture")
 	}
-	themeRun(t, a, "theme.duplicate", cmdexec.Args{Target: "ocean"})
+	themeRun(t, a, "theme.duplicate", themeExample{Target: "ocean"})
 	before := themeReport(a)
-	roots = len(a.commands.order)
+	roots = a.commands.Len()
 	_ = tt.Click("Red")
 	tt.Frame()
-	if len(a.commands.order) != roots || !reflect.DeepEqual(before, themeReport(a)) {
+	if a.commands.Len() != roots || !reflect.DeepEqual(before, themeReport(a)) {
 		t.Fatal("old popup changed replacement draft", a.error)
 	}
 }
 
 func TestThemeUIActualImportCancelRejectsQueuedResult(t *testing.T) {
 	a, _, _ := operationFixture(t)
-	themeRun(t, a, "theme.editor", cmdexec.Args{})
+	themeRun(t, a, "theme.editor", cmdexec.Empty{})
 	queue, wait := gitSettingQueue(t, a)
 	path := filepath.Join(t.TempDir(), "import.json")
 	data, err := json.Marshal(themeShown(a).Draft)
@@ -230,7 +230,7 @@ func TestThemeUIActualImportCancelRejectsQueuedResult(t *testing.T) {
 	if err := tt.ChooseMenuItem("导入"); err != nil {
 		t.Fatal(err)
 	}
-	id := a.commands.order[len(a.commands.order)-1]
+	id := a.commands.LatestID()
 	late := commandRecordCallback(t, queue)
 	if !a.chooseJob.Busy {
 		t.Fatal("import already settled before owner callback")

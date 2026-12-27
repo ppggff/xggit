@@ -1,5 +1,7 @@
-// Cross-feature coordination. Resolve stable targets and publish tab changes under the original execution.
 package app
+
+// Cross-feature coordination. Resolve stable targets and publish tab changes under the
+// original execution.
 
 import (
 	"fmt"
@@ -79,7 +81,7 @@ func (a *App) resolveWorkspace(change workspace.Change) (*workspaceIntent, error
 		}
 	} else {
 		var err error
-		s, p, err = a.commandOwnerPage(cmdexec.Args{Page: change.Page, Repository: change.Repository}, func(p *page) bool { return p != nil })
+		s, p, err = a.commandOwnerPage(cmdexec.Address{Page: change.Page, Repository: change.Repository}, func(p *page) bool { return p != nil })
 		if err != nil {
 			return nil, err
 		}
@@ -164,7 +166,7 @@ func (a *App) applyWorkspace(e *cmdexec.Execution) error {
 			cancelResultOpen(a.current())
 			if v.change.Action == workspace.ActivatePage {
 				cancelResultOpen(s)
-				s.workJob.Stop()
+				s.stopWorktreeRead()
 				stopLegacyLocation(s)
 			}
 		case workspace.ClosePage:

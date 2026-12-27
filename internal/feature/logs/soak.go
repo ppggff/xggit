@@ -4,12 +4,38 @@ package logs
 
 import (
 	"reflect"
+	"slices"
 
 	"xggit/internal/diagnostic"
 )
 
-// Entries are the records that the console has read.
-func (l *Engine) Entries() []diagnostic.Entry { return l.content.entries }
+// SoakTargets takes the same two keys the native probe can choose before
+// submitting its filter commands. Do not pass the console's entries to it.
+func (l *Engine) SoakTargets() (history, detail string) {
+	for _, e := range slices.Backward(l.content.entries) {
+		if history == "" && e.Kind == "app" && e.Operation == "load-history" {
+			history = Key(e)
+		}
+		if detail == "" && e.Detail != nil {
+			detail = Key(e)
+		}
+		if history != "" && detail != "" {
+			break
+		}
+	}
+	return history, detail
+}
+
+// LatestID is the last observed record of the native exercise's run.
+func (l *Engine) LatestID(run string) uint64 {
+	var latest uint64
+	for _, e := range l.content.entries {
+		if e.Run == run {
+			latest = max(latest, e.ID)
+		}
+	}
+	return latest
+}
 
 // Differences compares what the console shows with a full merge and a full
 // filter of what it has read.

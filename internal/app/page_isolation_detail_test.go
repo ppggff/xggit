@@ -61,7 +61,7 @@ func TestPageIsolationDetailTargetDuringReadAndRecovery(t *testing.T) {
 	oldText := bodyTextForTest(t, p, "new")
 	tt := ui.NewTester(func(c *ui.Context) { a.detailView(c, s, p) }, 1000, 550)
 	target := p.timeline.ID(1)
-	r := selectHistory(t, a, p, cmdexec.Args{Mode: "replace", Commits: []string{target}})
+	r := selectHistory(t, a, p, historyChoiceInput{Mode: "replace", Commits: []string{target}})
 	if r.Status != "accepted" || !detailTargetPending(p) || renderedDetailPage(p) != old {
 		t.Fatal("cross-target read did not retain the original display")
 	}
@@ -73,11 +73,11 @@ func TestPageIsolationDetailTargetDuringReadAndRecovery(t *testing.T) {
 		!old.loadingSnapshot || bodyTextForTest(t, old, "new") != oldText {
 		t.Fatal("file list or Diff was cleared while preparing the new target")
 	}
-	commands := len(a.commands.order)
+	commands := a.commands.Len()
 	if err := tt.Click("other.txt"); err != nil {
 		t.Fatal(err)
 	}
-	if len(a.commands.order) != commands {
+	if a.commands.Len() != commands {
 		t.Fatal("the snapshot's file row dispatched a command")
 	}
 	state := a.UIState().Repositories[0].Pages[0]
@@ -86,7 +86,7 @@ func TestPageIsolationDetailTargetDuringReadAndRecovery(t *testing.T) {
 		state.DisplayedTarget.Commit != old.commit.OID || state.DisplayedTarget.File != old.currentPath {
 		t.Fatal("query or commands expose old body as new target")
 	}
-	attempt := a.ExecuteUICommand(a.pageCommandRequest("file.select", string(cmdexec.EncodeArgs(cmdexec.Args{Page: p.id, Path: "other.txt"}))))
+	attempt := a.ExecuteUICommand(a.pageCommandRequest("file.select", string(cmdexec.EncodeArgs(tabExample{Page: p.id, Path: "other.txt"}))))
 	if attempt.Status != "rejected" {
 		t.Fatal("old displayed file could be selected during the new read", attempt)
 	}

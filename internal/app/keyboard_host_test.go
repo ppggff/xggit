@@ -3,7 +3,7 @@ package app
 import (
 	"github.com/egoist/mygo/ui"
 	"testing"
-	"xggit/internal/cmdexec"
+
 	"xggit/internal/keyboardcommand"
 	"xggit/internal/keyboardui"
 )
@@ -18,13 +18,13 @@ func TestGlobalShortcutOriginalDocumentRejectsReplacedContent(t *testing.T) {
 	if old == next {
 		next = "README.md"
 	}
-	readRun(t, a, wait, "file.select", cmdexec.Args{Path: next})
+	readRun(t, a, wait, "file.select", fileSelectionInput{Path: next})
 	if p.currentPath == old {
 		t.Fatal("fixture did not actually replace file")
 	}
-	roots := len(a.commands.order)
+	roots := a.commands.Len()
 	tt.Key(ui.Cmd, ui.Key4)
-	if len(a.commands.order) != roots || a.keyboard.Waiting().Key != "" || p.currentPath != next {
+	if a.commands.Len() != roots || a.keyboard.Waiting().Key != "" || p.currentPath != next {
 		t.Fatal("old shortcut targeted replacement document", a.keyboard, a.error)
 	}
 }
@@ -33,11 +33,11 @@ func TestLogNativeFocusSnapshotInstallDoesNotAdvanceBusinessSerial(t *testing.T)
 	a, _ := logDetailTester(t)
 	key := "diagnostic/detail/" + a.logs.State.Section()
 	a.resume = &workspaceRuntime{restoreFocus: key, inputs: map[string]inputPosition{}, restoreInputs: map[string]inputPosition{}}
-	serial, roots := logFocus(a), len(a.commands.order)
+	serial, roots := logFocus(a), a.commands.Len()
 	tt := ui.NewTester(func(c *ui.Context) { a.beginWorkspaceFrame(); a.logRecordView(c); a.endWorkspaceFrame(c) }, 1100, 800)
 	settleKeyboard(tt)
 	reading, ok := a.logs.DrawnText()
-	if !ok || !reading.Focused || logFocus(a) != serial || len(a.commands.order) != roots || a.resume.restoreFocus != "" {
+	if !ok || !reading.Focused || logFocus(a) != serial || a.commands.Len() != roots || a.resume.restoreFocus != "" {
 		t.Fatal("native log restore replayed semantic focus or failed installation", reading.Focused, a.keyboardSnapshot(), a.error)
 	}
 }

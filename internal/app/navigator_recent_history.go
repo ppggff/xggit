@@ -1,5 +1,8 @@
 package app
 
+// Cross-feature coordination. Recover the history reading policy and window for a recently
+// visited page.
+
 import (
 	"context"
 	"fmt"
@@ -58,9 +61,10 @@ func readRecentHistoryPage(ctx context.Context, r *gitread.Repo, query gitread.Q
 		}
 	}
 	return func(p *page) {
-		p.pageState = p.withTitle("提交 · " + gitread.Short(q.Tips[0]))
-		p.timeline = p.timeline.WithQuery(q)
-		p.timeline = p.timeline.WithDraft(p.timeline.Draft().Show(q)).WithFollow(q.Follow)
-		p.timeline, p.historyIndex = p.timeline.Accept(commits, layout).WithMore(more).WithCanFold(can), index
+		p.installPageState(p.withTitle("提交 · " + gitread.Short(q.Tips[0])))
+		p.installTimeline(p.timeline.WithQuery(q))
+		p.installTimeline(p.timeline.WithDraft(p.timeline.Draft().Show(q)).WithFollow(q.Follow))
+		p.installTimeline(p.timeline.Accept(commits, layout).WithMore(more).WithCanFold(can))
+		p.installHistoryIndex(index)
 	}, nil
 }

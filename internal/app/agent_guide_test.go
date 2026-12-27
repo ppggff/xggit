@@ -22,7 +22,7 @@ func TestAgentGuideSettingsCopyFollowsLanguage(t *testing.T) {
 			a, _, _ := collaborationFixture(t)
 			a.prefs.Language = tc.locale
 			a.refreshTheme()
-			auxiliaryRun(t, a, "settings.open", cmdexec.Args{})
+			auxiliaryRun(t, a, "settings.open", cmdexec.Empty{})
 			submitSettings(a, settings.Edit{Category: "connection"})
 			tt := ui.NewTester(func(c *ui.Context) { a.bindClipboard(c); a.managementView(c) }, 530, 590)
 			tt.SetLocale(tc.locale)
@@ -47,8 +47,8 @@ func TestAgentGuideSettingsCopyFollowsLanguage(t *testing.T) {
 
 func TestAgentGuideInspectionChain(t *testing.T) {
 	a, p, wait := collaborationFixture(t)
-	readRun(t, a, wait, "history.filters.clear", cmdexec.Args{})
-	readRun(t, a, wait, "todo.open", cmdexec.Args{})
+	readRun(t, a, wait, "history.filters.clear", cmdexec.Empty{})
+	readRun(t, a, wait, "todo.open", cmdexec.Empty{})
 	creationGit(t, p.repo.Path, "commit", "--allow-empty", "-m", "New while in Todo")
 	a.prefs.AutomationEnabled = true
 	a.prefs.AutomationContentRead = true

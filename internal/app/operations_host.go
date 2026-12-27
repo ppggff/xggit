@@ -1,5 +1,8 @@
 package app
 
+// Native mount. Present operations and undo feedback and consume actions from the displayed
+// panel.
+
 import (
 	"fmt"
 	"slices"
@@ -148,6 +151,6 @@ func (a *App) operationsView(c *ui.Context) {
 	report := a.operationsUI.Render(c, f.Model)
 	a.operations.Drawn(f.Panel)
 	if err := a.consumeOperations(f, report); err != nil {
-		a.error = err.Error()
+		a.reportError(err.Error())
 	}
 }

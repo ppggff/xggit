@@ -1,5 +1,8 @@
 package app
 
+// Native mount. Resolve tree reports against the displayed rows and submit addressed list
+// commands.
+
 import (
 	"encoding/json"
 	"fmt"
@@ -42,6 +45,7 @@ func (a *App) consumeFileTreeReport(f fileTreeFrame, report filetreeui.Report) e
 		}
 		args := feature.ColumnArguments(tablecolumns.Layout{Order: report.Reading.ColumnOrder, Widths: report.Reading.ColumnWidths})
 		args.ProjectionToken = a.filesColumnsState(f.page).Token
+
 		port := mountedFileTreeCommands{app: a, frame: f, source: "button"}
 		if err := port.submit("files.columns", args); err != nil {
 			return err
@@ -84,8 +88,8 @@ type mountedFileTreeCommands struct {
 	source string
 }
 
-func (m mountedFileTreeCommands) submit(id string, args cmdexec.Args) error {
-	args.Page, args.Repository = m.frame.guard.Owner.PageID, m.frame.guard.Owner.RepoIdentity
+func (m mountedFileTreeCommands) submit(id string, input cmdexec.Scoped) error {
+	args := input.WithOwner(cmdexec.Address{Page: m.frame.guard.Owner.PageID, Repository: m.frame.guard.Owner.RepoIdentity})
 	return m.execute(UICommandRequest{Version: UICommandSchema, ID: id, Arguments: cmdexec.EncodeArgs(args)})
 }
 
@@ -121,10 +125,10 @@ func (m mountedFileTreeCommands) SelectFile(path string) error {
 	if !ok || node.Folder {
 		return fmt.Errorf("原文件目标不存在")
 	}
-	return m.submit("file.select", cmdexec.Args{Path: files.Path(path)})
+	return m.submit("file.select", fileSelectionInput{Path: files.Path(path)})
 }
 func (m mountedFileTreeCommands) Expand(changes []filetreeview.Expansion) error {
-	args := cmdexec.Args{Tree: "files", ProjectionToken: fileTreeToken(m.frame.page)}
+	args := files.Expansion{Tree: "files", ProjectionToken: fileTreeToken(m.frame.page)}
 	for _, change := range changes {
 		args.TreeChanges = append(args.TreeChanges, cmdexec.DirectoryChange{Target: change.Target, Expanded: change.Expanded, Recursive: change.Recursive})
 	}
@@ -140,4 +144,24 @@ func (m mountedFileTreeCommands) Choose(key, row string) error {
 		return fmt.Errorf("文件树控件缺少正式命令")
 	}
 	return m.execute(UICommandRequest{Version: UICommandSchema, ID: action.Command, Arguments: action.Arguments})
+}
+
+type fileSelectionInput struct {
+	cmdexec.Empty
+	Repository string `json:"repository,omitempty"`
+	Page       string `json:"page,omitempty"`
+	Path       string `json:"path,omitempty"`
+}
+
+func (v fileSelectionInput) WithOwner(owner cmdexec.Address) cmdexec.Payload {
+	v.Repository, v.Page = owner.Repository, owner.Page
+	return v
+}
+
+func (a *App) beginFileTreeMount() { a.fileTreeMount.rendered = false }
+
+func (a *App) releaseHiddenFileTree() {
+	if a.fileTreeUI != nil && a.fileTreeMount.releaseHidden((*page).captureFilesComponentPose, a.fileTreeUI.ReleaseScenes) {
+		a.fileTreeRows = fileTreeRowsProjection{}
+	}
 }

@@ -1,5 +1,8 @@
 package app
 
+// Cross-feature coordination. Match a repository snapshot to the session and page still
+// waiting for that read.
+
 import (
 	"context"
 	"errors"
@@ -41,7 +44,7 @@ func (a *App) readRepositorySnapshot(location string) {
 	if saved, ok := a.startup.First(location); ok {
 		copy, err := cloneCatalogReading(saved)
 		if err != nil {
-			a.error = err.Error()
+			a.reportError(err.Error())
 			return
 		}
 		v.saved = &copy
@@ -50,7 +53,7 @@ func (a *App) readRepositorySnapshot(location string) {
 		if saved, ok := a.catalogReading(v.ref); ok && saved.Path == location {
 			copy, err := cloneCatalogReading(saved)
 			if err != nil {
-				a.error = err.Error()
+				a.reportError(err.Error())
 				return
 			}
 			v.saved = &copy
@@ -70,11 +73,11 @@ func (a *App) readRepositorySnapshot(location string) {
 		}, nil
 	})
 	v.generation = a.openJob.Seq
-	a.openJob.OnResult = func(err error) {
+	a.openJob.Observe(func(err error) {
 		if err != nil {
 			a.publishRepositorySnapshotRead(v, historyread.Repository{}, err)
 		}
-	}
+	})
 }
 
 func (a *App) repositorySnapshotReadCurrent(v *repositorySnapshotRead) bool {
@@ -90,7 +93,7 @@ func (a *App) repositorySnapshotReadCurrent(v *repositorySnapshotRead) bool {
 func (a *App) publishRepositorySnapshotRead(v *repositorySnapshotRead, result historyread.Repository, readErr error) bool {
 	if !a.repositorySnapshotReadCurrent(v) {
 		if v != nil && v.generation == a.openJob.Seq {
-			a.openJob.Result, a.openJob.Completed = "canceled", false
+			a.openJob.Invalidate("canceled")
 		}
 		return false
 	}
@@ -102,13 +105,12 @@ func (a *App) publishRepositorySnapshotRead(v *repositorySnapshotRead, result hi
 			previous := a.current()
 			activate := !a.startup.Navigated() && a.navigationFocus() == v.focus && previous == v.foreground && (previous == nil || previous.current() == v.page)
 			a.addUnavailable(*v.saved, readErr, activate)
-			a.openJob.Err = ""
+			a.openJob.ReportError("")
 		}
 		return false
 	}
 	if v.resources.binding == nil || result.Repo == nil || result.Location != v.location || v.expected != "" && result.Repo.Identity() != v.expected {
-		a.openJob.Err = "仓库恢复结果与原目标不匹配"
-		a.openJob.Result, a.openJob.Completed = "failed", false
+		a.openJob.SetOutcome("failed", false, "仓库恢复结果与原目标不匹配")
 		return false
 	}
 	r := result.Repo

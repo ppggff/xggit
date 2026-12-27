@@ -25,13 +25,13 @@ import (
 func blameFixture(t *testing.T) (*App, *page, func(cmdexec.Result) cmdexec.Result) {
 	t.Helper()
 	a, source, wait := readingFixture(t)
-	readRun(t, a, wait, "file.blame", cmdexec.Args{Path: "README.md", Revision: source.Comparison.New})
+	readRun(t, a, wait, "file.blame", tabExample{Path: "README.md", Revision: source.Comparison.New})
 	return a, a.current().current(), wait
 }
 func TestBlameColumnsFactsSaveFailureRetryAndSnapshotInstallation(t *testing.T) {
 	a, p, _ := blameFixture(t)
 	ensureUndoStorage(t, a)
-	args := cmdexec.Args{Page: p.id, ColumnOrder: []string{"author", "commit", "line", "text"}, ColumnWidths: []cmdexec.ColumnWidth{{ID: "author", Width: "140"}}}
+	args := rectExample{Page: p.id, ColumnOrder: []string{"author", "commit", "line", "text"}, ColumnWidths: []cmdexec.ColumnWidth{{ID: "author", Width: "140"}}}
 	result := a.ExecuteUICommand(a.pageCommandRequest("blame.columns", string(cmdexec.EncodeArgs(args))))
 	if result.Status != "completed" || a.tabLayouts[p.kind].Primary.Widths["author"] != 140 || len(presentationFacts(result, "reading.presentation.applied")) != 1 {
 		t.Fatal(result)
@@ -86,10 +86,10 @@ func TestBlameColumnsFactsSaveFailureRetryAndSnapshotInstallation(t *testing.T) 
 			t.Fatal("valid current layout lost")
 		}
 	}
-	original, roots := cmdkernel.Key(capturePage(p)), len(a.commands.order)
-	for _, bad := range []cmdexec.Args{{ColumnWidths: []cmdexec.ColumnWidth{{ID: "author", Width: "NaN"}}}, {ColumnOrder: []string{"author", "author"}}, {ColumnOrder: []string{"unknown"}}, {ColumnOrder: []string{"author"}, ProjectionToken: "stale"}} {
+	original, roots := cmdkernel.Key(capturePage(p)), a.commands.Len()
+	for _, bad := range []rectExample{{ColumnWidths: []cmdexec.ColumnWidth{{ID: "author", Width: "NaN"}}}, {ColumnOrder: []string{"author", "author"}}, {ColumnOrder: []string{"unknown"}}, {ColumnOrder: []string{"author"}, ProjectionToken: "stale"}} {
 		r := a.ExecuteUICommand(a.pageCommandRequest("blame.columns", string(cmdexec.EncodeArgs(bad))))
-		if r.Status != "rejected" || cmdkernel.Key(capturePage(p)) != original || len(a.commands.order) != roots {
+		if r.Status != "rejected" || cmdkernel.Key(capturePage(p)) != original || a.commands.Len() != roots {
 			t.Fatal("invalid layout changed state", r)
 		}
 	}
@@ -109,11 +109,11 @@ func TestBlameNativePendingRelativeGestureCannotAcquireNewSelection(t *testing.T
 			}
 			x, y := rect.X+rect.W/2, rect.Y+rect.H/2
 			tt.Press(x, y)
-			readRun(t, a, wait, "blame.select", cmdexec.Args{Line: "1", Reveal: cmdexec.Bool(false)})
-			roots := len(a.commands.order)
+			readRun(t, a, wait, "blame.select", searchExample{Line: "1", Reveal: cmdexec.Bool(false)})
+			roots := a.commands.Len()
 			tt.Frame()
 			tt.Release(x, y)
-			if len(a.commands.order) != roots || p.blame.Row() != 0 {
+			if a.commands.Len() != roots || p.blame.Row() != 0 {
 				t.Fatal("pending gesture targeted replacement selection", a.error)
 			}
 		})
@@ -135,17 +135,17 @@ func TestBlameNativeColumnsPreviewIsNotSavedAndReleasePublishesOneRoot(t *testin
 			break
 		}
 	}
-	roots := len(a.commands.order)
+	roots := a.commands.Len()
 	tt.Press(x, y)
 	tt.Move(x-25, y)
-	if len(a.commands.order) != roots || len(captureReading(p).BlameColumns.Widths) != 0 {
+	if a.commands.Len() != roots || len(captureReading(p).BlameColumns.Widths) != 0 {
 		t.Fatal("drag preview leaked into business snapshot")
 	}
 	tt.Release(x-25, y)
-	if len(a.commands.order) != roots+1 || a.tabLayouts[p.kind].Primary.Widths["commit"] <= 0 {
+	if a.commands.Len() != roots+1 || a.tabLayouts[p.kind].Primary.Widths["commit"] <= 0 {
 		t.Fatal("release did not publish actual columns", a.error, a.tabLayouts[p.kind].Primary)
 	}
-	result := mustUICommandResult(t, a, a.commands.order[len(a.commands.order)-1])
+	result := mustUICommandResult(t, a, a.commands.LatestID())
 	if result.CommandID != "blame.columns" || result.Status != "completed" || len(presentationFacts(result, "reading.presentation.applied")) != 1 {
 		t.Fatal(result)
 	}
@@ -172,7 +172,7 @@ func TestBlameNativeScrollRefreshSuccessFailureAndSnapshotKeepViewport(t *testin
 	if err != nil {
 		t.Fatal(err)
 	}
-	readRun(t, a, wait, "file.blame", cmdexec.Args{Path: "long.txt", Revision: strings.TrimSpace(string(oid))})
+	readRun(t, a, wait, "file.blame", tabExample{Path: "long.txt", Revision: strings.TrimSpace(string(oid))})
 	p = a.current().current()
 	tt := ui.NewTester(func(c *ui.Context) { a.blameView(c, a.current(), p) }, 850, 330)
 	list, ok := tt.Find("Blame 列表")
@@ -186,12 +186,12 @@ func TestBlameNativeScrollRefreshSuccessFailureAndSnapshotKeepViewport(t *testin
 		t.Fatal("actual native scroll did not move", wanted)
 	}
 	// A line that is chosen without scrolling also records where the list is.
-	readRun(t, a, wait, "blame.select", cmdexec.Args{Line: "2", Reveal: cmdexec.Bool(false)})
+	readRun(t, a, wait, "blame.select", searchExample{Line: "2", Reveal: cmdexec.Bool(false)})
 	if p.blame.Row() != 1 || p.blame.Position() != wanted {
 		t.Fatal("selection did not record the position", p.blame.Row(), p.blame.Position(), wanted)
 	}
 	selected := p.blame.Row()
-	readRun(t, a, wait, "page.refresh", cmdexec.Args{})
+	readRun(t, a, wait, "page.refresh", cmdexec.Empty{})
 	tt.Frame()
 	if p.blameViewport() != wanted || p.blame.Row() != selected {
 		t.Fatal("refresh lost current native pose", wanted, p.blameViewport())
@@ -234,13 +234,13 @@ func TestBlameNativeScrollRefreshSuccessFailureAndSnapshotKeepViewport(t *testin
 	b.sessions = workspacenav.Of(owner)
 	q := fileSelectionQueue(b)
 	dest.awaitRestore(&saved)
-	roots := len(b.commands.order)
+	roots := b.commands.Len()
 	b.readRestoredPage(owner, dest)
 	for dest.primaryJob.Busy {
 		fileSelectionApply(t, q)
 	}
 	ui.NewTester(func(c *ui.Context) { b.blameView(c, owner, dest) }, 850, 330).Frame()
-	if dest.blameViewport() != wanted || dest.blame.Row() != selected || len(b.commands.order) != roots || dest.blame.Delivery().Version != 0 || dest.timeline.Draft().Text() != "unsubmitted blame draft" {
+	if dest.blameViewport() != wanted || dest.blame.Row() != selected || b.commands.Len() != roots || dest.blame.Delivery().Version != 0 || dest.timeline.Draft().Text() != "unsubmitted blame draft" {
 		t.Fatal("cold snapshot lost state or replayed", dest.blameViewport(), dest.timeline.Draft().Text(), b.error)
 	}
 }
@@ -272,7 +272,7 @@ func TestBlameReadQueuedLateResultCannotReplaceClosedOrSupersededPage(t *testing
 				}
 				a.cancelTaskFromUI(request)
 			case "close":
-				themeRun(t, a, "page.close", cmdexec.Args{Page: p.id})
+				themeRun(t, a, "page.close", cmdexec.Address{Page: p.id})
 			case "replace":
 				p.currentPath = "replacement.txt"
 			}
@@ -307,9 +307,9 @@ func TestBlameHostRejectsFrozenMenuAndRowFromReplacedFrame(t *testing.T) {
 	row, _ := frame.model.Document().Row(0)
 	action := blameui.Action{Scene: frame.drawn.Values.Scene, DocumentID: frame.drawn.Document, Token: frame.token, Kind: "select", Source: "button", Line: row.Line, OID: row.OID}
 	p.sourceRev = "replacement"
-	roots := len(a.commands.order)
+	roots := a.commands.Len()
 	err := a.consumeBlameReport(frame, blameui.Report{Scene: frame.drawn.Values.Scene, DocumentID: frame.drawn.Document, Actions: []blameui.Action{action}})
-	if err == nil || len(a.commands.order) != roots {
+	if err == nil || a.commands.Len() != roots {
 		t.Fatal("old row acquired replacement page")
 	}
 }
@@ -326,24 +326,24 @@ func TestBlameNativeIdentityMenuCopiesOriginalRowAndRejectsLaterSelection(t *tes
 				t.Fatal("missing native row menu")
 			}
 			if stale {
-				readRun(t, a, wait, "blame.select", cmdexec.Args{Line: "2", Reveal: cmdexec.Bool(false)})
+				readRun(t, a, wait, "blame.select", searchExample{Line: "2", Reveal: cmdexec.Bool(false)})
 				tt.Frame()
 			}
-			roots := len(a.commands.order)
+			roots := a.commands.Len()
 			beforeClipboard := tt.Clipboard()
 			if err := tt.ChooseMenuItem("搜索作者", "复制姓名"); err != nil {
 				t.Fatal(err)
 			}
 			if stale {
-				if len(a.commands.order) != roots || tt.Clipboard() != beforeClipboard {
-					t.Fatal("old row menu acquired new selection", a.error, len(a.commands.order)-roots, tt.Clipboard(), beforeClipboard)
+				if a.commands.Len() != roots || tt.Clipboard() != beforeClipboard {
+					t.Fatal("old row menu acquired new selection", a.error, a.commands.Len()-roots, tt.Clipboard(), beforeClipboard)
 				}
 				return
 			}
-			if tt.Clipboard() != "Reading Fixture" || len(a.commands.order) != roots+1 {
-				t.Fatal("original row identity copy failed", tt.Clipboard(), a.error, len(a.commands.order)-roots)
+			if tt.Clipboard() != "Reading Fixture" || a.commands.Len() != roots+1 {
+				t.Fatal("original row identity copy failed", tt.Clipboard(), a.error, a.commands.Len()-roots)
 			}
-			result := mustUICommandResult(t, a, a.commands.order[len(a.commands.order)-1])
+			result := mustUICommandResult(t, a, a.commands.LatestID())
 			if result.CommandID != "clipboard.copy" || result.Status != "completed" || len(presentationFacts(result, "clipboard.written")) != 1 {
 				t.Fatal("missing actual clipboard fact", result)
 			}

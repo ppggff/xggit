@@ -1,6 +1,7 @@
-// Cross-feature coordination. Bridge this owner's checkpoint to the
-// original workspace schema without replaying its commands.
 package app
+
+// Cross-feature coordination. Link message and information positions to the saved selection
+// and unpublished file.
 
 import (
 	"xggit/internal/feature/detail"

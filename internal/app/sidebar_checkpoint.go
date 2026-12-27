@@ -1,6 +1,7 @@
-// Cross-feature coordination. Bridge this owner's checkpoint to the
-// original workspace schema without replaying its commands.
 package app
+
+// Cross-feature coordination. Match saved sidebar choices and order to restored pages and
+// pending targets.
 
 import (
 	"maps"

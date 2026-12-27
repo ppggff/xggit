@@ -51,7 +51,7 @@ func TestProgressiveBranchHistoryRetainsLiveSelectionAndReading(t *testing.T) {
 		}
 		return total
 	}
-	readRun(t, a, wait, "repo.open", cmdexec.Args{Path: dir})
+	readRun(t, a, wait, "repo.open", sourceExample{Path: dir})
 	s := a.current()
 	p := s.current()
 	if p.timeline.Len() != 2100 {
@@ -69,7 +69,7 @@ func TestProgressiveBranchHistoryRetainsLiveSelectionAndReading(t *testing.T) {
 		}
 	}
 	scope := func(name string) cmdexec.Result {
-		return a.ExecuteUICommand(a.pageExportRequest("history.scope", cmdexec.Args{Page: p.id, Mode: "only", Target: "refs/heads/" + name}))
+		return a.ExecuteUICommand(a.pageExportRequest("history.scope", historyMenuInput{Page: p.id, Mode: "only", Target: "refs/heads/" + name}))
 	}
 	// In the native startup path the first open can finish with the default
 	// executor before its independent version probe is installed.
@@ -102,7 +102,7 @@ func TestProgressiveBranchHistoryRetainsLiveSelectionAndReading(t *testing.T) {
 	}
 	cursor := p.timeline.ID(37)
 	anchor := p.timeline.ID(49)
-	choose := a.ExecuteUICommand(a.pageExportRequest("history.select", cmdexec.Args{Page: p.id, Mode: "replace", Commits: []string{cursor}, Cursor: cursor}))
+	choose := a.ExecuteUICommand(a.pageExportRequest("history.select", historyChoiceInput{Page: p.id, Mode: "replace", Commits: []string{cursor}, Cursor: cursor}))
 	if choose.Status != "accepted" && choose.Status != "completed" {
 		t.Fatal(choose.Error)
 	}
@@ -138,7 +138,7 @@ func TestProgressiveBranchHistoryRetainsLiveSelectionAndReading(t *testing.T) {
 
 	// A deep cursor stays in the first batch even when its absolute row changes.
 	deep := p.timeline.ID(1100)
-	pick := a.ExecuteUICommand(a.pageExportRequest("history.select", cmdexec.Args{Page: p.id, Mode: "replace", Commits: []string{deep}, Cursor: deep}))
+	pick := a.ExecuteUICommand(a.pageExportRequest("history.select", historyChoiceInput{Page: p.id, Mode: "replace", Commits: []string{deep}, Cursor: deep}))
 	for p.detailJob.Busy || p.fileJob.Busy {
 		next()
 	}
@@ -161,7 +161,7 @@ func TestProgressiveBranchHistoryRetainsLiveSelectionAndReading(t *testing.T) {
 	if extra := summaryInput() - beforeDeep; extra != int64(10*(len(deep)+1)) {
 		t.Fatalf("expected only ten missing IDs on stdin, got %d bytes", extra)
 	}
-	undo := a.ExecuteUICommand(a.pageExportRequest("history.undo", cmdexec.Args{}))
+	undo := a.ExecuteUICommand(a.pageExportRequest("history.undo", cmdexec.Empty{}))
 	for p.primaryJob.Busy || p.detailJob.Busy {
 		next()
 	}

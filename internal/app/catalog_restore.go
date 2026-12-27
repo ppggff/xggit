@@ -1,5 +1,8 @@
 package app
 
+// Cross-feature coordination. Match saved source identities and drop readings for retired
+// catalog entries.
+
 import (
 	"xggit/internal/gitread"
 	"xggit/internal/repocatalog"
@@ -30,7 +33,7 @@ func (a *App) recordCatalogSSH(r *gitread.Repo) error {
 		profile.ID = c.InternExecution(profile)
 		var name *string
 		if !e.Managed {
-			value := repoName(&session{repo: r})
+			value := discoveredName(r)
 			name = &value
 		}
 		_, err = c.Manage(ref.SourceID, name, nil, nil, profile.ID, nil)

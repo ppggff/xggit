@@ -64,13 +64,13 @@ func operationsUISource(r *Report, rel string, file *ast.File) {
 				case *ast.FuncLit:
 					issue("assembly captures business closure")
 				case *ast.CallExpr:
-					if !slices.Contains([]string{"operationsui.New", "a.operations.State.Open", "a.operations.Mount", "a.bindClipboard", "a.operationsPanel", "a.operationsUI.Render", "a.operations.Drawn", "a.consumeOperations", "err.Error"}, nodePublicationText(x.Fun)) {
+					if !slices.Contains([]string{"operationsui.New", "a.operations.State.Open", "a.operations.Mount", "a.bindClipboard", "a.operationsPanel", "a.operationsUI.Render", "a.operations.Drawn", "a.consumeOperations", "a.reportError", "err.Error"}, nodePublicationText(x.Fun)) {
 						issue("assembly executes unbounded helper")
 					}
 				case *ast.AssignStmt:
 					if x.Tok != token.DEFINE {
 						for _, lhs := range x.Lhs {
-							if !slices.Contains([]string{"a.operationsUI", "a.error"}, nodePublicationText(lhs)) {
+							if !slices.Contains([]string{"a.operationsUI"}, nodePublicationText(lhs)) {
 								issue("assembly writes business state")
 							}
 						}

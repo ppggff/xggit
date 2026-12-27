@@ -19,6 +19,7 @@ func TestCommandReadingRejectsCoreNativeAndDuplicateState(t *testing.T) {
 		{"internal/app/helper.go", `import e "github.com/egoist/mygo/ui/editor";type hidden e.State`, "Core retains native reader capability"},
 		{"internal/app/helper.go", `import . "github.com/egoist/mygo/ui/editor";type hidden State`, "Core imports hidden native reader namespace"},
 		{"internal/app/helper.go", `type readerMount struct{hidden nativeAlias}`, "model retains native or duplicate reading"},
+		{"internal/app/helper.go", `type textReaderIntent struct{beforeKey string}`, "model retains native or duplicate reading"},
 		{"internal/app/helper.go", `type readerIntent struct{resolve func()(*readerMount,error)}`, "model retains native or duplicate reading"},
 		{"internal/app/helper.go", `type uiCommandPanel struct{retainedReading *editor.ReadingState}`, "retired native model or duplicate state returned"},
 		{"internal/app/helper.go", `type commandText struct{reading editor.ReadingState}`, "model retains native or duplicate reading"},

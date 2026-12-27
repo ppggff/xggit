@@ -19,7 +19,7 @@ import (
 func TestQuickThemeSystemRestoreAndPreviewIsolation(t *testing.T) {
 	a, _, _ := operationFixture(t)
 	a.refreshTheme()
-	themeRun(t, a, "theme.select", cmdexec.Args{Target: "system"})
+	themeRun(t, a, "theme.select", themeExample{Target: "system"})
 	for _, dark := range []bool{true, false} {
 		a.systemDark = dark
 		a.refreshTheme()
@@ -34,17 +34,17 @@ func TestQuickThemeSystemRestoreAndPreviewIsolation(t *testing.T) {
 	if b.prefs.Theme != "system" || !b.colors.Theme().Dark {
 		t.Fatal("system setting did not survive load")
 	}
-	themeRun(t, a, "theme.editor", cmdexec.Args{Target: "accent-dark"})
-	themeRun(t, a, "theme.edit", cmdexec.Args{Name: "Unsubmitted", Role: "ui.Background", Color: "#123456"})
+	themeRun(t, a, "theme.editor", themeExample{Target: "accent-dark"})
+	themeRun(t, a, "theme.edit", themeExample{Name: "Unsubmitted", Role: "ui.Background", Color: "#123456"})
 	draft := themeShown(a)
 	color := a.colors.Theme().Background
-	themeRun(t, a, "theme.select", cmdexec.Args{Target: "macos-light"})
+	themeRun(t, a, "theme.select", themeExample{Target: "macos-light"})
 	a.systemDark = false
 	a.refreshTheme()
 	if !reflect.DeepEqual(draft, themeShown(a)) || a.colors.Theme().Background != color {
 		t.Fatal("quick theme or appearance destroyed preview/draft")
 	}
-	themeRun(t, a, "theme.cancel", cmdexec.Args{})
+	themeRun(t, a, "theme.cancel", cmdexec.Empty{})
 	if a.colors.Theme().Dark || a.prefs.Theme != "macos-light" {
 		t.Fatal("ending preview did not show chosen theme")
 	}
@@ -78,7 +78,7 @@ func TestQuickThemeNativeMenuUsesCommandAndPreservesSettingsDraft(t *testing.T) 
 		if a.prefs.Theme != choice.Value || !reflect.DeepEqual(before, settingsForm(a)) {
 			t.Fatal("native quick theme did not apply or lost settings draft", choice, a.prefs.Theme, a.error)
 		}
-		result := mustUICommandResult(t, a, a.commands.order[len(a.commands.order)-1])
+		result := mustUICommandResult(t, a, a.commands.LatestID())
 		if result.CommandID != "theme.select" || result.Status != "completed" {
 			t.Fatal("menu bypassed command", result)
 		}
@@ -120,7 +120,7 @@ func TestQuickThemeMenuMatchesSettingsCatalog(t *testing.T) {
 			continue
 		}
 		request := header.requests[item.Control.Key]
-		var args cmdexec.Args
+		var args actionExample
 		if err := json.Unmarshal(request.Arguments, &args); err != nil {
 			t.Fatal(err)
 		}
@@ -159,7 +159,7 @@ func TestDiffQuickColumnsUseCommandAndDiffOnly(t *testing.T) {
 			t.Fatal(err)
 		}
 		settleKeyboard(tt)
-		r := mustUICommandResult(t, a, a.commands.order[len(a.commands.order)-1])
+		r := mustUICommandResult(t, a, a.commands.LatestID())
 		if a.effectiveReadingOptions(p).Layout != step.layout || r.CommandID != "editor.configure" || r.Status != "completed" {
 			t.Fatal("quick columns failed", r, a.effectiveReadingOptions(p).Layout)
 		}
@@ -174,7 +174,7 @@ func TestDiffQuickColumnsUseCommandAndDiffOnly(t *testing.T) {
 
 func TestHistoryRegexpIconAndToggleRemainVisible(t *testing.T) {
 	a, p, wait := readingFixture(t)
-	readRun(t, a, wait, "history.search", cmdexec.Args{Query: cmdexec.Text(""), Kind: "message"})
+	readRun(t, a, wait, "history.search", historyMenuInput{Query: cmdexec.Text(""), Kind: "message"})
 	r := historyui.New()
 	tt := ui.NewTester(func(c *ui.Context) {
 		f := a.projectHistory(c, a.current(), p)
@@ -194,7 +194,7 @@ func TestHistoryRegexpIconAndToggleRemainVisible(t *testing.T) {
 	if !p.timeline.Draft().Regexp() {
 		t.Fatal("regexp button did not toggle draft")
 	}
-	result := mustUICommandResult(t, a, a.commands.order[len(a.commands.order)-1])
+	result := mustUICommandResult(t, a, a.commands.LatestID())
 	if result.CommandID != "search.input" || result.Status != "completed" {
 		t.Fatal("regexp bypassed command", result)
 	}

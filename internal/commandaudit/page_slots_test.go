@@ -8,6 +8,8 @@ import (
 
 func TestPageSlotRulesRejectForeignWriters(t *testing.T) {
 	for _, item := range []struct{ rel, source, want string }{
+		{"internal/app/helper.go", `func helper(p *page){p.primaryReady=true}`, "changes outside its owner"},
+		{"internal/app/helper.go", `func helper(p *page){_=&p.primaryReady}`, "escapes its owner"},
 		{"internal/app/helper.go", `func helper(p *page){p.primary.clear()}`, "changes outside its owner"},
 		{"internal/app/helper.go", `func helper(p *page){end:=p.endPrimary;end(1)}`, "changes outside its owner"},
 		{"internal/app/helper.go", `func helper(p *page){p.awaitList(saved)}`, "changes outside its owner"},

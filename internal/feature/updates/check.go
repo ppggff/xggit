@@ -44,7 +44,7 @@ func (v *check) Start(h Host) (feature.Start, error) {
 
 func (v *check) Apply(h Host, e *cmdexec.Execution) error {
 	u := h.Updates()
-	return u.control.ApplyCheck(checkHost{facts{h, &u.task}, h.Answer(e), h.Worker(e, &u.task)}, v.run)
+	return u.control.ApplyCheck(checkHost{facts{h, &u.task}, h.CommandWork().Answer(e), h.CommandWork().Worker(e, &u.task)}, v.run)
 }
 
 func (v *check) TaskGuard(generation uint64) cmdkernel.Guard {
@@ -75,7 +75,7 @@ func (c checkHost) Recorded(version, build string, automatic bool) {
 
 func (c checkHost) Failed(automatic bool) {
 	if automatic {
-		c.slot.Err = ""
+		c.slot.ReportError("")
 	}
 	c.h.Updates().checks.RecordFailure(time.Now())
 }

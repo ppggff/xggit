@@ -15,7 +15,7 @@ import (
 
 func TestTodoListScrollFollowsCommandAndWheel(t *testing.T) {
 	a, history, wait := collaborationFixture(t)
-	readRun(t, a, wait, "todo.open", cmdexec.Args{})
+	readRun(t, a, wait, "todo.open", cmdexec.Empty{})
 	p := a.current().current()
 	for i := 0; i < 45; i++ {
 		body := ""
@@ -56,9 +56,9 @@ func TestTodoListScrollFollowsCommandAndWheel(t *testing.T) {
 	if afterWheel <= 240 {
 		t.Fatalf("wheel did not advance list: %g", afterWheel)
 	}
-	readRun(t, a, wait, "page.activate", cmdexec.Args{Page: history.id})
+	readRun(t, a, wait, "page.activate", cmdexec.Address{Page: history.id})
 	tt.Frame()
-	readRun(t, a, wait, "page.activate", cmdexec.Args{Page: p.id})
+	readRun(t, a, wait, "page.activate", cmdexec.Address{Page: p.id})
 	tt.Frame()
 	if got := pageSnapshot(p).Collaboration.ListScroll; got != afterWheel {
 		t.Fatalf("remount changed saved wheel position: got %g want %g", got, afterWheel)
@@ -71,7 +71,7 @@ func TestCollaborationDiscussionReadingCommandAndWorkspace(t *testing.T) {
 	original := a.collaboration.store.Snapshot()
 	collabRun(t, a, commit, "collaboration.view", collaboration.Request{Kind: "toggle"})
 	commitModel := a.collaborationModel(s, commit, true, nil)
-	readRun(t, a, wait, "todo.open", cmdexec.Args{})
+	readRun(t, a, wait, "todo.open", cmdexec.Empty{})
 	todo := s.current()
 	todoModel := a.collaborationModel(s, todo, false, nil)
 	for _, fixture := range []struct {

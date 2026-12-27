@@ -14,12 +14,12 @@ func TestMaximizeReadingKeepsManualLayoutAndFocus(t *testing.T) {
 		a.prefs.SidebarHidden = hidden
 		settleKeyboard(tt)
 		before := a.effectiveReadingOptions(p)
-		count := len(a.commands.order)
+		count := a.commands.Len()
 		if err := tt.Click("最大化详情"); err != nil {
 			t.Fatal(err, tt.Texts())
 		}
 		settleKeyboard(tt)
-		if !p.info.Focused() || len(a.commands.order) != count+1 || mustUICommandResult(t, a, a.commands.order[count]).CommandID != "layout.detail" {
+		if !p.info.Focused() || a.commands.Len() != count+1 || mustUICommandResult(t, a, a.commands.RequestID(count)).CommandID != "layout.detail" {
 			t.Fatal("maximize did not use layout.detail", a.error)
 		}
 		for _, label := range []string{"历史列表", "侧栏列表"} {
@@ -45,13 +45,13 @@ func TestMaximizeReadingKeepsManualLayoutAndFocus(t *testing.T) {
 		}
 		narrow := ui.NewTester(a.view, 680, 580)
 		settleKeyboard(narrow)
-		if a.effectiveReadingOptions(p) != before || a.prefs.SidebarHidden != hidden || p.filesHidden || p.info.Focused() {
+		if a.effectiveReadingOptions(p) != before || a.prefs.SidebarHidden != hidden || p.files.Hidden() || p.info.Focused() {
 			t.Fatal("window resize changed a manual choice")
 		}
 	}
-	themeRun(t, a, "layout.detail", cmdexec.Args{Page: p.id, Expanded: cmdexec.Bool(true)})
+	themeRun(t, a, "layout.detail", panelExample{Page: p.id, Expanded: cmdexec.Bool(true)})
 	settleKeyboard(tt)
-	themeRun(t, a, "ui.focus", cmdexec.Args{Page: p.id, Target: "sidebar"})
+	themeRun(t, a, "ui.focus", panelExample{Page: p.id, Target: "sidebar"})
 	settleKeyboard(tt)
 	if s.current() != p || p.info.Focused() || a.UIState().Focus.Region != "sidebar" {
 		t.Fatal("explicit sidebar focus failed", a.UIState().Focus)
@@ -60,16 +60,16 @@ func TestMaximizeReadingKeepsManualLayoutAndFocus(t *testing.T) {
 
 func TestUITrialDetailIsLocalToPage(t *testing.T) {
 	a, p, wait := readingFixture(t)
-	readRun(t, a, wait, "layout.detail", cmdexec.Args{Expanded: cmdexec.Bool(true)})
-	readRun(t, a, wait, "code.search", cmdexec.Args{Query: cmdexec.Text("e")})
+	readRun(t, a, wait, "layout.detail", panelExample{Expanded: cmdexec.Bool(true)})
+	readRun(t, a, wait, "code.search", historyExample{Query: cmdexec.Text("e")})
 	if !a.UIState().Layout.SidebarVisible || !p.info.Focused() {
 		t.Fatal("new search page inherited the hidden sidebar")
 	}
-	readRun(t, a, wait, "page.activate", cmdexec.Args{Page: p.id})
+	readRun(t, a, wait, "page.activate", cmdexec.Address{Page: p.id})
 	if !p.info.Focused() || a.UIState().Layout.SidebarVisible {
 		t.Fatal("maximized history was not restored")
 	}
-	readRun(t, a, wait, "layout.detail", cmdexec.Args{Expanded: cmdexec.Bool(false)})
+	readRun(t, a, wait, "layout.detail", panelExample{Expanded: cmdexec.Bool(false)})
 	if !a.UIState().Layout.SidebarVisible {
 		t.Fatal("restore did not reveal the sidebar")
 	}
@@ -118,7 +118,7 @@ func TestUITrialEmptyDiscussionPreservesComposer(t *testing.T) {
 
 func TestUITrialSettingsGroupFitsDefaultDialog(t *testing.T) {
 	a, _, _ := collaborationFixture(t)
-	auxiliaryRun(t, a, "settings.open", cmdexec.Args{})
+	auxiliaryRun(t, a, "settings.open", cmdexec.Empty{})
 	submitSettings(a, settings.Edit{Category: "reading"})
 	tt := ui.NewTester(a.managementView, 1000, 700)
 	settleKeyboard(tt)
@@ -136,19 +136,19 @@ func TestUITrialSettingsGroupFitsDefaultDialog(t *testing.T) {
 
 func TestMaximizeLeavesSingleColumnAndHiddenFilesAlone(t *testing.T) {
 	a, p, wait := readingFixture(t)
-	readRun(t, a, wait, "editor.configure", cmdexec.Args{Scope: "page", Columns: "1", WrapEditor: "diff", Wrap: cmdexec.Bool(true)})
-	readRun(t, a, wait, "layout.panel", cmdexec.Args{Panel: "files", Visible: cmdexec.Bool(false)})
+	readRun(t, a, wait, "editor.configure", displayExample{Scope: "page", Columns: "1", WrapEditor: "diff", Wrap: cmdexec.Bool(true)})
+	readRun(t, a, wait, "layout.panel", panelExample{Panel: "files", Visible: cmdexec.Bool(false)})
 	opts := a.effectiveReadingOptions(p)
-	if opts.Layout != 1 || !opts.Wrap || !p.filesHidden {
+	if opts.Layout != 1 || !opts.Wrap || !p.files.Hidden() {
 		t.Fatal("missing explicit single-column layout", opts)
 	}
 	for _, expanded := range []bool{true, false} {
-		readRun(t, a, wait, "layout.detail", cmdexec.Args{Expanded: cmdexec.Bool(expanded)})
+		readRun(t, a, wait, "layout.detail", panelExample{Expanded: cmdexec.Bool(expanded)})
 		for _, width := range []int{740, 1340} {
 			tt := ui.NewTester(a.view, width, 720)
 			settleKeyboard(tt)
 			_, files := tt.Find("文件列表")
-			if files || !p.filesHidden || a.effectiveReadingOptions(p) != opts || p.info.Focused() != expanded {
+			if files || !p.files.Hidden() || a.effectiveReadingOptions(p) != opts || p.info.Focused() != expanded {
 				t.Fatalf("manual file layout changed at width %d", width)
 			}
 		}

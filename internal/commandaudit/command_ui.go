@@ -43,9 +43,9 @@ func commandUISource(r *Report, rel string, file *ast.File) {
 			}
 			body := nodePublicationText(fn.Body)
 			required := map[string][]string{
-				"commandFrameValid":              {"a.commandRun() != f.run", "a.commands.definitions.store != f.store", "a.commands.library.Session() == f.session", "a.commands.panel.Session() == f.session"},
+				"commandFrameValid":              {"a.commandRun() != f.run", "a.commandBook.store != f.store", "a.commandLibrary.Session() == f.session", "a.commandPanel.Session() == f.session"},
 				"consumeCommandReport":           {"a.commandFrameToken(f.library) != token", "action.Scene != scene", "action.Token != token", "a.commandFrameToken(f.library) != expected", "a.acceptCommandSource(f, native)", "a.ExecuteUICommand(UICommandRequest", "request := f.execute"},
-				"acceptCommandSource":            {"!a.commands.definitions.SameDraft(v.Definition.ID, f.draft)", "body.Identity != original.Identity", "body.ReadingVersion != original.ReadingVersion", "a.invokeCommand(\"commands.definition.draft\"", "InputVersion: body.InputVersion", "a.commandUI.SourceOutcome(outcome)"},
+				"acceptCommandSource":            {"!a.commandBook.SameDraft(v.Definition.ID, f.draft)", "body.Identity != original.Identity", "body.ReadingVersion != original.ReadingVersion", "a.invokeCommand(\"commands.definition.draft\"", "InputVersion: body.InputVersion", "a.commandUI.SourceOutcome(outcome)"},
 				"installCommandComponentReading": {"reading.Lifetime != lifetime", "reading.Identity != mount.identity", "reading.ReadingVersion != version", "reading.Text != mount.text.String()", "palette.ValidateSourceReading", "readingcontrol.Placed"},
 			}
 			for _, guard := range required[fn.Name.Name] {
@@ -59,12 +59,12 @@ func commandUISource(r *Report, rel string, file *ast.File) {
 					switch x := n.(type) {
 					case *ast.AssignStmt:
 						for _, lhs := range x.Lhs {
-							if _, ok := lhs.(*ast.Ident); !ok && !slices.Contains([]string{"a.commands.definitions.Book = a.commands.definitions.WithReading(mount.args.Source, value)", "a.commands.panel.State = a.commands.panel.WithReading(&value)"}, nodePublicationText(x)) {
+							if _, ok := lhs.(*ast.Ident); !ok && !slices.Contains([]string{"a.commandBook.Book = a.commandBook.WithReading(mount.args.Source, value)", "a.commandPanel.State = a.commandPanel.WithReading(&value)"}, nodePublicationText(x)) {
 								issue("component installer writes business state")
 							}
 						}
 					case *ast.CallExpr:
-						if !slices.Contains([]string{"a.commandBodyBinding", "fmt.Sprintf", "a.commandRun", "mount.text.String", "fmt.Errorf", "palette.ValidateSourceReading", "readingcontrol.Placed", "a.commands.definitions.WithReading", "a.commands.panel.WithReading"}, nodePublicationText(x.Fun)) {
+						if !slices.Contains([]string{"a.commandBodyBinding", "fmt.Sprintf", "a.commandRun", "mount.text.String", "fmt.Errorf", "palette.ValidateSourceReading", "readingcontrol.Placed", "a.commandBook.WithReading", "a.commandPanel.WithReading"}, nodePublicationText(x.Fun)) {
 							issue("component installer calls business helper")
 						}
 					}
@@ -77,13 +77,13 @@ func commandUISource(r *Report, rel string, file *ast.File) {
 					case *ast.FuncLit:
 						issue("assembly captures business closure")
 					case *ast.CallExpr:
-						if !slices.Contains([]string{"commandui.New", "a.commands.library.Open", "a.commands.panel.Open", "a.commandProjection", "frame.model.Values", "a.registerCommandNativeFocus", "a.releaseClosedCommandComponents", "a.commandUI.Library", "a.commandUI.Panel", "a.consumeCommandReport", "a.commandConsoleView", "err.Error"}, nodePublicationText(x.Fun)) {
+						if !slices.Contains([]string{"commandui.New", "a.commandLibrary.Open", "a.commandPanel.Open", "a.commandProjection", "frame.model.Values", "a.registerCommandNativeFocus", "a.releaseClosedCommandComponents", "a.commandUI.Library", "a.commandUI.Panel", "a.consumeCommandReport", "a.commandConsoleView", "a.reportError", "err.Error"}, nodePublicationText(x.Fun)) {
 							issue("assembly executes unbounded helper")
 						}
 					case *ast.AssignStmt:
 						if x.Tok != token.DEFINE {
 							for _, lhs := range x.Lhs {
-								if !slices.Contains([]string{"a.commandUI", "a.error", "report", "body", "scope"}, nodePublicationText(lhs)) {
+								if !slices.Contains([]string{"a.commandUI", "report", "body", "scope"}, nodePublicationText(lhs)) {
 									issue("assembly writes business state")
 								}
 							}

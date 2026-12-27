@@ -1,5 +1,6 @@
-// Cross-feature coordination. Project live marks into the current reading components.
 package app
+
+// Cross-feature coordination. Project live marks into the current reading components.
 
 import (
 	"xggit/internal/feature/cli"

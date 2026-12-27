@@ -1,12 +1,11 @@
 package app
 
-// Cross-feature coordination. The shared table combines comparison search
-// or history search with page delivery, task slots and native focus.
+// Cross-feature coordination. The shared table combines comparison search or history search
+// with page delivery, task slots and native focus.
 
 import (
 	"fmt"
 
-	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature"
 	"xggit/internal/feature/history"
@@ -56,14 +55,14 @@ func (p *page) filteredHistoryList(list historyListProjection, find workspacesna
 	list.key = cmdkernel.Key([]string{list.key, results.Query()})
 	return list
 }
-func (p *page) historyFindPlan(args cmdexec.Args, focus navigationFocus) (before, after feature.PresentationSummary, swap func(), stored *prefs, err error) {
+func (p *page) historyFindPlan(args history.Plan, focus navigationFocus) (before, after feature.PresentationSummary, swap func(), stored *prefs, err error) {
 	swap = func() {}
 	if !p.hasCommitTable() {
 		err = fmt.Errorf("当前页面没有历史列表")
 		return
 	}
-	plan := historyEdit(args)
-	if err = plan.ValidateEdit(); err != nil {
+
+	if err = args.ValidateEdit(); err != nil {
 		return
 	}
 	local := p.hasComparisonTable()
@@ -74,15 +73,15 @@ func (p *page) historyFindPlan(args cmdexec.Args, focus navigationFocus) (before
 
 	before = history.FindSummary(old, p.historyRevealSerial)
 	after = before
-	if plan.LocateAction(local) {
+	if args.LocateAction(local) {
 		after, swap, err = p.historyLocateAction(args, focus, before)
 		return
 	}
 	var rows history.FindResult
-	if local && plan.Direction != "" && plan.Mode == "" && plan.Query == nil {
+	if local && args.Direction != "" && args.Mode == "" && args.Query == nil {
 		rows = p.historyFindResults()
 	}
-	change, err := history.PrepareFind(old, plan, local, rows, before.Serial)
+	change, err := history.PrepareFind(old, args, local, rows, before.Serial)
 	if err != nil {
 		return
 	}
@@ -97,7 +96,7 @@ func (p *page) historyFindPlan(args cmdexec.Args, focus navigationFocus) (before
 			p.historyReadingVersion++
 		}
 		if local {
-			p.compare = p.compare.WithFind(next)
+			p.installComparisonState(p.compare.WithFind(next))
 		} else {
 			p.timeline = p.timeline.WithFind(next)
 		}

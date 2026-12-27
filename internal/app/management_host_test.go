@@ -13,7 +13,7 @@ import (
 
 func TestManagementSectionsKeepIndependentDrafts(t *testing.T) {
 	a, _, _ := collaborationFixture(t)
-	auxiliaryRun(t, a, "settings.open", cmdexec.Args{})
+	auxiliaryRun(t, a, "settings.open", cmdexec.Empty{})
 	editSetting(a, "font", "unsaved setting")
 	original := settingsForm(a)
 	tt := ui.NewTester(a.managementView, 1000, 700)
@@ -42,12 +42,12 @@ func TestManagementSectionsKeepIndependentDrafts(t *testing.T) {
 	}
 	click("仓库管理")
 	if a.managementDestination() != "catalog" || !a.settings.State.Open() || !shownCatalog(a).Open {
-		t.Fatal("catalog did not become the visible section", a.managementError)
+		t.Fatal("catalog did not become the visible section", a.management.Problem())
 	}
-	auxiliaryRun(t, a, "catalog.filter", cmdexec.Args{Query: cmdexec.Text("pending catalog query")})
+	auxiliaryRun(t, a, "catalog.filter", browseExample{Query: cmdexec.Text("pending catalog query")})
 	click("草稿")
 	if a.managementDestination() != "drafts" {
-		t.Fatal(a.managementError)
+		t.Fatal(a.management.Problem())
 	}
 	if tt.HasText("AI 授权") {
 		t.Fatal("obsolete grant section visible")
@@ -59,14 +59,14 @@ func TestManagementSectionsKeepIndependentDrafts(t *testing.T) {
 	}
 	click("关闭")
 	if a.managementDestination() != "" || a.settings.State.Open() || shownCatalog(a).Open {
-		t.Fatal("closing left a hidden panel open", a.managementError)
+		t.Fatal("closing left a hidden panel open", a.management.Problem())
 	}
 }
 
 func TestManagementRestoresClosedPageAndOriginalEditorRefills(t *testing.T) {
 	a, p, wait := collaborationFixture(t)
 	s := a.current()
-	readRun(t, a, wait, "todo.open", cmdexec.Args{})
+	readRun(t, a, wait, "todo.open", cmdexec.Empty{})
 	origin := s.current()
 	collabRun(t, a, origin, "collaboration.view", collaboration.Request{Kind: "edit", Target: "todo:new"})
 	m := a.collaborationModel(s, origin, false, nil)
@@ -79,11 +79,11 @@ func TestManagementRestoresClosedPageAndOriginalEditorRefills(t *testing.T) {
 	if m.Draft.Body != r.Body || m.Draft.Title != r.Title {
 		t.Fatal("original editor did not refill")
 	}
-	readRun(t, a, wait, "page.close", cmdexec.Args{Page: origin.id})
+	readRun(t, a, wait, "page.close", cmdexec.Address{Page: origin.id})
 	if s.current() != p || s.pages.Len() != 1 {
 		t.Fatal("fixture did not close origin")
 	}
-	auxiliaryRun(t, a, "settings.open", cmdexec.Args{Target: "drafts"})
+	auxiliaryRun(t, a, "settings.open", settingExample{Target: "drafts"})
 	tt := ui.NewTester(a.managementView, 940, 650)
 	if !tt.HasText("页面已关闭") {
 		t.Fatal("missing closed-page indicator", tt.Texts())
@@ -97,13 +97,13 @@ func TestManagementRestoresClosedPageAndOriginalEditorRefills(t *testing.T) {
 	saved := a.collaboration.store.Snapshot()
 	if q == p || q == origin || q.kind != "todo" || a.managementDestination() != "" ||
 		m.Draft.Title != r.Title || m.Draft.Body != r.Body || len(saved.Drafts) != 1 || len(saved.Todos) != 0 {
-		t.Fatal("closed-page recovery lost the draft or published data", a.managementError, m.Publish)
+		t.Fatal("closed-page recovery lost the draft or published data", a.management.Problem(), m.Publish)
 	}
 }
 
 func TestTodoLegacyManagementPanelsStayClosedAfterRestore(t *testing.T) {
 	a, _, wait := collaborationFixture(t)
-	readRun(t, a, wait, "todo.open", cmdexec.Args{})
+	readRun(t, a, wait, "todo.open", cmdexec.Empty{})
 	s := a.current()
 	p := s.current()
 	collabRun(t, a, p, "collaboration.view", collaboration.Request{Kind: "edit", Target: "todo:new"})

@@ -1,5 +1,8 @@
 package app
 
+// Native mount. Bind preview controls and outline reports to the document rendered in the
+// current frame.
+
 import (
 	"fmt"
 	"math"
@@ -87,7 +90,7 @@ func (a *App) consumeMarkdownReport(p *page, frame markdownview.Snapshot, report
 		p.fileBody = p.fileBody.Scrolled(report.X, report.Y, report.ConsumedTarget && report.Target == v.Target && p.fileBody.Outline().Target() == v.Target)
 	}
 	for _, action := range report.Actions {
-		args := cmdexec.Args{Repository: v.Owner.Repository, Page: v.Owner.Page}
+		args := markdownInput{Repository: v.Owner.Repository, Page: v.Owner.Page}
 		id := "markdown.toc"
 		switch action.Kind {
 		case markdownui.OutlineVisible:
@@ -129,7 +132,7 @@ func (a *App) markdownTOCButton(c *ui.Context, p *page) {
 		return
 	}
 	if err := a.consumeMarkdownReport(p, frame, report); err != nil {
-		a.error = err.Error()
+		a.reportError(err.Error())
 	}
 }
 func (a *App) markdownPreview(c *ui.Context, p *page) {
@@ -147,6 +150,27 @@ func (a *App) markdownPreview(c *ui.Context, p *page) {
 		return
 	}
 	if err := a.consumeMarkdownReport(p, frame, report); err != nil {
-		a.error = err.Error()
+		a.reportError(err.Error())
+	}
+}
+
+type markdownInput struct {
+	cmdexec.Empty
+	Mode       string  `json:"mode,omitempty"`
+	Repository string  `json:"repository,omitempty"`
+	Page       string  `json:"page,omitempty"`
+	Target     string  `json:"target,omitempty"`
+	Revision   string  `json:"revision,omitempty"`
+	Kind       string  `json:"kind,omitempty"`
+	Query      *string `json:"query,omitempty"`
+	Visible    *bool   `json:"visible,omitempty"`
+}
+
+func (a *App) beginMarkdownMount() { a.markdownRendered = false }
+
+func (a *App) releaseHiddenMarkdown() {
+	if !a.markdownRendered && a.visibleMarkdown != nil {
+		a.visibleMarkdown.ReleaseDiagrams()
+		a.visibleMarkdown = nil
 	}
 }

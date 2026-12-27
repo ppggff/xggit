@@ -1,5 +1,8 @@
 package app
 
+// Native mount. Assemble the window frame and display the active scope, comparison and task
+// errors.
+
 import (
 	"fmt"
 	"sort"

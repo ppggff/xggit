@@ -1,5 +1,8 @@
 package app
 
+// Native mount. Mount status and layout surfaces and validate their reports against the
+// current workspace.
+
 import (
 	"fmt"
 	"strconv"
@@ -23,12 +26,12 @@ type shellStatusFrame struct {
 }
 
 func (a *App) shellStatusToken() string {
-	return cmdkernel.Key([]any{a.shellScene(), a.notices.active(time.Now()).ID, a.notices.revision})
+	return cmdkernel.Key([]any{a.shellScene(), a.notices.Active(time.Now()).ID, a.notices.Revision()})
 }
 func (a *App) projectShellStatus(c *ui.Context) shellStatusFrame {
 	f := shellStatusFrame{scene: a.shellScene(), token: a.shellStatusToken(), requests: map[string]UICommandRequest{}}
 	now := c.Now()
-	active := a.notices.active(now)
+	active := a.notices.Active(now)
 	v := shellview.Status{Scene: f.scene, Token: f.token, CloseIcon: appIcons["close"]}
 	task, wake := a.shellProgress(now)
 	f.progress, f.wake = task.ref, wake
@@ -42,16 +45,16 @@ func (a *App) projectShellStatus(c *ui.Context) shellStatusFrame {
 	}
 	if s := a.current(); s != nil && s.repo != nil && s.current() != nil && v.ProgressLabel == "" {
 		p := s.current()
-		b := &p.enrich
-		if !b.state.Hidden() && b.state.Current(p.historyIndex) && !p.historyFilter().reading {
-			if label, action, mode := b.status(s, now, c.Locale()); label != "" {
-				if d := shellProgressDelay - now.Sub(b.state.Progress().Started); d > 0 {
+		enrichment := p.enrich.state
+		if !enrichment.Hidden() && enrichment.Current(p.historyIndex) && !p.historyFilter().reading {
+			if label, action, mode := p.backgroundStatus(s, now, c.Locale()); label != "" {
+				if d := shellProgressDelay - now.Sub(enrichment.Progress().Started); d > 0 {
 					if f.wake == 0 || f.wake > d {
 						f.wake = d
 					}
 				} else {
 					v.ProgressLabel = label
-					v.Background = shellview.Control{Key: "enrichment", Label: action, Tooltip: b.state.Progress().Failure}
+					v.Background = shellview.Control{Key: "enrichment", Label: action, Tooltip: enrichment.Progress().Failure}
 					v.HideProgress = shellview.Control{Key: "hide-enrichment", Label: "×", Tooltip: tr(c, "隐藏进度，保留后台任务")}
 					f.requests[v.Background.Key] = a.backgroundRequest(s, p, mode)
 					f.requests[v.HideProgress.Key] = a.backgroundRequest(s, p, "hide")
@@ -63,7 +66,7 @@ func (a *App) projectShellStatus(c *ui.Context) shellStatusFrame {
 	v.CopyIcon = appIcons["copy"]
 	v.DetailsClosedIcon, v.DetailsOpenIcon = appIcons["forward"], appIcons["down"]
 	v.DetailsText = tr(c, "原始详情")
-	unread, unreadError := a.notices.unread()
+	unread, unreadError := a.notices.Unread()
 	v.UnreadError = unreadError
 	v.HistoryLabel, v.EmptyLabel = tr(c, "历史记录"), tr(c, "暂无通知记录")
 	v.DetailsLabel, v.HideDetailsLabel = tr(c, "查看原始详情"), tr(c, "收起原始详情")
@@ -74,19 +77,19 @@ func (a *App) projectShellStatus(c *ui.Context) shellStatusFrame {
 	}
 	v.Collapse = tr(c, "收起通知")
 	historyAction := func(key, mode, label string) shellview.Control {
-		f.requests[key] = UICommandRequest{Version: UICommandSchema, ID: "notification.history", Arguments: cmdexec.EncodeArgs(cmdexec.Args{Mode: mode, ProjectionToken: a.noticeHistoryToken()}), Source: "button"}
+		f.requests[key] = UICommandRequest{Version: UICommandSchema, ID: "notification.history", Arguments: cmdexec.EncodeArgs(shellInput{Mode: mode, ProjectionToken: a.noticeHistoryToken()}), Source: "button"}
 		return shellview.Control{Key: key, Label: label}
 	}
 	if unread > 0 {
 		v.ReadHistory = historyAction("read-history", "read", "")
 	}
-	if unread < len(a.notices.history) {
+	if unread < a.notices.Count() {
 		v.ClearRead = historyAction("clear-read", "clear-read", tr(c, "清除已读"))
 	}
 	paint := a.paint(c)
 	copyNotice := func(entry notificationRecord, key string) shellview.Control {
 		label := tr(c, "复制通知内容")
-		f.requests[key] = UICommandRequest{Version: UICommandSchema, ID: "clipboard.copy", Arguments: cmdexec.EncodeArgs(cmdexec.Args{Kind: "notification", Target: entry.ID}), Source: "button"}
+		f.requests[key] = UICommandRequest{Version: UICommandSchema, ID: "clipboard.copy", Arguments: cmdexec.EncodeArgs(shellInput{Kind: "notification", Target: entry.ID}), Source: "button"}
 		return shellview.Control{Key: key, Label: label, Tooltip: label, Color: paint.Icon("copy")}
 	}
 	updateAction := func(entry notificationRecord) shellview.Control {
@@ -97,7 +100,8 @@ func (a *App) projectShellStatus(c *ui.Context) shellStatusFrame {
 		f.requests[key] = UICommandRequest{Version: UICommandSchema, ID: "app.updates", Source: "button"}
 		return shellview.Control{Key: key, Label: label}
 	}
-	for _, entry := range a.notices.history {
+	for i := range a.notices.Count() {
+		entry := a.notices.At(i)
 		if entry.Unread && entry.Kind == updateNoticeKind {
 			v.Unread = true
 			if !v.UnreadError {
@@ -111,7 +115,7 @@ func (a *App) projectShellStatus(c *ui.Context) shellStatusFrame {
 		v.History = append(v.History, shellview.Notice{ID: entry.ID, Message: noticeMessage(entry, c.Locale()), Summary: summary, Date: entry.At.Local().Format("01-02 15:04"), Copy: copyNotice(entry, "copy:"+entry.ID), Action: updateAction(entry)})
 	}
 	if active.ID != "" {
-		failure := active.isError()
+		failure := active.IsError()
 		v.Active = shellview.Notice{ID: active.ID, Message: noticeMessage(active, c.Locale()), Failure: failure, Action: updateAction(active)}
 		if active.Kind != "copied" {
 			v.Active.Copy = copyNotice(active, "copy-active")
@@ -124,7 +128,7 @@ func (a *App) projectShellStatus(c *ui.Context) shellStatusFrame {
 			label, panel = tr(c, "关闭导出提示"), "export-notice"
 		}
 		v.Close = shellview.Control{Key: "close-notice", Label: label, Tooltip: label, Color: paint.Icon("close")}
-		f.requests[v.Close.Key] = UICommandRequest{Version: UICommandSchema, ID: "panel.close", Arguments: cmdexec.EncodeArgs(cmdexec.Args{Panel: panel, ProjectionToken: active.ID}), Source: "button"}
+		f.requests[v.Close.Key] = UICommandRequest{Version: UICommandSchema, ID: "panel.close", Arguments: cmdexec.EncodeArgs(shellInput{Panel: panel, ProjectionToken: active.ID}), Source: "button"}
 	}
 	f.model = v
 	return f
@@ -191,7 +195,7 @@ func (a *App) projectShellLayout(c *ui.Context) shellLayoutFrame {
 		v.Error = s.unavailable.Reason()
 		v.Retry = shellview.Control{Key: "retry", Label: tr(c, "重试"), Disabled: a.openJob.Busy}
 		if !v.Retry.Disabled {
-			f.requests["retry"] = UICommandRequest{Version: UICommandSchema, ID: "repo.open", Arguments: cmdexec.EncodeArgs(cmdexec.Args{Path: s.repo.Location()}), Source: "button"}
+			f.requests["retry"] = UICommandRequest{Version: UICommandSchema, ID: "repo.open", Arguments: cmdexec.EncodeArgs(shellInput{Path: s.repo.Location()}), Source: "button"}
 		}
 	}
 	f.model = v
@@ -210,7 +214,7 @@ func (a *App) consumeShellLayout(f shellLayoutFrame, report shellui.Report) erro
 			if !viewstate.ValidCoordinate(float64(action.Size)) || action.Size < 100 || action.Size > 10000 || f.owner == nil || f.model.Unavailable || f.model.SidebarHidden {
 				return fmt.Errorf("无效侧栏布局候选")
 			}
-			request = UICommandRequest{Version: UICommandSchema, ID: "layout.resize", Arguments: cmdexec.EncodeArgs(cmdexec.Args{Panel: "sidebar", Value: strconv.FormatFloat(float64(action.Size), 'f', -1, 32)}), Source: "button"}
+			request = UICommandRequest{Version: UICommandSchema, ID: "layout.resize", Arguments: cmdexec.EncodeArgs(shellInput{Panel: "sidebar", Value: strconv.FormatFloat(float64(action.Size), 'f', -1, 32)}), Source: "button"}
 		} else {
 			var ok bool
 			request, ok = f.requests[action.Key]
@@ -235,7 +239,7 @@ func (a *App) unavailableView(c *ui.Context, s *session) {
 	_, report := a.shellUI.RenderLayout(c, f.model)
 	if len(report.Actions) > 0 {
 		if err := a.consumeShellLayout(f, report); err != nil {
-			a.error = err.Error()
+			a.reportError(err.Error())
 		}
 	}
 }
@@ -253,7 +257,7 @@ func (a *App) shellView(c *ui.Context) {
 			sidebar, sidebarReport = a.renderSidebar(c, layout.owner)
 			reading := navigationui.Report{Inputs: sidebarReport.Inputs, Scene: sidebarReport.Scene, Reading: sidebarReport.Reading, FocusConsumed: sidebarReport.FocusConsumed, Focused: sidebarReport.Focused, FocusWithin: sidebarReport.FocusWithin}
 			if err := a.consumeSidebarReport(sidebar, reading); err != nil {
-				a.error = err.Error()
+				a.reportError(err.Error())
 			}
 		})
 		body.Workspace.Children(func() {
@@ -267,12 +271,12 @@ func (a *App) shellView(c *ui.Context) {
 		// workspace has been drawn. The original frame guard remains mandatory.
 		if len(sidebarReport.Actions) > 0 {
 			if err := a.consumeSidebarReport(sidebar, sidebarReport); err != nil {
-				a.error = err.Error()
+				a.reportError(err.Error())
 			}
 		}
 		if len(report.Actions) > 0 {
 			if err := a.consumeShellLayout(layout, report); err != nil {
-				a.error = err.Error()
+				a.reportError(err.Error())
 			}
 		}
 	})
@@ -287,8 +291,19 @@ func (a *App) shellView(c *ui.Context) {
 		report := shellui.RenderStatus(c, status.model)
 		if len(report.Actions) > 0 {
 			if err := a.consumeShellStatus(status, report); err != nil && status.token == a.shellStatusToken() {
-				a.error = err.Error()
+				a.reportError(err.Error())
 			}
 		}
 	})
+}
+
+type shellInput struct {
+	cmdexec.Empty
+	Value           string `json:"value,omitempty"`
+	ProjectionToken string `json:"projectionToken,omitempty"`
+	Mode            string `json:"mode,omitempty"`
+	Target          string `json:"target,omitempty"`
+	Path            string `json:"path,omitempty"`
+	Kind            string `json:"kind,omitempty"`
+	Panel           string `json:"panel,omitempty"`
 }

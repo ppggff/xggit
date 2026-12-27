@@ -52,8 +52,8 @@ func TestWorkingCommentHistoryRemainsSafeOnRealSSHDisconnect(t *testing.T) {
 		t.Helper()
 		return waitReadLifecycle(t, a, queue, result)
 	}
-	readRun(t, a, wait, "repo.ssh.open", cmdexec.Args{Host: f.Host, Path: remoteRepo, Git: dir + "/git", Adapter: "ssh-native"})
-	readRun(t, a, wait, "workspace.open", cmdexec.Args{})
+	readRun(t, a, wait, "repo.ssh.open", sourceExample{Host: f.Host, Path: remoteRepo, Git: dir + "/git", Adapter: "ssh-native"})
+	readRun(t, a, wait, "workspace.open", cmdexec.Empty{})
 	s, p := a.current(), a.current().current()
 	wait(collabRun(t, a, p, "collaboration.view", collaboration.Request{Kind: "toggle"}))
 	anchor, err := collaborationLineAnchor(p, "new", 1, 1)
@@ -85,7 +85,7 @@ func TestWorkingCommentHistoryRemainsSafeOnRealSSHDisconnect(t *testing.T) {
 	collabRun(t, a, p, "collaboration.draft", keep)
 	kept := a.collaboration.snapshot().Drafts[keep.DraftID]
 	f.remote(t, "printf 'changed without the original line\\n' > "+quotedRepo+"/notes.txt")
-	readRun(t, a, wait, "page.refresh", cmdexec.Args{})
+	readRun(t, a, wait, "page.refresh", cmdexec.Empty{})
 	toggle := func() {
 		t.Helper()
 		result := wait(collabRun(t, a, p, "collaboration.view", collaboration.Request{Kind: "history-toggle"}))
@@ -98,7 +98,7 @@ func TestWorkingCommentHistoryRemainsSafeOnRealSSHDisconnect(t *testing.T) {
 		t.Fatal("fixture has no verified history", row)
 	}
 	collabRun(t, a, p, "collaboration.view", collaboration.Request{Kind: "history-confirm", Target: thread.ID})
-	readRun(t, a, wait, "page.refresh", cmdexec.Args{})
+	readRun(t, a, wait, "page.refresh", cmdexec.Empty{})
 
 	f.remote(t, "printf slow > "+quotedDir+"/mode\nrm -f "+quotedDir+"/ready")
 	a.maintainWorkingCommentLocations(s, p)
@@ -138,7 +138,7 @@ func TestWorkingCommentHistoryRemainsSafeOnRealSSHDisconnect(t *testing.T) {
 		t.Fatal("unverified history had deletion authority", result.Status, result.Error)
 	}
 	f.remote(t, "printf normal > "+quotedDir+"/mode\nprintf 'shifted\\nssh original line\\n' > "+quotedRepo+"/notes.txt")
-	readRun(t, a, wait, "page.refresh", cmdexec.Args{})
+	readRun(t, a, wait, "page.refresh", cmdexec.Empty{})
 	toggle()
 	row := a.workingCommentRow(s, p, thread.ID)
 	got := a.collaboration.snapshot()

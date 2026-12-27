@@ -1,5 +1,8 @@
 package app
 
+// Cross-feature coordination. Connect result selection and matched-file opening to page
+// navigation.
+
 import (
 	"context"
 	"fmt"
@@ -29,8 +32,8 @@ func (a *App) openMatchedFile(v *readLifecycleIntent, hit gitread.Match) error {
 	p := v.origin
 	r, rev := p.repo, p.sourceRev
 	reader := a.fileReader()
-	a.taskRepo(&p.fileJob, r, "open-search-result", func(ctx context.Context) (func(), error) {
-		load := readingLoad{ReadingTarget: readtarget.ReadingTarget{Comparison: gitread.Comparison{New: rev}, SinglePath: hit.Path}}
+	a.taskRepo(p.fileReadSlot(), r, "open-search-result", func(ctx context.Context) (func(), error) {
+		load := readingLoad{ReadingTarget: readtarget.ForFile(gitread.Comparison{New: rev}, "", hit.Path, 0)}
 		if err := load.prepare(ctx, reader, r, readingPolicy{sourceVersion: rev}); err != nil {
 			return nil, err
 		}
@@ -44,9 +47,7 @@ func (a *App) openMatchedFile(v *readLifecycleIntent, hit gitread.Match) error {
 				_, err = searchread.ContextLines(content.Raw, hit)
 			}
 			if err != nil {
-				p.fileJob.Err = err.Error()
-				p.fileJob.Result = "content-error"
-				p.fileJob.Completed = false
+				p.settleFileRead("content-error", false, err.Error())
 				a.commandContentFailure(err)
 				return
 			}

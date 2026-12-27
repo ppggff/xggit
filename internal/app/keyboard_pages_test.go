@@ -21,7 +21,7 @@ func TestFocusCommandPublishesRequestAndPersistsReveal(t *testing.T) {
 	a.prefs.SidebarHidden = true
 	undoCanceled := 0
 	a.current().undoRun.cancel = func() { undoCanceled++ }
-	r := a.invokeCommand("ui.focus", "test", cmdexec.Args{Page: p.id, Target: "sidebar"})
+	r := a.invokeCommand("ui.focus", "test", panelExample{Page: p.id, Target: "sidebar"})
 	facts := presentationFacts(r, "focus.requested")
 	if r.Status != "completed" || r.Target == nil || r.Target.Owner.PageID != p.id || len(facts) != 1 || feature.PresentationFact.In(facts[0].Before).Visible || !feature.PresentationFact.In(facts[0].After).Visible || feature.PresentationFact.In(facts[0].After).Serial != 1 || a.keyboard.Waiting().Target != "sidebar" || undoCanceled != 0 {
 		t.Fatal("focus did not publish its fixed request", r)
@@ -49,7 +49,7 @@ func TestFocusPreferenceSaveFailureDoesNotRequestOrPublish(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Setenv("XGGIT_STATE_DIR", path)
-	r := a.invokeCommand("ui.focus", "test", cmdexec.Args{Page: p.id, Target: "sidebar"})
+	r := a.invokeCommand("ui.focus", "test", panelExample{Page: p.id, Target: "sidebar"})
 	if r.Status != "failed" || !strings.HasPrefix(r.Error.Message, "保存设置失败：") || len(r.Receipts) != 0 || !a.prefs.SidebarHidden || a.keyboard.Waiting().Key != "" || a.keyboard.Serial() != 0 {
 		t.Fatal("failed save published layout or native focus request", r)
 	}
@@ -59,7 +59,7 @@ func TestFocusRequestCannotReachReplacementBody(t *testing.T) {
 	for _, scenario := range []string{"replace", "changed-content", "mode"} {
 		t.Run(scenario, func(t *testing.T) {
 			a, _, p, _ := keyboardFixture(t)
-			r := a.invokeCommand("ui.focus", "test", cmdexec.Args{Page: p.id, Target: "content"})
+			r := a.invokeCommand("ui.focus", "test", panelExample{Page: p.id, Target: "content"})
 			if r.Status != "completed" || a.keyboard.Waiting().Identity == "" {
 				t.Fatal(r)
 			}

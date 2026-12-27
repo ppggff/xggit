@@ -209,8 +209,8 @@ func TestCancelComparisonThenRefreshReadsSameEndpoints(t *testing.T) {
 	p.kind = "compare"
 	comp := p.Comparison
 	p.detailJob.Busy = true
-	readRun(t, a, wait, "page.cancel", cmdexec.Args{})
-	readRun(t, a, wait, "page.refresh", cmdexec.Args{})
+	readRun(t, a, wait, "page.cancel", cmdexec.Empty{})
+	readRun(t, a, wait, "page.refresh", cmdexec.Empty{})
 	if p.Comparison != comp || !p.hasDiff() || p.files.Len() == 0 {
 		t.Fatal("canceled comparison cannot refresh", p.Comparison, p.detailJob.Err, p.fileJob.Err)
 	}
@@ -242,7 +242,7 @@ func TestArtifactIsNotMadeFromAPageBeingRead(t *testing.T) {
 
 func TestArtifactPageHasItsNameAndForgetsAnOldMessage(t *testing.T) {
 	a, _, wait := readingFixture(t)
-	readRun(t, a, wait, "artifact.open", cmdexec.Args{Kind: "diff"})
+	readRun(t, a, wait, "artifact.open", tabExample{Kind: "diff"})
 	p := a.current().current()
 	if p.fileBody.ArtifactName() != export.ArtifactName("diff", a.short(p.Comparison.Old), a.short(p.Comparison.New)) || p.title != artifactTitle(a, p) || p.title == "" {
 		t.Fatal(p.fileBody.ArtifactName(), p.title)

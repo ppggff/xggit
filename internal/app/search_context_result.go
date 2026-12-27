@@ -1,5 +1,8 @@
 package app
 
+// Cross-feature coordination. Check the requested search match before replacing its nearby
+// lines.
+
 import (
 	"context"
 
@@ -28,7 +31,7 @@ type nearbyResult struct {
 func (a *App) searchContext(p *page) {
 	e := a.commands.active
 	if e == nil || e.Kernel == nil || !readsPages(e) {
-		a.error = "搜索上下文缺少正式执行合同"
+		a.reportError("搜索上下文缺少正式执行合同")
 		return
 	}
 	if _, wanted := p.search.Unread(p.sourceRev); wanted {
@@ -39,7 +42,7 @@ func (a *App) searchContext(p *page) {
 func (a *App) readNearby(p *page, e *cmdexec.Execution, resources taskResources) {
 	s := a.sessionForPage(p)
 	if s == nil || p.repo == nil || p.kind != pagekind.Search {
-		a.error = "搜索上下文缺少原页面"
+		a.reportError("搜索上下文缺少原页面")
 		if e != nil {
 			e.Fail("missing_context_contract", a.error)
 		}
@@ -54,7 +57,7 @@ func (a *App) readNearby(p *page, e *cmdexec.Execution, resources taskResources)
 	plan.resources = resources
 	ask := func() {
 		p.searchJob.Stop()
-		p.searchJob.Err = ""
+		p.searchJob.ReportError("")
 		p.search = p.search.Asking(wanted)
 	}
 	if e == nil {

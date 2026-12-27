@@ -1,5 +1,8 @@
 package app
 
+// Cross-feature coordination. Expose the active page's available text sides and their reader
+// positions to commands.
+
 import (
 	"strconv"
 
@@ -25,6 +28,10 @@ func contentAvailable(p *page) bool { return contentAccess(p).Ready() }
 func (h bodyHost) ContentAccess() body.ContentStatus {
 	v := contentAccess(h.page)
 	v.Covered = h.a.workspaceModalOpen()
+	if h.page != nil {
+		v.Markdown = h.page.md != nil
+		v.DocumentPath = h.page.currentPath
+	}
 	return v
 }
 

@@ -53,7 +53,8 @@ var readingEdges = map[string][]string{
 	"history_read_result.go:beginHistoryRead":  {"PrepareRead", "Load", "invalidateLocateIndex"},
 	"keyboard_pages.go:Step":                   {"canStepHistoryFind"},
 
-	"history_commands.go:Coordinate":                 {"CheckSearch", "resolveSearchLocation", "resolveReadLifecycle", "coordinateRead"},
+	"history_commands.go:Coordinate":                 {"CheckSearch", "resolveSearchLocation", "prepareHistoryCommand", "coordinateRead"},
+	"history_read_commands.go:prepareHistoryCommand": {"readingOrigin", "guardPageRead", "finishReadPreparation", "prepareHistoryInputs"},
 	"command_form_fields.go:registerFormFields":      {"TermField"},
 	"history/find.go:PrepareFind":                    {"EditEffectiveTerms", "Resolve", "Change", "MoveEditing", "FindSummary"},
 	"history/local.go:Search":                        {"NewFindMatcher", "Index", "localHits"},
@@ -86,8 +87,17 @@ var readingEdges = map[string][]string{
 	"cli_history_search.go:cliHistorySearch":                {"historyFilter", "historyLocate"},
 	"comparison_pages.go:comparisonListCommit":              {"displayedHistory"},
 	"cli_ui_show.go:cliShow":                                {"RequiresDiffLine"},
-	"cli_ui_show.go:readCLIShow":                            {"Read", "prepare", "RequiresDiffLine", "diffReadingRow", "ValidateReading"},
-	"reading_target.go:planReadingPosition":                 {"diffReadingRow"},
+	"detail/request.go:ForSide":                             {"WithSide"},
+	"detail_read_result.go:readFileSide":                    {"ForSide", "beginDetailRead"},
+	"reading_load.go:selectSide":                            {"WithSide"},
+	"cli_ui_show.go:readCLIShow":                            {"ForFile", "WithComparison", "selectSide", "Read", "prepare", "RequiresDiffLine", "DiffRow", "ValidateReading"},
+	"reading_target.go:planReadingPosition":                 {"PlanPosition"},
+	"filereading/position.go:PlanPosition":                  {"DiffRow", "PlanReader"},
+	"filereading/position.go:DiffRow":                       {"CommentLines"},
+	"reading_reuse.go:matchesReadingContent":                {"SameDocument"},
+	"reading_model.go:keyForReading":                        {"ReadingLocator"},
+	"reading_model.go:configureReading":                     {"Configured", "installTarget"},
+	"reading_model.go:installTarget":                        {"FileTitle", "withTarget"},
 	"page_restore_read.go:restoreDetailPage":                {"StandaloneWorktreeFile", "readRestoredDetail"},
 	"pages.go:refreshesSingleFile":                          {"StandaloneWorktreeFile"},
 	"external_pages.go:readExternalPage":                    {"StandaloneWorktreeFile", "prepareDetailRead"},
@@ -95,7 +105,7 @@ var readingEdges = map[string][]string{
 	"cli_ui_state.go:cliDisplayedTarget":                    {"displayedReading"},
 	"cli_ui_state.go:cliViewToken":                          {"displayedReading"},
 	"result_navigation.go:openMatchedFile":                  {"prepare", "newReadingPage", "openPreparedReading"},
-	"page_creation_commands.go:applyPageCreation":           {"newReadingPage", "addReadingPage"},
+	"page_destination.go:Pin":                               {"newReadingPage", "addReadingPage"},
 	"page_creation_commands.go:openSubmodulePage":           {"newReadingPage", "addReadingPage"},
 	"navigator_recent_typed.go:reopenComparison":            {"prepare", "install"},
 	"navigator_recent_typed.go:rebuildRecentTypedPage":      {"readingStillCurrent", "matches"},
@@ -127,14 +137,17 @@ var readingEdges = map[string][]string{
 	"sidebar_reference_read.go:installSidebarReferenceRead": {"sidebarReferenceReadCurrent", "Delivered"},
 	"sidebar_commands.go:resolveSidebarInteraction":         {"Prepare", "Targets", "sidebarPageToken"},
 	"sidebar_commands.go:applySidebarInteraction":           {"sidebarInteractionGuard", "Effects", "Install", "Commit"},
-	"sidebar/interaction.go:Prepare":                        {"Prepare", "CursorIndex", "KeyMatches", "describeInteraction"},
+	"sidebar/interaction.go:Prepare":                        {"Prepare", "snapshotRows", "KeyMatches", "describeInteraction"},
+	"sidebar/interaction.go:snapshotRows":                   {"RowKey"},
+	"sidebar/cursor.go:EffectiveCursor":                     {"CursorIndex", "RowKey"},
+	"sidebar/cursor.go:CursorIndex":                         {"KeyMatches"},
 	"navigation_input_commands.go:Panel":                    {"Prepare", "Set"},
 	"page_visits.go:visitAlreadyObserved":                   {"sameVisitTarget"},
 	"navigation.go:pushVisit":                               {"freezeVisit", "shareWindow", "Push"},
 	"navigation_receipts.go:reconcileNavigationPage":        {"Stop", "Reconciles", "replaceVisit"},
 	"navigation_receipts.go:updateNavigationReading":        {"sameVisit", "currentVisit", "replaceVisit"},
 	"navigation_receipts.go:consumeNavigationReceipt":       {"updateNavigationReading"},
-	"workspace_navigation.go:captureTrail":                  {"saveTarget"},
+	"navigator_checkpoint.go:captureTrail":                  {"saveTarget"},
 	"file_selection_execution.go:FilePage":                  {"captureReadingSelection"},
 	"body/selection.go:live":                                {"matches", "SameComparison"},
 	"file_selection_execution.go:BeginFile":                 {"SelectionRead", "runTask"},
@@ -149,7 +162,7 @@ var readingEdges = map[string][]string{
 
 	// File rows and the applied history range must agree across adapters.
 	"file_list.go:displayedFiles":                          {"filesPage", "fileRequestState", "detailTargetPending"},
-	"file_list.go:listedTarget":                            {"fileSource"},
+	"file_list.go:listedTarget":                            {"FileSource"},
 	"files/observe.go:Adjacent":                            {"InOrder"},
 	"filetree_projection.go:projectFileTree":               {"displayedFiles", "Rows", "View"},
 	"files/view.go:Rows":                                   {"Row"},
@@ -229,7 +242,8 @@ func auditReadingFunc(name string, fn *ast.FuncDecl) []string {
 				case "ReadingTarget", "SinglePath":
 					// The codec fills snapshot values, which spell the field the same way.
 					codec := key == "page_checkpoint.go:encodeReadingDestination" || key == "page_checkpoint.go:decodeReadingDestination"
-					if !codec && !slices.Contains([]string{"reading_model.go", "reading_load.go", "page_state.go"}, name) {
+					side := key == "detail/request.go:ForSide" && nodePublicationText(x) == "plan.ReadingTarget = plan.ReadingTarget.WithSide(side)"
+					if !codec && !side && !slices.Contains([]string{"reading_model.go", "reading_load.go", "page_state.go"}, name) {
 						bad = append(bad, "writes reading scope outside model")
 					}
 				}
@@ -326,13 +340,13 @@ func TestReadingArchitecture(t *testing.T) {
 		}
 		lists = append(lists, extra...)
 	}
-	lists = append(lists, filepath.Join(root, "internal", "feature", "body", "selection.go"), filepath.Join(root, "internal", "feature", "detail", "request.go"), filepath.Join(root, "internal", "feature", "detail", "read.go"))
+	lists = append(lists, filepath.Join(root, "internal", "filereading", "position.go"), filepath.Join(root, "internal", "feature", "body", "selection.go"), filepath.Join(root, "internal", "feature", "detail", "request.go"), filepath.Join(root, "internal", "feature", "detail", "read.go"))
 	for _, path := range append(append(files, terms...), lists...) {
 		name := filepath.Base(path)
 		if strings.HasSuffix(name, "_test.go") {
 			continue
 		}
-		if dir := filepath.Base(filepath.Dir(path)); dir == "searchterm" || dir == "files" || dir == "body" || dir == "detail" || dir == "history" || dir == "navigator" || dir == "sidebar" || dir == "cli" {
+		if dir := filepath.Base(filepath.Dir(path)); dir == "filereading" || dir == "searchterm" || dir == "files" || dir == "body" || dir == "detail" || dir == "history" || dir == "navigator" || dir == "sidebar" || dir == "cli" {
 			name = dir + "/" + name
 		}
 		f, err := parser.ParseFile(token.NewFileSet(), path, nil, 0)
@@ -370,7 +384,7 @@ func TestReadingArchitectureRejectsBypasses(t *testing.T) {
 		{"object_git.go", `func planObjectGit(){main.appliedHistoryRange().detached();_ = main.included}`},
 		{"files/observe.go", `func Adjacent(){_ = p.State.Files()}`},
 		{"files/view.go", `func Rows(){_ = p.State.Tree()}`},
-		{"file_list.go", `func listedTarget(){fileSource();_ = p.preview}`},
+		{"file_list.go", `func listedTarget(){detailread.FileSource();_ = p.preview}`},
 		{"cli_ui_state.go", `func cliUIState(){p.historyFilter(); p.sourceRefreshing(); p.restoreUnfinished(); a.displayedFiles(s,p);_ = p.currentPath}`},
 		{"cli_ui_state.go", `func cliUIState(){p.historyFilter(); p.sourceRefreshing(); a.displayedFiles(s,p)}`},
 		{"cli_ui_find.go", `func cliUIFindView(){a.cliFindGuard();p.findInHistoryList();r.position(id);_ = p.scan.failure}`},
@@ -395,17 +409,29 @@ func TestReadingArchitectureRejectsBypasses(t *testing.T) {
 		{"another.go", `func other(){newPage(r,title,pagekind.Compare)}`},
 		{"another.go", `func other(){p.SinglePath,p.Side=name,1}`},
 		{"another.go", `func other(){p.ReadingTarget=next}`},
+		{"detail/request.go", `func ForSide(){plan.ReadingTarget=other.WithSide(side)}`},
 		{"cli_ui_show.go", `func readCLIShow(){v.prepare();repo.ChangedPaths(ctx,c)}`},
-		{"cli_ui_show.go", `func readCLIShow(){d.binding.Read();v.prepare();p.RequiresDiffLine();diffReadingRow();v.ValidateReading();reader.Read(ctx,repo,request)}`},
-		{"cli_ui_show.go", `func readCLIShow(){d.binding.Read();v.prepare();p.RequiresDiffLine();diffReadingRow();v.ValidateReading();other.Read(ctx,repo,request)}`},
+		{"cli_ui_show.go", `func readCLIShow(){d.binding.Read();v.prepare();p.RequiresDiffLine();DiffRow();v.ValidateReading();reader.Read(ctx,repo,request)}`},
+		{"cli_ui_show.go", `func readCLIShow(){d.binding.Read();v.prepare();p.RequiresDiffLine();DiffRow();v.ValidateReading();other.Read(ctx,repo,request)}`},
 		{"navigator_recent_typed.go", `func reopenComparison(){load.prepare();a.fileReader().Read(ctx,repo,request)}`},
 		{"navigator_recent_typed.go", `func reopenComparison(){load.prepare();reader.SelectMerge(ctx)}`},
+		{"filereading/position.go", `func PlanPosition(){m.PlanReader()}`},
+		{"filereading/position.go", `func DiffRow(){return 1}`},
+		{"reading_target.go", `func planReadingPosition(){m.PlanReader()}`},
+		{"reading_reuse.go", `func matchesReadingContent(){_ = s.Raw()}`},
+		{"reading_model.go", `func keyForReading(){return saved}`},
+		{"reading_model.go", `func configureReading(){p.installTarget(t)}`},
+		{"reading_model.go", `func installTarget(){p.withTarget(t)}`},
 		{"reading_reuse.go", `func whenReadingReady(){ready()}`},
 		{"navigation.go", `func sameVisit(){ _ = a.Comparison == b.Comparison }`},
 		{"navigator/trail.go", `func Push(){ if a.Same(b){n.Replaced(i,b)} }`},
 		{"navigator/trail.go", `func SameTarget(){ _=a.Target==b.Target }`},
 		{"navigator/state.go", `func Presentation(){ n.Refresh() }`},
 		{"sidebar/interaction.go", `func Prepare(){ _=state.Prepare(snapshot,request) }`},
+		{"sidebar/interaction.go", `func Prepare(){CursorIndex();KeyMatches();describeInteraction();_ =state.Prepare(snapshot,request)}`},
+		{"sidebar/interaction.go", `func snapshotRows(){_ = row.Target}`},
+		{"sidebar/cursor.go", `func EffectiveCursor(){RowKey(first)}`},
+		{"sidebar/cursor.go", `func CursorIndex(){_ = row.Target==key}`},
 		{"sidebar_commands.go", `func applySidebarInteraction(){e.Kernel.Commit(g,effects,install)}`},
 		{"navigation_receipts.go", `func consumeNavigationReceipt(){ switch fact.Kind { case "reading.failed": a.updateNavigationReading(n,s,p) } }`},
 		{"body/selection.go", `func SelectionRead(){v.FileRequest();reader.Select();_ = detailread.FileRequest{}}`},

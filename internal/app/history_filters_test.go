@@ -21,13 +21,13 @@ func TestHistoryConditionsRemoveIndependentEntries(t *testing.T) {
 	if s.current() == nil {
 		s.pages = workspacenav.Of(newPage(s.repo, "history", "history"))
 	}
-	conditions := historyConditions(s, p)
-	left := withoutHistoryConditions(p, p.timeline.Query(), conditions[0].key)
+	conditions := historyConditions(p)
+	left := withoutHistoryConditions(p, p.timeline.Query(), conditions[0].Key)
 	if len(left.Filters) != 1 || left.Filters[0] != want[1] || !slices.Equal(p.timeline.Query().Filters, want) {
 		t.Fatal("removed wrong entry")
 	}
 	for _, condition := range conditions {
-		left = withoutHistoryConditions(p, left, condition.key)
+		left = withoutHistoryConditions(p, left, condition.Key)
 	}
 	if len(left.Filters) != 0 {
 		t.Fatal("clear all left shifted entries")
@@ -65,7 +65,7 @@ func TestHistoryFiltersPersistAndCloseWithoutClearing(t *testing.T) {
 			t.Fatal(err)
 		}
 		if p.timeline.FiltersOpen() || len(p.timeline.Query().Filters) != 2 || p.timeline.Draft().Filter().Path != "draft" {
-			t.Fatal("close changed active filters or draft", p.timeline.FiltersOpen(), len(p.timeline.Query().Filters), p.timeline.Draft().Filter(), a.error, len(a.commands.order))
+			t.Fatal("close changed active filters or draft", p.timeline.FiltersOpen(), len(p.timeline.Query().Filters), p.timeline.Draft().Filter(), a.error, a.commands.Len())
 		}
 		p.timeline = p.timeline.WithFiltersOpen(true)
 		tt.Frame()

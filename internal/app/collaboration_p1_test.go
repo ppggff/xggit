@@ -12,7 +12,7 @@ import (
 
 func TestCollaborationPureViewsKeepStoreAndUseSmallContext(t *testing.T) {
 	a, _, wait := collaborationFixture(t)
-	readRun(t, a, wait, "todo.open", cmdexec.Args{})
+	readRun(t, a, wait, "todo.open", cmdexec.Empty{})
 	p := a.current().current()
 	collabRun(t, a, p, "todo.create", collaboration.Request{Title: "existing"})
 	var target string

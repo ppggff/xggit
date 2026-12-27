@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"xggit/internal/feature/body"
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
@@ -32,7 +33,7 @@ func presentationFacts(r cmdexec.Result, kind string) []cmdkernel.Effect {
 }
 func TestReadingPresentationPreferencesPersistAtomicallyAndDetach(t *testing.T) {
 	a, p, wait := readingFixture(t)
-	r := readRun(t, a, wait, "editor.configure", cmdexec.Args{Scope: "defaults", Columns: "1", Wrap: cmdexec.Bool(true), Whitespace: cmdexec.Bool(true), TabWidth: "7"})
+	r := readRun(t, a, wait, "editor.configure", displayExample{Scope: "defaults", Columns: "1", Wrap: cmdexec.Bool(true), Whitespace: cmdexec.Bool(true), TabWidth: "7"})
 	facts := presentationFacts(r, "reading.presentation.applied")
 	if len(facts) != 1 || feature.PresentationFact.In(facts[0].After).Columns != 1 || !feature.PresentationFact.In(facts[0].After).Wrap || a.prefs.Layout != 1 || !a.prefs.Wrap || a.prefs.TabSize != 7 {
 		t.Fatal("display settings", r)
@@ -71,11 +72,11 @@ func TestReadingPresentationPagePanelsInputsAndExplicitOwner(t *testing.T) {
 	a, p, wait := readingFixture(t)
 	s := a.current()
 	applied := cloneUIQuery(p.timeline.Query())
-	readRun(t, a, wait, "search.input", cmdexec.Args{Query: cmdexec.Text("unsubmitted"), Kind: "author", Regexp: cmdexec.Bool(true)})
-	readRun(t, a, wait, "search.input", cmdexec.Args{Target: "path", Query: cmdexec.Text("draft/path")})
-	readRun(t, a, wait, "layout.panel", cmdexec.Args{Panel: "filters", Visible: cmdexec.Bool(true)})
-	readRun(t, a, wait, "layout.panel", cmdexec.Args{Panel: "conditions", Visible: cmdexec.Bool(false)})
-	readRun(t, a, wait, "layout.panel", cmdexec.Args{Panel: "commit-info", Visible: cmdexec.Bool(true)})
+	readRun(t, a, wait, "search.input", historyMenuInput{Query: cmdexec.Text("unsubmitted"), Kind: "author", Regexp: cmdexec.Bool(true)})
+	readRun(t, a, wait, "search.input", historyMenuInput{Target: "path", Query: cmdexec.Text("draft/path")})
+	readRun(t, a, wait, "layout.panel", panelExample{Panel: "filters", Visible: cmdexec.Bool(true)})
+	readRun(t, a, wait, "layout.panel", panelExample{Panel: "conditions", Visible: cmdexec.Bool(false)})
+	readRun(t, a, wait, "layout.panel", panelExample{Panel: "commit-info", Visible: cmdexec.Bool(true)})
 	if !p.info.Info() || !p.timeline.FiltersOpen() || p.timeline.Draft().Filter().Path != "draft/path" || !reflect.DeepEqual(p.timeline.Query(), applied) || p.primaryJob.Busy {
 		t.Fatal("light controls executed a query")
 	}
@@ -88,7 +89,7 @@ func TestReadingPresentationPagePanelsInputsAndExplicitOwner(t *testing.T) {
 	other := newPage(p.repo, "foreground", "tag")
 	s.pages.Append(other)
 	s.pages.SelectAt(1)
-	r := a.ExecuteUICommand(a.pageCommandRequest("layout.panel", string(cmdexec.EncodeArgs(cmdexec.Args{Panel: "filters", Visible: cmdexec.Bool(false), Page: p.id}))))
+	r := a.ExecuteUICommand(a.pageCommandRequest("layout.panel", string(cmdexec.EncodeArgs(panelExample{Panel: "filters", Visible: cmdexec.Bool(false), Page: p.id}))))
 	if r.Status != "completed" || p.timeline.FiltersOpen() || !p.timeline.ConditionsHidden() || other.timeline.ConditionsHidden() || s.current() != other {
 		t.Fatal("background panel stole focus", r)
 	}
@@ -112,8 +113,8 @@ func previewReadingFixture(t *testing.T) (*App, *page, func(cmdexec.Result) cmde
 	}
 	creationGit(t, p.repo.Path, "add", ".")
 	creationGit(t, p.repo.Path, "commit", "-m", "Previews")
-	readRun(t, a, wait, "page.refresh", cmdexec.Args{})
-	readRun(t, a, wait, "history.search", cmdexec.Args{Kind: "message", Query: cmdexec.Text("Previews")})
+	readRun(t, a, wait, "page.refresh", cmdexec.Empty{})
+	readRun(t, a, wait, "history.search", historyMenuInput{Kind: "message", Query: cmdexec.Text("Previews")})
 	return a, p, wait
 }
 func restorePresentationPage(t *testing.T, p *page) *page {
@@ -133,7 +134,7 @@ func restorePresentationPage(t *testing.T, p *page) *page {
 	for q.primaryJob.Busy || q.detailJob.Busy || q.fileJob.Busy || q.treeJob.Busy {
 		fileSelectionApply(t, queue)
 	}
-	if len(b.commands.executions) != 0 {
+	if b.commands.Count() != 0 {
 		t.Fatal("restoration replayed command")
 	}
 	s.stop()
@@ -145,9 +146,9 @@ func restorePresentationPage(t *testing.T, p *page) *page {
 func TestReadingPresentationImageAndMarkdownRestoreActualState(t *testing.T) {
 	a, p, wait := previewReadingFixture(t)
 	before := viewerFingerprint(t, p.repo.Path)
-	readRun(t, a, wait, "file.select", cmdexec.Args{Path: "pixel.png"})
-	readRun(t, a, wait, "file.view", cmdexec.Args{Mode: "preview"})
-	r := readRun(t, a, wait, "image.zoom", cmdexec.Args{Direction: "set", Value: "1.6"})
+	readRun(t, a, wait, "file.select", fileSelectionInput{Path: "pixel.png"})
+	readRun(t, a, wait, "file.view", displayExample{Mode: "preview"})
+	r := readRun(t, a, wait, "image.zoom", displayExample{Direction: "set", Value: "1.6"})
 	if p.fileBody.Zoom() != 1.6 || feature.PresentationFact.In(presentationFacts(r, "reading.presentation.applied")[0].After).Zoom != 1.6 {
 		t.Fatal("zoom")
 	}
@@ -156,21 +157,21 @@ func TestReadingPresentationImageAndMarkdownRestoreActualState(t *testing.T) {
 		t.Fatal("image restore", fresh.preview, fresh.fileBody.Zoom())
 	}
 	for _, v := range []string{"NaN", "Inf", "0", "4.1"} {
-		r := a.ExecuteUICommand(a.pageCommandRequest("image.zoom", string(cmdexec.EncodeArgs(cmdexec.Args{Direction: "set", Value: v}))))
+		r := a.ExecuteUICommand(a.pageCommandRequest("image.zoom", string(cmdexec.EncodeArgs(displayExample{Direction: "set", Value: v}))))
 		if r.Status != "rejected" || p.fileBody.Zoom() != 1.6 {
 			t.Fatal("invalid zoom", r)
 		}
 	}
-	readRun(t, a, wait, "file.select", cmdexec.Args{Path: "README.md"})
-	readRun(t, a, wait, "file.view", cmdexec.Args{Mode: "preview"})
-	readRun(t, a, wait, "markdown.toc", cmdexec.Args{Visible: cmdexec.Bool(true), Query: cmdexec.Text("Last")})
+	readRun(t, a, wait, "file.select", fileSelectionInput{Path: "README.md"})
+	readRun(t, a, wait, "file.view", displayExample{Mode: "preview"})
+	readRun(t, a, wait, "markdown.toc", markdownInput{Visible: cmdexec.Bool(true), Query: cmdexec.Text("Last")})
 	p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("unsubmitted preview draft"))
 	fresh = restorePresentationPage(t, p)
 	if fresh.preview != 2 || fresh.fileBody.Outline() == nil || !fresh.fileBody.Outline().Open() || fresh.fileBody.Outline().Filter() != "Last" || fresh.timeline.Draft().Text() != p.timeline.Draft().Text() {
 		t.Fatal("Markdown restore")
 	}
 	target := strconv.Itoa(p.fileBody.Outline().Headings()[1].Start)
-	r = readRun(t, a, wait, "markdown.toc", cmdexec.Args{Target: target})
+	r = readRun(t, a, wait, "markdown.toc", markdownInput{Target: target})
 	if len(presentationFacts(r, "reading.navigation.requested")) != 1 || p.fileBody.Outline().Open() || p.fileBody.Outline().Target() != p.fileBody.Outline().Headings()[1].Start {
 		t.Fatal("heading request")
 	}
@@ -189,16 +190,16 @@ func TestReadingPresentationImageAndMarkdownRestoreActualState(t *testing.T) {
 }
 func TestFileHistoryReadingOptionsKeepAppliedQueryAndDrafts(t *testing.T) {
 	a, source, wait := readingFixture(t)
-	readRun(t, a, wait, "file.history", cmdexec.Args{Path: "README.md", Revision: source.Comparison.New})
+	readRun(t, a, wait, "file.history", tabExample{Path: "README.md", Revision: source.Comparison.New})
 	p := a.current().current()
 	p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("unsubmitted history").WithFilter(gitread.HistoryFilter{Path: "unsubmitted/path"}))
 	oldQuery := cloneUIQuery(p.timeline.Query())
-	r := readRun(t, a, wait, "file.history.configure", cmdexec.Args{OnlyFile: cmdexec.Bool(false)})
+	r := readRun(t, a, wait, "file.history.configure", historyExample{OnlyFile: cmdexec.Bool(false)})
 	if p.onlyFile || p.timeline.Draft().Text() != "unsubmitted history" || p.timeline.Draft().Filter().Path != "unsubmitted/path" || !reflect.DeepEqual(oldQuery, p.timeline.Query()) || len(presentationFacts(r, "reading.options.applied")) != 1 {
 		t.Fatal("only-file changed query/drafts")
 	}
 	follow := !p.timeline.Follow()
-	r = readRun(t, a, wait, "file.history.configure", cmdexec.Args{Follow: cmdexec.Bool(follow)})
+	r = readRun(t, a, wait, "file.history.configure", historyExample{Follow: cmdexec.Bool(follow)})
 	if p.timeline.Follow() != follow || p.timeline.Query().Follow != follow || p.timeline.Query().Text != oldQuery.Text || p.timeline.Draft().Text() != "unsubmitted history" || p.timeline.Draft().Filter().Path != "unsubmitted/path" {
 		t.Fatal("follow submitted draft", p.timeline.Query())
 	}
@@ -207,7 +208,7 @@ func TestFileHistoryReadingOptionsKeepAppliedQueryAndDrafts(t *testing.T) {
 		t.Fatal("file options restore")
 	}
 	q := fileSelectionQueue(a)
-	r = a.ExecuteUICommand(a.pageCommandRequest("file.history.configure", string(cmdexec.EncodeArgs(cmdexec.Args{Follow: cmdexec.Bool(!follow)}))))
+	r = a.ExecuteUICommand(a.pageCommandRequest("file.history.configure", string(cmdexec.EncodeArgs(historyExample{Follow: cmdexec.Bool(!follow)}))))
 	if r.Status != "accepted" {
 		t.Fatal(r)
 	}
@@ -224,14 +225,14 @@ func TestReadingPresentationFileLoadCommandUsesOriginalSizeLimit(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(p.repo.Path, "large.txt"), []byte(body), 0600); err != nil {
 		t.Fatal(err)
 	}
-	readRun(t, a, wait, "workspace.open", cmdexec.Args{})
+	readRun(t, a, wait, "workspace.open", cmdexec.Empty{})
 	p = a.current().current()
-	readRun(t, a, wait, "comparison.configure", cmdexec.Args{Scope: "untracked"})
-	readRun(t, a, wait, "file.select", cmdexec.Args{Path: "large.txt"})
+	readRun(t, a, wait, "comparison.configure", compareExample{Scope: "untracked"})
+	readRun(t, a, wait, "file.select", fileSelectionInput{Path: "large.txt"})
 	if !p.fileBody.Large() {
 		t.Fatal("fixture not deferred")
 	}
-	r := readRun(t, a, wait, "file.load", cmdexec.Args{})
+	r := readRun(t, a, wait, "file.load", cmdexec.Empty{})
 	if p.fileBody.Large() || len(p.fileBody.Text()) != len(body) || len(r.Tasks) == 0 {
 		t.Fatal("explicit large load", r.Status, len(p.fileBody.Text()))
 	}
@@ -251,10 +252,14 @@ func TestReadingPresentationFormsAndMarkdownBudget(t *testing.T) {
 	}
 	a.selectPanelCommand("image.zoom")
 	spec, _ := findCommand("image.zoom")
-	a.commands.panel.State = a.commands.panel.WithField("direction", "in")
-	a.commands.panel.State = a.commands.panel.WithField("value", "invalid hidden")
+	a.commandPanel.State = a.commandPanel.WithField("direction", "in")
+	a.commandPanel.State = a.commandPanel.WithField("value", "invalid hidden")
 	args, err := parseCommandArguments(spec, a.panelCommandArguments(spec.UICommandSpec))
-	if err != nil || args.Value != "" {
+	if err != nil {
+		t.Fatal(err)
+	}
+	zoom, err := feature.Decode[body.ZoomRequest](args.DomainRaw)
+	if err != nil || zoom.Value != "" {
 		t.Fatal("hidden zoom value leaked", err)
 	}
 }
@@ -265,7 +270,7 @@ func TestReadingPresentationDiffNavigationReportsRequestAndKeepsActualReading(t 
 		t.Fatal("fixture has no Diff")
 	}
 	current := bodyDiffViewForTest(t, a, p).Current
-	r := readRun(t, a, wait, "diff.navigate", cmdexec.Args{Direction: "next"})
+	r := readRun(t, a, wait, "diff.navigate", diffInput{Direction: "next"})
 	facts := presentationFacts(r, "reading.navigation.requested")
 	if len(facts) != 1 || feature.PresentationFact.In(facts[0].Before).Target != current || feature.PresentationFact.In(facts[0].After).Target != current+1 || len(presentationFacts(r, "reading.presentation.applied")) != 0 {
 		t.Fatal("navigation claimed rendered position", r)
@@ -281,7 +286,7 @@ func TestReadingPresentationDiffNavigationReportsRequestAndKeepsActualReading(t 
 	if !reflect.DeepEqual(saved.Reading.Diff, capturePage(fresh).Reading.Diff) {
 		t.Fatal("restored a navigation request instead of actual reading")
 	}
-	readRun(t, a, wait, "file.view", cmdexec.Args{Mode: "source"})
+	readRun(t, a, wait, "file.view", displayExample{Mode: "source"})
 	r = a.ExecuteUICommand(a.pageCommandRequest("diff.navigate", `{"direction":"next"}`))
 	if r.Status != "rejected" || len(r.Receipts) != 0 {
 		t.Fatal("navigation accepted outside Diff", r)
@@ -307,13 +312,13 @@ func TestReadingPresentationClearReferenceCancelsOnlyItsOwnPendingLocate(t *test
 			q := fileSelectionQueue(a)
 			req := a.pageCommandRequest("history.search", `{"kind":"ref","query":"HEAD~1"}`)
 			if !own {
-				req = commandRequest("history.locate", string(cmdexec.EncodeArgs(cmdexec.Args{Page: source.id, Target: "HEAD~1"})))
+				req = commandRequest("history.locate", string(cmdexec.EncodeArgs(displayExample{Page: source.id, Target: "HEAD~1"})))
 			}
 			opening := a.ExecuteUICommand(req)
 			if opening.Status != "accepted" {
 				t.Fatal("fixture not pending", opening.Status, opening.Error)
 			}
-			cleared := a.ExecuteUICommand(a.pageCommandRequest("search.input", string(cmdexec.EncodeArgs(cmdexec.Args{Page: p.id, Query: cmdexec.Text("")}))))
+			cleared := a.ExecuteUICommand(a.pageCommandRequest("search.input", string(cmdexec.EncodeArgs(termExample{Page: p.id, Query: cmdexec.Text("")}))))
 			if cleared.Status != "completed" || p.timeline.Draft().Text() != "" {
 				t.Fatal("clear", cleared.Status, cleared.Error)
 			}

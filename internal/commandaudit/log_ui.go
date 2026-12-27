@@ -44,16 +44,12 @@ func logUISource(r *Report, rel string, file *ast.File) {
 					case *ast.FuncLit:
 						issue("assembly captures business closure")
 					case *ast.CallExpr:
-						if !slices.Contains([]string{"a.logs.State.Open", "a.logs.State.DetailOpen", "a.logs.State.Section", "a.logs.DrawnText", "a.logs.Drawn", "a.mountLogs", "a.logsPanel", "a.logsUI.Console", "a.logsUI.Detail", "a.consumeLogs", "a.logRecordView", "a.registerNativeKeyboard", "p.Model.Detail", "err.Error"}, nodePublicationText(x.Fun)) {
+						if !slices.Contains([]string{"a.logs.State.Open", "a.logs.State.DetailOpen", "a.logs.State.Section", "a.logs.DrawnText", "a.logs.Drawn", "a.mountLogs", "a.logsPanel", "a.logsUI.Console", "a.logsUI.Detail", "a.consumeLogs", "a.logRecordView", "a.registerNativeKeyboard", "p.Model.Detail", "a.reportError", "err.Error"}, nodePublicationText(x.Fun)) {
 							issue("assembly executes unbounded helper")
 						}
 					case *ast.AssignStmt:
 						if x.Tok != token.DEFINE {
-							for _, lhs := range x.Lhs {
-								if nodePublicationText(lhs) != "a.error" {
-									issue("assembly writes business state")
-								}
-							}
+							issue("assembly writes business state")
 						}
 					}
 					return true

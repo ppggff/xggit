@@ -23,7 +23,7 @@ func TestFileBodySubmittedDraftAndSelectAllAreOneActualExecution(t *testing.T) {
 	p.preview = 1
 	setBodySourceFixture(p, textCode("fixture.txt", []byte(body)))
 	installFileBodyFixture(p)
-	themeRun(t, a, "content.find", cmdexec.Args{Target: "source", Query: cmdexec.Text("old")})
+	themeRun(t, a, "content.find", textExample{Target: "source", Query: cmdexec.Text("old")})
 	tt := ui.NewTester(func(c *ui.Context) { a.fileView(c, a.current(), p) }, 800, 350)
 	if err := tt.Click(a.tr("查找文本")); err != nil {
 		t.Fatal(err)
@@ -31,15 +31,15 @@ func TestFileBodySubmittedDraftAndSelectAllAreOneActualExecution(t *testing.T) {
 	tt.Key(ui.Cmd, ui.KeyA)
 	tt.Frame()
 	tt.Type("new")
-	before := len(a.commands.order)
+	before := a.commands.Len()
 	// Tester settles each input event. This verifies the actual AltEnter UI
 	// route; coalesced native draft payloads are checked independently below.
 	tt.Key(ui.Alt, ui.KeyEnter)
 	settleKeyboard(tt)
-	if len(a.commands.order) != before+1 {
-		t.Fatal("submit split user roots", len(a.commands.order)-before)
+	if a.commands.Len() != before+1 {
+		t.Fatal("submit split user roots", a.commands.Len()-before)
 	}
-	result, _ := a.UICommandResult(a.commands.order[len(a.commands.order)-1])
+	result, _ := a.UICommandResult(a.commands.LatestID())
 	reading := p.fileBodyReadingValue().Code
 	if result.CommandID != "reader.control" || result.Status != "completed" || len(result.Receipts) != 1 || reading.Find != "new" || reading.FindOpen || len(reading.Selections) != 2 {
 		t.Fatal("select-all did not publish submitted query", result.Status, reading, a.error)
@@ -49,7 +49,7 @@ func TestFileBodySubmittedDraftAndSelectAllAreOneActualExecution(t *testing.T) {
 			t.Fatal("selected old query", selection)
 		}
 	}
-	themeRun(t, a, "content.goto", cmdexec.Args{Target: "source"})
+	themeRun(t, a, "content.goto", textExample{Target: "source"})
 	settleKeyboard(tt)
 	if err := tt.Click(a.tr("跳转到行")); err != nil {
 		t.Fatal(err)
@@ -57,12 +57,12 @@ func TestFileBodySubmittedDraftAndSelectAllAreOneActualExecution(t *testing.T) {
 	tt.Key(ui.Cmd, ui.KeyA)
 	tt.Frame()
 	tt.Type("invalid line")
-	before = len(a.commands.order)
+	before = a.commands.Len()
 	tt.Key(0, ui.KeyEnter)
 	settleKeyboard(tt)
-	result, _ = a.UICommandResult(a.commands.order[len(a.commands.order)-1])
+	result, _ = a.UICommandResult(a.commands.LatestID())
 	reading = p.fileBodyReadingValue().Code
-	if len(a.commands.order) != before || !strings.Contains(a.error, "跳行草稿无效") || reading.GoToText != "invalid line" || !reading.GoToOpen {
+	if a.commands.Len() != before || !strings.Contains(a.error, "跳行草稿无效") || reading.GoToText != "invalid line" || !reading.GoToOpen {
 		t.Fatal("invalid submitted draft lost actual prefix", result.Status, reading, a.error)
 	}
 	saved := capturePage(p)
@@ -119,14 +119,14 @@ func TestFileBodyRemountDoesNotReplayConsumedFocusOrNavigation(t *testing.T) {
 			}
 		})
 	}, 800, 400)
-	themeRun(t, a, "content.goto", cmdexec.Args{Target: "source", Line: "120"})
-	themeRun(t, a, "content.goto.apply", cmdexec.Args{Target: "source"})
+	themeRun(t, a, "content.goto", textExample{Target: "source", Line: "120"})
+	themeRun(t, a, "content.goto.apply", textExample{Target: "source"})
 	settleKeyboard(tt)
 	original := p.fileBodyReadingValue().Code
 	if original.Y <= 0 || p.bodyDelivery.Kind != "" || a.readerFocus.Kind != "" {
 		t.Fatal("native publication not consumed", original.Y, p.bodyDelivery, a.readerFocus)
 	}
-	count := len(a.commands.order)
+	count := a.commands.Len()
 	shown = false
 	settleKeyboard(tt)
 	if err := tt.Click("Other focus"); err != nil {
@@ -135,7 +135,7 @@ func TestFileBodyRemountDoesNotReplayConsumedFocusOrNavigation(t *testing.T) {
 	shown = true
 	settleKeyboard(tt)
 	after := p.fileBodyReadingValue().Code
-	if after.Y != original.Y || !reflect.DeepEqual(after.Selections, original.Selections) || !tt.Focused("Other focus") || len(a.commands.order) != count {
+	if after.Y != original.Y || !reflect.DeepEqual(after.Selections, original.Selections) || !tt.Focused("Other focus") || a.commands.Len() != count {
 		t.Fatal("remount replayed reading/focus", original, after, tt.Focused("Other focus"), a.error)
 	}
 	copied := *p
@@ -194,9 +194,9 @@ func TestFileBodyLateReportCannotWriteReplacedDocumentOrBusinessPreferences(t *t
 	}
 	setBodySourceFixture(p, textCode("replacement.txt", []byte("replacement\n")))
 	installFileBodyFixture(p)
-	count := len(a.commands.order)
+	count := a.commands.Len()
 	report.Actions = []filebodyui.ReaderAction{{Scene: frame.scene, DocumentID: frame.document, Token: frame.token, Mode: "find.open", Target: "source", Source: "shortcut"}}
-	if err := a.consumeFileBodyReport(frame, report); err == nil || len(a.commands.order) != count || p.fileBodyReadingValue().Code.FindOpen {
+	if err := a.consumeFileBodyReport(frame, report); err == nil || a.commands.Len() != count || p.fileBodyReadingValue().Code.FindOpen {
 		t.Fatal("late intent acquired replacement")
 	}
 	if _, ok := p.fileBodyComponentPose(); ok {
@@ -209,19 +209,19 @@ func TestFileBodyCoalescedDraftPublishesActualPrefix(t *testing.T) {
 	p.preview = 1
 	setBodySourceFixture(p, textCode("fixture.txt", []byte("old new old new\n")))
 	installFileBodyFixture(p)
-	themeRun(t, a, "content.find", cmdexec.Args{Target: "source", Query: cmdexec.Text("old")})
-	before := len(a.commands.order)
+	themeRun(t, a, "content.find", textExample{Target: "source", Query: cmdexec.Text("old")})
+	before := a.commands.Len()
 	result := a.ExecuteUICommand(a.pageCommandRequest("reader.control", `{"scope":"page","target":"source","mode":"find.all","query":"new"}`))
 	reading := p.fileBodyReadingValue().Code
-	if len(a.commands.order) != before+1 || result.Status != "completed" || len(result.Receipts) != 1 || reading.Find != "new" || len(reading.Selections) != 2 || reading.FindOpen {
+	if a.commands.Len() != before+1 || result.Status != "completed" || len(result.Receipts) != 1 || reading.Find != "new" || len(reading.Selections) != 2 || reading.FindOpen {
 		t.Fatal("coalesced select-all lost actual query", result.Status, reading)
 	}
-	themeRun(t, a, "content.goto", cmdexec.Args{Target: "source", Line: "1"})
-	before = len(a.commands.order)
+	themeRun(t, a, "content.goto", textExample{Target: "source", Line: "1"})
+	before = a.commands.Len()
 	focusBefore := a.readerFocus
 	result = a.ExecuteUICommand(a.pageCommandRequest("reader.control", `{"scope":"page","target":"source","mode":"goto.apply","line":"invalid new draft"}`))
 	reading = p.fileBodyReadingValue().Code
-	if len(a.commands.order) != before+1 || result.Status == "completed" || result.Status == "rejected" || len(result.Receipts) != 1 || reading.GoToText != "invalid new draft" || !reading.GoToOpen {
+	if a.commands.Len() != before+1 || result.Status == "completed" || result.Status == "rejected" || len(result.Receipts) != 1 || reading.GoToText != "invalid new draft" || !reading.GoToOpen {
 		t.Fatal("failed trailing action discarded published raw prefix", result.Status, reading)
 	}
 	if a.readerFocus != focusBefore || p.bodyDelivery.Kind != "" {
@@ -243,13 +243,13 @@ func TestFileBodyNavigationDiscardsOnlyPassiveOldReport(t *testing.T) {
 		}
 	}, 900, 700).Frame()
 	report := filebodyui.Report{Token: frame.token, Scene: frame.scene, DocumentID: frame.document, Reading: frame.model.Reading()}
-	readRun(t, a, wait, "todo.open", cmdexec.Args{})
-	count := len(a.commands.order)
+	readRun(t, a, wait, "todo.open", cmdexec.Empty{})
+	count := a.commands.Len()
 	before := p.fileBodyReadingValue()
 	if err := a.consumeFileBodyReport(frame, report); err != nil {
 		t.Fatal(err)
 	}
-	if len(a.commands.order) != count || !reflect.DeepEqual(before, p.fileBodyReadingValue()) {
+	if a.commands.Len() != count || !reflect.DeepEqual(before, p.fileBodyReadingValue()) {
 		t.Fatal("passive report changed state")
 	}
 	report.Error = "error from retired body"
@@ -273,7 +273,7 @@ func TestFileBodyNavigationDiscardsOnlyPassiveOldReport(t *testing.T) {
 			t.Fatal("accepted stale", kind)
 		}
 	}
-	if len(a.commands.order) != count || !reflect.DeepEqual(before, p.fileBodyReadingValue()) {
+	if a.commands.Len() != count || !reflect.DeepEqual(before, p.fileBodyReadingValue()) {
 		t.Fatal("stale action changed state")
 	}
 }
@@ -309,24 +309,24 @@ func TestFileBodyCompareWorkingMountLifetime(t *testing.T) {
 	for _, view := range []string{"source", "diff"} {
 		t.Run(view, func(t *testing.T) {
 			a, history, wait := readingFixture(t)
-			readRun(t, a, wait, "history.search", cmdexec.Args{Query: cmdexec.Text(""), Kind: "commit"})
-			readRun(t, a, wait, "history.select", cmdexec.Args{Mode: "replace", Commits: []string{history.timeline.ID(0), history.timeline.ID(1)}})
-			readRun(t, a, wait, "comparison.pin", cmdexec.Args{})
+			readRun(t, a, wait, "history.search", historyMenuInput{Query: cmdexec.Text(""), Kind: "commit"})
+			readRun(t, a, wait, "history.select", historyChoiceInput{Mode: "replace", Commits: []string{history.timeline.ID(0), history.timeline.ID(1)}})
+			readRun(t, a, wait, "comparison.pin", cmdexec.Empty{})
 			compare := a.current().current()
-			readRun(t, a, wait, "file.select", cmdexec.Args{Path: "other.txt"})
-			readRun(t, a, wait, "file.view", cmdexec.Args{Mode: view})
+			readRun(t, a, wait, "file.select", fileSelectionInput{Path: "other.txt"})
+			readRun(t, a, wait, "file.view", displayExample{Mode: view})
 			if err := os.WriteFile(filepath.Join(history.repo.Path, "other.txt"), []byte("working bytes\n"), 0600); err != nil {
 				t.Fatal(err)
 			}
-			readRun(t, a, wait, "workspace.open", cmdexec.Args{})
+			readRun(t, a, wait, "workspace.open", cmdexec.Empty{})
 			working := a.current().current()
-			readRun(t, a, wait, "file.select", cmdexec.Args{Path: "other.txt"})
-			readRun(t, a, wait, "file.view", cmdexec.Args{Mode: view})
+			readRun(t, a, wait, "file.select", fileSelectionInput{Path: "other.txt"})
+			readRun(t, a, wait, "file.view", displayExample{Mode: view})
 			if compare.kind != "compare" || working.kind != "working" || string(compare.fileBody.Raw()) == string(working.fileBody.Raw()) {
 				t.Fatal("fixture must show independent bodies")
 			}
 			otherRepoPage := openOtherNavigationRepo(t, a, wait)
-			readRun(t, a, wait, "repo.activate", cmdexec.Args{Repository: working.repo.Identity()})
+			readRun(t, a, wait, "repo.activate", cmdexec.Address{Repository: working.repo.Identity()})
 			var frame fileBodyFrame
 			var report filebodyui.Report
 			a.fileBodyUI = filebodyui.New()
@@ -350,11 +350,11 @@ func TestFileBodyCompareWorkingMountLifetime(t *testing.T) {
 				t.Fatal("lost current renderer error", err)
 			}
 			staleFrame, stale, oldSource := frame, report, working.bodySource.native
-			readRun(t, a, wait, "page.activate", cmdexec.Args{Page: compare.id})
+			readRun(t, a, wait, "page.activate", cmdexec.Address{Page: compare.id})
 			if _, ok := working.fileBodyComponentPose(); ok {
 				t.Fatal("background page still reads previous mount")
 			}
-			readRun(t, a, wait, "page.activate", cmdexec.Args{Page: working.id})
+			readRun(t, a, wait, "page.activate", cmdexec.Address{Page: working.id})
 			if _, ok := working.fileBodyComponentPose(); ok {
 				t.Fatal("A-B-A revived old pose before render")
 			}
@@ -362,7 +362,7 @@ func TestFileBodyCompareWorkingMountLifetime(t *testing.T) {
 			stale.Reading.Code.Y, stale.Reading.Diff.Y = 211, 399
 			stale.Inputs = []filebodyui.Input{{Key: "expired input"}}
 			stale.Error = "expired reader error"
-			count := len(a.commands.order)
+			count := a.commands.Len()
 			if err := a.consumeFileBodyReport(staleFrame, stale); err != nil {
 				t.Fatal("stale passive report registered an input", err)
 			}
@@ -374,7 +374,7 @@ func TestFileBodyCompareWorkingMountLifetime(t *testing.T) {
 				t.Fatal("stale report moved current viewport")
 			}
 			stale.Actions = []filebodyui.ReaderAction{{Scene: staleFrame.scene, Token: staleFrame.token, DocumentID: staleFrame.document, Mode: "find.open", Target: "source", Source: "button"}}
-			if a.consumeFileBodyReport(staleFrame, stale) == nil || len(a.commands.order) != count {
+			if a.consumeFileBodyReport(staleFrame, stale) == nil || a.commands.Len() != count {
 				t.Fatal("old semantic action dispatched")
 			}
 			// A hidden/recreated surface can have the same logical scene and document.
@@ -385,7 +385,7 @@ func TestFileBodyCompareWorkingMountLifetime(t *testing.T) {
 				t.Fatal("released handle reacquired recreated reader")
 			}
 			stale.Actions = []filebodyui.ReaderAction{{Mode: "find.open"}}
-			if a.consumeFileBodyReport(staleFrame, stale) == nil || len(a.commands.order) != count {
+			if a.consumeFileBodyReport(staleFrame, stale) == nil || a.commands.Len() != count {
 				t.Fatal("old report retargeted identical scene")
 			}
 			activePose := working.fileBody.Reading()
@@ -421,24 +421,24 @@ func TestFileBodyCompareWorkingMountLifetime(t *testing.T) {
 			oldViewAction := switchView
 			oldViewAction.Key = "copy-path"
 			report.Actions = []filebodyui.ReaderAction{switchView, oldViewAction}
-			before := len(a.commands.order)
-			if err := a.consumeFileBodyReport(frame, report); err == nil || len(a.commands.order) != before+1 || working.preview == frame.preview {
+			before := a.commands.Len()
+			if err := a.consumeFileBodyReport(frame, report); err == nil || a.commands.Len() != before+1 || working.preview == frame.preview {
 				t.Fatal("remaining action survived its view switch", err)
 			}
 			tester.Frame()
 			staleFrame, stale = frame, report
 			otherReading := otherRepoPage.fileBody.Reading()
-			readRun(t, a, wait, "repo.activate", cmdexec.Args{Repository: otherRepoPage.repo.Identity()})
+			readRun(t, a, wait, "repo.activate", cmdexec.Address{Repository: otherRepoPage.repo.Identity()})
 			if _, ok := working.fileBodyComponentPose(); ok {
 				t.Fatal("reader survived switch to another repository")
 			}
-			readRun(t, a, wait, "repo.activate", cmdexec.Args{Repository: working.repo.Identity()})
+			readRun(t, a, wait, "repo.activate", cmdexec.Address{Repository: working.repo.Identity()})
 			if _, ok := working.fileBodyComponentPose(); ok {
 				t.Fatal("repository round trip revived a reader between frames")
 			}
-			before = len(a.commands.order)
+			before = a.commands.Len()
 			stale.Actions = []filebodyui.ReaderAction{{Scene: staleFrame.scene, DocumentID: staleFrame.document, Token: staleFrame.token, Mode: "control", Key: "copy-path", Source: "button"}}
-			if a.consumeFileBodyReport(staleFrame, stale) == nil || len(a.commands.order) != before || !reflect.DeepEqual(otherReading, otherRepoPage.fileBody.Reading()) {
+			if a.consumeFileBodyReport(staleFrame, stale) == nil || a.commands.Len() != before || !reflect.DeepEqual(otherReading, otherRepoPage.fileBody.Reading()) {
 				t.Fatal("old reader affected a repository after a round trip")
 			}
 		})
@@ -477,7 +477,7 @@ func TestCurrentRendererFailureDelivery(t *testing.T) {
 	if accepted == nil || accepted.Error() != got.Error {
 		t.Fatalf("swallowed current renderer error %q, report version=%d page version=%d", got.Error, got.ReadingVersion, p.bodyReadingVersion)
 	}
-	readRun(t, a, wait, "todo.open", cmdexec.Args{Page: p.id})
+	readRun(t, a, wait, "todo.open", cmdexec.Address{Page: p.id})
 	if err := a.consumeFileBodyReport(frame, got); err != nil {
 		t.Fatalf("retired renderer reported its error on Todo: %v", err)
 	}
@@ -485,7 +485,7 @@ func TestCurrentRendererFailureDelivery(t *testing.T) {
 
 func TestWrapMenuTargetsOnlyItsReaderOnTheSameGitFile(t *testing.T) {
 	a, p, wait := readingFixture(t)
-	readRun(t, a, wait, "file.select", cmdexec.Args{Path: "other.txt"})
+	readRun(t, a, wait, "file.select", fileSelectionInput{Path: "other.txt"})
 	var f fileBodyFrame
 	tt := ui.NewTester(func(c *ui.Context) {
 		var err error
@@ -510,7 +510,7 @@ func TestWrapMenuTargetsOnlyItsReaderOnTheSameGitFile(t *testing.T) {
 	}
 	check := func(view string, want bool) {
 		t.Helper()
-		readRun(t, a, wait, "file.view", cmdexec.Args{Mode: view})
+		readRun(t, a, wait, "file.view", displayExample{Mode: view})
 		tt.Frame()
 		got := f.model.Options().Wrap
 		if view == "source" {

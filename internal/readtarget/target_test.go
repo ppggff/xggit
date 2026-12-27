@@ -52,3 +52,13 @@ func TestSingleFileTargets(t *testing.T) {
 		t.Error("an open list kept a file", r)
 	}
 }
+
+func TestChangingAFileTargetKeepsThePreviousComparison(t *testing.T) {
+	initial := gitread.Comparison{Old: "base", New: "head", Scope: "all"}
+	fixed := gitread.Comparison{Old: "id", New: "id"}
+	before := ForFile(initial, "staged", "src/a", 0)
+	after := before.WithComparison(fixed).WithSide(1)
+	if before != (ReadingTarget{Comparison: initial, Scope: "staged", SinglePath: "src/a"}) || after != (ReadingTarget{Comparison: fixed, Scope: "staged", SinglePath: "src/a", Side: 1}) {
+		t.Fatal(before, after)
+	}
+}

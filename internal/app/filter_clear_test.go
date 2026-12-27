@@ -31,10 +31,10 @@ func TestTrailingClearOnlyClearsItsFieldAndDisappears(t *testing.T) {
 		if err := tt.Click(label); err != nil {
 			t.Fatal(err)
 		}
-		if p.timeline.Draft().Text() != "" || p.timeline.Query().Text != "applied query" || p.timeline.Query().Path != "src" || p.timeline.Query().Since != "2026-01-01" || p.primaryJob.Busy || len(a.commands.order) != 1 {
+		if p.timeline.Draft().Text() != "" || p.timeline.Query().Text != "applied query" || p.timeline.Query().Path != "src" || p.timeline.Query().Since != "2026-01-01" || p.primaryJob.Busy || a.commands.Len() != 1 {
 			t.Fatal("clear bypassed intent or touched applied filters")
 		}
-		r, _ := a.UICommandResult(a.commands.order[0])
+		r, _ := a.UICommandResult(a.commands.RequestID(0))
 		if r.CommandID != "search.input" || r.Status != "completed" || len(r.Receipts) == 0 {
 			t.Fatal("clear lacks actual input receipt", r.Status, r.Error)
 		}

@@ -33,6 +33,8 @@ func (h *Host) Text(key string) string           { return key }
 func (h *Host) StateToken() cmdkernel.StateToken { return cmdkernel.StateToken{} }
 func (h *Host) Post(do func())                   { do() }
 
+func (h *Host) CommandWork() feature.CommandWork { return h }
+
 func (h *Host) Answer(e *cmdexec.Execution) feature.Answer {
 	return answer{h: h, e: e, live: e.Kernel.CheckContext}
 }

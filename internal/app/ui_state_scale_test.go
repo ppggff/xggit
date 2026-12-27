@@ -16,7 +16,7 @@ import (
 func TestUIStateDetachedContainersAndProbe(t *testing.T) {
 	a, _, p := operationFixture(t)
 	p.timeline = p.timeline.WithQuery(gitread.Query{Tips: []string{"tip"}, Exact: []string{"exact"}, Filters: []gitread.HistoryFilter{{Path: "src"}}})
-	a.commands.panel.State = a.commands.panel.WithForm(a.commands.panel.ID(), map[string]string{"query": "draft"})
+	a.commandPanel.State = a.commandPanel.WithForm(a.commandPanel.ID(), map[string]string{"query": "draft"})
 	t.Cleanup(func() { a.sshTransport.Close() })
 	useFakeSSH(t)
 	_, wait := gitSettingQueue(t, a)
@@ -68,7 +68,7 @@ func TestLargeUIStateRemainsCompleteAndDetectsTailChanges(t *testing.T) {
 		t.Fatal("unseen tail escaped stale-state check")
 	}
 	a.setCommandPanelResult(a.ExecuteUICommand(a.pageCommandRequest("ui.state", "{}")))
-	panel := &a.commands.panel
+	panel := &a.commandPanel
 	if !panel.Limited() || panel.output.index.Len() > palette.PreviewBytes || !json.Valid([]byte(panel.JSON())) {
 		t.Fatal("preview/copy contract")
 	}
@@ -98,9 +98,9 @@ func TestCommandJSONPreviewPreservesStringsAndUTF8(t *testing.T) {
 
 func TestCommandPreviewNoticeAndRestoreAreDerived(t *testing.T) {
 	a, _, _ := operationFixture(t)
-	a.commands.panel.State = a.commands.panel.WithVisibility(true, a.commands.panel.Session())
+	a.commandPanel.State = a.commandPanel.WithVisibility(true, a.commandPanel.Session())
 	a.selectPanelCommand("layout.panel")
-	a.commands.panel.State = a.commands.panel.WithField("visible", "false")
+	a.commandPanel.State = a.commandPanel.WithField("visible", "false")
 	a.setCommandPanelResult(cmdexec.Result{Data: strings.Repeat("字", palette.PreviewBytes)})
 	tt := ui.NewTester(func(c *ui.Context) { a.bindClipboard(c); a.commandPanelView(c) }, 1000, 800)
 	notice := false
@@ -115,13 +115,13 @@ func TestCommandPreviewNoticeAndRestoreAreDerived(t *testing.T) {
 	if err := tt.Click("复制命令结果"); err != nil {
 		t.Fatal(err)
 	}
-	if tt.Clipboard() != a.commands.panel.JSON() || !json.Valid([]byte(tt.Clipboard())) {
+	if tt.Clipboard() != a.commandPanel.JSON() || !json.Valid([]byte(tt.Clipboard())) {
 		t.Fatal("copy used preview instead of complete JSON")
 	}
 	if err := tt.Click("显示完整结果"); err != nil {
 		t.Fatal(err)
 	}
-	if !a.commands.panel.Expanded() {
+	if !a.commandPanel.Expanded() {
 		t.Fatal("full output button missed shared command")
 	}
 	if err := tt.Click("收起结果"); err != nil {
@@ -130,7 +130,7 @@ func TestCommandPreviewNoticeAndRestoreAreDerived(t *testing.T) {
 	saved := a.snapshotCommandPanel()
 	b, _, _ := operationFixture(t)
 	b.restoreCommandPanel(saved)
-	if b.prefs.SidebarHidden || b.commands.panel.Value("visible") != "false" || b.commands.panel.result.CommandID != "ui.state" || strings.Contains(b.commands.panel.JSON(), strings.Repeat("字", 10)) {
+	if b.prefs.SidebarHidden || b.commandPanel.Value("visible") != "false" || b.commandPanel.result.CommandID != "ui.state" || strings.Contains(b.commandPanel.JSON(), strings.Repeat("字", 10)) {
 		t.Fatal("restored action or stale preview")
 	}
 }
@@ -138,7 +138,7 @@ func TestCommandPreviewNoticeAndRestoreAreDerived(t *testing.T) {
 func TestCommandOutputExpansionSharesCommandAndPreservesResult(t *testing.T) {
 	a := stateScaleFixture("exact", 10000)
 	a.setCommandPanelResult(a.ExecuteUICommand(a.pageCommandRequest("ui.state", "{}")))
-	p := &a.commands.panel
+	p := &a.commandPanel
 	complete := p.JSON()
 	a.executePanelRequest(commandRequest("commands.output", `{"expanded":true}`))
 	if !p.Expanded() || p.JSON() != complete || p.output.index.Len() <= palette.PreviewBytes {
@@ -159,17 +159,17 @@ func TestCommandOutputExpansionSharesCommandAndPreservesResult(t *testing.T) {
 
 func TestExpandedCommandOutputRestoresWithoutReplayingCommand(t *testing.T) {
 	a := stateScaleFixture("exact", 10000)
-	a.commands.panel.State = a.commands.panel.WithVisibility(true, a.commands.panel.Session())
+	a.commandPanel.State = a.commandPanel.WithVisibility(true, a.commandPanel.Session())
 	a.selectPanelCommand("layout.panel")
-	a.commands.panel.State = a.commands.panel.WithField("visible", "false")
+	a.commandPanel.State = a.commandPanel.WithField("visible", "false")
 	a.setCommandPanelResult(a.ExecuteUICommand(a.pageCommandRequest("ui.state", "{}")))
-	if r := a.invokeCommand("commands.output", "test", cmdexec.Args{Expanded: cmdexec.Bool(true)}); r.Status != "completed" {
+	if r := a.invokeCommand("commands.output", "test", formExample{Expanded: cmdexec.Bool(true)}); r.Status != "completed" {
 		t.Fatal(r)
 	}
 	saved := a.snapshotCommandPanel()
 	b := stateScaleFixture("exact", 10000)
 	b.restoreCommandPanel(saved)
-	if !b.commands.panel.Expanded() || b.prefs.SidebarHidden || b.commands.panel.ID() != "layout.panel" || b.commands.panel.Value("visible") != "false" {
+	if !b.commandPanel.Expanded() || b.prefs.SidebarHidden || b.commandPanel.ID() != "layout.panel" || b.commandPanel.Value("visible") != "false" {
 		t.Fatal("expanded reading lost or action replayed")
 	}
 }

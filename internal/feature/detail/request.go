@@ -34,6 +34,14 @@ func (plan Read) ForList(v List) Read {
 	return plan
 }
 
+// ForSide keeps the applied file and comparison when switching sides. The
+// caller still owns the current list until the new file can be installed.
+func (plan Read) ForSide(mode, side int, file gitread.File) Read {
+	plan.ReadingTarget = plan.ReadingTarget.WithSide(side)
+	plan.Kind, plan.Mode, plan.File, plan.PreserveOnFileError = Side, mode, file, true
+	return plan
+}
+
 // TreeCache carries a detached copy from the file list, never its live index.
 type TreeCache struct {
 	Key             string

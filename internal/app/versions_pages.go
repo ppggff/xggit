@@ -1,5 +1,8 @@
 package app
 
+// Cross-feature coordination. Connect the versions window to its selected repository and
+// guarded file-list read.
+
 import (
 	"context"
 	"fmt"
@@ -104,4 +107,11 @@ func (r versionsRepository) Reader() (versions.Reader, error) {
 		files, err := repo.Tree(ctx, commit)
 		return commit, files, err
 	}}, err
+}
+
+func (s *session) stopVersionFilesRead()               { s.versionFilesJob.Stop() }
+func (s *session) versionFilesReadSlot() *cmdexec.Slot { return &s.versionFilesJob }
+
+func (a *App) deferVersionFocus() {
+	a.versions.State = a.versions.State.WithQueryFocus()
 }

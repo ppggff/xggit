@@ -704,7 +704,9 @@ func TestCatalogActivationCannotRegainFallbackOrUICapability(t *testing.T) {
 		`func (a *App) applyUICommand(id string){switch id{case "repo.source.configure":run()}}`,
 		`func (a *App) executeNavigator(id string){switch id{case "repo.source.select":run()}}`,
 		`func (a *App) helperView(c *u.Context){capability:=a.resolveCatalogSourceLifecycle;button.OnClick(func(){capability(exec)})}`,
+		`func (a *App) helperView(c *u.Context){capability:=a.RebindCatalogSource;button.OnClick(func(){capability(exec)})}`,
 		`func (a *App) restorePanels(){capability:=a.resolveCatalogSourceLifecycle;capability(exec)}`,
+		`func (a *App) restorePanels(){capability:=a.RebindCatalogSource;capability(exec)}`,
 		`func (a *App) helperView(c *u.Context){capability:=a.catalogSourceTaskGuard;button.OnClick(func(){capability(exec)})}`,
 		`func (a *App) restorePanels(){capability:=a.catalogSourceTaskGuard;capability(exec)}`,
 		`func (a *App) helperView(c *u.Context){capability:=a.applyCatalogSource;button.OnClick(func(){capability(exec)})}`,
@@ -798,10 +800,11 @@ func TestLogConsoleStateCannotRegainLegacyOrSnapshotExecution(t *testing.T) {
 		`func(a *App) diagnosticCommand(id string){switch id{case "diagnostics.copy":run()}}`,
 		`func(a *App) diagnosticCommand(id string){switch id{case "diagnostics.export":run()}}`,
 		`func(a *App) helperView(c *u.Context){jobs:=a.commandJobRefs;button.OnClick(func(){jobs()})}`,
-		`func(a *App) helperView(c *u.Context){prepare:=a.resolveTaskCancel;button.OnClick(func(){prepare(args)})}`,
-		`func(a *App) helperView(c *u.Context){prepare:=a.resolvePageCancel;button.OnClick(func(){prepare(args)})}`,
+		`func(a *App) helperView(c *u.Context){prepare:=a.BindCancellation;button.OnClick(func(){prepare(args)})}`,
+		`func(a *App) helperView(c *u.Context){prepare:=a.TaskCandidates;button.OnClick(func(){prepare(args)})}`,
+		`func(a *App) helperView(c *u.Context){prepare:=a.PageCancellationTarget;button.OnClick(func(){prepare(args)})}`,
 		`func(a *App) helperView(c *u.Context){execute:=a.applyTaskCancel;button.OnClick(func(){execute(exec)})}`,
-		`func(a *App) helperView(c *u.Context){start:=a.newTaskCancelExecution;button.OnClick(func(){start(result,plan)})}`,
+		`func(a *App) helperView(c *u.Context){start:=a.beginTaskCancel;button.OnClick(func(){start(result,plan)})}`,
 		`func(a *App) restorePanels(){execute:=a.applyTaskCancel;execute(exec)}`,
 		`func(a *App) restorePanels(){submit:=a.cancelTaskFromUI;submit(request)}`,
 		`func(a *App) restorePanels(){submit:=a.cancelJobFromUI;submit(job)}`,
@@ -1246,6 +1249,7 @@ func TestFavoritePairedDataCannotEscapeToHostHelperOrRestore(t *testing.T) {
 func TestInversePayloadCannotBypassOriginalPublication(t *testing.T) {
 	for _, tc := range []struct{ file, body string }{
 		{"restore.go", `func restorePage(){s.pushUndo(payload)}`},
+		{"undo_checkpoint.go", `func(s *session)capturePendingUndo(){candidate:=s; candidate.pushUndo(cmd)}`},
 		{"settings_host.go", `func render(c *u.Context){f:=stageUndo;_ = f}`},
 		{"undo.go", `func appliedHistoryFilter(){}`},
 		{"undo_receipts.go", `func helper(){s.pushUndo(payload)}`},
@@ -1515,16 +1519,19 @@ func TestLegacyTaskSettlementAndModelPhaseCannotReturn(t *testing.T) {
 }
 
 func TestRegisteredCommandsRequireConcreteImplementedBindings(t *testing.T) {
+	// The declaration and its contract constants move together in the package tests.
+	const metadata = `package app
+ const admitForeground feature.Admission = "foreground"
+ const availableObservation feature.AvailabilityID="observation"
+ const stateObservation feature.StateID="observation"
+ const resultObservation feature.ResultID="observation"
+`
 	registry := `package app
  type commandHandler string
  const handleQuery commandHandler = "query:ui.state"
  const handleAction commandHandler = "workspace"
- const admitForeground feature.Admission = "foreground"
  type commandUndo string
  const undoNone commandUndo = "none"
- const availableObservation feature.AvailabilityID="observation"
- const stateObservation feature.StateID="observation"
- const resultObservation feature.ResultID="observation"
  `
 	dispatcher := `package app
  func buildFormalCommandRoutes()map[commandHandler]commandRoute{return map[commandHandler]commandRoute{
@@ -1541,7 +1548,7 @@ func TestRegisteredCommandsRequireConcreteImplementedBindings(t *testing.T) {
 		root := t.TempDir()
 		writeSource(t, root, "command_registry.go", registry+`const handleMetadataOnly commandHandler="metadata-only";const handleEmpty commandHandler="empty"`)
 		writeSource(t, root, "command_routes.go", dispatcher)
-		writeSource(t, root, "new_commands.go", "package app\n"+source)
+		writeSource(t, root, "new_commands.go", metadata+source)
 		r, err := Scan(root)
 		if err != nil {
 			t.Fatal(err)
@@ -1553,7 +1560,7 @@ func TestRegisteredCommandsRequireConcreteImplementedBindings(t *testing.T) {
 	root := t.TempDir()
 	writeSource(t, root, "command_registry.go", registry)
 	writeSource(t, root, "command_routes.go", dispatcher)
-	writeSource(t, root, "new_commands.go", `package app
+	writeSource(t, root, "new_commands.go", metadata+`
  func newCommandDefinitions(){def("demo.new",handleQuery,admitForeground,undoNone,contract(availableObservation,stateObservation,resultObservation),"Query state")}`)
 	r, err := Scan(root)
 	if err != nil {
@@ -1736,6 +1743,8 @@ func TestRecordObserverCannotEscapeOrAcquireBusinessExecution(t *testing.T) {
 		{"helpers.go", `func helper(){_ = kernel.OnTask}`},
 		{"command_record.go", `type commandRecord struct{Owner *session}`},
 		{"command_record.go", `type commandRecord struct{Publish func()}`},
+		{"command_record.go", `func(a *App) finishCommandRecord(){_ = operations.RecordStatus}`},
+		{"command_record.go", `func(a *App) finishCommandRecord(){operations.Publication(receipt)}`},
 		{"command_record.go", `func(a *App) beginCommandRecord(){a.ExecuteUICommand(req)}`},
 		{"command_record.go", `func(a *App) finishCommandRecord(){e.Kernel.FinishBody(nil)}`},
 		{"command_record.go", `func(a *App) observeCommandTask(){hiddenExecutor()}`},
@@ -1782,6 +1791,22 @@ func TestRetiredSpellingsAndPageHelpersCannotHideExecution(t *testing.T) {
 }
 
 func TestUIValueComponentsCannotAcquireBusinessAuthority(t *testing.T) {
+	for source, readable := range map[string]bool{
+		`import "xggit/internal/rowset";type Names struct{ ByKey rowset.Lookup[string] }`: true,
+		`import "xggit/internal/rowset";type Names struct{ Edit rowset.Set[string] }`:     false,
+		`import ix "xggit/internal/rowset";func set(){_ = ix.Published}`:                  false,
+	} {
+		root := t.TempDir()
+		writeSource(t, root, "placeholder.go", fixture)
+		writeFile(t, filepath.Join(root, "internal/viewui/avatar.go"), "package viewui\n"+source)
+		r, err := Scan(root)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(strings.Join(r.Violations, "\n"), "UI component") == readable {
+			t.Errorf("unexpected avatar lookup policy for %s: %v", source, r.Violations)
+		}
+	}
 	for _, source := range []string{
 		`import "xggit/internal/app";type View struct{Owner *app.App}`,
 		`import "xggit/internal/gitread";func helper(){gitread.Open(ctx,path)}`,
@@ -1978,7 +2003,7 @@ func TestIndependentCompletionCannotRetainAmbientOriginWithMatchingReviews(t *te
 		`a.taskExecutor,a.taskBinding,a.taskSourceID=nil,nil,"";prior,priorTask:=a.commands.active,a.commands.activeTask;a.commands.active,a.commands.activeTask=nil,nil;a.installAmbient();applyTaskResult(j,apply,err,policy)`,
 	} {
 		root := t.TempDir()
-		writeSource(t, root, "app.go", fixture+"\nfunc(a *App) completeTask(){"+body+"}")
+		writeSource(t, root, "task_completion.go", fixture+"\nfunc(a *App) completeTask(){"+body+"}")
 		r, err := Scan(root)
 		if err != nil {
 			t.Fatal(err)
@@ -2099,14 +2124,16 @@ func TestLocateSchedulerCannotRunUnderCompletingTask(t *testing.T) {
 		{"", "a.reconcileHistoryScan()", false},
 	} {
 		root := t.TempDir()
-		writeSource(t, root, "app.go", fixture+`
+		writeSource(t, root, "task_completion.go", fixture+`
 func(a *App) completeTask(){
 `+tc.before+`
 a.taskExecutor,a.taskBinding,a.taskSourceID=nil,nil,""
+command:=j.EndRead(err)
 prior,priorTask:=a.commands.active,a.commands.activeTask
 a.commands.active,a.commands.activeTask=nil,nil
 if command!=nil { a.commands.active,a.commands.activeTask=command.Execution,command }
 defer func(){if command!=nil{command.Finish(appliedTaskResult(j,id,err))};a.commands.active,a.commands.activeTask=prior,priorTask}()
+resultCallback:=j.TakeObserver()
 `+tc.after+`
 }`)
 		r, err := Scan(root)

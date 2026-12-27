@@ -50,7 +50,7 @@ func (v *change) Apply(h Host, e *cmdexec.Execution) error {
 		if v.stops != nil {
 			effects = append(effects, stopping(v.stops))
 		}
-		if err := h.Answer(e).Commit(effects, func() {
+		if err := h.CommandWork().Answer(e).Commit(effects, func() {
 			if v.stops != nil && v.stops.Seq == v.seq {
 				v.stops.Stop()
 			}

@@ -27,7 +27,7 @@ func TestCopyMetadataCommandsPreservePageAndRejectUnavailable(t *testing.T) {
 		{"ref-name", "refs/heads/feature/中文", "feature/中文"}, {"ref-full", "refs/heads/feature/中文", "refs/heads/feature/中文"},
 		{"worktree-path", p.repo.Path, p.repo.Path},
 	} {
-		result := copyRun(t, a, cmdexec.Args{Kind: test.kind, Target: test.target, Revision: clipboardKey(test.want)})
+		result := copyRun(t, a, copyExample{Kind: test.kind, Target: test.target, Revision: clipboardKey(test.want)})
 		fact := presentationFacts(result, "clipboard.written")[0].After
 		wantPath := ""
 		if strings.HasPrefix(test.kind, "file-") {
@@ -46,7 +46,7 @@ func TestCopyMetadataCommandsPreservePageAndRejectUnavailable(t *testing.T) {
 	if !reflect.DeepEqual(before, capturePage(p)) {
 		t.Fatal("copy changed page, drafts, or reading")
 	}
-	for _, args := range []cmdexec.Args{{Kind: "file-path", Target: "missing"}, {Kind: "file-path", Target: name, Revision: "stale"}, {Kind: "ref-full", Target: "refs/heads/gone"}, {Kind: "hunk-header", Target: "gone"}} {
+	for _, args := range []copyExample{{Kind: "file-path", Target: "missing"}, {Kind: "file-path", Target: name, Revision: "stale"}, {Kind: "ref-full", Target: "refs/heads/gone"}, {Kind: "hunk-header", Target: "gone"}} {
 		old := tt.Clipboard()
 		r := a.ExecuteUICommand(a.pageCommandRequest("clipboard.copy", string(cmdexec.EncodeArgs(args))))
 		if r.Status != "rejected" || tt.Clipboard() != old {
@@ -103,17 +103,17 @@ func TestCopyHunkCommandsSelectionAndExpansionBothLayouts(t *testing.T) {
 			values := a.copyHeaderValues(p)
 			var header, section copyValue
 			for _, v := range values {
-				if header.text == "" && v.kind == "hunk-header" {
+				if header.Text == "" && v.Kind == "hunk-header" {
 					header = v
 				}
-				if section.text == "" && v.kind == "hunk-section" {
+				if section.Text == "" && v.Kind == "hunk-section" {
 					section = v
 				}
 			}
-			if !strings.Contains(section.text, "first") {
+			if !strings.Contains(section.Text, "first") {
 				t.Fatal(values)
 			}
-			if err := tt.RightClick(header.text); err != nil {
+			if err := tt.RightClick(header.Text); err != nil {
 				t.Fatal(err, tt.Texts())
 			}
 			if !slices.Contains(tt.Menu(), "Copy") || !slices.Contains(tt.Menu(), "Select All") {
@@ -122,21 +122,21 @@ func TestCopyHunkCommandsSelectionAndExpansionBothLayouts(t *testing.T) {
 			if err := tt.ChooseMenuItem("复制函数上下文"); err != nil {
 				t.Fatal(err, tt.Menu())
 			}
-			if tt.Clipboard() != section.text {
+			if tt.Clipboard() != section.Text {
 				t.Fatal(tt.Clipboard(), section)
 			}
-			if err := tt.Click(header.text); err != nil {
+			if err := tt.Click(header.Text); err != nil {
 				t.Fatal(err)
 			}
 			tt.Key(ui.Cmd, ui.KeyA)
 			tt.Key(ui.Cmd, ui.KeyC)
-			if tt.Clipboard() != header.text {
-				t.Fatal("selection copy", tt.Clipboard(), header.text)
+			if tt.Clipboard() != header.Text {
+				t.Fatal("selection copy", tt.Clipboard(), header.Text)
 			}
 			if err := tt.Click("展开上方 20 行"); err != nil {
 				t.Fatal(err)
 			}
-			if _, err := a.copyMetadata(a.current(), p, "hunk-header", header.target); err == nil {
+			if _, err := a.copyMetadata(a.current(), p, "hunk-header", header.Target); err == nil {
 				t.Fatal("expanded stale header still valid")
 			}
 			if a.error != "" {
@@ -188,8 +188,8 @@ func TestCopyHunkTakesFocusFromDraftInput(t *testing.T) {
 	}
 	var header string
 	for _, v := range a.copyHeaderValues(p) {
-		if v.kind == "hunk-header" {
-			header = v.text
+		if v.Kind == "hunk-header" {
+			header = v.Text
 			break
 		}
 	}

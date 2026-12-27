@@ -274,7 +274,7 @@ func (v *Change) Install(h Host) {
 	c := h.Catalog()
 	c.State = c.State.showing(v.after)
 	c.State.problem, c.State.request = "", ""
-	h.Rename(v.renames)
+	h.Rename(slices.Clone(v.renames))
 }
 
 // Settle ends the work that belonged to the window, after the commit.
@@ -324,7 +324,7 @@ func (v *Change) Apply(h Host, e *cmdexec.Execution) error {
 	}
 	v.Settle(h)
 	if v.opens {
-		h.CloseOthers(e)
+		h.Sessions().CloseOthers(e)
 	}
 	return nil
 }

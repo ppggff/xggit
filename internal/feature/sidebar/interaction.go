@@ -91,16 +91,13 @@ func snapshotRows(rows []Row, containersOnly bool) []sidebarstate.Row {
 // Prepare works from the projected defaults, distinct from the page's saved
 // preferences. Only an actual expansion change installs those defaults.
 func (s State) Prepare(direction, target string, expanded *bool, rows, containers []Row, project func(State) []Row) (Interaction, error) {
-	cursor := s.cursor
-	if i := CursorIndex(rows, cursor); i >= 0 {
-		cursor = RowKey(rows[i])
-	}
+	// sidebarstate.Prepare resolves a stale cursor against the same row keys.
 	filtered := s.filter != ""
 	closed := s.collapsed
 	if filtered {
 		closed = s.filterCollapsed
 	}
-	snapshot := sidebarstate.Snapshot{Cursor: cursor, Closed: closed, Rows: snapshotRows(rows, false)}
+	snapshot := sidebarstate.Snapshot{Cursor: s.cursor, Closed: closed, Rows: snapshotRows(rows, false)}
 	request := sidebarstate.Request{Direction: direction, Target: target}
 	if expanded != nil {
 		request.Direction, request.Expanded = "expand", *expanded
@@ -166,4 +163,12 @@ func (v Interaction) Effects(before, after cmdkernel.Target) []cmdkernel.Effect 
 		facts = append(facts, cmdkernel.Effect{Kind: "sidebar.expansion.applied", Before: before, After: after})
 	}
 	return facts
+}
+
+// SelectCursor follows a page location. It changes neither the row projection
+// nor its expansion, so the receipt contains only the selected reference.
+func (s State) SelectCursor(owner cmdkernel.Owner, key string) (State, cmdkernel.Effect) {
+	next := s.WithCursor(key)
+	target := func(v State) cmdkernel.Target { return cmdkernel.Target{Owner: owner, Reference: v.Cursor()} }
+	return next, cmdkernel.Effect{Kind: "sidebar.cursor.applied", Before: target(s), After: target(next)}
 }

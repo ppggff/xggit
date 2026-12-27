@@ -73,7 +73,7 @@ func TestTitlebarUsagePublishesActualSameExecutionFactsWithoutHistory(t *testing
 			}
 			first := a.ExecuteUICommand(a.pageCommandRequest("operations.open", `{}`))
 			facts := presentationFacts(first, "titlebar.usage.saved")
-			if first.Status != "completed" || len(facts) != 1 || settings.ToolbarUseFact.In(facts[0].After).CommandID != "operations.open" || settings.ToolbarUseFact.In(facts[0].After).Count != 1 || a.prefs.ToolbarUsage["operations.open"].Count != 1 || len(a.commands.order) != 1 {
+			if first.Status != "completed" || len(facts) != 1 || settings.ToolbarUseFact.In(facts[0].After).CommandID != "operations.open" || settings.ToolbarUseFact.In(facts[0].After).Count != 1 || a.prefs.ToolbarUsage["operations.open"].Count != 1 || a.commands.Len() != 1 {
 				t.Fatal("missing original-root use fact", first.Status, first.Error)
 			}
 			for _, receipt := range first.Receipts {
@@ -122,9 +122,9 @@ func TestTitlebarUsageSaveFailureKeepsPrimaryFactAndDoesNotRetry(t *testing.T) {
 		t.Fatal("failed statistics changed saved settings")
 	}
 	// A later effect/query cannot silently retry the failed companion save.
-	e := a.commands.executions[r.RequestID]
+	e := a.commands.Execution(r.RequestID)
 	a.coordinateToolbarUse(e, cmdkernel.Effect{Kind: "panel.opened", After: cmdkernel.Target{Facts: cmdkernel.Facts{feature.PanelFact.Of(&feature.PanelSummary{Panel: "operations", Visible: true})}}})
-	if len(a.prefs.ToolbarUsage) != 0 || len(a.commands.order) != 1 {
+	if len(a.prefs.ToolbarUsage) != 0 || a.commands.Len() != 1 {
 		t.Fatal("terminal callback retried companion")
 	}
 }
@@ -177,7 +177,7 @@ func TestTitlebarAsyncOpenSaveFailureSettlesReadWithoutRetryingUsage(t *testing.
 func TestTitlebarUsageIsCountedOncePerCommand(t *testing.T) {
 	a, _, q := diagnosticLifetimeFixture(t)
 	r := a.ExecuteUICommand(a.pageCommandRequest("diagnostics.open", `{}`))
-	e := a.commands.executions[r.RequestID]
+	e := a.commands.Execution(r.RequestID)
 	shown := cmdkernel.Effect{Kind: "log.console.refreshed", After: cmdkernel.Target{Facts: cmdkernel.Facts{logs.ConsoleFact.Of(&logconsole.State{Open: true})}}}
 	a.coordinateToolbarUse(e, shown)
 	if r.Status != "accepted" || a.prefs.ToolbarUsage["diagnostics.open"].Count != 1 {

@@ -17,7 +17,7 @@ func startDiagnosticReadCore(t *testing.T, a *App, id string) (*cmdexec.Executio
 	if r.Status != "accepted" {
 		t.Fatal(r.Status, r.Error)
 	}
-	e := a.commands.executions[r.RequestID]
+	e := a.commands.Execution(r.RequestID)
 	t.Cleanup(func() {
 		a.logs.Stop()
 		e.Kernel.Cancel("fixture_done", "done")

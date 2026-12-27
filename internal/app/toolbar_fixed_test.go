@@ -35,7 +35,7 @@ func TestToolbarFixedLegacyMigrationAndDurableOrder(t *testing.T) {
 				}
 			}
 			unchanged, _ := os.ReadFile(prefPath())
-			if !bytes.Equal(raw, unchanged) || len(a.commands.order) != 0 {
+			if !bytes.Equal(raw, unchanged) || a.commands.Len() != 0 {
 				t.Fatal("load wrote preferences or replayed")
 			}
 			order := append([]string(nil), a.prefs.ToolbarOrder...)
@@ -84,7 +84,7 @@ func TestToolbarRecentMenuUsesCommandAndPreservesPageAndDraft(t *testing.T) {
 	if err := tt.ChooseMenuItem("操作历史"); err != nil {
 		t.Fatal(err)
 	}
-	r := mustUICommandResult(t, a, a.commands.order[len(a.commands.order)-1])
+	r := mustUICommandResult(t, a, a.commands.LatestID())
 	if r.CommandID != "operations.open" || r.Status != "completed" || len(presentationFacts(r, "titlebar.usage.saved")) != 1 {
 		t.Fatal(r)
 	}

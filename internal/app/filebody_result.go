@@ -1,9 +1,11 @@
 package app
 
+// Cross-feature coordination. Check the page and file identities before publishing content or
+// a read failure.
+
 import (
 	"context"
 	"fmt"
-	"strings"
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/detailread"
@@ -35,27 +37,18 @@ func (a *App) prepareFileBodyRead(p *page, kind string, f gitread.File, limit in
 		input: body.Read{Kind: kind, ArtifactKind: p.fileBody.ArtifactKind(), Commit: p.commit.OID, FileRequest: detailread.FileRequest{
 			Comparison: p.Comparison, Mode: p.mode, Side: p.Side, Limit: limit, Scope: p.Scope, File: f}}}
 	if p.fileBody.ArtifactKind() == "comment-snapshot" {
-		state := a.collaboration.snapshot()
-		th, ok := state.Threads[strings.TrimPrefix(p.notes.Thread(), "thread:")]
-		anchor := th.Anchor
-		space := th.Space
-		if !ok {
-			t, found := state.Todos[p.notes.Thread()]
-			ok = found
-			anchor = t.Anchor
-			space = t.Space
+		patch, err := a.commentSnapshotPatch(s, p)
+		if err != nil {
+			return nil, err
 		}
-		if !ok || space != a.collaborationSpace(s) || anchor.Snapshot == "" {
-			return nil, fmt.Errorf("评论快照不可用")
-		}
-		plan.input.SnapshotPatch = anchor.Patch
+		plan.input.SnapshotPatch = patch
 	}
 	return plan, nil
 }
 func (a *App) readCommandFileBody(p *page, kind string, f gitread.File, limit int) {
 	e, parent := a.commands.active, a.commands.activeTask
 	if e == nil || e.Kernel == nil || lifecycleOf(e) == nil && undoOf(e) == nil {
-		a.error = "正文读取缺少正式执行合同"
+		a.reportError("正文读取缺少正式执行合同")
 		if e != nil && e.Kernel != nil {
 			e.Fail("missing_body_contract", a.error)
 		}
@@ -72,12 +65,12 @@ func (a *App) readCommandFileBody(p *page, kind string, f gitread.File, limit in
 }
 func (a *App) readSnapshotFileBody(origin *pageRestoreRead, kind string, f gitread.File) {
 	if origin == nil || origin.execution != nil || origin.task != nil || !a.pageRestoreContinuationCurrent(origin) {
-		a.error = "正文恢复缺少原快照读取合同"
+		a.reportError("正文恢复缺少原快照读取合同")
 		return
 	}
 	plan, err := a.prepareFileBodyRead(origin.page, kind, f, gitread.MaxBlob)
 	if err != nil {
-		a.error = err.Error()
+		a.reportError(err.Error())
 		return
 	}
 	plan.snapshot, plan.resources = origin.snapshot, origin.resources
@@ -85,7 +78,7 @@ func (a *App) readSnapshotFileBody(origin *pageRestoreRead, kind string, f gitre
 }
 func (a *App) beginFileBodyRead(plan *fileBodyRead, parent *cmdexec.Task) {
 	if plan == nil || plan.execution == nil && plan.snapshot == nil {
-		a.error = "正文读取缺少发布合同"
+		a.reportError("正文读取缺少发布合同")
 		return
 	}
 	repo, reader, input := plan.repo, a.fileReader(), plan.input
@@ -120,11 +113,11 @@ func (a *App) publishFileBody(plan *fileBodyRead, result body.Result) bool {
 		return false
 	}
 	if (plan.execution != nil || result.Failure == nil) && !plan.input.Matches(plan.repo, plan.resources.binding, result) {
-		plan.slot.Result, plan.slot.Completed = "failed", false
+		plan.slot.Invalidate("failed")
 		if plan.execution != nil {
 			plan.execution.Fail("missing_body_result", "正文结果与原请求合同不匹配")
 		} else {
-			plan.slot.Err = "恢复正文结果与快照不匹配"
+			plan.slot.ReportError("恢复正文结果与快照不匹配")
 		}
 		return false
 	}

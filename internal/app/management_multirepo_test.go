@@ -64,8 +64,8 @@ func TestManagementClientKeyScopeAndLifecycle(t *testing.T) {
 	check(other, oldKey, false, false)
 	_, future := registerManagementRepo(t, a, p)
 	check(future, oldKey, true, false)
-	auxiliaryRun(t, a, "settings.open", cmdexec.Args{Target: "settings"})
-	opened := wait(a.invokeCommand("catalog.activate", "test", cmdexec.Args{Repository: future}))
+	auxiliaryRun(t, a, "settings.open", settingExample{Target: "settings"})
+	opened := wait(a.invokeCommand("catalog.activate", "test", cmdexec.Address{Repository: future}))
 	if opened.Error != nil {
 		t.Fatal(opened.Error)
 	}
@@ -150,7 +150,7 @@ func TestManagementCrossRepoDiscardAndColdRestore(t *testing.T) {
 	if a.current() != origin || a.sessions.Len() != 1 || a.collaboration.store.Management().Drafts[keep.ID] != keep {
 		t.Fatal("discard touched neighboring draft or opened a repository")
 	}
-	auxiliaryRun(t, a, "settings.open", cmdexec.Args{Target: "drafts"})
+	auxiliaryRun(t, a, "settings.open", settingExample{Target: "drafts"})
 	managementRun(t, a, "collaboration.management", collaboration.Request{Kind: "drafts", Target: space})
 	if a.current() != origin || a.managementRepoFilter() != space {
 		t.Fatal("catalog filtering changed foreground context")
@@ -164,7 +164,7 @@ func TestManagementCrossRepoDiscardAndColdRestore(t *testing.T) {
 	}
 	target := a.current()
 	if target == origin || target.repo.Path != r.Path || target.current().kind != "todo" {
-		t.Fatalf("closed repository did not restore into recovery host: %s", a.managementError)
+		t.Fatalf("closed repository did not restore into recovery host: %s", a.management.Problem())
 	}
 	model := a.collaborationModel(target, target.current(), false, nil)
 	if model.Draft.Title != keep.Title || !model.Recovered || len(a.collaboration.store.Management().Drafts) != 1 {

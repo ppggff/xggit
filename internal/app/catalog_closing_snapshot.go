@@ -1,5 +1,8 @@
 package app
 
+// Cross-feature coordination. Prepare and persist the session checkpoint before retiring a
+// catalog source.
+
 import (
 	"fmt"
 
@@ -127,9 +130,8 @@ func (a *App) persistCatalogClosingSnapshot(p *catalogClosingSnapshot) error {
 func (a *App) installCatalogClosingSnapshot(p *catalogClosingSnapshot) {
 	p.tabs.install(a)
 	a.sourceReadings = p.state.SourceReadings
-	a.prefs.OpenSessions = p.state.Sessions
-	a.prefs.ActiveRepo = p.state.ActiveRepo
-	a.fileCache.Clear()
+	a.installOpenReadings(p.state.Sessions, p.state.ActiveRepo)
+	a.clearFileCache()
 }
 func releaseCatalogClosedSessions(p *catalogClosingSnapshot) {
 	for _, s := range p.closed {

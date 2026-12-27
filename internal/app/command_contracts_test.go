@@ -85,8 +85,8 @@ func TestRegisteredContractQueryIsDetachedAndFieldPathsAreReal(t *testing.T) {
 }
 func TestRegisteredActualEffectAndTaskContractPrecedeStateReplacement(t *testing.T) {
 	a, p, wait := readingFixture(t)
-	readRun(t, a, wait, "history.search", cmdexec.Args{Query: cmdexec.Text("First|Second"), Kind: "message", Regexp: cmdexec.Bool(true)})
-	before, roots := p.commit.OID, len(a.commands.order)
+	readRun(t, a, wait, "history.search", historyMenuInput{Query: cmdexec.Text("First|Second"), Kind: "message", Regexp: cmdexec.Bool(true)})
+	before, roots := p.commit.OID, a.commands.Len()
 	// Deliberately misbind a real registered action in this test only. The
 	// production registry is restored before cleanup and no parallel test uses it.
 	i := builtinCommandRegistry.byID["search.navigate"]
@@ -94,7 +94,7 @@ func TestRegisteredActualEffectAndTaskContractPrecedeStateReplacement(t *testing
 	defer func() { builtinCommandRegistry.definitions[i] = saved }()
 	builtinCommandRegistry.definitions[i].contract.result = feature.ResultReader
 	result := wait(a.ExecuteUICommand(a.pageCommandRequest("search.navigate", `{"direction":"next"}`)))
-	if result.Status != "failed" || p.commit.OID != before || len(result.Receipts) != 0 || len(a.commands.order) != roots+1 {
+	if result.Status != "failed" || p.commit.OID != before || len(result.Receipts) != 0 || a.commands.Len() != roots+1 {
 		t.Fatal("undeclared effect mutated actual selection", result.Status, result.Error)
 	}
 	// A policy mismatch is rejected before stopping or replacing an existing job.
@@ -121,9 +121,9 @@ func TestAllToolbarOpenersKeepRegisteredFactsAndDiskStateTogether(t *testing.T) 
 			if closed.Status != "completed" {
 				t.Fatal("fixture close", closed.Status, closed.Error)
 			}
-			roots := len(a.commands.order)
+			roots := a.commands.Len()
 			r := waitReadLifecycle(t, a, q, a.ExecuteUICommand(a.pageCommandRequest(id, `{}`)))
-			if r.Status != "completed" || len(presentationFacts(r, "titlebar.usage.saved")) != 1 || a.prefs.ToolbarUsage[id].Count != 1 || len(a.commands.order) != roots+1 {
+			if r.Status != "completed" || len(presentationFacts(r, "titlebar.usage.saved")) != 1 || a.prefs.ToolbarUsage[id].Count != 1 || a.commands.Len() != roots+1 {
 				t.Fatal("opener lost original actual use", id, r.Status, r.Error)
 			}
 			data, err := os.ReadFile(prefPath())

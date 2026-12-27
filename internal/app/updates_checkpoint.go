@@ -1,6 +1,7 @@
-// Cross-feature coordination. Bridge this owner's checkpoint to the
-// original workspace schema without replaying its commands.
 package app
+
+// Cross-feature coordination. Transfer the updates window value without starting a check or
+// installation.
 
 import (
 	"xggit/internal/feature/updates"

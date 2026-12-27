@@ -32,7 +32,7 @@ type Frame struct {
 // adds the page that has reported it.
 type Action struct {
 	Command   string
-	Arguments cmdexec.Args
+	Arguments ControlInput
 }
 
 var labels = []struct{ key, text string }{{"previous", "上一归因段"}, {"previous-tip", "上一归因段 · ⌥↑"}, {"next", "下一归因段"}, {"next-tip", "下一归因段 · ⌥↓"}, {"open", "定位归因"}, {"open-tip", "打开选中行的归因提交；也可双击或按回车"}, {"commit", "提交"}, {"author", "作者"}, {"line", "行"}, {"text", "内容"}, {"list", "Blame 列表"}, {"uncommitted", "未提交"}, {"open-commit", "定位到提交 · "}, {"search-author", "搜索作者"}, {"search-committer", "搜索提交者"}, {"author-prefix", "作者："}, {"committer-prefix", "\n提交者："}, {"missing", "未记录"}}
@@ -59,7 +59,7 @@ func View(s State, f Frame) (blameview.Snapshot, map[string]Action) {
 
 func (s State) menus(f Frame) ([]blameview.PersonMenu, map[string]Action) {
 	menus, actions := []blameview.PersonMenu{}, map[string]Action{}
-	item := func(label, command string, args cmdexec.Args, disabled bool) blameview.MenuItem {
+	item := func(label, command string, args ControlInput, disabled bool) blameview.MenuItem {
 		key := command + ":" + cmdkernel.Key(args)
 		actions[key] = Action{command, args}
 		return blameview.MenuItem{Key: key, Label: f.Text(label), Disabled: disabled}
@@ -76,15 +76,15 @@ func (s State) menus(f Frame) ([]blameview.PersonMenu, map[string]Action) {
 			if role == "committer" {
 				name, email = line.Committer, line.CommitterEmail
 			}
-			search := cmdexec.Args{Kind: role, Query: cmdexec.Text(searchterm.Identity(name, email)), Name: name}
+			search := ControlInput{Kind: role, Query: cmdexec.Text(searchterm.Identity(name, email)), Name: name}
 			here, apart := search, search
 			here.Mode, apart.Mode = "current", "new"
 			menus = append(menus, blameview.PersonMenu{Key: key, Items: []blameview.MenuItem{
 				item("在当前页筛选此身份", "identity.search", here, true),
 				item("在新标签页搜索此身份", "identity.search", apart, strings.TrimSpace(name+email) == ""),
 				{Separator: true},
-				item("复制姓名", "clipboard.copy", cmdexec.Args{Kind: role + "-name", Target: line.OID}, name == ""),
-				item("复制邮箱", "clipboard.copy", cmdexec.Args{Kind: role + "-email", Target: line.OID}, email == ""),
+				item("复制姓名", "clipboard.copy", ControlInput{Kind: role + "-name", Target: line.OID}, name == ""),
+				item("复制邮箱", "clipboard.copy", ControlInput{Kind: role + "-email", Target: line.OID}, email == ""),
 			}})
 		}
 	}
@@ -98,7 +98,7 @@ func Order(f Frame, view blameview.Snapshot, actions map[string]Action, v blameu
 	if v.Source != "button" && v.Source != "menu" && v.Source != "shortcut" {
 		return Action{}, fmt.Errorf("未知Blame事件来源")
 	}
-	var args cmdexec.Args
+	var args ControlInput
 	switch v.Kind {
 	case "select", "open":
 		if !holds(view.Document(), v) {
@@ -136,6 +136,25 @@ func holds(d blameview.Document, v blameui.Action) bool {
 // arrangement they were dragged from.
 func Arranged(current tablecolumns.Columns, v blameui.Report) Action {
 	args := feature.ColumnArguments(tablecolumns.Layout{Order: v.Order, Widths: v.Widths})
-	args.ProjectionToken = feature.NewColumnsState(current).Token
-	return Action{"blame.columns", args}
+	return Action{"blame.columns", ControlInput{ColumnOrder: args.ColumnOrder, ColumnWidths: args.ColumnWidths, Reset: args.Reset, ProjectionToken: feature.NewColumnsState(current).Token}}
+}
+
+// ControlInput carries only the choices this view can submit.
+type ControlInput struct {
+	cmdexec.Empty
+	ColumnOrder     []string              `json:"columnOrder,omitempty"`
+	ColumnWidths    []cmdexec.ColumnWidth `json:"columnWidths,omitempty"`
+	Reset           *bool                 `json:"reset,omitempty"`
+	Reveal          *bool                 `json:"reveal,omitempty"`
+	ProjectionToken string                `json:"projectionToken,omitempty"`
+	SelectionToken  string                `json:"selectionToken,omitempty"`
+	Line            string                `json:"line,omitempty"`
+	Mode            string                `json:"mode,omitempty"`
+	Name            string                `json:"name,omitempty"`
+	Direction       string                `json:"direction,omitempty"`
+	Repository      string                `json:"repository,omitempty"`
+	Page            string                `json:"page,omitempty"`
+	Target          string                `json:"target,omitempty"`
+	Kind            string                `json:"kind,omitempty"`
+	Query           *string               `json:"query,omitempty"`
 }

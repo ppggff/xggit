@@ -28,7 +28,7 @@ func themeOrder(f themeFrame, kind themeview.ActionKind, name, value string) the
 
 func TestThemeReportRunsItsControlsInOrder(t *testing.T) {
 	a, _, _ := operationFixture(t)
-	themeRun(t, a, "theme.editor", cmdexec.Args{})
+	themeRun(t, a, "theme.editor", cmdexec.Empty{})
 	f := drawnTheme(a)
 	reading := f.model.Values().Reading
 	name, hex := themeOrder(f, themeview.Edit, "name", "Both"), themeOrder(f, themeview.Edit, "hex", "#123456")
@@ -48,7 +48,7 @@ func TestThemeReportRunsItsControlsInOrder(t *testing.T) {
 
 func TestThemeReportOfAnotherDrawingIsLeftOut(t *testing.T) {
 	a, _, _ := operationFixture(t)
-	themeRun(t, a, "theme.editor", cmdexec.Args{})
+	themeRun(t, a, "theme.editor", cmdexec.Empty{})
 	f := drawnTheme(a)
 	reading := f.model.Values().Reading
 	reading.X, reading.Y = 3, 40
@@ -61,7 +61,7 @@ func TestThemeReportOfAnotherDrawingIsLeftOut(t *testing.T) {
 	if saved := a.themes.Saved(a.themeHost()); saved.X != 3 || saved.Y != 40 {
 		t.Error("the scroll position was not kept", saved.X, saved.Y)
 	}
-	themeRun(t, a, "theme.edit", cmdexec.Args{Name: "Other"})
+	themeRun(t, a, "theme.edit", themeExample{Name: "Other"})
 	reading.Y = 80
 	if err := a.consumeThemeReport(f, themeui.Report{Reading: reading}); err == nil || a.themes.Saved(a.themeHost()).Y == 80 {
 		t.Error("the report of an earlier drawing was accepted")
@@ -70,7 +70,7 @@ func TestThemeReportOfAnotherDrawingIsLeftOut(t *testing.T) {
 
 func TestThemeRefusalGoesAwayWithTheNextControl(t *testing.T) {
 	a, _, _ := operationFixture(t)
-	themeRun(t, a, "theme.editor", cmdexec.Args{})
+	themeRun(t, a, "theme.editor", cmdexec.Empty{})
 	f := drawnTheme(a)
 	report := func(action themeui.Action) error {
 		return a.consumeThemeReport(f, themeui.Report{Reading: f.model.Values().Reading, Actions: []themeui.Action{action}})
@@ -87,8 +87,8 @@ func TestThemeRefusalGoesAwayWithTheNextControl(t *testing.T) {
 
 func TestThemeWindowCancelsOnlyTheDialogThatItShowed(t *testing.T) {
 	a, _, path, _ := themeFileFixture(t)
-	themeRun(t, a, "theme.editor", cmdexec.Args{})
-	if r := a.ExecuteUICommand(a.pageExportRequest("theme.import", cmdexec.Args{Path: path})); r.Status != "accepted" {
+	themeRun(t, a, "theme.editor", cmdexec.Empty{})
+	if r := a.ExecuteUICommand(a.pageExportRequest("theme.import", themeExample{Path: path})); r.Status != "accepted" {
 		t.Fatal(r)
 	}
 	f := drawnTheme(a)
@@ -102,7 +102,7 @@ func TestThemeWindowCancelsOnlyTheDialogThatItShowed(t *testing.T) {
 	if err := a.cancelThemeFile(f, identity); err != nil || a.chooseJob.Busy {
 		t.Fatal(err)
 	}
-	if r := a.ExecuteUICommand(a.pageExportRequest("theme.import", cmdexec.Args{Path: path})); r.Status != "accepted" {
+	if r := a.ExecuteUICommand(a.pageExportRequest("theme.import", themeExample{Path: path})); r.Status != "accepted" {
 		t.Fatal(r)
 	}
 	if err := a.cancelThemeFile(f, identity); err == nil || !strings.Contains(err.Error(), "已变化") || !a.chooseJob.Busy {
@@ -112,13 +112,13 @@ func TestThemeWindowCancelsOnlyTheDialogThatItShowed(t *testing.T) {
 
 func TestThemeWindowStaysBehindTheCommandForm(t *testing.T) {
 	a, _, _ := operationFixture(t)
-	themeRun(t, a, "theme.editor", cmdexec.Args{})
-	a.commands.panel.State = a.commands.panel.WithVisibility(true, a.commands.panel.Session())
+	themeRun(t, a, "theme.editor", cmdexec.Empty{})
+	a.commandPanel.State = a.commandPanel.WithVisibility(true, a.commandPanel.Session())
 	_ = ui.NewTester(a.themeEditorView, 900, 600)
 	if a.themeUI != nil {
 		t.Error("the editor was drawn over the form")
 	}
-	a.commands.panel.State = a.commands.panel.WithVisibility(false, a.commands.panel.Session())
+	a.commandPanel.State = a.commandPanel.WithVisibility(false, a.commandPanel.Session())
 	_ = ui.NewTester(a.themeEditorView, 900, 600)
 	if scene, _, ok := a.themeUI.Reading(); !ok || scene != a.themeReadingScene {
 		t.Error("the window does not know its scene")
@@ -154,19 +154,19 @@ func TestThemeEditorKeepsWhatSurroundsIt(t *testing.T) {
 	a, _, _ := operationFixture(t)
 	installSettingsViewFixture(a)
 	editForm(a, func(f *preferences.Form) { f.GraphLaneSpacing = 24 })
-	themeRun(t, a, "theme.editor", cmdexec.Args{})
+	themeRun(t, a, "theme.editor", cmdexec.Empty{})
 	if a.settings.State.Open() || !a.otherWorkspacePanelOpen() {
 		t.Fatal("the editor does not cover the settings")
 	}
-	auxiliaryRun(t, a, "history.graph.spacing", cmdexec.Args{Value: "32"})
+	auxiliaryRun(t, a, "history.graph.spacing", spacingInput{Value: "32"})
 	if settingsForm(a).GraphLaneSpacing != 32 {
 		t.Error("the settings behind the editor missed a change")
 	}
-	themeRun(t, a, "theme.duplicate", cmdexec.Args{Target: "ocean"})
-	themeRun(t, a, "theme.save", cmdexec.Args{})
+	themeRun(t, a, "theme.duplicate", themeExample{Target: "ocean"})
+	themeRun(t, a, "theme.save", cmdexec.Empty{})
 	own := a.prefs.Theme
-	themeRun(t, a, "theme.apply", cmdexec.Args{Target: "ocean"})
-	themeRun(t, a, "theme.editor", cmdexec.Args{Target: own})
+	themeRun(t, a, "theme.apply", themeExample{Target: "ocean"})
+	themeRun(t, a, "theme.editor", themeExample{Target: own})
 	if target := a.commandFormDefaults("theme.export")["target"]; target != own {
 		t.Error("the form does not name the theme that is edited", target, own)
 	}

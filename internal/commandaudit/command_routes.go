@@ -73,7 +73,7 @@ func commandRouteSource(r *Report, rel string, file *ast.File) {
 		"commandResultContracts":      {"internal/app/command_contracts.go"},
 		"commandAncillaryEffects":     {"internal/app/command_contracts.go"},
 	}
-	constructors := []string{"newFileSelectionExecution", "beginUndoReplay", "newTaskCancelExecution", "newAuxiliaryExecution", "newThemeImportExecution", "newHistorySelectionExecution", "newReaderExecution", "newSidebarInteractionExecution", "newHistoryLocationExecution", "newRepositoryPreferenceExecution", "newDirectoryExecution", "newClipboardExecution", "beginWorkspace", "newFilesViewExecution", "newReadLifecycleExecution"}
+	constructors := []string{"newFileSelectionExecution", "beginUndoReplay", "beginTaskCancel", "beginAuxiliary", "newThemeImportExecution", "newHistorySelectionExecution", "newReaderExecution", "newSidebarInteractionExecution", "newHistoryLocationExecution", "newRepositoryPreferenceExecution", "newDirectoryExecution", "newClipboardExecution", "beginWorkspace", "newFilesViewExecution", "newReadLifecycleExecution"}
 	for _, decl := range file.Decls {
 		fn, _ := decl.(*ast.FuncDecl)
 		routeOwner := routes || typedBridge
@@ -124,7 +124,7 @@ func commandRouteSource(r *Report, rel string, file *ast.File) {
 			"internal/app/command_routes.go":       {"fmt", "reflect", kernelPackage, executionPackage, featurePackage, pageKindPackage},
 			"internal/app/command_domain_route.go": {"context", "fmt", "reflect", kernelPackage, executionPackage, featurePackage},
 			"internal/app/command_availability.go": {"xggit/internal/gitread", executionPackage, featurePackage, pageKindPackage},
-			"internal/app/command_contracts.go":    {"fmt", "reflect", "slices", "strings", kernelPackage, featurePackage},
+			"internal/app/command_contracts.go":    {"fmt", "reflect", "slices", "strings", "xggit/internal/commandschema", kernelPackage, featurePackage},
 		}
 		for _, imp := range file.Imports {
 			if imp.Name != nil || !slices.Contains(allowed[rel], literal(imp.Path)) {
@@ -242,7 +242,7 @@ func commandRouteSource(r *Report, rel string, file *ast.File) {
 						name = s.Sel.Name
 					}
 				}
-				if !slices.Contains([]string{"Errorf", "Kind", "Elem", "NumField", "Field", "Get", "Split", "Clone", "Contains", "HasSuffix", "HasPrefix", "TrimSuffix", "stableBuiltinCommandID", "validCommandEffectRule", "clone", "commandStateFieldExists", "string", "len", "append", "panic", "StateID", "TypeFor"}, name) {
+				if nodePublicationText(call.Fun) != "commandschema.BuiltinID" && !slices.Contains([]string{"Errorf", "Kind", "Elem", "NumField", "Field", "Get", "Split", "Clone", "Contains", "HasSuffix", "HasPrefix", "TrimSuffix", "validCommandEffectRule", "clone", "commandStateFieldExists", "string", "len", "append", "panic", "StateID", "TypeFor"}, name) {
 					issue("metadata invokes non-observation helper")
 				}
 			}
@@ -261,7 +261,7 @@ func commandRouteSource(r *Report, rel string, file *ast.File) {
 				localFunctions[fn.Name.Name] = true
 			}
 		}
-		allowedCalls := []string{"registeredFeatures", "available", "panic", "string", "jobBelongsToPage", "restorePending", "restoreUnfinished", "dynamicReferences", "availabilityCheck", "availabilityFinish", "base", "terminal", "append", "len", "can", "current", "Capability", "preparePageCreation", "Error", "contentCommandDisabled", "updateCommandDisabled", "catalogChangeDisabled", "VerifiesProgram", "themeFileDisabled", "themeEditDisabled", "commandJobRefs", "historyFoldDisabled", "historyLoadDisabled", "historyResultsDisabled", "searchHost", "Page", "Blocked", "readingPageDisabled", "retryQueryDisabled", "readingPresentationAvailability", "undoReady", "restartDisabled", "versionFileCommandDisabled", "diagnosticCommandDisabled", "readingPage", "hasHistory", "hasDiff", "workspaceModalOpen", "sequenceDisabled", "tr"}
+		allowedCalls := []string{"available", "panic", "string", "jobBelongsToPage", "restorePending", "restoreUnfinished", "dynamicReferences", "availabilityCheck", "availabilityFinish", "base", "terminal", "append", "len", "can", "current", "Capability", "preparePageCreation", "Error", "contentCommandDisabled", "updateCommandDisabled", "catalogChangeDisabled", "VerifiesProgram", "themeFileDisabled", "themeEditDisabled", "commandJobRefs", "historyFoldDisabled", "historyLoadDisabled", "historyResultsDisabled", "searchHost", "Page", "Blocked", "readingPageDisabled", "retryQueryDisabled", "readingPresentationAvailability", "undoReady", "restartDisabled", "versionFileCommandDisabled", "diagnosticCommandDisabled", "readingPage", "hasHistory", "hasDiff", "workspaceModalOpen", "sequenceDisabled", "tr"}
 		for _, decl := range file.Decls {
 			fn, ok := decl.(*ast.FuncDecl)
 			if !ok {
@@ -280,7 +280,7 @@ func commandRouteSource(r *Report, rel string, file *ast.File) {
 					filterState := fn.Name.Name == "buildCommandAvailabilityProfiles" && nodePublicationText(call.Fun) == "p.historyFilter" && len(call.Args) == 0
 					exportRunning := fn.Name.Name == "buildCommandAvailabilityProfiles" && nodePublicationText(call.Fun) == "a.exports.Slot"
 					placeholder := fn.Name.Name == "availableOwner" && nodePublicationText(call.Fun) == "s.unavailable.Present" && len(call.Args) == 0
-					output := fn.Name.Name == "buildCommandAvailabilityProfiles" && nodePublicationText(call.Fun) == "a.commands.panel.OutputDisabled" && len(call.Args) == 0
+					output := fn.Name.Name == "buildCommandAvailabilityProfiles" && nodePublicationText(call.Fun) == "a.commandPanel.OutputDisabled" && len(call.Args) == 0
 					if !output && !placeholder && !exportRunning && !ownerPageList && !filterState && !localFunctions[name] && !slices.Contains(allowedCalls, name) && name != "check" {
 						issue("availability invokes non-observation helper")
 					}

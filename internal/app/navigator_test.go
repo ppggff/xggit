@@ -127,7 +127,7 @@ func TestNavigatorExactPageActivationAndStaleTargets(t *testing.T) {
 func TestNavigatorKeyboardCancelHoverAndIME(t *testing.T) {
 	t.Setenv("XGGIT_STATE_DIR", t.TempDir())
 	a := &App{prefs: defaults()}
-	auxiliaryRun(t, a, "navigation.open", cmdexec.Args{})
+	auxiliaryRun(t, a, "navigation.open", cmdexec.Empty{})
 	a.navigator = a.navigator.WithSource(navigator.Snapshot([]navCandidate{{ID: "a", Kind: "command", Title: "Alpha settings 测试", Command: "settings", Default: true}, {ID: "b", Kind: "command", Title: "Beta settings 测试", Command: "settings", Default: true}}, navigatorCommitSource{}), false)
 	tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(colors.Theme("")); a.paletteView(c) }, 900, 650)
 	tt.Key(0, ui.KeyDown)
@@ -149,7 +149,7 @@ func TestNavigatorKeyboardCancelHoverAndIME(t *testing.T) {
 	if a.navigator.Open() || !a.settings.State.Open() {
 		t.Fatalf("Enter did not execute selected candidate: open=%v settings=%v query=%q rows=%d row=%d composing=%v", a.navigator.Open(), a.settings.State.Open(), a.navigator.Query(), a.navigator.Count(), a.navigator.Row(), tt.HasText("测试"))
 	}
-	auxiliaryRun(t, a, "navigation.open", cmdexec.Args{})
+	auxiliaryRun(t, a, "navigation.open", cmdexec.Empty{})
 	tt.Frame()
 	tt.Key(0, ui.KeyEscape)
 	if a.navigator.Open() {
@@ -258,7 +258,7 @@ func TestNavigatorStableSelectionAndDiscovery(t *testing.T) {
 	n := &a.navigator
 	*n = testNavigator(nil, "", "本地分支", []navCandidate{{ID: "a", Title: "a", Kind: "branch"}, {ID: "b", Title: "b", Kind: "branch"}}, navigatorCommitSource{}).WithOpen(true)
 	*n = n.Refresh(navigatorContext(n.Context()), localeText(nil))
-	auxiliaryRun(t, a, "navigation.select", cmdexec.Args{Direction: "next"})
+	auxiliaryRun(t, a, "navigation.select", navigatorInput{Direction: "next"})
 	*n = n.WithSource(navigator.Snapshot(append(n.Source().Rows(), navCandidate{ID: "0", Title: "0", Kind: "branch"}), navigatorCommitSource{}), false)
 	*n = n.Refresh(navigatorContext(n.Context()), localeText(nil))
 	if n.SelectedID() != "b" {
@@ -277,7 +277,7 @@ func TestNavigatorStableSelectionAndDiscovery(t *testing.T) {
 func TestNavigatorMouseDoesNotNavigateBeforeClick(t *testing.T) {
 	t.Setenv("XGGIT_STATE_DIR", t.TempDir())
 	a := &App{prefs: defaults()}
-	auxiliaryRun(t, a, "navigation.open", cmdexec.Args{})
+	auxiliaryRun(t, a, "navigation.open", cmdexec.Empty{})
 	a.navigator = a.navigator.WithSource(navigator.Snapshot([]navCandidate{{ID: "a", Kind: "command", Title: "Alpha", Command: "settings", Default: true}, {ID: "b", Kind: "command", Title: "Beta", Command: "settings", Default: true}}, navigatorCommitSource{}), false)
 	tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(colors.Theme("gitweb")); a.paletteView(c) }, 900, 650)
 	rect, ok := tt.Find("Beta · 命令")
@@ -304,7 +304,7 @@ func TestNavigatorMouseDoesNotNavigateBeforeClick(t *testing.T) {
 func TestNavigatorTypingKeepsBestCandidateSelected(t *testing.T) {
 	t.Setenv("XGGIT_STATE_DIR", t.TempDir())
 	a := &App{prefs: defaults()}
-	auxiliaryRun(t, a, "navigation.open", cmdexec.Args{})
+	auxiliaryRun(t, a, "navigation.open", cmdexec.Empty{})
 	a.navigator = a.navigator.WithSource(navigator.Snapshot([]navCandidate{{ID: "a", Kind: "command", Title: "Alpha", Command: "settings", Default: true}, {ID: "b", Kind: "command", Title: "Beta", Command: "settings", Default: true}}, navigatorCommitSource{}), true)
 	tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(colors.Theme("")); a.paletteView(c) }, 900, 650)
 	tt.Type("Beta")
@@ -375,7 +375,7 @@ func TestNavigatorCodeSearchUsesBoundPageVersion(t *testing.T) {
 func TestNavigatorNarrowPanelRemainsInsideWindow(t *testing.T) {
 	for _, theme := range []string{"", "gitweb"} {
 		a := &App{prefs: defaults()}
-		auxiliaryRun(t, a, "navigation.open", cmdexec.Args{})
+		auxiliaryRun(t, a, "navigation.open", cmdexec.Empty{})
 		a.navigator = a.navigator.WithSource(navigator.Snapshot([]navCandidate{{ID: "long", Kind: "branch", Title: strings.Repeat("很长的分支名称/", 10), Detail: strings.Repeat("worktree/path/", 20), Default: true}}, navigatorCommitSource{}), false)
 		tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(colors.Theme(theme)); a.paletteView(c) }, 340, 500)
 		tt.Frame()
@@ -444,7 +444,7 @@ func TestWorkspaceNavigatorEnterMatchesExplicitPageActivation(t *testing.T) {
 		t.Fatal("Enter did not activate the candidate page")
 	}
 	var keyboard *cmdkernel.Effect
-	for _, id := range a.commands.order {
+	for _, id := range a.commands.RequestIDs() {
 		r, _ := a.UICommandResult(id)
 		if r.CommandID == "page.activate" && r.Status == "completed" {
 			facts := presentationFacts(r, "page.activated")
@@ -457,9 +457,9 @@ func TestWorkspaceNavigatorEnterMatchesExplicitPageActivation(t *testing.T) {
 			keyboard = &facts[0]
 		}
 	}
-	auxiliaryRun(t, a, "page.activate", cmdexec.Args{Page: s.pages.At(0).id})
-	auxiliaryRun(t, a, "repo.activate", cmdexec.Args{Repository: a.repositoryCommandKey(first)})
-	direct := auxiliaryRun(t, a, "page.activate", cmdexec.Args{Page: target.id})
+	auxiliaryRun(t, a, "page.activate", cmdexec.Address{Page: s.pages.At(0).id})
+	auxiliaryRun(t, a, "repo.activate", cmdexec.Address{Repository: a.repositoryCommandKey(first)})
+	direct := auxiliaryRun(t, a, "page.activate", cmdexec.Address{Page: target.id})
 	facts := presentationFacts(direct, "page.activated")
 	if keyboard == nil || len(facts) != 1 || *workspace.WorkspaceFact.In(keyboard.Before) != *workspace.WorkspaceFact.In(facts[0].Before) || *workspace.WorkspaceFact.In(keyboard.After) != *workspace.WorkspaceFact.In(facts[0].After) {
 		t.Fatal("keyboard and public command disagree", keyboard, direct)

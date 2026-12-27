@@ -1,13 +1,16 @@
 package app
 
-// Cross-feature coordination. Choose the source or a new page and start an
-// identity query over the proper range.
+// Cross-feature coordination. Choose the source or a new page and start an identity query
+// over the proper range.
 
 import (
+	"fmt"
+	"strings"
 	"xggit/internal/cmdexec"
 	"xggit/internal/feature/history"
 	"xggit/internal/gitread"
 	"xggit/internal/pagekind"
+	"xggit/internal/searchterm"
 )
 
 func prepareIdentitySearch(s *session, source *page, co gitread.Commit, kind string, newTab bool) *page {
@@ -24,7 +27,7 @@ func prepareIdentitySearch(s *session, source *page, co gitread.Commit, kind str
 		}
 		p.timeline = p.timeline.ForIdentity(scope.Range, tips)
 		if source.kind == pagekind.File {
-			p.pageState = p.withKind(pagekind.File).withPath(source.timeline.Criteria().Path).withRevision(source.sourceRev)
+			p.installPageState(p.withKind(pagekind.File).withPath(source.timeline.Criteria().Path).withRevision(source.sourceRev))
 		}
 	}
 	showIdentitySearch(p, kind, text)
@@ -38,7 +41,7 @@ func showIdentitySearch(p *page, kind, text string) gitread.Query {
 	p.recordSearch = true
 	return q
 }
-func (a *App) applyIdentitySearch(s *session, source *page, args cmdexec.Args) {
+func (a *App) applyIdentitySearch(s *session, source *page, args history.Plan) {
 	kind := "作者"
 	if args.Kind == "committer" {
 		kind = "提交者"
@@ -65,4 +68,27 @@ func (a *App) applyIdentitySearch(s *session, source *page, args cmdexec.Args) {
 		}
 	}
 	a.readHistoryQuery(s, p, q)
+}
+
+func (a *App) openIdentitySearch(v *readLifecycleIntent) error {
+	s, p, args := v.owner, v.origin, v.historyPlan
+	if args.Target != "" {
+		row := historyRowForMetadata(p, args.Target)
+		return a.readHistoryMetadata(a.commands.active, historyMetadataRequest{owner: s, page: p, row: row}, func(co gitread.Commit) error {
+			id := co.Identity()
+			name, email := co.Author, id.Email
+			if args.Kind == "committer" {
+				name, email = id.Committer, id.CommitterEmail
+			}
+			if strings.TrimSpace(name+email) == "" {
+				return fmt.Errorf("请输入搜索内容")
+			}
+			args.Name, args.Query = name, cmdexec.Text(searchterm.Identity(name, email))
+			a.applyIdentitySearch(s, p, args)
+			return nil
+		})
+	}
+	a.applyIdentitySearch(s, p, args)
+
+	return nil
 }

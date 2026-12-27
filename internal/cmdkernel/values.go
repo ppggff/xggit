@@ -112,11 +112,17 @@ type Receipt struct {
 }
 
 func (r Receipt) Clone() Receipt {
-	r.Effects = slices.Clone(r.Effects)
-	for i := range r.Effects {
-		r.Effects[i] = r.Effects[i].clone()
-	}
+	r.Effects = CloneEffects(r.Effects)
 	return r
+}
+
+// CloneEffects detaches both targets and their typed facts for publication.
+func CloneEffects(src []Effect) []Effect {
+	out := slices.Clone(src)
+	for i := range out {
+		out[i] = out[i].clone()
+	}
+	return out
 }
 
 type TaskState struct {

@@ -33,7 +33,7 @@ func TestSidebarLazyMenusTargetWorktreePathInRealGit(t *testing.T) {
 		return path
 	}
 	alpha, beta := add("alpha"), add("beta")
-	readRun(t, a, wait, "page.refresh", cmdexec.Args{})
+	readRun(t, a, wait, "page.refresh", cmdexec.Empty{})
 	tt := ui.NewTester(func(c *ui.Context) {
 		a.bindClipboard(c)
 		a.sidebar(c, s)
@@ -41,20 +41,20 @@ func TestSidebarLazyMenusTargetWorktreePathInRealGit(t *testing.T) {
 	choose := func(row, item string) cmdexec.Result {
 		t.Helper()
 		tt.Frame()
-		n := len(a.commands.order)
+		n := a.commands.Len()
 		if err := tt.RightClick(row); err != nil {
 			t.Fatal(err)
 		}
-		if len(a.commands.order) != n {
+		if a.commands.Len() != n {
 			t.Fatal("opening the menu submitted a command")
 		}
 		if err := tt.ChooseMenuItem(item); err != nil {
 			t.Fatal(err)
 		}
-		if len(a.commands.order) != n+1 {
+		if a.commands.Len() != n+1 {
 			t.Fatal("expected exactly one command", a.error)
 		}
-		return wait(mustUICommandResult(t, a, a.commands.order[n]))
+		return wait(mustUICommandResult(t, a, a.commands.RequestID(n)))
 	}
 	// Detached worktrees have no branch suffix. Their labels must still
 	// reach the same path-specific menu, including after changing HEAD.
@@ -73,9 +73,9 @@ func TestSidebarLazyMenusTargetWorktreePathInRealGit(t *testing.T) {
 
 func TestSidebarScopePublishesHistoryWithoutFlashingInstalledDetail(t *testing.T) {
 	a, p, wait, main, topic := referenceFixture(t)
-	readRun(t, a, wait, "history.search", cmdexec.Args{Query: cmdexec.Text("")})
+	readRun(t, a, wait, "history.search", historyMenuInput{Query: cmdexec.Text("")})
 	runScope(t, a, wait, "only", main, nil)
-	readRun(t, a, wait, "file.select", cmdexec.Args{Path: "other.txt"})
+	readRun(t, a, wait, "file.select", fileSelectionInput{Path: "other.txt"})
 	p.files = p.files.WithOptions(p.files.Options().WithFilter("other"))
 	tt := ui.NewTester(a.view, 1200, 720)
 	settleKeyboard(tt)
@@ -130,14 +130,14 @@ func TestSidebarScopePublishesHistoryWithoutFlashingInstalledDetail(t *testing.T
 			t.Fatal("missing sidebar row", rowLabel)
 		}
 		tt.Move(row.X+2, row.Y+row.H/2)
-		order := len(a.commands.order)
+		order := a.commands.Len()
 		if err := tt.Click(actionLabel); err != nil {
 			t.Fatal(err)
 		}
-		if len(a.commands.order) != order+1 || !p.primaryJob.Busy {
+		if a.commands.Len() != order+1 || !p.primaryJob.Busy {
 			t.Fatal("scope click did not start exactly one history read", actionLabel, a.error)
 		}
-		return a.commands.order[order]
+		return a.commands.RequestID(order)
 	}
 	for _, label := range []string{"加入/移出历史范围", "隐藏此引用"} {
 		id := click(refname.Label(topic), label)
@@ -153,7 +153,7 @@ func TestSidebarScopePublishesHistoryWithoutFlashingInstalledDetail(t *testing.T
 	}
 	// Restore the topic and arrange for hiding main to leave only the older
 	// commit. Observe the published history before its new Diff can publish.
-	start := a.ExecuteUICommand(a.pageExportRequest("history.scope", cmdexec.Args{Page: p.id, Mode: "restore", Target: topic}))
+	start := a.ExecuteUICommand(a.pageExportRequest("history.scope", historyMenuInput{Page: p.id, Mode: "restore", Target: topic}))
 	for p.primaryJob.Busy {
 		next()
 	}
@@ -211,8 +211,8 @@ func TestSidebarLazyMenuRejectsOldNativeChoiceAfterContextChanges(t *testing.T) 
 			case "page-round-trip":
 				other := newPage(s.repo, "Todo", "todo")
 				s.pages.Append(other)
-				sidebarRun(t, a, "page.activate", cmdexec.Args{Page: other.id})
-				sidebarRun(t, a, "page.activate", cmdexec.Args{Page: p.id})
+				sidebarRun(t, a, "page.activate", sidebarInput{Page: other.id})
+				sidebarRun(t, a, "page.activate", sidebarInput{Page: p.id})
 			case "repo-round-trip":
 				other := navFixture().current()
 				repo := *s.repo
@@ -221,21 +221,21 @@ func TestSidebarLazyMenuRejectsOldNativeChoiceAfterContextChanges(t *testing.T) 
 				other.pages.Replace(0, newPage(&repo, "其他", "history"))
 				a.sessions.Append(other)
 				for _, owner := range []*session{other, s} {
-					result := a.ExecuteUICommand(a.pageExportRequest("repo.activate", cmdexec.Args{Repository: a.repositoryCommandKey(owner)}))
+					result := a.ExecuteUICommand(a.pageExportRequest("repo.activate", cmdexec.Address{Repository: a.repositoryCommandKey(owner)}))
 					if result.Status != "completed" {
 						t.Fatal(result.Status, result.Error)
 					}
 				}
 			}
-			roots := len(a.commands.order)
+			roots := a.commands.Len()
 			if err := tt.ChooseMenuItem("收藏 / 取消收藏"); err != nil {
 				t.Fatal(err)
 			}
 			if change == "unchanged" {
-				if len(a.commands.order) != roots+1 || len(a.prefs.Stars[s.repo.Identity()]) != 1 || a.prefs.Stars[s.repo.Identity()][0].Target != s.refs[0].Name {
+				if a.commands.Len() != roots+1 || len(a.prefs.Stars[s.repo.Identity()]) != 1 || a.prefs.Stars[s.repo.Identity()][0].Target != s.refs[0].Name {
 					t.Fatal("current menu did not publish the original target", a.error)
 				}
-			} else if len(a.commands.order) != roots || len(a.prefs.Stars[s.repo.Identity()]) != 0 {
+			} else if a.commands.Len() != roots || len(a.prefs.Stars[s.repo.Identity()]) != 0 {
 				t.Fatal("old menu published a command", a.error)
 			}
 		})
@@ -251,7 +251,7 @@ func TestSidebarLazyQuickActionUsesOriginalPageAndReference(t *testing.T) {
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatal(err, string(out))
 	}
-	readRun(t, a, wait, "page.refresh", cmdexec.Args{})
+	readRun(t, a, wait, "page.refresh", cmdexec.Empty{})
 	ensureUndoStorage(t, a)
 	for _, row := range a.sideRows(s) {
 		if row.Kind == "worktree" && row.Path == s.repo.Path {
@@ -291,14 +291,14 @@ func TestSidebarLazyQuickActionUsesOriginalPageAndReference(t *testing.T) {
 			t.Fatal("missing branch", tt.Texts())
 		}
 		tt.Move(row.X+4, row.Y+row.H/2)
-		n := len(a.commands.order)
+		n := a.commands.Len()
 		if err := tt.Click(action.label); err != nil {
 			t.Fatal(err)
 		}
-		if len(a.commands.order) != n+1 {
+		if a.commands.Len() != n+1 {
 			t.Fatal("quick action did not submit its command", a.error)
 		}
-		result := wait(mustUICommandResult(t, a, a.commands.order[n]))
+		result := wait(mustUICommandResult(t, a, a.commands.RequestID(n)))
 		if result.CommandID != action.command || result.Status != "completed" || !action.applied() || a.current().current() != p {
 			t.Fatal("quick action lost its page or reference", result.Status, result.Error)
 		}
@@ -308,7 +308,7 @@ func TestSidebarLazyQuickActionUsesOriginalPageAndReference(t *testing.T) {
 			t.Fatal("quick action moved or removed the selected worktree outline", action.label)
 		}
 	}
-	readRun(t, a, wait, "sidebar.configure", cmdexec.Args{Mode: "hidden"})
+	readRun(t, a, wait, "sidebar.configure", referenceMenuInput{Mode: "hidden"})
 	tt.Frame()
 	marker, ok := tt.Find("已隐藏")
 	if !ok || markerInkColors(tt, marker) < 2 {
@@ -319,14 +319,14 @@ func TestSidebarLazyQuickActionUsesOriginalPageAndReference(t *testing.T) {
 	if !ok || restore != marker {
 		t.Fatal("restore action moved away from the hidden marker", marker, restore)
 	}
-	n := len(a.commands.order)
+	n := a.commands.Len()
 	if err := tt.Click("恢复此引用"); err != nil {
 		t.Fatal(err)
 	}
-	if len(a.commands.order) != n+1 {
+	if a.commands.Len() != n+1 {
 		t.Fatal("restore did not submit its command", a.error)
 	}
-	result := wait(mustUICommandResult(t, a, a.commands.order[n]))
+	result := wait(mustUICommandResult(t, a, a.commands.RequestID(n)))
 	if result.CommandID != "history.scope" || result.Status != "completed" || p.timeline.Hidden()[target] {
 		t.Fatal("restore did not restore the original reference", result.Status, result.Error)
 	}

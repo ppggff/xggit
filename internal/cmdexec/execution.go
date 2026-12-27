@@ -3,14 +3,11 @@
 package cmdexec
 
 import (
-	"context"
 	"fmt"
 	"reflect"
 	"slices"
-	"time"
 
 	"xggit/internal/cmdkernel"
-	"xggit/internal/gitread"
 )
 
 // Execution is one invocation of a command. It names no feature: the prepared
@@ -158,66 +155,4 @@ func (t *Task) Finish(result string) {
 	}
 	t.Kernel.FinishResult(result, reason)
 	e.Result.Error = cmdkernel.CloneError(e.Kernel.Result.Error)
-}
-
-// Slot runs one task at a time for its owner. Seq tells a late result from the
-// current one.
-type Slot struct {
-	// OnResult is consumed on the UI thread at completion or cancellation.
-	OnResult  func(error)        `json:"-"`
-	SourceID  string             `json:"-"`
-	Operation string             `json:"-"`
-	Location  string             `json:"-"`
-	Binding   *gitread.Binding   `json:"-"`
-	Executor  gitread.Executor   `json:"-"`
-	Command   *Task              `json:"-"`
-	Completed bool               `json:"-"`
-	Result    string             `json:"-"`
-	Seq       uint64             `json:"-"`
-	Started   time.Time          `json:"-"`
-	Cancel    context.CancelFunc `json:"-"`
-	Busy      bool               `json:"-"`
-	Err       string             `json:"-"`
-}
-
-// Root is the command whose task runs in a slot.
-type Root struct {
-	RequestID, CommandID string
-	Ended                bool // the command or this task has settled
-	Running              bool // the command goes on and has not been canceled
-}
-
-// Root describes that command. It reports false for work without one.
-func (j *Slot) Root() (Root, bool) {
-	c := j.Command
-	if c == nil || c.Execution == nil {
-		return Root{}, false
-	}
-	e := c.Execution
-	r := Root{RequestID: e.Result.RequestID, CommandID: e.Result.CommandID, Ended: true}
-	if c.Kernel != nil && e.Kernel != nil {
-		r.Ended = c.Done || c.Kernel.Done
-		r.Running = !r.Ended && e.Kernel.Running() && e.Kernel.Ctx.Err() == nil
-	}
-	return r, true
-}
-
-// Stop cancels the running task and makes its result stale.
-func (j *Slot) Stop() {
-	if done := j.OnResult; done != nil {
-		j.OnResult = nil
-		done(context.Canceled)
-	}
-	if j.Busy {
-		j.Result = "canceled"
-	}
-	if j.Command != nil {
-		j.Command.Finish("canceled")
-		j.Command = nil
-	}
-	j.Seq++
-	if j.Cancel != nil {
-		j.Cancel()
-	}
-	j.Busy = false
 }

@@ -21,9 +21,7 @@ type Host interface {
 	// Raise closes the panels that would cover the console; linked is set when
 	// it opens from the operation history, which then closes too.
 	Raise(e *cmdexec.Execution, linked bool)
-	Answer(*cmdexec.Execution) feature.Answer
-	// Worker starts work of a command in one of the engine's slots.
-	Worker(*cmdexec.Execution, *cmdexec.Slot) func(feature.Work)
+	CommandWork() feature.CommandWork
 	// Background starts work that belongs to no command.
 	Background(name string, slot *cmdexec.Slot, work func(context.Context) (func(), error))
 	// Post runs a function on the goroutine that owns the application.

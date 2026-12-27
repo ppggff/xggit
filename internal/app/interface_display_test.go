@@ -67,7 +67,7 @@ func TestRegionTypefacesUseSettingsDraftAndKeepIndependentFallbacks(t *testing.T
 	a.prefs.Font, a.prefs.FontSize = "Menlo", 14
 	a.prefs.InterfaceZoom = 125
 	installSettingsViewFixture(a)
-	auxiliaryRun(t, a, "settings.edit", cmdexec.Args{Category: "typefaces"})
+	auxiliaryRun(t, a, "settings.edit", settingExample{Category: "typefaces"})
 	tt := ui.NewTester(a.settingsView, 1040, 820)
 	if err := tt.Click("左侧栏字号 · 默认字号"); err != nil {
 		t.Fatal(err)
@@ -75,7 +75,7 @@ func TestRegionTypefacesUseSettingsDraftAndKeepIndependentFallbacks(t *testing.T
 	if err := tt.ChooseMenuItem("18 点"); err != nil {
 		t.Fatal(err)
 	}
-	auxiliaryRun(t, a, "settings.edit", cmdexec.Args{Fields: []cmdexec.FormField{
+	auxiliaryRun(t, a, "settings.edit", settingExample{Fields: []cmdexec.FormField{
 		{Name: "typeface.sidebar.family", Value: "Georgia"},
 		{Name: "typeface.diff.size", Value: "20"},
 	}})
@@ -92,7 +92,7 @@ func TestRegionTypefacesUseSettingsDraftAndKeepIndependentFallbacks(t *testing.T
 	}
 	restoredDraft := workspacecodec.DecodeReadingPreferences(draft)
 	editForm(a, func(f *preferences.Form) { *f = restoredDraft })
-	auxiliaryRun(t, a, "settings.apply", cmdexec.Args{})
+	auxiliaryRun(t, a, "settings.apply", cmdexec.Empty{})
 	var restored App
 	restored.load()
 	for _, expected := range []struct {
@@ -107,8 +107,8 @@ func TestRegionTypefacesUseSettingsDraftAndKeepIndependentFallbacks(t *testing.T
 	if restored.UIState().Layout.InterfaceZoom != 125 {
 		t.Fatal("applying typography changed interface zoom")
 	}
-	auxiliaryRun(t, a, "settings.open", cmdexec.Args{})
-	auxiliaryRun(t, a, "settings.edit", cmdexec.Args{Fields: []cmdexec.FormField{
+	auxiliaryRun(t, a, "settings.open", cmdexec.Empty{})
+	auxiliaryRun(t, a, "settings.edit", settingExample{Fields: []cmdexec.FormField{
 		{Name: "typeface.sidebar.family", Value: ""},
 		{Name: "typeface.sidebar.size", Value: "0"},
 		{Name: "typeface.diff.size", Value: "0"},

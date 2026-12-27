@@ -45,16 +45,12 @@ func connectionUISource(r *Report, rel string, file *ast.File) {
 				case *ast.FuncLit:
 					issue("assembly captures business closure")
 				case *ast.CallExpr:
-					if !slices.Contains([]string{"connectionui.New", "a.connections.State.Open", "a.sshFrame", "a.welcomeFrame", "a.connectionComponent", "a.connectionComponent().SSH", "a.connectionComponent().Welcome", "a.consumeConnectionReport", "a.browse.State.Open", "a.browseFrame", "a.browseComponent", "a.browseComponent().Browser", "a.consumeBrowseReport", "err.Error"}, nodePublicationText(x.Fun)) {
+					if !slices.Contains([]string{"connectionui.New", "a.connections.State.Open", "a.sshFrame", "a.welcomeFrame", "a.connectionComponent", "a.connectionComponent().SSH", "a.connectionComponent().Welcome", "a.consumeConnectionReport", "a.browse.State.Open", "a.browseFrame", "a.browseComponent", "a.browseComponent().Browser", "a.consumeBrowseReport", "a.reportError", "err.Error"}, nodePublicationText(x.Fun)) {
 						issue("assembly executes unbounded helper")
 					}
 				case *ast.AssignStmt:
 					if x.Tok != token.DEFINE {
-						for _, lhs := range x.Lhs {
-							if !slices.Contains([]string{"a.error"}, nodePublicationText(lhs)) {
-								issue("assembly writes business state")
-							}
-						}
+						issue("assembly writes business state")
 					}
 				}
 				return true

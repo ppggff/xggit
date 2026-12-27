@@ -21,17 +21,17 @@ func TestCollaborationMountRejectsDetachedEvents(t *testing.T) {
 			var other *page
 			if tc.transition == "repository" {
 				other = openOtherNavigationRepo(t, a, wait)
-				readRun(t, a, wait, "repo.activate", cmdexec.Args{Repository: history.repo.Identity()})
+				readRun(t, a, wait, "repo.activate", cmdexec.Address{Repository: history.repo.Identity()})
 			}
-			readRun(t, a, wait, "todo.open", cmdexec.Args{})
+			readRun(t, a, wait, "todo.open", cmdexec.Empty{})
 			todo := s.current()
 			p, away, target := todo, history, "todo:new"
 			if tc.surface != "todo" {
 				p, away = history, todo
-				readRun(t, a, wait, "page.activate", cmdexec.Args{Page: p.id})
+				readRun(t, a, wait, "page.activate", cmdexec.Address{Page: p.id})
 				target = "thread:commit:" + p.commit.OID
 				if tc.surface == "inline" {
-					readRun(t, a, wait, "file.select", cmdexec.Args{Path: "other.txt"})
+					readRun(t, a, wait, "file.select", fileSelectionInput{Path: "other.txt"})
 					anchor, err := collaborationLineAnchor(p, "new", 1, 1)
 					if err != nil {
 						t.Fatal(err)
@@ -58,15 +58,15 @@ func TestCollaborationMountRejectsDetachedEvents(t *testing.T) {
 			}
 			switch tc.transition {
 			case "page":
-				readRun(t, a, wait, "page.activate", cmdexec.Args{Page: away.id})
-				readRun(t, a, wait, "page.activate", cmdexec.Args{Page: p.id})
+				readRun(t, a, wait, "page.activate", cmdexec.Address{Page: away.id})
+				readRun(t, a, wait, "page.activate", cmdexec.Address{Page: p.id})
 			case "repository":
-				readRun(t, a, wait, "repo.activate", cmdexec.Args{Repository: other.repo.Identity()})
-				readRun(t, a, wait, "repo.activate", cmdexec.Args{Repository: p.repo.Identity()})
+				readRun(t, a, wait, "repo.activate", cmdexec.Address{Repository: other.repo.Identity()})
+				readRun(t, a, wait, "repo.activate", cmdexec.Address{Repository: p.repo.Identity()})
 			case "undo":
 				ensureUndoStorage(t, a)
-				readRun(t, a, wait, "page.close", cmdexec.Args{Page: p.id})
-				readRun(t, a, wait, "history.undo", cmdexec.Args{})
+				readRun(t, a, wait, "page.close", cmdexec.Address{Page: p.id})
+				readRun(t, a, wait, "history.undo", cmdexec.Empty{})
 				if s.current() == p || s.current().id != p.id {
 					t.Fatal("undo failed to recreate the same public page")
 				}
@@ -80,9 +80,9 @@ func TestCollaborationMountRejectsDetachedEvents(t *testing.T) {
 				t.Helper()
 				before := a.collaboration.store.Snapshot()
 				view := s.current().collaborationValue()
-				count := len(a.commands.order)
+				count := a.commands.Len()
 				a.consumeCollaborationActions(old, events)
-				if old.live(a) || !reflect.DeepEqual(before, a.collaboration.store.Snapshot()) || !reflect.DeepEqual(view, s.current().collaborationValue()) || len(a.commands.order) != count {
+				if old.live(a) || !reflect.DeepEqual(before, a.collaboration.store.Snapshot()) || !reflect.DeepEqual(view, s.current().collaborationValue()) || a.commands.Len() != count {
 					t.Fatal("detached input reached the command path")
 				}
 			}
@@ -107,7 +107,7 @@ func TestCollaborationMountRejectsDetachedEvents(t *testing.T) {
 
 func TestCollaborationMountConcurrentDraft(t *testing.T) {
 	a, _, wait := collaborationFixture(t)
-	readRun(t, a, wait, "todo.open", cmdexec.Args{})
+	readRun(t, a, wait, "todo.open", cmdexec.Empty{})
 	p := a.current().current()
 	collabRun(t, a, p, "collaboration.view", collaboration.Request{Kind: "edit", Target: "todo:new"})
 	tt := ui.NewTester(a.view, 1000, 800)
@@ -153,9 +153,9 @@ func TestPageDiscussionSnapshotsOwnTheirMaps(t *testing.T) {
 func TestTodoMountedStatusSharedAcrossPages(t *testing.T) {
 	a, _, wait := collaborationFixture(t)
 	s := a.current()
-	readRun(t, a, wait, "todo.open", cmdexec.Args{})
+	readRun(t, a, wait, "todo.open", cmdexec.Empty{})
 	first := s.current()
-	readRun(t, a, wait, "todo.open", cmdexec.Args{Mode: "new"})
+	readRun(t, a, wait, "todo.open", actionExample{Mode: "new"})
 	second := s.current()
 	collabRun(t, a, second, "todo.create", collaboration.Request{Title: "shared task"})
 	var item collaboration.Todo

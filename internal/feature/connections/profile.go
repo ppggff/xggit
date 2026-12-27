@@ -313,7 +313,7 @@ func (v *profiling) TaskGuard(generation uint64) cmdkernel.Guard {
 }
 
 func (v *profiling) Apply(h Host, e *cmdexec.Execution) error {
-	v.answer = h.Answer(e)
+	v.answer = h.CommandWork().Answer(e)
 	if !v.valid() {
 		return fmt.Errorf("共享配置或草稿已变化，请重新查询")
 	}
@@ -323,7 +323,7 @@ func (v *profiling) Apply(h Host, e *cmdexec.Execution) error {
 		h.Catalog().Verifying(v.editing.Open)
 		c.began(v)
 	}
-	err := v.advance(v.answer, h.Worker(e, h.Catalog().Slot()))
+	err := v.advance(v.answer, h.CommandWork().Worker(e, h.Catalog().Slot()))
 	if err != nil {
 		fail(v.answer, err)
 	}

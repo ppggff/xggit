@@ -1,13 +1,15 @@
 package app
 
+// Native mount. Route management panel reports for the active section and handle its handoff
+// on close.
+
 import (
 	"fmt"
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/collaboration"
-	"xggit/internal/connectionui"
+
 	"xggit/internal/managementui"
-	"xggit/internal/settingsui"
 
 	"github.com/egoist/mygo/ui"
 )
@@ -15,14 +17,14 @@ import (
 // The choice is runtime-only. Workspace restore still owns the catalog's
 // saved visibility and both feature domains retain their own drafts.
 func (a *App) managementDestination() string {
-	switch a.managementSection {
+	switch a.management.Section() {
 	case "catalog":
 		if a.catalog.State.Shown().Open {
 			return "catalog"
 		}
 	case "settings", "drafts", "grants":
 		if a.settings.State.Open() {
-			return a.managementSection
+			return a.management.Section()
 		}
 	default:
 		if a.catalog.State.Shown().Open {
@@ -37,12 +39,12 @@ func (a *App) managementDestination() string {
 
 func (a *App) closeManagement(source string) error {
 	if a.catalog.State.Shown().Open {
-		if result := a.invokeCommand("catalog.open", source, cmdexec.Args{Visible: cmdexec.Bool(false)}); result.Error != nil {
+		if result := a.invokeCommand("catalog.open", source, managementInput{Visible: cmdexec.Bool(false)}); result.Error != nil {
 			return fmt.Errorf("%s", result.Error.Message)
 		}
 	}
 	if a.settings.State.Open() {
-		if result := a.invokeCommand("panel.close", source, cmdexec.Args{Panel: "settings"}); result.Error != nil {
+		if result := a.invokeCommand("panel.close", source, managementInput{Panel: "settings"}); result.Error != nil {
 			return fmt.Errorf("%s", result.Error.Message)
 		}
 	}
@@ -55,7 +57,7 @@ func (a *App) managementView(c *ui.Context) {
 	if section == "" {
 		return
 	}
-	m := managementui.Model{NoDraftHover: a.prefs.NoListHover("drafts"), Section: section, Problem: a.managementError, RestoreBusy: a.noteManager.Opening() != nil, Labels: managementui.Labels{
+	m := managementui.Model{NoDraftHover: a.prefs.NoListHover("drafts"), Section: section, Problem: a.management.Problem(), RestoreBusy: a.noteManager.Opening() != nil, Labels: managementui.Labels{
 		Excluded: a.tr("已排除"), Access: a.tr("CLI 权限"), Scope: a.tr("仓库范围"), Close: a.tr("关闭"), Settings: a.tr("设置"), Catalog: a.tr("仓库管理"),
 		Drafts: a.tr("草稿"), Grants: a.tr("AI 授权"), Restore: a.tr("恢复草稿"), NoDrafts: a.tr("暂无草稿"),
 		Client: a.tr("客户端名称"), Create: a.tr("创建授权"), Active: a.tr("有效"),
@@ -72,15 +74,11 @@ func (a *App) managementView(c *ui.Context) {
 	var collaborationState collaboration.State
 	switch section {
 	case "settings":
-		if a.settingsUI == nil {
-			a.settingsUI = settingsui.New()
-		}
+		a.ensureSettingsUI()
 		settings = a.settingsFrame(c)
 		m.Settings = settings.model
 	case "catalog":
-		if a.connectionUI == nil {
-			a.connectionUI = connectionui.New()
-		}
+		a.connectionComponent()
 		catalog = a.catalogFrame(c)
 		m.Catalog = catalog.model
 	case "drafts", "grants":
@@ -90,7 +88,7 @@ func (a *App) managementView(c *ui.Context) {
 	var err error
 	switch section {
 	case "settings":
-		a.settingsReadingScene = settings.model.Values().Scene
+		a.keepSettingsScene(settings.model.Values().Scene)
 		err = a.consumeSettingsReport(settings, report.Settings)
 	case "catalog":
 		a.catalog.Drawn(catalog.model.Values().Scene)
@@ -99,14 +97,17 @@ func (a *App) managementView(c *ui.Context) {
 	if err == nil {
 		err = a.consumeManagementReport(section, collaborationState, report)
 	}
-	if section == "catalog" && len(report.Catalog.Actions) > 0 && (err == nil || err.Error() == a.catalogProblem()) {
-		// Catalog failures already have one target-bound message above the list.
-		a.managementError = ""
-	} else if err != nil {
-		a.managementError = err.Error()
-	} else if report.Close || report.Escape || report.Section != "" || report.Draft != "" || report.CreateGrant != "" || report.SelectRepository || report.Discard != "" || report.Client != "" || report.ClientAction != "" {
-		a.managementError = ""
+	catalogAction := section == "catalog" && len(report.Catalog.Actions) > 0
+	acted := report.Close || report.Escape || report.Section != "" || report.Draft != "" || report.CreateGrant != "" || report.SelectRepository || report.Discard != "" || report.Client != "" || report.ClientAction != ""
+	var detail string
+	if catalogAction && err != nil {
+		detail = a.catalogProblem()
 	}
+	a.management = a.management.AfterReport(catalogAction, acted, detail, err)
+}
+func (a *App) showCatalogSection() { a.management = a.management.Show("catalog") }
+func (a *App) managementRestoreFailed(message string) {
+	a.management = a.management.Failed(message)
 }
 
 func (a *App) consumeManagementReport(section string, state collaboration.State, r managementui.Report) error {
@@ -115,14 +116,14 @@ func (a *App) consumeManagementReport(section string, state collaboration.State,
 		if r.Escape {
 			source = "internal"
 		}
-		a.noteManager = a.noteManager.Cleared()
+		a.clearDraftRestore()
 		return a.closeManagement(source)
 	}
 	if r.Section != "" {
-		a.noteManager = a.noteManager.Cleared()
-		id, args := "settings.open", cmdexec.Args{Target: r.Section}
+		a.clearDraftRestore()
+		id, args := "settings.open", managementInput{Target: r.Section}
 		if r.Section == "catalog" {
-			id, args = "catalog.open", cmdexec.Args{}
+			id, args = "catalog.open", managementInput{}
 		}
 		return managementCommandError(a.invokeCommand(id, "button", args))
 	}
@@ -131,7 +132,7 @@ func (a *App) consumeManagementReport(section string, state collaboration.State,
 	}
 	if section == "drafts" {
 		if r.SelectRepository {
-			a.noteManager = a.noteManager.Cleared()
+			a.clearDraftRestore()
 			return managementCommandError(a.submitCollaboration("collaboration.management", collaboration.Request{Kind: "drafts", Target: r.Repository}))
 		}
 		id := r.Draft
@@ -174,4 +175,11 @@ func managementCommandError(result cmdexec.Result) error {
 		return fmt.Errorf("%s", result.Error.Message)
 	}
 	return nil
+}
+
+type managementInput struct {
+	cmdexec.Empty
+	Target  string `json:"target,omitempty"`
+	Panel   string `json:"panel,omitempty"`
+	Visible *bool  `json:"visible,omitempty"`
 }

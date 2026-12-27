@@ -1,7 +1,7 @@
 package app
 
-// Native mount. Translate native history events into requests on the original
-// frame and verify their receipts.
+// Native mount. Translate native history events into requests on the original frame and
+// verify their receipts.
 
 import (
 	"crypto/hmac"
@@ -92,7 +92,7 @@ func (b *historyCommandBridge) selectIntent(intent historyview.Selection) histor
 		result.Error = err.Error()
 		return b.finishSelection(intent, result)
 	}
-	args := cmdexec.Args{Repository: b.frame.ownerKey, Page: b.frame.page.id, ProjectionToken: intent.Projection, SelectionToken: intent.Base, Mode: intent.Mode, Target: intent.Target, Cursor: intent.Cursor}
+	args := historyChoiceInput{Repository: b.frame.ownerKey, Page: b.frame.page.id, ProjectionToken: intent.Projection, SelectionToken: intent.Base, Mode: intent.Mode, Target: intent.Target, Cursor: intent.Cursor}
 	if intent.Mode == "replace" {
 		args.Commits = []string{intent.Target}
 		args.Target = ""
@@ -192,7 +192,7 @@ func (b *historyCommandBridge) chooseMenu(choice historycommand.MenuChoice) hist
 		if err != nil {
 			return b.menuResult(historycommand.Result{Status: "rejected", Error: err.Error(), Scope: choice.Scope})
 		}
-		request = UICommandRequest{Version: UICommandSchema, ID: "history.graph.spacing", Arguments: cmdexec.EncodeArgs(cmdexec.Args{Value: strconv.Itoa(spacing)})}
+		request = UICommandRequest{Version: UICommandSchema, ID: "history.graph.spacing", Arguments: cmdexec.EncodeArgs(spacingInput{Value: strconv.Itoa(spacing)})}
 		ok = true
 	} else if choice.Value != "" {
 		ok = false
@@ -223,4 +223,17 @@ func (b *historyCommandBridge) selectionAcknowledged(intent historyview.Selectio
 		return fmt.Errorf("历史原生选择确认不属于原执行")
 	}
 	return nil
+}
+
+type historyChoiceInput struct {
+	cmdexec.Empty
+	Commits         []string                 `json:"commits,omitempty"`
+	Ranges          []cmdexec.SelectionRange `json:"ranges,omitempty"`
+	Cursor          string                   `json:"cursor,omitempty"`
+	ProjectionToken string                   `json:"projectionToken,omitempty"`
+	SelectionToken  string                   `json:"selectionToken,omitempty"`
+	Mode            string                   `json:"mode,omitempty"`
+	Repository      string                   `json:"repository,omitempty"`
+	Page            string                   `json:"page,omitempty"`
+	Target          string                   `json:"target,omitempty"`
 }

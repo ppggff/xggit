@@ -14,8 +14,8 @@ func repositorySnapshotSource(r *Report, rel string, file *ast.File) {
 		"readRepositorySnapshot":        {"internal/app/session.go:nextOpen"},
 		"repositorySnapshotReadCurrent": {owner + ":publishRepositorySnapshotRead"},
 		"publishRepositorySnapshotRead": {owner + ":readRepositorySnapshot"},
-		"openConfigured":                {"internal/app/app.go:choose", "internal/app/read_lifecycle.go:applyReadLifecycle", "internal/app/pages.go:refreshPage"},
-		"choose":                        {"internal/app/read_lifecycle.go:applyReadLifecycle"},
+		"openConfigured":                {"internal/app/app.go:choose", "internal/app/browse_pages.go:applyRepositoryOpen", "internal/app/pages.go:refreshPage"},
+		"choose":                        {"internal/app/browse_pages.go:applyRepositoryOpen"},
 	}
 	for _, decl := range file.Decls {
 		fn, ok := decl.(*ast.FuncDecl)
@@ -70,7 +70,7 @@ func repositorySnapshotSource(r *Report, rel string, file *ast.File) {
 		}
 		if fn.Name.Name == "completeTask" {
 			ast.Inspect(fn.Body, func(n ast.Node) bool {
-				if branch, ok := n.(*ast.IfStmt); ok && nodePublicationText(branch.Cond) == "j == &a.openJob" && nodePublicationText(branch.Body) != "{\n\tdefer a.nextOpen()\n}" {
+				if branch, ok := n.(*ast.IfStmt); ok && slices.Contains([]string{"j == &a.openJob", "a.openingRepository(j)"}, nodePublicationText(branch.Cond)) && nodePublicationText(branch.Body) != "{\n\tdefer a.nextOpen()\n}" {
 					r.Violations = append(r.Violations, "repository completion retains context-clearing bridge: "+key)
 				}
 				return true
@@ -99,7 +99,7 @@ func repositorySnapshotSource(r *Report, rel string, file *ast.File) {
 				continue
 			}
 			ast.Inspect(guard.Body, func(n ast.Node) bool {
-				if call, ok := n.(*ast.CallExpr); ok && nodePublicationText(call.Fun) != "e.Fail" {
+				if call, ok := n.(*ast.CallExpr); ok && !slices.Contains([]string{"e.Fail", "a.reportError"}, nodePublicationText(call.Fun)) {
 					r.Violations = append(r.Violations, "read contract rejection performs business work: "+key)
 				}
 				return true

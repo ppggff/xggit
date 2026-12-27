@@ -43,7 +43,10 @@ type Definition struct {
 	// CheckTypes asks for full decoding at admission, before checking a target.
 	// Used when malformed nested arguments historically precede target errors.
 	CheckTypes bool
-	Needs      Needs
+	// CheckTargetFirst preserves a more specific refusal (such as a page
+	// with no running read) before the mandatory closing check.
+	CheckTargetFirst bool
+	Needs            Needs
 	// FrontOnly keeps a command that needs a repository to the one in front: it
 	// checks its own repository argument, which chooses no other. It changes only
 	// a window over that repository, so history lists it under none.
@@ -52,9 +55,12 @@ type Definition struct {
 	// or the foreground. Other draft fields alone do not select a target.
 	PageForm bool
 	// Uncovered refuses the command while a panel lies over the workspace.
-	Uncovered          bool
-	Admission          Admission
-	Availability       AvailabilityID
+	Uncovered    bool
+	Admission    Admission
+	Availability AvailabilityID
+	// SharedResults asks for the result list the page actually shows,
+	// whether that is a history search or a code search.
+	SharedResults      bool
 	State              StateID
 	Result             ResultID
 	Async              bool // ends after its request, so it needs a window

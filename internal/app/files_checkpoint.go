@@ -1,6 +1,7 @@
-// Cross-feature coordination. Bridge this owner's checkpoint to the
-// original workspace schema without replaying its commands.
 package app
+
+// Cross-feature coordination. Keep tree position, visibility and list choices with the
+// original file target.
 
 import (
 	"slices"
@@ -44,11 +45,11 @@ func decodeFileTreeReading(v *workspacesnapshot.AppPageReading, out *pageReading
 }
 
 func captureFilesVisibility(p *page, v *savedPage) {
-	v.FilesHidden = p.filesHidden
+	v.FilesHidden = p.files.Hidden()
 }
 
 func installFilesVisibility(p *page, v *savedPage) {
-	p.filesHidden = v.FilesHidden
+	p.files = p.files.WithHidden(v.FilesHidden)
 }
 
 func encodeFilesVisibility(v *savedPage, out *workspacesnapshot.AppSavedPage) {

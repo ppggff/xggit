@@ -1,7 +1,7 @@
 package app
 
-// Cross-feature coordination. Combine the selected rows with the active detail
-// and navigation state.
+// Cross-feature coordination. Combine the selected rows with the active detail and navigation
+// state.
 
 import "xggit/internal/gitread"
 

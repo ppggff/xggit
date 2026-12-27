@@ -52,25 +52,25 @@ func TestOperationsUICopyInspectAndReceiptsRetainActualRoots(t *testing.T) {
 		t.Fatal("copy not actual record", err)
 	}
 	before := cmdkernel.Key(a.prefs.Stars)
-	roots := len(a.commands.order)
+	roots := a.commands.Len()
 	if err := tt.Click("查看命令与状态"); err != nil {
 		t.Fatal(err)
 	}
-	result, _ := a.UICommandResult(a.commands.order[len(a.commands.order)-1])
-	if len(a.commands.order) != roots+1 || result.CommandID != "commands.open" || result.Status != "completed" || a.operations.State.Open() || a.commands.panel.ID() != "favorite.set" || cmdkernel.Key(a.prefs.Stars) != before || len(presentationFacts(result, "favorite.applied")) != 0 || len(presentationFacts(result, "panel.closed")) != 1 {
-		t.Fatal("record inspect replayed or detached close", result.Status, result.Error, a.error, result.CommandID, a.operations.State.Open(), a.commands.panel.Open(), a.commands.panel.ID(), len(a.commands.order)-roots)
+	result, _ := a.UICommandResult(a.commands.LatestID())
+	if a.commands.Len() != roots+1 || result.CommandID != "commands.open" || result.Status != "completed" || a.operations.State.Open() || a.commandPanel.ID() != "favorite.set" || cmdkernel.Key(a.prefs.Stars) != before || len(presentationFacts(result, "favorite.applied")) != 0 || len(presentationFacts(result, "panel.closed")) != 1 {
+		t.Fatal("record inspect replayed or detached close", result.Status, result.Error, a.error, result.CommandID, a.operations.State.Open(), a.commandPanel.Open(), a.commandPanel.ID(), a.commands.Len()-roots)
 	}
 	if tt.HasText("操作历史") {
 		t.Fatal("committed source close left its old projection onscreen")
 	}
-	auxiliaryRun(t, a, "panel.close", cmdexec.Args{Panel: "commands"})
-	openTestPanel(t, a, "operations.open", cmdexec.Args{})
-	auxiliaryRun(t, a, "operations.select", cmdexec.Args{Target: record.ID, Visible: cmdexec.Bool(true)})
+	auxiliaryRun(t, a, "panel.close", panelExample{Panel: "commands"})
+	openTestPanel(t, a, "operations.open", cmdexec.Empty{})
+	auxiliaryRun(t, a, "operations.select", logExample{Target: record.ID, Visible: cmdexec.Bool(true)})
 	tt.Frame()
 	if err := tt.Click(fmt.Sprintf("实际收据 · %d", record.Receipts.Summary().Count)); err != nil {
 		t.Fatal(err)
 	}
-	if !a.operations.State.Open() || a.commands.panel.ID() != "operations.receipts" || a.commands.panel.Value("target") != record.ID {
+	if !a.operations.State.Open() || a.commandPanel.ID() != "operations.receipts" || a.commandPanel.Value("target") != record.ID {
 		t.Fatal("receipt inspector changed source semantics", a.error)
 	}
 }
@@ -132,10 +132,10 @@ func TestOperationsUIPendingUndoCannotRetargetNewOwner(t *testing.T) {
 				copy := *s
 				a.sessions.Replace(a.sessions.Index(), &copy)
 			}
-			roots, stars := len(a.commands.order), cmdkernel.Key(a.prefs.Stars)
+			roots, stars := a.commands.Len(), cmdkernel.Key(a.prefs.Stars)
 			tt.Release(bounds.X+bounds.W/2, bounds.Y+bounds.H/2)
 			tt.Frame()
-			if len(a.commands.order) != roots || cmdkernel.Key(a.prefs.Stars) != stars || s.undo.Len(false) != 1 {
+			if a.commands.Len() != roots || cmdkernel.Key(a.prefs.Stars) != stars || s.undo.Len(false) != 1 {
 				t.Fatal("pending inverse adopted new owner", a.error)
 			}
 			if err := tt.Click(label); err != nil || a.current().undo.Len(false) != 0 {
@@ -171,13 +171,13 @@ func TestOperationsUIOldStoreAndCloseReopenCannotAdoptPendingRow(t *testing.T) {
 				a.actions = operation.Open(dir)
 				t.Cleanup(func() { a.actions.Close(context.Background()) })
 			} else {
-				auxiliaryRun(t, a, "panel.close", cmdexec.Args{Panel: "operations"})
-				openTestPanel(t, a, "operations.open", cmdexec.Args{})
+				auxiliaryRun(t, a, "panel.close", panelExample{Panel: "operations"})
+				openTestPanel(t, a, "operations.open", cmdexec.Empty{})
 			}
-			roots := len(a.commands.order)
+			roots := a.commands.Len()
 			tt.Release(bounds.X+bounds.W/2, bounds.Y+bounds.H/2)
 			tt.Frame()
-			if len(a.commands.order) != roots || a.operations.State.Expanded() != "" {
+			if a.commands.Len() != roots || a.operations.State.Expanded() != "" {
 				t.Fatal("pending row adopted replacement", a.error)
 			}
 			v := frame.Model.Values()
@@ -221,18 +221,18 @@ func TestOperationsUIFailedInspectionKeepsSourceAndMalformedTargetsFail(t *testi
 	id := seedOperation(a, "unknown", "old command", "/repo")
 	a.actions.Command(id, "missing.command", "button", "old", json.RawMessage(`{}`), 0)
 	installOperationsViewFixture(a)
-	auxiliaryRun(t, a, "operations.select", cmdexec.Args{Target: id, Visible: cmdexec.Bool(true)})
+	auxiliaryRun(t, a, "operations.select", logExample{Target: id, Visible: cmdexec.Bool(true)})
 	tt := ui.NewTester(a.operationsView, 1100, 800)
 	if err := tt.Click("查看命令与状态"); err != nil {
 		t.Fatal(err)
 	}
-	r, _ := a.UICommandResult(a.commands.order[len(a.commands.order)-1])
-	if !strings.Contains(a.error, "原命令定义已不可用") || !a.operations.State.Open() || a.commands.panel.Open() || r.CommandID == "commands.open" {
-		t.Fatal("failed original command closed source", r.Status, r.Error, r.CommandID, a.operations.State.Open(), a.commands.panel.Open(), a.commands.panel.ID(), a.error)
+	r, _ := a.UICommandResult(a.commands.LatestID())
+	if !strings.Contains(a.error, "原命令定义已不可用") || !a.operations.State.Open() || a.commandPanel.Open() || r.CommandID == "commands.open" {
+		t.Fatal("failed original command closed source", r.Status, r.Error, r.CommandID, a.operations.State.Open(), a.commandPanel.Open(), a.commandPanel.ID(), a.error)
 	}
 	for _, args := range []string{`{"operation":"missing"}`, `{"operation":"` + id + `","target":"ui.state"}`, `{"operation":"` + id + `","fields":[{"name":"target","value":"x"}]}`} {
 		r := a.ExecuteUICommand(a.pageCommandRequest("commands.open", args))
-		if r.Status != "rejected" || !a.operations.State.Open() || a.commands.panel.Open() {
+		if r.Status != "rejected" || !a.operations.State.Open() || a.commandPanel.Open() {
 			t.Fatal("malformed inspection redirected original intent", r.Status, r.Error)
 		}
 	}
@@ -271,17 +271,17 @@ func TestOperationsUITaskDiagnosticsUsesOriginalRunAndSameRootClose(t *testing.T
 	a, record, tt := operationsRecordFixture(t)
 	_, wait := gitSettingQueue(t, a)
 	a.actions.Task(record.ID, "load-history", "older-run", 7)
-	auxiliaryRun(t, a, "operations.select", cmdexec.Args{Target: record.ID, Visible: cmdexec.Bool(true)})
+	auxiliaryRun(t, a, "operations.select", logExample{Target: record.ID, Visible: cmdexec.Bool(true)})
 	tt.Frame()
 	label := fmt.Sprintf("#7 %s · %s", operations.Task("load-history", wordsIn("")), operations.Outcome("running", wordsIn("")))
-	roots := len(a.commands.order)
+	roots := a.commands.Len()
 	if err := tt.Click(label); err != nil {
 		t.Fatal(err)
 	}
-	if len(a.commands.order) != roots+1 {
+	if a.commands.Len() != roots+1 {
 		t.Fatal("task diagnostics created detached roots")
 	}
-	execution := a.commands.executions[a.commands.order[len(a.commands.order)-1]]
+	execution := a.commands.Execution(a.commands.LatestID())
 	r := wait(execution.Result.RequestID)
 	if r.Status != "completed" || a.operations.State.Open() || !a.logs.Console().FromOperations || a.logs.Console().Action != record.ID || a.logs.Console().Task != "older-run/7" || len(presentationFacts(r, "operations.diagnostics.opened")) != 1 {
 		t.Fatal("task link changed original run or close ownership", r.Status, r.Error, a.error)
@@ -318,9 +318,9 @@ func TestOperationsUIReadingAndFilterRestoreWithoutReplay(t *testing.T) {
 	}
 	b := &App{prefs: a.prefs, actions: a.actions, resume: &workspaceRuntime{panels: &saved.Panels}}
 	b.restorePanels()
-	roots := len(b.commands.order)
+	roots := b.commands.Len()
 	_ = ui.NewTester(b.operationsView, 1100, 800)
-	if b.operations.State.Query() != "saved-" || len(b.commands.order) != roots || !reflect.DeepEqual(b.operations.Save(b.operationsHost()).ActionsList, saved.Panels.ActionsList) {
+	if b.operations.State.Query() != "saved-" || b.commands.Len() != roots || !reflect.DeepEqual(b.operations.Save(b.operationsHost()).ActionsList, saved.Panels.ActionsList) {
 		t.Fatal("restore replayed or lost native list reading", b.operations.Save(b.operationsHost()), saved.Panels.ActionsList, b.error)
 	}
 }

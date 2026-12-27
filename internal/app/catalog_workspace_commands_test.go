@@ -33,7 +33,7 @@ func TestCatalogWorkspaceSnapshotPreparationDoesNotPublishSessionMirror(t *testi
 	if len(snapshot.Sessions) != 1 || snapshot.Sessions[0].Path != s.repo.Location() || snapshot.ActiveRepo != s.repo.Location() || snapshot.Sessions[0].Pages[0].Inputs.Text != p.timeline.Draft().Text() {
 		t.Fatal("snapshot did not project current reading")
 	}
-	if cmdkernel.Key(a.prefs) != before || len(a.commands.executions) != 0 {
+	if cmdkernel.Key(a.prefs) != before || a.commands.Count() != 0 {
 		t.Fatal("snapshot preparation published a session mirror or ran a command")
 	}
 	snapshot.Sessions[0].Pages[0].Inputs.Text = "external mutation"
@@ -58,7 +58,7 @@ func TestCatalogWorkspaceSnapshotPreparationDoesNotPublishSessionMirror(t *testi
 	if b.resume == nil || b.resume.blocked || len(b.prefs.OpenSessions) != 1 || b.prefs.OpenSessions[0].Path != s.repo.Location() || b.prefs.ActiveRepo != s.repo.Location() || b.prefs.OpenSessions[0].Pages[0].Inputs.Text != "unsubmitted current search" {
 		t.Fatal("restart did not install actual snapshot")
 	}
-	if len(b.commands.executions) != 0 || b.catalog.Slot().Busy || b.openJob.Busy {
+	if b.commands.Count() != 0 || b.catalog.Slot().Busy || b.openJob.Busy {
 		t.Fatal("snapshot installation replayed a user operation")
 	}
 }
@@ -98,7 +98,7 @@ func TestCatalogClosingSnapshotPersistsBeforePublicationAndRestart(t *testing.T)
 	b.load()
 	catalogLoadForTest(t, b)
 	b.restorePanels()
-	if len(b.prefs.OpenSessions) != 0 || len(b.commands.executions) != 0 || b.catalog.Slot().Busy || b.openJob.Busy || b.sourceReadings[catalogSessionKey(ref)].Pages[0].Inputs.Text != "closed but unsent reading" {
+	if len(b.prefs.OpenSessions) != 0 || b.commands.Count() != 0 || b.catalog.Slot().Busy || b.openJob.Busy || b.sourceReadings[catalogSessionKey(ref)].Pages[0].Inputs.Text != "closed but unsent reading" {
 		t.Fatal("closed reading restarted as a pending action or was lost")
 	}
 }

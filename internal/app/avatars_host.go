@@ -1,14 +1,18 @@
 package app
 
+// Native mount. Supply the visible rows with author pictures and schedule missing addresses
+// near the viewport.
+
 import (
 	"context"
 	"path/filepath"
 	"time"
+	"xggit/internal/cmdexec"
 
 	"github.com/egoist/mygo/ui"
 
 	"xggit/internal/avatar"
-	"xggit/internal/cmdexec"
+
 	"xggit/internal/feature/avatars"
 	"xggit/internal/gitread"
 	"xggit/internal/viewui"
@@ -60,9 +64,10 @@ func (a *App) requestAvatars(p *page) {
 	}
 	if location := p.repo.Location(); p.avatars.Location() != location {
 		if job.Cancel != nil {
-			job.Cancel()
+			job.SignalCancel()
 		}
-		p.avatars, *job = p.avatars.At(location), cmdexec.Slot{Seq: job.Seq}
+		p.avatars = p.avatars.At(location)
+		job.Reset()
 	}
 	start := max(0, min(captureReading(p).History.Row, p.timeline.Visible()))
 	commits := func(yield func(*gitread.Commit) bool) {
@@ -97,3 +102,6 @@ func (a *App) stopAvatars() {
 		a.avatars.Close()
 	}
 }
+
+func (p *page) stopAvatarRead()               { p.avatarJob.Stop() }
+func (p *page) avatarReadSlot() *cmdexec.Slot { return &p.avatarJob }

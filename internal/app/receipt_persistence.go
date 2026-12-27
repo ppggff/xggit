@@ -1,5 +1,8 @@
 package app
 
+// Cross-feature coordination. Apply each receipt to observation, undo and navigation in the
+// original order.
+
 import (
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"

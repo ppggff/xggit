@@ -1,5 +1,7 @@
 package app
 
+// Native mount. Install native inputs and hand off focus as the mounted workspace changes.
+
 import (
 	"strconv"
 	"strings"
@@ -39,18 +41,9 @@ func (a *App) installWorkspaceInputReading() {
 	for key, pos := range w.restoreInputs {
 		positions = append(positions, keyboardview.InputPose{Key: key, Anchor: pos.Anchor, Caret: pos.Caret})
 	}
-	install := keyboardview.NewInputInstall(w.restoreFocus, !a.workspaceModalOpen() && !a.commands.panel.Open(), positions)
+	install := keyboardview.NewInputInstall(w.restoreFocus, !a.workspaceModalOpen() && !a.commandPanel.Open(), positions)
 	report := a.keyboardUI.InstallInputs(install)
-	for _, key := range report.Installed {
-		delete(w.restoreInputs, key)
-	}
-	if report.FocusInterrupted || report.FocusRestored {
-		w.restoreFocus = ""
-	}
-	for _, pose := range report.Poses {
-		w.inputs[pose.Key] = inputPosition{Anchor: pose.Anchor, Caret: pose.Caret, Focused: pose.Focused}
-	}
-	w.focus = report.Current
+	w.acceptInputReport(report.Installed, report.Poses, report.Current, report.FocusInterrupted || report.FocusRestored)
 }
 
 func (a *App) registerNativeKeyboard(key, kind, scene, lifetime, document string, version uint64) {
@@ -63,7 +56,7 @@ func (a *App) registerNativeKeyboard(key, kind, scene, lifetime, document string
 }
 func (a *App) prepareNativeKeyboardComponents() {
 	parts := keyboardui.Components{Navigation: a.navigationUI, History: a.historyUI, Files: a.fileTreeUI, Blame: a.blameUI, Search: a.searchUI, FileBody: a.fileBodyUI, Command: a.commandUI, Log: a.logsUI}
-	if a.workspaceModalOpen() || a.commands.panel.Open() {
+	if a.workspaceModalOpen() || a.commandPanel.Open() {
 		parts.Navigation = nil
 		parts.History = nil
 		parts.Files = nil
@@ -74,12 +67,12 @@ func (a *App) prepareNativeKeyboardComponents() {
 	if !a.logs.State.DetailOpen() {
 		parts.Log = nil
 	}
-	if !a.commands.panel.Open() && !a.commands.library.Open() {
+	if !a.commandPanel.Open() && !a.commandLibrary.Open() {
 		parts.Command = nil
 	}
 	a.keyboardUI.Components(parts)
 	s := a.current()
-	if s == nil || s.repo == nil || a.workspaceModalOpen() || a.commands.panel.Open() {
+	if s == nil || s.repo == nil || a.workspaceModalOpen() || a.commandPanel.Open() {
 		return
 	}
 	if !a.sidebarHidden() && !s.unavailable.Present() {
@@ -122,7 +115,7 @@ func (a *App) updateKeyboardFocus(c *ui.Context) {
 	restore := ""
 	if a.resume != nil {
 		restore = a.resume.restoreFocus
-		if (a.workspaceModalOpen() || a.commands.panel.Open()) && (strings.HasPrefix(restore, "page/") || strings.HasPrefix(restore, "repo/")) {
+		if (a.workspaceModalOpen() || a.commandPanel.Open()) && (strings.HasPrefix(restore, "page/") || strings.HasPrefix(restore, "repo/")) {
 			restore = ""
 		}
 	}
@@ -175,14 +168,14 @@ func (a *App) consumeShortcut(f shortcutFrame, key string) bool {
 	}
 	i, err := strconv.Atoi(key)
 	if err != nil || i < 0 || i >= len(f.entries) {
-		a.error = "快捷键缺少已登记语义"
+		a.reportError("快捷键缺少已登记语义")
 		return false
 	}
 	shortcut := f.entries[i]
 	if !shortcut.Current(keyboardWindow{a}) {
 		return false
 	}
-	args := cmdexec.Args{Target: shortcut.Target, Direction: shortcut.Direction}
+	args := shortcutInput{Target: shortcut.Target, Direction: shortcut.Direction}
 	if f.page != nil {
 		definition, _ := findCommand(shortcut.Command)
 		for _, parameter := range definition.Parameters {
@@ -197,7 +190,7 @@ func (a *App) consumeShortcut(f shortcutFrame, key string) bool {
 	raw, _ := cmdexec.EncodeControlArgs(args)
 	result := a.ExecuteUICommand(UICommandRequest{Version: UICommandSchema, ID: shortcut.Command, Arguments: raw, Source: "shortcut"})
 	if result.Error != nil {
-		a.error = result.Error.Message
+		a.reportError(result.Error.Message)
 		return false
 	}
 	return true
@@ -207,4 +200,12 @@ func (a *App) registerGlobalShortcuts(c *ui.Context) {
 	f := a.shortcutFrame()
 	client := keyboardcommand.NewClient(func(key string) bool { return a.consumeShortcut(f, key) })
 	keyboardui.RegisterShortcuts(c, f.model(), client)
+}
+
+type shortcutInput struct {
+	cmdexec.Empty
+	Direction  string `json:"direction,omitempty"`
+	Repository string `json:"repository,omitempty"`
+	Page       string `json:"page,omitempty"`
+	Target     string `json:"target,omitempty"`
 }

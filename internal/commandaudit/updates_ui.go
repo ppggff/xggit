@@ -37,7 +37,7 @@ func updatesUISource(r *Report, rel string, file *ast.File) {
 		fn, _ := decl.(*ast.FuncDecl)
 		if aboutHost && fn != nil {
 			required := map[string][]string{
-				"aboutAppMenu": {"a.invokeCommand(\"app.about\", \"menu\", cmdexec.Args{})"},
+				"aboutAppMenu": {"a.invokeCommand(\"app.about\", \"menu\", cmdexec.Empty{})"},
 				"consumeAboutActions": {"v.Token != a.aboutToken()", "action.Scene != v.Scene", "action.Token != v.Token",
 					"action.Key == v.Project.Key", "action.Key == v.Releases.Key", "a.ExecuteUICommand(request)"},
 			}

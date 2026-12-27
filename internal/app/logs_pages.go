@@ -1,11 +1,14 @@
 package app
 
+// Cross-feature coordination. Connect diagnostics to the operation store, export slot,
+// repository and reader.
+
 import (
 	"fmt"
+	"xggit/internal/stdreader"
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/diagnostic"
-	"xggit/internal/feature"
 	"xggit/internal/feature/logs"
 	"xggit/internal/gitread"
 )
@@ -53,31 +56,6 @@ func (a *App) repositoryReport() string {
 	return fmt.Sprintf("%s · %s · %s · bare=%t · shallow=%t · partial=%s", token, r.Capabilities.GitVersion, r.Capabilities.ObjectFormat, r.Bare, r.Shallow, partial)
 }
 
-// logCommandDefinitions lists the commands about the console. Its text commands
-// share a reader with documents and command output.
-func logCommandDefinitions() []commandDefinition {
-	def := func(id string, handler commandHandler, admission feature.Admission, undo commandUndo, contract commandContract, title string, parameters ...feature.Parameter) commandDefinition {
-		return commandDefinition{handler: handler, contract: contract, admission: admission, undo: undo, UICommandSpec: UICommandSpec{ID: id, Title: title, Parameters: parameters}, action: "diagnostics"}
-	}
-	return []commandDefinition{
-		featureDefinition("diagnostics.close"),
-		featureDefinition("diagnostics.refresh"),
-		featureDefinition("diagnostics.cancel"),
-		featureDefinition("diagnostics.filter"),
-		featureDefinition("diagnostics.filters.clear"),
-		featureDefinition("diagnostics.follow"),
-		featureDefinition("diagnostics.select"),
-		featureDefinition("diagnostics.task"),
-		featureDefinition("diagnostics.detail.close"),
-		featureDefinition("diagnostics.section"),
-		featureDefinition("diagnostics.wrap"),
-		featureDefinition("diagnostics.find"),
-		featureDefinition("diagnostics.find.move"),
-		featureDefinition("diagnostics.find.close"),
-		featureDefinition("diagnostics.copy"),
-		featureDefinition("diagnostics.export"),
-		featureDefinition("diagnostics.clean"),
-		def("diagnostics.settings", handleAuxiliary, feature.AdmitResolved, undoNone, contract(logs.Available, feature.StateLog, feature.ResultLog), "打开日志设置"),
-		def("diagnostics.operations", handleAuxiliary, feature.AdmitResolved, undoNone, contract(logs.Available, feature.StateLog, feature.ResultLog), "返回关联操作历史"),
-	}
+func (a *App) installDiagnosticReading(reading stdreader.ReadingState, reveal, focus bool) {
+	a.logs.State = a.logs.State.WithReaderCommand(reading, reveal, focus)
 }

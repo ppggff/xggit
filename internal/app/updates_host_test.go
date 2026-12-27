@@ -30,7 +30,7 @@ func TestUpdatesUISnapshotFailurePreservesWindowAndActualPrefix(t *testing.T) {
 		called.Store(true)
 		return errors.New("must not start")
 	}
-	openTestPanel(t, a, "app.updates", cmdexec.Args{})
+	openTestPanel(t, a, "app.updates", cmdexec.Empty{})
 	if err := os.Mkdir(filepath.Join(workspacePath(), "window.json"), 0700); err != nil {
 		t.Fatal(err)
 	}
@@ -38,7 +38,7 @@ func TestUpdatesUISnapshotFailurePreservesWindowAndActualPrefix(t *testing.T) {
 	if err := tt.Click("下载并安装"); err != nil {
 		t.Fatal(err)
 	}
-	result := mustUICommandResult(t, a, a.commands.order[len(a.commands.order)-1])
+	result := mustUICommandResult(t, a, a.commands.LatestID())
 	if result.Status != "failed" || result.Error.Code != "update_snapshot_failed" || called.Load() || !a.updates.State.Open() || len(presentationFacts(result, "update.checkpoint.saved")) != 1 || len(presentationFacts(result, "update.snapshot.captured")) != 0 {
 		t.Fatal("UI failure lost actual prefix or began install", result.Status, result.Error)
 	}
@@ -53,15 +53,15 @@ func TestUpdatesUISnapshotFailurePreservesWindowAndActualPrefix(t *testing.T) {
 func TestUpdatesUIRestartRetainsRootUntilOwnedHostAcknowledges(t *testing.T) {
 	a, host, service, _, output := restartCommandFixture(t)
 	setUpdateTransaction(a, selfupdate.Transaction{Phase: "installed", Version: "99.0.0"})
-	openTestPanel(t, a, "app.updates", cmdexec.Args{})
+	openTestPanel(t, a, "app.updates", cmdexec.Empty{})
 	tt := ui.NewTester(a.updatesView, 800, 800)
-	roots := len(a.commands.order)
+	roots := a.commands.Len()
 	if err := tt.Click("重启并使用新版本"); err != nil {
 		t.Fatal(err)
 	}
-	id := a.commands.order[len(a.commands.order)-1]
+	id := a.commands.LatestID()
 	result := mustUICommandResult(t, a, id)
-	if len(a.commands.order) != roots+1 || result.Status != "accepted" || result.CommandID != "app.restart" || host.requests != 1 || host.callback == nil || service.calls != 0 {
+	if a.commands.Len() != roots+1 || result.Status != "accepted" || result.CommandID != "app.restart" || host.requests != 1 || host.callback == nil || service.calls != 0 {
 		t.Fatal("UI restart detached or launched before host close", result.Status, result.Error)
 	}
 	callback := host.callback
@@ -78,7 +78,7 @@ func TestUpdatesUIRestartRetainsRootUntilOwnedHostAcknowledges(t *testing.T) {
 
 func TestUpdatesUIPendingCloseCannotCloseReopenedPanel(t *testing.T) {
 	a, _, _, _ := updateCommandFixture(t)
-	openTestPanel(t, a, "app.updates", cmdexec.Args{})
+	openTestPanel(t, a, "app.updates", cmdexec.Empty{})
 	tt := ui.NewTester(a.updatesView, 800, 800)
 	var frame updates.Panel
 	_ = ui.NewTester(func(c *ui.Context) { frame = a.updatesPanel(c) }, 800, 800)
@@ -87,12 +87,12 @@ func TestUpdatesUIPendingCloseCannotCloseReopenedPanel(t *testing.T) {
 		t.Fatal("missing close")
 	}
 	tt.Press(bounds.X+bounds.W/2, bounds.Y+bounds.H/2)
-	auxiliaryRun(t, a, "panel.close", cmdexec.Args{Panel: "updates"})
-	openTestPanel(t, a, "app.updates", cmdexec.Args{})
-	roots := len(a.commands.order)
+	auxiliaryRun(t, a, "panel.close", panelExample{Panel: "updates"})
+	openTestPanel(t, a, "app.updates", cmdexec.Empty{})
+	roots := a.commands.Len()
 	tt.Release(bounds.X+bounds.W/2, bounds.Y+bounds.H/2)
 	tt.Frame()
-	if !a.updates.State.Open() || len(a.commands.order) != roots {
+	if !a.updates.State.Open() || a.commands.Len() != roots {
 		t.Fatal("pending close adopted reopened panel", a.error)
 	}
 	v := frame.Model.Values()
@@ -116,22 +116,22 @@ func TestUpdatesUICheckUsesActualOfferAndFailureWithoutQueryExecution(t *testing
 				}
 				return &updateCheckFixtureCandidate{info: updateexec.Summary{Version: "1.1.0", Notes: "## owned UI release notes\n\n- Rendered changelog entry\n\n[Release page](https://example.test/release)"}}, nil
 			}
-			openTestPanel(t, a, "app.updates", cmdexec.Args{})
-			roots := len(a.commands.order)
+			openTestPanel(t, a, "app.updates", cmdexec.Empty{})
+			roots := a.commands.Len()
 			tt := ui.NewTester(a.updatesView, 800, 800)
 			tt.Frame()
 			tt.Frame()
 			a.updates.Summary(a.updatesHost())
-			if calls.Load() != 0 || len(a.commands.order) != roots {
+			if calls.Load() != 0 || a.commands.Len() != roots {
 				t.Fatal("projection executed update")
 			}
 			if err := tt.Click("检查更新"); err != nil {
 				t.Fatal(err)
 			}
-			if len(a.commands.order) != roots+1 {
+			if a.commands.Len() != roots+1 {
 				t.Fatal("UI check did not share one formal root")
 			}
-			requestID := a.commands.order[len(a.commands.order)-1]
+			requestID := a.commands.LatestID()
 			awaitDiagnosticOwner(t, q)()
 			tt.Frame()
 			result := mustUICommandResult(t, a, requestID)
@@ -147,7 +147,7 @@ func TestUpdatesUICheckUsesActualOfferAndFailureWithoutQueryExecution(t *testing
 				if result.Status != "completed" || !tt.HasText("owned UI release notes") || !tt.HasText("Rendered changelog entry") || tt.HasText("## owned UI release notes") || !installable || len(presentationFacts(result, "update.checked")) != 1 {
 					t.Fatal("Markdown missing from the actual offer", result.Status, result.Error, tt.Texts())
 				}
-				if err := tt.Click("Release page"); err != nil || len(a.commands.order) != roots+1 {
+				if err := tt.Click("Release page"); err != nil || a.commands.Len() != roots+1 {
 					t.Fatal("release notes link submitted a command", err)
 				}
 			}
@@ -158,7 +158,7 @@ func TestUpdatesUIPendingCheckAndCloseCannotAdoptNewPanelOrBackend(t *testing.T)
 	for _, mode := range []string{"backend", "panel"} {
 		t.Run(mode, func(t *testing.T) {
 			a, _, q, client := updateCommandFixture(t)
-			openTestPanel(t, a, "app.updates", cmdexec.Args{})
+			openTestPanel(t, a, "app.updates", cmdexec.Empty{})
 			tt := ui.NewTester(a.updatesView, 800, 800)
 			bounds, ok := tt.Find("检查更新")
 			if !ok {
@@ -168,13 +168,13 @@ func TestUpdatesUIPendingCheckAndCloseCannotAdoptNewPanelOrBackend(t *testing.T)
 			if mode == "backend" {
 				setUpdateBackend(a, updates.NewBackend(client, nil))
 			} else {
-				auxiliaryRun(t, a, "panel.close", cmdexec.Args{Panel: "updates"})
-				openTestPanel(t, a, "app.updates", cmdexec.Args{})
+				auxiliaryRun(t, a, "panel.close", panelExample{Panel: "updates"})
+				openTestPanel(t, a, "app.updates", cmdexec.Empty{})
 			}
-			roots := len(a.commands.order)
+			roots := a.commands.Len()
 			tt.Release(bounds.X+bounds.W/2, bounds.Y+bounds.H/2)
 			tt.Frame()
-			if len(a.commands.order) != roots || a.updates.Task().Busy {
+			if a.commands.Len() != roots || a.updates.Task().Busy {
 				t.Fatal("pending check adopted replacement", a.error)
 			}
 			if err := tt.Click("检查更新"); err != nil {
@@ -189,14 +189,14 @@ func TestUpdatesUIPendingCheckAndCloseCannotAdoptNewPanelOrBackend(t *testing.T)
 }
 func TestUpdatesUIInstallAndSnapshotRestoreKeepActualTransactions(t *testing.T) {
 	a, m, q, _ := managedUpdateCommandFixture(t)
-	openTestPanel(t, a, "app.updates", cmdexec.Args{})
+	openTestPanel(t, a, "app.updates", cmdexec.Empty{})
 	tt := ui.NewTester(a.updatesView, 800, 800)
-	roots := len(a.commands.order)
+	roots := a.commands.Len()
 	if err := tt.Click("下载并安装"); err != nil {
 		t.Fatal(err)
 	}
-	id := a.commands.order[len(a.commands.order)-1]
-	if len(a.commands.order) != roots+1 || !a.updates.State.Installing() {
+	id := a.commands.LatestID()
+	if a.commands.Len() != roots+1 || !a.updates.State.Installing() {
 		t.Fatal("UI install bypassed original root", a.error)
 	}
 	_ = ui.NewTester(func(c *ui.Context) {
@@ -223,15 +223,15 @@ func TestUpdatesUIInstallAndSnapshotRestoreKeepActualTransactions(t *testing.T) 
 	}
 	b := &App{prefs: a.prefs, resume: &workspaceRuntime{panels: &saved.Panels}}
 	b.restorePanels()
-	roots = len(b.commands.order)
+	roots = b.commands.Len()
 	_ = ui.NewTester(b.updatesView, 800, 800)
-	if !b.updates.State.Open() || b.updates.Task().Busy || updateControl(b).CancelRequested() || updateCandidateVersion(b) != "" || len(b.commands.order) != roots {
+	if !b.updates.State.Open() || b.updates.Task().Busy || updateControl(b).CancelRequested() || updateCandidateVersion(b) != "" || b.commands.Len() != roots {
 		t.Fatal("restoration replayed update")
 	}
 }
 func TestUpdatesUIPendingCancelCannotCancelVerificationAndThenFreshCancelSettles(t *testing.T) {
 	a, q, original, finish := blockingManagedInstall(t)
-	openTestPanel(t, a, "app.updates", cmdexec.Args{})
+	openTestPanel(t, a, "app.updates", cmdexec.Empty{})
 	tt := ui.NewTester(a.updatesView, 800, 800)
 	bounds, ok := tt.Find("取消下载")
 	if !ok {
@@ -239,10 +239,10 @@ func TestUpdatesUIPendingCancelCannotCancelVerificationAndThenFreshCancelSettles
 	}
 	tt.Press(bounds.X+bounds.W/2, bounds.Y+bounds.H/2)
 	reportInstallProgress(a, 10, 10)
-	roots := len(a.commands.order)
+	roots := a.commands.Len()
 	tt.Release(bounds.X+bounds.W/2, bounds.Y+bounds.H/2)
 	tt.Frame()
-	if len(a.commands.order) != roots || updateControl(a).CancelRequested() {
+	if a.commands.Len() != roots || updateControl(a).CancelRequested() {
 		t.Fatal("pending cancellation entered verification", a.error)
 	}
 	reportInstallProgress(a, 2, 10)
@@ -250,7 +250,7 @@ func TestUpdatesUIPendingCancelCannotCancelVerificationAndThenFreshCancelSettles
 	if err := tt.Click("取消下载"); err != nil {
 		t.Fatal(err)
 	}
-	cancelID := a.commands.order[len(a.commands.order)-1]
+	cancelID := a.commands.LatestID()
 	canceled := mustUICommandResult(t, a, cancelID)
 	facts := presentationFacts(canceled, "task.cancel.requested")
 	if canceled.Status != "completed" || len(facts) != 1 || feature.TaskFact.In(facts[0].After).ExecutionID != original.RequestID || !a.updates.Task().Busy {
@@ -267,7 +267,7 @@ func TestUpdatesUIPendingCancelCannotCancelVerificationAndThenFreshCancelSettles
 
 func TestUpdatesUILocalRejectionDoesNotHideRemoteResult(t *testing.T) {
 	a, _, q, client := updateCommandFixture(t)
-	openTestPanel(t, a, "app.updates", cmdexec.Args{})
+	openTestPanel(t, a, "app.updates", cmdexec.Empty{})
 	client.check = func(context.Context) (updateexec.Candidate, error) {
 		return &updateCheckFixtureCandidate{info: updateexec.Summary{Version: "1.1.0", SwapOnExit: true}}, nil
 	}
@@ -301,7 +301,7 @@ func TestUpdatesUILocalRejectionDoesNotHideRemoteResult(t *testing.T) {
 
 func TestAutomaticFailureSupersedesUpToDateInPanel(t *testing.T) {
 	a, _, q, client := updateCommandFixture(t)
-	openTestPanel(t, a, "app.updates", cmdexec.Args{})
+	openTestPanel(t, a, "app.updates", cmdexec.Empty{})
 	for _, offline := range []bool{false, true, false} {
 		client.localRejected = offline
 		client.check = func(context.Context) (updateexec.Candidate, error) {
@@ -332,7 +332,7 @@ func TestAutomaticFailureSupersedesUpToDateInPanel(t *testing.T) {
 
 func TestUpdatesUIShowsWhyAControlWasRefused(t *testing.T) {
 	a, _, _, _ := managedUpdateCommandFixture(t)
-	openTestPanel(t, a, "app.updates", cmdexec.Args{})
+	openTestPanel(t, a, "app.updates", cmdexec.Empty{})
 	var frame updates.Panel
 	draw := ui.NewTester(func(c *ui.Context) { frame = a.updatesPanel(c) }, 800, 800)
 	v, reason := frame.Model.Values(), "会话状态存储不可用，当前窗口已保留"
@@ -347,8 +347,8 @@ func TestUpdatesUIShowsWhyAControlWasRefused(t *testing.T) {
 	if !shown() {
 		t.Fatal(frame.Model.Lines())
 	}
-	auxiliaryRun(t, a, "panel.close", cmdexec.Args{Panel: "updates"})
-	openTestPanel(t, a, "app.updates", cmdexec.Args{})
+	auxiliaryRun(t, a, "panel.close", panelExample{Panel: "updates"})
+	openTestPanel(t, a, "app.updates", cmdexec.Empty{})
 	if shown() {
 		t.Fatal("a new window shows the error of the last one")
 	}

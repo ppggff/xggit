@@ -28,11 +28,11 @@ func TestCollaborationRepositoryPublication(t *testing.T) {
 					if !ok {
 						t.Fatal("missing source")
 					}
-					args := cmdexec.Args{Repository: ref.SourceID, Git: "/usr/bin/git"}
+					args := sourceExample{Repository: ref.SourceID, Git: "/usr/bin/git"}
 					command := route
 					if route == "repo.open" || route == "repo.ssh.open" || route == "catalog.activate" {
 						path := secondSourceRepo(t)
-						args = cmdexec.Args{Path: path}
+						args = sourceExample{Path: path}
 						if route == "repo.ssh.open" {
 							bin := t.TempDir()
 							if err := os.WriteFile(filepath.Join(bin, "ssh"), []byte("#!/bin/sh\nfor last do :; done\nexec /bin/sh -c \"$last\"\n"), 0700); err != nil {
@@ -51,19 +51,19 @@ func TestCollaborationRepositoryPublication(t *testing.T) {
 							if !ok {
 								t.Fatal("missing target")
 							}
-							args = cmdexec.Args{Repository: next.SourceID}
+							args = sourceExample{Repository: next.SourceID}
 						}
 					} else if route == "source-change" {
 						command = "repo.source.configure"
-						args = cmdexec.Args{Repository: ref.SourceID, Path: secondSourceRepo(t)}
+						args = sourceExample{Repository: ref.SourceID, Path: secondSourceRepo(t)}
 					} else if route == "repo.source.select" {
-						args = cmdexec.Args{Repository: ref.EntryID, Target: ref.SourceID}
+						args = sourceExample{Repository: ref.EntryID, Target: ref.SourceID}
 					}
 					beforeCatalog := cmdkernel.Key(a.catalog.Store().Snapshot())
 
 					target := "thread:commit:" + p.commit.OID
 					if inline {
-						readRun(t, a, wait, "file.select", cmdexec.Args{Path: "other.txt"})
+						readRun(t, a, wait, "file.select", fileSelectionInput{Path: "other.txt"})
 						anchor, err := collaborationLineAnchor(p, "new", 1, 1)
 						if err != nil {
 							t.Fatal(err)
@@ -196,7 +196,7 @@ func TestCollaborationFailedOpenKeepsForeground(t *testing.T) {
 	}
 	tt.Type("saved")
 	q := fileSelectionQueue(a)
-	r := a.ExecuteUICommand(a.pageCommandRequest("repo.open", string(cmdexec.EncodeArgs(cmdexec.Args{Path: saved.Path}))))
+	r := a.ExecuteUICommand(a.pageCommandRequest("repo.open", string(cmdexec.EncodeArgs(tabExample{Path: saved.Path}))))
 	if r.Status != "accepted" {
 		t.Fatal(r.Status, r.Error)
 	}
@@ -216,7 +216,7 @@ func TestCollaborationBackgroundRestoreMergeProtectsActualOwner(t *testing.T) {
 	saved := captureSessionReading(original)
 	a.addUnavailable(saved, fmt.Errorf("fixture offline"), true)
 	q := fileSelectionQueue(a)
-	r := a.ExecuteUICommand(a.pageCommandRequest("repo.open", string(cmdexec.EncodeArgs(cmdexec.Args{Path: saved.Path}))))
+	r := a.ExecuteUICommand(a.pageCommandRequest("repo.open", string(cmdexec.EncodeArgs(tabExample{Path: saved.Path}))))
 	if r.Status != "accepted" {
 		t.Fatal(r.Status, r.Error)
 	}
@@ -244,11 +244,11 @@ func TestCollaborationBackgroundRestoreMergeProtectsActualOwner(t *testing.T) {
 func TestCollaborationInputFailureDoesNotMaskOtherTask(t *testing.T) {
 	a, _, _ := collaborationFixture(t)
 	q := fileSelectionQueue(a)
-	r := a.ExecuteUICommand(a.pageCommandRequest("repo.open", string(cmdexec.EncodeArgs(cmdexec.Args{Path: secondSourceRepo(t)}))))
+	r := a.ExecuteUICommand(a.pageCommandRequest("repo.open", string(cmdexec.EncodeArgs(tabExample{Path: secondSourceRepo(t)}))))
 	if r.Status != "accepted" {
 		t.Fatal(r.Status, r.Error)
 	}
-	e := a.commands.executions[r.RequestID]
+	e := a.commands.Execution(r.RequestID)
 	task := a.openJob.Command
 	prior, priorTask := a.commands.active, a.commands.activeTask
 	a.commands.active, a.commands.activeTask = e, task
@@ -280,7 +280,7 @@ func TestCollaborationSameRepositoryOpenKeepsInput(t *testing.T) {
 	}
 	tt.Type("saved")
 	q := fileSelectionQueue(a)
-	r := a.ExecuteUICommand(a.pageCommandRequest("repo.open", string(cmdexec.EncodeArgs(cmdexec.Args{Path: p.repo.Path}))))
+	r := a.ExecuteUICommand(a.pageCommandRequest("repo.open", string(cmdexec.EncodeArgs(tabExample{Path: p.repo.Path}))))
 	tt.Compose("候选", 2)
 	r = waitReadLifecycle(t, a, q, r)
 	if r.Status != "completed" || a.current().current() != p {

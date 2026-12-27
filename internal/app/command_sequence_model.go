@@ -1,5 +1,6 @@
-// Cross-feature coordination. Join frozen definitions to the live task and page owners.
 package app
+
+// Cross-feature coordination. Join frozen definitions to the live task and page owners.
 
 import (
 	"encoding/json"
@@ -81,31 +82,31 @@ type sequenceRuntime struct {
 }
 
 func (a *App) freezeSequence(id string) (*sequencePlan, error) {
-	plan, err := sequence.Freeze(id, commandSchemas(), a.commands.definitions.Ready, undoCapacity)
+	plan, err := sequence.Freeze(id, commandSchemas(), a.commandBook.Ready, undoCapacity)
 	if err != nil {
 		return nil, err
 	}
 	return &sequencePlan{Plan: plan}, nil
 }
 func (a *App) sequenceState() UISequenceState {
-	r := &a.commands.sequences
+	r := &a.sequences
 	return sequence.Report(r.history, r.live, func(run *commandSequenceRun) sequence.Run { return run.view })
 }
 func (a *App) sequenceResult(id string) (UISequenceRun, bool) {
-	if run := a.commands.sequences.live[id]; run != nil {
+	if run := a.sequences.live[id]; run != nil {
 		return sequence.Clone(run.view), true
 	}
-	return a.commands.sequences.history.Result(id)
+	return a.sequences.history.Result(id)
 }
 func (a *App) snapshotSequences() []UISequenceRun { return a.sequenceState().Save() }
 func (a *App) restoreSequences(saved []UISequenceRun) {
-	a.commands.sequences = sequenceRuntime{live: map[string]*commandSequenceRun{}, history: sequence.Restore(saved, a.tr)}
+	a.sequences = sequenceRuntime{live: map[string]*commandSequenceRun{}, history: sequence.Restore(saved, a.tr)}
 }
 func (a *App) sequenceDisabled(id string) string {
 	if a.closing {
 		return a.tr("应用正在关闭")
 	}
-	if len(a.commands.sequences.live) >= sequence.LiveLimit {
+	if len(a.sequences.live) >= sequence.LiveLimit {
 		return a.tr("同时运行的组合已达 4 项")
 	}
 	_, err := a.freezeSequence(id)

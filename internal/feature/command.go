@@ -20,6 +20,12 @@ const AvailableCatalog AvailabilityID = "shared-profile"
 // to the feature, so each feature states a rule for its own commands.
 const AvailableResult AvailabilityID = "result-selection"
 
+// AvailableReading is the detail reader's availability check, shared by the
+// file list, body and detail commands. AvailablePresentation selects a rule
+// from the declaring feature for the currently displayed page.
+const AvailableReading AvailabilityID = "reading"
+const AvailablePresentation AvailabilityID = "reading-presentation"
+
 // These identifiers bind every declaration to a complete, reviewable state and
 // result contract. They describe ownership; they never grant UI write authority
 // or authorize replay. Values returned through ui.commands are detached.

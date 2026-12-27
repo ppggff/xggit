@@ -15,9 +15,9 @@ import (
 
 func TestSettingsNumberDefaultOwnershipAndPaintDoesNotPublish(t *testing.T) {
 	a, _, _ := operationFixture(t)
-	auxiliaryRun(t, a, "settings.open", cmdexec.Args{})
+	auxiliaryRun(t, a, "settings.open", cmdexec.Empty{})
 	before := a.settings.State.Numbers(a.tr)
-	roots := len(a.commands.order)
+	roots := a.commands.Len()
 	prefs := cmdkernel.Key(a.prefs)
 	token := a.settings.Report(a.settingsHost()).Token
 	if len(before) != 5 {
@@ -25,14 +25,14 @@ func TestSettingsNumberDefaultOwnershipAndPaintDoesNotPublish(t *testing.T) {
 	}
 	tt := ui.NewTester(func(c *ui.Context) { renderSettingsNumberFixture(t, c, a, "fontSize") }, 520, 350)
 	tt.Frame()
-	if !reflect.DeepEqual(before, a.settings.State.Numbers(a.tr)) || len(a.commands.order) != roots || cmdkernel.Key(a.prefs) != prefs || a.settings.Report(a.settingsHost()).Token != token {
+	if !reflect.DeepEqual(before, a.settings.State.Numbers(a.tr)) || a.commands.Len() != roots || cmdkernel.Key(a.prefs) != prefs || a.settings.Report(a.settingsHost()).Token != token {
 		t.Fatal("paint initialized business state or published a command")
 	}
 }
 
 func TestSettingsGraphLaneSpacingDraftAndRestart(t *testing.T) {
 	a, _, _ := operationFixture(t)
-	auxiliaryRun(t, a, "settings.open", cmdexec.Args{})
+	auxiliaryRun(t, a, "settings.open", cmdexec.Empty{})
 	if a.UIState().Layout.GraphLaneSpacing != 24 || a.settings.State.Numbers(a.tr)["graphLaneSpacing"].Text != "24" {
 		t.Fatal("initial spacing differs from the previous built-in spacing")
 	}
@@ -48,13 +48,13 @@ func TestSettingsGraphLaneSpacingDraftAndRestart(t *testing.T) {
 	if state.Layout.GraphLaneSpacing != 24 || state.Drafts.Settings.GraphLaneSpacing != 40 {
 		t.Fatal("editing spacing modified applied settings or lost the draft")
 	}
-	auxiliaryRun(t, a, "settings.edit", cmdexec.Args{Fields: []cmdexec.FormField{{Name: "graphLaneSpacing", Value: "49"}}})
-	invalid := a.ExecuteUICommand(a.pageExportRequest("settings.apply", cmdexec.Args{}))
+	auxiliaryRun(t, a, "settings.edit", settingExample{Fields: []cmdexec.FormField{{Name: "graphLaneSpacing", Value: "49"}}})
+	invalid := a.ExecuteUICommand(a.pageExportRequest("settings.apply", cmdexec.Empty{}))
 	if a.settings.State.Numbers(a.tr)["graphLaneSpacing"].Valid || invalid.Status != "rejected" || a.UIState().Layout.GraphLaneSpacing != 24 {
 		t.Fatal("out-of-range spacing was accepted", invalid)
 	}
-	auxiliaryRun(t, a, "settings.edit", cmdexec.Args{Fields: []cmdexec.FormField{{Name: "graphLaneSpacing", Value: "40"}}})
-	result := a.ExecuteUICommand(a.pageExportRequest("settings.apply", cmdexec.Args{}))
+	auxiliaryRun(t, a, "settings.edit", settingExample{Fields: []cmdexec.FormField{{Name: "graphLaneSpacing", Value: "40"}}})
+	result := a.ExecuteUICommand(a.pageExportRequest("settings.apply", cmdexec.Empty{}))
 	if result.Status != "completed" || a.UIState().Layout.GraphLaneSpacing != 40 {
 		t.Fatal("new spacing was not applied", result)
 	}
@@ -66,19 +66,19 @@ func TestSettingsGraphLaneSpacingDraftAndRestart(t *testing.T) {
 	legacy := savedPanels{Settings: true}
 	restarted.resume = &workspaceRuntime{panels: &legacy}
 	restarted.restorePanels()
-	if settingsForm(restarted).GraphLaneSpacing != 40 || restarted.settings.State.Numbers(restarted.tr)["graphLaneSpacing"].Text != "40" || len(restarted.commands.order) != 0 {
+	if settingsForm(restarted).GraphLaneSpacing != 40 || restarted.settings.State.Numbers(restarted.tr)["graphLaneSpacing"].Text != "40" || restarted.commands.Len() != 0 {
 		t.Fatal("legacy draft did not inherit saved spacing without replay")
 	}
 }
 
 func TestSettingsNumberPendingNativeEditCannotCrossReopen(t *testing.T) {
 	a, _, _ := operationFixture(t)
-	auxiliaryRun(t, a, "settings.open", cmdexec.Args{})
+	auxiliaryRun(t, a, "settings.open", cmdexec.Empty{})
 	reopen := false
 	tt := ui.NewTester(func(c *ui.Context) {
 		if reopen {
-			auxiliaryRun(t, a, "panel.close", cmdexec.Args{Panel: "settings"})
-			auxiliaryRun(t, a, "settings.open", cmdexec.Args{})
+			auxiliaryRun(t, a, "panel.close", panelExample{Panel: "settings"})
+			auxiliaryRun(t, a, "settings.open", cmdexec.Empty{})
 			reopen = false
 		}
 		renderSettingsNumberFixture(t, c, a, "fontSize")
@@ -90,10 +90,10 @@ func TestSettingsNumberPendingNativeEditCannotCrossReopen(t *testing.T) {
 	tt.ClickAt(r.X+12, r.Y+r.H/2)
 	tt.Key(ui.Cmd, ui.KeyA)
 	before := a.settings.State.Numbers(a.tr)["fontSize"]
-	roots := len(a.commands.order)
+	roots := a.commands.Len()
 	reopen = true
 	tt.Type("-")
-	if a.settings.State.Numbers(a.tr)["fontSize"] != before || len(a.commands.order) != roots+2 {
+	if a.settings.State.Numbers(a.tr)["fontSize"] != before || a.commands.Len() != roots+2 {
 		t.Fatal("old native input wrote replacement settings scene", a.settings.State.Numbers(a.tr))
 	}
 	r, _ = tt.Find("size")
@@ -121,7 +121,7 @@ func TestSettingsNumberSnapshotInstallationKeepsInvalidTextAndDetachedReading(t 
 	b.restorePanels()
 	number := func() viewstate.NumberInput { return *b.settings.State.Save().Numbers[key] }
 	got := number()
-	if got.Draft != "1e" || got.Valid || got.Anchor != 1 || got.Caret != 2 || !got.Focused || !got.RestoreNext || len(b.commands.order) != 0 {
+	if got.Draft != "1e" || got.Valid || got.Anchor != 1 || got.Caret != 2 || !got.Focused || !got.RestoreNext || b.commands.Len() != 0 {
 		t.Fatal("numeric restore shared state, lost draft or replayed", got)
 	}
 	if saved[key].Caret != 2 || !saved[key].Valid {
@@ -134,7 +134,7 @@ func TestSettingsNumberSnapshotInstallationKeepsInvalidTextAndDetachedReading(t 
 	prior := got.NumberDraft
 	read(b.settings.State.Session(), viewstate.InputReading{Anchor: -3, Caret: 999, RestoreNext: true})
 	got = number()
-	if got.NumberDraft != prior || got.Anchor != 0 || got.Caret != len(got.Draft) || got.RestoreNext || len(b.commands.order) != 0 {
+	if got.NumberDraft != prior || got.Anchor != 0 || got.Caret != len(got.Draft) || got.RestoreNext || b.commands.Len() != 0 {
 		t.Fatal("reading feedback escaped its component fields")
 	}
 	before := got

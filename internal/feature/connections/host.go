@@ -20,16 +20,16 @@ type Host interface {
 	// Bind gives the source that a command reads with an executor.
 	Bind(gitread.Executor) (*gitread.Binding, error)
 	Browser() func(url string) error // nil when there is none
-	// Answer writes to the receipt of a running command.
-	Answer(*cmdexec.Execution) feature.Answer
-	// Worker starts work of a command in one slot.
-	Worker(*cmdexec.Execution, *cmdexec.Slot) func(feature.Work)
+	CommandWork() feature.CommandWork
 	// Background starts work that belongs to no command.
 	Background(name string, slot *cmdexec.Slot, work func(context.Context) (func(), error))
 }
 
 // Settings are the application settings, as far as they are about running Git.
 type Settings interface {
+	// Pending verifies the draft and freezes a save of that specific form.
+	// The change can only be published by the existing verification intent.
+	Pending() (Change, error)
 	// Git is the program in use, as configured; "" is the one in PATH.
 	Git() string
 	// Key changes with every setting in use.
@@ -48,6 +48,14 @@ type SettingsForm struct {
 	Session uint64
 	Key     string // changes with everything typed
 	Git     string // the program, as typed
+}
+
+// Closed advances the window lifetime while keeping the submitted key in
+// the receipt. Installing a closed window never resubmits the form.
+func (f SettingsForm) Closed() SettingsForm {
+	f.Open = false
+	f.Session++
+	return f
 }
 
 // Written are settings that have been saved and wait to be put to use.

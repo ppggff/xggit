@@ -170,9 +170,9 @@ func (v *change) Apply(h Host, e *cmdexec.Execution) error {
 		return err
 	}
 	c, slot := h.Browser(), h.Slot()
-	if err := c.commit(h.Answer(e), v.effect, v.next, v.listing, func() {
+	if err := c.commit(h.CommandWork().Answer(e), v.effect, v.next, v.listing, func() {
 		if v.settles {
-			slot.Err = ""
+			slot.ReportError("")
 		}
 	}); err != nil {
 		return err
@@ -202,7 +202,7 @@ func unavailable(h Host, _ feature.Question) string {
 func pick(h Host, args Request) (feature.Intent[Host], error) {
 	c, catalog := h.Browser(), h.Catalog()
 	draft, ok := catalog.Draft()
-	if !ok || c.State.open || h.Slot().Busy || h.Exporting() {
+	if !ok || c.State.open || h.Slot().Busy || h.Repositories().Exporting() {
 		return nil, fmt.Errorf("仓库配置当前不可编辑")
 	}
 	if args.Repository != "" && catalog.Resolve(args.Repository) != draft.Key || args.Token != "" && args.Token != draft.Window {
@@ -273,7 +273,7 @@ func (v *choosing) Apply(h Host, e *cmdexec.Execution) error {
 	if !e.Kernel.CheckContext() {
 		return errEnded
 	}
-	c, answer := h.Browser(), h.Answer(e)
+	c, answer := h.Browser(), h.CommandWork().Answer(e)
 	if len(v.filling.Effects) > 0 {
 		if err := answer.Commit(v.filling.Effects, v.filling.Install); err != nil {
 			return err

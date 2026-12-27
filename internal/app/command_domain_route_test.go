@@ -60,9 +60,9 @@ func TestDomainRequestPreservesInvalidArgumentsCode(t *testing.T) {
 		{"repo.browse", `{"mode":"select","unexpected":"value"}`},
 		{"settings.edit", `{"fields":[{"name":"font"}]}`},
 	} {
-		before := len(a.commands.order)
+		before := a.commands.Len()
 		got := a.ExecuteUICommand(a.pageCommandRequest(tc.id, tc.raw))
-		if got.Error == nil || got.Error.Code != "invalid_arguments" || len(a.commands.order) != before {
+		if got.Error == nil || got.Error.Code != "invalid_arguments" || a.commands.Len() != before {
 			t.Fatalf("%s: malformed request reached execution: %+v", tc.id, got)
 		}
 	}

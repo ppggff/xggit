@@ -1,5 +1,8 @@
 package app
 
+// Cross-feature coordination. Connect the theme editor to stored definitions, translations,
+// file dialogs and repainting.
+
 import (
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
@@ -44,7 +47,7 @@ func (s themeSettings) Save(chosen string, own map[string]themeedit.Definition) 
 	if err := s.a.persistPrefs(stored); err != nil {
 		return nil, err
 	}
-	return func() { s.a.prefs = stored }, nil
+	return func() { s.a.installPreferences(stored) }, nil
 }
 
 func (s themeSettings) Form() theme.Form {
@@ -57,12 +60,12 @@ func (s themeSettings) FormKey(chosen string) string {
 }
 
 func (s themeSettings) Show(form theme.Form) {
-	s.a.settings.State = s.a.settings.State.WithWindow(form.Open, form.Session).WithTheme(form.Theme)
+	s.a.installThemeChoice(form.Open, form.Session, form.Theme)
 }
 
 type themeFiles struct{ a *App }
 
-func (f themeFiles) Slot() *cmdexec.Slot { return &f.a.chooseJob }
+func (f themeFiles) Slot() *cmdexec.Slot { return f.a.chooserSlot() }
 func (f themeFiles) Exporting() bool     { return f.a.exports.Slot().Busy }
 func (f themeFiles) Windowed() bool      { return f.a.win != nil || f.a.uiPost != nil }
 

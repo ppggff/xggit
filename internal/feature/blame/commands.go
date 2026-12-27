@@ -193,7 +193,7 @@ func openOrigin(h Host, args OpenRequest) (feature.Locate, error) {
 	if err != nil {
 		return feature.Locate{}, err
 	}
-	line := p.State.Lines()[row]
+	line := p.State.content.lines[row]
 	if !Navigable(line.OID) {
 		return feature.Locate{}, fmt.Errorf("该行尚无可定位的提交")
 	}
@@ -214,7 +214,7 @@ func openOrigin(h Host, args OpenRequest) (feature.Locate, error) {
 		Commit: line.OID, Target: after,
 		Live: func() bool {
 			now := h.Page()
-			lines := now.State.Lines()
+			lines := now.State.content.lines
 			return now.Revision == p.Revision && now.Path == p.Path && now.Read == p.Read && row < len(lines) && lines[row].OID == line.OID && lines[row].Line == line.Line
 		},
 		Effects: []cmdkernel.Effect{{Kind: "blame.line.selected", Before: before, After: after}},

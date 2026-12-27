@@ -58,29 +58,29 @@ func TestCatalogActivationRealSSHFailureRetryAndOwnedCancellation(t *testing.T) 
 	catalogRun(t, a, "catalog.select", map[string]any{"repository": ref.SourceID})
 	f.remote(t, "printf fail > "+owned+"/mode")
 	tt := ui.NewTester(a.catalogView, 1100, 800)
-	roots := len(a.commands.order)
+	roots := a.commands.Len()
 	if err := tt.Click(a.tr("打开")); err != nil {
 		t.Fatal(err)
 	}
-	if len(a.commands.order) != roots+1 {
+	if a.commands.Len() != roots+1 {
 		t.Fatal("real catalog UI did not submit one root", a.error)
 	}
-	r, _ := a.UICommandResult(a.commands.order[len(a.commands.order)-1])
+	r, _ := a.UICommandResult(a.commands.LatestID())
 	r = waitReadLifecycle(t, a, q, r)
 	if r.Status != "failed" || a.current() != local || a.sessions.Len() != 1 || !shownCatalog(a).Open || localPage.timeline.Draft().Text() != "keep local raw reading" || len(r.Receipts) != 0 {
 		t.Fatal("failed actual SSH discovery altered workspace", r.Status, r.Error)
 	}
 	f.remote(t, "printf normal > "+owned+"/mode")
-	before := len(a.commands.executions)
+	before := a.commands.Count()
 	tt.Frame()
 	if err := tt.Click(a.tr("打开")); err != nil {
 		t.Fatal(err)
 	}
-	r, _ = a.UICommandResult(a.commands.order[len(a.commands.order)-1])
+	r, _ = a.UICommandResult(a.commands.LatestID())
 	admitted := a.openJob.Binding.Info()
 	r = waitReadLifecycle(t, a, q, r)
 	remote := a.current()
-	if r.Status != "completed" || remote == local || remote.repo.Identity() != repo.Identity() || !primaryPageReady(remote.current()) || shownCatalog(a).Open || len(presentationFacts(r, "repository.discovered")) != 1 || len(presentationFacts(r, "repository.installed")) != 1 || len(presentationFacts(r, "panel.closed")) != 1 || len(a.commands.executions) != before+1 {
+	if r.Status != "completed" || remote == local || remote.repo.Identity() != repo.Identity() || !primaryPageReady(remote.current()) || shownCatalog(a).Open || len(presentationFacts(r, "repository.discovered")) != 1 || len(presentationFacts(r, "repository.installed")) != 1 || len(presentationFacts(r, "panel.closed")) != 1 || a.commands.Count() != before+1 {
 		t.Fatal("formal SSH reading or same-root close incomplete", r.Status, r.Error)
 	}
 	for _, task := range r.Tasks {

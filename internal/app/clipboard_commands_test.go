@@ -5,6 +5,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"xggit/internal/feature/clipboard"
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/feature"
@@ -20,7 +21,7 @@ func clipboardFixture(t *testing.T) (*App, *page, *ui.Tester) {
 	tt := ui.NewTester(func(c *ui.Context) { a.bindClipboard(c); ui.Text(c, "clipboard") }, 320, 160)
 	return a, p, tt
 }
-func copyRun(t *testing.T, a *App, args cmdexec.Args) cmdexec.Result {
+func copyRun(t *testing.T, a *App, args cmdexec.Payload) cmdexec.Result {
 	t.Helper()
 	r := a.ExecuteUICommand(a.pageCommandRequest("clipboard.copy", string(cmdexec.EncodeArgs(args))))
 	if r.Status != "completed" {
@@ -35,7 +36,7 @@ func TestClipboardCommandFrozenOwnerMetadataAndNoPayloadRetention(t *testing.T) 
 	before := viewerFingerprint(t, p.repo.Path)
 	co := p.commit
 	for kind, want := range map[string]string{"hash": co.OID, "short-hash": a.short(co.OID), "message": co.Message, "author-name": co.Author, "author-email": co.Identity().Email, "committer-name": co.Identity().Committer, "committer-email": co.Identity().CommitterEmail} {
-		r := copyRun(t, a, cmdexec.Args{Kind: kind, Target: co.OID, Repository: a.repositoryCommandKey(s), Page: p.id})
+		r := copyRun(t, a, copyExample{Kind: kind, Target: co.OID, Repository: a.repositoryCommandKey(s), Page: p.id})
 		if tt.Clipboard() != want {
 			t.Fatal(kind, "clipboard differs")
 		}
@@ -43,7 +44,7 @@ func TestClipboardCommandFrozenOwnerMetadataAndNoPayloadRetention(t *testing.T) 
 		if len(facts) != 1 || feature.ClipboardFact.In(facts[0].After).Bytes != len(want) || facts[0].After.Owner.PageID != p.id || feature.ClipboardFact.In(*r.Target).Kind != kind {
 			t.Fatal(kind, r)
 		}
-		e := a.commands.executions[r.RequestID]
+		e := a.commands.Execution(r.RequestID)
 		if clipboardOf(e).text != "" || clipboardOf(e).owner != nil || clipboardOf(e).page != nil {
 			t.Fatal("terminal payload retained")
 		}
@@ -55,7 +56,7 @@ func TestClipboardCommandFrozenOwnerMetadataAndNoPayloadRetention(t *testing.T) 
 	}
 	// A resolved command copies its captured body even if a surrounding model is
 	// changed before application; a closed/rebuilt owner is rejected instead.
-	v, err := a.resolveClipboard(cmdexec.Args{Kind: "message", Target: co.OID})
+	v, err := a.resolveClipboard(clipboard.Request{Kind: "message", Target: co.OID})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -68,7 +69,7 @@ func TestClipboardCommandFrozenOwnerMetadataAndNoPayloadRetention(t *testing.T) 
 		t.Fatal("retargeted", err)
 	}
 	e.Kernel.FinishBody(nil)
-	v, err = a.resolveClipboard(cmdexec.Args{Kind: "hash"})
+	v, err = a.resolveClipboard(clipboard.Request{Kind: "hash"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -89,9 +90,9 @@ func TestClipboardCommandFrozenOwnerMetadataAndNoPayloadRetention(t *testing.T) 
 func TestClipboardCommandRejectsStaleTargetsAndCopiesLargeArtifact(t *testing.T) {
 	a, p, tt := clipboardFixture(t)
 	s := a.current()
-	copyRun(t, a, cmdexec.Args{Kind: "hash"})
+	copyRun(t, a, copyExample{Kind: "hash"})
 	old := tt.Clipboard()
-	for _, args := range []cmdexec.Args{{Kind: "hash", Target: "unknown"}, {Kind: "path", Target: "other"}, {Kind: "hash", Revision: "stale"}, {Kind: "hash", Page: "closed"}, {Kind: "hash", Repository: "missing"}, {Kind: "artifact"}} {
+	for _, args := range []copyExample{{Kind: "hash", Target: "unknown"}, {Kind: "path", Target: "other"}, {Kind: "hash", Revision: "stale"}, {Kind: "hash", Page: "closed"}, {Kind: "hash", Repository: "missing"}, {Kind: "artifact"}} {
 		r := a.ExecuteUICommand(a.pageCommandRequest("clipboard.copy", string(cmdexec.EncodeArgs(args))))
 		if r.Status != "rejected" || len(r.Receipts) != 0 || tt.Clipboard() != old {
 			t.Fatal("invalid copy side effect", args, r)
@@ -100,7 +101,7 @@ func TestClipboardCommandRejectsStaleTargetsAndCopiesLargeArtifact(t *testing.T)
 	p.kind = "artifact"
 	p.fileBody = p.fileBody.WithRaw([]byte(strings.Repeat("diff 日本語\n", 20000)))
 	setBodySourceFixture(p, textCode("change.body", p.fileBody.Raw()))
-	r := copyRun(t, a, cmdexec.Args{Kind: "artifact"})
+	r := copyRun(t, a, copyExample{Kind: "artifact"})
 	if tt.Clipboard() != p.fileBody.Text() || feature.ClipboardFact.In(*r.Target).Bytes != len(p.fileBody.Text()) {
 		t.Fatal("artifact truncated")
 	}
@@ -109,13 +110,13 @@ func TestClipboardCommandRejectsStaleTargetsAndCopiesLargeArtifact(t *testing.T)
 		t.Fatal("body stored in fact")
 	}
 	p.fileJob.Busy = true
-	if _, err := a.resolveClipboard(cmdexec.Args{Kind: "artifact"}); err == nil {
+	if _, err := a.resolveClipboard(clipboard.Request{Kind: "artifact"}); err == nil {
 		t.Fatal("pending body allowed")
 	}
 	p.fileJob.Busy = false
 	p.kind = "history"
 	s.current().timeline = s.current().timeline.WithIncluded(map[string]bool{"refs/heads/main": true})
-	copyRun(t, a, cmdexec.Args{Kind: "condition", Target: "include:refs/heads/main"})
+	copyRun(t, a, copyExample{Kind: "condition", Target: "include:refs/heads/main"})
 	if tt.Clipboard() != "refs/heads/main" {
 		t.Fatal("reference label instead of full name")
 	}
@@ -140,20 +141,20 @@ func TestClipboardCommandsResultSnapshotUIAndRecoveryWithoutReplay(t *testing.T)
 	if records[len(records)-1].Command.ID != "clipboard.copy" {
 		t.Fatal("button bypassed command")
 	}
-	a.commands.panel.result = cmdexec.Result{RequestID: "previous-result"}
-	a.commands.panel.State, _ = a.commands.panel.WithResult([]byte(strings.Repeat("{full output}\n", 12000)))
-	copyRun(t, a, cmdexec.Args{Kind: "command-result", Target: "previous-result"})
-	if tt.Clipboard() != a.commands.panel.JSON() {
+	a.commandPanel.result = cmdexec.Result{RequestID: "previous-result"}
+	a.commandPanel.State, _ = a.commandPanel.WithResult([]byte(strings.Repeat("{full output}\n", 12000)))
+	copyRun(t, a, copyExample{Kind: "command-result", Target: "previous-result"})
+	if tt.Clipboard() != a.commandPanel.JSON() {
 		t.Fatal("copied preview instead of full output")
 	}
 	a.operations.Refresh(a.operationsHost())
-	copyRun(t, a, cmdexec.Args{Kind: "operation", Target: records[len(records)-1].ID})
+	copyRun(t, a, copyExample{Kind: "operation", Target: records[len(records)-1].ID})
 	if !strings.Contains(tt.Clipboard(), "clipboard.copy") {
 		t.Fatal("operation not copied")
 	}
 	a.selectPanelCommand("clipboard.copy")
-	a.commands.panel.State = a.commands.panel.WithField("kind", "message")
-	a.commands.panel.State = a.commands.panel.WithField("target", "unsubmitted draft")
+	a.commandPanel.State = a.commandPanel.WithField("kind", "message")
+	a.commandPanel.State = a.commandPanel.WithField("target", "unsubmitted draft")
 	before := capturePage(p)
 	form := a.snapshotCommandPanel()
 	clip := tt.Clipboard()
@@ -164,13 +165,13 @@ func TestClipboardCommandsResultSnapshotUIAndRecoveryWithoutReplay(t *testing.T)
 	}
 	b := &App{}
 	b.restoreCommandPanel(form)
-	if b.commands.panel.Value("target") != "unsubmitted draft" || len(b.commands.executions) != 0 {
+	if b.commandPanel.Value("target") != "unsubmitted draft" || b.commands.Count() != 0 {
 		t.Fatal("form draft not preserved or replayed")
 	}
 	// Hidden stale fields must not become executable arguments.
-	a.commands.panel.State = a.commands.panel.WithField("kind", "artifact")
+	a.commandPanel.State = a.commandPanel.WithField("kind", "artifact")
 	def, _ := findCommand("clipboard.copy")
-	var args cmdexec.Args
+	var args copyExample
 	json.Unmarshal(a.panelCommandArguments(def.UICommandSpec), &args)
 	if args.Target != "" || args.Kind != "artifact" {
 		t.Fatal("hidden target submitted", args)
@@ -183,7 +184,7 @@ func TestClipboardBlamePersonAndRestoredMessageSnapshot(t *testing.T) {
 	p.kind = "blame"
 	showBlameLines(p, []gitread.BlameLine{{OID: oid, Line: 2, Author: "Line author", Email: "line@example.test", Committer: "Line committer", CommitterEmail: "line-commit@example.test"}})
 	for kind, want := range map[string]string{"author-name": "Line author", "author-email": "line@example.test", "committer-name": "Line committer", "committer-email": "line-commit@example.test"} {
-		copyRun(t, a, cmdexec.Args{Kind: kind, Target: oid})
+		copyRun(t, a, copyExample{Kind: kind, Target: oid})
 		if tt.Clipboard() != want {
 			t.Fatal("blame copied displayed commit instead of line", kind)
 		}
@@ -243,7 +244,7 @@ func TestClipboardDoesNotCancelUndoOrRetargetNamedObjects(t *testing.T) {
 	a.sessions.Append(other)
 	before := cloneUIQuery(p.timeline.Query())
 	seq := p.primaryJob.Seq
-	copyRun(t, a, cmdexec.Args{Kind: "hash"})
+	copyRun(t, a, copyExample{Kind: "hash"})
 	if canceled != 0 || !s.undoRun.busy || !reflect.DeepEqual(before, p.timeline.Query()) || seq != p.primaryJob.Seq {
 		t.Fatal("copy canceled pending undo")
 	}
@@ -268,13 +269,22 @@ func TestClipboardFormSuggestionsUseSelectedOwnerAndContentSemantics(t *testing.
 	if got := a.commandSuggestions("clipboard.copy", "revision"); len(got) != 0 {
 		t.Fatal("Git revisions offered as content CAS", got)
 	}
-	a.commands.panel.State = a.commands.panel.WithField("repository", "closed owner")
+	a.commandPanel.State = a.commandPanel.WithField("repository", "closed owner")
 	if got := a.commandSuggestions("clipboard.copy", "target"); len(got) != 0 {
 		t.Fatal("borrowed foreground candidates", got)
 	}
-	a.commands.panel.State = a.commands.panel.WithField("kind", "command-result")
-	a.commands.panel.result.RequestID = "fixed-result"
+	a.commandPanel.State = a.commandPanel.WithField("kind", "command-result")
+	a.commandPanel.result.RequestID = "fixed-result"
 	if got := a.commandSuggestions("clipboard.copy", "target"); !reflect.DeepEqual(got, []string{"fixed-result"}) {
 		t.Fatal("result identity suggestions", got)
 	}
+}
+
+func (a *App) resolveClipboard(r clipboard.Request) (*clipboardIntent, error) {
+	h := &clipboardHost{featureHost: featureHost{a}}
+	value, err := clipboard.Resolve(h, r)
+	if err != nil {
+		return nil, err
+	}
+	return h.intent(value), nil
 }

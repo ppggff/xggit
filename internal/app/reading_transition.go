@@ -1,5 +1,8 @@
 package app
 
+// Cross-feature coordination. Coordinate detail mode, file side and the reading position
+// retained across the transition.
+
 import (
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"

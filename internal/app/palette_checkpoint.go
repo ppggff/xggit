@@ -1,6 +1,7 @@
-// Cross-feature coordination. Bridge this owner's checkpoint to the
-// original workspace schema without replaying its commands.
 package app
+
+// Cross-feature coordination. Transfer palette and library values to the saved panels without
+// invoking a command.
 
 import (
 	"maps"
@@ -27,11 +28,11 @@ func decodeCommandWindow(v *workspacesnapshot.AppSavedPanels, out *savedPanels) 
 }
 
 func captureLibraryWindow(a *App, v *savedPanels) {
-	v.CommandLibrary = a.commands.library.Save()
+	v.CommandLibrary = a.commandLibrary.Save()
 }
 
 func installLibraryWindow(a *App, v *savedPanels) {
-	a.commands.library = a.commands.library.Restore(v.CommandLibrary)
+	a.commandLibrary = a.commandLibrary.Restore(v.CommandLibrary)
 }
 
 func encodeLibraryWindow(v *savedPanels, out *workspacesnapshot.AppSavedPanels) {
@@ -43,11 +44,11 @@ func decodeLibraryWindow(v *workspacesnapshot.AppSavedPanels, out *savedPanels) 
 }
 
 func captureDefinitionDrafts(a *App, v *savedPanels) {
-	v.CommandDefinitions = a.commands.definitions.snapshotDrafts()
+	v.CommandDefinitions = a.commandBook.snapshotDrafts()
 }
 
 func installDefinitionDrafts(a *App, v *savedPanels) {
-	a.commands.definitions.restoreDrafts(v.CommandDefinitions)
+	a.commandBook.restoreDrafts(v.CommandDefinitions)
 }
 
 func encodeDefinitionDrafts(v *savedPanels, out *workspacesnapshot.AppSavedPanels) {
@@ -61,10 +62,10 @@ func decodeDefinitionDrafts(v *workspacesnapshot.AppSavedPanels, out *savedPanel
 func installLegacyDefinitionFocus(a *App, v *savedPanels) {
 	if old := a.resume.restoreFocus; strings.HasPrefix(old, "definition/") {
 		parts := strings.Split(old, "/")
-		if len(parts) >= 3 && a.commands.definitions.HasDraft(parts[1]) {
+		if len(parts) >= 3 && a.commandBook.HasDraft(parts[1]) {
 			// Former per-field form positions cannot map into the generated JSON;
 			// transfer focus, while the new editor restores its own ReadingState.
-			a.resume.restoreFocus = palette.EditorKey(parts[1])
+			a.resume.restoreDefinitionFocus(palette.EditorKey(parts[1]))
 		}
 	}
 }

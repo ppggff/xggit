@@ -1,7 +1,7 @@
 package app
 
-// Cross-feature coordination. Reveal a commit and retire the page restore that
-// the new location supersedes.
+// Cross-feature coordination. Reveal a commit and retire the page restore that the new
+// location supersedes.
 
 import (
 	"github.com/egoist/mygo/ui"
@@ -19,7 +19,7 @@ func revealCommit(p *page, id string) bool {
 // Explicit location supersedes the saved row/file on a lazily restored history.
 // Clear it before activation, so workspace cannot start a second restoration.
 func clearRestoreForLocatedCommit(p *page) {
-	p.primaryJob.Stop()
-	p.primary.clear()
+	p.stopPrimaryRead()
+	p.clearPrimaryTarget()
 	p.reopenFile("")
 }

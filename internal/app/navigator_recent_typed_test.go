@@ -92,7 +92,7 @@ func TestRecentCompareSearchRebuildRealGit(t *testing.T) {
 				if suggestions := a.commandSuggestions("navigation.recent.open", "target"); !slicesContain(suggestions, recent.ID) {
 					t.Fatal("recent command suggests wrong target", suggestions)
 				}
-				result := a.ExecuteUICommand(a.pageCommandRequest("navigation.recent.open", string(cmdexec.EncodeArgs(cmdexec.Args{Target: recent.ID}))))
+				result := a.ExecuteUICommand(a.pageCommandRequest("navigation.recent.open", string(cmdexec.EncodeArgs(navigatorInput{Target: recent.ID}))))
 				if result.Status != "accepted" || s.current() != origin || s.pages.Len() != 1 {
 					t.Fatal("published before reading", result)
 				}
@@ -126,7 +126,7 @@ func TestRecentCompareSearchRebuildRealGit(t *testing.T) {
 				}
 				// Exact reuse is synchronous and retains live page state.
 				p.files, p.timeline = p.files.WithOptions(p.files.Options().WithFilter("live filter")), p.timeline.WithDraft(p.timeline.Draft().WithText("live draft"))
-				again := readRun(t, a, wait, "navigation.recent.open", cmdexec.Args{Target: recent.ID})
+				again := readRun(t, a, wait, "navigation.recent.open", navigatorInput{Target: recent.ID})
 				if len(again.Tasks) != 0 || s.pages.Len() != 2 || s.current() != p || p.files.Options().Filter() != "live filter" || p.timeline.Draft().Text() != "live draft" {
 					t.Fatal("reuse reset reading")
 				}
@@ -184,7 +184,7 @@ func TestRecentCompareSearchFailureKeepsOrigin(t *testing.T) {
 				})
 			}
 			a.prefs.NavigatorRecent = navigator.Records([]navVisit{v})
-			r := wait(a.ExecuteUICommand(a.pageCommandRequest("navigation.recent.open", string(cmdexec.EncodeArgs(cmdexec.Args{Target: navigator.RecordID(v)})))))
+			r := wait(a.ExecuteUICommand(a.pageCommandRequest("navigation.recent.open", string(cmdexec.EncodeArgs(navigatorInput{Target: navigator.RecordID(v)})))))
 			if r.Status != "failed" || a.current().current() != origin || a.current().pages.Len() != 1 || a.current().recentJob.Err == "" {
 				t.Fatal("failed rebuild published page", r)
 			}
@@ -213,7 +213,7 @@ func TestRecentCompareSearchRejectUnsupportedTargets(t *testing.T) {
 		if state.Disabled == "" {
 			t.Fatal("bad target exposed", record)
 		}
-		got := a.ExecuteUICommand(a.pageCommandRequest("navigation.recent.open", string(cmdexec.EncodeArgs(cmdexec.Args{Target: navigator.RecordID(record)}))))
+		got := a.ExecuteUICommand(a.pageCommandRequest("navigation.recent.open", string(cmdexec.EncodeArgs(navigatorInput{Target: navigator.RecordID(record)}))))
 		if got.Status != "rejected" || len(got.Tasks) != 0 || s.recentJob.Busy {
 			t.Fatal("bad target executed", got)
 		}
@@ -229,7 +229,7 @@ func TestRecentCompareSearchLatePublicationAndCancellation(t *testing.T) {
 				s := a.current()
 				queue := make(chan func(), 100)
 				a.uiPost = func(fn func()) { queue <- fn }
-				got := a.ExecuteUICommand(a.pageCommandRequest("navigation.recent.open", string(cmdexec.EncodeArgs(cmdexec.Args{Target: navigator.RecordID(v)}))))
+				got := a.ExecuteUICommand(a.pageCommandRequest("navigation.recent.open", string(cmdexec.EncodeArgs(navigatorInput{Target: navigator.RecordID(v)}))))
 				var callback func()
 				select {
 				case callback = <-queue:
@@ -248,12 +248,12 @@ func TestRecentCompareSearchLatePublicationAndCancellation(t *testing.T) {
 					s.repo = &gitread.Repo{Common: "/changed/.git", Path: s.repo.Path}
 				case "switch-page":
 					s.pages.Append(newPage(s.repo, "other", "compare"))
-					a.invokeCommand("page.activate", "test", cmdexec.Args{Page: s.pages.At(1).id})
+					a.invokeCommand("page.activate", "test", cmdexec.Address{Page: s.pages.At(1).id})
 				case "replay-search":
 					record := search.Record{Mode: "code", Worktree: filepath.Join(t.TempDir(), "missing-worktree"), Revision: s.repo.Head, Query: gitread.Query{Text: "later"}}
 					record.ID = record.Identified().ID
 					a.prefs.Searches[recordKey(s.repo)] = append(a.prefs.Searches[recordKey(s.repo)], record)
-					replay := a.ExecuteUICommand(a.pageExportRequest("search.replay", cmdexec.Args{Target: record.ID}))
+					replay := a.ExecuteUICommand(a.pageExportRequest("search.replay", searchExample{Target: record.ID}))
 					if replay.Status != "accepted" {
 						t.Fatal("formal replay did not start", replay.Status, replay.Error)
 					}
@@ -303,7 +303,7 @@ func TestRecentCompareSearchWorkspaceRestoreDoesNotReplay(t *testing.T) {
 		t.Run(kind, func(t *testing.T) {
 			a, origin, wait := readingFixture(t, "sha256")
 			v := typedRecentFixture(t, a, kind)
-			readRun(t, a, wait, "navigation.recent.open", cmdexec.Args{Target: navigator.RecordID(v)})
+			readRun(t, a, wait, "navigation.recent.open", navigatorInput{Target: navigator.RecordID(v)})
 			p := a.current().current()
 			if kind != "tag" {
 				p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("D draft after rebuild"))
@@ -330,7 +330,7 @@ func TestRecentCompareSearchWorkspaceRestoreDoesNotReplay(t *testing.T) {
 			t.Cleanup(s.stop)
 			b.restoreSession(s)
 			q := s.current()
-			if navPageLocator(q) != v.Target || len(b.commands.order) != 0 || s.recentJob.Busy {
+			if navPageLocator(q) != v.Target || b.commands.Len() != 0 || s.recentJob.Busy {
 				t.Fatal("restore replayed recent open")
 			}
 			b.readRestoredPage(s, q)
@@ -343,7 +343,7 @@ func TestRecentCompareSearchWorkspaceRestoreDoesNotReplay(t *testing.T) {
 					t.Fatal("restore timeout")
 				}
 			}
-			if q.id != p.id || q.timeline.Draft().Text() != p.timeline.Draft().Text() || q.files.Options().Filter() != p.files.Options().Filter() || navPageLocator(q) != v.Target || len(b.commands.order) != 0 || len(b.actions.Snapshot()) != 0 {
+			if q.id != p.id || q.timeline.Draft().Text() != p.timeline.Draft().Text() || q.files.Options().Filter() != p.files.Options().Filter() || navPageLocator(q) != v.Target || b.commands.Len() != 0 || len(b.actions.Snapshot()) != 0 {
 				t.Fatal("workspace lost reading/draft or replayed command", capturePage(q))
 			}
 			if kind == "search-subset" && (!reflect.DeepEqual(p.search.Subset(), q.search.Subset()) || q.search.Query().Text != v.PageTarget.Text || len(q.search.Matches()) != 1) {

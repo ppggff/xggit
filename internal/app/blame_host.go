@@ -1,5 +1,8 @@
 package app
 
+// Native mount. Keep blame reports and native reading positions bound to the lines drawn on
+// this page.
+
 import (
 	"fmt"
 
@@ -42,7 +45,7 @@ func (a *App) projectBlame(c *ui.Context, s *session, p *page) blameFrame {
 	layout, whitespace := a.tabLayouts[p.kind], a.effectiveReadingOptions(p).ShowWhitespace
 	font, size := typeface.Of(a.prefs.Typefaces, "blame", a.prefs.Font, a.prefs.FontSize)
 	f.drawn = blame.Frame{
-		Path: p.currentPath, Revision: p.sourceRev, Document: document, Error: jobErrorFor(c, &p.primaryJob),
+		Path: p.currentPath, Revision: p.sourceRev, Document: document, Error: jobErrorFor(c, p.primaryReadSlot()),
 		Values:  blameview.Values{NoRowHover: a.prefs.NoListHover("blame"), Scene: a.blameScene(s, p), Token: f.token, ProjectionToken: document, SelectionToken: resultSelectionToken(p), Disabled: p.loadingSnapshot || p.primaryJob.Busy || p.restoring(), Ready: primaryPageReady(p)},
 		Options: blameview.Options{Wrap: a.prefs.BlameWrap, Font: font, FontSize: size, TabSize: a.prefs.TabSize, HashLength: preferences.HashLength(a.prefs.HashLength), ShowWhitespace: whitespace, Theme: *a.colors.Code(c.Theme()), UpIcon: appIcons["up"], DownIcon: appIcons["down"]},
 		Columns: tablecolumns.Columns(layout.Primary), ColumnsVersion: layout.revision,
@@ -121,6 +124,14 @@ func (a *App) blameView(c *ui.Context, s *session, p *page) {
 	report := a.blameUI.Render(c, f.model)
 	if err := a.consumeBlameReport(f, report); err != nil {
 		a.blameUI.Reject(scene)
-		a.error = err.Error()
+		a.reportError(err.Error())
+	}
+}
+
+func (a *App) beginBlameMount() { a.blameMount.rendered = false }
+
+func (a *App) releaseHiddenBlame() {
+	if a.blameUI != nil {
+		a.blameMount.releaseHidden((*page).captureBlameComponentPose, a.blameUI.ReleaseScenes)
 	}
 }

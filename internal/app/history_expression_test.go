@@ -23,33 +23,33 @@ import (
 
 func TestHistoryExpressionCommands(t *testing.T) {
 	a, p, wait := readingFixture(t)
-	run := func(id string, args cmdexec.Args) { readRun(t, a, wait, id, args) }
-	run("history.search", cmdexec.Args{Mode: "append", Kind: "author", Query: cmdexec.Text("Reading Fixture")})
+	run := func(id string, args cmdexec.Payload) { readRun(t, a, wait, id, args) }
+	run("history.search", historyMenuInput{Mode: "append", Kind: "author", Query: cmdexec.Text("Reading Fixture")})
 	if p.timeline.Len() != 1 || len(p.timeline.Query().Terms()) != 2 {
 		t.Fatalf("author intersection %+v %v", p.timeline.Query(), p.timeline.Len())
 	}
-	run("history.search", cmdexec.Args{Mode: "append", Kind: "message", Query: cmdexec.Text("First")})
+	run("history.search", historyMenuInput{Mode: "append", Kind: "message", Query: cmdexec.Text("First")})
 	if p.timeline.Len() != 0 {
 		t.Fatal("AND")
 	}
-	run("history.search", cmdexec.Args{Mode: "group", Target: "1:2"})
-	run("history.search", cmdexec.Args{Mode: "join", Target: "2"})
+	run("history.search", historyMenuInput{Mode: "group", Target: "1:2"})
+	run("history.search", historyMenuInput{Mode: "join", Target: "2"})
 	if p.timeline.Len() != 1 || p.timeline.Commits()[0].Subject() != "Second" {
 		t.Fatal("OR group", p.timeline.Query())
 	}
-	run("history.search", cmdexec.Args{Mode: "exclude", Target: "0"})
+	run("history.search", historyMenuInput{Mode: "exclude", Target: "0"})
 	if p.timeline.Len() != 1 || p.timeline.Commits()[0].Subject() != "First" {
 		t.Fatal("NOT")
 	}
-	run("history.search", cmdexec.Args{Mode: "remove", Target: "1"})
+	run("history.search", historyMenuInput{Mode: "remove", Target: "1"})
 	if len(p.timeline.Query().Terms()) != 2 || p.timeline.Query().Terms()[1].Or {
 		t.Fatal("removing group head")
 	}
-	run("search.input", cmdexec.Args{Target: "term:1"})
+	run("search.input", historyMenuInput{Target: "term:1"})
 	if p.timeline.Draft().Text() != "First" || p.timeline.Draft().Term() != "1" {
 		t.Fatal("edit")
 	}
-	run("history.search", cmdexec.Args{Mode: "replace", Target: "1", Kind: "hash", Query: cmdexec.Text(p.timeline.ID(0)[8:])})
+	run("history.search", historyMenuInput{Mode: "replace", Target: "1", Kind: "hash", Query: cmdexec.Text(p.timeline.ID(0)[8:])})
 	if p.timeline.Len() != 1 {
 		t.Fatal("hash")
 	}
@@ -57,8 +57,8 @@ func TestHistoryExpressionCommands(t *testing.T) {
 	if prepareRecordedSearch(p.repo, rec).timeline.Query().Text != p.timeline.Query().Text {
 		t.Fatal("record")
 	}
-	run("history.find", cmdexec.Args{Mode: "locate", Kind: "message", Query: cmdexec.Text("First")})
-	run("history.find", cmdexec.Args{Mode: "pin"})
+	run("history.find", historyMenuInput{Mode: "locate", Kind: "message", Query: cmdexec.Text("First")})
+	run("history.find", historyMenuInput{Mode: "pin"})
 	if p.timeline.Find().Query != "" || len(searchterm.Of(p.timeline.Find())) != 1 {
 		t.Fatal(p.timeline.Find())
 	}
@@ -66,7 +66,7 @@ func TestHistoryExpressionCommands(t *testing.T) {
 	if restored.Inputs.Find != p.timeline.Find() || restored.Query.Text != p.timeline.Query().Text {
 		t.Fatal("restored search changed")
 	}
-	run("history.search", cmdexec.Args{Mode: "convert"})
+	run("history.search", historyMenuInput{Mode: "convert"})
 	if p.timeline.Find().Enabled || len(p.timeline.Query().Terms()) != 3 {
 		t.Fatal("convert")
 	}
@@ -88,7 +88,7 @@ func TestHistoryFullScanPausedPaginationAndResume(t *testing.T) {
 	a.current().repo, p.repo = repo, repo
 	a.prefs.HistoryBatch = 1
 	a.prefs.AutoHistoryLimit = 0
-	readRun(t, a, wait, "history.search", cmdexec.Args{Query: cmdexec.Text("")})
+	readRun(t, a, wait, "history.search", historyMenuInput{Query: cmdexec.Text("")})
 	if !p.timeline.More() {
 		t.Fatal("expected page", p.timeline.Len(), p.timeline.Query())
 	}
@@ -107,11 +107,11 @@ func TestHistoryFullScanPausedPaginationAndResume(t *testing.T) {
 		}
 	}
 	tt.Frame()
-	readRun(t, a, wait, "history.background", cmdexec.Args{Mode: "pause"})
+	readRun(t, a, wait, "history.background", backgroundInput{Mode: "pause"})
 	if !a.current().suspension.Paused() || p.enrich.task.Busy {
 		t.Fatal("pause")
 	}
-	readRun(t, a, wait, "history.find", cmdexec.Args{Mode: "locate", Query: cmdexec.Text("body token"), Kind: "message"})
+	readRun(t, a, wait, "history.find", historyMenuInput{Mode: "locate", Query: cmdexec.Text("body token"), Kind: "message"})
 	tt.Frame()
 	p.scan.tracking = p.scan.tracking.WithDeadline(time.Time{})
 	for i := 0; i < 4 && p.scan.tracking.Result() == nil; i++ {
@@ -124,7 +124,7 @@ func TestHistoryFullScanPausedPaginationAndResume(t *testing.T) {
 		t.Fatalf("missing body %+v %v", p.scan.tracking.Result().IDs(), p.scan.tracking.Failure())
 	}
 	matches := p.scan.tracking.Result()
-	readRun(t, a, wait, "history.find", cmdexec.Args{Direction: "next"})
+	readRun(t, a, wait, "history.find", historyMenuInput{Direction: "next"})
 	for i := 0; i < 4 && p.scan.tracking.Pending() != ""; i++ {
 		tick()
 	}
@@ -133,7 +133,7 @@ func TestHistoryFullScanPausedPaginationAndResume(t *testing.T) {
 		t.Fatalf("reveal %d %v %s", p.historyRevealIndex, p.scan.tracking.Failure(), p.commit.OID)
 	}
 	tt.Frame()
-	readRun(t, a, wait, "history.background", cmdexec.Args{Mode: "resume"})
+	readRun(t, a, wait, "history.background", backgroundInput{Mode: "resume"})
 	tick()
 	if !p.enrich.state.Progress().Complete || !strings.Contains(p.fullHistoryRow(p.timeline.Commits()[1]).Message, "body token") {
 		t.Fatal("incomplete", p.enrich.state.Progress().Failure, p.enrich.state.Progress().Done)
@@ -160,10 +160,10 @@ func TestHistoryRetrySchedule(t *testing.T) {
 
 func TestHistorySearchBarAlignment(t *testing.T) {
 	a, p, wait := readingFixture(t)
-	readRun(t, a, wait, "history.search", cmdexec.Args{Mode: "append", Kind: "author", Query: cmdexec.Text("Fixture")})
+	readRun(t, a, wait, "history.search", historyMenuInput{Mode: "append", Kind: "author", Query: cmdexec.Text("Fixture")})
 	for _, mode := range []string{"filter", "locate"} {
 		if mode == "locate" {
-			readRun(t, a, wait, "history.find", cmdexec.Args{Mode: "locate", Query: cmdexec.Text("Second")})
+			readRun(t, a, wait, "history.find", historyMenuInput{Mode: "locate", Query: cmdexec.Text("Second")})
 		}
 		for _, w := range []int{430, 760, 1140} {
 			tt := ui.NewTester(func(c *ui.Context) { a.historyView(c, a.current(), p) }, w, 220)
@@ -200,7 +200,7 @@ func absCenter(a, b ui.Rect) float32 { d := a.Y + a.H/2 - b.Y - b.H/2; return ma
 
 func TestHistorySlashAliasAndPinKeys(t *testing.T) {
 	a, p, wait := readingFixture(t)
-	readRun(t, a, wait, "history.find", cmdexec.Args{Mode: "locate"})
+	readRun(t, a, wait, "history.find", historyMenuInput{Mode: "locate"})
 	tt := ui.NewTester(func(c *ui.Context) { a.historyView(c, a.current(), p) }, 900, 500)
 	if err := tt.Click("定位历史匹配项"); err != nil {
 		t.Fatal(err)
@@ -272,7 +272,7 @@ func TestHistoryBackgroundFloatAndStaleActions(t *testing.T) {
 
 func TestHistoryExpressionNativeSubmission(t *testing.T) {
 	a, p, wait := readingFixture(t)
-	readRun(t, a, wait, "history.search", cmdexec.Args{Query: cmdexec.Text(""), Kind: "commit"})
+	readRun(t, a, wait, "history.search", historyMenuInput{Query: cmdexec.Text(""), Kind: "commit"})
 	tt := ui.NewTester(func(c *ui.Context) { a.historyView(c, a.current(), p) }, 780, 360)
 	if err := tt.Click("历史搜索"); err != nil {
 		t.Fatal(err)
@@ -280,7 +280,7 @@ func TestHistoryExpressionNativeSubmission(t *testing.T) {
 	enter := func(text string) {
 		tt.Type(text)
 		tt.Key(0, ui.KeyEnter)
-		result := mustUICommandResult(t, a, a.commands.order[len(a.commands.order)-1])
+		result := mustUICommandResult(t, a, a.commands.LatestID())
 		result = wait(result)
 		if result.Status != "completed" || result.CommandID != "history.search" {
 			t.Fatalf("%s %s %v %s", result.CommandID, result.Status, result.Error, a.error)
@@ -302,7 +302,7 @@ func TestHistoryExpressionNativeSubmission(t *testing.T) {
 	if err := tt.Click("AND"); err != nil {
 		t.Fatal(err, tt.Texts())
 	}
-	got := wait(mustUICommandResult(t, a, a.commands.order[len(a.commands.order)-1]))
+	got := wait(mustUICommandResult(t, a, a.commands.LatestID()))
 	if got.Status != "completed" || p.timeline.Len() != 2 {
 		t.Fatal("toggle OR", got.Error, p.timeline.Query())
 	}
@@ -321,7 +321,7 @@ func TestHistoryAppendKeepsDisjunctionAcrossNativeAndCLI(t *testing.T) {
 	const expression = "/message First OR /message Second"
 	set := func() {
 		t.Helper()
-		readRun(t, a, wait, "history.search", cmdexec.Args{Mode: "expression", Query: cmdexec.Text(expression)})
+		readRun(t, a, wait, "history.search", historyMenuInput{Mode: "expression", Query: cmdexec.Text(expression)})
 		if p.timeline.Len() != 2 {
 			t.Fatal("expected both initial matches", p.timeline.Query().Terms())
 		}
@@ -339,7 +339,7 @@ func TestHistoryAppendKeepsDisjunctionAcrossNativeAndCLI(t *testing.T) {
 	}
 	tt.Type("Second")
 	tt.Key(0, ui.KeyEnter)
-	got := wait(mustUICommandResult(t, a, a.commands.order[len(a.commands.order)-1]))
+	got := wait(mustUICommandResult(t, a, a.commands.LatestID()))
 	if got.CommandID != "history.search" || got.Status != "completed" {
 		t.Fatal(got)
 	}
@@ -354,22 +354,22 @@ func TestHistoryAppendKeepsDisjunctionAcrossNativeAndCLI(t *testing.T) {
 		View: view.Find.ViewToken,
 		Find: &automation.UIFindRequest{Scope: "filter", Action: "add", Expr: cmdexec.Text("Second")},
 	}, "")
-	got = wait(mustUICommandResult(t, a, a.commands.order[len(a.commands.order)-1]))
+	got = wait(mustUICommandResult(t, a, a.commands.LatestID()))
 	if got.CommandID != "history.search" || got.Status != "completed" {
 		t.Fatal(got)
 	}
 	check()
 
-	readRun(t, a, wait, "history.find", cmdexec.Args{Mode: "expression", Query: cmdexec.Text(expression)})
-	readRun(t, a, wait, "history.find", cmdexec.Args{Mode: "locate", Kind: "message", Query: cmdexec.Text("Second")})
+	readRun(t, a, wait, "history.find", historyMenuInput{Mode: "expression", Query: cmdexec.Text(expression)})
+	readRun(t, a, wait, "history.find", historyMenuInput{Mode: "locate", Kind: "message", Query: cmdexec.Text("Second")})
 	live := searchterm.Format(searchterm.Of(p.timeline.Find()))
-	readRun(t, a, wait, "history.find", cmdexec.Args{Mode: "pin"})
+	readRun(t, a, wait, "history.find", historyMenuInput{Mode: "pin"})
 	if fixed := searchterm.Format(searchterm.Of(p.timeline.Find())); fixed != live ||
 		fixed != `(/message "First" OR /message "Second") AND /message "Second"` {
 		t.Fatalf("the live and pinned queries must agree: %q vs %q", live, fixed)
 	}
 
-	readRun(t, a, wait, "history.search", cmdexec.Args{Mode: "expression", Query: cmdexec.Text(expression + " AND /message Second")})
+	readRun(t, a, wait, "history.search", historyMenuInput{Mode: "expression", Query: cmdexec.Text(expression + " AND /message Second")})
 	if p.timeline.Len() != 2 {
 		t.Fatal("an explicitly entered full expression must keep AND precedence", p.timeline.Query().Terms())
 	}
@@ -402,12 +402,12 @@ done
 	}
 	a.prefs.GitExecutable = wrapper
 	a.prefs.HistoryBatch, a.prefs.AutoHistoryLimit = 1, 0
-	readRun(t, a, wait, "page.refresh", cmdexec.Args{})
-	readRun(t, a, wait, "history.search", cmdexec.Args{Mode: "expression", Query: cmdexec.Text("/date 2026-01-12..2026-01-13")})
+	readRun(t, a, wait, "page.refresh", cmdexec.Empty{})
+	readRun(t, a, wait, "history.search", historyMenuInput{Mode: "expression", Query: cmdexec.Text("/date 2026-01-12..2026-01-13")})
 	if p.timeline.Len() != 1 || p.timeline.ID(0) != ids[2] || !p.timeline.More() || p.historyIndex.Len() != 2 {
 		t.Fatal("first date page or total is incorrect", p.timeline.Commits(), p.timeline.More(), p.historyIndex.Len())
 	}
-	readRun(t, a, wait, "history.load", cmdexec.Args{Mode: "next"})
+	readRun(t, a, wait, "history.load", historyMenuInput{Mode: "next"})
 	if p.timeline.Len() != 2 || p.timeline.ID(1) != ids[0] || p.timeline.More() {
 		t.Fatal("second date page omitted the newer ancestor", p.timeline.Commits(), p.timeline.More())
 	}
@@ -446,13 +446,13 @@ func TestFollowedFileHistoryDateFiltersKeepPreRenameMatch(t *testing.T) {
 			creationGit(t, dir, "add", "after.txt")
 			commit(tc.tip, "After rename")
 			tip := recentTagGit(t, a, "rev-parse", "HEAD")
-			readRun(t, a, wait, "file.history", cmdexec.Args{Revision: tip, Path: "after.txt"})
-			readRun(t, a, wait, "file.history.configure", cmdexec.Args{Follow: cmdexec.Bool(true)})
+			readRun(t, a, wait, "file.history", tabExample{Revision: tip, Path: "after.txt"})
+			readRun(t, a, wait, "file.history.configure", historyExample{Follow: cmdexec.Bool(true)})
 			file := a.current().current()
 			if !file.timeline.Query().Follow || file.timeline.Len() != 3 {
 				t.Fatal("fixture must follow the rename", file.timeline.Query(), file.timeline.Commits())
 			}
-			readRun(t, a, wait, "history.filter.add", cmdexec.Args{Path: "after.txt", Since: tc.since, Until: tc.until})
+			readRun(t, a, wait, "history.filter.add", historyMenuInput{Path: "after.txt", Since: tc.since, Until: tc.until})
 			if file.timeline.Len() != 2 || file.timeline.ID(0) != tip || file.timeline.ID(1) != first ||
 				file.historyIndex.Position(first) != 1 {
 				t.Fatal("date filter removed a commit reached through the rename", file.timeline.Commits())
@@ -470,12 +470,12 @@ func testHistoryNativePreviousWaitsForFullList(t *testing.T, leavePage bool) {
 	a, p, wait := readingFixture(t)
 	var other *page
 	if leavePage {
-		readRun(t, a, wait, "todo.open", cmdexec.Args{})
+		readRun(t, a, wait, "todo.open", cmdexec.Empty{})
 		other = a.current().current()
-		readRun(t, a, wait, "page.activate", cmdexec.Args{Page: p.id})
+		readRun(t, a, wait, "page.activate", cmdexec.Address{Page: p.id})
 	}
 	a.prefs.HistoryBatch, a.prefs.AutoHistoryLimit = 1, 0
-	readRun(t, a, wait, "history.filters.clear", cmdexec.Args{})
+	readRun(t, a, wait, "history.filters.clear", cmdexec.Empty{})
 	if !p.timeline.More() || p.timeline.Len() != 1 {
 		t.Fatal("expected a single loaded row")
 	}
@@ -485,7 +485,7 @@ func testHistoryNativePreviousWaitsForFullList(t *testing.T, leavePage bool) {
 	a.uiPost = func(fn func()) { queue <- fn }
 	t.Cleanup(a.stopHistoryWake)
 	wait = waitReadQueue(a, queue, t)
-	readRun(t, a, wait, "history.find", cmdexec.Args{Mode: "locate", Query: cmdexec.Text("Reading Fixture")})
+	readRun(t, a, wait, "history.find", historyMenuInput{Mode: "locate", Query: cmdexec.Text("Reading Fixture")})
 	if results := p.historyFindResults(); results.Count() != 1 || results.Hit(0).ID != selected || p.scan.tracking.Result() != nil {
 		t.Fatalf("expected a provisional match: %+v", results.Hits())
 	}
@@ -493,13 +493,13 @@ func testHistoryNativePreviousWaitsForFullList(t *testing.T, leavePage bool) {
 	if err := tt.Click("上一个命中"); err != nil {
 		t.Fatal(err, tt.Texts())
 	}
-	got := wait(mustUICommandResult(t, a, a.commands.order[len(a.commands.order)-1]))
+	got := wait(mustUICommandResult(t, a, a.commands.LatestID()))
 	if got.CommandID != "history.find" || got.Status != "completed" || p.timeline.Find().Current != "" || p.scan.tracking.Step() != "previous" {
 		t.Fatalf("previous moved on a provisional result: %+v, %+v", got, p.timeline.Find())
 	}
 	if other != nil {
-		readRun(t, a, wait, "page.activate", cmdexec.Args{Page: other.id})
-		readRun(t, a, wait, "page.activate", cmdexec.Args{Page: p.id})
+		readRun(t, a, wait, "page.activate", cmdexec.Address{Page: other.id})
+		readRun(t, a, wait, "page.activate", cmdexec.Address{Page: p.id})
 		oldest = ""
 	}
 	deadline := time.After(8 * time.Second)
@@ -519,10 +519,10 @@ func testHistoryNativePreviousWaitsForFullList(t *testing.T, leavePage bool) {
 
 func TestHistoryLocateFoldedBeforeSearchCompletes(t *testing.T) {
 	a, p, merge, side, wait := historyGraphFixture(t)
-	readRun(t, a, wait, "history.fold", cmdexec.Args{Mode: "collapse", Target: merge})
+	readRun(t, a, wait, "history.fold", historyFoldInput{Mode: "collapse", Target: merge})
 	selected, detail := historySelectionToken(p), p.fileBody.Model()
-	readRun(t, a, wait, "history.find", cmdexec.Args{Mode: "locate", Kind: "hash", Query: cmdexec.Text(side)})
-	readRun(t, a, wait, "history.find", cmdexec.Args{Direction: "next"})
+	readRun(t, a, wait, "history.find", historyMenuInput{Mode: "locate", Kind: "hash", Query: cmdexec.Text(side)})
+	readRun(t, a, wait, "history.find", historyMenuInput{Direction: "next"})
 	queue := make(chan func(), 3)
 	a.uiPost = func(fn func()) { queue <- fn }
 	tt := ui.NewTester(func(c *ui.Context) { a.advanceHistoryWorkers(c) }, 900, 320)
@@ -544,8 +544,8 @@ func TestHistoryLocateFoldedBeforeSearchCompletes(t *testing.T) {
 
 func TestHistoryConditionLineHeightAndJoin(t *testing.T) {
 	a, p, wait := readingFixture(t)
-	readRun(t, a, wait, "history.search", cmdexec.Args{Kind: "commit", Query: cmdexec.Text("")})
-	readRun(t, a, wait, "history.search", cmdexec.Args{Mode: "append", Kind: "message", Query: cmdexec.Text("Second")})
+	readRun(t, a, wait, "history.search", historyMenuInput{Kind: "commit", Query: cmdexec.Text("")})
+	readRun(t, a, wait, "history.search", historyMenuInput{Mode: "append", Kind: "message", Query: cmdexec.Text("Second")})
 	tt := ui.NewTester(func(c *ui.Context) { a.historyView(c, a.current(), p) }, 760, 150)
 	var listTop float32
 	check := func(name, join string) {
@@ -587,13 +587,13 @@ func TestHistoryConditionLineHeightAndJoin(t *testing.T) {
 		if err := tt.Click(label); err != nil {
 			t.Fatal(err)
 		}
-		result := wait(mustUICommandResult(t, a, a.commands.order[len(a.commands.order)-1]))
+		result := wait(mustUICommandResult(t, a, a.commands.LatestID()))
 		if result.Status != "completed" || result.CommandID != "history.search" {
 			t.Fatal(result.Status, result.Error)
 		}
 	}
 	check("one", "")
-	readRun(t, a, wait, "history.search", cmdexec.Args{Mode: "append", Kind: "author", Query: cmdexec.Text("Fixture")})
+	readRun(t, a, wait, "history.search", historyMenuInput{Mode: "append", Kind: "author", Query: cmdexec.Text("Fixture")})
 	check("and", "AND")
 	toggle("AND")
 	check("or", "OR")
@@ -607,6 +607,6 @@ func TestHistoryConditionLineHeightAndJoin(t *testing.T) {
 	if p.timeline.Len() != 1 {
 		t.Fatal("AND did not narrow results")
 	}
-	readRun(t, a, wait, "history.search", cmdexec.Args{Mode: "remove", Target: "1"})
+	readRun(t, a, wait, "history.search", historyMenuInput{Mode: "remove", Target: "1"})
 	check("one-dark", "")
 }

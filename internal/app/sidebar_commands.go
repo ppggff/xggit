@@ -1,5 +1,10 @@
 package app
 
+// Cross-feature coordination. A prepared interaction stays bound to one workspace,
+// repository, page, projection and storage generation. Only detached row and expansion values
+// leave the projection builder. In particular, its temporary session copy is never returned
+// to a UI caller.
+
 import (
 	"fmt"
 	"maps"
@@ -13,10 +18,6 @@ import (
 	"xggit/internal/sessionstate"
 )
 
-// Cross-feature coordination. A prepared interaction stays bound to one
-// workspace, repository, page, projection and storage generation.
-// Only detached row and expansion values leave the projection builder. In
-// particular, its temporary session copy is never returned to a UI caller.
 type sidebarRowsView struct {
 	collapsed, filterCollapsed map[string]bool
 	filtered                   bool
@@ -71,7 +72,7 @@ func (a *App) cachedSidebarRows(s *session, refs *sessionReferences) sidebarRows
 	}
 	view := detachedSidebarContext(s)
 	rows := a.buildSidebarRows(&view, a.sortedRefs(s))
-	s.current().sidebarRowsProjection = sidebarRowsProjection{key: key, rows: rows, labelFocus: branchLabelFocus(rows, s.current().sidebar.Filter()), view: sidebarRowsView{collapsed: view.current().sidebar.Collapsed(), filterCollapsed: view.current().sidebar.FilterCollapsed(), filtered: s.current().sidebar.Filter() != ""}}
+	s.current().sidebarRowsProjection = sidebarRowsProjection{key: key, rows: rows, labelFocus: sidebar.BranchLabelFocus(rows, s.current().sidebar.Filter()), view: sidebarRowsView{collapsed: view.current().sidebar.Collapsed(), filterCollapsed: view.current().sidebar.FilterCollapsed(), filtered: s.current().sidebar.Filter() != ""}}
 	return s.current().sidebarRowsProjection
 }
 func (a *App) sidebarContainerRows(s *session, rows []sideRow, view sidebarRowsView) []sideRow {
@@ -200,7 +201,7 @@ func sidebarEffectiveCursor(rows []sideRow, key string) string {
 func sidebarCursorIndex(rows []sideRow, key string) int { return sidebar.CursorIndex(rows, key) }
 func sidebarRowKey(row sideRow) string                  { return sidebar.RowKey(row) }
 func sidebarKeyMatches(row sideRow, key string) bool    { return sidebar.KeyMatches(row, key) }
-func (a *App) validateSidebarNavigation(args cmdexec.Args) error {
+func (a *App) validateSidebarNavigation(args sidebar.Navigate) error {
 	if a.workspaceModalOpen() {
 		return fmt.Errorf("请先关闭当前面板")
 	}

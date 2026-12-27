@@ -17,9 +17,9 @@ func TestCommandExecutionObservationIncludesPublicTargetInputs(t *testing.T) {
 	t.Setenv("XGGIT_STATE_DIR", t.TempDir())
 	for _, kind := range []string{"history", "exact", "search", "diff"} {
 		a := stateScaleFixture(kind, 5)
-		a.commands.definitions = commandObservationFixture().commands.definitions
-		a.commands.panel.State = a.commands.panel.WithForm("commands.open", a.commands.panel.Values())
-		a.commands.panel.State = a.commands.panel.WithVisibility(true, a.commands.panel.Session())
+		a.commandBook = commandObservationFixture().commandBook
+		a.commandPanel.State = a.commandPanel.WithForm("commands.open", a.commandPanel.Values())
+		a.commandPanel.State = a.commandPanel.WithVisibility(true, a.commandPanel.Session())
 		s := a.current()
 		background := newPage(s.repo, "other", "history")
 		{
@@ -111,7 +111,7 @@ func TestCommandExecutionContextTracksUnfocusedPagesAndSelection(t *testing.T) {
 	assertChanged("empty query")
 	a.prefs.Language = "en"
 	assertChanged("language")
-	a.commands.panel.State, _ = a.commands.panel.WithResult([]byte("output only"))
+	a.commandPanel.State, _ = a.commandPanel.WithResult([]byte("output only"))
 	if before := a.commandPanelProjectionToken(); before != key {
 		t.Fatal("panel output retargeted execute")
 	}
@@ -131,10 +131,10 @@ func TestCommandExecutionGestureRejectsPageChanges(t *testing.T) {
 			}
 			s.pages.Append(other)
 			s.pages.Select(p)
-			auxiliaryRun(t, a, "commands.open", cmdexec.Args{Target: "commands.library.open"})
+			auxiliaryRun(t, a, "commands.open", formExample{Target: "commands.library.open"})
 			tt := ui.NewTester(a.commandPanelView, 1000, 700)
 			bounds, ok := tt.Find("执行命令")
-			if !ok || a.commands.library.Open() {
+			if !ok || a.commandLibrary.Open() {
 				t.Fatal("execution fixture")
 			}
 			tt.Press(bounds.X+bounds.W/2, bounds.Y+bounds.H/2)
@@ -146,16 +146,16 @@ func TestCommandExecutionGestureRejectsPageChanges(t *testing.T) {
 					other.timeline = other.timeline.WithQuery(nextQuery)
 				}
 			case "activate":
-				readRun(t, a, wait, "page.activate", cmdexec.Args{Page: other.id})
+				readRun(t, a, wait, "page.activate", cmdexec.Address{Page: other.id})
 			}
-			roots := len(a.commands.order)
+			roots := a.commands.Len()
 			tt.Release(bounds.X+bounds.W/2, bounds.Y+bounds.H/2)
 			settleKeyboard(tt)
 			if change == "stable" {
-				if !a.commands.library.Open() || len(a.commands.order) != roots+1 {
-					t.Fatal("stable execute lost", len(a.commands.order)-roots, a.error)
+				if !a.commandLibrary.Open() || a.commands.Len() != roots+1 {
+					t.Fatal("stable execute lost", a.commands.Len()-roots, a.error)
 				}
-			} else if a.commands.library.Open() || len(a.commands.order) != roots {
+			} else if a.commandLibrary.Open() || a.commands.Len() != roots {
 				t.Fatal("stale gesture retargeted", change)
 			}
 		})
@@ -167,12 +167,12 @@ func TestCommandExecutionObservationIncludesWorkingDetails(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(p.repo.Path, "other.txt"), []byte("line\n"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	readRun(t, a, wait, "workspace.open", cmdexec.Args{})
+	readRun(t, a, wait, "workspace.open", cmdexec.Empty{})
 	w := a.current().current()
 	if result := wait(collabRun(t, a, w, "collaboration.view", collaboration.Request{Kind: "toggle"})); result.Status != "completed" {
 		t.Fatal(result.Error)
 	}
-	readRun(t, a, wait, "file.select", cmdexec.Args{Path: "other.txt"})
+	readRun(t, a, wait, "file.select", fileSelectionInput{Path: "other.txt"})
 	full := a.UIState()
 	got := a.observeState(observeForPanel).State
 	for ri, repo := range full.Repositories {

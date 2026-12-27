@@ -49,6 +49,14 @@ func prepareConfigure(h Host, args ProgramRequest) (feature.Intent[Host], error)
 	return verify(h, configureMode, *args.Executable, &Change{Kind: "git.configured", Save: h.Settings().SaveGit})
 }
 
+func prepareSettings(h Host, _ struct{}) (feature.Intent[Host], error) {
+	change, err := h.Settings().Pending()
+	if err != nil {
+		return nil, err
+	}
+	return ApplySettings(h, change)
+}
+
 // ApplySettings saves the settings that the window shows, after verifying the
 // program they name if it is another one.
 func ApplySettings(h Host, change Change) (feature.Intent[Host], error) {
@@ -134,7 +142,7 @@ func (v *verification) TaskGuard(generation uint64) cmdkernel.Guard {
 
 func (v *verification) Apply(h Host, e *cmdexec.Execution) error {
 	c := h.Connections()
-	v.answer = h.Answer(e)
+	v.answer = h.CommandWork().Answer(e)
 	if h.Closing() || !v.valid() {
 		return fmt.Errorf("执行配置或草稿已变化，请重新查询")
 	}
@@ -151,7 +159,7 @@ func (v *verification) Apply(h Host, e *cmdexec.Execution) error {
 	c.State = c.State.trying(v.mode, v.value)
 	c.began(v)
 	value := v.value
-	h.Worker(e, &c.git)(feature.Work{Name: "probe-git", Binding: v.binding, Do: func(ctx context.Context) (func(feature.Answer), error) {
+	h.CommandWork().Worker(e, &c.git)(feature.Work{Name: "probe-git", Binding: v.binding, Do: func(ctx context.Context) (func(feature.Answer), error) {
 		info, err := gitread.ProbeExecutable(ctx, value)
 		if err != nil {
 			return nil, err
@@ -174,12 +182,13 @@ func (v *verification) publish(answer feature.Answer, e *cmdexec.Execution, info
 		answer.Cancel("superseded", v.changed())
 		return nil
 	}
-	before := Describe(h)
+	seen := currentSettings(h)
+	before := c.State.program(seen)
 	if info != nil {
-		found := before
-		found.Candidate, found.Path, found.Version = v.value, info.Path, info.Version
+		next := c.State.tried(*info, seen.program)
+		found := next.program(seen)
 		if err := answer.Commit([]cmdkernel.Effect{{Kind: "git.probed", Before: programTarget(before), After: programTarget(found)}}, func() {
-			c.State = c.State.tried(*info, h.Settings().Git())
+			c.State = next
 		}); err != nil {
 			return err
 		}
@@ -205,20 +214,24 @@ func (v *verification) publish(answer feature.Answer, e *cmdexec.Execution, info
 	if err != nil {
 		return &failure{code: "settings_save_failed", cause: fmt.Errorf("保存设置失败：%w", err)}
 	}
-	after := before
-	after.Configured, after.AppliedKey = v.value, settings.Key
+	applied := seen
+	applied.program, applied.applied = v.value, settings.Key
 	if change.Closes {
-		after.SettingsVisible = false
-		after.SettingsSession++
+		applied.form = applied.form.Closed()
 	}
+	next := c.State
+	if info != nil {
+		next = next.tried(*info, applied.program)
+	}
+	after := next.program(applied)
 	effects := []cmdkernel.Effect{{Kind: change.Kind, Before: programTarget(before), After: programTarget(after)}}
 	if change.Closes {
-		effects = append(effects, cmdkernel.Effect{Kind: "settings.closed", Before: settingsWindow(true, v.before.SettingsSession), After: settingsWindow(false, after.SettingsSession)})
+		effects = append(effects, cmdkernel.Effect{Kind: "settings.closed", Before: settingsWindow(before.SettingsVisible, before.SettingsSession), After: settingsWindow(after.SettingsVisible, after.SettingsSession)})
 	}
 	if err := answer.Commit(effects, func() {
 		settings.Install()
 		if info != nil {
-			c.State = c.State.tried(*info, v.value)
+			c.State = next
 		}
 	}); err != nil {
 		return err

@@ -1,5 +1,8 @@
 package app
 
+// Cross-feature coordination. Bind history inverses to the applied filter, selected
+// references and page reading.
+
 import (
 	"fmt"
 	"xggit/internal/cmdexec"
@@ -8,7 +11,6 @@ import (
 	"xggit/internal/feature/undo"
 	"xggit/internal/gitread"
 	"xggit/internal/historyread"
-	"xggit/internal/pagekind"
 )
 
 type filterState = history.Filter
@@ -32,7 +34,7 @@ func currentFilter(s *session, p *page) filterState {
 	} // Displayed blob revision is not a query owner.
 	scope := []string{string(p.kind), p.repo.Path, source}
 	// Tips identify a frozen page. Elsewhere they only resolve the references.
-	if (p.kind == pagekind.File || p.kind == pagekind.Revision) && !p.dynamicReferences() {
+	if p.kind.Traits().ScopedHistory && !p.dynamicReferences() {
 		scope = append(scope, p.timeline.Tips()...)
 	}
 	return filterState{ReferenceMode: p.timeline.ReferenceMode(), Context: scope, Query: filterQuery(q), Included: cloneFlags(p.timeline.Included()), Hidden: cloneFlags(p.timeline.Hidden())}
@@ -123,7 +125,7 @@ func (r historyInverse) prepareInverse(a *App, v *undoReplayIntent) (inversePlan
 }
 func (r *historyReplay) applyInverse(a *App, e *cmdexec.Execution, v *undoReplayIntent) error {
 	s, p := v.owner, v.page
-	s.undoRun.cancel = func() { p.primaryJob.Stop() }
+	s.bindUndoRead(p)
 	a.historyMode(s, p, false, a.prefs.HistoryBatch == 0, r.query)
 	return nil
 }

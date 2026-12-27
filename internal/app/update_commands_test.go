@@ -163,7 +163,7 @@ func TestUpdateCheckPublishesOriginalApplicationAndOfferWithoutGit(t *testing.T)
 	if got.Status != "completed" || len(facts) != 1 || !ok || !data.Checked || !data.Available || data.Version != "1.1.0" || a.updates.Summary(a.updatesHost()).Candidate != "1.1.0" || updates.CheckFact.In(facts[0].After).Target != m.Metadata().Target || updates.CheckFact.In(facts[0].After).Identity != "test.xggit" || !installable {
 		t.Fatal(got.Status, got.Error, got.Data)
 	}
-	if check, _ := updateControl(a).Running(); check != nil || !reflect.DeepEqual(taskGuardOf(a.commands.executions[r.RequestID], a.updates.Task().Seq), feature.Gone()) {
+	if check, _ := updateControl(a).Running(); check != nil || !reflect.DeepEqual(taskGuardOf(a.commands.Execution(r.RequestID), a.updates.Task().Seq), feature.Gone()) {
 		t.Fatal("terminal retained execution authority")
 	}
 	updates.CheckFact.In(facts[0].After).Version = "mutated"

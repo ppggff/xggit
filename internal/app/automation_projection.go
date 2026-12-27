@@ -1,5 +1,7 @@
-// Cross-feature coordination. Select the public summaries from the installed UI and original execution.
 package app
+
+// Cross-feature coordination. Select the public summaries from the installed UI and original
+// execution.
 
 import (
 	"xggit/internal/automation"
@@ -40,7 +42,7 @@ func (a *App) publicResult(req automation.Request) automation.Response {
 	if req.Run != a.commandRun() {
 		return cli.Error("stale_run")
 	}
-	e := a.commands.executions[req.RequestID]
+	e := a.commands.Execution(req.RequestID)
 	if e == nil {
 		return cli.Error("unknown_request")
 	}

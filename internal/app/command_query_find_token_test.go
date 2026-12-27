@@ -14,12 +14,12 @@ import (
 func (f queryFixture) rejectFindToken(t *testing.T, token string) {
 	t.Helper()
 	a, p := f.app, f.page
-	before, roots := queryCheckpoint(p), len(a.commands.order)
+	before, roots := queryCheckpoint(p), a.commands.Len()
 	revision, receipt := a.automation.ui.findRevision, a.automation.ui.search
 	cliUICall(t, a, f.req, "find", automation.UIRequest{
 		View: token, Find: &automation.UIFindRequest{Action: "set", Query: cmdexec.Text("stale")},
 	}, "view_changed")
-	if queryCheckpoint(p) != before || len(a.commands.order) != roots ||
+	if queryCheckpoint(p) != before || a.commands.Len() != roots ||
 		a.automation.ui.findRevision != revision || a.automation.ui.search != receipt {
 		t.Fatal("a stale guard changed the page, commands or find receipt")
 	}
@@ -54,25 +54,25 @@ func TestCommandQueryFindTokenReaderIsolation(t *testing.T) {
 		}
 		v = next
 	}
-	roots := len(a.commands.order)
-	r := a.ExecuteUICommand(a.pageExportRequest("file.select", cmdexec.Args{Path: "other.txt"}))
+	roots := a.commands.Len()
+	r := a.ExecuteUICommand(a.pageExportRequest("file.select", fileSelectionInput{Path: "other.txt"}))
 	if r.Status != "accepted" || !p.fileJob.Busy {
 		t.Fatal(r.Status, r.Error)
 	}
 	check("file request")
 	f.command(t, roots, "file.select")
 	check("file delivery")
-	readRun(t, a, f.wait, "reader.control", cmdexec.Args{Scope: "page", Page: p.id, Target: "old", Mode: "find.open"})
+	readRun(t, a, f.wait, "reader.control", readerInput{Scope: "page", Page: p.id, Target: "old", Mode: "find.open"})
 	check("active diff side")
-	readRun(t, a, f.wait, "file.view", cmdexec.Args{Mode: "source"})
+	readRun(t, a, f.wait, "file.view", displayExample{Mode: "source"})
 	check("source preview")
-	readRun(t, a, f.wait, "files.filter", cmdexec.Args{Query: cmdexec.Text("README")})
+	readRun(t, a, f.wait, "files.filter", filesExample{Query: cmdexec.Text("README")})
 	check("file filter")
-	readRun(t, a, f.wait, "files.sort", cmdexec.Args{Sort: "name-desc"})
+	readRun(t, a, f.wait, "files.sort", filesExample{Sort: "name-desc"})
 	check("file order")
 	f.rejectFindToken(t, v.View)
 	f.call(t, "cli.object", automation.ObjectRequest{Action: "open", URI: queryFilesURI + "/prev", View: start.ViewToken}, 0, "view_changed")
-	before, reader := len(a.commands.order), p.displayedReading()
+	before, reader := a.commands.Len(), p.displayedReading()
 	data := cliUICall(t, a, f.req, "find", automation.UIRequest{
 		View: start.ViewToken, Find: &automation.UIFindRequest{Action: "next"},
 	}, "")
@@ -88,12 +88,12 @@ func TestCommandQueryFindTokenReaderIsolation(t *testing.T) {
 func TestCommandQueryFindTokenCommitSelection(t *testing.T) {
 	f := newQueryFixture(t)
 	a, p := f.app, f.page
-	readRun(t, a, f.wait, "history.filters.clear", cmdexec.Args{})
+	readRun(t, a, f.wait, "history.filters.clear", cmdexec.Empty{})
 	first, second := p.commit.Parents[0], p.commit.OID
 	original := f.locateState(t)
 	for _, target := range []string{first, second} {
-		roots := len(a.commands.order)
-		r := selectHistory(t, a, p, cmdexec.Args{Mode: "replace", Commits: []string{target}})
+		roots := a.commands.Len()
+		r := selectHistory(t, a, p, historyChoiceInput{Mode: "replace", Commits: []string{target}})
 		if r.Status != "accepted" {
 			t.Fatal(r.Status, r.Error)
 		}
@@ -116,20 +116,20 @@ func TestCommandQueryFindTokenCommitSelection(t *testing.T) {
 func TestCommandQueryFindTokenHistoryLifetime(t *testing.T) {
 	f := newQueryFixture(t)
 	a, p := f.app, f.page
-	change := func(id string, args cmdexec.Args) {
+	change := func(id string, args cmdexec.Payload) {
 		t.Helper()
 		v := f.locateState(t)
 		readRun(t, a, f.wait, id, args)
 		f.rejectFindToken(t, v.Find.ViewToken)
 	}
-	change("search.input", cmdexec.Args{Query: cmdexec.Text("draft")})
-	change("history.filters.clear", cmdexec.Args{})
-	change("history.order", cmdexec.Args{Sort: "topo"})
-	change("page.refresh", cmdexec.Args{})
-	change("history.find", cmdexec.Args{Mode: "set", Query: cmdexec.Text("First")})
-	change("history.find", cmdexec.Args{Direction: "previous"})
-	change("history.find", cmdexec.Args{Mode: "cancel"})
-	change("history.find", cmdexec.Args{Mode: "retry"})
+	change("search.input", historyMenuInput{Query: cmdexec.Text("draft")})
+	change("history.filters.clear", cmdexec.Empty{})
+	change("history.order", historyMenuInput{Sort: "topo"})
+	change("page.refresh", cmdexec.Empty{})
+	change("history.find", historyMenuInput{Mode: "set", Query: cmdexec.Text("First")})
+	change("history.find", historyMenuInput{Direction: "previous"})
+	change("history.find", historyMenuInput{Mode: "cancel"})
+	change("history.find", historyMenuInput{Mode: "retry"})
 	// A result delivery changes the list's searchable state even when the
 	// final count happens to equal the provisional count.
 	running := f.locateState(t)
@@ -152,10 +152,10 @@ func TestCommandQueryFindTokenHistoryLifetime(t *testing.T) {
 	if err != nil || frozen.View != complete.Find.ViewToken {
 		t.Fatal("shorthand must use the original search guard", err)
 	}
-	readRun(t, a, f.wait, "todo.open", cmdexec.Args{})
-	readRun(t, a, f.wait, "page.activate", cmdexec.Args{Page: p.id})
-	roots := len(a.commands.order)
-	if r := a.executeCLIUI(req, frozen); r.Error == nil || r.Error.Code != "view_changed" || len(a.commands.order) != roots {
+	readRun(t, a, f.wait, "todo.open", cmdexec.Empty{})
+	readRun(t, a, f.wait, "page.activate", cmdexec.Address{Page: p.id})
+	roots := a.commands.Len()
+	if r := a.executeCLIUI(req, frozen); r.Error == nil || r.Error.Code != "view_changed" || a.commands.Len() != roots {
 		t.Fatal("returning to the original page revived a frozen request", r.Error)
 	}
 	f.rejectFindToken(t, complete.Find.ViewToken)
@@ -164,10 +164,10 @@ func TestCommandQueryFindTokenHistoryLifetime(t *testing.T) {
 func TestCommandQueryFindTokenFilterCancellation(t *testing.T) {
 	f := newQueryFixture(t)
 	a, p := f.app, f.page
-	readRun(t, a, f.wait, "history.filters.clear", cmdexec.Args{})
+	readRun(t, a, f.wait, "history.filters.clear", cmdexec.Empty{})
 	start := func() cmdexec.Result {
 		t.Helper()
-		r := a.ExecuteUICommand(a.pageExportRequest("history.search", cmdexec.Args{Mode: "set", Query: cmdexec.Text("/message First")}))
+		r := a.ExecuteUICommand(a.pageExportRequest("history.search", historyMenuInput{Mode: "set", Query: cmdexec.Text("/message First")}))
 		if r.Status != "accepted" || !p.primaryJob.Busy {
 			t.Fatal("missing filter task", r.Status, r.Error)
 		}
@@ -187,9 +187,9 @@ func TestCommandQueryFindTokenFilterCancellation(t *testing.T) {
 	}
 	second := start()
 	current := f.locateState(t)
-	before, generation := len(a.commands.order), p.primaryJob.Seq
+	before, generation := a.commands.Len(), p.primaryJob.Seq
 	cancel(token, "view_changed")
-	if len(a.commands.order) != before || p.primaryJob.Seq != generation || !p.primaryJob.Busy {
+	if a.commands.Len() != before || p.primaryJob.Seq != generation || !p.primaryJob.Busy {
 		t.Fatal("an older cancellation reached another filter with the same expression")
 	}
 	cancel(current.Find.ViewToken, "")
@@ -203,7 +203,7 @@ func TestCommandQueryFindTokenTodo(t *testing.T) {
 	f := newQueryFixture(t)
 	a := f.app
 	original := f.locateState(t)
-	readRun(t, a, f.wait, "todo.open", cmdexec.Args{})
+	readRun(t, a, f.wait, "todo.open", cmdexec.Empty{})
 	f.page = a.current().current()
 	f.rejectFindToken(t, original.Find.ViewToken)
 	first := collabRun(t, a, f.page, "todo.create", collaboration.Request{Title: "One"}).Data.(collaboration.Result).ID
@@ -225,11 +225,11 @@ func TestCommandQueryFindTokenComparison(t *testing.T) {
 	queue := fileSelectionQueue(a)
 	f := queryFixture{app: a, page: cmp, req: req, queue: queue, wait: waitReadQueue(a, queue, t)}
 	token := f.objectFindToken(t)
-	readRun(t, a, f.wait, "file.select", cmdexec.Args{Path: "other.txt"})
+	readRun(t, a, f.wait, "file.select", fileSelectionInput{Path: "other.txt"})
 	if token != f.objectFindToken(t) {
 		t.Fatal("file selection invalidated a search over the same pair")
 	}
-	readRun(t, a, f.wait, "layout.panel", cmdexec.Args{Panel: "comparison-history", Visible: cmdexec.Bool(true)})
+	readRun(t, a, f.wait, "layout.panel", panelExample{Panel: "comparison-history", Visible: cmdexec.Bool(true)})
 	f.rejectFindToken(t, token)
 	pending := f.objectFindToken(t)
 	a.maintainComparisonHistoryRead()
@@ -241,14 +241,14 @@ func TestCommandQueryFindTokenComparison(t *testing.T) {
 	}
 	f.rejectFindToken(t, pending)
 	gap := f.objectFindToken(t)
-	readRun(t, a, f.wait, "file.select", cmdexec.Args{Path: "README.md"})
+	readRun(t, a, f.wait, "file.select", fileSelectionInput{Path: "README.md"})
 	if gap != f.objectFindToken(t) {
 		t.Fatal("unfiltered comparison history should be independent of file selection")
 	}
-	readRun(t, a, f.wait, "layout.panel", cmdexec.Args{Panel: "comparison-file-history", Visible: cmdexec.Bool(true)})
+	readRun(t, a, f.wait, "layout.panel", panelExample{Panel: "comparison-file-history", Visible: cmdexec.Bool(true)})
 	f.rejectFindToken(t, gap)
 	path := f.objectFindToken(t)
-	readRun(t, a, f.wait, "file.select", cmdexec.Args{Path: "other.txt"})
+	readRun(t, a, f.wait, "file.select", fileSelectionInput{Path: "other.txt"})
 	if v := f.page.comparison().Observe(); v.Path != "other.txt" || !v.FilterFile {
 		t.Fatal("expected a comparison scoped to the new file", v)
 	}
@@ -258,7 +258,7 @@ func TestCommandQueryFindTokenComparison(t *testing.T) {
 func TestCommandQueryFindTokenFailureDelivery(t *testing.T) {
 	f := newQueryFixture(t)
 	a, p := f.app, f.page
-	readRun(t, a, f.wait, "history.find", cmdexec.Args{Mode: "expression", Query: cmdexec.Text("/regex /hash [")})
+	readRun(t, a, f.wait, "history.find", historyMenuInput{Mode: "expression", Query: cmdexec.Text("/regex /hash [")})
 	start := f.locateState(t)
 	for p.historyLocate().status == "running" {
 		fileSelectionApply(t, f.queue)
@@ -273,8 +273,8 @@ func TestCommandQueryFindTokenFailureDelivery(t *testing.T) {
 func TestCommandQueryFindTokenIndexIdentity(t *testing.T) {
 	f := newQueryFixture(t)
 	a, p := f.app, f.page
-	readRun(t, a, f.wait, "history.filters.clear", cmdexec.Args{})
-	readRun(t, a, f.wait, "history.find", cmdexec.Args{Mode: "set", Query: cmdexec.Text("Second")})
+	readRun(t, a, f.wait, "history.filters.clear", cmdexec.Empty{})
+	readRun(t, a, f.wait, "history.find", historyMenuInput{Mode: "set", Query: cmdexec.Text("Second")})
 	original := f.locateState(t)
 	rows := historyProjectionToken(p)
 	// A restored list can reuse its visible rows and query while installing
@@ -320,7 +320,7 @@ func TestCommandQueryFindTokenExactSet(t *testing.T) {
 func TestCommandQueryFindTokenPreparationSkipsPreview(t *testing.T) {
 	f := newQueryFixture(t)
 	a, p := f.app, f.page
-	readRun(t, a, f.wait, "history.find", cmdexec.Args{Mode: "set", Query: cmdexec.Text("Second")})
+	readRun(t, a, f.wait, "history.find", historyMenuInput{Mode: "set", Query: cmdexec.Text("Second")})
 	state := f.locateState(t)
 	if state.Find.Status != "running" || state.Find.Count != 1 || p.historyFindCache.Query() == "" {
 		t.Fatal("expected a local preview before the Git scan")
@@ -346,7 +346,7 @@ func TestCommandQueryFindTokenEnrichment(t *testing.T) {
 	f := newQueryFixture(t)
 	a, p := f.app, f.page
 	a.prefs.HistoryBatch, a.prefs.AutoHistoryLimit = 1, 0
-	readRun(t, a, f.wait, "history.filters.clear", cmdexec.Args{})
+	readRun(t, a, f.wait, "history.filters.clear", cmdexec.Empty{})
 	if !p.timeline.More() || p.timeline.Len() != 1 || p.historyIndex == nil || p.enrich.state.Current(p.historyIndex) {
 		t.Fatal("expected an installed page with background work not yet initialized")
 	}
@@ -357,10 +357,10 @@ func TestCommandQueryFindTokenEnrichment(t *testing.T) {
 	if !p.enrich.task.Busy || !p.enrich.state.Current(p.historyIndex) || token() != initial {
 		t.Fatal("starting optional background work invalidated the installed list")
 	}
-	readRun(t, a, f.wait, "history.background", cmdexec.Args{Mode: "pause"})
+	readRun(t, a, f.wait, "history.background", backgroundInput{Mode: "pause"})
 	f.rejectFindToken(t, initial)
 	paused := token()
-	readRun(t, a, f.wait, "history.background", cmdexec.Args{Mode: "resume"})
+	readRun(t, a, f.wait, "history.background", backgroundInput{Mode: "resume"})
 	f.rejectFindToken(t, paused)
 	f.rejectFindToken(t, initial)
 	resumed := token()
@@ -391,11 +391,11 @@ func TestCommandQueryFindTokenEnrichment(t *testing.T) {
 	if !p.enrich.state.Progress().Complete || token() != retried {
 		t.Fatal("background completion invalidated the search guard")
 	}
-	before := len(a.commands.order)
-	if r := a.ExecuteUICommand(stop); r.Status != "rejected" || len(a.commands.order) != before || a.current().suspension.Paused() {
+	before := a.commands.Len()
+	if r := a.ExecuteUICommand(stop); r.Status != "rejected" || a.commands.Len() != before || a.current().suspension.Paused() {
 		t.Fatal("retired background control affected the page", r.Status, r.Error)
 	}
-	readRun(t, a, f.wait, "history.load", cmdexec.Args{Mode: "next"})
+	readRun(t, a, f.wait, "history.load", historyMenuInput{Mode: "next"})
 	f.rejectFindToken(t, retried)
 }
 
@@ -403,7 +403,7 @@ func TestCommandQueryFindTokenRetiredBackground(t *testing.T) {
 	f := newQueryFixture(t)
 	a, p := f.app, f.page
 	a.prefs.HistoryBatch, a.prefs.AutoHistoryLimit = 1, 0
-	readRun(t, a, f.wait, "history.filters.clear", cmdexec.Args{})
+	readRun(t, a, f.wait, "history.filters.clear", cmdexec.Empty{})
 	a.current().suspension = history.Suspended(true)
 	ui.NewTester(func(c *ui.Context) { a.advanceHistoryWorkers(c) }, 1100, 500)
 	old := a.backgroundRequest(a.current(), p, "resume")
@@ -411,13 +411,13 @@ func TestCommandQueryFindTokenRetiredBackground(t *testing.T) {
 	if !p.enrich.state.Current(p.historyIndex) || p.enrich.state.Progress().Started.IsZero() || p.enrich.state.Progress().Complete {
 		t.Fatal("expected paused enrichment")
 	}
-	readRun(t, a, f.wait, "history.search", cmdexec.Args{Mode: "set", Query: cmdexec.Text("/message First")})
+	readRun(t, a, f.wait, "history.search", historyMenuInput{Mode: "set", Query: cmdexec.Text("/message First")})
 	if p.enrich.state.Current(p.historyIndex) {
 		t.Fatal("the filter did not install a new index")
 	}
 	f.rejectFindToken(t, token)
-	before := len(a.commands.order)
-	if r := a.ExecuteUICommand(old); r.Status != "rejected" || len(a.commands.order) != before || !a.current().suspension.Paused() {
+	before := a.commands.Len()
+	if r := a.ExecuteUICommand(old); r.Status != "rejected" || a.commands.Len() != before || !a.current().suspension.Paused() {
 		t.Fatal("retired index still accepted its old background action", r.Status, r.Error)
 	}
 }

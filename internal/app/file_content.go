@@ -1,5 +1,8 @@
 package app
 
+// Cross-feature coordination. Install page content with the repository reader and manage the
+// shared file cache lifetime.
+
 import (
 	"fmt"
 
@@ -18,10 +21,10 @@ func (a *App) installFileContent(p *page, v *filecontent.Content) {
 	}
 	p.fileBody = p.fileBody.WithContent(v, instance)
 	p.bodyDocumentVersion++
-	p.pageState = p.withSource(v.Revision, v.Path)
+	p.installPageState(p.withSource(v.Revision, v.Path))
 	if v.NoticeOnly {
 		p.installPreview(1)
-		p.info = p.info.WithNotice(v.Message)
+		p.installDetailState(p.info.WithNotice(v.Message))
 		return
 	}
 
@@ -36,7 +39,7 @@ func (a *App) installFileContent(p *page, v *filecontent.Content) {
 	setLoadedFileStats(p, v.Stats)
 
 	a.installMarkdownRead(p, v.Repo, v.Revision, v.Path, v.Binding)
-	p.info = p.info.WithNotice(v.Message)
+	p.installDetailState(p.info.WithNotice(v.Message))
 	if v.Mode == 1 || !p.hasDiff() {
 		p.installPreview(1)
 	}
@@ -47,15 +50,19 @@ func (a *App) installFileContent(p *page, v *filecontent.Content) {
 			p.bodyReadingVersion++
 			p.bodyDelivery = filebodyview.Delivery{Kind: "reveal", Version: p.bodyReadingVersion}
 		}
-		p.notes = p.notes.WithLine(0)
+		p.installDiscussionState(p.notes.WithLine(0))
 	}
 	restoreReadingPreview(p)
 	if anchor := p.notes.Comment(); anchor != nil && anchor.Path == p.currentPath && p.hasDiff() {
 		a.revealCommentLine(p, anchor.Side, anchor.Line)
-		p.notes = p.notes.WithComment(nil)
+		p.installDiscussionState(p.notes.WithComment(nil))
 	}
 }
 
 func (a *App) fileReader() filecontent.Reader {
 	return filecontent.Reader{Cache: &a.fileCache, Renderer: a.renderer, BlockKey: clipboardKey}
 }
+
+func (a *App) closeFileCache()                   { a.fileCache.Close() }
+func (a *App) clearFileCache()                   { a.fileCache.Clear() }
+func (a *App) fileCacheUsage() filecontent.Usage { return a.fileCache.Usage() }

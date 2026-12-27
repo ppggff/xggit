@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"xggit/internal/feature/sidebar"
 	"xggit/internal/pathlabel"
 
 	"github.com/egoist/mygo/ui"
@@ -39,13 +40,13 @@ func TestBranchNameRuneBoundariesAndSiblingFocus(t *testing.T) {
 		label := prefix + mid + "-0123456789-abcdefgh"
 		rows = append(rows, sideRow{Kind: "branch", Target: "refs/heads/" + label, Label: label})
 	}
-	focus := branchLabelFocus(rows, "")
+	focus := sidebar.BranchLabelFocus(rows, "")
 	for i := range rows {
 		if focus[i] != len([]rune(prefix))+3 {
 			t.Fatal("sibling focus", focus)
 		}
 	}
-	if got := branchLabelFocus(rows, "🙂/Long"); got[0] != len([]rune("topic/中文"))+1 {
+	if got := sidebar.BranchLabelFocus(rows, "🙂/Long"); got[0] != len([]rune("topic/中文"))+1 {
 		t.Fatal("query focus", got)
 	}
 }
@@ -110,7 +111,7 @@ func BenchmarkFocusSuffix(b *testing.B) {
 	}
 	b.ReportAllocs()
 	for b.Loop() {
-		if got := branchLabelFocus(rows, ""); len(got) != len(rows) {
+		if got := sidebar.BranchLabelFocus(rows, ""); len(got) != len(rows) {
 			b.Fatal(len(got))
 		}
 	}

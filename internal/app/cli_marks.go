@@ -1,5 +1,6 @@
-// Cross-feature coordination. Resolve mark targets against the current document and author.
 package app
+
+// Cross-feature coordination. Resolve mark targets against the current document and author.
 
 import (
 	"slices"
@@ -88,7 +89,7 @@ func (a *App) cliMark(req automation.Request, r automation.UIRequest, g cliScope
 }
 
 func (a *App) submitCLIMark(id string, admitted cli.Admission, group cli.MarkGroup) automation.Response {
-	args := cmdexec.Args{Target: strconv.FormatUint(group.Number, 10), Revision: strconv.FormatUint(group.Revision, 10)}
+	args := markInput{Target: strconv.FormatUint(group.Number, 10), Revision: strconv.FormatUint(group.Revision, 10)}
 	a.automation.ui.markAdmission = &admitted
 	defer func() { a.automation.ui.markAdmission = nil }()
 	res := a.ExecuteUICommand(UICommandRequest{Version: UICommandSchema, ID: id, Arguments: cmdexec.EncodeArgs(args), Source: "automation"})
@@ -160,4 +161,10 @@ func (a *App) cliMarkProjection(group cli.MarkGroup, s *session, p *page) automa
 		}{group, group.Number}})
 	}
 	return cli.Response(map[string]any{"schemaVersion": 1, "status": "current", "group": group}, true)
+}
+
+type markInput struct {
+	cmdexec.Empty
+	Target   string `json:"target,omitempty"`
+	Revision string `json:"revision,omitempty"`
 }

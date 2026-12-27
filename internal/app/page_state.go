@@ -1,7 +1,11 @@
 package app
 
+// Cross-feature coordination. Replace the shared page identity, reading target and notice as
+// one value.
+
 import (
 	"slices"
+	"xggit/internal/operation"
 
 	"xggit/internal/gitread"
 	"xggit/internal/pagekind"
@@ -13,10 +17,10 @@ import (
 // changed copy, and a page takes a new state only as a whole, so what a read,
 // a receipt or a display has captured never changes underneath it.
 type pageState struct {
-	id, title string
-	kind      pagekind.Kind
-	repo      *gitread.Repo
-	onlyFile  bool // a file history shows only the changes of its file
+	id, title, notice string
+	kind              pagekind.Kind
+	repo              *gitread.Repo
+	onlyFile          bool // a file history shows only the changes of its file
 
 	readtarget.ReadingTarget
 	commit                gitread.Commit
@@ -33,6 +37,11 @@ func (s pageState) withID(id string) pageState {
 
 func (s pageState) withTitle(title string) pageState {
 	s.title = title
+	return s
+}
+
+func (s pageState) withNotice(notice string) pageState {
+	s.notice = notice
 	return s
 }
 
@@ -123,3 +132,30 @@ func (s pageState) detached() pageState {
 // installPreview changes only the mode of an installed reading target.
 // Delivery and focus belong to the command or restore that selected the view.
 func (p *page) installPreview(preview int) { p.pageState = p.withPreview(preview) }
+
+func (p *page) installPageState(next pageState) { p.pageState = next }
+
+// The live identity is assigned once, before any feature supplies a default.
+func newPageShell(repo *gitread.Repo, title string, kind pagekind.Kind) *page {
+	return &page{pageState: pageState{id: operation.Token(), repo: repo, title: title, kind: kind, onlyFile: true}, commandInstance: historyCommandIdentity.Add(1)}
+}
+
+// Projections never enter the page roster or acquire a command identity.
+func pageProjection(state pageState) *page { return &page{pageState: state.withNotice("")} }
+
+func (p *page) frozenReadingPage() *page {
+	snapshot := &page{pageState: p.detached().withNotice(""), commandInstance: p.commandInstance, loadingSnapshot: true}
+	if p.readingOptions != nil {
+		options := *p.readingOptions
+		snapshot.readingOptions = &options
+	}
+	return snapshot
+}
+
+// commandIdentity numbers the pages the same way.
+func (p *page) commandIdentity() uint64 {
+	if p.commandInstance == 0 {
+		p.commandInstance = historyCommandIdentity.Add(1)
+	}
+	return p.commandInstance
+}

@@ -1,5 +1,8 @@
 package app
 
+// Cross-feature coordination. Resolve a catalog activation to a live session and transfer its
+// navigation trail.
+
 import (
 	"context"
 	"encoding/json"
@@ -15,7 +18,6 @@ import (
 	"xggit/internal/historyread"
 	"xggit/internal/pagekind"
 	"xggit/internal/sourceaccess"
-	"xggit/internal/workspacenav"
 )
 
 type catalogActivationIntent struct {
@@ -102,7 +104,7 @@ func cloneCatalogReading(reading savedSession) (savedSession, error) {
 	return out, nil
 }
 
-func (a *App) prepareCatalogActivation(args cmdexec.Args, admittedDefault *gitread.Executor) (*catalogActivationIntent, *gitread.Binding, error) {
+func (a *App) prepareCatalogActivation(args catalog.EntryRequest, admittedDefault *gitread.Executor) (*catalogActivationIntent, *gitread.Binding, error) {
 	source, err := catalog.PrepareOpening(a.catalogHost(), args.Repository, args.ProjectionToken)
 	if err != nil {
 		return nil, nil, err
@@ -162,7 +164,8 @@ func (a *App) prepareCatalogActivation(args cmdexec.Args, admittedDefault *gitre
 	return v, binding, nil
 }
 
-func (a *App) resolveCatalogActivation(args cmdexec.Args) (*readLifecycleIntent, error) {
+func (h catalogHost) ActivateCatalogEntry(args catalog.EntryRequest) (feature.Intent[catalog.Host], error) {
+	a := h.a
 	v, binding, err := a.prepareCatalogActivation(args, nil)
 	if err != nil {
 		return nil, err
@@ -172,7 +175,8 @@ func (a *App) resolveCatalogActivation(args cmdexec.Args) (*readLifecycleIntent,
 		state = a.lifecycleValue(v.owner, v.page, v.page.repo, "requested")
 	}
 	state.Operation = catalog.ActivateCommand
-	return &readLifecycleIntent{id: catalog.ActivateCommand, route: catalog.ActivateCommand, args: args, application: true, location: v.source.Location(), binding: binding, catalogActivation: v, state: state}, nil
+	work := &readLifecycleIntent{operation: (*App).applyCatalogActivation, id: catalog.ActivateCommand, route: catalog.ActivateCommand, application: true, location: v.source.Location(), binding: binding, catalogActivation: v, state: state}
+	return coordinateRead[catalog.Host](a, work), nil
 }
 
 func (a *App) catalogActivationValid(v *catalogActivationIntent) bool {
@@ -202,15 +206,15 @@ func (a *App) applyCatalogActivation(e *cmdexec.Execution) error {
 			saved := pageSnapshot(p)
 			p.awaitRestore(&saved)
 		}
-		p.primaryJob.Stop()
-		p.detailJob.Stop()
-		p.statsJob.Stop()
-		p.fileJob.Stop()
+		p.stopPrimaryRead()
+		p.stopDetailRead()
+		p.stopStatsRead()
+		p.stopFileRead()
 		a.restoreCommandPage(e, a.commands.activeTask, v.owner, p)
 		return nil
 	}
 	location, expected := v.source.Location(), v.source.Expected()
-	a.taskNamed(&a.openJob, location, "open-repository", func(ctx context.Context) (func(), error) {
+	a.taskNamed(a.repositoryOpenSlot(), location, "open-repository", func(ctx context.Context) (func(), error) {
 		prepared, err := historyread.Discover(ctx, location, expected)
 		if err != nil {
 			return nil, err
@@ -241,14 +245,14 @@ func (a *App) installCatalogActivation(e *cmdexec.Execution, prepared historyrea
 		return failCatalogWrite(e, err)
 	}
 	for _, effect := range found.Effects {
-		if !a.publishReadModel(e, effect.Kind, effect.Before, effect.After, func() { a.navigator = a.navigator.WithDirty(true) }) {
+		if !a.publishReadModel(e, effect.Kind, effect.Before, effect.After, func() { a.invalidateNavigator() }) {
 			return cmdkernel.ErrClosed
 		}
 	}
 	found.Install(a.catalogHost())
 	s := newRepositorySession(prepared)
 	if entry := a.catalog.Snapshot().Entries[v.source.Reference().EntryID]; entry.Managed {
-		s.displayName = entry.Name
+		s.installDisplayName(entry.Name)
 	}
 	if v.saved != nil {
 		a.restoreSession(s, *v.saved)
@@ -266,7 +270,7 @@ func (a *App) installCatalogActivation(e *cmdexec.Execution, prepared historyrea
 			v.focus = a.navigationFocus()
 		}
 		v.replacedForeground = previous == v.foreground && previous != nil && previous.unavailable.Present() && !a.sessions.Contains(previous) && a.current() == s
-		a.navigator = a.navigator.WithDirty(true)
+		a.invalidateNavigator()
 		a.forgetClosedCatalogReading(v.source.Location())
 	}) {
 		return cmdkernel.ErrClosed
@@ -279,13 +283,6 @@ func (a *App) installCatalogActivation(e *cmdexec.Execution, prepared historyrea
 		a.history(s, v.page, false)
 	}
 	return nil
-}
-
-func newRepositorySession(prepared historyread.Repository) *session {
-	r := prepared.Repo
-	p := newPage(r, "历史", pagekind.History)
-	p.sidebar = p.sidebar.WithSort("名称")
-	return &session{commandEpoch: historyCommandIdentity.Add(1), repo: r, refs: prepared.Refs, worktrees: prepared.Worktrees, stashes: prepared.Stashes, pages: workspacenav.Of(p), workPages: map[string]*page{r.Path: p}}
 }
 
 // Read completion coordinates its original activation and optional dismissal.
@@ -376,7 +373,7 @@ func (a *App) observeCatalogActivationSteering(current *cmdexec.Execution, recei
 		return
 	}
 	a.steerStartup()
-	for _, e := range a.commands.executions {
+	for _, e := range a.commands.All() {
 		if e == current || e.Admission >= current.Admission || lifecycleOf(e) == nil || !e.Kernel.Running() {
 			continue
 		}

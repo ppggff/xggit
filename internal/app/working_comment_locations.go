@@ -71,7 +71,7 @@ func (a *App) maintainWorkingCommentLocations(s *session, p *page) {
 		return
 	}
 	display := a.externalDisplay()
-	a.taskRepo(&p.sourceJob, repo, "check-comment-locations", func(ctx context.Context) (func(), error) {
+	a.taskRepo(p.sourceReadSlot(), repo, "check-comment-locations", func(ctx context.Context) (func(), error) {
 		rows := workingcommentread.Read(ctx, repo, anchors)
 		return func() {
 			if a.externalWindow.Foreground() && display == a.externalDisplay() && a.foregroundPage(s, p) && key == a.workingCommentLocationKey(s, p) {
@@ -97,11 +97,11 @@ func (a *App) verifyWorkingComment(ctx context.Context, repo *gitread.Repo, anch
 }
 
 func (a *App) openWorkingCommentLocation(v *readLifecycleIntent) {
-	s, p, target, loc := v.owner, v.origin, v.args.Target, v.commentLocation
+	s, p, target, loc := v.owner, v.origin, v.noteTarget, v.commentLocation
 	repo, anchor := loc.repo, loc.anchor
 	thread := strings.TrimPrefix(target, "thread:")
 	e := a.commands.active
-	a.taskRepo(&loc.page.sourceJob, repo, "locate-working-comment", func(ctx context.Context) (func(), error) {
+	a.taskRepo(loc.page.sourceReadSlot(), repo, "locate-working-comment", func(ctx context.Context) (func(), error) {
 		row := workingcommentread.Read(ctx, repo, map[string]collaboration.Anchor{thread: anchor})[thread]
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
@@ -134,7 +134,7 @@ func (a *App) openWorkingCommentLocation(v *readLifecycleIntent) {
 			} else if anchor.Kind == "line" {
 				q.reopenFile(row.Path)
 				q.notes = q.notes.WithComment(&location)
-				q.fileBody = q.fileBody.WithFull(true)
+				q.installBodyState(q.fileBody.WithFull(true))
 				view.Expanded = map[string]bool{anchorEditor(anchor): true}
 			}
 			q.installCollaborationView(view)

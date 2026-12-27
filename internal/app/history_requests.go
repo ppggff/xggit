@@ -1,7 +1,7 @@
 package app
 
-// Cross-feature coordination. Join the original command or restore with Git
-// tasks, saved searches and navigation.
+// Cross-feature coordination. Join the original command or restore with Git tasks, saved
+// searches and navigation.
 
 import (
 	"fmt"
@@ -19,7 +19,7 @@ func (a *App) history(s *session, p *page, more bool) {
 func (a *App) historyMode(s *session, p *page, more, all bool, applied ...gitread.Query) {
 	execution := a.commands.active
 	if execution == nil || execution.Kernel == nil || lifecycleOf(execution) == nil && undoOf(execution) == nil || !a.taskOwnerAllowed(execution, a.commands.activeTask) {
-		a.error = "历史读取缺少正式执行合同"
+		a.reportError("历史读取缺少正式执行合同")
 		if execution != nil && execution.Kernel != nil {
 			execution.Fail("missing_history_contract", a.error)
 		}
@@ -30,7 +30,7 @@ func (a *App) historyMode(s *session, p *page, more, all bool, applied ...gitrea
 		execution.Fail("missing_history_contract", err.Error())
 		return
 	}
-	plan.resources = a.repositoryTaskResources(execution, &p.primaryJob, p.repo)
+	plan.resources = a.repositoryTaskResources(execution, p.primaryReadSlot(), p.repo)
 	a.beginHistoryRead(plan, a.commands.activeTask)
 }
 
@@ -76,7 +76,7 @@ func (a *App) retryQuery(s *session, p *page) error {
 	if f.Kind == "code" {
 		a.searchText(p, f.Query.Text, f.Query.Regexp, true)
 	} else {
-		p.retryHistory = cloneQueryFailure(f)
+		p.retryHistory = f
 		p.recordSearch = true
 		a.historyMode(s, p, false, f.All)
 	}
@@ -95,7 +95,7 @@ func (a *App) applyHistoryInputs(e *cmdexec.Execution) error {
 	b, z, changed := v.inputs.Targets()
 	if changed {
 		if !a.publishReadModel(e, "history.inputs.applied", b, z, func() {
-			convert := v.args.Mode == "convert"
+			convert := v.historyPlan.Mode == "convert"
 			p.timeline = p.timeline.EditedInputs(v.inputs, convert)
 			if convert {
 				p.historyFindRevision++
@@ -109,7 +109,7 @@ func (a *App) applyHistoryInputs(e *cmdexec.Execution) error {
 		}
 	}
 	if v.route == "code.search" {
-		return a.applyPageCreation(v)
+		return v.pageAction.Apply(pageDestination{a, e, v})
 	}
 	if v.id == "history.search" && v.inputs.Kind() == "版本代码" {
 		a.search(p)
@@ -128,10 +128,10 @@ func (a *App) cancelLocationExecution(e *cmdexec.Execution, code, message string
 	}
 	e.Kernel.Cancel(code, message)
 	if source.locationJob.Command != nil && source.locationJob.Command.Execution == e {
-		source.locationJob.Stop()
+		source.stopLocationRead()
 	}
 	if destination != nil {
-		for _, j := range []*cmdexec.Slot{&destination.detailJob, &destination.fileJob, &destination.treeJob} {
+		for _, j := range []*cmdexec.Slot{destination.detailReadSlot(), destination.fileReadSlot(), destination.treeReadSlot()} {
 			if j.Command != nil && j.Command.Execution == e {
 				j.Stop()
 			}
@@ -167,3 +167,5 @@ func historyRowForMetadata(p *page, id string) gitread.Commit {
 	}
 	return gitread.Commit{}
 }
+
+func (p *page) requestSearchRecord() { p.recordSearch = true }

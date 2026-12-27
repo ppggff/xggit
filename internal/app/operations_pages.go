@@ -1,5 +1,8 @@
 package app
 
+// Cross-feature coordination. Bind operation history to the active repository and its linked
+// diagnostic records.
+
 import (
 	"xggit/internal/feature"
 	"xggit/internal/feature/logs"
@@ -30,4 +33,8 @@ func (h operationsHost) Diagnostics(operation, task string) (*feature.Step, erro
 		return nil, err
 	}
 	return feature.NewStep(console, opening)
+}
+
+func (a *App) setOperationsWindow(open bool, session uint64) {
+	a.operations.State = a.operations.State.WithOpen(open, session)
 }

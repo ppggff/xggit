@@ -1,6 +1,7 @@
-// Cross-feature coordination. Bridge this owner's checkpoint to the
-// original workspace schema without replaying its commands.
 package app
+
+// Cross-feature coordination. Store the activity window's saved panel state without starting
+// its tasks.
 
 import (
 	"xggit/internal/workspacesnapshot"

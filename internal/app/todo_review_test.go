@@ -13,8 +13,8 @@ func TestTodoReviewFiltersAndEnglishControls(t *testing.T) {
 	a, history, wait := collaborationFixture(t)
 	branch := strings.Repeat("long-segment/", 16) + "branch-tail"
 	creationGit(t, history.repo.Path, "branch", branch)
-	readRun(t, a, wait, "repo.open", cmdexec.Args{Path: history.repo.Path})
-	readRun(t, a, wait, "todo.open", cmdexec.Args{})
+	readRun(t, a, wait, "repo.open", sourceExample{Path: history.repo.Path})
+	readRun(t, a, wait, "todo.open", cmdexec.Empty{})
 	s, p := a.current(), a.current().current()
 	set := func(kind, target, status string) {
 		t.Helper()
@@ -58,7 +58,7 @@ func TestTodoReviewFiltersAndEnglishControls(t *testing.T) {
 	if view := p.todoListValue(); view.Filter != "" || view.Tag != "composite" || view.Branch != "refs/heads/"+branch {
 		t.Fatal("clear status changed unrelated page filters")
 	}
-	r, _ := a.UICommandResult(a.commands.order[len(a.commands.order)-1])
+	r, _ := a.UICommandResult(a.commands.LatestID())
 	if r.CommandID != "collaboration.view" || r.Status != "completed" {
 		t.Fatalf("clear did not complete its stable command: %+v", r)
 	}

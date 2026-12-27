@@ -1,15 +1,19 @@
 package app
 
+// Cross-feature coordination. Bind result rows and selection tokens to the active page and
+// its current projection.
+
 import (
 	"fmt"
 	"xggit/internal/feature"
 	"xggit/internal/gitread"
 	"xggit/internal/pagekind"
+	"xggit/internal/rowset"
 )
 
 type resultProjectionIdentity struct {
-	blame                 *gitread.BlameLine
-	match                 *gitread.Match
+	blame                 rowset.Identity[gitread.BlameLine]
+	match                 rowset.Identity[gitread.Match]
 	kind                  pagekind.Kind
 	revision, path        string
 	count                 int
@@ -23,17 +27,15 @@ type resultProjectionIdentity struct {
 func resultProjection(p *page) *resultProjectionIdentity {
 	v := &p.resultIdentity
 	p.commandIdentity()
-	var b *gitread.BlameLine
-	var m *gitread.Match
-	matches, chosen := p.search.Matches(), p.search.Marked()
-	n, row := len(matches), p.search.Row()
+	var b rowset.Identity[gitread.BlameLine]
+	var m rowset.Identity[gitread.Match]
+	chosen := p.search.Marked()
+	n, row := p.search.Count(), p.search.Row()
 	if p.kind == pagekind.Blame {
-		n, row = len(p.blame.Lines()), p.blame.Row()
-		if n > 0 {
-			b = &p.blame.Lines()[0]
-		}
-	} else if n > 0 {
-		m = &matches[0]
+		n, row = p.blame.Count(), p.blame.Row()
+		b = p.blame.Identity()
+	} else {
+		m = p.search.Identity()
 	}
 	if v.projection == 0 || v.blame != b || v.match != m || v.kind != p.kind || v.revision != p.sourceRev || v.path != p.currentPath || v.count != n || v.generation != p.primaryJob.Seq {
 		v.blame, v.match, v.kind, v.revision, v.path, v.count, v.generation = b, m, p.kind, p.sourceRev, p.currentPath, n, p.primaryJob.Seq

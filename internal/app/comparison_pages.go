@@ -1,5 +1,8 @@
 package app
 
+// Cross-feature coordination. Coordinate comparison visits, configuration changes and the
+// resulting detail reads.
+
 import (
 	"context"
 	"fmt"
@@ -67,7 +70,7 @@ func (h comparisonHost) Front(repository, id string) error {
 	s, p := h.owner, h.page
 	if repository != "" || id != "" {
 		var err error
-		if s, p, err = h.a.commandOwnerPage(cmdexec.Args{Repository: repository, Page: id}, func(p *page) bool { return p != nil }); err != nil {
+		if s, p, err = h.a.commandOwnerPage(cmdexec.Address{Repository: repository, Page: id}, func(p *page) bool { return p != nil }); err != nil {
 			return err
 		}
 	}
@@ -96,8 +99,8 @@ func (h comparisonHost) Lifecycle(phase string) feature.LifecycleSummary {
 	return h.a.lifecycleValue(h.owner, h.page, h.page.repo, phase)
 }
 
-func (h comparisonHost) Publish(e *cmdexec.Execution, kind string, before, after cmdkernel.Facts, apply func()) bool {
-	return h.a.publishReadModel(e, kind, cmdkernel.Target{Facts: before}, cmdkernel.Target{Facts: after}, apply)
+func (h comparisonHost) Publish(e *cmdexec.Execution, kind string, before, after cmdkernel.Facts, apply func(compare.Display)) bool {
+	return h.a.publishReadModel(e, kind, cmdkernel.Target{Facts: before}, cmdkernel.Target{Facts: after}, func() { apply(h) })
 }
 
 func (h comparisonHost) ReadDetails(e *cmdexec.Execution) { h.a.readCommandDetail(e, h.page) }
@@ -112,7 +115,7 @@ func (h comparisonHost) ShowCommit(commit gitread.Commit, visit compare.Visit) {
 	}
 	p.showDetails(func() detailTarget {
 		h.a.applySelectedCommitState(p, commit)
-		p.timeline = p.timeline.Selecting([]string{commit.OID})
+		p.installTimeline(p.timeline.Selecting([]string{commit.OID}))
 		p.compare = p.compare.WithVisit(visit)
 		p.unlimitTarget()
 		return detailTarget{selected: true}
@@ -129,13 +132,13 @@ func (h comparisonHost) ShowCompared() {
 	p.showDetails(func() detailTarget {
 		p.endVisit()
 		p.compare = p.compare.WithEnds(visit.Ends)
-		p.timeline = p.timeline.Selecting(saved.Selected)
+		p.installTimeline(p.timeline.Selecting(saved.Selected))
 		p.installTarget(visit.Target)
-		p.pageState = p.withCommit(visit.Commit).withMode(saved.Mode)
-		p.info = p.info.WithParent(saved.Parent)
-		p.info = p.info.WithInfo(saved.InfoOpen)
-		p.fileBody = p.fileBody.WithContext(saved.DiffContext, saved.FullContext)
-		p.files = p.files.Viewed(saved.savedFiles(), saved.Comparison)
+		p.installPageState(p.withCommit(visit.Commit).withMode(saved.Mode))
+		p.installDetailState(p.info.WithParent(saved.Parent))
+		p.installDetailState(p.info.WithInfo(saved.InfoOpen))
+		p.installBodyState(p.fileBody.WithContext(saved.DiffContext, saved.FullContext))
+		p.installFilesState(p.files.Viewed(saved.savedFiles(), saved.Comparison))
 		next := detailTarget{selected: true, path: visit.Path}
 		if next.path != "" {
 			next.reading = saved
@@ -150,19 +153,19 @@ func (p *page) endVisit() { p.compare, p.compared = p.compare.WithoutVisit(), ni
 
 // showDetails starts the details with a fresh view, which change may fill.
 func (p *page) showDetails(change func() detailTarget) {
-	p.info = p.info.WithHidden(false)
-	p.files = p.files.Fresh()
-	p.detail.park(change())
+	p.installDetailState(p.info.WithHidden(false))
+	p.installFilesState(p.files.Fresh())
+	p.parkDetail(change())
 }
 
 func (h comparisonHost) ShowConfigured(next feature.ConfigurationSummary, swapped bool) {
 	p := h.page
 	if swapped && p.comparison().Explicit() || p.kind == pagekind.Working && p.Scope != next.Scope {
-		p.detail.next.selected = true
+		p.expectDetailSelection(true)
 	}
 	p.configureReading(next, swapped)
-	p.info = p.info.WithPart(next.Part).WithParent(next.Parent - 1)
-	p.detail.park(detailTarget{selected: p.detail.next.selected, path: p.currentPath})
+	p.installDetailState(p.info.WithPart(next.Part).WithParent(next.Parent - 1))
+	p.parkDetail(detailTarget{selected: p.detail.next.selected, path: p.currentPath})
 }
 
 func (p *page) installComparisonEnds(pair [2]gitread.Commit) {
@@ -171,7 +174,7 @@ func (p *page) installComparisonEnds(pair [2]gitread.Commit) {
 	}
 	p.compare = p.compare.WithEnds(pair)
 	if p.kind == pagekind.Compare && !p.compare.Visiting() && pair[1].OID != "" && pair[1].OID == p.Comparison.New {
-		p.pageState = p.withCommit(pair[1])
+		p.installPageState(p.withCommit(pair[1]))
 	}
 }
 
@@ -251,3 +254,12 @@ func (a *App) maintainComparisonHistoryRead() {
 		}, err
 	})
 }
+
+func (p *page) installComparisonState(next compare.State) { p.compare = next }
+
+func (p *page) copyDisplayedComparison(snapshot *page) {
+	snapshot.compare = p.compare.OfDetails()
+	snapshot.compared = p.compared
+}
+
+func (a *App) stopComparisonHistory() { a.comparisonHistoryRead.job.Stop() }

@@ -92,19 +92,19 @@ func TestAnotherTargetDropsTheLastFileReading(t *testing.T) {
 		t.Error("another commit keeps the last target", p.pageState)
 	}
 	p.pageState = p.withMode(1).withScope("staged")
-	r := selectHistory(t, a, p, cmdexec.Args{Mode: "replace", Commits: []string{second.OID, first.OID}})
+	r := selectHistory(t, a, p, historyChoiceInput{Mode: "replace", Commits: []string{second.OID, first.OID}})
 	if p.commit.OID != first.OID || p.mode != 0 || p.Scope != "" || p.Comparison.Old != second.OID {
 		t.Error("two commits keep the last target", p.pageState)
 	}
 	wait(r)
-	readRun(t, a, wait, "comparison.pin", cmdexec.Args{})
+	readRun(t, a, wait, "comparison.pin", cmdexec.Empty{})
 	p = a.current().current()
 	p.pageState = p.withMode(1)
-	readRun(t, a, wait, "comparison.inspect", cmdexec.Args{Target: second.OID})
+	readRun(t, a, wait, "comparison.inspect", compareExample{Target: second.OID})
 	if p.commit.OID != second.OID || p.mode != 0 {
 		t.Error("the inspected commit keeps the comparison's mode", p.pageState)
 	}
-	readRun(t, a, wait, "comparison.inspect", cmdexec.Args{})
+	readRun(t, a, wait, "comparison.inspect", cmdexec.Empty{})
 	if p.mode != 1 {
 		t.Error("the comparison came back in another mode", p.pageState)
 	}
@@ -117,7 +117,7 @@ func TestExportedDiffKeepsWhitespaceChanges(t *testing.T) {
 	comparison := p.Comparison
 	comparison.IgnoreSpace = true
 	p.pageState = p.withComparison(comparison)
-	readRun(t, a, wait, "artifact.open", cmdexec.Args{Kind: "diff"})
+	readRun(t, a, wait, "artifact.open", tabExample{Kind: "diff"})
 	if q := a.current().current(); q == p || q.kind != pagekind.Artifact || q.Comparison.IgnoreSpace || q.Comparison.New != comparison.New || !p.Comparison.IgnoreSpace {
 		t.Error("the exported diff follows the page's whitespace option", q.pageState)
 	}

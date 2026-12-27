@@ -35,7 +35,7 @@ func TestShellUIRealSSHOpeningFailureCancelAndExplicitRepositoryClose(t *testing
 			a.bindingFactory.Close()
 		}
 	})
-	args := cmdexec.Args{Host: f.Host, Path: f.Repo, Git: dir + "/git", Adapter: "ssh-native"}
+	args := sourceExample{Host: f.Host, Path: f.Repo, Git: dir + "/git", Adapter: "ssh-native"}
 	run := func() cmdexec.Result {
 		t.Helper()
 		return waitReadLifecycle(t, a, q, a.ExecuteUICommand(a.pageExportRequest("repo.ssh.open", args)))
@@ -89,7 +89,7 @@ func TestShellUIRealSSHOpeningFailureCancelAndExplicitRepositoryClose(t *testing
 	if err := tt.ChooseMenuItem("关闭当前仓库"); err != nil {
 		t.Fatal(err)
 	}
-	closed := mustUICommandResult(t, a, a.commands.order[len(a.commands.order)-1])
+	closed := mustUICommandResult(t, a, a.commands.LatestID())
 	if closed.CommandID != "repo.close" || closed.Status != "completed" || a.current() != nil || len(closed.Receipts) == 0 {
 		t.Fatal("actual root close lost original SSH owner", closed.Status, closed.Error, a.error)
 	}

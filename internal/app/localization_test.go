@@ -25,6 +25,7 @@ import (
 
 func TestEnglishCatalogCoversExplicitKeys(t *testing.T) {
 	paths, _ := filepath.Glob("*.go")
+	paths = append(paths, "../feature/history/applied.go", "../feature/sidebar/presentation.go", "../pagekind/title.go")
 	for _, path := range paths {
 		if strings.HasSuffix(path, "_test.go") {
 			continue
@@ -45,7 +46,7 @@ func TestEnglishCatalogCoversExplicitKeys(t *testing.T) {
 			case *ast.SelectorExpr:
 				name = f.Sel.Name
 			}
-			if name != "tr" && name != "t" {
+			if name != "tr" && name != "t" && !(name == "text" && path == "../pagekind/title.go") {
 				return true
 			}
 			for _, arg := range call.Args {
@@ -127,7 +128,7 @@ func TestEnglishNavigationAndRepositoryData(t *testing.T) {
 	}
 	for _, theme := range []string{"", "gitweb"} {
 		a.colors = colors.New(theme, nil)
-		auxiliaryRun(t, a, "navigation.open", cmdexec.Args{})
+		auxiliaryRun(t, a, "navigation.open", cmdexec.Empty{})
 		tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(a.colors.Theme()); a.paletteView(c) }, 500, 500)
 		tt.SetLocale("en")
 		if !tt.HasText("Repository") && !tt.HasText("History") {

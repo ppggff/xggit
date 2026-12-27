@@ -1,5 +1,8 @@
 package app
 
+// Cross-feature coordination. Resolve a live repository and page for a command and its
+// completion.
+
 import (
 	"fmt"
 	"sync/atomic"
@@ -7,7 +10,7 @@ import (
 	"xggit/internal/cmdkernel"
 )
 
-func (a *App) commandOwnerPageByID(args cmdexec.Args, accepts func(*page) bool) (*session, *page, error) {
+func (a *App) commandOwnerPageByID(args cmdexec.Address, accepts func(*page) bool) (*session, *page, error) {
 	if args.Page == "" {
 		return nil, nil, fmt.Errorf("请明确指定页面 ID")
 	}
@@ -35,7 +38,7 @@ func (a *App) commandOwnerPageByID(args cmdexec.Args, accepts func(*page) bool) 
 	return owner, target, nil
 }
 
-func (a *App) commandOwnerPage(args cmdexec.Args, accepts func(*page) bool) (*session, *page, error) {
+func (a *App) commandOwnerPage(args cmdexec.Address, accepts func(*page) bool) (*session, *page, error) {
 	if args.Page != "" {
 		return a.commandOwnerPageByID(args, accepts)
 	}
@@ -81,22 +84,6 @@ func (a *App) historyOwner(s *session, p *page) cmdkernel.Owner {
 	return owner
 }
 
-// commandIdentity numbers the sessions; no two have ever had the same one.
-func (s *session) commandIdentity() uint64 {
-	if s.commandEpoch == 0 {
-		s.commandEpoch = historyCommandIdentity.Add(1)
-	}
-	return s.commandEpoch
-}
-
-// commandIdentity numbers the pages the same way.
-func (p *page) commandIdentity() uint64 {
-	if p.commandInstance == 0 {
-		p.commandInstance = historyCommandIdentity.Add(1)
-	}
-	return p.commandInstance
-}
-
 func (a *App) historyOwnerGuard(s *session, p *page) cmdkernel.Guard {
 	s.commandIdentity()
 	p.commandIdentity()
@@ -134,7 +121,7 @@ func (a *App) liveOpenPageGuard(s *session, p *page) cmdkernel.Guard {
 	return cmdkernel.Guard{}
 }
 
-func (a *App) invokePageCommand(id, source string, s *session, p *page, args cmdexec.Args) {
-	args.Repository, args.Page = a.repositoryCommandKey(s), p.id
+func (a *App) invokePageCommand(id, source string, s *session, p *page, input cmdexec.Scoped) {
+	args := input.WithOwner(a.pageCommandArguments(s, p))
 	a.invokeCommand(id, source, args)
 }

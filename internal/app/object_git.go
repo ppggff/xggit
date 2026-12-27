@@ -1,5 +1,7 @@
-// Cross-feature coordination. Detach a Git read from its window and recheck the source before publishing.
 package app
+
+// Cross-feature coordination. Detach a Git read from its window and recheck the source before
+// publishing.
 
 import (
 	"xggit/internal/feature/cli"
@@ -8,7 +10,6 @@ import (
 
 	"xggit/internal/address"
 	"xggit/internal/automation"
-	"xggit/internal/cmdexec"
 
 	"xggit/internal/feature/history"
 )
@@ -65,7 +66,7 @@ func (a *App) finishObjectGit(req automation.Request, p *cli.GitPlan, data cli.D
 		return a.executeCLIUI(req, automation.UIRequest{View: p.View, Items: []automation.UIMarkItem{{At: ref, Label: p.Request.Label}}})
 	}
 	target := p.Target
-	args := cmdexec.Args{Page: s.current().id, Repository: p.Repo.Source}
+	args := objectInput{Page: s.current().id, Repository: p.Repo.Source}
 	if strings.HasPrefix(target.Path, "commit/") {
 		args.Target = strings.TrimPrefix(target.Path, "commit/")
 		return a.submitObject("history.locate", args, target.String())

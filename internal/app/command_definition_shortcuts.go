@@ -1,5 +1,7 @@
-// Cross-feature coordination. Offer the current catalogue to the keyboard without running its commands.
 package app
+
+// Cross-feature coordination. Offer the current catalogue to the keyboard without running its
+// commands.
 
 import (
 	"slices"
@@ -9,7 +11,7 @@ import (
 
 func (a *App) userShortcutState() []keyboard.UserShortcut {
 	out := []keyboard.UserShortcut{}
-	for _, e := range a.commands.definitions.Entries() {
+	for _, e := range a.commandBook.Entries() {
 		if e.Record == nil || e.Record.Archived || len(e.Issues) > 0 {
 			continue
 		}

@@ -25,7 +25,7 @@ func historyLoadFixture(t *testing.T) (*App, *page, func(cmdexec.Result) cmdexec
 	}
 	a.prefs.HistoryBatch, a.prefs.AutoHistoryLimit = 2, 0
 	refreshHistoryLoadFixture(t, a, p)
-	readRun(t, a, wait, "history.search", cmdexec.Args{Kind: "message", Query: cmdexec.Text("")})
+	readRun(t, a, wait, "history.search", historyMenuInput{Kind: "message", Query: cmdexec.Text("")})
 	if p.timeline.Len() != 2 || !p.timeline.More() {
 		t.Fatal("fixture did not page", p.timeline.Len(), p.timeline.More())
 	}
@@ -55,7 +55,7 @@ func TestHistoryLoadCommandContinuesIndexPreservesDraftAndRestores(t *testing.T)
 		p.timeline = p.timeline.WithFolds(nextFolds)
 	}
 	beforeRepo := viewerFingerprint(t, p.repo.Path)
-	r := readRun(t, a, wait, "history.load", cmdexec.Args{Mode: "next"})
+	r := readRun(t, a, wait, "history.load", historyMenuInput{Mode: "next"})
 	if p.historyIndex != index || p.timeline.Len() != 4 || p.commit.OID != selected || p.Comparison != comparison || p.timeline.Query().Text != "" || p.timeline.Draft().Text() != "unsubmitted load draft" || p.timeline.Draft().Filter().Path != "draft/path" {
 		t.Fatal("continuation changed query/selection", r.Status)
 	}
@@ -63,7 +63,7 @@ func TestHistoryLoadCommandContinuesIndexPreservesDraftAndRestores(t *testing.T)
 	if historyWindowFact.In(*r.Target).Loaded != 2 || len(facts) != 1 || historyWindowFact.In(facts[0].After).Loaded != 4 {
 		t.Fatal("window facts", r)
 	}
-	r = readRun(t, a, wait, "history.load", cmdexec.Args{Mode: "all"})
+	r = readRun(t, a, wait, "history.load", historyMenuInput{Mode: "all"})
 	if p.timeline.Len() != 7 || p.timeline.More() || p.historyIndex != index || historyWindow(p).Start != 0 {
 		t.Fatal("all rebuilt traversal", r)
 	}
@@ -93,10 +93,10 @@ func TestHistoryLoadCommandContinuesIndexPreservesDraftAndRestores(t *testing.T)
 		t.Fatal("end of history mutated", r)
 	}
 	a.selectPanelCommand("history.load")
-	a.commands.panel.State = a.commands.panel.WithField("mode", "all")
+	a.commandPanel.State = a.commandPanel.WithField("mode", "all")
 	b := &App{prefs: defaults()}
 	b.restoreCommandPanel(a.snapshotCommandPanel())
-	if b.commands.panel.Value("mode") != "all" || len(b.commands.order) != 0 {
+	if b.commandPanel.Value("mode") != "all" || b.commands.Len() != 0 {
 		t.Fatal("form replayed")
 	}
 }
@@ -104,7 +104,7 @@ func TestHistoryLoadCommandContinuesIndexPreservesDraftAndRestores(t *testing.T)
 func TestHistoryLoadCommandKeepsInflightDetail(t *testing.T) {
 	a, p, _ := historyLoadFixture(t)
 	queue := fileSelectionQueue(a)
-	selected := a.ExecuteUICommand(a.pageCommandRequest("history.select", string(cmdexec.EncodeArgs(cmdexec.Args{Mode: "replace", Commits: []string{p.timeline.ID(1)}}))))
+	selected := a.ExecuteUICommand(a.pageCommandRequest("history.select", string(cmdexec.EncodeArgs(historyChoiceInput{Mode: "replace", Commits: []string{p.timeline.ID(1)}}))))
 	var detail func()
 	select {
 	case detail = <-queue:
@@ -134,13 +134,13 @@ func TestHistoryLoadAfterChangedDisplayedRevision(t *testing.T) {
 	}
 	a.prefs.HistoryBatch, a.prefs.AutoHistoryLimit = 2, 0
 	refreshHistoryLoadFixture(t, a, p)
-	readRun(t, a, wait, "history.search", cmdexec.Args{Kind: "message", Query: cmdexec.Text("")})
+	readRun(t, a, wait, "history.search", historyMenuInput{Kind: "message", Query: cmdexec.Text("")})
 	if !p.timeline.More() || p.timeline.Len() != 2 {
 		t.Fatal("missing first page")
 	}
-	readRun(t, a, wait, "history.select", cmdexec.Args{Mode: "replace", Commits: []string{p.timeline.ID(0)}})
+	readRun(t, a, wait, "history.select", historyChoiceInput{Mode: "replace", Commits: []string{p.timeline.ID(0)}})
 	queue := fileSelectionQueue(a)
-	selected := selectHistory(t, a, p, cmdexec.Args{Mode: "replace", Commits: []string{p.timeline.ID(1)}})
+	selected := selectHistory(t, a, p, historyChoiceInput{Mode: "replace", Commits: []string{p.timeline.ID(1)}})
 	detail := receiveProfileCallback(t, queue)
 	original := p.sourceRev
 	load := a.ExecuteUICommand(a.pageCommandRequest("history.load", `{"mode":"next"}`))
@@ -173,7 +173,7 @@ func TestHistoryLoadCommandReconcilesFoldChangedDuringRead(t *testing.T) {
 	git("merge", "--no-ff", "-qm", "Merge fold-side", "fold-side")
 	a.prefs.HistoryBatch = 6
 	refreshHistoryLoadFixture(t, a, p)
-	readRun(t, a, wait, "history.search", cmdexec.Args{Kind: "message", Query: cmdexec.Text("")})
+	readRun(t, a, wait, "history.search", historyMenuInput{Kind: "message", Query: cmdexec.Text("")})
 	merge := p.timeline.ID(0)
 	if !p.timeline.CanFold()[merge] || !p.timeline.More() {
 		t.Fatal("fixture lacks foldable merge", p.timeline.CanFold())
@@ -223,7 +223,7 @@ func TestHistoryLoadCommandLocatedPrefixKeepsLaterSelectionAndTop(t *testing.T) 
 		nextQuery.Skip = 3
 		p.timeline = p.timeline.WithQuery(nextQuery)
 	}
-	readRun(t, a, wait, "history.select", cmdexec.Args{Mode: "replace", Commits: []string{window[0].OID}})
+	readRun(t, a, wait, "history.select", historyChoiceInput{Mode: "replace", Commits: []string{window[0].OID}})
 	p.restoreHistoryPosition(stdwidgets.ListPosition{Row: 1, Offset: .25})
 	queue := fileSelectionQueue(a)
 	r := a.ExecuteUICommand(a.pageCommandRequest("history.load", `{"mode":"all"}`))
@@ -233,7 +233,7 @@ func TestHistoryLoadCommandLocatedPrefixKeepsLaterSelectionAndTop(t *testing.T) 
 	case <-time.After(10 * time.Second):
 		t.Fatal("load did not prepare")
 	}
-	chosen := a.ExecuteUICommand(a.pageCommandRequest("history.select", string(cmdexec.EncodeArgs(cmdexec.Args{Mode: "replace", Commits: []string{window[1].OID}}))))
+	chosen := a.ExecuteUICommand(a.pageCommandRequest("history.select", string(cmdexec.EncodeArgs(historyChoiceInput{Mode: "replace", Commits: []string{window[1].OID}}))))
 	chosen = waitReadLifecycle(t, a, queue, chosen)
 	if chosen.Status != "completed" {
 		t.Fatal(chosen)
@@ -259,12 +259,12 @@ func TestHistoryLoadCommandBackgroundCancelAndRetiredSource(t *testing.T) {
 			s.pages.Append(front)
 			s.pages.SelectAt(1)
 			queue := fileSelectionQueue(a)
-			r := a.ExecuteUICommand(a.pageCommandRequest("history.load", string(cmdexec.EncodeArgs(cmdexec.Args{Mode: "next", Page: p.id}))))
+			r := a.ExecuteUICommand(a.pageCommandRequest("history.load", string(cmdexec.EncodeArgs(historyMenuInput{Mode: "next", Page: p.id}))))
 			if r.Status != "accepted" {
 				t.Fatal(r)
 			}
 			if mode == "cancel" {
-				a.ExecuteUICommand(a.pageCommandRequest("task.cancel", string(cmdexec.EncodeArgs(cmdexec.Args{Job: "history", Page: p.id}))))
+				a.ExecuteUICommand(a.pageCommandRequest("task.cancel", string(cmdexec.EncodeArgs(historyMenuInput{Job: "history", Page: p.id}))))
 			}
 			if mode == "epoch" {
 				s.commandEpoch++
@@ -289,7 +289,7 @@ func TestComparisonSwapCommandRestoresAndRejectsRootAndBusy(t *testing.T) {
 	old := p.Comparison
 	file := p.currentPath
 	p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("unsubmitted swap draft"))
-	r := readRun(t, a, wait, "comparison.swap", cmdexec.Args{})
+	r := readRun(t, a, wait, "comparison.swap", cmdexec.Empty{})
 	if p.Comparison.Old != old.New || p.Comparison.New != old.Old || p.currentPath != file || p.timeline.Draft().Text() != "unsubmitted swap draft" || len(lifecycleFacts(r)) != 1 {
 		t.Fatal("swap", r.Status, p.Comparison)
 	}
@@ -303,7 +303,7 @@ func TestComparisonSwapCommandRestoresAndRejectsRootAndBusy(t *testing.T) {
 	front := newPage(p.repo, "foreground", "tag")
 	a.current().pages.Append(front)
 	a.current().pages.SelectAt(1)
-	readRun(t, a, wait, "comparison.swap", cmdexec.Args{Page: p.id})
+	readRun(t, a, wait, "comparison.swap", cmdexec.Address{Page: p.id})
 	if p.Comparison != old || a.current().current() != front {
 		t.Fatal("background swap")
 	}
@@ -345,9 +345,9 @@ func TestWorktreeActivationExplicitPageAndLaterTabKeepsForeground(t *testing.T) 
 				s.pages.SelectAt(1)
 			}
 			queue := fileSelectionQueue(a)
-			r := a.ExecuteUICommand(a.pageCommandRequest("worktree.activate", string(cmdexec.EncodeArgs(cmdexec.Args{Path: dir, Page: p.id, Repository: s.repo.Identity()}))))
+			r := a.ExecuteUICommand(a.pageCommandRequest("worktree.activate", string(cmdexec.EncodeArgs(historyMenuInput{Path: dir, Page: p.id, Repository: s.repo.Identity()}))))
 			if !background {
-				a.ExecuteUICommand(a.pageCommandRequest("page.activate", string(cmdexec.EncodeArgs(cmdexec.Args{Page: front.id}))))
+				a.ExecuteUICommand(a.pageCommandRequest("page.activate", string(cmdexec.EncodeArgs(cmdexec.Address{Page: front.id}))))
 			}
 			r = waitReadLifecycle(t, a, queue, r)
 			if s.current() != front || background && (r.Status != "completed" || s.repo.Path != dir) || !background && (r.Status != "canceled" || s.repo.Path != p.repo.Path) {
@@ -364,7 +364,7 @@ func TestReadEntryButtonsUseStableCommands(t *testing.T) {
 		if err := tt.Click("加载更多"); err != nil {
 			t.Fatal(err)
 		}
-		id := a.commands.order[len(a.commands.order)-1]
+		id := a.commands.LatestID()
 		r, _ := a.UICommandResult(id)
 		r = wait(r)
 		if r.CommandID != "history.load" || r.Status != "completed" || p.timeline.Len() != 4 {
@@ -383,7 +383,7 @@ func TestReadEntryButtonsUseStableCommands(t *testing.T) {
 		if err := tt.Click("打开本地子模块"); err != nil {
 			t.Fatal(err)
 		}
-		id := a.commands.order[len(a.commands.order)-1]
+		id := a.commands.LatestID()
 		r, _ := a.UICommandResult(id)
 		r = wait(r)
 		if r.CommandID != "repo.open" || r.Status != "completed" || a.sessions.Len() != 2 {

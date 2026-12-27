@@ -22,6 +22,7 @@ import (
 // changed copy.
 type State struct {
 	options filelist.Options
+	hidden  bool // page-level visibility survives list replacements and mode changes
 
 	files      []gitread.File // all of them, before the filter
 	partial    bool           // only the first of them has been read
@@ -68,6 +69,13 @@ type Reading struct {
 }
 
 const AllFolders = "*"
+
+func (s State) Hidden() bool { return s.hidden }
+
+func (s State) WithHidden(hidden bool) State {
+	s.hidden = hidden
+	return s
+}
 
 func (s State) Options() filelist.Options { return s.options }
 func (s State) Partial() bool             { return s.partial }

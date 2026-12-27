@@ -1,5 +1,7 @@
 package app
 
+// Native mount. Bind the activity button and consume reports from its last displayed frame.
+
 import (
 	"fmt"
 
@@ -70,7 +72,7 @@ func (a *App) activityButton(c *ui.Context, width float32, keepName bool) {
 	frame := a.activityFrame(c, activity.Jobs(a.activityHost()))
 	actions := a.activityUI.Button(c, frame.Model, width, keepName)
 	if err := a.consumeActivity(frame, actions); err != nil {
-		a.error = err.Error()
+		a.reportError(err.Error())
 	}
 }
 

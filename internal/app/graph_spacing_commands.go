@@ -1,5 +1,8 @@
 package app
 
+// Cross-feature coordination. Share lane spacing between the graph menu, history layout and
+// saved workspace.
+
 import (
 	"fmt"
 	"slices"
@@ -28,9 +31,9 @@ func (h *historyHost) SetSpacing(e *cmdexec.Execution, change history.Spacing) e
 		return nil
 	}
 	v.swap = func() {
-		a.prefs.GraphLaneSpacing = spacing
+		a.installGraphSpacing(spacing)
 		if a.settings.State.Open() || a.themes.State.Returns() {
-			a.settings.State = a.settings.State.Rebased(before, spacing, a.tr)
+			a.rebaseSettingsSpacing(before, spacing)
 		}
 	}
 	return a.publishAuxiliary(e, v)
@@ -46,7 +49,11 @@ func historyGraphSpacingMenu(f *historyFrame, current int) historyview.MenuItem 
 		slices.Sort(spacings)
 	}
 	item := func(label string, spacing int, disabled, checked bool) navigationview.MenuItem {
-		return f.plan.item(label, "history.graph.spacing", cmdexec.Args{Value: strconv.Itoa(spacing)}, disabled, checked)
+		args := spacingInput{Value: strconv.Itoa(spacing)}
+		if f.plan.needsMenuPage("history.graph.spacing", "", commandInput{}) {
+			args.Page = f.plan.page.id
+		}
+		return recordMenuItem(f.plan, label, "history.graph.spacing", args, disabled, checked)
 	}
 	var children []navigationview.MenuItem
 	for _, spacing := range spacings {
@@ -64,4 +71,10 @@ func historyGraphSpacingMenu(f *historyFrame, current int) historyview.MenuItem 
 		Key: historyview.GraphSpacingInputKey, Label: f.tr("自定义间距…"), InputValue: strconv.Itoa(current),
 	})
 	return historyview.MenuItem{Label: f.tr("分支图间距"), Children: items}
+}
+
+type spacingInput struct {
+	cmdexec.Empty
+	Value string `json:"value,omitempty"`
+	Page  string `json:"page,omitempty"`
 }

@@ -71,7 +71,7 @@ func TestUpdateRecoveryPublishesOriginalRetainedToolAndRequest(t *testing.T) {
 	if called.Load() != 0 {
 		t.Fatal("query launched reveal")
 	}
-	r := a.ExecuteUICommand(UICommandRequest{Version: 1, ID: "updates.recovery.reveal", Arguments: cmdexec.EncodeArgs(cmdexec.Args{ProjectionToken: before.Token})})
+	r := a.ExecuteUICommand(UICommandRequest{Version: 1, ID: "updates.recovery.reveal", Arguments: cmdexec.EncodeArgs(actionExample{ProjectionToken: before.Token})})
 	if r.Status != "accepted" || !a.updates.Summary(a.updatesHost()).RecoveryRevealing || a.updates.RevealTask().Binding != nil || a.updates.Task().Busy {
 		t.Fatal("reveal did not use independent app task", r)
 	}
@@ -91,7 +91,7 @@ func TestUpdateRecoveryPublishesOriginalRetainedToolAndRequest(t *testing.T) {
 	if updates.RevealFact.In(presentationFacts(mustUICommandResult(t, a, r.RequestID), "update.recovery.reveal.accepted")[0].After).Path != expected.Path {
 		t.Fatal("receipt projection leaked writable target")
 	}
-	if *updatePart[updatecontrol.RevealController](a, "reveals") != (updatecontrol.RevealController{}) || a.updates.RevealTask().Busy || a.updates.Summary(a.updatesHost()).RecoveryRevealing || !reflect.DeepEqual(taskGuardOf(a.commands.executions[r.RequestID], a.updates.RevealTask().Seq), feature.Gone()) {
+	if *updatePart[updatecontrol.RevealController](a, "reveals") != (updatecontrol.RevealController{}) || a.updates.RevealTask().Busy || a.updates.Summary(a.updatesHost()).RecoveryRevealing || !reflect.DeepEqual(taskGuardOf(a.commands.Execution(r.RequestID), a.updates.RevealTask().Seq), feature.Gone()) {
 		t.Fatal("terminal retained recovery authority")
 	}
 	actual, err := m.Load()
@@ -107,7 +107,7 @@ func TestUpdateRecoveryPublicationIsBoundToItsTask(t *testing.T) {
 		t.Fatal(r.Status, r.Error)
 	}
 	slot := a.updates.RevealTask()
-	e := a.commands.executions[r.RequestID]
+	e := a.commands.Execution(r.RequestID)
 	want := []cmdkernel.RequestFence{
 		{Lane: "update-recovery:" + a.updates.State.Transaction().ID, Generation: slot.Seq},
 		{Lane: "update-manager:" + m.Metadata().Target, Generation: m.Metadata().Generation},
@@ -335,7 +335,7 @@ func TestUpdateRecoveryRejectsMissingContractsAndRestorationDoesNotReplay(t *tes
 		b.resume.panels = &saved.Panels
 		b.restorePanels()
 		b.UIState()
-		if b.updates.RevealTask().Busy || *updatePart[updatecontrol.RevealController](b, "reveals") != (updatecontrol.RevealController{}) || b.updates.Summary(b.updatesHost()).RecoveryRevealing || b.updates.Summary(b.updatesHost()).RecoveryError != "" || !b.updates.State.Open() || len(b.commands.executions) != 0 || settingsForm(b).GitExecutable != "unsubmitted recovery draft" || called.Load() != before {
+		if b.updates.RevealTask().Busy || *updatePart[updatecontrol.RevealController](b, "reveals") != (updatecontrol.RevealController{}) || b.updates.Summary(b.updatesHost()).RecoveryRevealing || b.updates.Summary(b.updatesHost()).RecoveryError != "" || !b.updates.State.Open() || b.commands.Count() != 0 || settingsForm(b).GitExecutable != "unsubmitted recovery draft" || called.Load() != before {
 			t.Fatal("restoration replayed reveal or submitted input")
 		}
 	}

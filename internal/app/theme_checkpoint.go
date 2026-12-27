@@ -1,6 +1,6 @@
-// Cross-feature coordination. Bridge this owner's checkpoint to the
-// original workspace schema without replaying its commands.
 package app
+
+// Cross-feature coordination. Map the theme editor's saved window to the panel record.
 
 import (
 	"xggit/internal/feature/theme"

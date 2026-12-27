@@ -108,17 +108,17 @@ func TestComparisonInspectionReturnsToFileOptions(t *testing.T) {
 	a, p, queue := historyReadFixture(t)
 	wait := func(r cmdexec.Result) cmdexec.Result { return finishHistorySelection(t, a, queue, r) }
 	older, newer := p.timeline.ID(1), p.timeline.ID(0)
-	if r := wait(selectHistory(t, a, p, cmdexec.Args{Mode: "replace", Commits: []string{older, newer}})); r.Status != "completed" {
+	if r := wait(selectHistory(t, a, p, historyChoiceInput{Mode: "replace", Commits: []string{older, newer}})); r.Status != "completed" {
 		t.Fatal(r.Error)
 	}
-	readRun(t, a, wait, "comparison.pin", cmdexec.Args{})
+	readRun(t, a, wait, "comparison.pin", cmdexec.Empty{})
 	p = a.current().current()
 	saved := workspacesnapshot.AppFilesLayout{WholeTree: true, FlatFiles: true}
 	kept := filelist.OrderChange(filelist.Order{Sort: filelist.SortName, FoldersFirst: true}).Apply(p.files.Options())
 	p.files = p.files.WithOptions(kept.WithView("draft", saved))
 	inspect := func(oid string) {
 		t.Helper()
-		if r := wait(a.ExecuteUICommand(a.pageCommandRequest("comparison.inspect", string(cmdexec.EncodeArgs(cmdexec.Args{Target: oid}))))); r.Status != "completed" {
+		if r := wait(a.ExecuteUICommand(a.pageCommandRequest("comparison.inspect", string(cmdexec.EncodeArgs(filesExample{Target: oid}))))); r.Status != "completed" {
 			t.Fatal(r.Error)
 		}
 	}
@@ -138,13 +138,13 @@ func TestFilesRequestsKeepTheirArguments(t *testing.T) {
 	target := files.Target{Repository: "r", Page: "p"}
 	for _, tt := range []struct {
 		request any
-		shared  cmdexec.Args
+		shared  filesExample
 	}{
-		{files.FilterRequest{Target: target, Query: cmdexec.Text("")}, cmdexec.Args{Query: cmdexec.Text("")}},
-		{files.ScopeRequest{Target: target, Scope: "all", Query: cmdexec.Text("a")}, cmdexec.Args{Scope: "all", Query: cmdexec.Text("a")}},
-		{files.SortRequest{Target: target, Sort: "name"}, cmdexec.Args{Sort: "name"}},
-		{files.SortRequest{Target: target, FoldersFirst: cmdexec.Bool(false)}, cmdexec.Args{FoldersFirst: cmdexec.Bool(false)}},
-		{files.LayoutRequest{Target: target, Mode: "list"}, cmdexec.Args{Mode: "list"}},
+		{files.FilterRequest{Target: target, Query: cmdexec.Text("")}, filesExample{Query: cmdexec.Text("")}},
+		{files.ScopeRequest{Target: target, Scope: "all", Query: cmdexec.Text("a")}, filesExample{Scope: "all", Query: cmdexec.Text("a")}},
+		{files.SortRequest{Target: target, Sort: "name"}, filesExample{Sort: "name"}},
+		{files.SortRequest{Target: target, FoldersFirst: cmdexec.Bool(false)}, filesExample{FoldersFirst: cmdexec.Bool(false)}},
+		{files.LayoutRequest{Target: target, Mode: "list"}, filesExample{Mode: "list"}},
 	} {
 		tt.shared.Repository, tt.shared.Page = target.Repository, target.Page
 		got, err := json.Marshal(tt.request)

@@ -25,7 +25,7 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-func exportRequest(id string, args cmdexec.Args) UICommandRequest {
+func exportRequest(id string, args cmdexec.Payload) UICommandRequest {
 	return commandRequest(id, string(cmdexec.EncodeArgs(args)))
 }
 func waitExport(t *testing.T, a *App, q chan func(), r cmdexec.Result) cmdexec.Result {
@@ -71,7 +71,7 @@ func TestFileExportArtifactFrozenBytesFactAndPostCommitCancel(t *testing.T) {
 	}
 	cancelCalls := 0
 	a.current().undoRun.cancel = func() { cancelCalls++ }
-	r := a.ExecuteUICommand(a.pageExportRequest("artifact.export", cmdexec.Args{Revision: clipboardKey(string(data))}))
+	r := a.ExecuteUICommand(a.pageExportRequest("artifact.export", tabExample{Revision: clipboardKey(string(data))}))
 	if r.Status != "accepted" || len(r.Receipts) != 0 {
 		t.Fatal(r)
 	}
@@ -112,7 +112,7 @@ func TestFileExportCancellationBeforeWorkerAndBeforeInstall(t *testing.T) {
 			os.WriteFile(path, old, 0600)
 			entered, release := make(chan struct{}), make(chan struct{})
 			a.exportSave = func(mygo.SaveDialogOptions) (string, error) { close(entered); <-release; return path, nil }
-			r := a.ExecuteUICommand(a.pageExportRequest("artifact.export", cmdexec.Args{}))
+			r := a.ExecuteUICommand(a.pageExportRequest("artifact.export", cmdexec.Empty{}))
 			<-entered
 			var callback func()
 			if mode != "save-panel" {
@@ -186,7 +186,7 @@ func TestFileExportDialogCancelProducerFailureAndRenameFailure(t *testing.T) {
 				assertNoExportTemps(t, path)
 				return
 			}
-			r := a.ExecuteUICommand(a.pageExportRequest("artifact.export", cmdexec.Args{}))
+			r := a.ExecuteUICommand(a.pageExportRequest("artifact.export", cmdexec.Empty{}))
 			r = waitExport(t, a, q, r)
 			status := "failed"
 			if mode == "dialog-cancel" {
@@ -204,7 +204,7 @@ func TestFileExportDialogCancelProducerFailureAndRenameFailure(t *testing.T) {
 }
 func TestResultsExportAllUsesImmutableIndexAndAppliedQuery(t *testing.T) {
 	a, p, wait := readingFixture(t)
-	readRun(t, a, wait, "history.search", cmdexec.Args{Query: cmdexec.Text(""), Kind: "message"})
+	readRun(t, a, wait, "history.search", historyMenuInput{Query: cmdexec.Text(""), Kind: "message"})
 	if p.historyIndex.Len() != 2 {
 		t.Fatal("fixture history", p.historyIndex.Len())
 	}
@@ -215,12 +215,12 @@ func TestResultsExportAllUsesImmutableIndexAndAppliedQuery(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "history.json")
 	entered, release := make(chan struct{}), make(chan struct{})
 	a.exportSave = func(mygo.SaveDialogOptions) (string, error) { close(entered); <-release; return path, nil }
-	r := a.ExecuteUICommand(a.pageExportRequest("results.export", cmdexec.Args{Mode: "all", Format: "json"}))
+	r := a.ExecuteUICommand(a.pageExportRequest("results.export", searchExample{Mode: "all", Format: "json"}))
 	if r.Status != "accepted" {
 		t.Fatal(r)
 	}
 	<-entered
-	e := a.commands.executions[r.RequestID]
+	e := a.commands.Execution(r.RequestID)
 	if e.Kernel.Binding != p.historyIndex.Binding() {
 		t.Fatal("index binding lost")
 	}
@@ -261,7 +261,7 @@ func TestResultsExportSelectedFrozenSearchAndRestoreDraft(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "results.json")
 	a.exportSave = func(mygo.SaveDialogOptions) (string, error) { return path, nil }
 	projection, selection := resultProjectionToken(p), resultSelectionToken(p)
-	r := a.ExecuteUICommand(a.pageExportRequest("results.export", cmdexec.Args{Mode: "selected", Format: "json", ProjectionToken: projection, SelectionToken: selection}))
+	r := a.ExecuteUICommand(a.pageExportRequest("results.export", searchExample{Mode: "selected", Format: "json", ProjectionToken: projection, SelectionToken: selection}))
 	if r.Status != "accepted" {
 		t.Fatal(r)
 	}
@@ -279,16 +279,16 @@ func TestResultsExportSelectedFrozenSearchAndRestoreDraft(t *testing.T) {
 		t.Fatal("search snapshot", r, out, err)
 	}
 	a.selectPanelCommand("results.export")
-	a.commands.panel.State = a.commands.panel.WithField("mode", "selected")
-	a.commands.panel.State = a.commands.panel.WithField("format", "json")
-	a.commands.panel.State = a.commands.panel.WithField("selectionToken", "old unsubmitted token")
+	a.commandPanel.State = a.commandPanel.WithField("mode", "selected")
+	a.commandPanel.State = a.commandPanel.WithField("format", "json")
+	a.commandPanel.State = a.commandPanel.WithField("selectionToken", "old unsubmitted token")
 	saved := a.snapshotCommandPanel()
 	b := &App{}
 	b.restoreCommandPanel(saved)
-	if !reflect.DeepEqual(saved.Values, b.snapshotCommandPanel().Values) || len(b.commands.executions) != 0 {
+	if !reflect.DeepEqual(saved.Values, b.snapshotCommandPanel().Values) || b.commands.Count() != 0 {
 		t.Fatal("export draft replayed")
 	}
-	for _, args := range []cmdexec.Args{{Mode: "selected", Format: "csv", ProjectionToken: "old"}, {Mode: "all", Format: "bad"}} {
+	for _, args := range []searchExample{{Mode: "selected", Format: "csv", ProjectionToken: "old"}, {Mode: "all", Format: "bad"}} {
 		if r := a.ExecuteUICommand(a.pageExportRequest("results.export", args)); r.Status != "rejected" {
 			t.Fatal("invalid export accepted")
 		}

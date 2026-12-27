@@ -183,7 +183,8 @@ func keyboardHostSource(r *Report, rel string, file *ast.File) {
 		"consumeShortcut":              {"f.run != a.commandRun()", "f.owner != a.current()", "f.guard.Matches(a.liveOpenPageGuard", "!shortcut.Current(keyboardWindow{a})", "a.ExecuteUICommand(UICommandRequest{"},
 		"registerGlobalShortcuts":      {"keyboardcommand.NewClient", "a.consumeShortcut(f, key)", "keyboardui.RegisterShortcuts"},
 		"updateKeyboardFocus":          {"a.keyboard = a.keyboard.Checked(a.keyboardPlace(), a.workspaceFocusIdentity)", "a.keyboardUI.FinishFocus", "a.keyboard = a.keyboard.Done(report.Consumed, report.Identity, failure)"},
-		"installWorkspaceInputReading": {"keyboardview.NewInputInstall", "a.keyboardUI.InstallInputs", "w.inputs[pose.Key]"},
+		"installWorkspaceInputReading": {"keyboardview.NewInputInstall", "a.keyboardUI.InstallInputs", "w.acceptInputReport(report.Installed, report.Poses, report.Current, report.FocusInterrupted || report.FocusRestored)"},
+		"acceptInputReport":            {"delete(w.restoreInputs, key)", "w.restoreFocus =", "w.inputs[pose.Key]", "w.focus = current"},
 	}
 	for _, decl := range file.Decls {
 		fn, ok := decl.(*ast.FuncDecl)
@@ -198,7 +199,10 @@ func keyboardHostSource(r *Report, rel string, file *ast.File) {
 		ast.Inspect(fn.Body, func(n ast.Node) bool {
 			if call, ok := n.(*ast.CallExpr); ok {
 				callee := callName(call.Fun)
-				if fn.Name.Name == "installWorkspaceInputReading" && !slices.Contains([]string{"a.discardReplacedPickerRestore", "a.ensureKeyboardUI", "append", "keyboardview.NewInputInstall", "a.workspaceModalOpen", "a.commands.panel.Open", "a.keyboardUI.InstallInputs", "delete"}, callee) {
+				if fn.Name.Name == "acceptInputReport" && (rel != "internal/app/workspace_recovery.go" || callee != "delete") {
+					issue("snapshot input installer executes business helper")
+				}
+				if fn.Name.Name == "installWorkspaceInputReading" && !slices.Contains([]string{"a.discardReplacedPickerRestore", "a.ensureKeyboardUI", "append", "keyboardview.NewInputInstall", "a.workspaceModalOpen", "a.commandPanel.Open", "a.keyboardUI.InstallInputs", "w.acceptInputReport"}, callee) {
 					issue("snapshot input installer executes business helper")
 				}
 				if slices.Contains([]string{"keyboardui.New", "keyboardui.RegisterShortcuts", "keyboardcommand.NewClient"}, callee) && !slices.Contains([]string{"internal/app/keyboard_host.go"}, rel) {

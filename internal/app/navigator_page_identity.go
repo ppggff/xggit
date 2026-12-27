@@ -1,13 +1,14 @@
 package app
 
+// Cross-feature coordination. Each registered page kind supplies its reading locator or the
+// detached values needed to restore that target.
+
 import (
 	"xggit/internal/feature/navigator"
 	"xggit/internal/historyread"
 	"xggit/internal/pagekind"
 )
 
-// Cross-feature coordination. Each registered page kind supplies its
-// reading locator or the detached values needed to restore that target.
 type navPageTarget = navigator.PageTarget
 type navVisit = navigator.Record
 type navPending = navigator.Pending[*session, *page]
@@ -47,7 +48,7 @@ func workingTarget(p *page, t *navPageTarget) bool {
 	return true
 }
 func comparisonTarget(p *page, t *navPageTarget) bool {
-	v := targetNavigation(p.navigationTarget())
+	v := navigator.ComparisonTarget(p.navigationTarget())
 	if v == nil {
 		return false
 	}

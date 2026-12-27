@@ -1,5 +1,7 @@
-// Cross-feature coordination. Combine the built-in registry and observed user definitions for this window.
 package app
+
+// Cross-feature coordination. Combine the built-in registry and observed user definitions for
+// this window.
 
 import (
 	"xggit/internal/commandschema"
@@ -29,7 +31,7 @@ func (a *App) formDefinition(id string) (UICommandSpec, bool) {
 		spec.Definition = commandDefinitionInfo(d)
 		return spec, true
 	}
-	if e := a.commands.definitions.Entry(id); e != nil && e.Record != nil {
+	if e := a.commandBook.Entry(id); e != nil && e.Record != nil {
 		return UICommandSpec{ID: id, Title: e.Record.Name, Parameters: commandschema.Parameters(e.Record.Parameters), Definition: UICommandDefinitionInfo{Version: e.Record.Version, Revision: e.Record.Revision, Kind: e.Kind, Origin: "user", Contract: contract(availableUserSequence, stateDefinitions, feature.ResultSequence).info()}}, true
 	}
 	return UICommandSpec{}, false

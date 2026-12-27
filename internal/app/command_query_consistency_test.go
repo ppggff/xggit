@@ -74,10 +74,10 @@ func (f queryFixture) state(t *testing.T) cli.Data {
 func (f queryFixture) pageState(t *testing.T) UIPageState {
 	t.Helper()
 	a := f.app
-	roots := len(a.commands.order)
+	roots := a.commands.Len()
 	r := a.ExecuteUICommand(commandRequest("ui.state", "{}"))
 	snapshot, ok := r.Data.(UIStateSnapshot)
-	if !ok || r.Status != "completed" || r.BeforeToken != r.AfterToken || len(a.commands.order) != roots || len(r.Tasks) != 0 {
+	if !ok || r.Status != "completed" || r.BeforeToken != r.AfterToken || a.commands.Len() != roots || len(r.Tasks) != 0 {
 		t.Fatalf("ui.state must be observational: %s %v", r.Status, r.Error)
 	}
 	for _, repo := range snapshot.Repositories {
@@ -96,11 +96,11 @@ func (f queryFixture) pageState(t *testing.T) UIPageState {
 func (f queryFixture) command(t *testing.T, before int, id string) cmdexec.Result {
 	t.Helper()
 	a := f.app
-	if len(a.commands.order) != before+1 {
-		t.Fatalf("%s: expected one execution, got %d (%s)", id, len(a.commands.order)-before, a.error)
+	if a.commands.Len() != before+1 {
+		t.Fatalf("%s: expected one execution, got %d (%s)", id, a.commands.Len()-before, a.error)
 	}
-	result := f.wait(mustUICommandResult(t, a, a.commands.order[before]))
-	if result.CommandID != id || result.Status != "completed" || len(a.commands.order) != before+1 {
+	result := f.wait(mustUICommandResult(t, a, a.commands.RequestID(before)))
+	if result.CommandID != id || result.Status != "completed" || a.commands.Len() != before+1 {
 		t.Fatalf("expected one completed %s, got %s %s %v", id, result.CommandID, result.Status, result.Error)
 	}
 	return result
@@ -108,7 +108,7 @@ func (f queryFixture) command(t *testing.T, before int, id string) cmdexec.Resul
 
 func (f queryFixture) open(t *testing.T, uri, token, command string) {
 	t.Helper()
-	before := len(f.app.commands.order)
+	before := f.app.commands.Len()
 	out := f.object(t, automation.ObjectRequest{Action: "open", URI: uri, View: token})
 	if r := f.command(t, before, command); out["operationId"] != r.RequestID {
 		t.Fatalf("wrong command receipt for %s", uri)
@@ -126,35 +126,35 @@ func queryCheckpoint(p *page) string {
 func TestCommandQueryHistorySelection(t *testing.T) {
 	f := newQueryFixture(t)
 	a, p := f.app, f.page
-	readRun(t, a, f.wait, "history.filters.clear", cmdexec.Args{})
+	readRun(t, a, f.wait, "history.filters.clear", cmdexec.Empty{})
 	first, second := p.commit.Parents[0], p.repo.Head
 	want := []string{second, first}
 	tt := ui.NewTester(func(c *ui.Context) { a.historyView(c, a.current(), p) }, 1100, 500)
 	settleKeyboard(tt)
 	check := func(id string) string {
 		t.Helper()
-		before, roots := queryCheckpoint(p), len(a.commands.order)
+		before, roots := queryCheckpoint(p), a.commands.Len()
 		token := checkHistoryTable(t, a, want, id, id)
 		v := f.state(t)
 		selected := v["selectedTarget"].(map[string]any)
 		page := f.pageState(t)
 		if v["viewToken"] != token || v["readiness"] != "ready" || selected["commit"] != id || page.Commit != id ||
-			!slices.Equal(page.Selected, []string{id}) || before != queryCheckpoint(p) || len(a.commands.order) != roots {
+			!slices.Equal(page.Selected, []string{id}) || before != queryCheckpoint(p) || a.commands.Len() != roots {
 			t.Fatalf("observation or selection differs for %s", id)
 		}
 		return token
 	}
 	oldToken := check(second)
-	before := len(a.commands.order)
+	before := a.commands.Len()
 	if err := clickCommitTitle(tt, "First", 0, false); err != nil {
 		t.Fatal(err)
 	}
 	f.command(t, before, "history.select")
 	nextToken := check(first)
 	fromClick := p.displayedReading()
-	before = len(a.commands.order)
+	before = a.commands.Len()
 	f.call(t, "cli.object", automation.ObjectRequest{Action: "open", URI: "xggit://ui/history/prev", View: oldToken}, 0, "view_changed")
-	if len(a.commands.order) != before || check(first) != nextToken {
+	if a.commands.Len() != before || check(first) != nextToken {
 		t.Fatal("rejected movement changed the table")
 	}
 	f.open(t, "xggit://ui/history/prev", nextToken, "history.select")
@@ -170,7 +170,7 @@ func TestCommandQueryFilterJoin(t *testing.T) {
 	a, p := f.app, f.page
 	first, second := p.commit.Parents[0], p.repo.Head
 	const both = "/message First OR /message Second"
-	readRun(t, a, f.wait, "history.search", cmdexec.Args{Mode: "expression", Query: cmdexec.Text(both)})
+	readRun(t, a, f.wait, "history.search", historyMenuInput{Mode: "expression", Query: cmdexec.Text(both)})
 	tt := ui.NewTester(func(c *ui.Context) { a.historyView(c, a.current(), p) }, 1100, 500)
 	check := func(join string, ids []string) {
 		t.Helper()
@@ -186,7 +186,7 @@ func TestCommandQueryFilterJoin(t *testing.T) {
 		}
 	}
 	check("or", []string{second, first})
-	before := len(a.commands.order)
+	before := a.commands.Len()
 	if err := tt.Click("OR"); err != nil {
 		t.Fatal(err)
 	}
@@ -194,7 +194,7 @@ func TestCommandQueryFilterJoin(t *testing.T) {
 	check("and", nil)
 	fromClick := capturePage(p)
 	for _, join := range []string{"or", "and"} {
-		before = len(a.commands.order)
+		before = a.commands.Len()
 		r := f.call(t, "cli.ui.find", automation.UIRequest{Find: &automation.UIFindRequest{Scope: "filter", Action: "join", Target: "1", Join: join}}, 5000, "")
 		if !r.Ready {
 			t.Fatal("unfinished filter command")
@@ -221,14 +221,14 @@ func TestCommandQueryReferenceScope(t *testing.T) {
 			a, p := f.app, f.page
 			creationGit(t, p.repo.Path, "branch", "first-only", "HEAD^")
 			refreshHistoryLoadFixture(t, a, p)
-			readRun(t, a, f.wait, "history.filters.clear", cmdexec.Args{})
+			readRun(t, a, f.wait, "history.filters.clear", cmdexec.Empty{})
 			all := []string{p.repo.Head, p.commit.Parents[0]}
 			only := all[1:]
 			git := a.prefs.GitExecutable
 			if outcome == "failed" {
 				a.prefs.GitExecutable = "/nonexistent/xggit-scope-test"
 			}
-			cmd := a.ExecuteUICommand(a.pageCommandRequest("history.scope", string(cmdexec.EncodeArgs(cmdexec.Args{Page: p.id, Mode: "only", Target: "refs/heads/first-only"}))))
+			cmd := a.ExecuteUICommand(a.pageCommandRequest("history.scope", string(cmdexec.EncodeArgs(actionExample{Page: p.id, Mode: "only", Target: "refs/heads/first-only"}))))
 			if outcome == "canceled" {
 				readRun(t, a, f.wait, "task.cancel", a.cancelArguments(p.jobRefs(a.current())[pageHistorySlot]))
 			}
@@ -250,7 +250,7 @@ func TestCommandQueryReferenceScope(t *testing.T) {
 			if hit.Status != "complete" || hit.Count != len(want)-1 {
 				t.Fatal("locate left applied scope", hit)
 			}
-			before, roots, index := queryCheckpoint(p), len(a.commands.order), p.historyIndex
+			before, roots, index := queryCheckpoint(p), a.commands.Len(), p.historyIndex
 			read := func(uri string) []string {
 				data := f.object(t, automation.ObjectRequest{Action: "read", URI: uri})
 				var ids []string
@@ -266,7 +266,7 @@ func TestCommandQueryReferenceScope(t *testing.T) {
 			}
 			list := read("xggit://git/commits")
 			latest := read("xggit://ui/history/latest")
-			if before != queryCheckpoint(p) || roots != len(a.commands.order) || index != p.historyIndex {
+			if before != queryCheckpoint(p) || roots != a.commands.Len() || index != p.historyIndex {
 				t.Fatal("read-only Git query mutated the page")
 			}
 			t.Run("read", func(t *testing.T) {

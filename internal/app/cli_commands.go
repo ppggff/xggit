@@ -1,5 +1,7 @@
-// Cross-feature coordination. Publish CLI commands using the original auxiliary or guarded page read.
 package app
+
+// Cross-feature coordination. Publish CLI commands using the original auxiliary or guarded
+// page read.
 
 import (
 	"fmt"
@@ -39,7 +41,7 @@ func (h cliHost) Inputs(action cli.Action) cli.Inputs {
 	return input
 }
 func (h cliHost) owner(t cli.Location) (*session, *page, error) {
-	return h.a.commandOwnerPageByID(cmdexec.Args{Repository: t.Repository, Page: t.Page}, func(p *page) bool { return p != nil })
+	return h.a.commandOwnerPageByID(cmdexec.Address{Repository: t.Repository, Page: t.Page}, func(p *page) bool { return p != nil })
 }
 func (h cliHost) Matches(group cli.MarkGroup, t cli.Location) bool {
 	s, p, err := h.owner(t)
@@ -63,7 +65,7 @@ func (h cliHost) Coordinate(change cli.Change) (feature.Intent[cli.Host], error)
 		next := change.Settings()
 		candidate.AutomationEnabled, candidate.AutomationContentRead = next.Enabled, next.ContentRead
 		v.persist = func() error { return a.persistPrefs(candidate) }
-		v.swap = func() { a.prefs = candidate; a.reconcileAutomation() }
+		v.swap = func() { a.installPreferences(candidate); a.reconcileAutomation() }
 	case cli.Report:
 		server := a.automation.server
 		v.validate = func() error {
@@ -87,7 +89,7 @@ func (h cliHost) Coordinate(change cli.Change) (feature.Intent[cli.Host], error)
 	default:
 		return nil, fmt.Errorf("辅助状态发布缺少准备合同")
 	}
-	return &linkedCommand[cli.Host, auxiliaryIntent]{value: v, start: a.beginAuxiliary, apply: a.applyAuxiliary}, nil
+	return coordinateAuxiliary[cli.Host](a, v), nil
 }
 
 func (h cliHost) show(change cli.Change) (feature.Intent[cli.Host], error) {

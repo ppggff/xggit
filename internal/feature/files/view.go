@@ -39,7 +39,7 @@ type Actions map[string]Action
 
 func (a Actions) Item(label, command string, args any, disabled, checked bool) filetreeview.MenuItem {
 	var raw json.RawMessage
-	if v, ok := args.(cmdexec.Args); ok {
+	if v, ok := args.(cmdexec.Payload); ok {
 		raw = cmdexec.EncodeArgs(v)
 	} else {
 		raw, _ = json.Marshal(args)
@@ -66,8 +66,8 @@ func View(p Page, f Frame) (filetreeview.Values, Actions) {
 	v.Input = p.field(f)
 	p.hints(f, &v)
 
-	all := func(expanded bool, mode string) cmdexec.Args {
-		return cmdexec.Args{Repository: f.Target.Repository, Page: f.Target.Page, Tree: "files", Expanded: cmdexec.Bool(expanded), Mode: mode}
+	all := func(expanded bool, mode string) Expansion {
+		return Expansion{Repository: f.Target.Repository, Page: f.Target.Page, Tree: "files", Expanded: cmdexec.Bool(expanded), Mode: mode}
 	}
 	v.Clear = control(actions.Item(f.Text("清除文件过滤"), "files.filter", FilterRequest{Target: f.Target, Query: cmdexec.Text("")}, false, false), f.Text("清除文件过滤"), "close")
 	scope, label, tip := "all", f.Text("查找整个提交"), f.Text("搜索整个提交的文件路径 · 回车；不会搜索代码内容")
@@ -90,7 +90,7 @@ func View(p Page, f Frame) (filetreeview.Values, Actions) {
 		actions.Item(f.Text("折叠全部目录"), "tree.expand", all(false, ""), false, false),
 		actions.Item(f.Text("展开全部目录"), "tree.expand", all(true, ""), false, false),
 		actions.Item(f.Text("展开已加载目录"), "tree.expand", all(true, "loaded"), false, false),
-		actions.Item(f.Text("收起文件栏"), "layout.panel", cmdexec.Args{Repository: f.Target.Repository, Page: f.Target.Page, Panel: "files", Visible: cmdexec.Bool(false)}, false, false), {Separator: true},
+		actions.Item(f.Text("收起文件栏"), "layout.panel", panelInput{Repository: f.Target.Repository, Page: f.Target.Page, Panel: "files", Visible: cmdexec.Bool(false)}, false, false), {Separator: true},
 		actions.Item(f.Text("目录树"), "files.layout", LayoutRequest{Target: f.Target, Mode: "tree"}, false, !o.Flat()),
 		actions.Item(f.Text("路径列表"), "files.layout", LayoutRequest{Target: f.Target, Mode: "list"}, false, o.Flat()), {Separator: true},
 		sorted("默认顺序", filelist.SortDefault), sorted("名称升序", filelist.SortName), sorted("名称降序", filelist.SortNameDescending),
@@ -189,4 +189,12 @@ func Rows(p Page, look Look) (filetreeview.Snapshot, [2]string) {
 		nodes = append(nodes, node)
 	}
 	return filetreeview.New(filetreeview.Values{}, slices.Clone(tree.roots), nodes, filetreeview.Style{}, nil, nil), widest
+}
+
+type panelInput struct {
+	cmdexec.Empty
+	Repository string `json:"repository,omitempty"`
+	Page       string `json:"page,omitempty"`
+	Panel      string `json:"panel,omitempty"`
+	Visible    *bool  `json:"visible,omitempty"`
 }

@@ -21,10 +21,7 @@ type Host interface {
 	Reading(Reading) Reading
 	// Repaint is called after the palette in use may have changed.
 	Repaint()
-	// Answer writes to the receipt of a running command.
-	Answer(*cmdexec.Execution) feature.Answer
-	// Worker starts work of a command in one slot.
-	Worker(*cmdexec.Execution, *cmdexec.Slot) func(feature.Work)
+	CommandWork() feature.CommandWork
 }
 
 // Settings keep the chosen theme and the user's own ones.

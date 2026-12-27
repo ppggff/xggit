@@ -68,7 +68,7 @@ func TestRestoredCodeReadingSurvivesFirstDetailFrames(t *testing.T) {
 			t.Fatalf("first detail frame lost saved reading: first=%d reading=%+v", first, got)
 		}
 	}
-	if len(a.commands.order) != 0 {
+	if a.commands.Len() != 0 {
 		t.Fatal("restoration submitted a user command")
 	}
 }
@@ -85,14 +85,14 @@ func TestRestoredCodeReadingThroughWorkspaceStartup(t *testing.T) {
 	creationGit(t, p.repo.Path, "add", "fixture.txt")
 	creationGit(t, p.repo.Path, "commit", "-m", "Long source")
 	refreshHistoryLoadFixture(t, a, p)
-	readRun(t, a, wait, "page.refresh", cmdexec.Args{})
-	readRun(t, a, wait, "history.search", cmdexec.Args{Kind: "message", Query: cmdexec.Text("")})
-	readRun(t, a, wait, "history.select", cmdexec.Args{Mode: "replace", Commits: []string{p.repo.Head}})
+	readRun(t, a, wait, "page.refresh", cmdexec.Empty{})
+	readRun(t, a, wait, "history.search", historyMenuInput{Kind: "message", Query: cmdexec.Text("")})
+	readRun(t, a, wait, "history.select", historyChoiceInput{Mode: "replace", Commits: []string{p.repo.Head}})
 	selected := wait(a.ExecuteUICommand(a.pageCommandRequest("file.select", `{"path":"fixture.txt"}`)))
 	if selected.Status != "completed" {
 		t.Fatalf("file.select: %+v files=%+v commit=%s head=%s query=%+v", selected.Error, p.files, p.commit.OID, p.repo.Head, p.timeline.Query())
 	}
-	readRun(t, a, wait, "file.view", cmdexec.Args{Mode: "source"})
+	readRun(t, a, wait, "file.view", displayExample{Mode: "source"})
 	reading := p.fileBodyReadingValue().Code
 	reading.Y, reading.AnchorLine = 897, 46
 	reading.Selections = []editor.Selection{{Anchor: 1619, Head: 1619}}
@@ -161,7 +161,7 @@ func TestRestoredCodeReadingThroughWorkspaceStartup(t *testing.T) {
 			t.Fatalf("workspace startup lost saved reading: first=%d reading=%+v", first, got)
 		}
 	}
-	if len(b.commands.order) != 0 {
+	if b.commands.Len() != 0 {
 		t.Fatal("workspace startup replayed user commands")
 	}
 }
@@ -184,10 +184,10 @@ func TestRestoredWorkingDirectoryExpansionThroughWorkspaceStartup(t *testing.T) 
 			t.Fatal(err)
 		}
 	}
-	readRun(t, a, wait, "workspace.open", cmdexec.Args{})
-	readRun(t, a, wait, "file.select", cmdexec.Args{Path: selected})
-	readRun(t, a, wait, "tree.expand", cmdexec.Args{Tree: "files", Target: folder, Expanded: cmdexec.Bool(false)})
-	readRun(t, a, wait, "tree.expand", cmdexec.Args{Tree: "files", Target: folder, Expanded: cmdexec.Bool(true)})
+	readRun(t, a, wait, "workspace.open", cmdexec.Empty{})
+	readRun(t, a, wait, "file.select", fileSelectionInput{Path: selected})
+	readRun(t, a, wait, "tree.expand", treeExample{Tree: "files", Target: folder, Expanded: cmdexec.Bool(false)})
+	readRun(t, a, wait, "tree.expand", treeExample{Tree: "files", Target: folder, Expanded: cmdexec.Bool(true)})
 	a.loadWorkspace()
 	if err := a.checkpoint(true); err != nil {
 		t.Fatal(err)
@@ -235,7 +235,7 @@ func TestRestoredWorkingDirectoryExpansionThroughWorkspaceStartup(t *testing.T) 
 	if work.externalDirty || work.currentPath != selected || !work.hasDiff() || !work.files.Opened(folder) || gotPosition != position || gotAnchor != anchor {
 		t.Fatalf("initial worktree revalidation changed file-tree reading: path=%s open=%v position=%+v anchor=%q, want %+v %q", work.currentPath, capturePage(work).OpenDirs, gotPosition, gotAnchor, position, anchor)
 	}
-	if len(b.commands.order) != 0 {
+	if b.commands.Len() != 0 {
 		t.Fatal("workspace startup replayed user commands")
 	}
 }

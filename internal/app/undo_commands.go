@@ -1,5 +1,8 @@
 package app
 
+// Cross-feature coordination. Resolve an undo request to the current repository, stack
+// version and replay execution.
+
 import (
 	"fmt"
 	"xggit/internal/cmdexec"
@@ -207,7 +210,7 @@ func (a *App) prepareUndoMove(e *cmdexec.Execution, after cmdkernel.Target, swap
 func (a *App) persistUndoPublication(e *cmdexec.Execution) error {
 	if err := a.checkpoint(true); err != nil {
 		e.Fail("undo_save_failed", err.Error())
-		a.error = "保存逆向状态失败：" + err.Error()
+		a.reportError("保存逆向状态失败：" + err.Error())
 		if task := a.commands.activeTask; task != nil && task.Execution == e {
 			task.Override = "save-error"
 		}

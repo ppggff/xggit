@@ -62,16 +62,16 @@ func TestActivityOrdinaryBrowsingPersistsWithoutRefreshOrRestoreReplay(t *testin
 	a.prefs.NavigatorRecent = navRecents{}
 	a.prefs.Recent = map[string][]bookmark.Bookmark{}
 	// Ordinary table selection, including reselecting the initially loaded row.
-	readRun(t, a, wait, "history.select", cmdexec.Args{Mode: "replace", Page: p.id, Commits: []string{p.commit.OID}})
+	readRun(t, a, wait, "history.select", historyChoiceInput{Mode: "replace", Page: p.id, Commits: []string{p.commit.OID}})
 	if a.prefs.NavigatorRecent.Len() != 1 || a.prefs.NavigatorRecent.At(0).Kind != "commit" {
 		t.Fatal("table selection not recorded")
 	}
-	readRun(t, a, wait, "file.blame", cmdexec.Args{Revision: p.commit.OID, Path: "README.md"})
+	readRun(t, a, wait, "file.blame", tabExample{Revision: p.commit.OID, Path: "README.md"})
 	if a.prefs.NavigatorRecent.At(0).PageKind != "blame" {
 		t.Fatal("ordinary blame entry not recorded", a.prefs.NavigatorRecent)
 	}
 	saved, _ := json.Marshal(a.prefs.NavigatorRecent)
-	readRun(t, a, wait, "page.refresh", cmdexec.Args{})
+	readRun(t, a, wait, "page.refresh", cmdexec.Empty{})
 	after, _ := json.Marshal(a.prefs.NavigatorRecent)
 	if string(saved) != string(after) {
 		t.Fatal("refresh changed MRU")
@@ -80,7 +80,7 @@ func TestActivityOrdinaryBrowsingPersistsWithoutRefreshOrRestoreReplay(t *testin
 	b.load()
 	b.sessions = workspacenav.Of(s)
 	loaded, _ := json.Marshal(b.prefs.NavigatorRecent)
-	if string(saved) != string(loaded) || len(b.activity.Summary(b.activityHost()).Recent) < 2 || len(b.commands.order) != 0 {
+	if string(saved) != string(loaded) || len(b.activity.Summary(b.activityHost()).Recent) < 2 || b.commands.Len() != 0 {
 		t.Fatal("recent did not survive settings reload or replayed commands")
 	}
 }
@@ -92,12 +92,12 @@ func TestActivityLegacyVisitsAndComparisonDoNotDisappear(t *testing.T) {
 	if v := a.activityRecents(); len(v) != 1 || v[0].Kind != "commit" {
 		t.Fatal("legacy ordinary visits hidden", v)
 	}
-	readRun(t, a, wait, "history.search", cmdexec.Args{Query: cmdexec.Text(""), Kind: "message"})
+	readRun(t, a, wait, "history.search", historyMenuInput{Query: cmdexec.Text(""), Kind: "message"})
 	if p.timeline.Len() != 2 {
 		t.Fatal("comparison fixture needs two actual commits")
 	}
-	readRun(t, a, wait, "history.select", cmdexec.Args{Page: p.id, Mode: "replace", Commits: []string{p.timeline.ID(0), p.timeline.ID(1)}})
-	readRun(t, a, wait, "comparison.pin", cmdexec.Args{})
+	readRun(t, a, wait, "history.select", historyChoiceInput{Page: p.id, Mode: "replace", Commits: []string{p.timeline.ID(0), p.timeline.ID(1)}})
+	readRun(t, a, wait, "comparison.pin", cmdexec.Empty{})
 	p = s.current()
 	if a.prefs.NavigatorRecent.Len() == 0 || a.prefs.NavigatorRecent.At(0).PageKind != "compare" || a.prefs.NavigatorRecent.At(0).PageTarget.Comparison.New != p.Comparison.New {
 		t.Fatal("comparison identity lost")
@@ -114,13 +114,13 @@ func TestActivityRevisionRefreshDoesNotReorderRecent(t *testing.T) {
 	a, origin, wait := readingFixture(t)
 	recentHistoryFixture(t, a, "revision")
 	target := a.UIState().Repositories[0].RecentPages[0].ID
-	readRun(t, a, wait, "navigation.recent.open", cmdexec.Args{Target: target})
+	readRun(t, a, wait, "navigation.recent.open", navigatorInput{Target: target})
 	if a.current().current().kind != "revision" {
 		t.Fatal("revision fixture did not open")
 	}
 	a.rememberNavigator(navCandidate{Kind: "commit", Target: origin.commit.OID, Title: origin.commit.Subject(), Common: origin.repo.Common, Worktree: origin.repo.Path})
 	before, _ := json.Marshal(a.prefs.NavigatorRecent)
-	readRun(t, a, wait, "page.refresh", cmdexec.Args{})
+	readRun(t, a, wait, "page.refresh", cmdexec.Empty{})
 	after, _ := json.Marshal(a.prefs.NavigatorRecent)
 	if string(before) != string(after) {
 		t.Fatal("explicit refresh reordered recent targets")

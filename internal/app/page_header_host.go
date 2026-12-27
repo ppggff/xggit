@@ -1,5 +1,8 @@
 package app
 
+// Native mount. Mount the page header with the current selection, refresh status and frame
+// token.
+
 import (
 	"encoding/json"
 	"fmt"
@@ -34,7 +37,7 @@ func (a *App) pageHeaderScene(s *session) string {
 
 func pageHeaderRefreshBusy(s *session, p *page) bool {
 	return p.sourceJob.Busy || p.locationJob.Busy || s.locateJob.Busy || s.workJob.Busy ||
-		s.recentJob.Busy && jobBelongsToPage(&s.recentJob, p) || p.detailJob.Busy || p.fileJob.Busy
+		s.recentJob.Busy && jobBelongsToPage(s.recentReadSlot(), p) || p.detailJob.Busy || p.fileJob.Busy
 }
 
 func (a *App) pageHeaderToken(s *session, p *page) string {
@@ -67,7 +70,7 @@ func (a *App) projectPageHeader(c *ui.Context, s *session) pageHeaderFrame {
 	f := pageHeaderFrame{owner: s, page: p, guard: a.historyOwnerGuard(s, p), scene: a.pageHeaderScene(s), requests: map[string]UICommandRequest{}}
 	f.token = a.pageHeaderToken(s, p)
 	paint := a.paint(c)
-	control := func(label, icon, id string, args cmdexec.Args, disabled, selected bool) pageview.Control {
+	control := func(label, icon, id string, args pageHeaderInput, disabled, selected bool) pageview.Control {
 		definition, _ := findCommand(id)
 		for _, parameter := range definition.Parameters {
 			if parameter.Name == "repository" && args.Repository == "" {
@@ -112,7 +115,7 @@ func (a *App) projectPageHeader(c *ui.Context, s *session) pageHeaderFrame {
 	occurrence := map[string]int{}
 	for _, tab := range s.pages.All() {
 		key := "activate:" + tab.id
-		f.requests[key] = UICommandRequest{Version: UICommandSchema, ID: "page.activate", Arguments: cmdexec.EncodeArgs(cmdexec.Args{Page: tab.id}), Source: "button"}
+		f.requests[key] = UICommandRequest{Version: UICommandSchema, ID: "page.activate", Arguments: cmdexec.EncodeArgs(pageHeaderInput{Page: tab.id}), Source: "button"}
 		item := pageview.Tab{Incarnation: tab.commandInstance, ID: tab.id, Title: a.pageTitle(tab), Notice: tr(c, tab.notice), ActivateKey: key}
 		if name, revision := tabFileTarget(tab); name != "" {
 			item.Tooltip = name
@@ -142,11 +145,11 @@ func (a *App) projectPageHeader(c *ui.Context, s *session) pageHeaderFrame {
 		for i, entry := range [...]struct{ label, mode string }{
 			{"关闭其他标签", "others"}, {"关闭右侧所有标签", "right"}, {"关闭左侧所有标签", "left"},
 		} {
-			item.CloseMenu[i] = control(entry.label, "", "page.close", cmdexec.Args{Page: tab.id, Mode: entry.mode}, len(closingPageTargets(s, tab, entry.mode)) == 0, false)
+			item.CloseMenu[i] = control(entry.label, "", "page.close", pageHeaderInput{Page: tab.id, Mode: entry.mode}, len(closingPageTargets(s, tab, entry.mode)) == 0, false)
 		}
 		if tab.pageListTopDisabled() == "" {
 			item.TopKey = "top:" + tab.id
-			f.requests[item.TopKey] = UICommandRequest{Version: UICommandSchema, ID: "page.top", Arguments: cmdexec.EncodeArgs(cmdexec.Args{Page: tab.id}), Source: "button"}
+			f.requests[item.TopKey] = UICommandRequest{Version: UICommandSchema, ID: "page.top", Arguments: cmdexec.EncodeArgs(pageHeaderInput{Page: tab.id}), Source: "button"}
 		}
 		tabs = append(tabs, item)
 	}
@@ -154,14 +157,14 @@ func (a *App) projectPageHeader(c *ui.Context, s *session) pageHeaderFrame {
 	for _, tab := range tabs {
 		identities = append(identities, []any{tab.ID, tab.Title, tab.Incarnation})
 	}
-	v := pageview.HeaderValues{MenuDecorated: paint.Decorated("action.border"), MenuBorder: paint.Widget("action.border"), Scene: f.scene, Token: f.token, TabsIdentity: cmdkernel.Key(identities), TabsScene: fmt.Sprintf("%s:tabs:%p:%d:%d", a.commandRun(), s, s.commandEpoch, a.sessions.Selection()), ActiveID: p.id, Notice: tr(c, p.notice), LocateError: jobErrorFor(c, &p.locationJob), RecentError: jobErrorFor(c, &s.recentJob)}
+	v := pageview.HeaderValues{MenuDecorated: paint.Decorated("action.border"), MenuBorder: paint.Widget("action.border"), Scene: f.scene, Token: f.token, TabsIdentity: cmdkernel.Key(identities), TabsScene: fmt.Sprintf("%s:tabs:%p:%d:%d", a.commandRun(), s, s.commandEpoch, a.sessions.Selection()), ActiveID: p.id, Notice: tr(c, p.notice), LocateError: jobErrorFor(c, p.locationReadSlot()), RecentError: jobErrorFor(c, s.recentReadSlot())}
 	v.Font, v.FontSize = typeface.Of(a.prefs.Typefaces, "chrome", "", 0)
-	v.Back = control("后退", "back", "navigation.back", cmdexec.Args{}, !s.navigation.Can(-1), false)
+	v.Back = control("后退", "back", "navigation.back", pageHeaderInput{}, !s.navigation.Can(-1), false)
 	v.Back.Tooltip = tr(c, "后退：页面与提交")
-	v.Forward = control("前进", "forward", "navigation.forward", cmdexec.Args{}, !s.navigation.Can(1), false)
+	v.Forward = control("前进", "forward", "navigation.forward", pageHeaderInput{}, !s.navigation.Can(1), false)
 	v.Forward.Tooltip = tr(c, "前进：页面与提交")
-	v.Close = control("关闭当前页面", "close", "page.close", cmdexec.Args{Page: p.id}, s.pages.Index() <= 0, false)
-	v.Task = control("刷新", "refresh", "page.refresh", cmdexec.Args{}, pageHeaderRefreshBusy(s, p), false)
+	v.Close = control("关闭当前页面", "close", "page.close", pageHeaderInput{Page: p.id}, s.pages.Index() <= 0, false)
+	v.Task = control("刷新", "refresh", "page.refresh", pageHeaderInput{}, pageHeaderRefreshBusy(s, p), false)
 	icons := []pageview.Icon{}
 	for _, name := range []string{"back", "forward", "close", "refresh"} {
 		icons = append(icons, pageview.Icon{Name: name, SVG: appIcons[name]})
@@ -174,7 +177,7 @@ func (a *App) projectPageHeader(c *ui.Context, s *session) pageHeaderFrame {
 	}
 	for _, g := range groups {
 		clear := control(fmt.Sprintf("清除 %s 的标记 #%d", g.Actor.Name, g.Number), "", "ui.mark.clear",
-			cmdexec.Args{Target: fmt.Sprint(g.Number), Revision: fmt.Sprint(g.Revision), ProjectionToken: a.cliViewToken(s, p)}, false, false)
+			pageHeaderInput{Target: fmt.Sprint(g.Number), Revision: fmt.Sprint(g.Revision), ProjectionToken: a.cliViewToken(s, p)}, false, false)
 		mark := pageview.MarkMenu{Clear: clear}
 		for _, item := range g.Items {
 			title := fmt.Sprintf("#%d · %s", item.Number, g.Actor.Name)
@@ -247,9 +250,7 @@ func (a *App) consumePageHeaderReport(frame pageHeaderFrame, report pageui.Repor
 // body so tab activation cannot mix two pages in one frame.
 func (a *App) renderPageHeader(c *ui.Context, s *session) (pageHeaderFrame, pageui.Report) {
 	a.bindClipboard(c)
-	if a.pageUI == nil {
-		a.pageUI = pageui.New()
-	}
+	a.ensurePageUI()
 	frame := a.projectPageHeader(c, s)
 	return frame, a.pageUI.RenderHeader(c, frame.model)
 }
@@ -259,7 +260,7 @@ func (a *App) pageHeaderView(c *ui.Context, s *session) {
 	}
 	frame, report := a.renderPageHeader(c, s)
 	if err := a.consumePageHeaderReport(frame, report); err != nil {
-		a.error = err.Error()
+		a.reportError(err.Error())
 	}
 }
 
@@ -285,4 +286,20 @@ func shortPathHint(hint string) string {
 		return dir + "/…/" + path.Base(hint)
 	}
 	return hint
+}
+
+type pageHeaderInput struct {
+	cmdexec.Empty
+	ProjectionToken string `json:"projectionToken,omitempty"`
+	Mode            string `json:"mode,omitempty"`
+	Repository      string `json:"repository,omitempty"`
+	Page            string `json:"page,omitempty"`
+	Target          string `json:"target,omitempty"`
+	Revision        string `json:"revision,omitempty"`
+}
+
+func (a *App) ensurePageUI() {
+	if a.pageUI == nil {
+		a.pageUI = pageui.New()
+	}
 }

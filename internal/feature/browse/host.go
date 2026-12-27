@@ -13,19 +13,15 @@ import (
 type Host interface {
 	feature.Host
 	Browser() *Engine
+	Repositories() Repositories
 	// Slot is where folders are read. Dialogs that choose something share it, so
 	// that there is one at a time.
 	Slot() *cmdexec.Slot
-	// Exporting reports whether a dialog asks where to write a file.
-	Exporting() bool
 	Settings() Settings
 	Catalog() Catalog
 	// Bind gives the source that folders are read from.
 	Bind(gitread.Executor) (*gitread.Binding, error)
-	// Answer writes to the receipt of a running command.
-	Answer(*cmdexec.Execution) feature.Answer
-	// Worker starts work of a command in one slot.
-	Worker(*cmdexec.Execution, *cmdexec.Slot) func(feature.Work)
+	CommandWork() feature.CommandWork
 }
 
 // Settings keep what the browser remembers between runs.
@@ -84,4 +80,13 @@ type Filling struct {
 	Target  cmdkernel.Target
 	Effects []cmdkernel.Effect // none when the draft already says so
 	Install func()
+}
+
+// Repositories shares the chooser with other dialogs. The host coordinates
+// the catalog, file exports and opening tasks under the caller's execution.
+type Repositories interface {
+	Archived(path string) bool
+	Exporting() bool
+	Opening() bool
+	Discover(Discovery) (feature.Intent[Host], error)
 }

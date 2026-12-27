@@ -47,7 +47,7 @@ func TestCommandsPrepareTypedPlansAndRejectInvalidFields(t *testing.T) {
 	h := &testHost{state: linear(), spacing: 22}
 	f := Feature()
 	c := featuretest.Commands[Host]{Host: h, Base: &h.Host, Feature: f}
-	if len(f.Commands) != 20 || len(f.Parts) != 3 || len(f.Rules) != 4 {
+	if len(f.Commands) != 20 || len(f.Parts) != 3 || len(f.Rules) != 5 {
 		t.Fatal("incomplete registration")
 	}
 	for _, request := range []struct{ id, raw string }{

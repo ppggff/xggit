@@ -1,8 +1,10 @@
 package app
 
+// Cross-feature coordination. Check the page, history selection, result list and focus before
+// allowing navigation.
+
 import (
 	"xggit/internal/cmdkernel"
-	"xggit/internal/pagekind"
 )
 
 // Capture before dispatch, not after the first read has already completed.
@@ -23,7 +25,7 @@ type readingSelectionFence struct {
 
 func (a *App) captureReadingSelection(s *session, p *page) readingSelectionFence {
 	f := readingSelectionFence{guard: a.historyOwnerGuard(s, p), selection: p.timeline.Selected().Revision()}
-	if p.kind == pagekind.Search || p.kind == pagekind.Blame {
+	if p.kind.Traits().ResultList() {
 		f.result = resultSelectionToken(p)
 	}
 	return f

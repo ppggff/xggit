@@ -131,7 +131,7 @@ func (c *Engine) commit(answer feature.Answer, kind string, s State, l listing, 
 // Open shows the window for a command that has yet to learn which repository to
 // open. Without a folder it starts at home.
 func (c *Engine) Open(h Host, e *cmdexec.Execution, folder string) {
-	answer := h.Answer(e)
+	answer := h.CommandWork().Answer(e)
 	next := State{open: true, session: c.State.session + 1, source: source{id: local}}
 	if err := c.commit(answer, "repository.browse.opened", next, listing{}); err != nil {
 		answer.Fail("repository_browser_publication", err.Error())
@@ -146,7 +146,7 @@ func (c *Engine) read(h Host, e *cmdexec.Execution, folder string) {
 	asked := c.State
 	server := asked.source.server.Config()
 	binding, unbound := h.Bind(gitread.Executor{SSH: server})
-	h.Worker(e, h.Slot())(feature.Work{Name: "browse-repository-directories", Location: server.Location(folder), Binding: binding, Do: func(ctx context.Context) (func(feature.Answer), error) {
+	h.CommandWork().Worker(e, h.Slot())(feature.Work{Name: "browse-repository-directories", Location: server.Location(folder), Binding: binding, Do: func(ctx context.Context) (func(feature.Answer), error) {
 		if unbound != nil {
 			return nil, unbound
 		}
@@ -170,7 +170,7 @@ func (c *Engine) show(h Host, e *cmdexec.Execution, answer feature.Answer, asked
 	}
 	if err := c.remember(h, e, answer); err != nil {
 		message := fmt.Sprintf("%s: %v", h.Text("保存路径历史失败"), err)
-		h.Slot().Err = message // the folder has been read, and stays
+		h.Slot().ReportError(message) // the folder has been read, and stays
 		answer.Fail("repository_browser_history", message)
 	}
 }
@@ -232,7 +232,7 @@ func (c *Engine) HandOver(h Host, e *cmdexec.Execution, v Opening) error {
 	if err := c.Validate(h, v); err != nil {
 		return err
 	}
-	return c.commit(h.Answer(e), "panel.closed", c.State.closed(), listing{})
+	return c.commit(h.CommandWork().Answer(e), "panel.closed", c.State.closed(), listing{})
 }
 
 func port(cfg gitread.SSHConfig) string {

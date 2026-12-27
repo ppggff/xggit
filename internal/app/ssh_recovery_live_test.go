@@ -116,17 +116,17 @@ func TestRealAppSSHDisconnectRetryCancelAndCurrentRestore(t *testing.T) {
 			a.bindingFactory.Close()
 		}
 	}()
-	openTestPanel(t, a, "repo.ssh.dialog", cmdexec.Args{})
-	auxiliaryRun(t, a, "repo.draft", cmdexec.Args{Target: "ssh", Fields: []cmdexec.FormField{{Name: "host", Value: f.Host}, {Name: "path", Value: f.Repo}, {Name: "git", Value: f.Git}, {Name: "adapter", Value: "ssh-native"}}})
+	openTestPanel(t, a, "repo.ssh.dialog", cmdexec.Empty{})
+	auxiliaryRun(t, a, "repo.draft", formExample{Target: "ssh", Fields: []cmdexec.FormField{{Name: "host", Value: f.Host}, {Name: "path", Value: f.Repo}, {Name: "git", Value: f.Git}, {Name: "adapter", Value: "ssh-native"}}})
 	tt := ui.NewTester(a.sshOpenView, 700, 700)
-	roots := len(a.commands.order)
+	roots := a.commands.Len()
 	if err := tt.Click(a.tr("打开")); err != nil {
 		t.Fatal(err)
 	}
-	if len(a.commands.order) != roots+1 {
+	if a.commands.Len() != roots+1 {
 		t.Fatal("real SSH open UI did not submit one root", a.error)
 	}
-	opened, _ := a.UICommandResult(a.commands.order[len(a.commands.order)-1])
+	opened, _ := a.UICommandResult(a.commands.LatestID())
 	opened = wait(opened)
 	if len(presentationFacts(opened, "ssh.connection.saved")) != 1 || len(presentationFacts(opened, "panel.closed")) != 1 || sshForm(a).Open {
 		t.Fatal("real SSH open lacks actual saved endpoint and original-root closure", opened.Status, opened.Error)
@@ -140,7 +140,7 @@ func TestRealAppSSHDisconnectRetryCancelAndCurrentRestore(t *testing.T) {
 	}
 	const searchDraft = "unsent remote recovery"
 	const commentDraft = "未提交的 SSH 恢复测试草稿"
-	draft := a.ExecuteUICommand(a.pageCommandRequest("search.input", string(cmdexec.EncodeArgs(cmdexec.Args{Query: cmdexec.Text(searchDraft)}))))
+	draft := a.ExecuteUICommand(a.pageCommandRequest("search.input", string(cmdexec.EncodeArgs(termExample{Query: cmdexec.Text(searchDraft)}))))
 	if draft.Status != "completed" {
 		t.Fatal("edit draft", draft.Error)
 	}
@@ -301,7 +301,7 @@ func TestRealAppSSHDisconnectRetryCancelAndCurrentRestore(t *testing.T) {
 	}
 	b := &App{prefs: defaults(), resume: &workspaceRuntime{inputs: map[string]inputPosition{}, panels: &saved.Panels}}
 	b.restorePanels()
-	if len(b.commands.order) != 0 {
+	if b.commands.Len() != 0 {
 		t.Fatal("panel restoration replayed an operation")
 	}
 	for _, job := range b.UIState().Jobs {

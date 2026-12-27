@@ -22,13 +22,16 @@ import (
 )
 
 type fakeHost struct {
+	busyOpening bool
 	featuretest.Host
-	engine    Engine
-	slot      cmdexec.Slot
-	exporting bool
-	settings  fakeSettings
-	catalog   fakeCatalog
-	bindError error
+	engine     Engine
+	slot       cmdexec.Slot
+	exporting  bool
+	settings   fakeSettings
+	catalog    fakeCatalog
+	bindError  error
+	archived   string
+	discovered *Discovery
 }
 
 func (h *fakeHost) Browser() *Engine    { return &h.engine }

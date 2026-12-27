@@ -1,5 +1,7 @@
-// Cross-feature coordination. Bind the published discussion snapshot to the caller and command route.
 package app
+
+// Cross-feature coordination. Bind the published discussion snapshot to the caller and
+// command route.
 
 import (
 	"encoding/json"
@@ -166,10 +168,8 @@ func (a *App) submitCLITodo(scope cli.TodoScope, actor collaboration.Actor, id s
 	if err != nil {
 		return cli.Error("invalid_arguments")
 	}
-	a.collaboration.actor, a.collaboration.cliPublication, a.collaboration.cliSourceRef, a.collaboration.cliCompositeKey = &actor, true, sourceRef, compositeKey
-	defer func() {
-		a.collaboration.actor, a.collaboration.cliPublication, a.collaboration.cliSourceRef, a.collaboration.cliCompositeKey = nil, false, "", ""
-	}()
+	a.beginTodoPublication(&actor, sourceRef, compositeKey)
+	defer a.endTodoPublication()
 	result := a.ExecuteUICommand(UICommandRequest{Version: UICommandSchema, ID: id, Source: "automation", Arguments: raw})
 	if result.Error != nil {
 		return cli.TodoFailure(cli.TodoError(result.Error.Code, result.Error.Message))

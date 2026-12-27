@@ -37,8 +37,8 @@ func TestGoingBackToAComparisonRestoresItsReading(t *testing.T) {
 	a, p, queue := historyReadFixture(t)
 	wait := func(r cmdexec.Result) cmdexec.Result { return finishHistorySelection(t, a, queue, r) }
 	old, next := p.timeline.Commits()[1], p.timeline.Commits()[0]
-	readRun(t, a, wait, "history.select", cmdexec.Args{Mode: "replace", Commits: []string{old.OID, next.OID}})
-	readRun(t, a, wait, "layout.panel", cmdexec.Args{Panel: compare.Items, Visible: cmdexec.Bool(true)})
+	readRun(t, a, wait, "history.select", historyChoiceInput{Mode: "replace", Commits: []string{old.OID, next.OID}})
+	readRun(t, a, wait, "layout.panel", panelExample{Panel: compare.Items, Visible: cmdexec.Bool(true)})
 	p.info = p.info.WithInfo(true).WithHidden(true)
 	p.fileBody = p.fileBody.WithContext("7", true)
 	p.files = p.files.CollapseAll().Opening("docs").WithOptions(p.files.Options().WithFilter("READ")).Arranged(false, true)
@@ -52,7 +52,7 @@ func TestGoingBackToAComparisonRestoresItsReading(t *testing.T) {
 	}
 	before, path := savedAsFields(t, p), p.currentPath
 
-	readRun(t, a, wait, "comparison.inspect", cmdexec.Args{Target: old.OID})
+	readRun(t, a, wait, "comparison.inspect", compareExample{Target: old.OID})
 	if p.files.Options().Filter() != "" || p.files.OpenCount() != 0 || p.files.Collapsed() || len(p.files.KeptOpen()) != 0 || p.info.Hidden() || p.files.Left(1, p.Comparison) != nil {
 		t.Error("the commit is shown with the file list of the comparison")
 	}
@@ -69,7 +69,7 @@ func TestGoingBackToAComparisonRestoresItsReading(t *testing.T) {
 	p.fileBody = p.fileBody.WithContext("3", false)
 
 	r := a.ExecuteUICommand(a.pageCommandRequest("comparison.inspect", ""))
-	if domainOwnerOf(a.commands.executions[r.RequestID]) != a.current() {
+	if domainOwnerOf(a.commands.Execution(r.RequestID)) != a.current() {
 		t.Error("the command does not belong to the repository whose page it reads")
 	}
 	if !p.detail.next.selected {
@@ -94,7 +94,7 @@ func TestComparisonCommandsAskTheirPage(t *testing.T) {
 	a, p, queue := historyReadFixture(t)
 	wait := func(r cmdexec.Result) cmdexec.Result { return finishHistorySelection(t, a, queue, r) }
 	s, old, next := a.current(), p.timeline.Commits()[1], p.timeline.Commits()[0]
-	readRun(t, a, wait, "history.select", cmdexec.Args{Mode: "replace", Commits: []string{old.OID, next.OID}})
+	readRun(t, a, wait, "history.select", historyChoiceInput{Mode: "replace", Commits: []string{old.OID, next.OID}})
 	h := comparisonHost{pageHost{featureHost{a}, s, p}}
 	if v := h.Page(); v.Covered || v.Closed || !v.Window || v.Restoring || v.Pending || v.Failed || v.Working || v.Stash || v.Blocked != "" || v.Kept != p.currentPath || v.Kept == "" || v.Configured.Parent != 1 {
 		t.Fatalf("an ordinary page: %+v", v)
@@ -355,12 +355,12 @@ func TestConfiguringElsewhereKeepsWhatIsOpening(t *testing.T) {
 			scope = "all"
 		}
 		s.recentJob.Busy = true
-		r := a.ExecuteUICommand(a.pageCommandRequest("comparison.configure", string(cmdexec.EncodeArgs(cmdexec.Args{Page: q.id, Repository: a.repositoryCommandKey(s), Scope: scope}))))
+		r := a.ExecuteUICommand(a.pageCommandRequest("comparison.configure", string(cmdexec.EncodeArgs(compareExample{Page: q.id, Repository: a.repositoryCommandKey(s), Scope: scope}))))
 		if s.recentJob.Busy == front {
 			t.Error("what is being opened: in front", front, "still read", s.recentJob.Busy)
 		}
 		s.recentJob.Busy = false
-		e := a.commands.executions[r.RequestID]
+		e := a.commands.Execution(r.RequestID)
 		v := lifecycleOf(e)
 		if v == nil || v.owner != s || v.origin != q || !v.originGuard.Matches(e.Kernel.Guard) || domainOwnerOf(e) != s {
 			t.Fatal("the command does not say which page it reads", v)
@@ -379,10 +379,10 @@ func TestConfiguringElsewhereKeepsWhatIsOpening(t *testing.T) {
 func TestShowingTheListOfAComparisonIsDescribed(t *testing.T) {
 	a, p, queue := historyReadFixture(t)
 	wait := func(r cmdexec.Result) cmdexec.Result { return finishHistorySelection(t, a, queue, r) }
-	readRun(t, a, wait, "history.select", cmdexec.Args{Mode: "replace", Commits: []string{p.timeline.ID(1), p.timeline.ID(0)}})
-	readRun(t, a, wait, "comparison.pin", cmdexec.Args{})
+	readRun(t, a, wait, "history.select", historyChoiceInput{Mode: "replace", Commits: []string{p.timeline.ID(1), p.timeline.ID(0)}})
+	readRun(t, a, wait, "comparison.pin", cmdexec.Empty{})
 	shown := func(panel string, visible bool) string {
-		r := readRun(t, a, wait, "layout.panel", cmdexec.Args{Panel: panel, Visible: cmdexec.Bool(visible)})
+		r := readRun(t, a, wait, "layout.panel", panelExample{Panel: panel, Visible: cmdexec.Bool(visible)})
 		if len(r.Receipts) == 0 || len(r.Receipts[0].Effects) == 0 {
 			t.Fatal(panel, "changed nothing", r)
 		}
@@ -412,8 +412,8 @@ func TestReadingAComparisonCancelsAnUndo(t *testing.T) {
 	a, p, queue := historyReadFixture(t)
 	wait := func(r cmdexec.Result) cmdexec.Result { return finishHistorySelection(t, a, queue, r) }
 	old, next := p.timeline.Commits()[1], p.timeline.Commits()[0]
-	readRun(t, a, wait, "history.select", cmdexec.Args{Mode: "replace", Commits: []string{old.OID, next.OID}})
-	readRun(t, a, wait, "comparison.pin", cmdexec.Args{})
+	readRun(t, a, wait, "history.select", historyChoiceInput{Mode: "replace", Commits: []string{old.OID, next.OID}})
+	readRun(t, a, wait, "comparison.pin", cmdexec.Empty{})
 	s, canceled := a.current(), 0
 	s.undoRun.cancel = func() { canceled++ }
 	defer func() { s.undoRun.cancel = nil }()
@@ -435,7 +435,7 @@ func TestLeavingAVisitKeepsTheListOfTheComparison(t *testing.T) {
 	t.Setenv("XGGIT_STATE_DIR", t.TempDir())
 	dir := recordingRepository(t)
 	r := startBehaviorRun(t, newBehaviorRecorder(t, dir), dir)
-	run := func(id string, args cmdexec.Args) {
+	run := func(id string, args cmdexec.Payload) {
 		t.Helper()
 		result := r.a.ExecuteUICommand(r.a.pageCommandRequest(id, string(cmdexec.EncodeArgs(args))))
 		r.settle()
@@ -447,10 +447,10 @@ func TestLeavingAVisitKeepsTheListOfTheComparison(t *testing.T) {
 		}
 	}
 	p := r.a.current().current()
-	run("history.select", cmdexec.Args{Mode: "replace", Page: p.id, Commits: []string{p.timeline.ID(2), p.timeline.ID(3)}, ProjectionToken: historyProjectionToken(p), SelectionToken: historySelectionToken(p)})
-	run("layout.panel", cmdexec.Args{Panel: compare.Items, Visible: cmdexec.Bool(true)})
-	run("comparison.inspect", cmdexec.Args{Target: p.Comparison.Old})
-	run("history.latest", cmdexec.Args{})
+	run("history.select", historyChoiceInput{Mode: "replace", Page: p.id, Commits: []string{p.timeline.ID(2), p.timeline.ID(3)}, ProjectionToken: historyProjectionToken(p), SelectionToken: historySelectionToken(p)})
+	run("layout.panel", panelExample{Panel: compare.Items, Visible: cmdexec.Bool(true)})
+	run("comparison.inspect", compareExample{Target: p.Comparison.Old})
+	run("history.latest", cmdexec.Empty{})
 	kept := false
 	for _, v := range r.a.current().navigation.All() {
 		kept = kept || v.saved != nil && len(v.saved.Selected) == 2 && v.saved.ComparisonOnly
@@ -461,7 +461,7 @@ func TestLeavingAVisitKeepsTheListOfTheComparison(t *testing.T) {
 	}
 	r = startBehaviorRun(t, newBehaviorRecorder(t, dir))
 	defer r.stop()
-	run("navigation.back", cmdexec.Args{})
+	run("navigation.back", cmdexec.Empty{})
 	if p := r.a.current().current(); !p.compare.Shows(compare.Items) || p.timeline.Selected().Len() != 2 {
 		t.Fatal("lost the comparison after restart", p.comparison().Save(), p.timeline.Selected().Len())
 	}
@@ -471,11 +471,11 @@ func TestVisitingAFixedComparisonKeepsItsNewLayout(t *testing.T) {
 	a, p, queue := historyReadFixture(t)
 	wait := func(r cmdexec.Result) cmdexec.Result { return finishHistorySelection(t, a, queue, r) }
 	old, next := p.timeline.Commits()[1], p.timeline.Commits()[0]
-	readRun(t, a, wait, "history.select", cmdexec.Args{Mode: "replace", Commits: []string{old.OID, next.OID}})
-	readRun(t, a, wait, "comparison.pin", cmdexec.Args{})
+	readRun(t, a, wait, "history.select", historyChoiceInput{Mode: "replace", Commits: []string{old.OID, next.OID}})
+	readRun(t, a, wait, "comparison.pin", cmdexec.Empty{})
 	p = a.current().current()
-	readRun(t, a, wait, "comparison.inspect", cmdexec.Args{Target: old.OID})
-	readRun(t, a, wait, "layout.panel", cmdexec.Args{Panel: compare.Compact, Visible: cmdexec.Bool(true)})
+	readRun(t, a, wait, "comparison.inspect", compareExample{Target: old.OID})
+	readRun(t, a, wait, "layout.panel", panelExample{Panel: compare.Compact, Visible: cmdexec.Bool(true)})
 	if saved := capturePage(p); !saved.ComparisonCompact || saved.ComparisonOnly {
 		t.Fatal(saved.savedComparison)
 	}

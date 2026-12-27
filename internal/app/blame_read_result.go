@@ -1,5 +1,8 @@
 package app
 
+// Cross-feature coordination. Check the repository, file and task before publishing lines
+// into the blame page.
+
 import (
 	"context"
 	"xggit/internal/cmdexec"
@@ -28,7 +31,7 @@ func (a *App) loadBlame(p *page) {
 	e := a.commands.active
 	s := a.sessionForPage(p)
 	if e == nil || e.Kernel == nil || lifecycleOf(e) == nil || s == nil || p.repo == nil || p.kind != pagekind.Blame {
-		a.error = "Blame读取缺少正式执行合同"
+		a.reportError("Blame读取缺少正式执行合同")
 		if e != nil {
 			e.Fail("missing_blame_contract", a.error)
 		}
@@ -36,13 +39,12 @@ func (a *App) loadBlame(p *page) {
 	}
 	p.captureBlameComponentPose()
 	next := p.blame.Selection().Of(blame.Target{Location: p.repo.Location(), Revision: p.sourceRev, Path: p.currentPath})
-	a.beginBlameRead(e, a.commands.activeTask, s, p, next, a.repositoryTaskResources(e, &p.primaryJob, p.repo))
+	a.beginBlameRead(e, a.commands.activeTask, s, p, next, a.repositoryTaskResources(e, p.primaryReadSlot(), p.repo))
 }
 
 func (a *App) beginBlameRead(e *cmdexec.Execution, parent *cmdexec.Task, s *session, p *page, next blame.Target, resources taskResources) {
-	plan := &blameRead{pageRead: a.newPageRead(s, p, &p.primaryJob, e), common: s.repo.Identity(), next: next, record: p.recordReadingVisit}
+	plan := &blameRead{pageRead: a.newPageRead(s, p, p.primaryReadSlot(), e), common: s.repo.Identity(), next: next, record: p.takeReadingVisit()}
 	plan.resources = resources
-	p.recordReadingVisit = false
 	operation := "load-blame"
 	if next.Unverified {
 		operation = "restore-page"
@@ -59,11 +61,11 @@ func (a *App) beginBlameRead(e *cmdexec.Execution, parent *cmdexec.Task, s *sess
 		p.blame = p.blame.WithoutRead(plan.generation)
 		return
 	}
-	p.primaryJob.OnResult = func(err error) {
+	p.observePrimaryRead(func(err error) {
 		if err != nil {
 			p.blame = p.blame.WithoutRead(plan.generation)
 		}
-	}
+	})
 }
 
 func (a *App) blameReadCurrent(plan *blameRead) bool {
@@ -81,7 +83,7 @@ func (a *App) publishBlameResult(plan *blameRead, result blameReadResult) bool {
 	if !current || restoring && (result.repo == nil || result.repo.Identity() != plan.common) {
 		if plan.discard() {
 			if current {
-				plan.slot.Result, plan.slot.Err = "failed", "恢复读取结果与请求不匹配"
+				plan.slot.SetOutcome("failed", plan.slot.Completed, "恢复读取结果与请求不匹配")
 				if plan.execution != nil {
 					plan.execution.Fail("invalid_restore_result", plan.slot.Err)
 				}
@@ -92,13 +94,13 @@ func (a *App) publishBlameResult(plan *blameRead, result blameReadResult) bool {
 	}
 	v := pageReadResult{from: plan.repo, body: bodySummary{Kind: "blame", Status: pageReadStatus(result.failure), Revision: plan.next.Revision, Path: plan.next.Path}}
 	if result.failure == nil {
-		v.body.Count = len(result.content.Lines())
+		v.body.Count = result.content.Len()
 		v.install = func() { p.showBlame(plan.next, result.content) }
 	}
 	if restoring {
 		v.from, v.restored = p.repo, result.repo
 		v.install = func() {
-			p.pageState = p.withRepo(result.repo)
+			p.installPageState(p.withRepo(result.repo))
 			p.showBlame(plan.next, result.content)
 		}
 	}

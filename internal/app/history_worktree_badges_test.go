@@ -37,9 +37,9 @@ func TestHistoryWorktreeBadgesUseClickedPathAcrossRefresh(t *testing.T) {
 	}
 	alpha, beta := addWorktree("alpha"), addWorktree("beta")
 	git("branch", "badge-topic")
-	readRun(t, a, wait, "page.refresh", cmdexec.Args{})
-	readRun(t, a, wait, "history.scope", cmdexec.Args{Mode: "only", Target: "refs/heads/" + p.repo.Branch})
-	readRun(t, a, wait, "history.scope", cmdexec.Args{Mode: "include", Target: "refs/heads/badge-topic", Enabled: cmdexec.Bool(true)})
+	readRun(t, a, wait, "page.refresh", cmdexec.Empty{})
+	readRun(t, a, wait, "history.scope", historyMenuInput{Mode: "only", Target: "refs/heads/" + p.repo.Branch})
+	readRun(t, a, wait, "history.scope", refExample{Mode: "include", Target: "refs/heads/badge-topic", Enabled: cmdexec.Bool(true)})
 	p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("unsubmitted history input"))
 	collabRun(t, a, p, "collaboration.view", collaboration.Request{Kind: "edit", Target: "thread:commit:" + p.commit.OID})
 	draft, _, err := discussion.DraftRequest(a.collaboration.store.Snapshot(), a.collaborationSpace(s), p.id, p.notes.Editing())
@@ -73,14 +73,14 @@ func TestHistoryWorktreeBadgesUseClickedPathAcrossRefresh(t *testing.T) {
 	switchTo := func(label, path string) {
 		t.Helper()
 		click(label)
-		roots := len(a.commands.order)
+		roots := a.commands.Len()
 		if err := tt.ChooseMenuItem("切换到此工作区"); err != nil {
 			t.Fatal(err, tt.Menu())
 		}
-		if len(a.commands.order) != roots+1 {
+		if a.commands.Len() != roots+1 {
 			t.Fatalf("%s did not submit one command", label)
 		}
-		result := wait(mustUICommandResult(t, a, a.commands.order[roots]))
+		result := wait(mustUICommandResult(t, a, a.commands.RequestID(roots)))
 		if result.CommandID != "worktree.activate" || result.Status != "completed" || s.repo.Path != path || s.current().repo.Path != path {
 			t.Fatalf("%s: command=%s status=%s error=%+v active=%s page=%s want=%s", label, result.CommandID, result.Status, result.Error, s.repo.Path, s.current().repo.Path, path)
 		}
@@ -91,7 +91,7 @@ func TestHistoryWorktreeBadgesUseClickedPathAcrossRefresh(t *testing.T) {
 	mainLabel := "WT: " + filepath.Base(main)
 	for _, refreshed := range []bool{false, true} {
 		if refreshed {
-			readRun(t, a, wait, "page.refresh", cmdexec.Args{})
+			readRun(t, a, wait, "page.refresh", cmdexec.Empty{})
 		}
 		copyPath("HEAD", main)
 		copyPath("WT: alpha", alpha)

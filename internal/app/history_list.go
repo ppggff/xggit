@@ -1,7 +1,7 @@
 package app
 
-// Cross-feature coordination. Select the history or comparison table supplying
-// the shared list.
+// Cross-feature coordination. Select the history or comparison table supplying the shared
+// list.
 
 import (
 	"xggit/internal/feature/history"

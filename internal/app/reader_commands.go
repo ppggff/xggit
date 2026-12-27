@@ -1,5 +1,8 @@
 package app
 
+// Cross-feature coordination. Resolve page and diagnostic text readers against their active
+// document and visible side.
+
 import (
 	"fmt"
 	"xggit/internal/feature/palette"
@@ -18,15 +21,10 @@ type readerMount struct {
 	document *commandText
 	reading  stdreader.ReadingState
 	lifetime string
-	args     cmdexec.Args
+	args     readerInput
 	owner    *session
 	page     *page
 	identity string
-}
-
-type readerFocusRequest struct {
-	Token, Kind string
-	Serial      uint64
 }
 
 func acceptsPageReader(p *page) bool {
@@ -43,14 +41,14 @@ func (a *App) readerSideVisible(p *page, side string) bool {
 	return false
 }
 
-func (a *App) readerMount(args cmdexec.Args) (*readerMount, error) {
+func (a *App) readerMount(args readerInput) (*readerMount, error) {
 	if args.Scope != "page" && args.Target != "" && args.Target != "source" {
 		return nil, fmt.Errorf("此阅读区域只支持 source 文本侧")
 	}
 	v := &readerMount{args: args}
 	switch args.Scope {
 	case "page":
-		s, p, err := a.commandOwnerPage(args, acceptsPageReader)
+		s, p, err := a.commandOwnerPage(cmdexec.Address{Repository: args.Repository, Page: args.Page}, acceptsPageReader)
 		if err != nil {
 			return nil, err
 		}
@@ -89,20 +87,20 @@ func (a *App) readerMount(args cmdexec.Args) (*readerMount, error) {
 		}
 		return v, nil
 	case "definition":
-		r := &a.commands.definitions
+		r := a.commandBook
 		d := r.Draft(args.Source)
-		if !a.commands.library.Open() || r.Editing() != args.Source || a.commands.library.Selected() != args.Source || d == nil {
+		if !a.commandLibrary.Open() || r.Editing() != args.Source || a.commandLibrary.Selected() != args.Source || d == nil {
 			return nil, fmt.Errorf("请先打开此定义的编辑器")
 		}
 		v.document = a.definitionText(d)
 		v.reading = palette.ReadingValue(d.Reading)
 	case "command-output":
-		if !a.commands.panel.Open() || a.commands.panel.output == nil {
+		if !a.commandPanel.Open() || a.commandPanel.output == nil {
 			return nil, fmt.Errorf("请先打开命令结果")
 		}
-		v.document = a.commands.panel.output
-		v.reading = palette.ReadingValue(a.commands.panel.Reading())
-		v.args.Source = a.commands.panel.ID()
+		v.document = a.commandPanel.output
+		v.reading = palette.ReadingValue(a.commandPanel.Reading())
+		v.args.Source = a.commandPanel.ID()
 		if args.Source != "" && args.Source != v.args.Source {
 			return nil, fmt.Errorf("命令结果已变化，请重新查询")
 		}
@@ -129,10 +127,10 @@ func (a *App) readerMount(args cmdexec.Args) (*readerMount, error) {
 // captured at mount time; a late callback cannot operate on replacement text.
 type readerBinding struct {
 	app  *App
-	args cmdexec.Args
+	args readerInput
 }
 
-func (a *App) bindReader(args cmdexec.Args) readerBinding {
+func (a *App) bindReader(args readerInput) readerBinding {
 	if args.Target == "" {
 		args.Target = "source"
 	}
@@ -150,14 +148,14 @@ func (a *App) pageReader(p *page, side string) readerBinding {
 	for _, s := range a.sessions.All() {
 		for _, candidate := range s.pages.All() {
 			if candidate == p {
-				return a.bindReader(cmdexec.Args{Scope: "page", Target: side, Repository: a.repositoryCommandKey(s), Page: p.id})
+				return a.bindReader(readerInput{Scope: "page", Target: side, Repository: a.repositoryCommandKey(s), Page: p.id})
 			}
 		}
 	}
-	return readerBinding{app: a, args: cmdexec.Args{Scope: "page", Target: side, Page: p.id, ProjectionToken: "unmounted"}}
+	return readerBinding{app: a, args: readerInput{Scope: "page", Target: side, Page: p.id, ProjectionToken: "unmounted"}}
 }
 
-func (b readerBinding) send(mode, source string, edit func(*cmdexec.Args)) cmdexec.Result {
+func (b readerBinding) send(mode, source string, edit func(*readerInput)) cmdexec.Result {
 	args := b.args
 	args.Mode = mode
 	if edit != nil {
@@ -177,3 +175,27 @@ func (b readerBinding) fieldKey(kind string) string {
 	}
 	return "reader/" + key
 }
+
+// readerInput captures the reader's mount and its bounded edit. Its wire
+// fields remain in public order, including an explicit empty line last.
+type readerInput struct {
+	cmdexec.Empty
+	LineSet         bool    `json:"-"`
+	Folds           string  `json:"folds,omitempty"`
+	ProjectionToken string  `json:"projectionToken,omitempty"`
+	Source          string  `json:"source,omitempty"`
+	Scope           string  `json:"scope,omitempty"`
+	CaseSensitive   *bool   `json:"caseSensitive,omitempty"`
+	WholeWord       *bool   `json:"wholeWord,omitempty"`
+	InSelection     *bool   `json:"inSelection,omitempty"`
+	Line            string  `json:"line,omitempty"`
+	Mode            string  `json:"mode,omitempty"`
+	Direction       string  `json:"direction,omitempty"`
+	Repository      string  `json:"repository,omitempty"`
+	Page            string  `json:"page,omitempty"`
+	Target          string  `json:"target,omitempty"`
+	Query           *string `json:"query,omitempty"`
+	Regexp          *bool   `json:"regexp,omitempty"`
+}
+
+func (v readerInput) SendEmptyLine() bool { return v.LineSet && v.Line == "" }

@@ -6,6 +6,7 @@ import (
 	"context"
 	"fmt"
 	"strings"
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/collaboration"
 	"xggit/internal/feature/cli"
@@ -54,7 +55,7 @@ func (a *App) maintainCollaborationIndex(s *session, p *page) {
 		return
 	}
 	p.collaborationIndex = discussion.PendingIndex(key)
-	a.taskRepo(&p.sourceJob, repo, "comment-branch-filter", func(ctx context.Context) (func(), error) {
+	a.taskRepo(p.sourceReadSlot(), repo, "comment-branch-filter", func(ctx context.Context) (func(), error) {
 		// Keep original task ownership, but never publish a captured old executor
 		// under the independently computed current configuration key.
 		binding := gitread.BindingFromContext(ctx)
@@ -97,7 +98,7 @@ func (a *App) prepareCommentLocation(s *session, p *page, target string) (*comme
 }
 
 func (a *App) openCollaborationLocation(v *readLifecycleIntent) error {
-	s, p, target := v.owner, v.origin, v.args.Target
+	s, p, target := v.owner, v.origin, v.noteTarget
 	loc := v.commentLocation
 	if loc == nil || loc.page.repo != loc.repo || !v.guard.Matches(a.liveOpenPageGuard(s, loc.page)) {
 		return fmt.Errorf("评论所属工作区已变化，请重新选择")
@@ -130,7 +131,7 @@ func (a *App) openCollaborationLocation(v *readLifecycleIntent) error {
 		return nil
 	}
 	repo := p.repo
-	a.taskRepo(&p.sourceJob, repo, "comment-location", func(ctx context.Context) (func(), error) {
+	a.taskRepo(p.sourceReadSlot(), repo, "comment-location", func(ctx context.Context) (func(), error) {
 		commit, err := repo.Commit(ctx, anchor.OID)
 		if err != nil {
 			return nil, err
@@ -143,7 +144,7 @@ func (a *App) openCollaborationLocation(v *readLifecycleIntent) error {
 			}
 			fileLine := anchor.Kind == "line" && anchor.Old == anchor.New
 			if anchor.Kind == "line" && !fileLine {
-				q.fileBody = q.fileBody.WithFull(true)
+				q.installBodyState(q.fileBody.WithFull(true))
 			}
 			saved := capturePage(q)
 			saved.Commit, saved.TopCommit = anchor.OID, anchor.OID
@@ -156,7 +157,9 @@ func (a *App) openCollaborationLocation(v *readLifecycleIntent) error {
 			if anchor.Kind == "commit" && anchor.New == anchor.OID {
 				for i, parent := range commit.Parents {
 					if anchor.Old == parent {
-						q.info, saved.Parent, saved.Comparison.Old = q.info.WithParent(i), i, parent
+						q.installDetailState(q.info.WithParent(i))
+						saved.Parent = i
+						saved.Comparison.Old = parent
 						break
 					}
 				}
@@ -170,7 +173,9 @@ func (a *App) openCollaborationLocation(v *readLifecycleIntent) error {
 				saved.Selected = []string{anchor.Old, anchor.New}
 			}
 			if fileLine {
-				q.pageState, saved.Mode, q.notes = q.withMode(1), 1, q.notes.WithLine(anchor.Line)
+				q.installPageState(q.withMode(1))
+				saved.Mode = 1
+				q.installDiscussionState(q.notes.WithLine(anchor.Line))
 			} else if anchor.Kind == "line" {
 				frozen := anchor
 				q.notes = q.notes.WithComment(&frozen)
@@ -268,7 +273,7 @@ func matchesCommentContent(q *page, location collaboration.Anchor) bool {
 func installReadingComment(v *readLifecycleIntent, dest *page) {
 	anchor := v.commentLocation.anchor
 	view := dest.collaborationValue()
-	view.Thread = strings.TrimPrefix(v.args.Target, "thread:")
+	view.Thread = strings.TrimPrefix(v.noteTarget, "thread:")
 	if anchor.Kind == "line" {
 		if view.Expanded == nil {
 			view.Expanded = make(map[string]bool)
@@ -278,4 +283,13 @@ func installReadingComment(v *readLifecycleIntent, dest *page) {
 		view.Open = true
 	}
 	dest.installCollaborationView(view)
+}
+
+func (p *page) reportLocationReadError(message string) { p.locationJob.ReportError(message) }
+func (p *page) stopLocationRead()                      { p.locationJob.Stop() }
+func (p *page) locationReadSlot() *cmdexec.Slot        { return &p.locationJob }
+
+func (p *page) invalidateDiscussionIndex() {
+	p.collaborationIndexEpoch++
+	p.collaborationIndex = collaborationIndex{}
 }

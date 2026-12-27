@@ -358,7 +358,7 @@ func TestTabBoundaryFrozenV2Restart(t *testing.T) {
 		}
 	}
 	b.nextOpen()
-	if b.current().current().id != "todo-b" || len(a.commands.order) != 0 || len(b.commands.order) != 0 || !reflect.DeepEqual(b.collaboration.store.Snapshot(), before) {
+	if b.current().current().id != "todo-b" || a.commands.Len() != 0 || b.commands.Len() != 0 || !reflect.DeepEqual(b.collaboration.store.Snapshot(), before) {
 		t.Fatal("startup changed selection or replayed a command")
 	}
 }

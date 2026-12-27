@@ -1,5 +1,6 @@
-// Cross-feature coordination. Observe an ordered workspace without executing commands.
 package app
+
+// Cross-feature coordination. Observe an ordered workspace without executing commands.
 
 import (
 	"xggit/internal/feature/cli"

@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 	"time"
-	"xggit/internal/cmdexec"
+
 	"xggit/internal/cmdkernel"
 	"xggit/internal/colors"
 	"xggit/internal/diagnostic"
@@ -168,8 +168,8 @@ func TestOperationTaskLinkResetsUnrelatedFiltersAndIncludesDescendants(t *testin
 	task := operation.Task{Run: "old", ID: 1}
 	a.operationStore().Task(id, "load-history", task.Run, task.ID)
 	r := a.operationStore().Snapshot()[0]
-	a.invokeCommand("operations.diagnostics", "button", cmdexec.Args{Target: r.ID, Task: operations.TaskKey(task)})
-	if result := wait(a.commands.order[len(a.commands.order)-1]); result.Status != "completed" {
+	a.invokeCommand("operations.diagnostics", "button", logExample{Target: r.ID, Task: operations.TaskKey(task)})
+	if result := wait(a.commands.LatestID()); result.Status != "completed" {
 		t.Fatal(result)
 	}
 	showLogs(a, []diagnostic.Entry{{Run: "old", ID: 1, ActionID: r.ID, Kind: "app", Operation: "load-history"}, {Run: "old", ID: 2, Parent: 1, ActionID: r.ID, Kind: "git"}, {Run: "old", ID: 3, Parent: 2, ActionID: r.ID, Kind: "git"}, {Run: "new", ID: 1, ActionID: r.ID, Kind: "app"}, {Run: "old", ID: 4, ActionID: "different"}}...)

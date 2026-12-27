@@ -1,5 +1,8 @@
 package app
 
+// Cross-feature coordination. Prepare the replacement source, worktree and page identities
+// before the durable write.
+
 import (
 	"fmt"
 	"maps"

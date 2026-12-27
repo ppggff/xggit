@@ -15,11 +15,11 @@ func TestRemovingLastBranchRestoresAllHistoryOnItsOwnPage(t *testing.T) {
 	p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("keep main draft"))
 	other.timeline = other.timeline.WithDraft(other.timeline.Draft().WithText("keep other draft"))
 	before := captureInputs(p)
-	readRun(t, a, wait, "history.scope", cmdexec.Args{Page: other.id, Mode: "only", Target: topic})
+	readRun(t, a, wait, "history.scope", historyMenuInput{Page: other.id, Mode: "only", Target: topic})
 	if !other.timeline.Included()[topic] || len(p.timeline.Included()) != 0 || s.current() != p || !reflect.DeepEqual(before, captureInputs(p)) {
 		t.Fatal("background range command affected foreground")
 	}
-	readRun(t, a, wait, "history.scope", cmdexec.Args{Page: other.id, Mode: "include", Target: topic, Enabled: cmdexec.Bool(false)})
+	readRun(t, a, wait, "history.scope", refExample{Page: other.id, Mode: "include", Target: topic, Enabled: cmdexec.Bool(false)})
 	if other.timeline.ReferenceMode() != "all" || len(s.tips(other)) == 0 || other.timeline.Len() == 0 {
 		t.Fatal("last branch removal failed to restore history")
 	}
@@ -29,7 +29,7 @@ func TestRemovingLastBranchRestoresAllHistoryOnItsOwnPage(t *testing.T) {
 	if restored.timeline.ReferenceMode() != "all" || !reflect.DeepEqual(s.tips(restored), s.tips(p)) {
 		t.Fatal("unrestricted history did not survive restore")
 	}
-	readRun(t, a, wait, "history.scope", cmdexec.Args{Page: p.id, Mode: "only", Target: main})
+	readRun(t, a, wait, "history.scope", historyMenuInput{Page: p.id, Mode: "only", Target: main})
 	if len(other.timeline.Included()) != 0 || other.timeline.Draft().Text() != "keep other draft" {
 		t.Fatal("foreground command rewrote background")
 	}

@@ -21,7 +21,7 @@ func TestSidebarBulkCollapseIncludesNestedFoldersAndWorksDuringFilter(t *testing
 	s.refs = append(s.refs, gitread.Ref{Name: "refs/heads/topic/nested/one", Kind: "branch"})
 	for _, filter := range []string{"", "one"} {
 		s.current().sidebar = s.current().sidebar.WithFilter(filter)
-		sidebarRun(t, a, "tree.expand", cmdexec.Args{Tree: "sidebar", Expanded: cmdexec.Bool(true)})
+		sidebarRun(t, a, "tree.expand", sidebarInput{Tree: "sidebar", Expanded: cmdexec.Bool(true)})
 		rows := a.sideRows(s)
 		nested := false
 		for _, r := range rows {
@@ -32,13 +32,13 @@ func TestSidebarBulkCollapseIncludesNestedFoldersAndWorksDuringFilter(t *testing
 		if !nested {
 			t.Fatal("bulk expand did not expose nested ref", filter, rows)
 		}
-		sidebarRun(t, a, "tree.expand", cmdexec.Args{Tree: "sidebar", Expanded: cmdexec.Bool(false)})
+		sidebarRun(t, a, "tree.expand", sidebarInput{Tree: "sidebar", Expanded: cmdexec.Bool(false)})
 		for _, r := range a.sideRows(s) {
 			if r.Kind == "branch" || r.Folder {
 				t.Fatal("child survived collapse", filter, r)
 			}
 		}
-		sidebarRun(t, a, "tree.expand", cmdexec.Args{Tree: "sidebar", Expanded: cmdexec.Bool(true)})
+		sidebarRun(t, a, "tree.expand", sidebarInput{Tree: "sidebar", Expanded: cmdexec.Bool(true)})
 		if s.current().sidebar.Closed("BRANCHES") {
 			t.Fatal("group did not reopen", filter)
 		}
@@ -98,7 +98,7 @@ func TestFileCollapseKeepsContentAndRestoresWithoutRevealingFile(t *testing.T) {
 	p.files = p.files.Opening("src")
 	p.files = p.files.Opening("src/nested")
 	p.info = p.info.WithNotice("visible content")
-	p.filesHidden = true
+	p.files = p.files.WithHidden(true)
 	p.info = p.info.WithHidden(true)
 	canceled := false
 	p.treeJob = cmdexec.Slot{Busy: true, Cancel: func() { canceled = true }}
@@ -114,7 +114,7 @@ func TestFileCollapseKeepsContentAndRestoresWithoutRevealingFile(t *testing.T) {
 	q := newPage(p.repo, "history", "history")
 	applyPageInputs(q, saved)
 	setFileIdentity(q, gitread.File{Path: "src/one.go"})
-	if !q.filesHidden || !q.info.Hidden() || !q.files.Collapsed() || q.files.Opened("src") {
+	if !q.files.Hidden() || !q.info.Hidden() || !q.files.Collapsed() || q.files.Opened("src") {
 		t.Fatal("collapsed state was not restored")
 	}
 }
@@ -220,7 +220,7 @@ func TestFilteredCollapseSurvivesModelRefreshAndMenuCanExpand(t *testing.T) {
 	if err := tt.ChooseMenuItem("收起文件栏"); err != nil {
 		t.Fatal(err)
 	}
-	if !p.filesHidden {
+	if !p.files.Hidden() {
 		t.Fatal("menu did not hide file pane")
 	}
 }

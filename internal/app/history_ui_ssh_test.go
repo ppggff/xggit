@@ -29,7 +29,7 @@ func TestHistoryUIRealSSHFailureRetryCancelAndFrozenRowArtifact(t *testing.T) {
 			a.bindingFactory.Close()
 		}
 	})
-	opened := waitReadLifecycle(t, a, q, a.ExecuteUICommand(a.pageExportRequest("repo.ssh.open", cmdexec.Args{Host: f.Host, Path: f.Repo, Git: dir + "/git", Adapter: "ssh-native"})))
+	opened := waitReadLifecycle(t, a, q, a.ExecuteUICommand(a.pageExportRequest("repo.ssh.open", sourceExample{Host: f.Host, Path: f.Repo, Git: dir + "/git", Adapter: "ssh-native"})))
 	if opened.Status != "completed" {
 		t.Fatal("actual SSH open failed", opened.Status, opened.Error)
 	}
@@ -40,7 +40,7 @@ func TestHistoryUIRealSSHFailureRetryCancelAndFrozenRowArtifact(t *testing.T) {
 		if err := tt.Click(label); err != nil {
 			t.Fatal(err)
 		}
-		r := mustUICommandResult(t, a, a.commands.order[len(a.commands.order)-1])
+		r := mustUICommandResult(t, a, a.commands.LatestID())
 		if r.CommandID != id || r.Status != "accepted" {
 			t.Fatal("UI lost original read", r.CommandID, r.Status, r.Error)
 		}
@@ -48,14 +48,14 @@ func TestHistoryUIRealSSHFailureRetryCancelAndFrozenRowArtifact(t *testing.T) {
 	}
 	f.remote(t, "printf fail > "+owned+"/mode")
 	failed := waitReadLifecycle(t, a, q, start("搜索", "history.search"))
-	if failed.Status != "failed" || p.failedQuery == nil {
+	if failed.Status != "failed" || p.queries.Failed() == nil {
 		t.Fatal("failure lost submitted query", failed.Status, p.primaryJob.Err)
 	}
 	f.remote(t, "printf normal > "+owned+"/mode")
 	tt.Frame()
 	retried := waitReadLifecycle(t, a, q, start("重试失败查询", "page.query.retry"))
 	tt.Frame()
-	if retried.Status != "completed" || p.failedQuery != nil || p.timeline.Visible() < 2 {
+	if retried.Status != "completed" || p.queries.Failed() != nil || p.timeline.Visible() < 2 {
 		t.Fatal("retry lost actual remote history", retried.Status, p.primaryJob.Err)
 	}
 	before := historyProjectionToken(p)
@@ -92,7 +92,7 @@ func TestHistoryUIRealSSHFailureRetryCancelAndFrozenRowArtifact(t *testing.T) {
 	if err := tt.RightClick(target.Subject()); err != nil {
 		t.Fatal(err)
 	}
-	selection := mustUICommandResult(t, a, a.commands.order[len(a.commands.order)-1])
+	selection := mustUICommandResult(t, a, a.commands.LatestID())
 	if selection.CommandID != "history.select" || p.commit.OID != target.OID {
 		t.Fatal("right-click did not publish original selection", a.error)
 	}
@@ -120,7 +120,7 @@ func TestHistoryUIRealSSHFailureRetryCancelAndFrozenRowArtifact(t *testing.T) {
 	if err := tt.ChooseMenuItem("生成 Patch…"); err != nil {
 		t.Fatal(err)
 	}
-	artifact := mustUICommandResult(t, a, a.commands.order[len(a.commands.order)-1])
+	artifact := mustUICommandResult(t, a, a.commands.LatestID())
 	artifact = waitReadLifecycle(t, a, q, artifact)
 	result := s.current()
 	if artifact.CommandID != "artifact.open" || artifact.Status != "completed" || result == p || result.commit.OID != target.OID || result.Comparison.New != target.OID || len(result.fileBody.Raw()) == 0 {

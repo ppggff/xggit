@@ -32,7 +32,7 @@ func TestBackgroundHistoryAnchorSurvivesRepeatedUndrawnRestores(t *testing.T) {
 			t.Fatal("undrawn checkpoint lost its stable commit anchor", saved.TopCommit, saved.Reading.History)
 		}
 	}
-	if len(a.commands.order) != 0 || len(a.operationStore().Snapshot()) != 0 {
+	if a.commands.Len() != 0 || len(a.operationStore().Snapshot()) != 0 {
 		t.Fatal("snapshot/restore replayed user commands")
 	}
 }

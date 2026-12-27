@@ -1,7 +1,9 @@
 package app
 
+// Cross-feature coordination. Choose between matching tabs and wait for their owning tasks
+// without taking over the read.
+
 import (
-	"bytes"
 	"context"
 
 	"xggit/internal/cmdexec"
@@ -58,8 +60,7 @@ func sameReadingTarget(tab, candidate *page, content *filecontent.Content) bool 
 		return false
 	}
 	if tab.kind == pagekind.File {
-		q := tab.timeline.Query()
-		return q.Text == "" && q.Since == "" && q.Until == "" && len(q.Filters) == 0 && len(q.Exact) == 0 && len(q.Tips) == 1
+		return tab.timeline.ReusableFile()
 	}
 	if tab.kind != pagekind.Compare {
 		return true
@@ -83,21 +84,12 @@ func sameReadingTarget(tab, candidate *page, content *filecontent.Content) bool 
 }
 
 func matchesReadingContent(tab, candidate *page, content *filecontent.Content) bool {
-	if tab.sourceRev != content.Revision || tab.sourcePath != content.Path || tab.fileBody.Large() || tab.fileBody.Model() == nil {
-		return false
-	}
-	if content.Model.HasPatch() && content.Mode == 0 {
-		if !tab.hasDiff() || tab.file.OldPath != candidate.file.OldPath {
-			return false
-		}
-	} else if !tab.hasSource() {
-		return false
-	}
-	return bytes.Equal(tab.fileBody.Raw(), content.Raw)
+	return tab.sourceRev == content.Revision && tab.sourcePath == content.Path &&
+		tab.fileBody.SameDocument(content, tab.file.OldPath == candidate.file.OldPath)
 }
 
 func readingJob(p *page) *cmdexec.Slot {
-	for _, j := range []*cmdexec.Slot{&p.primaryJob, &p.detailJob, &p.fileJob} {
+	for _, j := range []*cmdexec.Slot{&p.primaryJob, p.detailReadSlot(), p.fileReadSlot()} {
 		if j.Busy {
 			return j
 		}
@@ -133,14 +125,8 @@ func (a *App) whenReadingReady(v *readLifecycleIntent, dest *page, ready func())
 	guard := a.historyOwnerGuard(v.owner, dest)
 	// Completion callbacks run on the UI thread before the next stage is
 	// installed. The waiting worker only signals the UI queue, never reads a page.
-	previous := j.OnResult
 	done := make(chan error, 1)
-	j.OnResult = func(err error) {
-		if previous != nil {
-			previous(err)
-		}
-		done <- err
-	}
+	j.AlsoObserve(func(err error) { done <- err })
 	a.taskRepo(&v.origin.sourceJob, v.origin.repo, "wait-reading-page", func(ctx context.Context) (func(), error) {
 		select {
 		case <-ctx.Done():

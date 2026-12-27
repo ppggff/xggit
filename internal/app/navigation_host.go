@@ -65,7 +65,7 @@ func (a *App) consumeNavigatorReport(frame navigationFrame, report navigationui.
 			return fmt.Errorf("未知跳转事件来源")
 		}
 		id := ""
-		args := cmdexec.Args{}
+		args := navigatorInput{}
 		continued := false
 		switch action.Kind {
 		case navigationview.Input:
@@ -145,13 +145,21 @@ func (a *App) paletteView(c *ui.Context) {
 		}
 		return
 	}
-	if a.navigationUI == nil {
-		a.navigationUI = navigationui.New()
-	}
+	a.ensureNavigationUI()
 	frame := a.navigatorProjection(c)
 	report := a.navigationUI.Navigator(c, frame.model)
 	a.navigationNavigatorScene = frame.scene
 	if err := a.consumeNavigatorReport(frame, report); err != nil && err != errStaleNavigatorEvent {
-		a.error = err.Error()
+		a.reportError(err.Error())
 	}
+}
+
+type navigatorInput struct {
+	cmdexec.Empty
+	ProjectionToken string  `json:"projectionToken,omitempty"`
+	Category        string  `json:"category,omitempty"`
+	Direction       string  `json:"direction,omitempty"`
+	Target          string  `json:"target,omitempty"`
+	Query           *string `json:"query,omitempty"`
+	Panel           string  `json:"panel,omitempty"`
 }

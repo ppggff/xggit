@@ -75,9 +75,9 @@ func TestTwoTodoPagesKeepListsAndEditorThroughWorkspaceRestore(t *testing.T) {
 	a, history, wait := collaborationFixture(t)
 	ensureUndoStorage(t, a)
 	s := a.current()
-	readRun(t, a, wait, "todo.open", cmdexec.Args{})
+	readRun(t, a, wait, "todo.open", cmdexec.Empty{})
 	first := s.current()
-	readRun(t, a, wait, "todo.open", cmdexec.Args{Mode: "new"})
+	readRun(t, a, wait, "todo.open", actionExample{Mode: "new"})
 	second := s.current()
 	if first == second || first.notes.SharesList(second.notes) || first.historyState() != nil || history.notes.HasList() {
 		t.Fatal("page owners are not isolated")
@@ -91,7 +91,7 @@ func TestTwoTodoPagesKeepListsAndEditorThroughWorkspaceRestore(t *testing.T) {
 	}
 	for i, p := range []*page{first, second} {
 		title := []string{"alpha", "beta"}[i]
-		readRun(t, a, wait, "todo.open", cmdexec.Args{Page: p.id, Target: ids[title]})
+		readRun(t, a, wait, "todo.open", actionExample{Page: p.id, Target: ids[title]})
 		if s.current() != p || p.notes.List().Selected != ids[title] {
 			t.Fatal("targeted open changed a sibling tab")
 		}
@@ -106,8 +106,8 @@ func TestTwoTodoPagesKeepListsAndEditorThroughWorkspaceRestore(t *testing.T) {
 		r.Body = title + " private draft"
 		collabRun(t, a, p, "collaboration.draft", r)
 	}
-	readRun(t, a, wait, "page.activate", cmdexec.Args{Page: history.id})
-	if r := a.ExecuteUICommand(a.pageCommandRequest("history.select", string(cmdexec.EncodeArgs(cmdexec.Args{Page: second.id, Mode: "clear"})))); r.Status != "rejected" {
+	readRun(t, a, wait, "page.activate", cmdexec.Address{Page: history.id})
+	if r := a.ExecuteUICommand(a.pageCommandRequest("history.select", string(cmdexec.EncodeArgs(tabExample{Page: second.id, Mode: "clear"})))); r.Status != "rejected" {
 		t.Fatal("history selection accepted on Todo", r)
 	}
 	data, err := a.workspaceSnapshot()
@@ -119,10 +119,10 @@ func TestTwoTodoPagesKeepListsAndEditorThroughWorkspaceRestore(t *testing.T) {
 		t.Fatal("workspace v2", err, workspace.Version)
 	}
 	reopened := &session{repo: s.repo, pages: workspacenav.Of(newPage(s.repo, "history", "history"))}
-	beforeCommands := len(a.commands.order)
+	beforeCommands := a.commands.Len()
 	a.restoreTabLayouts(workspace.TabLayouts, workspace.ActiveRepo, workspace.Sessions, workspace.SourceReadings)
 	a.restoreSession(reopened, workspace.Sessions...)
-	if reopened.pages.Len() != 3 || reopened.current().id != history.id || len(a.commands.order) != beforeCommands {
+	if reopened.pages.Len() != 3 || reopened.current().id != history.id || a.commands.Len() != beforeCommands {
 		t.Fatal("restore changed the active owner or published an action")
 	}
 	for i, original := range []*page{first, second} {
@@ -152,14 +152,14 @@ func TestCommentLocateTodoUsesAddressedOrRepositoryList(t *testing.T) {
 	}
 	locate := func(p *page) {
 		t.Helper()
-		readRun(t, a, wait, "comment.locate", cmdexec.Args{Page: p.id, Target: "thread:" + thread})
+		readRun(t, a, wait, "comment.locate", actionExample{Page: p.id, Target: "thread:" + thread})
 		if !s.current().notes.HasList() || s.current().notes.List().Selected != id {
 			t.Fatal("location did not land on its Todo")
 		}
 	}
 	locate(history)
 	first := s.current()
-	readRun(t, a, wait, "todo.open", cmdexec.Args{Mode: "new"})
+	readRun(t, a, wait, "todo.open", actionExample{Mode: "new"})
 	second := s.current()
 	locate(second)
 	if s.current() != second {

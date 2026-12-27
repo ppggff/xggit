@@ -36,6 +36,18 @@ func settingsUISource(r *Report, rel string, file *ast.File) {
 	for _, decl := range file.Decls {
 		fn, _ := decl.(*ast.FuncDecl)
 		if host {
+			if fn != nil {
+				switch fn.Name.Name {
+				case "ensureSettingsUI":
+					if strings.Join(strings.Fields(nodePublicationText(fn.Body)), " ") != "{ if a.settingsUI == nil { a.settingsUI = settingsui.New() } }" {
+						issue("mount executes outside initialization")
+					}
+				case "keepSettingsScene":
+					if strings.Join(strings.Fields(nodePublicationText(fn.Body)), " ") != "{ a.settingsReadingScene = scene }" {
+						issue("scene update changes more than its identity")
+					}
+				}
+			}
 			if fn == nil || fn.Name.Name != "settingsView" {
 				continue
 			}
@@ -44,16 +56,12 @@ func settingsUISource(r *Report, rel string, file *ast.File) {
 				case *ast.FuncLit:
 					issue("assembly captures business closure")
 				case *ast.CallExpr:
-					if !slices.Contains([]string{"settingsui.New", "a.settings.State.Open", "a.settingsFrame", "a.settingsUI.Render", "frame.model.Values", "a.consumeSettingsReport", "err.Error"}, nodePublicationText(x.Fun)) {
+					if !slices.Contains([]string{"a.ensureSettingsUI", "a.keepSettingsScene", "a.settings.State.Open", "a.settingsFrame", "a.settingsUI.Render", "frame.model.Values", "a.consumeSettingsReport", "a.reportError", "err.Error"}, nodePublicationText(x.Fun)) {
 						issue("assembly executes unbounded helper")
 					}
 				case *ast.AssignStmt:
 					if x.Tok != token.DEFINE {
-						for _, lhs := range x.Lhs {
-							if !slices.Contains([]string{"a.settingsUI", "a.settingsReadingScene", "a.error"}, nodePublicationText(lhs)) {
-								issue("assembly writes business state")
-							}
-						}
+						issue("assembly writes business state")
 					}
 				}
 				return true

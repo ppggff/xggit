@@ -1,5 +1,8 @@
 package app
 
+// Cross-feature coordination. Build one detached source from the open pages, catalog, history
+// windows, bookmarks, settings, recents and command registry.
+
 import (
 	"path/filepath"
 	"strings"
@@ -22,8 +25,6 @@ const (
 	navigatorExpanded
 )
 
-// Cross-feature coordination. Build one detached source from the open pages,
-// catalog, history windows, bookmarks, settings, recents and command registry.
 func (a *App) navigationSource(commits bool) navigatorSource {
 	mode := navigatorSavedOnly
 	if commits {
@@ -49,7 +50,7 @@ func (a *App) collectNavigatorSources(mode navigatorCommitScope) navigatorSource
 		saved = a.savedNavigatorCommits(s)
 		capacity = min(capacity, len(saved))
 	}
-	capacity += commandObservationCount() + a.commands.definitions.EntryCount() + a.sessions.Len()
+	capacity += commandObservationCount() + a.commandBook.EntryCount() + a.sessions.Len()
 	for _, owner := range a.sessions.All() {
 		capacity += owner.pages.Len()
 	}

@@ -1,6 +1,7 @@
-// Cross-feature coordination. Bridge this owner's checkpoint to the
-// original workspace schema without replaying its commands.
 package app
+
+// Cross-feature coordination. Preserve blame selection and scrolling across a pending page
+// restore.
 
 import (
 	"xggit/internal/feature/blame"

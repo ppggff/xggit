@@ -51,7 +51,9 @@ func (h *fakeHost) Page() Page {
 	h.page.Reads = h.slot.Busy
 	return h.page
 }
-func (h *fakeHost) Token() string                      { return h.page.State.Token(1) }
+func (h *fakeHost) Token() string  { return h.page.State.Token(1) }
+func (h *fakeHost) List() ListHost { return h }
+
 func (h *fakeHost) Binding() (*gitread.Binding, error) { return nil, h.unbound }
 func (h *fakeHost) Slot() *cmdexec.Slot                { return &h.slot }
 func (h *fakeHost) InstallFileList(s State)            { h.page.State = s }
@@ -307,8 +309,13 @@ func TestOpeningAndClosingAllFolders(t *testing.T) {
 		t.Fatal(r)
 	}
 	h.page.State = h.page.State.WithDirectory(h.page.State.Directory().WithFailure("b", "broken"), true)
+	before := h.page.State
 	h.Finish(t)
 	featuretest.ExpectKinds(t, e, "directory.metadata.loaded")
+	changed := featuretest.Effects(e)[0]
+	if *FolderFact.In(changed.Before) != before.About("") || *FolderFact.In(changed.After) != h.page.State.About("") {
+		t.Error("metadata receipt disagrees with the installed tree")
+	}
 	if after := FolderFact.In(featuretest.Effects(e)[0].After); !after.Expanded || !after.FullLoaded || after.LoadedCount != 4 {
 		t.Error(after)
 	}
@@ -355,9 +362,26 @@ func TestOpeningAndClosingAllFolders(t *testing.T) {
 }
 
 func TestSeveralFoldersAtOnce(t *testing.T) {
+	// Opening known folders, in a batch or as one group, must not cancel
+	// a pending read in an unrelated open folder or clear its error.
+	for _, args := range []string{`{"tree":"files","expanded":true,"mode":"loaded"}`, `{"tree":"files","treeChanges":[{"target":"a","expanded":true}]}`} {
+		h := newHost(browsing().Opening("b").WithReading(Reading{Folder: "b"}))
+		h.slot.Busy, h.slot.Err = true, "previous"
+		generation := h.page.State.Generation()
+		h.run(t, "tree.expand", args)
+		if !h.slot.Busy || h.slot.Err != "previous" || h.page.State.Generation() != generation || !h.page.State.Opened("b") {
+			t.Error("unrelated read changed", args, h.slot.Err, h.slot.Busy)
+		}
+	}
 	h := newHost(browsing().Opening("a"))
+	before := h.page.State
 	e := h.run(t, "tree.expand", `{"tree":"files","treeChanges":[{"target":"a","expanded":false},{"target":"b","expanded":true}],"projectionToken":"`+h.Token()+`"}`)
 	featuretest.ExpectKinds(t, e, "directory.expansion.applied", "directory.expansion.applied")
+	for _, effect := range featuretest.Effects(e) {
+		if *FolderFact.In(effect.Before) != before.About(effect.Before.Path) || *FolderFact.In(effect.After) != h.page.State.About(effect.After.Path) {
+			t.Error("folder receipt disagrees with installed batch", effect)
+		}
+	}
 	if effects := featuretest.Effects(e); effects[0].After.Path != "a" || FolderFact.In(effects[0].After).Expanded || !FolderFact.In(effects[0].Before).Expanded || !FolderFact.In(effects[1].After).Expanded {
 		t.Error(effects)
 	}
@@ -561,6 +585,26 @@ func TestWhenCommandsAreOffered(t *testing.T) {
 }
 
 func TestFileReadFencesAndLateSettlement(t *testing.T) {
+	// Exercise publication itself after a worker's initial acceptance. The
+	// unbound answer cannot commit a page effect, even for the current epoch.
+	for _, stale := range []bool{false, true} {
+		h := newHost(browsing())
+		c := h.commands()
+		v, err := c.Prepare("tree.expand", `{"tree":"files","target":"b","expanded":true}`)
+		if err != nil {
+			t.Fatal(err)
+		}
+		e := c.Start(t, "tree.expand", v)
+		if stale {
+			h.epoch++
+		}
+		v.(*folding).publishFolder(e, h.Answer(e), "b", h.tree["b"], nil)
+		if h.page.State.Directory().Loaded("b") || (h.Result.Error == nil) != stale || !stale && h.Result.Error.Code != "publication_failed" {
+			t.Fatal("stale or refused directory publication", stale, h.Result.Error)
+		}
+		e.Kernel.Cancel("end", "")
+	}
+
 	for _, tc := range []struct {
 		command, args string
 		list          bool
@@ -620,6 +664,9 @@ func TestExpandingAnAlreadyReadTreeIndexesItsPaths(t *testing.T) {
 	e := h.run(t, "tree.expand", `{"tree":"files","expanded":true}`)
 	featuretest.ExpectKinds(t, e, "directory.expansion.applied")
 	after := FolderFact.In(featuretest.Effects(e)[0].After)
+	if h.page.State.hints != nil {
+		t.Error("revision tree replaced by ordinary file paths")
+	}
 	if !after.FullLoaded || after.LoadedCount != 4 || h.Waiting() != 0 || !h.page.State.Directory().Loaded("b") || d.Loaded("b") {
 		t.Fatal(after, h.Waiting(), h.page.State.Directory().Read())
 	}
@@ -697,6 +744,26 @@ func TestScopeFactsFollowTheDisplayedMode(t *testing.T) {
 }
 
 func TestFolderReadAdmissionAndRelease(t *testing.T) {
+	for _, stale := range []bool{false, true} {
+		h := newHost(browsing())
+		c := h.commands()
+		v, err := c.Prepare("tree.expand", `{"tree":"files","target":"b","expanded":true}`)
+		if err != nil {
+			t.Fatal(err)
+		}
+		e := c.Start(t, "tree.expand", v)
+		if stale {
+			h.epoch++
+			h.slot.Busy = true
+		} else {
+			e.Kernel.EffectContract = &cmdkernel.ResultContract{Effects: []string{"unrelated"}}
+		}
+		if v.Apply(h, e) == nil || h.page.State.Opened("b") || h.Waiting() != 0 || (stale && !h.slot.Busy) {
+			t.Fatal("refused expansion disturbed the current reader", stale)
+		}
+		e.Kernel.Cancel("end", "")
+	}
+
 	h := newHost(browsing())
 	c := h.commands()
 	h.page.Window = false

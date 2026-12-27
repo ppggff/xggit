@@ -70,7 +70,7 @@ func (c *Engine) StopWindow() {
 // running.
 func (c *Engine) ForgetProgram() {
 	if !c.git.Busy {
-		c.git.Err = ""
+		c.git.ReportError("")
 		c.State = c.State.ForgetProgram()
 	}
 }

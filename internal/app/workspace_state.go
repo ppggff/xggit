@@ -1,7 +1,10 @@
-// Cross-feature coordination. Checkpoints and paired storage on the application thread.
 package app
 
+// Cross-feature coordination. Checkpoints and paired storage on the application thread.
+
 import (
+	"bytes"
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"github.com/egoist/mygo"
@@ -38,26 +41,26 @@ func (a *App) loadWorkspace() {
 	a.resume = &workspaceRuntime{store: st, inputs: map[string]inputPosition{}}
 	if err != nil {
 		a.resume.blocked = true
-		a.error = a.tr("会话状态无法保存：") + err.Error()
+		a.reportError(a.tr("会话状态无法保存：") + err.Error())
 		return
 	}
 	settings, readErr := os.ReadFile(prefPath())
 	if readErr != nil && !errors.Is(readErr, os.ErrNotExist) {
 		a.resume.blocked = true
-		a.error = "配对快照设置无法读取：" + readErr.Error()
+		a.reportError("配对快照设置无法读取：" + readErr.Error())
 		return
 	}
 	if st.HasPairedSnapshot() {
 		if err = durablefile.SyncDir(filepath.Dir(prefPath())); err != nil {
 			a.resume.blocked = true
-			a.error = "配对快照设置无法确认落盘：" + err.Error()
+			a.reportError("配对快照设置无法确认落盘：" + err.Error())
 			return
 		}
 	}
 	recovered, pending, recoveryErr := st.RecoverPairedSnapshot(data, settings)
 	if recoveryErr != nil {
 		a.resume.blocked = true
-		a.error = "配对快照无法安装：" + recoveryErr.Error()
+		a.reportError("配对快照无法安装：" + recoveryErr.Error())
 		return
 	}
 	data = recovered
@@ -68,14 +71,14 @@ func (a *App) loadWorkspace() {
 	var v workspaceState
 	if err = v.UnmarshalJSON(data); err != nil || v.Version != workspaceVersion && v.Version != 1 {
 		a.resume.blocked = true
-		a.error = a.tr("会话状态版本不支持或文件损坏，原文件已保留")
+		a.reportError(a.tr("会话状态版本不支持或文件损坏，原文件已保留"))
 		return
 	}
 	if pending {
 		if saveErr := st.Save(data); saveErr != nil {
-			a.error = "配对快照已恢复，保存仍失败：" + saveErr.Error()
+			a.reportError("配对快照已恢复，保存仍失败：" + saveErr.Error())
 		} else if clearErr := st.ClearPairedSnapshot(); clearErr != nil {
-			a.error = "配对快照清理失败：" + clearErr.Error()
+			a.reportError("配对快照清理失败：" + clearErr.Error())
 		}
 	}
 	if v.Version == 1 {
@@ -117,7 +120,7 @@ func (a *App) checkpoint(sync bool) error {
 			w.persisted = true
 			err = w.store.ClearPairedSnapshot()
 		}
-		if err == nil && a.notices.workspaceError != "" {
+		if err == nil && a.notices.WorkspaceError() != "" {
 			a.reportWorkspaceSaveResult(nil)
 		}
 		return err
@@ -125,7 +128,7 @@ func (a *App) checkpoint(sync bool) error {
 	if err := a.backupWorkspaceSchema(); err != nil {
 		return err
 	}
-	notifyRecovery := a.notices.workspaceError != ""
+	notifyRecovery := a.notices.WorkspaceError() != ""
 	return w.store.SubmitOwned(data, func(err error) {
 		if err == nil && !notifyRecovery {
 			return
@@ -183,8 +186,8 @@ func (a *App) reportWorkspaceSaveResult(err error) {
 	if err != nil {
 		message = a.tr("保存会话失败：") + err.Error()
 	}
-	if message != a.notices.workspaceError {
-		a.notices.workspaceError = message
+	if message != a.notices.WorkspaceError() {
+		a.setWorkspaceError(message)
 		if a.win != nil {
 			a.win.Invalidate()
 		}
@@ -219,4 +222,60 @@ func restorePageReading(p *page, v *pageReading) {
 	if v != nil {
 		checkpoints.reading.Install(p, v)
 	}
+}
+
+func (a *App) writePreferenceData(b []byte) error {
+	path := prefPath()
+	a.saveMu.Lock()
+	defer a.saveMu.Unlock()
+	if path == "" {
+		return fmt.Errorf("设置文件路径不可用")
+	}
+	if err := durablefile.MkdirAll(filepath.Dir(path)); err != nil {
+		return err
+	}
+	return durablefile.Write(path, path+".tmp", b)
+}
+
+func (a *App) backupWorkspaceSchema() error {
+	w := a.resume
+	if w == nil || len(w.legacySchema) == 0 {
+		return nil
+	}
+	dir := filepath.Join(workspacePath(), "schema-backups")
+	if err := os.MkdirAll(dir, 0700); err != nil {
+		return err
+	}
+	name := filepath.Join(dir, fmt.Sprintf("session-v1-%x.json", sha256.Sum256(w.legacySchema)))
+	if data, err := os.ReadFile(name); err == nil {
+		if !bytes.Equal(data, w.legacySchema) {
+			return fmt.Errorf("会话版本备份不匹配")
+		}
+		w.legacySchema = nil
+		return nil
+	} else if !os.IsNotExist(err) {
+		return err
+	}
+	f, err := os.CreateTemp(dir, ".session-migration-*")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(f.Name())
+	if err = f.Chmod(0600); err == nil {
+		_, err = f.Write(w.legacySchema)
+	}
+	if err == nil {
+		err = f.Sync()
+	}
+	closeErr := f.Close()
+	if err == nil {
+		err = closeErr
+	}
+	if err == nil {
+		err = os.Rename(f.Name(), name)
+	}
+	if err == nil {
+		w.legacySchema = nil
+	}
+	return err
 }

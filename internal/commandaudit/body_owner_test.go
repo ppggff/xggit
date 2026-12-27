@@ -34,6 +34,10 @@ func TestPublishedDocumentsCannotBeReplacedThroughAliases(t *testing.T) {
 func TestDocumentChangesRequireTheBodyCommand(t *testing.T) {
 	for _, item := range []string{
 		`func helper(p *page){p.fileBody=p.fileBody.Cleared()}`,
+		`func helper(p *page){p.installBodyState(p.fileBody.Cleared())}`,
+		`func helper(p *page){publish:=p.installBodyState;publish(p.fileBody.Cleared())}`,
+		`func helper(p *page){p.installTimeline(p.timeline.WithRow(1))}`,
+		`func helper(p,q *page){p.installPageState(q.withMode(1))}`,
 		`func helper(h bodyHost){h.LoadMore(1)}`,
 		`func helper(h bodyHost){publish:=h.PublishBody;publish(v)}`,
 		`func helper(h bodyHost){h.InstallReader(r,v)}`,

@@ -1,5 +1,8 @@
 package app
 
+// Cross-feature coordination. Keep per-page display choices across settings changes and
+// detail reads.
+
 import "xggit/internal/preferences"
 
 // Reading options are a value snapshot, not a live link to application defaults.
@@ -43,3 +46,17 @@ func (a *App) initializeSessionReadingOptions(s *session) {
 		a.initializePageReadingOptions(p, nil)
 	}
 }
+
+// Install the selected page's effective values. Other open pages keep the
+// options they inherited when they were created.
+func (a *App) installEditorOverride(p *page, value pageReadingOptions, context string) {
+	p.readingOptions = &value
+	if context != "" {
+		p.installBodyState(p.fileBody.WithContext(context, context == "full"))
+	}
+	a.configurePageDiff(p)
+}
+
+// installOpeningOptions takes the original detached options when a new
+// destination joins the roster.
+func (p *page) installOpeningOptions(options *pageReadingOptions) { p.readingOptions = options }

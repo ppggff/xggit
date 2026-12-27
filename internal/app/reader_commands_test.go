@@ -1,7 +1,9 @@
 package app
 
 import (
+	"crypto/sha256"
 	"encoding/json"
+	"fmt"
 	"reflect"
 	"strings"
 	"testing"
@@ -27,7 +29,7 @@ func readerFactForTest(m *readerMount, mode string) *readerSummary {
 	return textReaderFact(m, m.text.View(m.reading), mode)
 }
 
-func readerRun(t *testing.T, b readerBinding, mode string, edit func(*cmdexec.Args)) cmdexec.Result {
+func readerRun(t *testing.T, b readerBinding, mode string, edit func(*readerInput)) cmdexec.Result {
 	t.Helper()
 	r := b.send(mode, "test", edit)
 	if r.Status != "completed" || r.Error != nil || r.Target == nil || readerFact.In(*r.Target) == nil || len(r.Receipts) != 1 {
@@ -51,7 +53,7 @@ func TestReaderMountScopesAndActualReceipts(t *testing.T) {
 			body := "cat cat\nCat\nend\n"
 			setBodySourceFixture(p, textCode("test.txt", []byte(body)))
 			setBodyDiffFixture(p, &stdreader.DiffState{DiffState: editor.DiffState{Old: editor.NewBuffer(body), New: editor.NewBuffer(body)}})
-			args := cmdexec.Args{Scope: "page", Target: scope}
+			args := readerInput{Scope: "page", Target: scope}
 			switch scope {
 			case "source":
 				p.preview = 1
@@ -61,24 +63,24 @@ func TestReaderMountScopesAndActualReceipts(t *testing.T) {
 			case "diagnostic":
 				setLogs(a, func(v *logs.Saved) { v.Diagnostics = true })
 				showLogRecord(a, diagnostic.Entry{ID: 1, Run: "r", Detail: &diagnostic.Detail{Stdout: []byte(body)}}, "stdout")
-				args = cmdexec.Args{Scope: "diagnostic", Target: "source"}
+				args = readerInput{Scope: "diagnostic", Target: "source"}
 			case "definition":
 				id := "user.reader-test"
-				a.commands.library = a.commands.library.WithVisibility(true, a.commands.library.Session())
-				a.commands.library = a.commands.library.WithSelected(id)
-				a.commands.definitions.Book = a.commands.definitions.Restore(savedDefinitionDrafts{Editing: id, Drafts: map[string]*definitionDraft{id: {ID: id, Source: &body}}})
-				a.commands.definitions.texts = map[string]*commandText{id: newCommandText("definition.json", body)}
-				args = cmdexec.Args{Scope: "definition", Source: id, Target: "source"}
+				a.commandLibrary = a.commandLibrary.WithVisibility(true, a.commandLibrary.Session())
+				a.commandLibrary = a.commandLibrary.WithSelected(id)
+				a.commandBook.Book = a.commandBook.Restore(savedDefinitionDrafts{Editing: id, Drafts: map[string]*definitionDraft{id: {ID: id, Source: &body}}})
+				a.commandBook.texts = map[string]*commandText{id: newCommandText("definition.json", body)}
+				args = readerInput{Scope: "definition", Source: id, Target: "source"}
 			case "command-output":
-				a.commands.panel.State = a.commands.panel.WithVisibility(true, a.commands.panel.Session())
-				a.commands.panel.State = a.commands.panel.WithForm("ui.state", a.commands.panel.Values())
-				a.commands.panel.output = commandTextFixture("output.json", []byte(body))
-				args = cmdexec.Args{Scope: "command-output", Target: "source"}
+				a.commandPanel.State = a.commandPanel.WithVisibility(true, a.commandPanel.Session())
+				a.commandPanel.State = a.commandPanel.WithForm("ui.state", a.commandPanel.Values())
+				a.commandPanel.output = commandTextFixture("output.json", []byte(body))
+				args = readerInput{Scope: "command-output", Target: "source"}
 			}
 			b := a.bindReader(args)
-			readerRun(t, b, "find", func(a *cmdexec.Args) { a.Query = cmdexec.Text("cat"); a.CaseSensitive = cmdexec.Bool(true) })
-			readerRun(t, b, "find.move", func(a *cmdexec.Args) { a.Direction = "next" })
-			readerRun(t, b, "find.move", func(a *cmdexec.Args) { a.Direction = "previous" })
+			readerRun(t, b, "find", func(a *readerInput) { a.Query = cmdexec.Text("cat"); a.CaseSensitive = cmdexec.Bool(true) })
+			readerRun(t, b, "find.move", func(a *readerInput) { a.Direction = "next" })
+			readerRun(t, b, "find.move", func(a *readerInput) { a.Direction = "previous" })
 			readerRun(t, b, "find.all", nil)
 			reading := func() stdreader.ReadingState {
 				current, err := a.readerMount(b.args)
@@ -104,13 +106,13 @@ func TestReaderMountScopesAndActualReceipts(t *testing.T) {
 			if r := reading(); r.FindOpen || len(r.Selections) != 2 {
 				t.Fatal("select-all-find regressed", r)
 			}
-			readerRun(t, b, "goto", func(a *cmdexec.Args) { a.Line = "3" })
+			readerRun(t, b, "goto", func(a *readerInput) { a.Line = "3" })
 			before := cursor()
-			readerRun(t, b, "goto", func(a *cmdexec.Args) { a.Line = ""; a.Present = map[string]bool{"line": true} })
+			readerRun(t, b, "goto", func(a *readerInput) { a.Line = ""; a.LineSet = true })
 			if got := reading().GoToText; got != "" {
 				t.Fatal("empty goto draft lost", got)
 			}
-			readerRun(t, b, "goto", func(a *cmdexec.Args) { a.Line = "3" })
+			readerRun(t, b, "goto", func(a *readerInput) { a.Line = "3" })
 			if cursor() != before {
 				t.Fatal("goto draft executed before apply")
 			}
@@ -118,7 +120,7 @@ func TestReaderMountScopesAndActualReceipts(t *testing.T) {
 			if cursor().Line != 3 {
 				t.Fatal("wrong goto target", cursor())
 			}
-			if scope == "definition" && a.commands.definitions.Draft(args.Source).Reading == nil {
+			if scope == "definition" && a.commandBook.Draft(args.Source).Reading == nil {
 				t.Fatal("definition reading not snapshotted")
 			}
 			state := a.UIState()
@@ -135,7 +137,7 @@ func TestReaderLateCallbacksCannotChangeReplacementOrClosedPage(t *testing.T) {
 	p.preview = 1
 	b := a.pageReader(p, "source")
 	setBodySourceFixture(p, textCode("replacement.go", []byte("replacement")))
-	r := b.send("find", "test", func(a *cmdexec.Args) { a.Query = cmdexec.Text("old query") })
+	r := b.send("find", "test", func(a *readerInput) { a.Query = cmdexec.Text("old query") })
 	if r.Status != "rejected" || p.fileBodyReadingValue().Code.FindOpen {
 		t.Fatal("late callback applied to replacement", r)
 	}
@@ -164,19 +166,19 @@ func TestReaderUIShortcutAndToolbarShareCommandPath(t *testing.T) {
 			installFileBodyFixture(p)
 			settleKeyboard(tt)
 			if side == "old" {
-				themeRun(t, a, "content.goto", cmdexec.Args{Target: "old"})
-				themeRun(t, a, "content.goto.close", cmdexec.Args{Target: "old"})
+				themeRun(t, a, "content.goto", textExample{Target: "old"})
+				themeRun(t, a, "content.goto.close", textExample{Target: "old"})
 			}
 			focusBodyForTest(a, p)
 			_ = label
 			settleKeyboard(tt)
-			before := len(a.commands.order)
+			before := a.commands.Len()
 			tt.Key(ui.Cmd, ui.KeyF)
 			settleKeyboard(tt)
-			if len(a.commands.order) <= before {
+			if a.commands.Len() <= before {
 				t.Fatal("native find shortcut bypassed commands", a.error)
 			}
-			opened, _ := a.UICommandResult(a.commands.order[len(a.commands.order)-1])
+			opened, _ := a.UICommandResult(a.commands.LatestID())
 			if opened.CommandID != "reader.control" || len(opened.Receipts) == 0 {
 				t.Fatal("native find did not enter reader command", opened)
 			}
@@ -189,7 +191,7 @@ func TestReaderUIShortcutAndToolbarShareCommandPath(t *testing.T) {
 				t.Fatal(err)
 			}
 			settleKeyboard(tt)
-			last, ok := a.UICommandResult(a.commands.order[len(a.commands.order)-1])
+			last, ok := a.UICommandResult(a.commands.LatestID())
 			if !ok || last.CommandID != "reader.control" || len(last.Receipts) == 0 {
 				t.Fatal("toolbar bypassed", last)
 			}
@@ -232,10 +234,10 @@ func TestReaderFocusRequestIsNotReplayedAfterRemount(t *testing.T) {
 				t.Fatal(err)
 			}
 			settleKeyboard(tt)
-			count := len(a.commands.order)
+			count := a.commands.Len()
 			shown = true
 			settleKeyboard(tt)
-			if !tt.Focused("Other focus") || len(a.commands.order) != count {
+			if !tt.Focused("Other focus") || a.commands.Len() != count {
 				t.Fatal("remount replayed old focus or a semantic operation")
 			}
 			readerRun(t, binding, mode, nil)
@@ -249,11 +251,11 @@ func TestReaderFocusRequestIsNotReplayedAfterRemount(t *testing.T) {
 
 func TestReaderCommandOutputQueryCannotInvalidateItself(t *testing.T) {
 	a, _, _ := operationFixture(t)
-	a.commands.panel.State = a.commands.panel.WithVisibility(true, a.commands.panel.Session())
-	a.commands.panel.State = a.commands.panel.WithForm("ui.state", a.commands.panel.Values())
-	a.commands.panel.output = commandTextFixture("state.json", []byte("first"))
+	a.commandPanel.State = a.commandPanel.WithVisibility(true, a.commandPanel.Session())
+	a.commandPanel.State = a.commandPanel.WithForm("ui.state", a.commandPanel.Values())
+	a.commandPanel.output = commandTextFixture("state.json", []byte("first"))
 	before := a.UIState()
-	a.commands.panel.output = newCommandText("state.json", "second")
+	a.commandPanel.output = newCommandText("state.json", "second")
 	after := a.UIState()
 	if before.Token != after.Token {
 		t.Fatal("output generation changed global UI token")
@@ -262,10 +264,10 @@ func TestReaderCommandOutputQueryCannotInvalidateItself(t *testing.T) {
 		t.Fatal("output reader lacks independent document token")
 	}
 	a.setCommandPanelResult(cmdexec.Result{CommandID: "ui.state", Data: after})
-	if strings.Contains(a.commands.panel.JSON(), `"scope": "command-output"`) {
+	if strings.Contains(a.commandPanel.JSON(), `"scope": "command-output"`) {
 		t.Fatal("ui.state output recursively describes its own generation")
 	}
-	if got := a.commands.panel.result.Data.(UIStateSnapshot); len(got.Readers) != 1 {
+	if got := a.commandPanel.result.Data.(UIStateSnapshot); len(got.Readers) != 1 {
 		t.Fatal("external query snapshot lost its reader descriptor")
 	}
 }
@@ -283,13 +285,13 @@ func TestReaderNativeOpenEditAndRepeatSemantics(t *testing.T) {
 		t.Fatal("native selected query seed lost", got)
 	}
 	for _, q := range []string{"ca", "cat"} {
-		readerRun(t, b, "find.edit", func(a *cmdexec.Args) { a.Query = cmdexec.Text(q) })
+		readerRun(t, b, "find.edit", func(a *readerInput) { a.Query = cmdexec.Text(q) })
 		if got := p.fileBodyReadingValue().Code.Selections[0].Anchor; got != 4 {
 			t.Fatal("typing advanced instead of editing", q, got)
 		}
 	}
 	readerRun(t, b, "find.close", nil)
-	readerRun(t, b, "find.move", func(a *cmdexec.Args) { a.Direction = "next" })
+	readerRun(t, b, "find.move", func(a *readerInput) { a.Direction = "next" })
 	if got := p.fileBodyReadingValue().Code; got.FindOpen || got.Selections[0].Anchor != 8 {
 		t.Fatal("repeat after closing changed behavior", got)
 	}
@@ -299,8 +301,8 @@ func TestReaderDiffFieldShortcutKeepsExplicitSide(t *testing.T) {
 	a, _, p := operationFixture(t)
 	p.currentPath = "test.go"
 	setBodyDiffFixture(p, &stdreader.DiffState{DiffState: editor.DiffState{Old: editor.NewBuffer("cat cat cat\n"), New: editor.NewBuffer("cat cat cat\n")}})
-	themeRun(t, a, "content.find", cmdexec.Args{Target: "new", Query: cmdexec.Text("cat")})
-	themeRun(t, a, "content.find", cmdexec.Args{Target: "old", Query: cmdexec.Text("cat")})
+	themeRun(t, a, "content.find", textExample{Target: "new", Query: cmdexec.Text("cat")})
+	themeRun(t, a, "content.find", textExample{Target: "old", Query: cmdexec.Text("cat")})
 	beforeNew := bodyReaderViewForTest(t, p, "new").Reading.Selections
 	beforeOld := bodyReaderViewForTest(t, p, "old").Reading.Selections
 	tt := ui.NewTester(func(c *ui.Context) { renderFileBodyTextFixture(t, c, a, p, nil) }, 700, 240)
@@ -315,7 +317,7 @@ func TestReaderDiffFieldShortcutKeepsExplicitSide(t *testing.T) {
 	if !reflect.DeepEqual(bodyReaderViewForTest(t, p, "new").Reading.Selections, beforeNew) || reflect.DeepEqual(bodyReaderViewForTest(t, p, "old").Reading.Selections, beforeOld) {
 		t.Fatal("old input shortcut operated on new side")
 	}
-	last, _ := a.UICommandResult(a.commands.order[len(a.commands.order)-1])
+	last, _ := a.UICommandResult(a.commands.LatestID())
 	if last.Target == nil || readerFact.In(*last.Target).Side != "old" {
 		t.Fatal("wrong explicit side receipt", last)
 	}
@@ -323,11 +325,11 @@ func TestReaderDiffFieldShortcutKeepsExplicitSide(t *testing.T) {
 
 func TestReaderNonPageCannotForgeDiffSide(t *testing.T) {
 	a, _, _ := operationFixture(t)
-	a.commands.panel.State = a.commands.panel.WithVisibility(true, a.commands.panel.Session())
-	a.commands.panel.output = commandTextFixture("result", []byte("cat"))
+	a.commandPanel.State = a.commandPanel.WithVisibility(true, a.commandPanel.Session())
+	a.commandPanel.output = commandTextFixture("result", []byte("cat"))
 	for _, side := range []string{"old", "new", "other"} {
-		r := a.invokeCommand("reader.control", "test", cmdexec.Args{Scope: "command-output", Target: side, Mode: "find"})
-		if r.Status != "rejected" || palette.ReadingValue(a.commands.panel.Reading()).FindOpen {
+		r := a.invokeCommand("reader.control", "test", readerInput{Scope: "command-output", Target: side, Mode: "find"})
+		if r.Status != "rejected" || palette.ReadingValue(a.commandPanel.Reading()).FindOpen {
 			t.Fatal("fake side accepted", side, r)
 		}
 	}
@@ -355,4 +357,29 @@ func textReaderFact(m *readerMount, view readingcontrol.TextView, mode string) *
 	r.X, r.Y, r.AnchorLine, r.AnchorOffset = 0, 0, 0, 0
 	r.GoToOrigin = nil
 	return &readerSummary{Scope: m.args.Scope, Source: m.args.Source, Side: m.args.Target, Identity: m.identity, Mode: mode, StateKey: cmdkernel.Key(r), FindOpen: r.FindOpen, GoToOpen: r.GoToOpen, LineCount: view.LineCount}
+}
+
+func TestMountedLineWireAndControlKey(t *testing.T) {
+	v := readerInput{Scope: "page", Mode: "goto", Page: "p", Target: "source"}
+	check := func(wire, identity string) {
+		t.Helper()
+		raw, key := cmdexec.EncodeControlArgs(v)
+		// invokeCommand accepts the closed interface, while the projection
+		// above has a concrete request. Both must preserve an explicit clear.
+		var input cmdexec.Payload = v
+		if string(cmdexec.EncodeArgs(input)) != wire || string(cmdexec.EncodeArgs(&v)) != wire {
+			t.Fatal("reader bridge lost a supplied line")
+		}
+		sum := sha256.Sum256([]byte(identity))
+		if string(raw) != wire || string(cmdexec.EncodeArgs(v)) != wire || key != fmt.Sprintf("%x", sum) {
+			t.Fatal(string(raw), key)
+		}
+	}
+	const open = `{"scope":"page","mode":"goto","page":"p","target":"source"}`
+	const entered = `{"scope":"page","line":"23","mode":"goto","page":"p","target":"source"}`
+	check(open, open)
+	v.LineSet = true
+	check(`{"scope":"page","mode":"goto","page":"p","target":"source","line":""}`, open)
+	v.Line = "23"
+	check(entered, entered)
 }

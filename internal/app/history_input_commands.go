@@ -1,10 +1,9 @@
 package app
 
-// Cross-feature coordination. Bind a prepared search to the page scope that the
-// pending read will replace.
+// Cross-feature coordination. Bind a prepared search to the page scope that the pending read
+// will replace.
 
 import (
-	"xggit/internal/cmdexec"
 	"xggit/internal/feature/history"
 	"xggit/internal/gitread"
 	"xggit/internal/historyread"
@@ -19,10 +18,10 @@ type historyInputIntent = history.InputChange
 func historyInputSnapshot(p *page) historyread.Inputs { return p.timeline.InputSnapshot() }
 
 // Coordinate the applied history with a replaceable in-flight filter.
-func prepareHistoryInputs(id string, args cmdexec.Args, p *page) (*historyInputIntent, error) {
+func prepareHistoryInputs(id string, args history.Plan, p *page) (*historyInputIntent, error) {
 	switch id {
 	case "history.search", "history.filter.add", "history.filters.clear":
-		return p.timeline.PrepareInputs(id, historyEdit(args), historyConditionsFor(p), p.conditionBase())
+		return p.timeline.PrepareInputs(id, args, historyConditionsFor(p), p.conditionBase())
 	}
 	return nil, nil
 }

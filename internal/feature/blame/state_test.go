@@ -3,6 +3,7 @@ package blame
 import (
 	"math"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -267,5 +268,23 @@ func TestSelectionOfAWaitingPageIsTheSavedOne(t *testing.T) {
 	position := stdwidgets.ListPosition{Row: 3, Offset: 4}
 	if got := Restore(Saved{Blame: position}); got.Save().Blame != position || got.Row() != -1 {
 		t.Error("the scroll position is lost", got.Save())
+	}
+}
+
+func TestBlameRowsStayWithTheInstalledFile(t *testing.T) {
+	input := []gitread.BlameLine{{Line: 1, Text: "one", OID: "a"}}
+	content := ContentOf("", input)
+	page := New().WithContent(Target{}, content)
+	if !page.HasContent() || New().HasContent() || page.Identity() == New().Identity() || page.Count() != 1 || page.WithRow(0).Identity() != page.Identity() {
+		t.Fatal("unstable blame identity")
+	}
+	if lines := slices.Collect(page.All()); !reflect.DeepEqual(lines, input) {
+		t.Fatal(lines)
+	}
+	input[0].Text = "other"
+	content.Lines()[0].Line = 2
+	page.Lines()[0].OID = "b"
+	if got := page.Lines()[0]; got.Line != 1 || got.Text != "one" || got.OID != "a" {
+		t.Fatal(got)
 	}
 }

@@ -137,6 +137,6 @@ func (v *loading) Apply(h Host, _ *cmdexec.Execution) error {
 	if err := h.BodyPage().canLoad(); err != nil {
 		return err
 	}
-	h.LoadMore(extendedLimit)
+	h.Document().LoadMore(extendedLimit)
 	return nil
 }

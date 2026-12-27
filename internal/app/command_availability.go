@@ -1,9 +1,11 @@
 package app
 
+// Registration. Combine each declared rule with checks for the current window, repository,
+// page and any shared result list.
+
 import (
-	"xggit/internal/cmdexec"
 	"xggit/internal/feature"
-	"xggit/internal/gitread"
+
 	"xggit/internal/pagekind"
 )
 
@@ -13,7 +15,7 @@ type availabilityContext struct {
 	*App
 	owner  *session
 	page   *page
-	args   cmdexec.Args
+	args   commandInput
 	source string
 	before *UIStateSnapshot // Non-nil only while answering a query.
 }
@@ -24,28 +26,14 @@ type availabilityProfile struct {
 }
 
 const (
-	availableUserSequence   feature.AvailabilityID = "user-sequence-plan"
-	availableBase           feature.AvailabilityID = feature.AvailableBase
-	availableObservation    feature.AvailabilityID = feature.AvailableObservation
-	availableOutput         feature.AvailabilityID = "command-output"
-	availableCatalogClosure feature.AvailabilityID = "catalog-closure"
-	availableCatalogEdit    feature.AvailabilityID = "catalog-edit"
-	availableAnyTask        feature.AvailabilityID = "any-task"
-	availablePageCreation   feature.AvailabilityID = "page-creation"
-	availablePageRefresh    feature.AvailabilityID = "page-refresh"
-	availablePageCancel     feature.AvailabilityID = "page-cancel"
-	availableWorktree       feature.AvailabilityID = "working-tree"
+	availableUserSequence feature.AvailabilityID = "user-sequence-plan"
+	availableBase         feature.AvailabilityID = feature.AvailableBase
+	availableObservation  feature.AvailabilityID = feature.AvailableObservation
+	availableOutput       feature.AvailabilityID = "command-output"
 
-	availableSettingsOpen feature.AvailabilityID = "settings-open"
-	availableSSHOpen      feature.AvailabilityID = "ssh-open"
+	availableResult feature.AvailabilityID = feature.AvailableResult
 
-	availableResult     feature.AvailabilityID = feature.AvailableResult
-	availableReading    feature.AvailabilityID = "reading"
-	availableQueryRetry feature.AvailabilityID = "query-retry"
-
-	availablePresentation feature.AvailabilityID = "reading-presentation"
-
-	availableRepositoryOpen feature.AvailabilityID = "repository-open"
+	availablePresentation feature.AvailabilityID = feature.AvailablePresentation
 )
 
 var commandAvailabilityProfiles map[feature.AvailabilityID]availabilityProfile
@@ -81,14 +69,7 @@ func availableWindow(a availabilityContext, d commandDefinition) string {
 	}
 	return ""
 }
-func availableModalTarget(a availabilityContext, _ commandDefinition) string {
-	if a.workspaceModalOpen() {
-		return "请先关闭当前面板"
-	}
-	return ""
-}
-
-func buildCommandAvailabilityProfiles() map[feature.AvailabilityID]availabilityProfile {
+func buildCommandAvailabilityProfiles(features []registeredFeature) map[feature.AvailabilityID]availabilityProfile {
 	closing, owner, window := availabilityCheck(availableClosing), availabilityCheck(availableOwner), availabilityCheck(availableWindow)
 	base := func(extra ...availabilityRule) availabilityProfile {
 		return availabilityProfile{rules: append(append([]availabilityRule{closing, owner}, extra...), window)}
@@ -97,89 +78,31 @@ func buildCommandAvailabilityProfiles() map[feature.AvailabilityID]availabilityP
 		return availabilityProfile{rules: []availabilityRule{closing, availabilityFinish(check)}}
 	}
 	rows := map[string]func(availabilityContext, commandDefinition) string{} // of features, by command
+	row := base(availabilityCheck(func(a availabilityContext, d commandDefinition) string {
+		available := rows[d.ID]
+		return available(a, d)
+	}))
+	sharedResults := func(a availabilityContext, d commandDefinition) string {
+		if a.workspaceModalOpen() {
+			return "请先关闭当前面板"
+		}
+		if a.page.kind == pagekind.Search {
+			return a.searchHost().Page().Blocked()
+		}
+		return historyResultsDisabled(a.page, d.ID)
+	}
 	profiles := map[feature.AvailabilityID]availabilityProfile{
 		availableUserSequence: terminal(func(a availabilityContext, d commandDefinition) string { return a.sequenceDisabled(d.ID) }),
 		availableBase:         base(),
 		availableObservation:  {rules: []availabilityRule{availabilityFinish(func(availabilityContext, commandDefinition) string { return "" })}},
 		availableOutput: {rules: []availabilityRule{availabilityCheck(func(a availabilityContext, _ commandDefinition) string {
-			return a.commands.panel.OutputDisabled()
+			return a.commandPanel.OutputDisabled()
 		}), closing, owner, window}},
-		availableCatalogClosure: terminal(func(a availabilityContext, _ commandDefinition) string { return a.catalogChangeDisabled() }),
-		availableCatalogEdit:    {rules: []availabilityRule{closing, availabilityCheck(func(a availabilityContext, _ commandDefinition) string { return a.catalogChangeDisabled() }), owner}},
-		availableAnyTask: terminal(func(a availabilityContext, _ commandDefinition) string {
-			for _, ref := range a.commandJobRefs() {
-				if ref.job.Busy {
-					return ""
-				}
-			}
-			return "当前没有可取消的读取"
-		}),
-		availablePageCreation: base(availabilityCheck(func(a availabilityContext, d commandDefinition) string {
-			s := a.owner
-			_, _, err := a.preparePageCreation(d.ID, a.args, s, a.page)
-			if err != nil {
-				return err.Error()
-			}
-			return ""
-		})),
-		availablePageRefresh: base(),
-		availablePageCancel: base(availabilityCheck(func(a availabilityContext, _ commandDefinition) string {
-			s := a.owner
-			p := a.page
-			if !p.sourceJob.Busy && !p.locationJob.Busy && !p.primaryJob.Busy && !p.fileJob.Busy && !p.detailJob.Busy && !p.statsJob.Busy && !p.treeJob.Busy && !(s.recentJob.Busy && jobBelongsToPage(&s.recentJob, p)) && !(s.locateJob.Busy && jobBelongsToPage(&s.locateJob, p)) {
-				return "当前没有可取消的读取"
-			}
-			return ""
-		})),
-		availableWorktree: base(availabilityCheck(func(a availabilityContext, _ commandDefinition) string {
-			v := a.owner.repo.Capability(gitread.CapWorkingTree)
-			if !v.Available {
-				return v.Reason
-			}
-			return ""
-		})),
-		availableSettingsOpen: base(availabilityCheck(func(a availabilityContext, _ commandDefinition) string {
-			if a.connections.VerifiesProgram() {
-				return "请等待 Git 探测结束，或先取消"
-			}
-			return ""
-		})),
-		availableSSHOpen: base(availabilityCheck(func(a availabilityContext, _ commandDefinition) string {
-			if a.openJob.Busy {
-				return "请等待仓库读取结束，或先取消"
-			}
-			return ""
-		})),
-		availableResult: base(availabilityCheck(func(a availabilityContext, d commandDefinition) string {
-			if available := rows[d.ID]; available != nil {
-				return available(a, d)
-			}
-			if a.workspaceModalOpen() {
-				return "请先关闭当前面板"
-			}
-			if a.page.kind == pagekind.Search {
-				return a.searchHost().Page().Blocked()
-			}
-			return historyResultsDisabled(a.page, d.ID)
-		})),
-		availableQueryRetry: base(availabilityCheck(availableModalTarget), availabilityCheck(func(a availabilityContext, _ commandDefinition) string { return retryQueryDisabled(a.page) })),
-
-		availablePresentation: base(availabilityCheck(func(a availabilityContext, d commandDefinition) string {
-			return a.readingPresentationAvailability(d.ID, a.page)
-		})),
-		availableRepositoryOpen: base(availabilityCheck(func(a availabilityContext, _ commandDefinition) string {
-			if a.chooseJob.Busy || a.exports.Slot().Busy {
-				return "请等待文件对话框结束"
-			}
-			return ""
-		})),
+		availableResult: row, availablePresentation: row,
 	}
-	refresh := profiles[availablePageRefresh]
-	refresh.allowUnavailable = true
-	profiles[availablePageRefresh] = refresh
-	for _, f := range registeredFeatures() {
+	for _, f := range features {
 		for _, rule := range f.rules {
-			if rule.id == availableResult {
+			if rule.id == availableResult || rule.id == availablePresentation {
 				if rule.first || rule.windowless {
 					panic("rows need a page and a window: " + f.name)
 				}
@@ -209,10 +132,23 @@ func buildCommandAvailabilityProfiles() map[feature.AvailabilityID]availabilityP
 			profiles[rule.id] = profile
 		}
 	}
+	for _, f := range features {
+		for _, c := range f.commands {
+			if c.SharedResults {
+				if c.Availability != availableResult || rows[c.ID] != nil {
+					panic("conflicting result rules: " + c.ID)
+				}
+				rows[c.ID] = sharedResults
+			}
+			if (c.Availability == availablePresentation || c.Availability == availableResult) && rows[c.ID] == nil {
+				panic("missing row rule: " + c.ID)
+			}
+		}
+	}
 	return profiles
 }
 
-func (a *App) registeredCommandAvailability(d commandDefinition, args cmdexec.Args) string {
+func (a *App) registeredCommandAvailability(d commandDefinition, args commandInput) string {
 	owner := a.current()
 	var target *page
 	if owner != nil {

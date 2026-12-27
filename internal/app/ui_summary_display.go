@@ -1,5 +1,7 @@
-// Cross-feature coordination. Project display-only fields around a single revision calculation.
 package app
+
+// Cross-feature coordination. Project display-only fields around a single revision
+// calculation.
 
 import (
 	"slices"

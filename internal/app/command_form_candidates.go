@@ -1,5 +1,7 @@
-// Cross-feature coordination. Use the registered suggestions or the current repository and page for common fields.
 package app
+
+// Cross-feature coordination. Use the registered suggestions or the current repository and
+// page for common fields.
 
 import (
 	"xggit/internal/feature/palette"
@@ -11,7 +13,7 @@ func (a *App) commandSuggestions(id, name string) []string {
 			return values
 		}
 	}
-	out := palette.NewSuggestions(a.commands.panel.Value(name))
+	out := palette.NewSuggestions(a.commandPanel.Value(name))
 	switch name {
 	case "adapter":
 		out.Add("ssh-native", "ssh-helper", "local")
@@ -56,7 +58,7 @@ func (a *App) commandSuggestions(id, name string) []string {
 			}
 		}
 	case "requestId":
-		out.Add(a.commands.order...)
+		out.Add(a.commands.RequestIDs()...)
 	}
 	return out.Values()
 }

@@ -1,5 +1,8 @@
 package app
 
+// Cross-feature coordination. Recover a command form from a recorded operation and the
+// current command definition.
+
 import (
 	"encoding/json"
 	"fmt"

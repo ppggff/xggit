@@ -8,7 +8,6 @@ import (
 	"testing"
 	"time"
 
-	"xggit/internal/cmdexec"
 	"xggit/internal/workspacenav"
 )
 
@@ -29,7 +28,7 @@ func TestCommandUIRealSSHSequenceActualResultAndOwnedCancel(t *testing.T) {
 			a.bindingFactory.Close()
 		}
 	})
-	opened := waitReadLifecycle(t, a, q, a.ExecuteUICommand(a.pageExportRequest("repo.ssh.open", cmdexec.Args{Host: f.Host, Path: f.Repo, Git: dir + "/git", Adapter: "ssh-native"})))
+	opened := waitReadLifecycle(t, a, q, a.ExecuteUICommand(a.pageExportRequest("repo.ssh.open", sourceExample{Host: f.Host, Path: f.Repo, Git: dir + "/git", Adapter: "ssh-native"})))
 	if opened.Status != "completed" {
 		t.Fatal("actual SSH open failed", opened.Status, opened.Error)
 	}
@@ -39,18 +38,18 @@ func TestCommandUIRealSSHSequenceActualResultAndOwnedCancel(t *testing.T) {
 		t.Fatal("fixture history incomplete")
 	}
 	root := saveSequence(t, a, `{"name":"remote UI completion","steps":[{"command":"history.search","arguments":{"query":"owned-no-such-message","kind":"message"}},{"command":"ui.state"}]}`)
-	auxiliaryRun(t, a, "commands.open", cmdexec.Args{Target: root})
+	auxiliaryRun(t, a, "commands.open", formExample{Target: root})
 	tt := ui.NewTester(a.commandPanelView, 1000, 700)
 	if err := tt.Click("执行命令"); err != nil {
 		t.Fatal(err)
 	}
-	result := a.commands.panel.result
+	result := a.commandPanel.result
 	if result.Status != "accepted" || result.CommandID != root {
 		t.Fatal("UI did not start actual SSH sequence", result.Status, result.Error)
 	}
 	result = waitReadLifecycle(t, a, q, result)
 	// Force the existing observation timer due; headless Frame does not advance wall time.
-	a.commands.panel.lastPoll = time.Time{}
+	a.commandPanel.lastPoll = time.Time{}
 	a.maintainCommandPanelResult(time.Now())
 	tt.Frame()
 	view := sequenceView(t, result)
@@ -71,12 +70,12 @@ func TestCommandUIRealSSHSequenceActualResultAndOwnedCancel(t *testing.T) {
 	}
 	cancelRoot := saveSequence(t, a, `{"name":"remote UI cancel prefix","steps":[{"command":"editor.configure","arguments":{"scope":"defaults","columns":"1"}},{"command":"history.search","arguments":{"query":"owned-distinct-slow-message","kind":"message"}},{"command":"editor.configure","arguments":{"scope":"defaults","columns":"2"}}]}`)
 	f.remote(t, "printf slow > "+sshRecoveryShellQuote(dir)+"/mode")
-	auxiliaryRun(t, a, "commands.open", cmdexec.Args{Target: cancelRoot})
+	auxiliaryRun(t, a, "commands.open", formExample{Target: cancelRoot})
 	tt = ui.NewTester(a.commandPanelView, 1000, 700)
 	if err := tt.Click("执行命令"); err != nil {
 		t.Fatal(err)
 	}
-	pending := a.commands.panel.result
+	pending := a.commandPanel.result
 	if pending.Status != "accepted" || pending.CommandID != cancelRoot || !p.primaryJob.Busy {
 		t.Fatal("actual remote cancel run was not pending", pending.Status, pending.Error)
 	}

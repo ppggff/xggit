@@ -40,13 +40,13 @@ func themeUISource(r *Report, rel string, file *ast.File) {
 				case *ast.FuncLit:
 					issue("assembly captures business closure")
 				case *ast.CallExpr:
-					if !slices.Contains([]string{"themeui.New", "a.themes.State.Open", "a.commands.panel.Open", "a.settings.State.Open", "a.themeFrame", "a.themeUI.Render", "frame.model.Values", "a.consumeThemeReport", "err.Error"}, nodePublicationText(x.Fun)) {
+					if !slices.Contains([]string{"themeui.New", "a.themes.State.Open", "a.commandPanel.Open", "a.settings.State.Open", "a.themeFrame", "a.themeUI.Render", "frame.model.Values", "a.consumeThemeReport", "a.reportError", "err.Error"}, nodePublicationText(x.Fun)) {
 						issue("assembly executes unbounded helper")
 					}
 				case *ast.AssignStmt:
 					if x.Tok != token.DEFINE {
 						for _, lhs := range x.Lhs {
-							if !slices.Contains([]string{"a.themeUI", "a.themeReadingScene", "a.error"}, nodePublicationText(lhs)) {
+							if !slices.Contains([]string{"a.themeUI", "a.themeReadingScene"}, nodePublicationText(lhs)) {
 								issue("assembly writes business state")
 							}
 						}

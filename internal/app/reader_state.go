@@ -1,7 +1,9 @@
 package app
 
+// Cross-feature coordination. Describe the mounted text readers and their observed positions
+// for state queries.
+
 import (
-	"xggit/internal/cmdexec"
 	"xggit/internal/feature/body"
 )
 
@@ -40,7 +42,7 @@ func (a *App) readerStates(observed *page, content *UIContentState) []UIReaderSt
 	out := []UIReaderState{}
 	// Mount one candidate at a time. The full argument record is large
 	// and its lifetime ends with this synchronous observation.
-	observe := func(args cmdexec.Args) {
+	observe := func(args readerInput) {
 		m, err := a.readerMount(args)
 		if err != nil {
 			return
@@ -54,19 +56,19 @@ func (a *App) readerStates(observed *page, content *UIContentState) []UIReaderSt
 		key := a.repositoryCommandKey(s)
 		for _, side := range []string{"source", "old", "new"} {
 			if a.readerSideVisible(p, side) {
-				observe(cmdexec.Args{Scope: "page", Repository: key, Page: p.id, Target: side})
+				observe(readerInput{Scope: "page", Repository: key, Page: p.id, Target: side})
 			}
 		}
 	}
 	if a.logs.HasText() {
-		observe(cmdexec.Args{Scope: "diagnostic", Target: "source"})
+		observe(readerInput{Scope: "diagnostic", Target: "source"})
 	}
-	r := &a.commands.definitions
+	r := a.commandBook
 	if r.texts[r.Editing()] != nil {
-		observe(cmdexec.Args{Scope: "definition", Source: r.Editing(), Target: "source"})
+		observe(readerInput{Scope: "definition", Source: r.Editing(), Target: "source"})
 	}
-	if a.commands.panel.output != nil {
-		observe(cmdexec.Args{Scope: "command-output", Target: "source"})
+	if a.commandPanel.output != nil {
+		observe(readerInput{Scope: "command-output", Target: "source"})
 	}
 	return out
 }

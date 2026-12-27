@@ -49,18 +49,18 @@ func TestDiagnosticSceneReadInstallsSavedIdentityWithoutUserExecution(t *testing
 	}
 	restoreLogs(a, logs.SavedConsole{Present: true, DetailOpen: true, DetailRun: entries[0].Run, DetailID: entries[0].ID, Query: "unsubmitted read filter", Section: "stderr", Wrap: true})
 	before := a.logs.Console()
-	roots, records, memory := len(a.commands.executions), a.actions.Snapshot(), store.Snapshot()
+	roots, records, memory := a.commands.Count(), a.actions.Snapshot(), store.Snapshot()
 	a.logs.Resume(a.logsHost())
 	if !logTask(a).Busy || logTask(a).Command != nil || logTask(a).Binding != nil || !logState(a).Watching {
 		t.Fatal("scene read borrowed a user execution or failed to own lifecycle")
 	}
 	awaitDiagnosticOwner(t, q)()
-	if !a.logs.Console().Detail.Loaded || a.logs.Console().Detail.Key != before.Detail.Key || a.logs.State.Query() != before.Query || !a.logs.Console().Detail.Wrap || a.logs.State.Section() != "stderr" || !logState(a).Snapshot.Complete || len(a.commands.executions) != roots || !reflect.DeepEqual(records, a.actions.Snapshot()) || !reflect.DeepEqual(memory, store.Snapshot()) {
+	if !a.logs.Console().Detail.Loaded || a.logs.Console().Detail.Key != before.Detail.Key || a.logs.State.Query() != before.Query || !a.logs.Console().Detail.Wrap || a.logs.State.Section() != "stderr" || !logState(a).Snapshot.Complete || a.commands.Count() != roots || !reflect.DeepEqual(records, a.actions.Snapshot()) || !reflect.DeepEqual(memory, store.Snapshot()) {
 		t.Fatal("restoration replayed a user action or lost saved reading")
 	}
 	// A state query is never the trigger for IO or another user root.
 	a.UIState()
-	if logTask(a).Busy || logFollow(a).Busy || len(a.commands.executions) != roots {
+	if logTask(a).Busy || logFollow(a).Busy || a.commands.Count() != roots {
 		t.Fatal("query restarted reading")
 	}
 }
@@ -72,7 +72,7 @@ func TestDiagnosticDerivedPulseLateResultsCannotCrossScopeOrStore(t *testing.T) 
 			_, finish := store.Begin(context.Background(), "", "git", "log")
 			finish("ok", 0)
 			watchLogs(t, a, q)
-			before, roots := logState(a).Snapshot.Version, len(a.commands.executions)
+			before, roots := logState(a).Snapshot.Version, a.commands.Count()
 			a.logs.Pulse(a.logsHost(), time.Now().Add(time.Minute))
 			if logFollow(a).Command != nil || logFollow(a).Binding != nil {
 				t.Fatal("derived resource created a command or borrowed Git")
@@ -95,7 +95,7 @@ func TestDiagnosticDerivedPulseLateResultsCannotCrossScopeOrStore(t *testing.T) 
 				a.closing = true
 			}
 			late()
-			if logState(a).Snapshot.Version != before || len(a.commands.executions) != roots+map[bool]int{true: 1}[mode == "close"] {
+			if logState(a).Snapshot.Version != before || a.commands.Count() != roots+map[bool]int{true: 1}[mode == "close"] {
 				t.Fatal("late pulse installed a replaced console or created another root")
 			}
 			// The same lifetime fence also rejects a queued old timer callback.
@@ -146,12 +146,12 @@ func TestDiagnosticPublicReadUsesFormalContractAndOptionalFence(t *testing.T) {
 		t.Fatal("optional fence changed argument-free application launch")
 	}
 	a.executeNavigator(navCandidate{Kind: "command", Command: definition.ID})
-	if a.commands.panel.Open() || !a.logs.State.Open() || !logTask(a).Busy {
+	if a.commandPanel.Open() || !a.logs.State.Open() || !logTask(a).Busy {
 		t.Fatal("navigator did not share formal application command")
 	}
 	awaitDiagnosticOwner(t, q)()
 	var request string
-	for id, execution := range a.commands.executions {
+	for id, execution := range a.commands.All() {
 		if execution.Result.CommandID == "diagnostics.open" {
 			request = id
 		}

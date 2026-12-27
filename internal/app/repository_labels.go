@@ -1,5 +1,8 @@
 package app
 
+// Cross-feature coordination. Disambiguate open repository labels using the current workspace
+// order.
+
 import (
 	"path/filepath"
 	"strings"

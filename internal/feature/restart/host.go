@@ -45,7 +45,7 @@ type Update struct {
 
 // Task is the command of a restart. It goes on until the application has quit.
 type Task interface {
-	feature.Answer
+	feature.Publication
 	// Begin lists the task that the receipts belong to.
 	Begin(lane string, generation uint64, location string) error
 	// Running reports a command that has not ended.

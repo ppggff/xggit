@@ -21,7 +21,7 @@ func TestDiagnosticCancelJobRequestUsesSameOwnedGroupContract(t *testing.T) {
 		t.Fatal("paired log reader lost its explicit cancellation contract")
 	}
 	a.ExecuteUICommand(*request)
-	r, _ := a.UICommandResult(a.commands.order[len(a.commands.order)-1])
+	r, _ := a.UICommandResult(a.commands.LatestID())
 	if r.CommandID != "diagnostics.cancel" || r.Status != "completed" || logTask(a).Busy || logFollow(a).Busy || logState(a).Watching || len(presentationFacts(r, "task.cancel.requested")) != 2 {
 		t.Fatal("job control had different cancellation semantics", r.CommandID, r.Status, r.Error)
 	}
@@ -155,7 +155,7 @@ func TestDiagnosticCancelSnapshotRestoresReadingAndDraftWithoutReplayingCancella
 	t.Cleanup(func() { logTask(b).Stop(); logFollow(b).Stop(); b.logs.Release() })
 	restoreLogs(b, reading)
 	b.restoreCommandPanel(savedCommandPanel{Open: true, ID: "diagnostics.cancel", Values: map[string]string{"target": "read", "taskToken": oldToken}})
-	if logTask(b).Busy || logFollow(b).Busy || logState(b).Watching || len(b.commands.executions) != 0 || len(b.actions.Snapshot()) != 0 || b.logs.State.Query() != reading.Query || b.commands.panel.Value("taskToken") != oldToken {
+	if logTask(b).Busy || logFollow(b).Busy || logState(b).Watching || b.commands.Count() != 0 || len(b.actions.Snapshot()) != 0 || b.logs.State.Query() != reading.Query || b.commandPanel.Value("taskToken") != oldToken {
 		t.Fatal("saved cancellation draft or paused runtime was replayed")
 	}
 	// Reopening a saved scene starts independent derived reading. It does not

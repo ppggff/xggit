@@ -193,7 +193,7 @@ func (v *change) Apply(h Host, e *cmdexec.Execution) error {
 		saved = install
 	}
 	if v.before != v.after {
-		if err := h.Answer(e).Commit(applied("theme.state.applied", v.before, v.after), func() {
+		if err := h.CommandWork().Answer(e).Commit(applied("theme.state.applied", v.before, v.after), func() {
 			saved()
 			c.install(h, v.next)
 		}); err != nil {
@@ -293,7 +293,7 @@ func (v *typing) Apply(h Host, e *cmdexec.Execution) error {
 		return nil
 	}
 	c := h.Themes()
-	return h.Answer(e).Commit([]cmdkernel.Effect{{Kind: "theme.draft.applied", Before: v.before, After: v.after}}, func() {
+	return h.CommandWork().Answer(e).Commit([]cmdkernel.Effect{{Kind: "theme.draft.applied", Before: v.before, After: v.after}}, func() {
 		c.State = c.State.with(v.next, false)
 		h.Repaint()
 	})

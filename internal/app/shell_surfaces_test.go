@@ -38,11 +38,11 @@ func TestShellOpenMenuUsesCurrentRegisteredRepositories(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	roots := len(a.commands.order)
+	roots := a.commands.Len()
 	if err := tt.ChooseMenuItem(name); err != nil {
 		t.Fatal(err)
 	}
-	if len(a.commands.order) != roots || a.sessions.Len() != 0 {
+	if a.commands.Len() != roots || a.sessions.Len() != 0 {
 		t.Fatal("stale menu opened a repository")
 	}
 	if menu := openMenu(); !slices.Equal(menu, []string{"新增…", newName}) {
@@ -51,10 +51,10 @@ func TestShellOpenMenuUsesCurrentRegisteredRepositories(t *testing.T) {
 	if err := tt.ChooseMenuItem(newName); err != nil {
 		t.Fatal(err)
 	}
-	if len(a.commands.order) != roots+1 {
+	if a.commands.Len() != roots+1 {
 		t.Fatal("menu did not submit exactly one command")
 	}
-	id := a.commands.order[len(a.commands.order)-1]
+	id := a.commands.LatestID()
 	initial, _ := a.UICommandResult(id)
 	result := waitReadLifecycle(t, a, q, initial)
 	if result.CommandID != "catalog.activate" || result.Status != "completed" || a.sessions.Len() != 1 || !primaryPageReady(a.current().current()) {
@@ -86,7 +86,7 @@ func TestShellSidebarNativeSaveFailureKeepsPreferenceAndFinalWindowFit(t *testin
 	tt.Release(x+30, y)
 	settleKeyboard(tt)
 	before := a.prefs.Sidebar
-	roots := len(a.commands.order)
+	roots := a.commands.Len()
 	blocked := filepath.Join(t.TempDir(), "blocked")
 	if err := os.WriteFile(blocked, []byte("file"), 0600); err != nil {
 		t.Fatal(err)
@@ -94,14 +94,14 @@ func TestShellSidebarNativeSaveFailureKeepsPreferenceAndFinalWindowFit(t *testin
 	t.Setenv("XGGIT_STATE_DIR", blocked)
 	tt.Key(0, ui.KeyRight)
 	settleKeyboard(tt)
-	r := mustUICommandResult(t, a, a.commands.order[len(a.commands.order)-1])
-	if len(a.commands.order) != roots+1 || r.CommandID != "layout.resize" || r.Status != "failed" || len(r.Receipts) != 0 || a.prefs.Sidebar != before {
+	r := mustUICommandResult(t, a, a.commands.LatestID())
+	if a.commands.Len() != roots+1 || r.CommandID != "layout.resize" || r.Status != "failed" || len(r.Receipts) != 0 || a.prefs.Sidebar != before {
 		t.Fatal("failed native save changed applied preference", r.Status, r.Error, a.error)
 	}
-	roots = len(a.commands.order)
+	roots = a.commands.Len()
 	tt.SetSize(500, 420)
 	settleKeyboard(tt)
-	if len(a.commands.order) != roots || a.prefs.Sidebar != before {
+	if a.commands.Len() != roots || a.prefs.Sidebar != before {
 		t.Fatal("windowfit saved new preference")
 	}
 }
@@ -113,7 +113,7 @@ func TestShellExportNoticeCloseUsesActualFactAndRejectsOldPress(t *testing.T) {
 	if err := tt.Click("关闭导出提示"); err != nil {
 		t.Fatal(err)
 	}
-	r := mustUICommandResult(t, a, a.commands.order[len(a.commands.order)-1])
+	r := mustUICommandResult(t, a, a.commands.LatestID())
 	if r.CommandID != "panel.close" || r.Status != "completed" || a.exports.State.Path() != "" || len(r.Receipts) == 0 {
 		t.Fatal("notice close lacked actual effect", r.Status, r.Error)
 	}
@@ -127,9 +127,9 @@ func TestShellExportNoticeCloseUsesActualFactAndRejectsOldPress(t *testing.T) {
 	tt.Press(x, y)
 	a.exports.State = a.exports.State.Saved("/accepted-replacement.patch")
 	tt.Frame()
-	roots := len(a.commands.order)
+	roots := a.commands.Len()
 	tt.Release(x, y)
-	if a.exports.State.Path() != "/accepted-replacement.patch" || len(a.commands.order) != roots {
+	if a.exports.State.Path() != "/accepted-replacement.patch" || a.commands.Len() != roots {
 		t.Fatal("old press closed replacement result", a.error)
 	}
 }
@@ -151,10 +151,10 @@ func TestShellNativeRepoPressCannotAcquireRebuiltSameIdentity(t *testing.T) {
 	// native gesture may adopt it. Keep the original foreground throughout.
 	replacement := &session{repo: r, pages: workspacenav.Of(newPage(r, "history", "history")), commandEpoch: historyCommandIdentity.Add(1)}
 	a.sessions.Replace(1, replacement)
-	roots := len(a.commands.order)
+	roots := a.commands.Len()
 	tt.Frame()
 	tt.Release(x, y)
-	if a.current() == replacement || len(a.commands.order) != roots {
+	if a.current() == replacement || a.commands.Len() != roots {
 		t.Fatal("old repo gesture acquired replacement", a.error)
 	}
 }
@@ -188,12 +188,12 @@ func TestShellFrozenRepositoryMenusRejectDifferentOwner(t *testing.T) {
 					t.Fatal("missing repo close menu")
 				}
 			}
-			result := a.ExecuteUICommand(a.pageExportRequest("repo.activate", cmdexec.Args{Repository: a.repositoryCommandKey(second)}))
+			result := a.ExecuteUICommand(a.pageExportRequest("repo.activate", cmdexec.Address{Repository: a.repositoryCommandKey(second)}))
 			if result.Status != "completed" {
 				t.Fatal(result.Status, result.Error)
 			}
 			tt.Frame()
-			roots := len(a.commands.order)
+			roots := a.commands.Len()
 			if menu {
 				if err := tt.ChooseMenuItem(repoName(first)); err != nil {
 					t.Fatal(err)
@@ -201,7 +201,7 @@ func TestShellFrozenRepositoryMenusRejectDifferentOwner(t *testing.T) {
 			} else if err := tt.ChooseMenuItem("关闭当前仓库"); err != nil {
 				t.Fatal(err)
 			}
-			if a.current() != second || a.sessions.Len() != 2 || len(a.commands.order) != roots {
+			if a.current() != second || a.sessions.Len() != 2 || a.commands.Len() != roots {
 				t.Fatal("old title control affected different owner", a.error)
 			}
 		})

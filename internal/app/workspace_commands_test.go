@@ -23,11 +23,11 @@ func TestWorkspaceStableActivationCloseAndBackgroundTargets(t *testing.T) {
 	p2 := newPage(&r2, "second", "history")
 	other := &session{repo: &r2, pages: workspacenav.Of(p2), workPages: map[string]*page{r2.Path: p2}}
 	a.sessions.Append(other)
-	r := a.ExecuteUICommand(a.pageCommandRequest("page.activate", string(cmdexec.EncodeArgs(cmdexec.Args{Page: q.id}))))
+	r := a.ExecuteUICommand(a.pageCommandRequest("page.activate", string(cmdexec.EncodeArgs(cmdexec.Address{Page: q.id}))))
 	if r.Status != "completed" || s.current() != q || workspace.WorkspaceFact.In(*r.Target).ActivePage != q.id || workspace.WorkspaceFact.In(r.Receipts[0].Effects[0].After).ActivePage != q.id {
 		t.Fatal(r)
 	}
-	r = readRun(t, a, wait, "repo.activate", cmdexec.Args{Repository: r2.Identity()})
+	r = readRun(t, a, wait, "repo.activate", cmdexec.Address{Repository: r2.Identity()})
 	if a.current() != other || r.Receipts[0].Effects[0].Kind != "repository.activated" {
 		t.Fatal(r)
 	}
@@ -38,7 +38,7 @@ func TestWorkspaceStableActivationCloseAndBackgroundTargets(t *testing.T) {
 	unrelatedUndoCanceled := false
 	other.undoRun.busy = true
 	other.undoRun.cancel = func() { unrelatedUndoCanceled = true }
-	r = readRun(t, a, wait, "page.close", cmdexec.Args{Page: q.id})
+	r = readRun(t, a, wait, "page.close", cmdexec.Address{Page: q.id})
 
 	if a.current() != other || other.current() != p2 || !other.locateJob.Busy || !other.workJob.Busy || unrelatedUndoCanceled || s.pages.Len() != 1 || s.undo.Len(false) != 1 || s.undo.At(false, 0).closed.SourceRev != q.sourceRev || workspace.WorkspaceFact.In(*r.Target).PageOpen {
 		t.Fatal(r)
@@ -51,20 +51,20 @@ func TestWorkspaceStableActivationCloseAndBackgroundTargets(t *testing.T) {
 	}
 	// Closing a background repository must not cancel an unrelated app open.
 	a.openJob = cmdexec.Slot{Busy: true}
-	r = readRun(t, a, wait, "repo.close", cmdexec.Args{Repository: s.repo.Identity()})
+	r = readRun(t, a, wait, "repo.close", cmdexec.Address{Repository: s.repo.Identity()})
 
 	if a.sessions.Len() != 1 || a.current() != other || !a.openJob.Busy || unrelatedUndoCanceled || workspace.WorkspaceFact.In(*r.Target).RepositoryOpen || workspace.WorkspaceFact.In(r.Receipts[0].Effects[0].After).ActivePage != p2.id {
 		t.Fatal(r)
 	}
 	a.openJob.Stop()
 	other.stop()
-	readRun(t, a, wait, "repo.close", cmdexec.Args{Repository: other.repo.Identity()})
+	readRun(t, a, wait, "repo.close", cmdexec.Address{Repository: other.repo.Identity()})
 }
 
 func TestWorkspaceMainPageAndStaleTargetsArePurelyRejected(t *testing.T) {
 	a, p, _ := readingFixture(t)
 	before := a.UIState().Token
-	for _, req := range []UICommandRequest{commandRequest("page.close", string(cmdexec.EncodeArgs(cmdexec.Args{Page: p.id}))), commandRequest("page.activate", `{"page":"closed"}`), commandRequest("repo.close", `{"repository":"closed"}`), commandRequest("repo.activate", `{"repository":"closed"}`)} {
+	for _, req := range []UICommandRequest{commandRequest("page.close", string(cmdexec.EncodeArgs(cmdexec.Address{Page: p.id}))), commandRequest("page.activate", `{"page":"closed"}`), commandRequest("repo.close", `{"repository":"closed"}`), commandRequest("repo.activate", `{"repository":"closed"}`)} {
 		r := a.ExecuteUICommand(req)
 		if r.Status != "rejected" || a.UIState().Token != before {
 			t.Fatal(r)
@@ -74,7 +74,7 @@ func TestWorkspaceMainPageAndStaleTargetsArePurelyRejected(t *testing.T) {
 	// page.activate instead of the explicit worktree operation.
 	hidden := newPage(p.repo, "cached", "history")
 	a.current().workPages = map[string]*page{"cached": hidden}
-	r := a.ExecuteUICommand(a.pageCommandRequest("page.activate", string(cmdexec.EncodeArgs(cmdexec.Args{Page: hidden.id}))))
+	r := a.ExecuteUICommand(a.pageCommandRequest("page.activate", string(cmdexec.EncodeArgs(cmdexec.Address{Page: hidden.id}))))
 	if r.Status != "rejected" || a.current().current() != p {
 		t.Fatal(r)
 	}
@@ -89,15 +89,15 @@ func TestWorkspaceActivationRestoresReadonlyWithoutCommandReplay(t *testing.T) {
 	q.awaitRestore(&saved)
 	s.pages.Append(q)
 	queue := fileSelectionQueue(a)
-	count := len(a.commands.order)
-	r := a.ExecuteUICommand(a.pageCommandRequest("page.activate", string(cmdexec.EncodeArgs(cmdexec.Args{Page: q.id}))))
+	count := a.commands.Len()
+	r := a.ExecuteUICommand(a.pageCommandRequest("page.activate", string(cmdexec.EncodeArgs(cmdexec.Address{Page: q.id}))))
 	if r.Status != "completed" || len(r.Tasks) != 0 || s.current() != q || !q.primaryJob.Busy {
 		t.Fatal("activation replayed or waited on recovery", r)
 	}
 	for q.primaryJob.Busy || q.detailJob.Busy || q.fileJob.Busy {
 		fileSelectionApply(t, queue)
 	}
-	if len(a.commands.order) != count+1 || q.currentPath != saved.CurrentPath || q.commit.OID != saved.Commit || q.primaryJob.Command != nil {
+	if a.commands.Len() != count+1 || q.currentPath != saved.CurrentPath || q.commit.OID != saved.Commit || q.primaryJob.Command != nil {
 		t.Fatal("restore replayed or lost successful reading")
 	}
 }
@@ -106,15 +106,15 @@ func TestWorkspacePageCloseUndoAndRecoveryKeepDrafts(t *testing.T) {
 	a, p, wait := readingFixture(t)
 	ensureUndoStorage(t, a)
 	s := a.current()
-	readRun(t, a, wait, "file.blame", cmdexec.Args{Path: p.currentPath, Revision: p.repo.Head})
+	readRun(t, a, wait, "file.blame", tabExample{Path: p.currentPath, Revision: p.repo.Head})
 	q := s.current()
 	q.timeline = q.timeline.WithDraft(q.timeline.Draft().WithText("unsubmitted page draft"))
-	readRun(t, a, wait, "page.close", cmdexec.Args{})
+	readRun(t, a, wait, "page.close", cmdexec.Empty{})
 
 	if s.pages.Len() != 1 || s.undo.Len(false) == 0 {
 		t.Fatal("close not undoable")
 	}
-	readRun(t, a, wait, "history.undo", cmdexec.Args{})
+	readRun(t, a, wait, "history.undo", cmdexec.Empty{})
 	// Undo creates a descriptor and read-only recovery may start on the next
 	// frame. Round-trip that descriptor without replaying its close command.
 	restored := s.current()
@@ -127,12 +127,12 @@ func TestWorkspacePageCloseUndoAndRecoveryKeepDrafts(t *testing.T) {
 	if restored.id != q.id || decoded.Inputs.Text != "unsubmitted page draft" || s.undo.Len(true) != 1 {
 		t.Fatal("close/undo lost page identity or draft")
 	}
-	openTestPanel(t, a, "commands.open", cmdexec.Args{Target: "page.close"})
-	a.commands.panel.State = a.commands.panel.WithField("page", q.id)
+	openTestPanel(t, a, "commands.open", formExample{Target: "page.close"})
+	a.commandPanel.State = a.commandPanel.WithField("page", q.id)
 	draft := a.snapshotCommandPanel()
 	b := &App{prefs: defaults()}
 	b.restoreCommandPanel(draft)
-	if b.commands.panel.ID() != "page.close" || b.commands.panel.Value("page") != q.id || len(b.commands.executions) != 0 {
+	if b.commandPanel.ID() != "page.close" || b.commandPanel.Value("page") != q.id || b.commands.Count() != 0 {
 		t.Fatal("close draft replayed")
 	}
 	if !reflect.DeepEqual(decoded.Query, snapshot.Query) {
@@ -163,18 +163,18 @@ func TestWorkspaceAutomaticOpenPreservesRecentOrder(t *testing.T) {
 	want := []string{"/other-recent-repository", location}
 	a.prefs.RecentRepos = append([]string(nil), want...)
 	queue := fileSelectionQueue(a)
-	count := len(a.commands.order)
+	count := a.commands.Len()
 	a.readRepositorySnapshot(location)
 	for a.openJob.Busy || a.current() != nil && a.current().moduleJob.Busy {
 		fileSelectionApply(t, queue)
 	}
-	if !reflect.DeepEqual(a.prefs.RecentRepos, want) || a.current().current().id != p.id || len(a.commands.order) != count {
+	if !reflect.DeepEqual(a.prefs.RecentRepos, want) || a.current().current().id != p.id || a.commands.Len() != count {
 		t.Fatal("automatic open recorded a new visit or replayed an action", a.prefs.RecentRepos)
 	}
 	// An explicit reopen is a new visit, even when reading snapshots exist.
 	a.current().stop()
 	a.sessions = workspacenav.Tabs[*session]{}
-	r := a.ExecuteUICommand(a.pageCommandRequest("repo.open", string(cmdexec.EncodeArgs(cmdexec.Args{Path: location}))))
+	r := a.ExecuteUICommand(a.pageCommandRequest("repo.open", string(cmdexec.EncodeArgs(tabExample{Path: location}))))
 	for a.openJob.Busy || a.current() != nil && a.current().moduleJob.Busy {
 		fileSelectionApply(t, queue)
 	}
@@ -190,10 +190,10 @@ func TestWorkspacePageCloseClearsMiddleAndLastAliases(t *testing.T) {
 	middle := newPage(p.repo, "middle", "todo")
 	last := newPage(p.repo, "last", "todo")
 	s.pages.Append(middle, last)
-	readRun(t, a, wait, "page.activate", cmdexec.Args{Page: middle.id})
-	readRun(t, a, wait, "page.activate", cmdexec.Args{Page: last.id})
+	readRun(t, a, wait, "page.activate", cmdexec.Address{Page: middle.id})
+	readRun(t, a, wait, "page.activate", cmdexec.Address{Page: last.id})
 	for _, closing := range []*page{middle, last} {
-		readRun(t, a, wait, "page.close", cmdexec.Args{Page: closing.id})
+		readRun(t, a, wait, "page.close", cmdexec.Address{Page: closing.id})
 
 		for _, visit := range s.navigation.All() {
 			if visit.page == closing {
@@ -219,11 +219,11 @@ func TestWorkspaceColdActivationFailureCanRefreshOriginalTarget(t *testing.T) {
 	q.awaitRestore(&saved)
 	s.pages.Append(q)
 	queue := fileSelectionQueue(a)
-	count := len(a.commands.order)
-	args := string(cmdexec.EncodeArgs(cmdexec.Args{Repository: a.repositoryCommandKey(s), Page: q.id}))
+	count := a.commands.Len()
+	args := string(cmdexec.EncodeArgs(cmdexec.Address{Repository: a.repositoryCommandKey(s), Page: q.id}))
 	git := a.prefs.GitExecutable
 	a.prefs.GitExecutable = "/missing/xggit-navigation-test-git"
-	activation := a.ExecuteUICommand(commandRequest("page.activate", string(cmdexec.EncodeArgs(cmdexec.Args{Page: q.id}))))
+	activation := a.ExecuteUICommand(commandRequest("page.activate", string(cmdexec.EncodeArgs(cmdexec.Address{Page: q.id}))))
 	if activation.Status != "completed" || len(activation.Tasks) != 0 || len(activation.Receipts) != 1 || s.current() != q || !q.primaryJob.Busy {
 		t.Fatal("expected a completed navigation and an independent cold read", activation)
 	}
@@ -235,7 +235,7 @@ func TestWorkspaceColdActivationFailureCanRefreshOriginalTarget(t *testing.T) {
 	}
 	a.prefs.GitExecutable = git
 	refresh := waitReadLifecycle(t, a, queue, a.ExecuteUICommand(commandRequest("page.refresh", args)))
-	if refresh.Status != "completed" || q.commit.OID != saved.Commit || q.currentPath != saved.CurrentPath || q.timeline.Draft().Text() != saved.Inputs.Text || q.id != saved.PageID || s.current() != q || len(a.commands.order) != count+2 {
+	if refresh.Status != "completed" || q.commit.OID != saved.Commit || q.currentPath != saved.CurrentPath || q.timeline.Draft().Text() != saved.Inputs.Text || q.id != saved.PageID || s.current() != q || a.commands.Len() != count+2 {
 		t.Fatal("refresh failed to recover the original page and draft", refresh, q.primaryJob.Err)
 	}
 }
@@ -248,7 +248,7 @@ func TestWorkspaceRepositoryActivationRejectsChangedRememberedPage(t *testing.T)
 	first, second := newPage(&repo, "历史", "history"), newPage(&repo, "Todo", "todo")
 	other := &session{repo: &repo, commandEpoch: historyCommandIdentity.Add(1), pages: workspacenav.Of(first, second)}
 	a.sessions.Append(other)
-	req := commandRequest("repo.activate", string(cmdexec.EncodeArgs(cmdexec.Args{Repository: repo.Identity()})))
+	req := commandRequest("repo.activate", string(cmdexec.EncodeArgs(cmdexec.Address{Repository: repo.Identity()})))
 	d, _ := findCommand(req.ID)
 	args, err := parseCommandArguments(d, req.Arguments)
 	if err != nil {
@@ -279,7 +279,7 @@ func TestWorkspaceFormRetainsPageSelectionAndLateRepositoryChecks(t *testing.T) 
 	s.pages.Append(q)
 	check := func(id string, values map[string]string, want string) {
 		t.Helper()
-		a.commands.panel.State = a.commands.panel.WithForm(a.commands.panel.ID(), values)
+		a.commandPanel.State = a.commandPanel.WithForm(a.commandPanel.ID(), values)
 		d, ok := findCommand(id)
 		if !ok {
 			t.Fatal(id)

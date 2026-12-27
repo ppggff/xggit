@@ -47,7 +47,7 @@ func TestCommandQueryFileOrder(t *testing.T) {
 	check := func(want []string, selected string) string {
 		t.Helper()
 		tt.Frame()
-		before, roots := queryCheckpoint(p), len(a.commands.order)
+		before, roots := queryCheckpoint(p), a.commands.Len()
 		state := f.state(t)
 		files := state["files"].(map[string]any)
 		native := model.Values()
@@ -87,34 +87,34 @@ func TestCommandQueryFileOrder(t *testing.T) {
 		if !slices.Equal(got, want) {
 			t.Fatalf("CLI order %v, want %v", got, want)
 		}
-		if len(a.commands.order) != roots || queryCheckpoint(p) != before {
+		if a.commands.Len() != roots || queryCheckpoint(p) != before {
 			t.Fatal("observing the file list changed the page")
 		}
 		return state["viewToken"].(string)
 	}
-	run := func(id string, args cmdexec.Args) { t.Helper(); readRun(t, a, f.wait, id, args) }
-	run("detail.mode", cmdexec.Args{Mode: "tree"})
+	run := func(id string, args cmdexec.Payload) { t.Helper(); readRun(t, a, f.wait, id, args) }
+	run("detail.mode", compareExample{Mode: "tree"})
 	check([]string{"README.md", "linked", "other.txt"}, "README.md")
-	run("files.scope", cmdexec.Args{Scope: "all"})
+	run("files.scope", filesExample{Scope: "all"})
 	order := []string{"README.md", nested, "linked", "other.txt"}
 	old := check(order, "README.md")
 	first := f.object(t, automation.ObjectRequest{Action: "read", URI: queryFilesURI, Limit: 2})
-	run("files.sort", cmdexec.Args{Sort: "name-desc", FoldersFirst: cmdexec.Bool(true)})
-	roots := len(a.commands.order)
+	run("files.sort", filesExample{Sort: "name-desc", FoldersFirst: cmdexec.Bool(true)})
+	roots := a.commands.Len()
 	f.call(t, "cli.object", automation.ObjectRequest{Action: "read", URI: queryFilesURI, Cursor: first["nextCursor"].(string)}, 0, "cursor_expired")
 	f.call(t, "cli.object", automation.ObjectRequest{Action: "open", URI: queryFilesURI + "/next", View: old}, 0, "view_changed")
-	if len(a.commands.order) != roots {
+	if a.commands.Len() != roots {
 		t.Fatal("a rejected file request recorded an execution")
 	}
 	desc := []string{nested, "README.md", "other.txt", "linked"}
 	f.open(t, queryFilesURI+"/prev", check(desc, "README.md"), "file.select")
 	f.open(t, queryFilesURI+"/next", check(desc, nested), "file.select")
-	run("files.layout", cmdexec.Args{Mode: "list"})
+	run("files.layout", filesExample{Mode: "list"})
 	check([]string{"README.md", "other.txt", "linked", nested}, "README.md")
-	run("files.filter", cmdexec.Args{Query: cmdexec.Text(".go")})
+	run("files.filter", filesExample{Query: cmdexec.Text(".go")})
 	check([]string{nested}, "README.md")
-	run("files.filter", cmdexec.Args{Query: cmdexec.Text("")})
-	run("files.layout", cmdexec.Args{Mode: "tree"})
+	run("files.filter", filesExample{Query: cmdexec.Text("")})
+	run("files.layout", filesExample{Mode: "tree"})
 	check(desc, "README.md")
 }
 
@@ -141,7 +141,7 @@ func TestCommandQueryFileSelection(t *testing.T) {
 		}
 		return cli.ObjectMap(out)
 	}
-	before := len(a.commands.order)
+	before := a.commands.Len()
 	if err := tt.Click("other.txt"); err != nil {
 		t.Fatal(err)
 	}
@@ -207,13 +207,13 @@ func TestCommandQueryFileRowIdentity(t *testing.T) {
 		t.Fatal("missing changed file")
 		return nil
 	}
-	readRun(t, a, f.wait, "file.select", cmdexec.Args{Path: name})
+	readRun(t, a, f.wait, "file.select", fileSelectionInput{Path: name})
 	change := row()
 	patch, err := address.Parse(change["address"].(string))
 	if err != nil || patch.Path != "diff/"+name || change["status"] != "M" || patch.Get("new") != p.repo.Head || patch.Get("old") != p.commit.Parents[0] {
 		t.Fatal("unexpected patch row", change)
 	}
-	readRun(t, a, f.wait, "file.view", cmdexec.Args{Mode: "source"})
+	readRun(t, a, f.wait, "file.view", displayExample{Mode: "source"})
 	source := row()
 	display := f.state(t)["relations"].(map[string]any)["displayed"].(string)
 	blob, err := address.Parse(display)
@@ -225,7 +225,7 @@ func TestCommandQueryFileRowIdentity(t *testing.T) {
 			t.Fatal("wrong patch identity", source)
 		}
 	})
-	readRun(t, a, f.wait, "detail.mode", cmdexec.Args{Mode: "tree"})
+	readRun(t, a, f.wait, "detail.mode", compareExample{Mode: "tree"})
 	var model filetreeview.Snapshot
 	tt := ui.NewTester(func(c *ui.Context) { model = a.projectFileTree(c, a.current(), p).model }, 500, 500)
 	tt.Frame()

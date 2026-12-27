@@ -1,5 +1,6 @@
-// Cross-feature coordination. Validate the repository and dispatch its original page reader.
 package app
+
+// Cross-feature coordination. Validate the repository and dispatch its original page reader.
 
 import (
 	"context"
@@ -62,13 +63,13 @@ func (a *App) readRestoredPage(s *session, p *page) {
 		return
 	}
 	if err := a.beginPageRestore(nil, nil, s, p, a.snapshotReadResources(p.restoreLocation())); err != nil {
-		a.error = err.Error()
+		a.reportError(err.Error())
 	}
 }
 
 func (a *App) restoreCommandPage(e *cmdexec.Execution, parent *cmdexec.Task, s *session, p *page) {
 	if e == nil || e.Kernel == nil || lifecycleOf(e) == nil && undoOf(e) == nil {
-		a.error = "恢复读取缺少原执行合同"
+		a.reportError("恢复读取缺少原执行合同")
 		if e != nil && e.Kernel != nil {
 			e.Fail("missing_restore_contract", a.error)
 		}
@@ -125,7 +126,7 @@ func (a *App) beginPageRestore(e *cmdexec.Execution, parent *cmdexec.Task, s *se
 		saved.Kind = pagekind.Revision
 		saved.Query = gitread.Query{Tips: []string{saved.Commit}, Limit: 200}
 		saved.Notice = "此页显示目标提交及其祖先；原历史筛选条件已保留。"
-		p.pageState = p.withKind(saved.Kind)
+		p.installPageState(p.withKind(saved.Kind))
 	}
 	request := historyread.RestoreRequest{Location: saved.Path, Common: s.repo.Identity(), Kind: string(saved.Kind), Commit: saved.Commit, Revision: saved.SourceRev, Path: saved.CurrentPath}
 	if _, live := saved.target().HeadScopedTarget(); live {
@@ -133,7 +134,7 @@ func (a *App) beginPageRestore(e *cmdexec.Execution, parent *cmdexec.Task, s *se
 	}
 	plan := &pageRestoreRead{owner: s, page: p, snapshot: &saved, guard: a.historyOwnerGuard(s, p), resources: resources, execution: e, request: request}
 	previous := p.primaryJob.Seq
-	a.runTask(e, parent, &p.primaryJob, saved.Path, "restore-page", resources, cmdkernel.DiscardCanceledRead, func(ctx context.Context) (func(), error) {
+	a.runTask(e, parent, p.primaryReadSlot(), saved.Path, "restore-page", resources, cmdkernel.DiscardCanceledRead, func(ctx context.Context) (func(), error) {
 		result, err := historyread.Restore(ctx, request)
 		if err != nil {
 			return nil, err
@@ -185,17 +186,18 @@ func pageRestoreResultMatches(plan *pageRestoreRead, result historyread.RestoreR
 
 func discardPageRestoreRead(plan *pageRestoreRead) {
 	if plan != nil && plan.page != nil && plan.page.primaryJob.Seq == plan.generation {
-		plan.page.primaryJob.Result, plan.page.primaryJob.Completed = "canceled", false
+		plan.page.invalidatePrimaryRead("canceled")
 	}
 }
 
 func (a *App) installRestoredPageRead(plan *pageRestoreRead, result historyread.RestoreResult) {
 	p, v := plan.page, plan.snapshot
-	p.primary.clear()
-	p.pageState = p.withRepo(result.Repo)
+	p.clearPrimaryTarget()
+	p.installPageState(p.withRepo(result.Repo))
 	plan.installedRepo = result.Repo
 	applyRestoredPageInputs(p, *v)
-	p.pageState, p.info = p.withCommit(result.Commit), p.info.WithParts(result.StashParts)
+	p.installPageState(p.withCommit(result.Commit))
+	p.installDetailState(p.info.WithParts(result.StashParts))
 	// A validated identity result may move the page to a linked worktree.
 	// Advance only this consumed read plan, never the execution/task kernel.
 	plan.guard = a.historyOwnerGuard(plan.owner, p)
@@ -209,8 +211,7 @@ func (a *App) publishSnapshotPageRead(plan *pageRestoreRead, result historyread.
 		return false
 	}
 	if !pageRestoreResultMatches(plan, result) {
-		plan.page.primaryJob.Result, plan.page.primaryJob.Completed = "failed", false
-		plan.page.primaryJob.Err = "恢复读取结果与请求不匹配"
+		plan.page.settlePrimaryRead("failed", false, "恢复读取结果与请求不匹配")
 		return false
 	}
 	a.installRestoredPageRead(plan, result)
@@ -226,7 +227,7 @@ func (a *App) publishCommandPageRestore(plan *pageRestoreRead, result historyrea
 		return false
 	}
 	if !pageRestoreResultMatches(plan, result) {
-		plan.page.primaryJob.Result, plan.page.primaryJob.Completed = "failed", false
+		plan.page.invalidatePrimaryRead("failed")
 		plan.execution.Fail("invalid_restore_result", "恢复读取结果与请求不匹配")
 		return false
 	}
@@ -234,7 +235,7 @@ func (a *App) publishCommandPageRestore(plan *pageRestoreRead, result historyrea
 	before := a.lifecycleValue(s, p, p.repo, "restoring")
 	after := a.lifecycleValue(s, p, result.Repo, "restored")
 	before.Operation, after.Operation = e.Result.CommandID, e.Result.CommandID
-	guard := a.typedTaskGuard(e, &p.primaryJob, plan.generation)
+	guard := a.typedTaskGuard(e, p.primaryReadSlot(), plan.generation)
 	b, z := cmdkernel.Target{Owner: guard.Owner, Facts: cmdkernel.Facts{feature.LifecycleFact.Of(&before)}}, cmdkernel.Target{Owner: guard.Owner, Facts: cmdkernel.Facts{feature.LifecycleFact.Of(&after)}}
 	err := plan.task.Kernel.Commit(guard, []cmdkernel.Effect{{Kind: "page.restored", Before: b, After: z}}, func() cmdkernel.StateToken {
 		a.installRestoredPageRead(plan, result)
@@ -284,7 +285,7 @@ func (a *App) restoreDetailPage(plan *pageRestoreRead) {
 		a.readRestoredDetail(plan)
 		return
 	}
-	p.files = p.listedFiles().WithFiles([]gitread.File{{Path: v.CurrentPath}}, p.mode == 1)
+	p.installFilesState(p.listedFiles().WithFiles([]gitread.File{{Path: v.CurrentPath}}, p.mode == 1))
 	if plan.execution == nil {
 		a.readSnapshotFileBody(plan, "file", p.files.First())
 	} else {

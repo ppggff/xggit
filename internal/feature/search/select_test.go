@@ -59,8 +59,8 @@ func (h *pageHost) Commit(e *cmdexec.Execution, effects []cmdkernel.Effect, appl
 	return e.Kernel.Commit(guard, effects, func() cmdkernel.StateToken { apply(); return cmdkernel.StateToken{} })
 }
 
-func pages(h *pageHost) featuretest.Commands[PageHost] {
-	return featuretest.Commands[PageHost]{Feature: Pages(), Host: h, Base: &h.Host}
+func pages(h *pageHost) featuretest.Commands[Host] {
+	return featuretest.Commands[Host]{Feature: Feature(), Host: h, Base: &h.Host}
 }
 
 func TestSelectingAMatchTellsWhatChanged(t *testing.T) {
@@ -217,6 +217,11 @@ func TestPagesWithoutMatchesToSelect(t *testing.T) {
 	// Without a window only the files that are there already can be shown.
 	h := newPageHost()
 	h.page.Window = false
+	serial := h.page.State.Version()
+	pages(h).Run(t, "search.select", `{"path":"a.go","line":"1","reveal":true}`)
+	if h.page.State.Version() <= serial || h.page.State.Delivery().Row != 0 {
+		t.Error("explicit reveal of a loaded row was ignored")
+	}
 	pages(h).Refuses(t, "search.select", `{"path":"z.go","line":"9"}`, "此命令需要应用窗口")
 	pages(h).Run(t, "search.select", `{"path":"a.go","line":"3"}`)
 	if h.page.State.Row() != 1 {
@@ -344,5 +349,26 @@ func TestFormOfTheSelection(t *testing.T) {
 	}
 	if v := shown().WithSelection(3, nil).FormValues(); !reflect.DeepEqual(v, map[string]string{"path": "z.go", "line": "9"}) || len(New().FormValues()) != 0 {
 		t.Error(v)
+	}
+}
+
+func (h *pageHost) Actions() PageActions     { return h }
+func (*pageHost) SavedSearches() RecordStore { panic("page command reached saved searches") }
+
+func TestSingleSearchRegistration(t *testing.T) {
+	f := Feature()
+	if f.Name != "search" || len(f.Parts) != 3 || len(f.Commands) != 3 || len(f.Rules) != 1 {
+		t.Fatal("incomplete search registration")
+	}
+	expected := map[string]feature.Needs{"search.record.manage": feature.NeedsRepository, "search.select": feature.NeedsPage, "search.columns": feature.NeedsPage}
+	for _, c := range f.Commands {
+		d := c.Definition()
+		if expected[d.ID] != d.Needs {
+			t.Error("wrong owner", d.ID, d.Needs)
+		}
+		delete(expected, d.ID)
+	}
+	if len(expected) != 0 {
+		t.Fatal(expected)
 	}
 }

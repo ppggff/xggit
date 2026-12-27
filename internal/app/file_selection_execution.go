@@ -1,5 +1,8 @@
 package app
 
+// Cross-feature coordination. Bind a file selection to the displayed rows, hand off editing
+// and start its guarded read.
+
 import (
 	"context"
 	"fmt"
@@ -88,7 +91,7 @@ func (h bodyHost) commitFileSelection(e *cmdexec.Execution, result *filecontent.
 		if result != nil {
 			if d := p.files.Directory(); d != nil {
 				if found := d.WithFound(result.Selection.Dirs); found != d {
-					p.files = p.listedFiles().WithDirectory(found, p.mode == 1)
+					p.installFilesState(p.listedFiles().WithDirectory(found, p.mode == 1))
 				}
 			}
 			if publication.Expansion == p.files.OpenRevision() {
@@ -100,7 +103,7 @@ func (h bodyHost) commitFileSelection(e *cmdexec.Execution, result *filecontent.
 			a.installFileContent(p, result.Content)
 			rememberDetail(p)
 		}
-		p.info = p.info.WithHidden(false)
+		p.installDetailState(p.info.WithHidden(false))
 		return a.uiStateToken()
 	}
 	if task != nil {
@@ -119,8 +122,8 @@ func (a *App) fileRequestState(s *session, p *page) *UIFileRequest {
 	if s == nil || p == nil {
 		return nil
 	}
-	for i := len(a.commands.order) - 1; i >= 0; i-- {
-		e := a.commands.executions[a.commands.order[i]]
+	for i := a.commands.Len() - 1; i >= 0; i-- {
+		e := a.commands.Execution(a.commands.RequestID(i))
 		if e == nil || fileOf(e) == nil {
 			continue
 		}

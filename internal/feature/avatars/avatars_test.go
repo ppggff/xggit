@@ -53,10 +53,10 @@ func TestAuthorsAreLookedUpOnceAtATime(t *testing.T) {
 		t.Fatal(start, people)
 	}
 	more := known.With(Answer{commits: []gitread.Commit{*commit("9", "Cy", "cy@example.org")}, host: "ignored"})
-	if len(known.Emails()) != 1 || len(more.Emails()) != 2 || more.Host() != "example.org" {
+	if known.Emails().Len() != 1 || more.Emails().Len() != 2 || more.Host() != "example.org" || known.Emails().Get("Cy") != "" || more.Emails().Get("Cy") != "cy@example.org" {
 		t.Fatal(known.Emails(), more.Emails(), more.Host())
 	}
-	if other := more.At("/other"); other.Emails() != nil || other.Host() != "" {
+	if other := more.At("/other"); other.emails != nil || other.Host() != "" {
 		t.Fatal("another repository starts with the authors of the last one")
 	}
 }

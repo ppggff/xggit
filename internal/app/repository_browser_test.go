@@ -41,7 +41,7 @@ func TestRepositoryBrowserLocalAndSavedSSH(t *testing.T) {
 	}
 	cfg := gitread.SSHConfig{Host: "host-a", User: "dev", Adapter: "ssh-native"}
 	a.prefs.SSHProfiles = map[string]gitread.SSHConfig{cfg.ID(): cfg}
-	run := func(id string, args cmdexec.Args) cmdexec.Result {
+	run := func(id string, args browserExample) cmdexec.Result {
 		t.Helper()
 		r := a.ExecuteUICommand(a.pageCommandRequest(id, string(cmdexec.EncodeArgs(args))))
 		if r.Status == "accepted" {
@@ -52,7 +52,7 @@ func TestRepositoryBrowserLocalAndSavedSSH(t *testing.T) {
 		}
 		return r
 	}
-	run("repo.open", cmdexec.Args{})
+	run("repo.open", browserExample{})
 	state := a.browse.Report(a.browseHost())
 	if state.Source != "local" || state.Path != root || state.Busy || slices.Contains(state.Names, ".hidden") || slices.Contains(state.Names, "ordinary-file") {
 		t.Fatalf("initial local directory: %+v", state)
@@ -78,7 +78,7 @@ func TestRepositoryBrowserLocalAndSavedSSH(t *testing.T) {
 	if !slices.Equal(a.browse.Report(a.browseHost()).Names, []string{"repository"}) || a.browse.Report(a.browseHost()).Token != state.Token {
 		t.Fatal("filter failed to narrow the loaded list without restarting the read", a.browse.Report(a.browseHost()))
 	}
-	run("repo.browse", cmdexec.Args{Mode: "filter", Value: ""})
+	run("repo.browse", browserExample{Mode: "filter", Value: ""})
 	if err := tt.Click("Show hidden folders"); err != nil {
 		t.Fatal(err)
 	}
@@ -95,7 +95,7 @@ func TestRepositoryBrowserLocalAndSavedSSH(t *testing.T) {
 	if sorted.Sort != "modified-desc" || slices.Index(sorted.Names, "repository") >= slices.Index(sorted.Names, "Other") || sorted.Token != state.Token {
 		t.Fatalf("modification sorting did not reorder the loaded directory: %+v", sorted)
 	}
-	run("repo.browse", cmdexec.Args{Mode: "enter", Target: "Other"})
+	run("repo.browse", browserExample{Mode: "enter", Target: "Other"})
 	if a.browse.Report(a.browseHost()).Path != filepath.Join(root, "Other") {
 		t.Fatal("could not enter folder", a.browse.Report(a.browseHost()).Path)
 	}
@@ -106,7 +106,7 @@ func TestRepositoryBrowserLocalAndSavedSSH(t *testing.T) {
 	if !tt.HasText("..") {
 		t.Fatal("parent directory is missing from the list")
 	}
-	run("repo.browse", cmdexec.Args{Mode: "select", Target: ".."})
+	run("repo.browse", browserExample{Mode: "select", Target: ".."})
 	if _, ready := a.browse.Opening(a.browseHost()); ready {
 		t.Fatal("parent row was offered as a repository to open")
 	}
@@ -117,13 +117,13 @@ func TestRepositoryBrowserLocalAndSavedSSH(t *testing.T) {
 	if err := tt.ChooseMenuItem(root); err != nil {
 		t.Fatal(err)
 	}
-	if result := wait(a.commands.order[len(a.commands.order)-1]); result.Status != "completed" {
+	if result := wait(a.commands.LatestID()); result.Status != "completed" {
 		t.Fatal(result.Error)
 	}
 	if a.browse.Report(a.browseHost()).Path != root {
 		t.Fatal("could not go up", a.browse.Report(a.browseHost()).Path)
 	}
-	run("repo.browse", cmdexec.Args{Mode: "source", Target: cfg.ID()})
+	run("repo.browse", browserExample{Mode: "source", Target: cfg.ID()})
 	remote := a.browse.Report(a.browseHost())
 	wantRemoteRoot, err := filepath.EvalSymlinks(root)
 	if err != nil {
@@ -136,10 +136,10 @@ func TestRepositoryBrowserLocalAndSavedSSH(t *testing.T) {
 	if !slices.Equal(remote.History, []string{wantRemoteRoot}) || remote.Sort != "modified-desc" {
 		t.Fatal("switching to SSH leaked local history or reset the active sort", remote.History, remote.Sort)
 	}
-	run("repo.browse", cmdexec.Args{Mode: "select", Target: "repository"})
+	run("repo.browse", browserExample{Mode: "select", Target: "repository"})
 	opening, ready := a.browse.Opening(a.browseHost())
 	id := opening.Command
-	args := cmdexec.Args{Path: opening.Path, ProjectionToken: opening.Token, Host: opening.Host, User: opening.User, Port: opening.Port, Git: opening.Git, Python: opening.Python, Adapter: opening.Adapter}
+	args := browserExample{Path: opening.Path, ProjectionToken: opening.Token, Host: opening.Host, User: opening.User, Port: opening.Port, Git: opening.Git, Python: opening.Python, Adapter: opening.Adapter}
 	if !ready || id != "repo.ssh.open" || args.Host != cfg.Host || filepath.Base(args.Path) != "repository" {
 		t.Fatalf("SSH selection: %s %+v", id, args)
 	}
@@ -147,7 +147,7 @@ func TestRepositoryBrowserLocalAndSavedSSH(t *testing.T) {
 	if a.browse.State.Open() || a.current() == nil || a.current().repo.Endpoint.Host != cfg.Host {
 		t.Fatal("browser did not hand off the selected SSH repository")
 	}
-	run("repo.open", cmdexec.Args{})
+	run("repo.open", browserExample{})
 	if a.browse.Report(a.browseHost()).Source != "local" || a.browse.Report(a.browseHost()).Query != "" || a.browse.Report(a.browseHost()).ShowHidden {
 		t.Fatal("reopening restored temporary browsing state", a.browse.Report(a.browseHost()))
 	}
@@ -168,11 +168,11 @@ func TestRepositoryBrowserLocalAndSavedSSH(t *testing.T) {
 	if !slices.Equal(visits("local"), []string{root, filepath.Join(root, "Other")}) || !slices.Equal(visits(cfg.ID()), []string{wantRemoteRoot}) || restored.browse.State.Open() {
 		t.Fatal("saving and loading preferences did not restore separate histories")
 	}
-	stale := a.ExecuteUICommand(a.pageCommandRequest("repo.browse", string(cmdexec.EncodeArgs(cmdexec.Args{Mode: "filter", Value: "old", ProjectionToken: remote.Token}))))
+	stale := a.ExecuteUICommand(a.pageCommandRequest("repo.browse", string(cmdexec.EncodeArgs(panelExample{Mode: "filter", Value: "old", ProjectionToken: remote.Token}))))
 	if stale.Status == "completed" || a.browse.Report(a.browseHost()).Query != "" {
 		t.Fatal("old browser token reached a reopened window")
 	}
-	run("repo.browse", cmdexec.Args{Mode: "close"})
+	run("repo.browse", browserExample{Mode: "close"})
 	if a.browse.State.Open() || !strings.HasPrefix(a.current().repo.Location(), "ssh://") {
 		t.Fatal("closing browser changed the open SSH repository")
 	}
@@ -193,7 +193,7 @@ func TestRepositoryBrowserFillsOnlyTheOriginalCatalogDraft(t *testing.T) {
 	catalogRun(t, a, "catalog.select", map[string]any{"repository": "new"})
 	catalogRun(t, a, "catalog.draft", map[string]any{"repository": "new", "name": "Unsubmitted name"})
 	storeBefore := cmdkernel.Key(a.catalog.Store().Snapshot())
-	run := func(mode string, args cmdexec.Args) cmdexec.Result {
+	run := func(mode string, args browserExample) cmdexec.Result {
 		t.Helper()
 		args.Mode = mode
 		result := a.ExecuteUICommand(a.pageCommandRequest("repo.browse", string(cmdexec.EncodeArgs(args))))
@@ -207,26 +207,26 @@ func TestRepositoryBrowserFillsOnlyTheOriginalCatalogDraft(t *testing.T) {
 	}
 	tt := ui.NewTester(func(c *ui.Context) { a.catalogView(c); a.browseView(c) }, 1100, 830)
 	tt.SetLocale("en")
-	count := len(a.commands.order)
+	count := a.commands.Len()
 	if err := tt.Click("Browse…"); err != nil {
 		t.Fatal(err)
 	}
-	if len(a.commands.order) == count {
+	if a.commands.Len() == count {
 		t.Fatal("Browse did not submit a command", a.error)
 	}
-	if result := wait(a.commands.order[len(a.commands.order)-1]); result.Status != "completed" || a.browse.Report(a.browseHost()).Catalog != "new" {
+	if result := wait(a.commands.LatestID()); result.Status != "completed" || a.browse.Report(a.browseHost()).Catalog != "new" {
 		t.Fatal("catalog path field did not launch the browser", result.CommandID, result.Status, result.Error)
 	}
-	run("select", cmdexec.Args{Target: "repository"})
-	local := run("choose", cmdexec.Args{})
+	run("select", browserExample{Target: "repository"})
+	local := run("choose", browserExample{})
 	_, draft := a.catalog.Draft("new")
 	if len(presentationFacts(local, "catalog.draft.applied")) != 1 || a.browse.State.Open() || draft.Path != repo || draft.Name != "Unsubmitted name" || draft.Kind != "local-git" {
 		t.Fatal("local folder was not returned to its original draft", draft)
 	}
-	run("catalog", cmdexec.Args{Repository: "new"})
-	run("source", cmdexec.Args{Target: "saved:remote"})
-	run("select", cmdexec.Args{Target: "repository"})
-	run("choose", cmdexec.Args{})
+	run("catalog", browserExample{Repository: "new"})
+	run("source", browserExample{Target: "saved:remote"})
+	run("select", browserExample{Target: "repository"})
+	run("choose", browserExample{})
 	_, draft = a.catalog.Draft("new")
 	if draft.Kind != "ssh-git" || draft.Connection != "remote" || draft.Host != "host-a" || filepath.Base(draft.Path) != "repository" || draft.Name != "Unsubmitted name" {
 		t.Fatal("selected SSH source was not returned with its path", draft)
@@ -234,7 +234,7 @@ func TestRepositoryBrowserFillsOnlyTheOriginalCatalogDraft(t *testing.T) {
 	if cmdkernel.Key(a.catalog.Store().Snapshot()) != storeBefore || a.sessions.Len() != 0 {
 		t.Fatal("the chooser saved or opened a repository")
 	}
-	run("catalog", cmdexec.Args{Repository: "new"})
+	run("catalog", browserExample{Repository: "new"})
 	if a.browse.Report(a.browseHost()).Source != "saved:remote" || a.browse.Report(a.browseHost()).Path != draft.Path {
 		t.Fatal("browser did not start with the draft connection and folder")
 	}
@@ -243,7 +243,7 @@ func TestRepositoryBrowserFillsOnlyTheOriginalCatalogDraft(t *testing.T) {
 	if rejected.Status == "completed" {
 		t.Fatal("stale picker altered a newer draft", rejected)
 	}
-	run("close", cmdexec.Args{})
+	run("close", browserExample{})
 	_, draft = a.catalog.Draft("new")
 	if draft.Name != "Edited while browsing" || a.browse.State.Open() {
 		t.Fatal("closing a stale picker altered the current draft", draft)

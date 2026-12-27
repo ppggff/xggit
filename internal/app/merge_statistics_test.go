@@ -40,14 +40,14 @@ func TestMergeStatsPublicationKeepsFileSelectionAndRejectsSupersededTarget(t *te
 	git("switch", "-q", "main")
 	git("commit", "--allow-empty", "-qm", "mainline")
 	git("merge", "-q", "--no-ff", "-m", "merge", "other")
-	readRun(t, a, wait, "repo.open", cmdexec.Args{Path: dir})
+	readRun(t, a, wait, "repo.open", sourceExample{Path: dir})
 	s := a.current()
 	p := s.current()
 	t.Cleanup(s.stop)
 	merge := s.repo.Head
 	ordinary := p.timeline.Commits()[0].Parents[0]
 	selectID := func(id string) cmdexec.Result {
-		return a.ExecuteUICommand(a.pageExportRequest("history.select", cmdexec.Args{Page: p.id, Mode: "replace", Commits: []string{id}, Cursor: id}))
+		return a.ExecuteUICommand(a.pageExportRequest("history.select", historyChoiceInput{Page: p.id, Mode: "replace", Commits: []string{id}, Cursor: id}))
 	}
 	wait(selectID(ordinary))
 	queue := fileSelectionQueue(a)
@@ -66,7 +66,7 @@ func TestMergeStatsPublicationKeepsFileSelectionAndRejectsSupersededTarget(t *te
 		t.Fatal("file list was not usable ahead of statistics", p.statsJob.Result)
 	}
 	other := p.files.Files()[p.files.Len()/2].Path
-	file := a.ExecuteUICommand(a.pageExportRequest("file.select", cmdexec.Args{Page: p.id, Path: other}))
+	file := a.ExecuteUICommand(a.pageExportRequest("file.select", fileSelectionInput{Page: p.id, Path: other}))
 	if file.Status != "accepted" {
 		t.Fatal("early file selection rejected", file.Error)
 	}
@@ -89,7 +89,7 @@ func TestMergeStatsPublicationKeepsFileSelectionAndRejectsSupersededTarget(t *te
 	if !p.statsJob.Busy {
 		t.Fatal("expected fresh counts")
 	}
-	canceled := a.ExecuteUICommand(a.pageExportRequest("page.cancel", cmdexec.Args{Page: p.id}))
+	canceled := a.ExecuteUICommand(a.pageExportRequest("page.cancel", cmdexec.Address{Page: p.id}))
 	if canceled.Error != nil {
 		t.Fatal(canceled.Error)
 	}

@@ -1,5 +1,8 @@
 package app
 
+// Cross-feature coordination. Bind message opening and query state to the commit currently
+// shown in details.
+
 import (
 	"fmt"
 
@@ -21,7 +24,7 @@ func (a *App) commitMessageState() UICommitMessageState { return a.messagePanel.
 // a background page current. The panel follows its own application lifetime.
 func (h *detailHost) MessageSource(r detail.MessageRequest) (detail.Source, error) {
 	a := h.a
-	s, p, err := a.commandOwnerPage(cmdexec.Args{Repository: r.Repository, Page: r.Page}, func(p *page) bool { return p != nil })
+	s, p, err := a.commandOwnerPage(cmdexec.Address{Repository: r.Repository, Page: r.Page}, func(p *page) bool { return p != nil })
 	if err != nil {
 		return detail.Source{}, err
 	}
@@ -57,9 +60,9 @@ func (h *detailHost) OpenMessage(e *cmdexec.Execution, opening detail.Opening) e
 
 // Search opening a message uses the same snapshot and publication as a
 // direct request, while keeping the lifecycle of the search command.
-func (a *App) resolveMessageOpen(args cmdexec.Args) (*auxiliaryIntent, error) {
+func (a *App) resolveMessageOpen(args detail.MessageRequest) (*auxiliaryIntent, error) {
 	h := &detailHost{pageHost: pageHost{featureHost: featureHost{a}}}
-	src, err := h.MessageSource(detail.MessageRequest{Address: detail.Address{Repository: args.Repository, Page: args.Page}, Target: args.Target})
+	src, err := h.MessageSource(args)
 	if err != nil {
 		return nil, err
 	}
@@ -110,3 +113,5 @@ func (a *App) loadMessageIntent(e *cmdexec.Execution, v *auxiliaryIntent) error 
 		return nil
 	})
 }
+
+func (a *App) installMessagePanel(next detail.Panel) { a.messagePanel = next }

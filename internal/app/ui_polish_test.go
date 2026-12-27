@@ -33,7 +33,7 @@ func TestPolishDialogLinksUseReadableInk(t *testing.T) {
 
 func TestPolishNavigatorSummaryAndKeyboardDoNotOverlap(t *testing.T) {
 	a, _, _ := readingFixture(t)
-	auxiliaryRun(t, a, "navigation.open", cmdexec.Args{})
+	auxiliaryRun(t, a, "navigation.open", cmdexec.Empty{})
 	for _, z := range []int{100, 125} {
 		a.prefs.InterfaceZoom = z
 		a.refreshTheme()
@@ -116,14 +116,14 @@ func TestPolishPanelCloseKeepsRecordsAndShortEnums(t *testing.T) {
 		t.Fatal("closing affected history")
 	}
 	a.selectPanelCommand("diff.context")
-	a.commands.panel.State = a.commands.panel.WithVisibility(true, a.commands.panel.Session())
+	a.commandPanel.State = a.commandPanel.WithVisibility(true, a.commandPanel.Session())
 	form := ui.NewTester(a.commandPanelView, 850, 580)
 	settleKeyboard(form)
 	b, ok := form.Find("上下文行数")
 	if !ok || b.W < 75 || b.W > 160 {
 		t.Fatal("short selector", b)
 	}
-	if err := form.Click("关闭"); err != nil || a.commands.panel.Open() {
+	if err := form.Click("关闭"); err != nil || a.commandPanel.Open() {
 		t.Fatal("close panel", err)
 	}
 }

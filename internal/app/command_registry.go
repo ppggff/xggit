@@ -1,11 +1,15 @@
 package app
 
+// Registration. Join feature definitions to their typed routes, state contracts and immutable
+// catalog index.
+
 import (
 	"fmt"
 	"reflect"
 	"slices"
 	"strings"
-	"xggit/internal/cmdexec"
+	"xggit/internal/commandschema"
+
 	"xggit/internal/feature"
 )
 
@@ -30,20 +34,11 @@ func (p commandUndo) info() UICommandUndoPolicy {
 	return UICommandUndoPolicy{}
 }
 
-const (
-	handleMissing   commandHandler = ""
-	handleAuxiliary commandHandler = "auxiliary"
-
-	handleCancel                 commandHandler = "cancel"
-	handleClipboard              commandHandler = "clipboard"
-	handleExecutionConfiguration commandHandler = "execution-configuration"
-
-	handleReadLifecycle commandHandler = "read-lifecycle"
-)
+const handleMissing commandHandler = ""
 
 func (h commandHandler) valid() bool {
 	route, ok := formalCommandRoutes[h]
-	return ok && len(route.results) > 0 && route.accepts != nil && (route.prepare != nil) != (route.query != nil)
+	return ok && route.id != "" && route.result != "" && (route.prepare != nil) != (route.query != nil)
 }
 func (h commandHandler) query() bool {
 	return formalCommandRoutes[h].query != nil
@@ -59,9 +54,9 @@ var builtinCommandRegistry commandRegistry
 // Explicit bootstrap avoids self-referential global initializer dependencies:
 // query implementations observe this completed registry only after init.
 func init() {
-	formalCommandRoutes = buildFormalCommandRoutes()
-	commandAvailabilityProfiles = buildCommandAvailabilityProfiles()
+	formalCommandRoutes = make(map[commandHandler]commandRoute)
 	features := registeredFeatures()
+	commandAvailabilityProfiles = buildCommandAvailabilityProfiles(features)
 	inverseRegistry = registerInverses(features)
 	checkpoints = registerWorkspace(checkpointParts(features))
 	for _, f := range features {
@@ -70,7 +65,7 @@ func init() {
 			formalCommandRoutes[featureHandler(c.ID)] = c.route
 		}
 	}
-	builtinCommandRegistry = mustRegisterCommands(buildCommandDefinitions())
+	builtinCommandRegistry = mustRegisterCommands(buildCommandDefinitions(features))
 }
 
 func mustRegisterCommands(definitions []commandDefinition) commandRegistry {
@@ -86,7 +81,7 @@ func registerCommands(definitions []commandDefinition) (commandRegistry, error) 
 	}
 	r := commandRegistry{byID: make(map[string]int, len(definitions))}
 	for _, d := range definitions {
-		if !stableBuiltinCommandID(d.ID) || strings.TrimSpace(d.Title) == "" {
+		if !commandschema.BuiltinID(d.ID) || strings.TrimSpace(d.Title) == "" {
 			return commandRegistry{}, fmt.Errorf("invalid command identity/title: %q", d.ID)
 		}
 		if _, exists := r.byID[d.ID]; exists {
@@ -112,18 +107,18 @@ func registerCommands(definitions []commandDefinition) (commandRegistry, error) 
 		}
 		argumentType := formalCommandRoutes[d.handler].arguments
 		if argumentType == nil {
-			argumentType = reflect.TypeFor[cmdexec.Args]()
+			return commandRegistry{}, fmt.Errorf("missing argument type: %s", d.ID)
 		}
-		if err := validateRegisteredParameters(d.Parameters, argumentType, 0); err != nil {
+		if err := feature.ValidateParameters(d.Parameters, argumentType); err != nil {
 			return commandRegistry{}, fmt.Errorf("%s: %w", d.ID, err)
 		}
 		if err := d.contract.validate(d.handler.query()); err != nil {
 			return commandRegistry{}, fmt.Errorf("%s: %w", d.ID, err)
 		}
-		if !formalCommandRoutes[d.handler].accepts(d.ID) {
+		if formalCommandRoutes[d.handler].id != d.ID {
 			return commandRegistry{}, fmt.Errorf("formal handler does not implement ID: %s", d.ID)
 		}
-		if !slices.Contains(formalCommandRoutes[d.handler].results, d.contract.result) {
+		if formalCommandRoutes[d.handler].result != d.contract.result {
 			return commandRegistry{}, fmt.Errorf("result contract does not belong to formal handler: %s", d.ID)
 		}
 		if d.async && !d.contract.allowsAsync() {
@@ -137,105 +132,8 @@ func registerCommands(definitions []commandDefinition) (commandRegistry, error) 
 	}
 	return r, nil
 }
-func stableBuiltinCommandID(id string) bool {
-	if id == "" {
-		return false
-	}
-	for _, part := range strings.Split(id, ".") {
-		if part == "" {
-			return false
-		}
-		for _, r := range part {
-			if !(r >= 'a' && r <= 'z' || r >= '0' && r <= '9' || r == '-' || r == '_') {
-				return false
-			}
-		}
-	}
-	return true
-}
-func validateRegisteredParameters(params []feature.Parameter, model reflect.Type, depth int) error {
-	if depth > 8 {
-		return fmt.Errorf("parameter schema nesting limit")
-	}
-	fields := map[string]reflect.Type{}
-	for _, f := range reflect.VisibleFields(model) {
-		if f.IsExported() {
-			name := strings.Split(f.Tag.Get("json"), ",")[0]
-			if name != "" && name != "-" {
-				fields[name] = f.Type
-			}
-		}
-	}
-	seen := map[string]bool{}
-	for _, p := range params {
-		if p.Name == "" || strings.TrimSpace(p.Title) == "" || seen[p.Name] {
-			return fmt.Errorf("missing or duplicate parameter: %s", p.Name)
-		}
-		seen[p.Name] = true
-		t, found := fields[p.Name]
-		if !found {
-			return fmt.Errorf("parameter has no decoder: %s", p.Name)
-		}
-		if t.Kind() == reflect.Pointer {
-			t = t.Elem()
-		}
-		enums := map[string]bool{}
-		for _, value := range p.Enum {
-			if value == "" || enums[value] {
-				return fmt.Errorf("invalid parameter enum: %s", p.Name)
-			}
-			enums[value] = true
-		}
-		switch p.Type {
-		case "string":
-			if t.Kind() != reflect.String || len(p.Fields) != 0 {
-				return fmt.Errorf("invalid string parameter: %s", p.Name)
-			}
-		case "integer":
-			if (t.Kind() != reflect.Uint64 && t.Kind() != reflect.Int) || len(p.Enum) != 0 || len(p.Fields) != 0 {
-				return fmt.Errorf("invalid integer parameter: %s", p.Name)
-			}
-		case "boolean":
-			if t.Kind() != reflect.Bool || len(p.Enum) != 0 || len(p.Fields) != 0 {
-				return fmt.Errorf("invalid boolean parameter: %s", p.Name)
-			}
-		case "string[]":
-			if t.Kind() != reflect.Slice || t.Elem().Kind() != reflect.String || len(p.Enum) != 0 || len(p.Fields) != 0 {
-				return fmt.Errorf("invalid string array parameter: %s", p.Name)
-			}
-		case "object":
-			if t.Kind() != reflect.Struct || len(p.Fields) == 0 {
-				return fmt.Errorf("invalid object parameter: %s", p.Name)
-			}
-			if err := validateRegisteredParameters(p.Fields, t, depth+1); err != nil {
-				return err
-			}
-		case "object[]":
-			if t.Kind() != reflect.Slice || t.Elem().Kind() != reflect.Struct || len(p.Enum) != 0 || len(p.Fields) == 0 {
-				return fmt.Errorf("invalid object array parameter: %s", p.Name)
-			}
-			if err := validateRegisteredParameters(p.Fields, t.Elem(), depth+1); err != nil {
-				return err
-			}
-		default:
-			return fmt.Errorf("missing parameter type contract: %s", p.Name)
-		}
-	}
-	return nil
-}
-func cloneRegisteredParameters(src []feature.Parameter) []feature.Parameter {
-	if src == nil {
-		return nil
-	}
-	out := slices.Clone(src)
-	for i := range out {
-		out[i].Enum = slices.Clone(out[i].Enum)
-		out[i].Fields = cloneRegisteredParameters(out[i].Fields)
-	}
-	return out
-}
 func cloneCommandDefinition(d commandDefinition) commandDefinition {
-	d.Parameters = cloneRegisteredParameters(d.Parameters)
+	d.Parameters = commandschema.CloneParameters(d.Parameters)
 	d.Definition.Undo.Kinds = slices.Clone(d.Definition.Undo.Kinds)
 	d.Definition.Contract = d.Definition.Contract.Clone()
 	return d
@@ -277,4 +175,11 @@ func commandObservationCount() int { return len(builtinCommandRegistry.definitio
 func commandObservationDefinition(i int) commandDefinition {
 	d := &builtinCommandRegistry.definitions[i]
 	return commandDefinition{handler: d.handler, contract: d.contract, admission: d.admission, undo: d.undo, UICommandSpec: UICommandSpec{ID: d.ID, Title: d.Title}, repository: d.repository, page: d.page, async: d.async, action: d.action}
+}
+
+func commandFormFor(id string) commandForm {
+	if i, ok := builtinCommandRegistry.byID[id]; ok {
+		return builtinCommandRegistry.definitions[i].form
+	}
+	return commandForm{}
 }

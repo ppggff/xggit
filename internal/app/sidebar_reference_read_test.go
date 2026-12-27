@@ -14,9 +14,9 @@ func TestSidebarProjectionDoesNotStartDerivedGitRead(t *testing.T) {
 	owner := a.current()
 	owner.current().sidebar = owner.current().sidebar.WithMode("仅引用")
 	_ = fileSelectionQueue(a)
-	roots, generation := len(a.commands.order), owner.current().referenceJob.Seq
+	roots, generation := a.commands.Len(), owner.current().referenceJob.Seq
 	_ = ui.NewTester(func(c *ui.Context) { a.sidebar(c, owner) }, 400, 700)
-	if owner.current().referenceJob.Seq != generation || owner.current().referenceJob.Busy || len(a.commands.order) != roots {
+	if owner.current().referenceJob.Seq != generation || owner.current().referenceJob.Busy || a.commands.Len() != roots {
 		t.Fatal("rendering started a Git task or user operation")
 	}
 }
@@ -42,13 +42,13 @@ func TestSidebarReferenceReadHasOwnBindingAndActualMembership(t *testing.T) {
 	bad := a.gitExecutor()
 	bad.Executable = "/xggit-unrelated-executor-must-not-run"
 	a.taskExecutor = &bad
-	roots := len(a.commands.order)
+	roots := a.commands.Len()
 	a.maintainSidebarReferenceReads()
-	if !owner.current().referenceJob.Busy || owner.current().referenceJob.Command != nil || owner.current().referenceJob.Binding == nil || owner.current().referenceJob.Executor.Executable == bad.Executable || len(a.commands.order) != roots {
+	if !owner.current().referenceJob.Busy || owner.current().referenceJob.Command != nil || owner.current().referenceJob.Binding == nil || owner.current().referenceJob.Executor.Executable == bad.Executable || a.commands.Len() != roots {
 		t.Fatal("derived reading borrowed unrelated execution or binding")
 	}
 	receiveProfileCallback(t, q)()
-	if owner.current().referenceJob.Busy || owner.current().referenceJob.Err != "" || !reflect.DeepEqual(expected, owner.current().membership.Visible()) || len(a.commands.order) != roots {
+	if owner.current().referenceJob.Busy || owner.current().referenceJob.Err != "" || !reflect.DeepEqual(expected, owner.current().membership.Visible()) || a.commands.Len() != roots {
 		t.Fatal("actual reference membership not installed", owner.current().referenceJob.Err, owner.current().membership.Visible(), expected)
 	}
 	generation := owner.current().referenceJob.Seq
@@ -64,7 +64,7 @@ func TestSidebarReferenceReadLateResultCannotReplaceChangedPageOrQuery(t *testin
 			owner := a.current()
 			owner.current().sidebar = owner.current().sidebar.WithMode("仅引用")
 			q := fileSelectionQueue(a)
-			roots := len(a.commands.order)
+			roots := a.commands.Len()
 			a.maintainSidebarReferenceReads()
 			callback := receiveProfileCallback(t, q)
 			switch change {
@@ -84,7 +84,7 @@ func TestSidebarReferenceReadLateResultCannotReplaceChangedPageOrQuery(t *testin
 				owner.current().sidebar = owner.current().sidebar.WithMode("全部")
 			}
 			callback()
-			if owner.current().membership.Visible() != nil || len(a.commands.order) != roots {
+			if owner.current().membership.Visible() != nil || a.commands.Len() != roots {
 				t.Fatal("late reference result changed replacement state")
 			}
 		})
@@ -120,7 +120,7 @@ func TestSidebarReferenceLateFailureCannotPublishIntoReplacement(t *testing.T) {
 			owner.current().sidebar = owner.current().sidebar.WithMode("仅引用")
 			q := fileSelectionQueue(a)
 			a.prefs.GitExecutable = "/xggit-nonexistent-derived-git"
-			roots := len(a.commands.order)
+			roots := a.commands.Len()
 			a.maintainSidebarReferenceReads()
 			late := receiveProfileCallback(t, q)
 			switch change {
@@ -136,7 +136,7 @@ func TestSidebarReferenceLateFailureCannotPublishIntoReplacement(t *testing.T) {
 				a.prefs.GitExecutable = ""
 			}
 			late()
-			if owner.current().referenceJob.Err != "" || owner.current().membership.Visible() != nil || len(a.commands.order) != roots {
+			if owner.current().referenceJob.Err != "" || owner.current().membership.Visible() != nil || a.commands.Len() != roots {
 				t.Fatal("old failure poisoned replacement through generic settlement", owner.current().referenceJob.Err)
 			}
 		})

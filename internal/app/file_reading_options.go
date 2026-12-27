@@ -1,32 +1,31 @@
 package app
 
-// Cross-feature coordination. Bind the file option proposal to the selected
-// commit and start either history or detail.
+// Cross-feature coordination. Bind the file option proposal to the selected commit and start
+// either history or detail.
 
 import (
 	"fmt"
 
-	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature"
 	"xggit/internal/feature/history"
 	"xggit/internal/pagekind"
 )
 
-func validateFileReadingOptions(id string, args cmdexec.Args, p *page) error {
+func validateFileReadingOptions(id string, args history.Plan, p *page) error {
 	if id != "file.history.configure" {
 		return nil
 	}
 	_, _, err := fileOptions(p, args)
 	return err
 }
-func fileOptions(p *page, args cmdexec.Args) (feature.PresentationSummary, feature.PresentationSummary, error) {
+func fileOptions(p *page, args history.Plan) (feature.PresentationSummary, feature.PresentationSummary, error) {
 	c := history.Conditions{Restoring: p.restoreUnfinished(), Busy: p.primaryJob.Busy || p.detailJob.Busy || p.fileJob.Busy, File: p.kind == pagekind.File}
 	return (history.FileRequest{OnlyFile: args.OnlyFile, Follow: args.Follow}).FileOptions(c, p.commit.OID != "", p.onlyFile, p.timeline.Follow())
 }
 func (a *App) applyFileReadingOptions(v *readLifecycleIntent) error {
 	p := v.origin
-	before, after, err := fileOptions(p, v.args)
+	before, after, err := fileOptions(p, v.historyPlan)
 	if err != nil {
 		return err
 	}
@@ -34,7 +33,8 @@ func (a *App) applyFileReadingOptions(v *readLifecycleIntent) error {
 		return nil
 	}
 	if !a.publishReadModel(a.commands.active, "reading.options.applied", cmdkernel.Target{Facts: cmdkernel.Facts{feature.PresentationFact.Of(&before)}}, cmdkernel.Target{Facts: cmdkernel.Facts{feature.PresentationFact.Of(&after)}}, func() {
-		p.pageState, p.timeline = p.withOnlyFile(after.OnlyFile), p.timeline.WithFollow(after.Follow)
+		p.installPageState(p.withOnlyFile(after.OnlyFile))
+		p.installTimeline(p.timeline.WithFollow(after.Follow))
 		p.reopenFile(p.currentPath)
 		p.dropReading()
 	}) {

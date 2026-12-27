@@ -1,15 +1,10 @@
 package app
 
-import (
-	"encoding/json"
-	"sort"
-	"strings"
+// Cross-feature coordination. Apply reading preferences to the running services, loaded pages
+// and native window.
 
+import (
 	"xggit/internal/diagnostic"
-	"xggit/internal/feature/history"
-	"xggit/internal/gitread"
-	"xggit/internal/pagekind"
-	"xggit/internal/refname"
 
 	"github.com/egoist/mygo"
 )
@@ -29,7 +24,7 @@ func (a *App) syncReadingSettings() {
 			a.configurePageDiff(page)
 		}
 	}
-	a.navigator = a.navigator.WithDirty(true)
+	a.invalidateNavigator()
 	if a.win != nil {
 		mygo.App.SetLocale(a.prefs.Language)
 		if item := a.about.menuItem; item != nil {
@@ -37,120 +32,4 @@ func (a *App) syncReadingSettings() {
 		}
 		a.win.SetTitle(a.tr("xggit — 只读 Git 浏览器"))
 	}
-}
-
-func sideGroupLabel(label string) string {
-	for _, pair := range [][2]string{{"WORKTREES", "工作区"}, {"BRANCHES", "本地分支"}, {"REMOTE / ", "远程 / "}, {"TAGS", "标签"}, {"STASHES", "暂存栈"}, {"SUBMODULES · 工作区 HEAD", "子模块 · 工作区 HEAD"}} {
-		label = strings.ReplaceAll(label, pair[0], pair[1])
-	}
-	return label
-}
-
-type historyCondition struct{ key, label string }
-
-func historyConditions(s *session, p *page, locale ...string) []historyCondition {
-	t := localeText(locale)
-
-	var out []historyCondition
-	if p.dynamicReferences() {
-		var refs []string
-		for name := range p.timeline.Included() {
-			refs = append(refs, name)
-		}
-		sort.Strings(refs)
-		for _, name := range refs {
-			out = append(out, historyCondition{"include:" + name, t("显示：") + refname.Label(name)})
-		}
-		refs = nil
-		for name := range p.timeline.Hidden() {
-			refs = append(refs, name)
-		}
-		sort.Strings(refs)
-		for _, name := range refs {
-			out = append(out, historyCondition{"hide:" + name, t("隐藏：") + refname.Label(name)})
-		}
-	}
-	if p.timeline.Criteria().Text != "" {
-		label := t(gitread.SearchKindLabel(p.timeline.Criteria().Kind)) + t("：") + p.timeline.SearchLabel()
-		if p.timeline.Criteria().Regexp {
-			label = t("正则 · ") + label
-		}
-		out = append(out, historyCondition{"text", label})
-	}
-	if p.timeline.Criteria().Path != "" && p.kind != pagekind.File {
-		out = append(out, historyCondition{"path", t("路径：") + p.timeline.Criteria().Path})
-	}
-	if p.timeline.Criteria().Since != "" {
-		out = append(out, historyCondition{"since", t("起始：") + p.timeline.Criteria().Since})
-	}
-	if p.timeline.Criteria().Until != "" {
-		out = append(out, historyCondition{"until", t("结束：") + p.timeline.Criteria().Until})
-	}
-	for _, filter := range p.timeline.Filters() {
-		data, _ := json.Marshal(filter)
-		out = append(out, historyCondition{"filter:" + string(data), filter.Label(t)})
-	}
-	return out
-}
-
-// withoutHistoryConditions returns the query to read next. The applied one
-// keeps describing the displayed list until that read succeeds.
-func withoutHistoryConditions(p *page, q gitread.Query, keys ...string) gitread.Query {
-	q = cloneUIQuery(q)
-	for _, key := range keys {
-		switch key {
-		case "all":
-			q.Text, q.Since, q.Until, q.Filters = "", "", "", nil
-			if p.kind != pagekind.File {
-				q.Path = ""
-			}
-		case "text":
-			q.Text = ""
-		case "path":
-			q.Path = ""
-		case "since":
-			q.Since = ""
-		case "until":
-			q.Until = ""
-		default:
-			var f gitread.HistoryFilter
-			if value, ok := strings.CutPrefix(key, "filter:"); ok && json.Unmarshal([]byte(value), &f) == nil {
-				q.Filters = history.WithoutFilter(q.Filters, f)
-			}
-		}
-	}
-	return q
-}
-func conditionReference(condition historyCondition) string {
-	for _, prefix := range []string{"include:", "hide:"} {
-		if strings.HasPrefix(condition.key, prefix) {
-			return strings.TrimPrefix(condition.key, prefix)
-		}
-	}
-	return ""
-}
-
-// Group reference verbs once; the menu retains a label for each removable condition.
-func historyConditionsSummary(conditions []historyCondition, locale ...string) string {
-	t := localeText(locale)
-
-	var included, hidden, other []string
-	for _, condition := range conditions {
-		switch {
-		case strings.HasPrefix(condition.key, "include:"):
-			included = append(included, refname.Label(strings.TrimPrefix(condition.key, "include:")))
-		case strings.HasPrefix(condition.key, "hide:"):
-			hidden = append(hidden, refname.Label(strings.TrimPrefix(condition.key, "hide:")))
-		default:
-			other = append(other, condition.label)
-		}
-	}
-	var groups []string
-	if len(included) > 0 {
-		groups = append(groups, t("引用：")+strings.Join(included, t("、")))
-	}
-	if len(hidden) > 0 {
-		groups = append(groups, t("隐藏：")+strings.Join(hidden, t("、")))
-	}
-	return strings.Join(append(groups, other...), " · ")
 }

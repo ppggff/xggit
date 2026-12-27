@@ -214,3 +214,6 @@ func TestDocumentAndArtifactSource(t *testing.T) {
 		t.Fatal("failure claimed a body")
 	}
 }
+
+func (h *fixture) FileSelection() SelectionHost { return h }
+func (h *fixture) Document() DocumentHost       { return h }

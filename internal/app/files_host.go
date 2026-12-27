@@ -1,5 +1,8 @@
 package app
 
+// Cross-feature coordination. Bind file list commands to page state, directory reads, column
+// layout and keyboard focus.
+
 import (
 	"context"
 	"errors"
@@ -21,8 +24,8 @@ type filesHost struct {
 	named bool // by the command, instead of the page in front
 }
 
-func (t availabilityContext) filesHost() filesHost {
-	return filesHost{t.pageHost(), t.args.Page != ""}
+func (t availabilityContext) filesHost() *filesHost {
+	return &filesHost{t.pageHost(), t.args.Page != ""}
 }
 
 func (h filesHost) Place() (string, cmdkernel.Guard) {
@@ -79,6 +82,8 @@ func fileTreeToken(p *page) string {
 	return p.files.Token(p.commandInstance)
 }
 
+func (h *filesHost) List() files.ListHost { return h }
+
 func (h filesHost) Binding() (*gitread.Binding, error) {
 	return h.a.bindingForTask(h.a.executionForLocation(h.page.repo.Location()))
 }
@@ -116,15 +121,15 @@ func (h filesHost) SetColumns(v tablecolumns.Columns) {
 }
 
 // resolveFileFolders opens or closes folders of the page that a command names.
-func (a *App) resolveFileFolders(args cmdexec.Args) (*session, files.Host, feature.Intent[files.Host], error) {
-	owner, p, err := a.commandOwnerPage(args, readingPage)
+func (a *App) resolveFileFolders(args files.Expansion) (*session, files.Host, feature.Intent[files.Host], error) {
+	owner, p, err := a.commandOwnerPage(cmdexec.Address{Repository: args.Repository, Page: args.Page}, readingPage)
 	if err != nil {
 		return nil, nil, nil, err
 	}
 	if a.closing {
 		return nil, nil, nil, errors.New("应用正在关闭")
 	}
-	h := availabilityContext{App: a, owner: owner, page: p, args: args}.filesHost()
+	h := availabilityContext{App: a, owner: owner, page: p, args: commandInput{Page: args.Page, Repository: args.Repository}}.filesHost()
 	intent, err := files.Expand(h, args)
 	return owner, h, intent, err
 }

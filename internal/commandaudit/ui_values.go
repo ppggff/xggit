@@ -58,6 +58,10 @@ func uiValueSource(r *Report, rel string, file *ast.File) {
 	aliases := map[string]bool{}
 	components := map[string]bool{}
 	for _, imp := range file.Imports {
+		if imp.Name == nil && rel == "internal/viewui/avatar.go" && literal(imp.Path) == "xggit/internal/rowset" {
+			// The component gets only the completed lookup, never a builder.
+			continue
+		}
 		if imp.Name == nil && permittedAdapterPackage(rel, literal(imp.Path)) {
 			continue
 		}
@@ -146,6 +150,9 @@ func uiValueSource(r *Report, rel string, file *ast.File) {
 		}
 		if view || model {
 			if sel, ok := n.(*ast.SelectorExpr); ok && view {
+				if id, ok := ast.Unparen(sel.X).(*ast.Ident); ok && rel == "internal/viewui/avatar.go" && id.Name == "rowset" && sel.Sel.Name != "Lookup" {
+					r.Violations = append(r.Violations, "UI component reaches more than the published avatar lookup: "+rel)
+				}
 				// MiddleText only adds layout/text measurement primitives, never
 				// callback, persistence or execution capabilities.
 				pathSpan := rel == "internal/viewui/path_text.go" && sel.Sel.Name == "Span"

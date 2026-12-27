@@ -1,5 +1,8 @@
 package app
 
+// Cross-feature coordination. Bind shared table layouts and their saved changes to a guarded
+// page command.
+
 import (
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"

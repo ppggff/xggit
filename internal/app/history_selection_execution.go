@@ -1,7 +1,7 @@
 package app
 
-// Cross-feature coordination. Apply the selected commits and coordinate their
-// detail, comparison and navigation tasks.
+// Cross-feature coordination. Apply the selected commits and coordinate their detail,
+// comparison and navigation tasks.
 
 import (
 	"fmt"
@@ -54,7 +54,8 @@ func (a *App) historyReadGuard(e *cmdexec.Execution, generation uint64) cmdkerne
 func (a *App) applySelectedCommitState(p *page, c gitread.Commit) {
 	p.retargetDetail(false)
 	a.revealGraphLane(p)
-	p.pageState, p.info = p.withCommit(c).withMode(0).withSide(0).withScope(""), p.info.WithParent(0)
+	p.installPageState(p.withCommit(c).withMode(0).withSide(0).withScope(""))
+	p.installDetailState(p.info.WithParent(0))
 	old := p.repo.EmptyTree
 	if len(c.Parents) > 0 {
 		old = c.Parents[0]
@@ -62,7 +63,7 @@ func (a *App) applySelectedCommitState(p *page, c gitread.Commit) {
 	if c.Shallow {
 		old = ""
 	}
-	p.pageState = p.withComparison(gitread.Comparison{Old: old, New: c.OID})
+	p.installPageState(p.withComparison(gitread.Comparison{Old: old, New: c.OID}))
 }
 
 func (a *App) applyHistorySelection(e *cmdexec.Execution, intent *historySelectionIntent) error {
@@ -74,15 +75,15 @@ func (a *App) applyHistorySelection(e *cmdexec.Execution, intent *historySelecti
 	if live.PageIncarnation == 0 || locateOf(e) == nil && !e.Kernel.Guard.Matches(live) {
 		return fmt.Errorf("历史目标已失效")
 	}
-	s.workJob.Stop()
+	s.stopWorktreeRead()
 	if locateOf(e) == nil {
-		p.locationJob.Stop()
+		p.stopLocationRead()
 	}
 	if intent.reuse == nil && !intent.ready {
-		p.detailJob.Stop()
-		p.statsJob.Stop()
-		p.fileJob.Stop()
-		p.treeJob.Stop()
+		p.stopDetailRead()
+		p.stopStatsRead()
+		p.stopFileRead()
+		p.stopTreeRead()
 	}
 	facts := []cmdkernel.Effect{intent.choice.Effect(p.timeline)}
 	swap := func() cmdkernel.StateToken {
@@ -99,17 +100,17 @@ func (a *App) applyHistorySelection(e *cmdexec.Execution, intent *historySelecti
 				a.applySelectedCommitState(p, intent.chosen[0])
 			}
 		case 2:
-			p.pageState = p.withCommit(intent.chosen[0]).withMode(0).withScope("").withComparison(gitread.Comparison{Old: intent.chosen[1].OID, New: intent.chosen[0].OID})
-			p.compare = p.compare.WithEnds([2]gitread.Commit{intent.chosen[1], intent.chosen[0]})
+			p.installPageState(p.withCommit(intent.chosen[0]).withMode(0).withScope("").withComparison(gitread.Comparison{Old: intent.chosen[1].OID, New: intent.chosen[0].OID}))
+			p.installComparisonState(p.compare.WithEnds([2]gitread.Commit{intent.chosen[1], intent.chosen[0]}))
 		default:
 			p.clearCommitDetailsState("请选择一个或两个提交")
 		}
 		if len(intent.chosen) != 2 {
-			p.compare = p.compare.WithOnly(false)
+			p.installComparisonState(p.compare.WithOnly(false))
 		}
 		if intent.reuse != nil {
 			// The running read already waits for this very selection.
-			p.detail.next.selected, p.detail.next.mode = true, nil
+			p.changeDetailSelection()
 		} else {
 			p.retargetDetail(len(intent.chosen) > 0 && !intent.ready)
 		}

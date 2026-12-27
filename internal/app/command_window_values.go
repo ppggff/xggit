@@ -1,5 +1,7 @@
-// Cross-feature coordination. Share detached wire types and retain only the live document, poll and store handles.
 package app
+
+// Cross-feature coordination. Share detached wire types and retain only the live document,
+// poll and store handles.
 
 import (
 	"time"

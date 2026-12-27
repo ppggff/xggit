@@ -37,12 +37,12 @@ func TestMutableReadingThroughWorkspaceRestore(t *testing.T) {
 				if scope == "staged" {
 					creationGit(t, dir, "add", "README.md")
 				}
-				readRun(t, a, wait, "workspace.open", cmdexec.Args{})
+				readRun(t, a, wait, "workspace.open", cmdexec.Empty{})
 				p = a.current().current()
 				if scope == "staged" {
-					readRun(t, a, wait, "comparison.configure", cmdexec.Args{Scope: scope})
+					readRun(t, a, wait, "comparison.configure", compareExample{Scope: scope})
 				}
-				readRun(t, a, wait, "file.select", cmdexec.Args{Page: p.id, Path: "README.md"})
+				readRun(t, a, wait, "file.select", fileSelectionInput{Page: p.id, Path: "README.md"})
 				if p.fileBody.Text() != first || !p.hasDiff() {
 					t.Fatal("missing working file", p.Scope, p.sourceRev, p.fileBody.Text())
 				}
@@ -116,7 +116,7 @@ func TestMutableReadingThroughWorkspaceRestore(t *testing.T) {
 						t.Fatal("restore timed out")
 					}
 				}
-				if string(q.fileBody.Raw()) != next || q.id != p.id || len(b.commands.order) != 0 {
+				if string(q.fileBody.Raw()) != next || q.id != p.id || b.commands.Len() != 0 {
 					t.Fatalf("restore target: %s/%q %s", q.Scope, q.fileBody.Raw(), b.error)
 				}
 				wantScroll := float32(0)

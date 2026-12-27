@@ -26,8 +26,8 @@ func TestDiagnosticFilterChoosesTheRepositoryOfRecords(t *testing.T) {
 		t.Fatal("the condition was not applied", v.Visible)
 	}
 	a.selectPanelCommand("diagnostics.filter")
-	a.commands.panel.State = a.commands.panel.WithVisibility(true, a.commands.panel.Session())
-	if got := a.commands.panel.Value("repository"); got != repository {
+	a.commandPanel.State = a.commandPanel.WithVisibility(true, a.commandPanel.Session())
+	if got := a.commandPanel.Value("repository"); got != repository {
 		t.Fatal("the form does not start with the condition", got)
 	}
 	if reason := a.commandFormDisabled(mustDiagnosticSpec(t, "diagnostics.filter")); reason != "" {
@@ -49,11 +49,11 @@ func TestLogRecordsOfAnOperationBelongToTheStoreTheyAreReadFrom(t *testing.T) {
 	defer store.Configure(policy)
 	showActivity(a, true)
 	showHistory(a, true)
-	r := a.ExecuteUICommand(a.pageCommandRequest("operations.diagnostics", string(cmdexec.EncodeArgs(cmdexec.Args{Target: id, Task: operations.TaskKey(operation.Task{Run: "older-run", ID: 7}), ProjectionToken: a.operations.Token(a.operationsHost())}))))
+	r := a.ExecuteUICommand(a.pageCommandRequest("operations.diagnostics", string(cmdexec.EncodeArgs(logExample{Target: id, Task: operations.TaskKey(operation.Task{Run: "older-run", ID: 7}), ProjectionToken: a.operations.Token(a.operationsHost())}))))
 	if r.Status != "accepted" {
 		t.Fatal(r.Status, r.Error)
 	}
-	e := a.commands.executions[r.RequestID]
+	e := a.commands.Execution(r.RequestID)
 	if a.activity.State.Open() {
 		t.Fatal("the activity panel stays over the console")
 	}

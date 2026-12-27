@@ -21,13 +21,13 @@ func TestMeasureBranchOperations(t *testing.T) {
 		fn()
 		t.Logf("%s %.3f ms", name, float64(time.Since(start))/float64(time.Millisecond))
 	}
-	measure("open", func() { readRun(t, a, wait, "repo.open", cmdexec.Args{Path: path}) })
+	measure("open", func() { readRun(t, a, wait, "repo.open", sourceExample{Path: path}) })
 	s := a.current()
 	t.Cleanup(s.stop)
 	p := s.current()
 	branch := "refs/heads/" + s.repo.Branch
 	t.Logf("initial %d commits, %d refs", p.timeline.Len(), len(s.refs))
-	run := func(name, id string, args cmdexec.Args) {
+	run := func(name, id string, args operationExample) {
 		t.Helper()
 		begin := time.Now()
 		args.Page = p.id
@@ -40,16 +40,16 @@ func TestMeasureBranchOperations(t *testing.T) {
 		t.Logf("%s submit %.3f ms complete %.3f ms", name, float64(submit)/1e6, float64(time.Since(begin))/1e6)
 	}
 	for i := 0; i < 4; i++ {
-		run("only", "history.scope", cmdexec.Args{Mode: "only", Target: branch})
-		run("all", "history.scope", cmdexec.Args{Mode: "all"})
+		run("only", "history.scope", operationExample{Mode: "only", Target: branch})
+		run("all", "history.scope", operationExample{Mode: "all"})
 	}
 	for i := 1; i <= 5 && i < p.timeline.Len(); i++ {
 		id := p.timeline.ID(i)
-		run("select", "history.select", cmdexec.Args{Mode: "replace", Commits: []string{id}, Cursor: id})
-		run("detail", "layout.detail", cmdexec.Args{Expanded: cmdexec.Bool(i%2 == 1)})
+		run("select", "history.select", operationExample{Mode: "replace", Commits: []string{id}, Cursor: id})
+		run("detail", "layout.detail", operationExample{Expanded: cmdexec.Bool(i%2 == 1)})
 	}
 	for i := 0; i < 5; i++ {
 		measure("state", func() { a.UIState() })
-		measure("conditions", func() { historyConditions(s, p) })
+		measure("conditions", func() { historyConditions(p) })
 	}
 }

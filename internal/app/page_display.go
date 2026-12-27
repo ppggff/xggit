@@ -1,11 +1,13 @@
 package app
 
+// Cross-feature coordination. Keep the current and last complete detail separate while
+// history, files or a discussion are changing.
+
 import (
 	"fmt"
-	"path/filepath"
-	"strings"
+
 	"xggit/internal/cmdkernel"
-	"xggit/internal/filebodyview"
+
 	"xggit/internal/gitread"
 	"xggit/internal/pagekind"
 )
@@ -61,11 +63,11 @@ func detailMountPage(display *page) *page {
 }
 
 func hasDisplayedFile(p *page) bool {
-	return p.currentPath != "" && (p.hasSource() || p.hasDiff() || p.hasImage() || p.fileBody.Module() != nil || p.fileBody.Large() || p.info.Notice() != "" || p.fileBody.Loaded())
+	return p.currentPath != "" && (p.fileBody.HasContent() || p.info.Notice() != "")
 }
 
 func renderedPreviewAvailable(p *page) bool {
-	return p.hasImage() || strings.EqualFold(filepath.Ext(p.currentPath), ".md") && p.hasSource() && p.md != nil
+	return p.fileBody.CanPreview(p.currentPath, p.md != nil)
 }
 
 func (p *page) hasDiff() bool { return p != nil && p.fileBody.Model().HasPatch() }
@@ -80,20 +82,10 @@ func fileBodyPoseKey(p *page) string {
 
 func installFileIdentity(p *page, f gitread.File) {
 	stopPreviewResources(p)
-	p.previewResourceError = ""
+	p.dropMarkdownView()
 	p.pageState = p.withFile(f).withPath(f.Path).withPreview(0).withSource("", "")
-	p.fileBody = p.fileBody.Cleared()
-	p.bodyDelivery = filebodyview.Delivery{}
-	p.bodyDocumentVersion++
-	p.md = nil
-	p.info = p.info.WithNotice("")
-}
-
-func stopPreviewResources(p *page) {
-	if p != nil && p.previewResources != nil {
-		p.previewResources.Close()
-		p.previewResources = nil
-	}
+	p.clearBodyDocument()
+	p.installDetailState(p.info.WithNotice(""))
 }
 
 func (p *page) visibleWorkingCounts() map[string]int {

@@ -45,7 +45,7 @@ func TestControlsOfTheList(t *testing.T) {
 	}{
 		"clear":  {v.Clear, "files.filter", `{"repository":"r","page":"p","query":""}`, "close"},
 		"scope":  {v.Scope, "files.scope", `{"scope":"all","repository":"r","page":"p"}`, "search"},
-		"toggle": {v.Toggle, "tree.expand", string(cmdexec.EncodeArgs(cmdexec.Args{Repository: "r", Page: "p", Tree: "files", Expanded: cmdexec.Bool(true)})), "expand"},
+		"toggle": {v.Toggle, "tree.expand", string(cmdexec.EncodeArgs(Expansion{Repository: "r", Page: "p", Tree: "files", Expanded: cmdexec.Bool(true)})), "expand"},
 	} {
 		if a := commandOf(t, actions, test.control.Key); a.Command != test.command || string(a.Arguments) != test.arguments || test.control.Icon != test.icon || test.control.Disabled || test.control.Selected {
 			t.Error(name, a.Command, string(a.Arguments), test.control)

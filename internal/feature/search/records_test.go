@@ -94,7 +94,7 @@ func TestWhere(t *testing.T) {
 }
 
 type fakeHost struct {
-	featuretest.Host
+	pageHost
 	list           []Record
 	epoch          uint64
 	ready, refused error
@@ -175,9 +175,10 @@ func TestAChangeThatCannotBeMade(t *testing.T) {
 		reason  string
 		writes  int
 	}{
-		"closed": {func(h *fakeHost) { h.epoch++ }, "仓库目标已变化，请重新选择", 0},
-		"gone":   {func(h *fakeHost) { h.list = nil }, "搜索记录已不存在", 0},
-		"disk":   {func(h *fakeHost) { h.refused = errors.New("full") }, "保存设置失败：full", 1},
+		"closed":           {func(h *fakeHost) { h.epoch++ }, "仓库目标已变化，请重新选择", 0},
+		"gone":             {func(h *fakeHost) { h.list = nil }, "搜索记录已不存在", 0},
+		"only target gone": {func(h *fakeHost) { h.list = h.list[1:] }, "搜索记录已不存在", 0},
+		"disk":             {func(h *fakeHost) { h.refused = errors.New("full") }, "保存设置失败：full", 1},
 	} {
 		h, commands := opened()
 		v, err := commands.Prepare("search.record.manage", with("star", h.list[0].ID))
@@ -229,5 +230,28 @@ func TestTheIDOfARecordStaysTheSame(t *testing.T) {
 	r := Record{Worktree: "/work", Revision: "main", Mode: ModeHistory, FileHistory: true, Scope: "x", Used: 4, Starred: true, Query: gitread.Query{Text: "needle", Tips: []string{"tip"}, Path: "src", Limit: 9}}
 	if got := r.Identified().ID; got != "4a5389bd4a4253a161183383" {
 		t.Fatal(got)
+	}
+}
+
+func (h *fakeHost) SavedSearches() RecordStore { return h }
+func (*fakeHost) Page() Page                   { panic("record command inspected a result page") }
+func (*fakeHost) Actions() PageActions         { panic("record command touched a result page") }
+func TestFinishedRecordChangeReleasesTarget(t *testing.T) {
+	h, c := opened()
+	intent, err := c.Prepare("search.record.manage", with("star", h.list[0].ID))
+	if err != nil {
+		t.Fatal(err)
+	}
+	start, err := intent.Start(h)
+	if err != nil {
+		t.Fatal(err)
+	}
+	v := intent.(*manage)
+	if v.args.Target == "" || reflect.ValueOf(v.target).IsZero() {
+		t.Fatal("missing prepared record")
+	}
+	start.Release()
+	if !reflect.ValueOf(v.args).IsZero() || !reflect.ValueOf(v.target).IsZero() {
+		t.Fatal("retained an earlier record")
 	}
 }

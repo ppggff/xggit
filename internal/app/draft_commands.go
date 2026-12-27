@@ -1,7 +1,8 @@
 package app
 
+// Cross-feature coordination. Join catalog, connection and theme drafts to the window.
+
 import (
-	"fmt"
 	"slices"
 	"strings"
 	"xggit/internal/cmdexec"
@@ -9,11 +10,9 @@ import (
 	"xggit/internal/connectionform"
 	"xggit/internal/feature"
 	"xggit/internal/feature/catalog"
+	"xggit/internal/feature/panels"
 	"xggit/internal/feature/theme"
 )
-
-var repositoryDraftFields = []string{"path"}
-var sshDraftFields = []string{"host", "path", "user", "port", "git", "python", "adapter"}
 
 type UIDraftFormState struct {
 	Target string   `json:"target"`
@@ -22,9 +21,6 @@ type UIDraftFormState struct {
 	Fields []string `json:"fields"`
 }
 
-func draftCommand(id string) bool {
-	return id == "repo.draft"
-}
 func (a *App) draftForm(panel, target string, value any, fields []string) UIDraftFormState {
 	return UIDraftFormState{target, feature.DraftToken(a.commandRun(), panel, target, value), cmdkernel.Key(value), slices.Clone(fields)}
 }
@@ -34,9 +30,9 @@ func (a *App) draftFormState(panel, target string) UIDraftFormState {
 		target, token, key := a.themes.Draft(a.themeHost())
 		return UIDraftFormState{target, token, key, slices.Clone(theme.Fields)}
 	case "repository":
-		return a.draftForm(panel, "local", a.catalog.State.Path(), repositoryDraftFields)
+		return a.draftForm(panel, "local", a.catalog.State.Path(), panels.LocalFields())
 	case "ssh":
-		return a.draftForm(panel, "ssh", a.connections.State.Form(), sshDraftFields)
+		return a.draftForm(panel, "ssh", a.connections.State.Form(), panels.SSHFields())
 	case "catalog":
 		key, d := a.catalog.Draft(target)
 		return a.draftForm(panel, key, d, catalog.DraftFields)
@@ -56,61 +52,33 @@ func (a *App) draftFormStates() map[string]UIDraftFormState {
 	}
 }
 
-func checkDraftToken(token string, form UIDraftFormState) error {
-	if token != "" && token != form.Token {
-		return fmt.Errorf("草稿已变化，请重新查询")
-	}
-	return nil
-}
-func checkDraftFields(fields []cmdexec.FormField, allowed []string) error {
-	if len(fields) == 0 || len(fields) > len(allowed) {
-		return fmt.Errorf("请提供有效的表单草稿")
-	}
-	seen := map[string]bool{}
-	for _, f := range fields {
-		if seen[f.Name] || !slices.Contains(allowed, f.Name) {
-			return fmt.Errorf("未知或重复的草稿字段：%s", f.Name)
-		}
-		seen[f.Name] = true
-	}
-	return nil
-}
-func draftIntent(panel, target, kind string, before, after any, visible bool, swap func()) *auxiliaryIntent {
-	b, n := cmdkernel.Key(before), cmdkernel.Key(after)
-	return &auxiliaryIntent{kind: kind, changed: b != n, swap: swap,
-		before: cmdkernel.Target{Facts: cmdkernel.Facts{feature.PanelFact.Of(&feature.PanelSummary{Panel: panel, Selected: target, Visible: visible, Key: b})}},
-		after:  cmdkernel.Target{Facts: cmdkernel.Facts{feature.PanelFact.Of(&feature.PanelSummary{Panel: panel, Selected: target, Visible: visible, Key: n})}}}
-}
-func (a *App) resolveDraft(id string, args cmdexec.Args) (*auxiliaryIntent, error) {
-	switch id {
-	case "repo.draft":
-		if args.Target != "local" && args.Target != "ssh" {
-			return nil, fmt.Errorf("打开仓库草稿类型无效")
-		}
-		panel, allowed := "repository", repositoryDraftFields
-		if args.Target == "ssh" {
-			panel, allowed = "ssh", sshDraftFields
-		}
-		if err := checkDraftToken(args.ProjectionToken, a.draftFormState(panel, "")); err != nil {
-			return nil, err
-		}
-		if err := checkDraftFields(args.Fields, allowed); err != nil {
-			return nil, err
-		}
-		if args.Target == "local" {
-			value := args.Fields[0].Value
-			return draftIntent(panel, "local", "repository.draft.applied", a.catalog.State.Path(), value, a.sessions.Len() == 0, func() { a.catalog.State = a.catalog.State.WithPath(value) }), nil
-		}
+func (h panelsHost) DraftToken(panel string) string { return h.a.draftFormState(panel, "").Token }
+
+func (h panelsHost) EditDraft(args panels.DraftRequest) (feature.Intent[panels.Host], error) {
+	a := h.a
+	var before, after *feature.PanelSummary
+	var swap func()
+	if args.Target == "local" {
+		value := args.Fields[0].Value
+		before = panels.DraftFact("repository", args.Target, a.catalog.State.Path(), a.sessions.Len() == 0)
+		after = panels.DraftFact("repository", args.Target, value, a.sessions.Len() == 0)
+		swap = func() { a.setCatalogPath(value) }
+	} else {
 		form := a.connections.State.Form()
 		next, err := form.With(args.Fields)
 		if err != nil {
 			return nil, err
 		}
-		return draftIntent(panel, "ssh", "repository.draft.applied", form, next, next.Open, func() { a.connections.State = a.connections.State.WithForm(next) }), nil
+		before = panels.DraftFact("ssh", args.Target, form, next.Open)
+		after = panels.DraftFact("ssh", args.Target, next, next.Open)
+		swap = func() { a.setSSHForm(next) }
 	}
-	return nil, fmt.Errorf("未知草稿")
+	v := &auxiliaryIntent{kind: "repository.draft.applied", changed: before.Key != after.Key, swap: swap}
+	feature.PanelFact.Set(&v.before, before)
+	feature.PanelFact.Set(&v.after, after)
+	return coordinateAuxiliary[panels.Host](a, v), nil
 }
 
 func (a *App) editRepositoryDraft(target, field, value string) {
-	a.invokeCommand("repo.draft", "button", cmdexec.Args{Target: target, Fields: []cmdexec.FormField{{Name: field, Value: value}}})
+	a.invokeCommand("repo.draft", "button", draftInput{Target: target, Fields: []cmdexec.FormField{{Name: field, Value: value}}})
 }

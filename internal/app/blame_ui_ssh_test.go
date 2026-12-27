@@ -34,12 +34,12 @@ func TestBlameUIRealSSHRefreshFailureCancelLateReleaseAndSnapshot(t *testing.T) 
 			a.bindingFactory.Close()
 		}
 	})
-	opened := waitReadLifecycle(t, a, q, a.ExecuteUICommand(a.pageExportRequest("repo.ssh.open", cmdexec.Args{Host: f.Host, Path: repo, Git: dir + "/git", Adapter: "ssh-native"})))
+	opened := waitReadLifecycle(t, a, q, a.ExecuteUICommand(a.pageExportRequest("repo.ssh.open", sourceExample{Host: f.Host, Path: repo, Git: dir + "/git", Adapter: "ssh-native"})))
 	if opened.Status != "completed" {
 		t.Fatal(opened.Status, opened.Error)
 	}
 	s := a.current()
-	got := waitReadLifecycle(t, a, q, a.ExecuteUICommand(a.pageExportRequest("file.blame", cmdexec.Args{Path: "blame.txt", Revision: s.repo.Head})))
+	got := waitReadLifecycle(t, a, q, a.ExecuteUICommand(a.pageExportRequest("file.blame", tabExample{Path: "blame.txt", Revision: s.repo.Head})))
 	p := s.current()
 	if got.Status != "completed" || len(p.blame.Lines()) != 180 {
 		t.Fatal(got.Status, got.Error)
@@ -56,13 +56,13 @@ func TestBlameUIRealSSHRefreshFailureCancelLateReleaseAndSnapshot(t *testing.T) 
 		t.Fatal("native scroll did not reach remote body", wanted)
 	}
 	f.remote(t, "printf fail > "+owned+"/mode")
-	failed := waitReadLifecycle(t, a, q, a.ExecuteUICommand(a.pageExportRequest("page.refresh", cmdexec.Args{})))
+	failed := waitReadLifecycle(t, a, q, a.ExecuteUICommand(a.pageExportRequest("page.refresh", cmdexec.Empty{})))
 	tt.Frame()
 	if failed.Status != "failed" || len(presentationFacts(failed, "page.body.failed")) != 1 || len(presentationFacts(failed, "page.body.ready")) != 0 || len(p.blame.Lines()) != 180 || p.blameViewport() != wanted {
 		t.Fatal("remote failure lost actual rows/pose/fact", failed.Status, failed.Error, p.blameViewport())
 	}
 	f.remote(t, "printf normal > "+owned+"/mode")
-	retried := waitReadLifecycle(t, a, q, a.ExecuteUICommand(a.pageExportRequest("page.refresh", cmdexec.Args{})))
+	retried := waitReadLifecycle(t, a, q, a.ExecuteUICommand(a.pageExportRequest("page.refresh", cmdexec.Empty{})))
 	tt.Frame()
 	if retried.Status != "completed" || len(presentationFacts(retried, "page.body.ready")) != 1 || p.blameViewport() != wanted {
 		t.Fatal("remote retry", retried.Status, retried.Error, p.blameViewport())
@@ -77,7 +77,7 @@ func TestBlameUIRealSSHRefreshFailureCancelLateReleaseAndSnapshot(t *testing.T) 
 		t.Fatal("actual Blame read lost original SSH binding")
 	}
 	f.remote(t, "rm -f "+owned+"/ready\nprintf slow > "+owned+"/mode")
-	pending := a.ExecuteUICommand(a.pageExportRequest("page.refresh", cmdexec.Args{}))
+	pending := a.ExecuteUICommand(a.pageExportRequest("page.refresh", cmdexec.Empty{}))
 	for !p.primaryJob.Busy {
 		fileSelectionApply(t, q)
 	}
@@ -112,12 +112,12 @@ func TestBlameUIRealSSHRefreshFailureCancelLateReleaseAndSnapshot(t *testing.T) 
 	dest := newPage(p.repo, "restored", "blame")
 	dest.awaitRestore(&saved)
 	s.pages.Append(dest)
-	roots := len(a.commands.order)
+	roots := a.commands.Len()
 	a.readRestoredPage(s, dest)
 	for dest.primaryJob.Busy {
 		fileSelectionApply(t, q)
 	}
-	if len(dest.blame.Lines()) != 180 || dest.blameViewport() != wanted || len(a.commands.order) != roots || dest.primaryJob.Command != nil || dest.blame.Delivery().Version != 0 {
+	if len(dest.blame.Lines()) != 180 || dest.blameViewport() != wanted || a.commands.Len() != roots || dest.primaryJob.Command != nil || dest.blame.Delivery().Version != 0 {
 		t.Fatal("snapshot replayed or lost remote state", dest.primaryJob.Err, a.error)
 	}
 	t.Log("headless SDK Blame + owned real OpenSSH/native Git: actual refresh failure/ready receipts, original Binding, scroll preservation, frozen task cancel/late rejection/PID release, direct snapshot without command replay; original shared fixture Git fingerprint retained")

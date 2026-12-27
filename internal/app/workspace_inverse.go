@@ -1,5 +1,8 @@
 package app
 
+// Cross-feature coordination. Bind a closed-page inverse to the saved workspace and its
+// eligible restoration target.
+
 import (
 	"reflect"
 	"xggit/internal/cmdexec"

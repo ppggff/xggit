@@ -1,5 +1,7 @@
-// Cross-feature coordination. The public wire format joins the reports from the individual owners.
 package app
+
+// Cross-feature coordination. The public wire format joins the reports from the individual
+// owners.
 
 import (
 	"xggit/internal/cmdkernel"

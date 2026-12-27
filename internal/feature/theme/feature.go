@@ -96,7 +96,7 @@ func Feature() feature.Feature[Host] {
 				Admission: feature.AdmitResolved, Availability: editable, State: stateContract, Result: feature.ResultTheme,
 			}, prepareSave),
 			feature.NewCommand(feature.Definition{
-				ID: "theme.cancel", Title: "取消主题编辑", Action: "theme", Parameters: []feature.Parameter{token},
+				ID: "theme.cancel", ApplicationControl: true, Title: "取消主题编辑", Action: "theme", Parameters: []feature.Parameter{token},
 				Admission: feature.AdmitResolved, Availability: editable, State: stateContract, Result: feature.ResultTheme,
 			}, prepareCancel),
 			feature.NewCommand(feature.Definition{

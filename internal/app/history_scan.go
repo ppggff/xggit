@@ -1,7 +1,7 @@
 package app
 
-// Cross-feature coordination. Keep locate work and optional previews attached to
-// their page, generation and focus.
+// Cross-feature coordination. Keep locate work and optional previews attached to their page,
+// generation and focus.
 
 import (
 	"context"
@@ -33,7 +33,8 @@ func (p *page) invalidateLocateIndex() {
 
 func (p *page) resetScan() {
 	p.scan.task.Stop()
-	p.scan = historyScan{task: cmdexec.Slot{Seq: p.scan.task.Seq}}
+	p.scan.task.Reset()
+	p.scan = historyScan{task: p.scan.task}
 }
 
 // Bind a queued direction to exactly one query and index. Replacing either
@@ -225,7 +226,7 @@ func (a *App) readFindPreview(p *page, id string) {
 			}
 			v.tracking = v.tracking.WithTarget("")
 			if focus != (navigationFocus{}) && focus != a.navigationFocus() {
-				v.task.Err = ""
+				v.task.ReportError("")
 				return
 			}
 			if err != nil {
@@ -264,7 +265,8 @@ func (a *App) readFindTarget(p *page, id string) {
 				return
 			}
 			if focus != a.navigationFocus() {
-				v.tracking, v.task.Err = v.tracking.WithTarget(""), ""
+				v.tracking = v.tracking.WithTarget("")
+				v.task.ReportError("")
 				return
 			}
 			if original != historyProjectionToken(p) {

@@ -142,12 +142,12 @@ func TestDesktopHeapOnlyFinalRepositoryCloseArmsReclamation(t *testing.T) {
 	other.Common = other.Path + "/.git"
 	p := newPage(&other, "second", "history")
 	a.sessions.Append(&session{repo: &other, pages: workspacenav.Of(p), workPages: map[string]*page{other.Path: p}})
-	readRun(t, a, wait, "repo.close", cmdexec.Args{Repository: other.Identity()})
+	readRun(t, a, wait, "repo.close", cmdexec.Address{Repository: other.Identity()})
 	if !a.heap.reclaimAfter.IsZero() {
 		t.Fatal("closing a background repository armed reclamation")
 	}
 	before := time.Now()
-	readRun(t, a, wait, "repo.close", cmdexec.Args{Repository: first.repo.Identity()})
+	readRun(t, a, wait, "repo.close", cmdexec.Address{Repository: first.repo.Identity()})
 	if a.sessions.Len() != 0 || a.heap.reclaimAfter.Before(before.Add(closeGrace)) {
 		t.Fatal("last repository close did not schedule reclamation")
 	}

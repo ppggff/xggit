@@ -10,10 +10,10 @@ import (
 func TestCommandListChoicesMatchPublicCatalogAndKeepDraftsPrivate(t *testing.T) {
 	t.Setenv("XGGIT_STATE_DIR", t.TempDir())
 	a := commandObservationFixture()
-	a.commands.panel.State = a.commands.panel.WithForm("history.search", a.commands.panel.Values())
-	a.commands.panel.State = a.commands.panel.WithVisibility(true, a.commands.panel.Session())
-	a.commands.library = a.commands.library.WithSelected("settings.edit")
-	a.commands.library = a.commands.library.WithVisibility(true, a.commands.library.Session())
+	a.commandPanel.State = a.commandPanel.WithForm("history.search", a.commandPanel.Values())
+	a.commandPanel.State = a.commandPanel.WithVisibility(true, a.commandPanel.Session())
+	a.commandLibrary = a.commandLibrary.WithSelected("settings.edit")
+	a.commandLibrary = a.commandLibrary.WithVisibility(true, a.commandLibrary.Session())
 	for _, language := range []string{"zh-Hans", "en"} {
 		a.prefs.Language = language
 		a.refreshTheme()
@@ -35,8 +35,8 @@ func TestCommandListChoicesMatchPublicCatalogAndKeepDraftsPrivate(t *testing.T) 
 		for _, filter := range []struct{ source, query string }{
 			{"all", ""}, {"user", ""}, {"archived", "saved"}, {"builtin", "history search"}, {"all", "no-match-xyz"},
 		} {
-			a.commands.library = a.commands.library.WithSource(filter.source)
-			a.commands.library = a.commands.library.WithQuery(filter.query)
+			a.commandLibrary = a.commandLibrary.WithSource(filter.source)
+			a.commandLibrary = a.commandLibrary.WithQuery(filter.query)
 			state := a.commandLibraryState()
 			lib := projectedCommandFrame(a, true).model.Values().Library
 			if len(lib.Rows) != len(state.Matching) || lib.Token != state.Token || lib.Title != byID["settings.edit"].Title || lib.Subtitle != "settings.edit" {

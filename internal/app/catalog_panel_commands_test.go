@@ -15,23 +15,23 @@ import (
 func TestCatalogPanelFormalTargetsActualSortAndDetachedProjection(t *testing.T) {
 	a, entry, source := draftCatalogFixture(t)
 	c := a.catalog.Store().Snapshot()
-	r := a.ExecuteUICommand(a.pageExportRequest("catalog.open", cmdexec.Args{}))
+	r := a.ExecuteUICommand(a.pageExportRequest("catalog.open", cmdexec.Empty{}))
 	if r.Status != "completed" || len(presentationFacts(r, "panel.opened")) != 1 || shownCatalog(a).Selected != "new" || shownCatalog(a).Drafts["new"] == nil || a.catalog.Slot().Busy {
 		t.Fatal("open did not publish prepared defaults", r.Status, r.Error)
 	}
-	r = a.ExecuteUICommand(a.pageExportRequest("catalog.select", cmdexec.Args{Repository: entry}))
+	r = a.ExecuteUICommand(a.pageExportRequest("catalog.select", cmdexec.Address{Repository: entry}))
 	if r.Status != "completed" || shownCatalog(a).Selected != source || feature.PanelFact.In(*r.Target).Selected != source || a.catalog.Store().Snapshot().Revision != c.Revision {
 		t.Fatal("selection used wrong target or persisted", r.Status)
 	}
-	r = a.ExecuteUICommand(a.pageExportRequest("catalog.profile.select", cmdexec.Args{Kind: "connection", Target: "test-connection"}))
+	r = a.ExecuteUICommand(a.pageExportRequest("catalog.profile.select", browseExample{Kind: "connection", Target: "test-connection"}))
 	if r.Status != "completed" || shownCatalog(a).ProfileSelected != "connection/test-connection" || feature.PanelFact.In(*r.Target).ProfileSelected != shownCatalog(a).ProfileSelected {
 		t.Fatal("profile target missing", r.Status)
 	}
-	r = a.ExecuteUICommand(a.pageExportRequest("catalog.section", cmdexec.Args{Mode: "executions"}))
+	r = a.ExecuteUICommand(a.pageExportRequest("catalog.section", browseExample{Mode: "executions"}))
 	if r.Status != "completed" || shownCatalog(a).Section != "executions" || shownCatalog(a).ProfileDrafts["execution/new"] == nil {
 		t.Fatal("section omitted prepared visible draft", r.Status)
 	}
-	r = a.ExecuteUICommand(a.pageExportRequest("catalog.filter", cmdexec.Args{Query: cmdexec.Text("unsent query"), Mode: "favorites", Sort: "name"}))
+	r = a.ExecuteUICommand(a.pageExportRequest("catalog.filter", browseExample{Query: cmdexec.Text("unsent query"), Mode: "favorites", Sort: "name"}))
 	facts := presentationFacts(r, "catalog.sorted")
 	if r.Status != "completed" || shownCatalog(a).Query != "unsent query" || shownCatalog(a).Mode != "favorites" || a.catalog.Store().Snapshot().Sort != "name" || len(facts) != 1 || feature.CatalogFact.In(facts[0].After).Sort != "name" || feature.CatalogFact.In(*r.Target) == nil || feature.CatalogFact.In(*r.Target).Sort != "name" {
 		t.Fatal("sort request confused with actual save", r.Status, r.Error)
@@ -60,7 +60,7 @@ func TestCatalogPanelSortSaveFailureLeavesWholePanelAndStoreUnchanged(t *testing
 	state := a.catalog.State.Shown()
 	catalog := a.catalog.Store().Snapshot()
 	a.catalog.Store().Close()
-	r := a.ExecuteUICommand(a.pageExportRequest("catalog.filter", cmdexec.Args{Query: cmdexec.Text("must not partially apply"), Mode: "archived", Sort: "name"}))
+	r := a.ExecuteUICommand(a.pageExportRequest("catalog.filter", browseExample{Query: cmdexec.Text("must not partially apply"), Mode: "archived", Sort: "name"}))
 	if r.Status != "failed" || len(r.Receipts) != 0 || a.catalogToken() != before || a.catalog.State.Shown() != state || !reflect.DeepEqual(a.catalog.Store().Snapshot(), catalog) {
 		t.Fatal("failed sort partially changed filter or catalog", r.Status, r.Error)
 	}
@@ -75,7 +75,7 @@ func TestCatalogPanelCloseTaskOwnershipAndReopenABA(t *testing.T) {
 			canceled := 0
 			a.catalog.Verifying(owned)
 			*a.catalog.Slot() = cmdexec.Slot{Busy: true, Seq: 7, Cancel: func() { canceled++ }}
-			r := a.ExecuteUICommand(a.pageExportRequest("catalog.open", cmdexec.Args{Visible: cmdexec.Bool(false)}))
+			r := a.ExecuteUICommand(a.pageExportRequest("catalog.open", panelExample{Visible: cmdexec.Bool(false)}))
 			if r.Status != "completed" || shownCatalog(a).Open || shownCatalog(a).Query != "retained filter" || (canceled == 1) != owned || a.catalog.Slot().Busy == owned || len(presentationFacts(r, "panel.closed")) != 1 {
 				t.Fatal("close canceled unrelated work or discarded draft", r.Status)
 			}
@@ -83,11 +83,11 @@ func TestCatalogPanelCloseTaskOwnershipAndReopenABA(t *testing.T) {
 				t.Fatal("owned task cancellation missing actual fact")
 			}
 			a.catalog.Slot().Stop()
-			r = a.ExecuteUICommand(a.pageExportRequest("catalog.open", cmdexec.Args{}))
+			r = a.ExecuteUICommand(a.pageExportRequest("catalog.open", cmdexec.Empty{}))
 			if r.Status != "completed" {
 				t.Fatal(r.Error)
 			}
-			r = a.ExecuteUICommand(a.pageExportRequest("catalog.filter", cmdexec.Args{Query: cmdexec.Text("stale"), ProjectionToken: token}))
+			r = a.ExecuteUICommand(a.pageExportRequest("catalog.filter", browseExample{Query: cmdexec.Text("stale"), ProjectionToken: token}))
 			if r.Status != "rejected" || shownCatalog(a).Query != "retained filter" {
 				t.Fatal("close/reopen reused old panel token", r.Status)
 			}
@@ -100,7 +100,7 @@ func TestCatalogPanelGenericCloseUsesSameOwnershipAndFacts(t *testing.T) {
 	canceled := 0
 	a.catalog.Verifying(true)
 	*a.catalog.Slot() = cmdexec.Slot{Busy: true, Seq: 3, Cancel: func() { canceled++ }}
-	r := a.ExecuteUICommand(a.pageExportRequest("panel.close", cmdexec.Args{Panel: "catalog"}))
+	r := a.ExecuteUICommand(a.pageExportRequest("panel.close", panelExample{Panel: "catalog"}))
 	if r.Status != "completed" || shownCatalog(a).Open || canceled != 1 || len(presentationFacts(r, "panel.closed")) != 1 || len(presentationFacts(r, "task.cancel.requested")) != 1 {
 		t.Fatal("generic close bypassed catalog semantics", r.Status, r.Error)
 	}
@@ -111,7 +111,7 @@ func TestCatalogPanelQueriesAndPaintingDoNotInitializeBusinessState(t *testing.T
 	a.refreshTheme()
 	restoreCatalog(a, catalog.SavedWindow{Window: catalog.Window{Open: true, Query: "no matches", Mode: "archived"}})
 	before := a.catalogToken()
-	roots := len(a.commands.order)
+	roots := a.commands.Len()
 	if len(a.catalog.Home()) == 0 {
 		t.Fatal("home inherited manager filter")
 	}
@@ -119,7 +119,7 @@ func TestCatalogPanelQueriesAndPaintingDoNotInitializeBusinessState(t *testing.T
 	a.draftFormStates()
 	tt := ui.NewTester(func(c *ui.Context) { a.beginWorkspaceFrame(); a.catalogView(c) }, 1100, 800)
 	tt.Frame()
-	if a.catalogToken() != before || len(a.commands.order) != roots || len(shownCatalog(a).Drafts) != 0 || len(shownCatalog(a).ProfileDrafts) != 0 || shownCatalog(a).Selected != "" {
+	if a.catalogToken() != before || a.commands.Len() != roots || len(shownCatalog(a).Drafts) != 0 || len(shownCatalog(a).ProfileDrafts) != 0 || shownCatalog(a).Selected != "" {
 		t.Fatal("query/render initialized or selected business state")
 	}
 }
@@ -132,11 +132,11 @@ func TestCatalogPanelSnapshotInstallsDetachedAliasesAndInputPositionWithoutRepla
 	a.resume.focus = oldKey
 	a.resume.restoreFocus = oldKey
 	original := catalog.SavedWindow{Window: catalog.Window{Open: true, Selected: entry, Query: "raw search"}, Drafts: map[string]*catalog.Draft{entry: {Name: "raw draft", Port: "2e"}}, ProfileDrafts: map[string]*connectionform.Draft{"connection/new": {Host: "raw host", Port: "unfinished"}}}
-	roots := len(a.commands.order)
+	roots := a.commands.Len()
 	catalog := a.catalog.Store().Snapshot()
 	token := a.catalogToken()
 	restoreCatalog(a, original)
-	if shownCatalog(a).Selected != source || shownCatalog(a).Drafts[source].Name != "raw draft" || a.resume.inputs[newKey] != pos || a.resume.restoreInputs[newKey] != pos || a.resume.focus != newKey || a.resume.restoreFocus != newKey || a.keyboard.Waiting().Key != "" || len(a.commands.order) != roots || a.catalogToken() == token || !reflect.DeepEqual(a.catalog.Store().Snapshot(), catalog) {
+	if shownCatalog(a).Selected != source || shownCatalog(a).Drafts[source].Name != "raw draft" || a.resume.inputs[newKey] != pos || a.resume.restoreInputs[newKey] != pos || a.resume.focus != newKey || a.resume.restoreFocus != newKey || a.keyboard.Waiting().Key != "" || a.commands.Len() != roots || a.catalogToken() == token || !reflect.DeepEqual(a.catalog.Store().Snapshot(), catalog) {
 		t.Fatal("snapshot lost draft/input or submitted an action")
 	}
 	original.Drafts[entry].Name = "external mutation"
@@ -171,7 +171,7 @@ func TestCatalogPanelSaveFailureIsVisibleWithoutFakingJobOrSavingNotice(t *testi
 	if err := tt.ChooseMenuItem(a.tr("名称")); err != nil {
 		t.Fatal(err)
 	}
-	r, _ := a.UICommandResult(a.commands.order[len(a.commands.order)-1])
+	r, _ := a.UICommandResult(a.commands.LatestID())
 	if r.Status != "failed" || a.catalogProblem() == "" || a.catalog.Slot().Err != "" || a.catalog.Slot().Busy || a.catalog.State.Shown() != state || a.catalogUIState().InteractionError != r.Error.Message {
 		t.Fatal("failure feedback missing or changed business task", r.Status)
 	}
@@ -201,7 +201,7 @@ func TestCatalogPanelRestorePreservesSelectedAliasBeforeOtherRawDrafts(t *testin
 			if selectedDraft && shown.Name != "selected alias raw draft" || !selectedDraft && shown.Name == "other alias raw draft" || shownCatalog(a).Drafts[location].Name != "other alias raw draft" {
 				t.Fatal("restore chose an unselected alias or lost hidden raw text", shown.Name)
 			}
-			r := a.ExecuteUICommand(a.pageExportRequest("catalog.select", cmdexec.Args{Repository: location}))
+			r := a.ExecuteUICommand(a.pageExportRequest("catalog.select", cmdexec.Address{Repository: location}))
 			expected := "other alias raw draft"
 			if selectedDraft {
 				expected = "selected alias raw draft"

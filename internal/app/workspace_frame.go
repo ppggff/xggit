@@ -1,5 +1,6 @@
-// Native mounting. Preserve the order of component handoff and checkpoint scheduling.
 package app
+
+// Native mount. Preserve the order of component handoff and checkpoint scheduling.
 
 import (
 	"github.com/egoist/mygo/ui"
@@ -7,15 +8,15 @@ import (
 )
 
 func (a *App) beginWorkspaceFrame() {
-	a.collaborationInputRendered = false
-	a.historyMount.rendered = false
-	a.fileTreeMount.rendered = false
-	a.markdownRendered = false
-	a.fileBodyMount.rendered = false
-	a.blameMount.rendered = false
-	a.searchMount.rendered = false
-	a.tagMount.rendered = false
-	a.detailMount.rendered = false
+	a.beginDiscussionMount()
+	a.beginHistoryMount()
+	a.beginFileTreeMount()
+	a.beginMarkdownMount()
+	a.beginFileBodyMount()
+	a.beginBlameMount()
+	a.beginSearchMount()
+	a.beginTagMount()
+	a.beginDetailMount()
 	a.beginKeyboardInputs()
 	a.restorePanels()
 	a.maintainCommandPanelResult(time.Now())
@@ -30,35 +31,15 @@ func (a *App) beginWorkspaceFrame() {
 	a.releaseClosedCommandComponents()
 }
 func (a *App) endWorkspaceFrame(c *ui.Context) {
-	if !a.markdownRendered && a.visibleMarkdown != nil {
-		a.visibleMarkdown.ReleaseDiagrams()
-		a.visibleMarkdown = nil
-	}
-	if !a.collaborationInputRendered {
-		a.collaborationUI.Clear()
-		a.collaborationInputMount = collaborationMount{}
-	}
-	if a.detailUI != nil {
-		a.detailMount.releaseHidden((*page).captureInfoComponentPose, a.detailUI.Release)
-	}
-	if a.pageUI != nil {
-		a.tagMount.releaseHidden((*page).captureTagComponentPose, a.pageUI.ReleaseTags)
-	}
-	if a.fileBodyUI != nil && a.fileBodyMount.releaseHidden((*page).captureBodyComponentPose, a.fileBodyUI.ReleaseScenes) {
-		a.inlineCommentMounts = nil
-	}
-	if a.searchUI != nil {
-		a.searchMount.releaseHidden((*page).captureSearchComponentPose, a.searchUI.ReleaseScenes)
-	}
-	if a.blameUI != nil {
-		a.blameMount.releaseHidden((*page).captureBlameComponentPose, a.blameUI.ReleaseScenes)
-	}
-	if a.fileTreeUI != nil && a.fileTreeMount.releaseHidden((*page).captureFilesComponentPose, a.fileTreeUI.ReleaseScenes) {
-		a.fileTreeRows = fileTreeRowsProjection{}
-	}
-	if a.historyUI != nil {
-		a.historyMount.releaseHidden((*page).captureHistoryComponentPose, a.historyUI.ReleaseScenes)
-	}
+	a.releaseHiddenMarkdown()
+	a.releaseHiddenDiscussion()
+	a.releaseHiddenDetail()
+	a.releaseHiddenTag()
+	a.releaseHiddenFileBody()
+	a.releaseHiddenSearch()
+	a.releaseHiddenBlame()
+	a.releaseHiddenFileTree()
+	a.releaseHiddenHistory()
 	a.pruneHistoryRows()
 	defer a.updateKeyboardFocus(c)
 	w := a.resume

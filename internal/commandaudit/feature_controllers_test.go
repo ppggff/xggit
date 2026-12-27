@@ -572,6 +572,11 @@ func (a *App) quiet() { if install, err := (` + host.name + `{a}).Save(); err ==
 
 func TestSettingsOfAFeatureAreWrittenBeforeTheyAreInstalled(t *testing.T) {
 	for body, refused := range map[string]bool{
+		`next:=s.a.prefs; if err:=s.a.persistPrefs(next);err!=nil{return nil,err};return func(){s.a.installPreferences(next)},nil`:      false,
+		`next:=s.a.prefs; s.a.installPreferences(next); if err:=s.a.persistPrefs(next);err!=nil{return nil,err};return func(){},nil`:    true,
+		`next:=s.a.prefs; if err:=s.a.persistPrefs(next);err!=nil{return nil,err}; s.a.installPreferences(next);return func(){},nil`:    true,
+		`next:=s.a.prefs; if err:=s.a.persistPrefs(next);err!=nil{return nil,err};f:=s.a.installPreferences;return func(){f(next)},nil`: true,
+
 		`next := s.a.prefs; if err := s.a.persistPrefs(next); err != nil { return nil, err }; return func() { s.a.prefs = next }, nil`:                                false,
 		`next := s.a.prefs; if err := s.a.persistPrefs(next); err != nil { return nil, err }; return func() { s.a.prefs.Git = next.Git }, nil`:                        false,
 		`next := s.a.prefs; s.a.prefs = next; if err := s.a.persistPrefs(next); err != nil { return nil, err }; return func() {}, nil`:                                true,
@@ -586,6 +591,7 @@ func TestSettingsOfAFeatureAreWrittenBeforeTheyAreInstalled(t *testing.T) {
 type prefs struct { Git string }
 type App struct { prefs prefs }
 func (a *App) persistPrefs(prefs) error { return nil }
+func (a *App) installPreferences(next prefs){a.prefs=next}
 type connectionSettings struct { a *App }
 func (s connectionSettings) write() (func(), error) { ` + body + ` }
 `}))

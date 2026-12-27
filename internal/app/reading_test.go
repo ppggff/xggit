@@ -92,7 +92,7 @@ func TestRemoveAppliedConditionPreservesActionAndOtherScopes(t *testing.T) {
 	p := s.current()
 	p.timeline = p.timeline.WithQuery(gitread.Query{Kind: "作者", Text: "Alice", Path: "src", Since: "2025-01-01"})
 	p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithKind("提交 ID / 引用").WithText("abc123"))
-	conditions := historyConditions(s, p)
+	conditions := historyConditions(p)
 	if len(conditions) != 5 {
 		t.Fatal(conditions)
 	}

@@ -1,7 +1,12 @@
 package app
 
+// Cross-feature coordination. Resolve and open a tag in the current source and record its
+// navigation target.
+
 import (
 	"fmt"
+	"xggit/internal/feature/sidebar"
+	"xggit/internal/pageview"
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
@@ -92,8 +97,8 @@ func (h tagHost) Open(e *cmdexec.Execution, v tag.Page, effects []cmdkernel.Effe
 	if h.front {
 		h.a.cancelKeyboardTransfer()
 		cancelResultOpen(s)
-		s.workJob.Stop()
-		s.locateJob.Stop()
+		s.stopWorktreeRead()
+		s.stopLocateRead()
 	}
 	if h.row != "" {
 		old, next := effects[0].Before.Clone(), effects[0].Before.Clone()
@@ -112,14 +117,7 @@ func (h tagHost) selectRow() {
 		return
 	}
 	context := sidebarContext(h.owner, h.origin)
-	h.origin.sidebarRows = h.a.sideRows(&context)
-	for i, row := range h.origin.sidebarRows {
-		if sidebarRowKey(row) == h.row {
-			h.origin.sideReading = h.origin.sideReading.Showing(i)
-			h.origin.sidebar = h.origin.sidebar.WithCursor(h.row)
-			return
-		}
-	}
+	h.origin.bindSidebarRows(h.a.sideRows(&context), h.row)
 }
 
 func (h tagHost) Read(e *cmdexec.Execution, v tag.Page) {
@@ -171,7 +169,7 @@ func opensTag(e *cmdexec.Execution, p *page) *tag.Open {
 
 // A tag that has no history opens its own page from the sidebar. It stays one
 // sidebar.navigate command, which also moves the cursor.
-func (a *App) resolveSidebarTag(args cmdexec.Args) (tag.Host, feature.Intent[tag.Host], *session, error) {
+func (a *App) resolveSidebarTag(args sidebar.Navigate) (tag.Host, feature.Intent[tag.Host], *session, error) {
 	if args.Direction != "activate" {
 		return nil, nil, nil, nil
 	}
@@ -191,7 +189,7 @@ func (a *App) resolveSidebarTag(args cmdexec.Args) (tag.Host, feature.Intent[tag
 		if a.closing {
 			return nil, nil, nil, fmt.Errorf("应用正在关闭")
 		}
-		target, err := a.commandTarget(true, cmdexec.Args{Repository: s.repo.Identity(), Page: s.current().id})
+		target, err := a.commandTarget(true, commandInput{Repository: s.repo.Identity(), Page: s.current().id})
 		if err != nil {
 			return nil, nil, nil, err
 		}
@@ -211,8 +209,9 @@ func (p *page) shownTag() tag.Target { return tag.Target{Name: p.tag.Name(), Obj
 
 // showTag makes the page one for that tag. The search field starts with its name.
 func (p *page) showTag(v tag.Target) {
-	p.pageState = p.withRevision(v.Object)
-	p.tag, p.timeline = p.tag.WithName(v.Name), p.timeline.WithDraft(p.timeline.Draft().WithText(v.Name))
+	p.installPageState(p.withRevision(v.Object))
+	p.tag = p.tag.WithName(v.Name)
+	p.installTimeline(p.timeline.WithDraft(p.timeline.Draft().WithText(v.Name)))
 }
 
 // savedSearchText is the search text of a saved page. A tag page keeps its name
@@ -240,4 +239,15 @@ func tagUIState(p *page) *tag.Summary {
 		request = c.Execution.Result.RequestID
 	}
 	return tag.Summarize(p.shownTag(), p.tagContent, request)
+}
+
+func (p *page) showRecentTag(target tag.Target, content tag.Content) {
+	p.showTag(target)
+	p.tagContent = content
+}
+
+func tagTop(p *page) listTop {
+	reading := p.tagReadingValue()
+	return listTop{at: feature.PresentationSummary{Field: "tag", Size: reading.Y, Serial: p.tag.Moved()},
+		move: func() { p.tag = p.tag.MovedTo(pageview.Reading{X: reading.X}) }}
 }

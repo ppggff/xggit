@@ -88,7 +88,7 @@ func TestSearchStepReadsTheFileOfItsMatch(t *testing.T) {
 	first := p.search.Matches()[0].Path
 	for range len(p.search.Matches()) {
 		a.error = ""
-		result := readRun(t, a, wait, "search.navigate", cmdexec.Args{Direction: "next"})
+		result := readRun(t, a, wait, "search.navigate", searchExample{Direction: "next"})
 		hit, _ := p.search.Selected()
 		if path, _ := p.search.File(); result.Status != "completed" || a.error != "" || !p.search.Ready() || path != hit.Path {
 			t.Fatal(result.Status, a.error, path, hit.Path)
@@ -112,7 +112,7 @@ func TestOnlySearchCommandsMoveTheCursorOfResults(t *testing.T) {
 
 func TestSearchReportCountsOnlyForTheFrameItWasDrawnFrom(t *testing.T) {
 	a, p, _ := resultSearchFixture(t)
-	commands, row := len(a.commands.order), p.search.Row()
+	commands, row := a.commands.Len(), p.search.Row()
 	f, port := drawnSearch(t, a, p)
 	for name, change := range map[string]func(*searchui.Report){
 		"scene":           func(r *searchui.Report) { r.Scene = "other" },
@@ -127,25 +127,25 @@ func TestSearchReportCountsOnlyForTheFrameItWasDrawnFrom(t *testing.T) {
 		r := searchReport(f)
 		r.Actions = []searchui.Action{searchAction(f, "control")}
 		change(&r)
-		if err := a.consumeSearchReport(port, r); err == nil || len(a.commands.order) != commands || p.search.Row() != row {
+		if err := a.consumeSearchReport(port, r); err == nil || a.commands.Len() != commands || p.search.Row() != row {
 			t.Error("accepted another", name, err)
 		}
 	}
 	r := searchReport(f)
 	r.Actions = []searchui.Action{searchAction(f, "control")}
 	p.loadingSnapshot = true
-	if err := a.consumeSearchReport(port, r); err != nil || len(a.commands.order) != commands {
+	if err := a.consumeSearchReport(port, r); err != nil || a.commands.Len() != commands {
 		t.Error("a page that is being restored takes no action", err)
 	}
 	p.loadingSnapshot = false
 	f, port = drawnSearch(t, a, p)
 	r = searchReport(f)
 	r.Actions = []searchui.Action{searchAction(f, "control")}
-	if err := a.consumeSearchReport(port, r); err != nil || len(a.commands.order) != commands+1 || p.search.Row() == row {
+	if err := a.consumeSearchReport(port, r); err != nil || a.commands.Len() != commands+1 || p.search.Row() == row {
 		t.Error("the action of the frame was refused", err, p.search.Row())
 	}
 	late, _ := a.bindSearchCommands(f)
-	if err := a.consumeSearchReport(late, r); err == nil || len(a.commands.order) != commands+1 {
+	if err := a.consumeSearchReport(late, r); err == nil || a.commands.Len() != commands+1 {
 		t.Error("the selection has changed since", err)
 	}
 }
@@ -200,10 +200,10 @@ func TestSearchColumnsStateBelongsToResults(t *testing.T) {
 
 func TestSelectedMatchesOpenOnAPageOfTheirOwn(t *testing.T) {
 	a, p, wait := resultSearchFixture(t)
-	readRun(t, a, wait, "search.select", cmdexec.Args{Mode: "ranges", Cursor: "1", ProjectionToken: resultProjectionToken(p), SelectionToken: resultSelectionToken(p), Ranges: []cmdexec.SelectionRange{{First: "1", Last: "2", Operation: "add"}}})
+	readRun(t, a, wait, "search.select", searchExample{Mode: "ranges", Cursor: "1", ProjectionToken: resultProjectionToken(p), SelectionToken: resultSelectionToken(p), Ranges: []cmdexec.SelectionRange{{First: "1", Last: "2", Operation: "add"}}})
 	hits := p.search.MarkedMatches()
 	pages := a.current().pages.Len()
-	readRun(t, a, wait, "results.open", cmdexec.Args{})
+	readRun(t, a, wait, "results.open", cmdexec.Empty{})
 	q := a.current().current()
 	if a.current().pages.Len() != pages+1 || q == p || q.sourceRev != p.sourceRev || q.timeline.Draft().Text() != p.search.Query().Text || q.search.Query() != p.search.Query() || len(q.search.Matches()) != len(hits) || len(q.search.Subset()) != len(hits) {
 		t.Fatal(len(hits), a.current().pages.Len(), q.sourceRev, q.timeline.Draft().Text(), len(q.search.Matches()), q.search.Subset())

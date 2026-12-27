@@ -86,15 +86,15 @@ func (a *App) consumeCollaborationActions(mount collaborationMount, actions []co
 			continue
 		}
 		if (action.ID == "composer.publish" || action.ID == "collaboration.draft") && !a.reconcileComposerInput(mount, action.ID, &request) {
-			a.error = "草稿已更新，请核对当前内容后重试"
+			a.reportError("草稿已更新，请核对当前内容后重试")
 			break
 		}
 		if id == "collaboration.view" && request.Kind == "edit" && (request.Target == "drafts" || request.Target == "grants") {
-			a.invokeCommand("settings.open", "button", cmdexec.Args{Target: request.Target})
+			a.invokeCommand("settings.open", "button", discussionControlInput{Target: request.Target})
 			continue
 		}
 		if action.ID == "todo.open" || action.ID == "comment.locate" || action.ID == "todo.item.open" {
-			args := cmdexec.Args{Target: request.Target, Source: request.Source, Revision: fmt.Sprint(request.ExpectedRevision)}
+			args := discussionControlInput{Target: request.Target, Source: request.Source, Revision: fmt.Sprint(request.ExpectedRevision)}
 			if action.ID != "todo.item.open" {
 				args.Source, args.Revision = "", ""
 			}
@@ -102,11 +102,11 @@ func (a *App) consumeCollaborationActions(mount collaborationMount, actions []co
 			continue
 		}
 		if id == "clipboard.copy" {
-			a.invokePageCommand(id, "button", mount.owner, mount.page, cmdexec.Args{Kind: request.Kind, Target: request.Target})
+			a.invokePageCommand(id, "button", mount.owner, mount.page, discussionControlInput{Kind: request.Kind, Target: request.Target})
 			continue
 		}
 		if result := a.submitCollaboration(id, request); result.Error != nil {
-			a.error = result.Error.Message
+			a.reportError(result.Error.Message)
 			break
 		}
 	}
@@ -116,4 +116,19 @@ func localDayMillis() int64 {
 	now := time.Now()
 	y, m, d := now.Date()
 	return time.Date(y, m, d, 0, 0, 0, 0, now.Location()).UnixMilli()
+}
+
+type discussionControlInput struct {
+	cmdexec.Empty
+	Source     string `json:"source,omitempty"`
+	Repository string `json:"repository,omitempty"`
+	Page       string `json:"page,omitempty"`
+	Target     string `json:"target,omitempty"`
+	Revision   string `json:"revision,omitempty"`
+	Kind       string `json:"kind,omitempty"`
+}
+
+func (v discussionControlInput) WithOwner(owner cmdexec.Address) cmdexec.Payload {
+	v.Repository, v.Page = owner.Repository, owner.Page
+	return v
 }

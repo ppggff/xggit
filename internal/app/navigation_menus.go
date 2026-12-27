@@ -1,5 +1,8 @@
 package app
 
+// Cross-feature coordination. Build menu actions for a navigation target and validate them
+// against the current projection.
+
 import (
 	"fmt"
 	"slices"
@@ -69,10 +72,17 @@ func (a *App) navigationMenuValid(plan *navigationMenuPlan) bool {
 	}
 	return a.navigationMenuToken(plan.owner) == plan.token
 }
-func (p *navigationMenuPlan) item(label, id string, args cmdexec.Args, disabled, checked bool) navigationview.MenuItem {
-	if d, ok := findCommand(id); ok && args.Page == "" && p.page != nil && commandNeedsPage(d, args) {
+func (p *navigationMenuPlan) item(label, id string, args referenceMenuInput, disabled, checked bool) navigationview.MenuItem {
+	if p.needsMenuPage(id, args.Page, commandInput{Kind: args.Kind, Panel: args.Panel}) {
 		args.Page = p.page.id
 	}
+	return recordMenuItem(p, label, id, args, disabled, checked)
+}
+func (p *navigationMenuPlan) needsMenuPage(id, pageID string, selectors commandInput) bool {
+	d, ok := findCommand(id)
+	return ok && pageID == "" && p.page != nil && commandNeedsPage(d, selectors)
+}
+func recordMenuItem[T cmdexec.Payload](p *navigationMenuPlan, label, id string, args T, disabled, checked bool) navigationview.MenuItem {
 	request := UICommandRequest{Version: UICommandSchema, ID: id, Arguments: cmdexec.EncodeArgs(args), Source: "menu"}
 	key := p.token + ":" + id + ":" + cmdkernel.Key(request.Arguments)
 	p.requests[key] = request
@@ -94,14 +104,14 @@ func (a *App) navigationReferenceMenu(plan *navigationMenuPlan, row sideRow) []n
 		}
 		for _, item := range kinds {
 			if value, err := a.copyMetadata(s, plan.page, item.kind, target); err == nil {
-				items = append(items, plan.item(a.tr(item.label), "clipboard.copy", cmdexec.Args{Repository: owner, Page: plan.page.id, Kind: item.kind, Target: target, Revision: clipboardKey(value)}, false, false))
+				items = append(items, plan.item(a.tr(item.label), "clipboard.copy", referenceMenuInput{Repository: owner, Page: plan.page.id, Kind: item.kind, Target: target, Revision: clipboardKey(value)}, false, false))
 			}
 		}
 		if len(items) > 0 {
 			items = append(items, navigationview.MenuItem{Separator: true})
 		}
 	}
-	locate := cmdexec.Args{Repository: owner, Target: row.Target, Worktree: s.repo.Path}
+	locate := referenceMenuInput{Repository: owner, Target: row.Target, Worktree: s.repo.Path}
 	if plan.page != nil {
 		locate.Page = plan.page.id
 		locate.Worktree = plan.page.repo.Path
@@ -113,14 +123,14 @@ func (a *App) navigationReferenceMenu(plan *navigationMenuPlan, row sideRow) []n
 		}
 	}
 	if row.Kind == "worktree" {
-		args := cmdexec.Args{Repository: owner, Path: row.Path}
+		args := referenceMenuInput{Repository: owner, Path: row.Path}
 		if plan.page != nil {
 			args.Page = plan.page.id
 		}
 		return append(items, plan.item(a.tr("切换到此工作区"), "worktree.activate", args, plan.page == nil, false), plan.item(a.tr("定位工作区 HEAD"), "history.locate", locate, plan.primary == nil, false))
 	}
 	if row.Kind == "tag" {
-		args := cmdexec.Args{Repository: owner, Target: row.Target, Worktree: s.repo.Path}
+		args := referenceMenuInput{Repository: owner, Target: row.Target, Worktree: s.repo.Path}
 		if plan.page != nil {
 			args.Page = plan.page.id
 		}
@@ -135,12 +145,12 @@ func (a *App) navigationReferenceMenu(plan *navigationMenuPlan, row sideRow) []n
 	hasHistory := refname.HasHistory(s.refs, row.Target)
 	items = append(items, plan.item(a.tr("定位到提交"), "history.locate", locate, !hasHistory || plan.primary == nil, false))
 	if s.current().dynamicReferences() && refname.IsReference(row.Kind) && hasHistory {
-		items = append(items, plan.item(a.tr("只显示此引用的历史"), "history.scope", cmdexec.Args{Repository: owner, Mode: "only", Target: row.Target}, false, false), plan.item(a.tr("加入选定引用范围"), "history.scope", cmdexec.Args{Repository: owner, Mode: "include", Target: row.Target, Enabled: cmdexec.Bool(true)}, false, s.current().timeline.Includes(row.Target)))
+		items = append(items, plan.item(a.tr("只显示此引用的历史"), "history.scope", referenceMenuInput{Repository: owner, Mode: "only", Target: row.Target}, false, false), plan.item(a.tr("加入选定引用范围"), "history.scope", referenceMenuInput{Repository: owner, Mode: "include", Target: row.Target, Enabled: cmdexec.Bool(true)}, false, s.current().timeline.Includes(row.Target)))
 		mode, label, enabled := "hide", "隐藏此引用", cmdexec.Bool(true)
 		if s.current().timeline.Excludes(row.Target) {
 			mode, label, enabled = "restore", "恢复此引用", nil
 		}
-		items = append(items, plan.item(a.tr(label), "history.scope", cmdexec.Args{Repository: owner, Mode: mode, Target: row.Target, Enabled: enabled}, false, false))
+		items = append(items, plan.item(a.tr(label), "history.scope", referenceMenuInput{Repository: owner, Mode: mode, Target: row.Target, Enabled: enabled}, false, false))
 	}
 	if row.Group == "收藏" || refname.IsReference(row.Kind) || row.Kind == "commit" {
 		label := strings.TrimPrefix(row.Label, "★ ")
@@ -148,7 +158,7 @@ func (a *App) navigationReferenceMenu(plan *navigationMenuPlan, row sideRow) []n
 			label = refname.Label(row.Target)
 		}
 		item := bookmark.Bookmark{Kind: row.Kind, Target: row.Target, Path: row.Path, Label: label}
-		items = append(items, plan.item(a.tr("收藏 / 取消收藏"), "favorite.set", cmdexec.Args{Repository: owner, Kind: item.Kind, Target: item.Target, Path: item.Path, Name: item.Label, Enabled: cmdexec.Bool(bookmark.Index(a.prefs.Stars[s.repo.Identity()], item) < 0)}, false, false))
+		items = append(items, plan.item(a.tr("收藏 / 取消收藏"), "favorite.set", referenceMenuInput{Repository: owner, Kind: item.Kind, Target: item.Target, Path: item.Path, Name: item.Label, Enabled: cmdexec.Bool(bookmark.Index(a.prefs.Stars[s.repo.Identity()], item) < 0)}, false, false))
 	}
 	return items
 }
@@ -166,7 +176,32 @@ func (a *App) navigationFavoriteMoveMenu(plan *navigationMenuPlan, row sideRow) 
 		label, direction string
 		disabled         bool
 	}{{"上移收藏", "up", at <= 0}, {"下移收藏", "down", at < 0 || at >= len(positions)-1}, {"置顶收藏", "first", at <= 0}, {"置底收藏", "last", at < 0 || at >= len(positions)-1}} {
-		children = append(children, plan.item(a.tr(choice.label), "favorite.move", cmdexec.Args{Repository: a.repositoryCommandKey(s), Kind: item.Kind, Target: item.Target, Path: item.Path, Direction: choice.direction}, choice.disabled, false))
+		children = append(children, plan.item(a.tr(choice.label), "favorite.move", referenceMenuInput{Repository: a.repositoryCommandKey(s), Kind: item.Kind, Target: item.Target, Path: item.Path, Direction: choice.direction}, choice.disabled, false))
 	}
 	return []navigationview.MenuItem{{Label: a.tr("调整收藏顺序"), Children: children}, {Separator: true}}
+}
+
+type referenceMenuInput struct {
+	cmdexec.Empty
+	FoldersFirst    *bool  `json:"foldersFirst,omitempty"`
+	StarredFirst    *bool  `json:"starredFirst,omitempty"`
+	Reset           *bool  `json:"reset,omitempty"`
+	Worktree        string `json:"worktree,omitempty"`
+	ProjectionToken string `json:"projectionToken,omitempty"`
+	Enabled         *bool  `json:"enabled,omitempty"`
+	Sort            string `json:"sort,omitempty"`
+	Mode            string `json:"mode,omitempty"`
+	Group           string `json:"group,omitempty"`
+	Name            string `json:"name,omitempty"`
+	Direction       string `json:"direction,omitempty"`
+	Repository      string `json:"repository,omitempty"`
+	Page            string `json:"page,omitempty"`
+	Target          string `json:"target,omitempty"`
+	Path            string `json:"path,omitempty"`
+	Revision        string `json:"revision,omitempty"`
+	Kind            string `json:"kind,omitempty"`
+	Panel           string `json:"panel,omitempty"`
+	Tree            string `json:"tree,omitempty"`
+	Visible         *bool  `json:"visible,omitempty"`
+	Expanded        *bool  `json:"expanded,omitempty"`
 }

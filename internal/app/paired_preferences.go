@@ -1,5 +1,8 @@
 package app
 
+// Cross-feature coordination. Prepare and write the preference checkpoint paired with a
+// recoverable workspace update.
+
 import (
 	"errors"
 	"fmt"
@@ -40,7 +43,7 @@ func (a *App) preparePairedPreferenceSnapshot(stored prefs) (*pairedPreferenceSn
 	if err = w.store.Save(before); err != nil {
 		return nil, err
 	}
-	w.persisted = true
+	w.confirmWorkspaceSave()
 	v := &pairedPreferenceSnapshot{store: w.store, before: before}
 	if err = v.after.UnmarshalJSON(before); err != nil {
 		return nil, err

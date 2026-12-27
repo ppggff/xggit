@@ -29,11 +29,11 @@ func TestFoldSuggestionsUseAllAndOnlyCurrentCommits(t *testing.T) {
 	if len(folded.Rows) >= p.timeline.Len() {
 		t.Fatal("expected hidden side branch")
 	}
-	a.commands.panel.State = a.commands.panel.WithForm(a.commands.panel.ID(), map[string]string{"page": p.id})
+	a.commandPanel.State = a.commandPanel.WithForm(a.commandPanel.ID(), map[string]string{"page": p.id})
 	for _, layout := range []graph.Layout{full, folded, full.CloneRows(), graph.BuildPublished(p.timeline.Commits(), nil), {}} {
 		p.timeline = p.timeline.WithGraph(layout)
 		for _, q := range []string{"", "merge", "rg", "e", "b", "stale", "unknown", "a"} {
-			a.commands.panel.State = a.commands.panel.WithField("target", q)
+			a.commandPanel.State = a.commandPanel.WithField("target", q)
 			got := a.commandSuggestions("history.fold", "target")
 			want := allParameterSuggestions([]string{"merge", "right", "b"}, q)
 			if !slices.Equal(got, want) || (got == nil) != (want == nil) {
@@ -53,7 +53,7 @@ func TestFoldSuggestionsUseAllAndOnlyCurrentCommits(t *testing.T) {
 		nextCanFold["new"] = true
 		p.timeline = p.timeline.WithCanFold(nextCanFold)
 	}
-	a.commands.panel.State = a.commands.panel.WithField("target", "")
+	a.commandPanel.State = a.commandPanel.WithField("target", "")
 	if got := a.commandSuggestions("history.fold", "target"); !slices.Equal(got, []string{"b", "merge", "new"}) {
 		t.Fatal("used stale positions", got)
 	}

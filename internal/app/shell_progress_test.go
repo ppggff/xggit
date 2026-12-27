@@ -48,7 +48,7 @@ func TestShellProgressCommitReadingDelayAndCancellation(t *testing.T) {
 			settleKeyboard(tt)
 			bellBefore, _ := tt.Find("通知记录")
 			target := p.timeline.ID(1)
-			selection := selectHistory(t, a, p, cmdexec.Args{Mode: "replace", Commits: []string{target}})
+			selection := selectHistory(t, a, p, historyChoiceInput{Mode: "replace", Commits: []string{target}})
 			if selection.Status != "accepted" || !p.detailJob.Busy {
 				t.Fatal(selection)
 			}
@@ -107,9 +107,9 @@ func TestShellProgressIgnoresReplacingTaskAndPage(t *testing.T) {
 		t.Fatal("missing original cancel request")
 	}
 	report := shellui.Report{Scene: f.scene, Token: f.token, Actions: []shellui.Action{{Scene: f.scene, Token: f.token, Key: f.model.Cancel.Key, Source: "button"}}}
-	count := len(a.commands.order)
+	count := a.commands.Len()
 	p.detailJob.Seq++
-	if err := a.consumeShellStatus(f, report); err != nil || !p.detailJob.Busy || len(a.commands.order) != count {
+	if err := a.consumeShellStatus(f, report); err != nil || !p.detailJob.Busy || a.commands.Len() != count {
 		t.Fatal("stale progress issued a command against a replacement", err)
 	}
 	p.detailJob.Seq--
@@ -117,7 +117,7 @@ func TestShellProgressIgnoresReplacingTaskAndPage(t *testing.T) {
 	s.pages.Select(other)
 	other.referenceJob = cmdexec.Slot{Busy: true, Seq: 1}
 	s.moduleJob = cmdexec.Slot{Busy: true, Seq: 1}
-	if err := a.consumeShellStatus(f, report); err != nil || !p.detailJob.Busy || len(a.commands.order) != count || a.UIState().Activity.Progress != nil {
+	if err := a.consumeShellStatus(f, report); err != nil || !p.detailJob.Busy || a.commands.Len() != count || a.UIState().Activity.Progress != nil {
 		t.Fatal("stale action remained or a passive read became foreground after switching tabs", err)
 	}
 }

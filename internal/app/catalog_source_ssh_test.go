@@ -5,7 +5,6 @@ import (
 	"strings"
 	"testing"
 	"time"
-	"xggit/internal/cmdexec"
 )
 
 func TestCatalogSourceRealSSHInstallFailureRetryAndCancellation(t *testing.T) {
@@ -26,7 +25,7 @@ func TestCatalogSourceRealSSHInstallFailureRetryAndCancellation(t *testing.T) {
 		}
 	})
 	q := fileSelectionQueue(a)
-	r := waitReadLifecycle(t, a, q, a.ExecuteUICommand(a.pageExportRequest("repo.source.configure", cmdexec.Args{Repository: base.SourceID, Kind: "ssh-git", Host: f.Host, Path: f.Repo, Adapter: "ssh-native", Git: dir + "/git"})))
+	r := waitReadLifecycle(t, a, q, a.ExecuteUICommand(a.pageExportRequest("repo.source.configure", sourceExample{Repository: base.SourceID, Kind: "ssh-git", Host: f.Host, Path: f.Repo, Adapter: "ssh-native", Git: dir + "/git"})))
 	data := r.Data.(catalogSourceResult)
 	remote := a.current()
 	if r.Status != "completed" || !data.Validated || !data.CatalogSaved || !data.SnapshotSaved || !data.Installed || !data.ReadingReady || data.Retired != 1 || remote == local || remote.repo.Endpoint.Host == "" || len(presentationFacts(r, "repository.reconfigured")) != 1 || len(presentationFacts(r, "repository.closed")) != 1 {
@@ -36,7 +35,7 @@ func TestCatalogSourceRealSSHInstallFailureRetryAndCancellation(t *testing.T) {
 	p := remote.current()
 	p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("remote source raw input"))
 	f.remote(t, "cp "+owned+"/git "+owned+"/git-next\nchmod 700 "+owned+"/git-next")
-	r = a.ExecuteUICommand(a.pageExportRequest("repo.source.configure", cmdexec.Args{Repository: ref.SourceID, Git: dir + "/git-next"}))
+	r = a.ExecuteUICommand(a.pageExportRequest("repo.source.configure", sourceExample{Repository: ref.SourceID, Git: dir + "/git-next"}))
 	validation := receiveProfileCallback(t, q)
 	f.remote(t, "printf fail > "+owned+"/mode")
 	validation()
@@ -47,7 +46,7 @@ func TestCatalogSourceRealSSHInstallFailureRetryAndCancellation(t *testing.T) {
 		t.Fatal("actual SSH body failure lost installed prefix", r.Status, r.Error, data)
 	}
 	f.remote(t, "printf normal > "+owned+"/mode")
-	r = a.ExecuteUICommand(a.pageExportRequest("repo.source.configure", cmdexec.Args{Repository: ref.SourceID, Git: dir + "/git-next"}))
+	r = a.ExecuteUICommand(a.pageExportRequest("repo.source.configure", sourceExample{Repository: ref.SourceID, Git: dir + "/git-next"}))
 	admitted := a.catalog.Slot().Binding.Info()
 	r = waitReadLifecycle(t, a, q, r)
 	data = r.Data.(catalogSourceResult)
@@ -60,7 +59,7 @@ func TestCatalogSourceRealSSHInstallFailureRetryAndCancellation(t *testing.T) {
 		}
 	}
 	f.remote(t, "printf slow > "+owned+"/mode")
-	r = a.ExecuteUICommand(a.pageExportRequest("repo.source.configure", cmdexec.Args{Repository: ref.SourceID, Git: dir + "/git-next"}))
+	r = a.ExecuteUICommand(a.pageExportRequest("repo.source.configure", sourceExample{Repository: ref.SourceID, Git: dir + "/git-next"}))
 	deadline := time.Now().Add(12 * time.Second)
 	var pids []string
 	for time.Now().Before(deadline) {

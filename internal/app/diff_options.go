@@ -1,5 +1,8 @@
 package app
 
+// Cross-feature coordination. Resolve the page's displayed diff options against its reading
+// preferences.
+
 import (
 	"fmt"
 	"strconv"

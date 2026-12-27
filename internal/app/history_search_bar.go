@@ -1,7 +1,7 @@
 package app
 
-// Native mount. Assemble search controls and the visible term selections for the
-// history frame.
+// Native mount. Assemble search controls and the visible term selections for the history
+// frame.
 
 import (
 	"fmt"
@@ -25,7 +25,7 @@ func (f *historyFrame) termChips(v *historyview.Values, terms []gitread.HistoryT
 	}
 	selected := f.page.timeline.SelectionForTerms(scope, terms)
 	groups := searchterm.Groups(terms)
-	copyAction := f.item(f.tr("复制搜索表达式"), "clipboard.copy", cmdexec.Args{Kind: "condition", Target: copyTarget}, false, false)
+	copyAction := f.item(f.tr("复制搜索表达式"), "clipboard.copy", historyMenuInput{Kind: "condition", Target: copyTarget}, false, false)
 	for i, t := range terms {
 		target := strconv.Itoa(i)
 		label := f.tr(t.Kind)
@@ -39,21 +39,21 @@ func (f *historyFrame) termChips(v *historyview.Values, terms []gitread.HistoryT
 			label = "NOT " + label
 		}
 		label += "：" + t.Text
-		click := f.control(label, "search", "search.input", cmdexec.Args{Target: "term:" + target}, false, false)
+		click := f.control(label, "search", "search.input", historyMenuInput{Target: "term:" + target}, false, false)
 		if locate {
-			click = f.control(label, "search", id, cmdexec.Args{Mode: "edit", Target: target}, false, false)
+			click = f.control(label, "search", id, historyMenuInput{Mode: "edit", Target: target}, false, false)
 		}
 		if locate == v.LocateMode {
 			v.LastTerm = click
 		}
 		control := func(name, mode, icon string) historyview.Control {
-			return f.control(name, icon, id, cmdexec.Args{Mode: mode, Target: target}, false, false)
+			return f.control(name, icon, id, historyMenuInput{Mode: mode, Target: target}, false, false)
 		}
-		menu := []historyview.MenuItem{f.item(f.tr("排除"), id, cmdexec.Args{Mode: "exclude", Target: target}, false, t.Exclude)}
+		menu := []historyview.MenuItem{f.item(f.tr("排除"), id, historyMenuInput{Mode: "exclude", Target: target}, false, t.Exclude)}
 		marked := selected.Anchor >= 0 && i >= min(selected.Anchor, selected.End) && i <= max(selected.Anchor, selected.End)
-		mark := f.item(f.tr("选择条件"), "search.input", cmdexec.Args{Target: "mark:" + scope + ":" + target}, false, false)
+		mark := f.item(f.tr("选择条件"), "search.input", historyMenuInput{Target: "mark:" + scope + ":" + target}, false, false)
 		if marked {
-			menu = append(menu, f.item(f.tr("添加分组"), id, cmdexec.Args{Mode: "group", Target: selected.RangeTarget()}, false, false))
+			menu = append(menu, f.item(f.tr("添加分组"), id, historyMenuInput{Mode: "group", Target: selected.RangeTarget()}, false, false))
 		}
 		menu = append(menu, mark, copyAction)
 		chip := historyview.Condition{Key: click.Key, Disabled: click.Disabled, Label: label, Accessible: label, Tooltip: label + " · " + f.tr("Shift 点击选择范围"), Icon: "search", Remove: control(f.tr("移除筛选条件：")+label, "remove", "close"), Menu: menu, Mark: mark.Key, Highlighted: marked}
@@ -63,13 +63,13 @@ func (f *historyFrame) termChips(v *historyview.Values, terms []gitread.HistoryT
 			}
 			target := g.Target()
 			groupMenu := []historyview.MenuItem{
-				f.item(f.tr("取消分组"), id, cmdexec.Args{Mode: "ungroup", Target: target}, false, false),
-				f.item(f.tr("排除整组"), id, cmdexec.Args{Mode: "negate-group", Target: target}, false, g.Negative),
-				f.item(f.tr("删除整组"), id, cmdexec.Args{Mode: "remove-group", Target: target}, false, false),
+				f.item(f.tr("取消分组"), id, historyMenuInput{Mode: "ungroup", Target: target}, false, false),
+				f.item(f.tr("排除整组"), id, historyMenuInput{Mode: "negate-group", Target: target}, false, g.Negative),
+				f.item(f.tr("删除整组"), id, historyMenuInput{Mode: "remove-group", Target: target}, false, false),
 				copyAction,
 			}
 			marker := func(label string) historyview.GroupMark {
-				item := f.item(label, "search.input", cmdexec.Args{Target: "pair:" + scope + ":" + target}, false, selected.Pair == target)
+				item := f.item(label, "search.input", historyMenuInput{Target: "pair:" + scope + ":" + target}, false, selected.Pair == target)
 				return historyview.GroupMark{Key: item.Key, Label: label, Active: item.Checked, Depth: g.Depth, Menu: groupMenu}
 			}
 			if g.First == i {
@@ -112,13 +112,13 @@ func (a *App) historySearchBar(f *historyFrame, v *historyview.Values, locate hi
 		if v.Kind == "" {
 			v.Kind = "commit"
 		}
-		v.RegexpControl = f.control(f.tr("正则表达式"), "regex", "history.find", cmdexec.Args{Regexp: cmdexec.Bool(!find.Regexp)}, false, find.Regexp)
-		v.Pin = f.control("＋", "", "history.find", cmdexec.Args{Mode: "pin"}, strings.TrimSpace(find.Query) == "", false)
+		v.RegexpControl = f.control(f.tr("正则表达式"), "regex", "history.find", historyMenuInput{Regexp: cmdexec.Bool(!find.Regexp)}, false, find.Regexp)
+		v.Pin = f.control("＋", "", "history.find", historyMenuInput{Mode: "pin"}, strings.TrimSpace(find.Query) == "", false)
 		v.Pin.Tooltip = f.tr("固定定位条件") + " ⌘↵"
 		terms, _ := gitread.DecodeTerms(find.Pinned)
 		f.termChips(v, terms, true)
 		if len(locate.terms) > 0 {
-			v.More = append(v.More, f.item(f.tr("将定位条件转为过滤"), "history.search", cmdexec.Args{Mode: "convert"}, locate.draftErr != nil, false))
+			v.More = append(v.More, f.item(f.tr("将定位条件转为过滤"), "history.search", historyMenuInput{Mode: "convert"}, locate.draftErr != nil, false))
 		}
 		switch locate.action {
 		case "retry":
@@ -126,13 +126,13 @@ func (a *App) historySearchBar(f *historyFrame, v *historyview.Values, locate hi
 			if locate.status == "canceled" {
 				v.Progress = f.tr("已取消")
 			}
-			v.ProgressAction = f.control(f.tr("重试"), "refresh", "history.find", cmdexec.Args{Mode: locate.action}, false, false)
+			v.ProgressAction = f.control(f.tr("重试"), "refresh", "history.find", historyMenuInput{Mode: locate.action}, false, false)
 			if locate.failure != "" {
 				v.ProgressAction.Tooltip += " " + locate.failure
 			}
 		case "cancel":
 			v.Progress = f.tr("搜索中…")
-			v.ProgressAction = f.control(f.tr("取消定位"), "stop", "history.find", cmdexec.Args{Mode: locate.action}, false, false)
+			v.ProgressAction = f.control(f.tr("取消定位"), "stop", "history.find", historyMenuInput{Mode: locate.action}, false, false)
 		}
 		if locate.incomplete() && count == 0 {
 			v.FindStatus = ""
@@ -156,20 +156,21 @@ func (a *App) historySearchBar(f *historyFrame, v *historyview.Values, locate hi
 			if p.timeline.Draft().Term() != "" {
 				mode = "replace"
 			}
-			v.Search = f.control(f.tr("搜索"), "search", "history.search", cmdexec.Args{Mode: mode, Target: p.timeline.Draft().Term()}, false, false)
-			v.ClearQuery = f.control(f.tr("清除历史搜索"), "close", "search.input", cmdexec.Args{Query: cmdexec.Text("")}, false, false)
+			v.Search = f.control(f.tr("搜索"), "search", "history.search", historyMenuInput{Mode: mode, Target: p.timeline.Draft().Term()}, false, false)
+			v.ClearQuery = f.control(f.tr("清除历史搜索"), "close", "search.input", historyMenuInput{Query: cmdexec.Text("")}, false, false)
 		}
 		filter := p.historyFilter()
 		if filter.action == "cancel" {
 			v.Progress = f.tr("筛选中…")
-			v.ProgressAction = f.control(f.tr("取消筛选"), "stop", "task.cancel", a.cancelArguments(p.jobRefs(f.owner)[pageHistorySlot]), false, false)
+			job := a.cancelArguments(p.jobRefs(f.owner)[pageHistorySlot])
+			v.ProgressAction = f.control(f.tr("取消筛选"), "stop", "task.cancel", historyMenuInput{Job: job.Job, Generation: job.Generation, Repository: job.Repository, Page: job.Page}, false, false)
 		} else if failed := filter.failure; failed != nil && filter.inline {
 			label, tip := f.tr("重试失败查询"), failed.Error
 			v.Progress = f.tr("筛选失败")
 			if filter.status == "canceled" {
 				v.Progress, label, tip = f.tr("已取消"), f.tr("重试"), f.tr("重试")
 			}
-			v.ProgressAction = f.control(label, "refresh", "page.query.retry", cmdexec.Args{}, filter.action != "retry", false)
+			v.ProgressAction = f.control(label, "refresh", "page.query.retry", historyMenuInput{}, filter.action != "retry", false)
 			v.ProgressAction.Tooltip = tip
 		}
 	}
@@ -208,7 +209,7 @@ func (a *App) historySearchBar(f *historyFrame, v *historyview.Values, locate hi
 		if p.timeline.ConditionsHidden() {
 			label, icon = fmt.Sprintf(f.tr("条件 · %d"), n), ""
 		}
-		v.HideConditions = f.control(label, icon, "layout.panel", cmdexec.Args{Panel: "conditions", Visible: cmdexec.Bool(p.timeline.ConditionsHidden())}, false, false)
+		v.HideConditions = f.control(label, icon, "layout.panel", historyMenuInput{Panel: "conditions", Visible: cmdexec.Bool(p.timeline.ConditionsHidden())}, false, false)
 		if p.timeline.ConditionsHidden() {
 			v.HideConditions.Tooltip = f.tr("展开已应用条件")
 		}

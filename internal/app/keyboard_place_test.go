@@ -34,10 +34,10 @@ func TestKeyboardPlaceDescribesWhatIsInFront(t *testing.T) {
 		"message":     {func() { a.messagePanel = a.messagePanel.WithOpen(true) }, func(v *keyboard.Place) { v.Covered = true }},
 		"choosing":    {func() { a.chooseJob.Busy = true }, func(v *keyboard.Place) { v.Covered = true }},
 		"version":     {func() { a.versions.State = versions.Restore(versions.Saved{Open: true}) }, func(v *keyboard.Place) { v.Covered = true }},
-		"library":     {func() { a.commands.library = a.commands.library.WithVisibility(true, a.commands.library.Session()) }, func(v *keyboard.Place) { v.Covered = true }},
+		"library":     {func() { a.commandLibrary = a.commandLibrary.WithVisibility(true, a.commandLibrary.Session()) }, func(v *keyboard.Place) { v.Covered = true }},
 		"action":      {func() { showHistory(a, true) }, func(v *keyboard.Place) { v.Covered = true }},
 		"navigation":  {func() { a.navigator = a.navigator.WithOpen(true) }, func(v *keyboard.Place) { v.Covered = true }},
-		"form":        {func() { a.commands.panel.State = a.commands.panel.WithVisibility(true, a.commands.panel.Session()) }, func(v *keyboard.Place) { v.Palette = true }},
+		"form":        {func() { a.commandPanel.State = a.commandPanel.WithVisibility(true, a.commandPanel.Session()) }, func(v *keyboard.Place) { v.Palette = true }},
 		"unavailable": {func() { s.unavailable = savedPlaceholder(savedSession{}) }, func(v *keyboard.Place) { v.Unavailable = true }},
 		"source":      {func() { p.preview = 1 }, func(v *keyboard.Place) { v.Text = keyboard.Source }},
 		"rendered":    {func() { p.preview = 2 }, func(v *keyboard.Place) { v.Text = "" }},
@@ -65,7 +65,7 @@ func TestKeyboardPlaceDescribesWhatIsInFront(t *testing.T) {
 		s.unavailable, p.pageState = session, state
 		p.preview, p.commit, p.loadingSnapshot, p.fileJob, p.files = preview, commit, loading, job, files
 		p.fileBody = p.fileBody.WithNotice(module, large, p.fileBody.Size(), p.fileBody.DiffSize())
-		a.messagePanel, a.chooseJob.Busy, a.commands.library, a.navigator, a.commands.panel.State = a.messagePanel.WithOpen(false), false, a.commands.library.WithVisibility(false, a.commands.library.Session()), a.navigator.WithOpen(false), a.commands.panel.WithVisibility(false, a.commands.panel.Session())
+		a.messagePanel, a.chooseJob.Busy, a.commandLibrary, a.navigator, a.commandPanel.State = a.messagePanel.WithOpen(false), false, a.commandLibrary.WithVisibility(false, a.commandLibrary.Session()), a.navigator.WithOpen(false), a.commandPanel.WithVisibility(false, a.commandPanel.Session())
 		a.versions.State = versions.State{}
 		showHistory(a, false)
 	}
@@ -110,9 +110,9 @@ func TestShortcutsStopWhereTheyNoLongerBelong(t *testing.T) {
 	}
 	runs := func(f shortcutFrame, key string) bool {
 		t.Helper()
-		before := len(a.commands.order)
+		before := a.commands.Len()
 		done := a.consumeShortcut(f, key)
-		if ran := len(a.commands.order) != before; ran != done {
+		if ran := a.commands.Len() != before; ran != done {
 			t.Fatal("result and command differ", key, a.error)
 		}
 		return done
@@ -149,7 +149,7 @@ func TestShortcutsStopWhereTheyNoLongerBelong(t *testing.T) {
 	if !runs(f, focus) || a.keyboard.Waiting().Target != "sidebar" {
 		t.Fatal(a.error, a.keyboard)
 	}
-	id := a.commands.order[len(a.commands.order)-1]
+	id := a.commands.LatestID()
 	r, _ := a.UICommandResult(id)
 	if r.Target == nil || r.Target.Owner.PageID != p.id {
 		t.Fatalf("%+v", r)
@@ -222,19 +222,19 @@ func TestStepsFollowTheListInFront(t *testing.T) {
 func TestStepCommandOfAPage(t *testing.T) {
 	a, _, wait := readingFixture(t)
 	w := keyboardWindow{a}
-	readRun(t, a, wait, "history.filters.clear", cmdexec.Args{})
+	readRun(t, a, wait, "history.filters.clear", cmdexec.Empty{})
 	if got := w.Step(); got != "" {
 		t.Fatal("step without hits", got)
 	}
-	readRun(t, a, wait, "history.find", cmdexec.Args{Mode: "set", Query: cmdexec.Text("Reading Fixture")})
+	readRun(t, a, wait, "history.find", historyMenuInput{Mode: "set", Query: cmdexec.Text("Reading Fixture")})
 	if got := w.Step(); got != "history.find" {
 		t.Fatal(got)
 	}
-	readRun(t, a, wait, "history.find", cmdexec.Args{Mode: "cancel"})
+	readRun(t, a, wait, "history.find", historyMenuInput{Mode: "cancel"})
 	if got := w.Step(); got != "" {
 		t.Fatal("step through a find that was given up", got)
 	}
-	readRun(t, a, wait, "code.search", cmdexec.Args{Query: cmdexec.Text("e")})
+	readRun(t, a, wait, "code.search", historyExample{Query: cmdexec.Text("e")})
 	if got := w.Step(); got != "search.navigate" {
 		t.Fatal(got)
 	}
@@ -253,7 +253,7 @@ func TestFocusUpdatesTheCurrentVisitOnly(t *testing.T) {
 	s.navigation = navigation{}
 	s.navigation = pushVisit(s.navigation, navigationSnapshot(p))
 	p.timeline = p.timeline.WithMore(!p.timeline.More())
-	r := a.invokeCommand("ui.focus", "test", cmdexec.Args{Page: p.id, Target: "content"})
+	r := a.invokeCommand("ui.focus", "test", panelExample{Page: p.id, Target: "content"})
 	if r.Status != "completed" || s.navigation.Len() != 1 || s.navigation.At(0).more != p.timeline.More() {
 		t.Fatal(r, s.navigation)
 	}
@@ -294,12 +294,12 @@ func TestRefusedFocusShowsNothing(t *testing.T) {
 	}
 	layout := h.Layout()
 	layout.Files = false
-	if err := h.Show(e, layout, h.State(), nil); err == nil || e.Result.Error == nil || e.Result.Error.Code != "publication_failed" || p.filesHidden {
-		t.Fatal(err, e.Result.Error, p.filesHidden)
+	if err := h.Show(e, layout, h.State(), nil); err == nil || e.Result.Error == nil || e.Result.Error.Code != "publication_failed" || p.files.Hidden() {
+		t.Fatal(err, e.Result.Error, p.files.Hidden())
 	}
 	s.pages = workspacenav.Tabs[*page]{}
-	if err := h.Show(e, layout, h.State(), nil); err == nil || p.filesHidden {
-		t.Fatal(err, p.filesHidden)
+	if err := h.Show(e, layout, h.State(), nil); err == nil || p.files.Hidden() {
+		t.Fatal(err, p.files.Hidden())
 	}
 }
 
@@ -308,7 +308,7 @@ func TestFocusKeepsTheChoiceOfTheSidebarUnlessAsked(t *testing.T) {
 	a.prefs.SidebarHidden = true
 	p.info = p.info.WithFocused(true)
 	a.resume.restoreFocus = "page/" + p.id + "/diff"
-	r := a.invokeCommand("ui.focus", "test", cmdexec.Args{Page: p.id, Target: "history"})
+	r := a.invokeCommand("ui.focus", "test", panelExample{Page: p.id, Target: "history"})
 	if r.Status != "completed" || !a.prefs.SidebarHidden || p.info.Focused() || a.resume.restoreFocus != "" {
 		t.Fatal(r, a.prefs.SidebarHidden, p.info.Focused(), a.resume.restoreFocus)
 	}
@@ -317,7 +317,7 @@ func TestFocusKeepsTheChoiceOfTheSidebarUnlessAsked(t *testing.T) {
 		t.Fatal(a.UIState().Focus)
 	}
 	a.resume.restoreFocus = "page/" + p.id + "/query"
-	a.invokeCommand("ui.focus", "test", cmdexec.Args{Page: p.id, Target: "files"})
+	a.invokeCommand("ui.focus", "test", panelExample{Page: p.id, Target: "files"})
 	if a.keyboardSnapshot().RestoringKey != "" {
 		t.Fatal("a new request leaves the focus of the last run waiting")
 	}
@@ -341,7 +341,7 @@ func TestShortcutsWorkWithoutARepository(t *testing.T) {
 	}
 	for i, v := range f.entries {
 		if v.Command == "commands.open" {
-			if !a.consumeShortcut(f, f.model().Entries()[i].ID) || !a.commands.panel.Open() {
+			if !a.consumeShortcut(f, f.model().Entries()[i].ID) || !a.commandPanel.Open() {
 				t.Fatal(a.error)
 			}
 			return
@@ -354,7 +354,7 @@ func TestFocusOfTheLastRunComesBackOnce(t *testing.T) {
 	a, _, p, tt := keyboardFixture(t)
 	query := pageFocusKey(p, "query")
 	a.resume.restoreFocus = query
-	a.commands.panel.State = a.commands.panel.WithVisibility(true, a.commands.panel.Session())
+	a.commandPanel.State = a.commandPanel.WithVisibility(true, a.commandPanel.Session())
 	for _, key := range []string{query, keyboard.ListKey(a.current().repo.Identity())} {
 		a.resume.restoreFocus = key
 		settleKeyboard(tt)
@@ -363,7 +363,7 @@ func TestFocusOfTheLastRunComesBackOnce(t *testing.T) {
 		}
 	}
 	a.resume.restoreFocus, a.resume.focus = query, ""
-	a.commands.panel.State = a.commands.panel.WithVisibility(false, a.commands.panel.Session())
+	a.commandPanel.State = a.commandPanel.WithVisibility(false, a.commandPanel.Session())
 	settleKeyboard(tt)
 	if a.resume.restoreFocus != "" || a.keyboardContext() != query || a.resume.focus == "" || a.keyboard.Serial() != 0 {
 		t.Fatal(a.resume.restoreFocus, a.keyboardContext(), a.resume.focus)
@@ -388,7 +388,7 @@ func TestFocusKeepsWhereTheTextWasScrolledTo(t *testing.T) {
 	if shown == 0 || p.fileBodyReadingValue().Diff.Y != shown {
 		t.Fatal("the text has not moved", shown)
 	}
-	r := a.invokeCommand("ui.focus", "test", cmdexec.Args{Page: p.id, Target: "history"})
+	r := a.invokeCommand("ui.focus", "test", panelExample{Page: p.id, Target: "history"})
 	if got := p.fileBody.Reading().Diff.Y; r.Status != "completed" || got != shown {
 		t.Fatal(r.Status, got, shown)
 	}

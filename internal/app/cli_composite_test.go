@@ -57,7 +57,7 @@ func TestCLICompositeReferencesAndIndependentReplies(t *testing.T) {
 		t.Helper()
 		return compositeAPICall(t, a, req, "cli.todo."+verb, r, want)
 	}
-	readRun(t, a, wait, "file.select", cmdexec.Args{Path: "other.txt"})
+	readRun(t, a, wait, "file.select", fileSelectionInput{Path: "other.txt"})
 	anchor, err := collaborationLineAnchor(p, "old", 1, 1)
 	if err != nil {
 		t.Fatal(err)
@@ -162,7 +162,7 @@ func TestCLICompositeMutableSourceAndNativeOpen(t *testing.T) {
 			break
 		}
 	}
-	readRun(t, a, wait, "todo.open", cmdexec.Args{Target: todo.ID})
+	readRun(t, a, wait, "todo.open", actionExample{Target: todo.ID})
 	page := a.current().current()
 	m := a.collaborationModel(a.current(), page, false, nil)
 	if len(m.TodoReferences) != 1 || m.TodoReferences[0].Excerpt == "" ||
@@ -176,7 +176,7 @@ func TestCLICompositeMutableSourceAndNativeOpen(t *testing.T) {
 	if read.SourceRead.Status != "source_changed" || read.SelectedItem.Excerpt == "" || strings.Contains(read.SelectedItem.Excerpt, "changed") {
 		t.Fatal("a stale working location did not retain only the saved excerpt", read)
 	}
-	res := a.ExecuteUICommand(a.pageCommandRequest("todo.item.open", string(cmdexec.EncodeArgs(cmdexec.Args{
+	res := a.ExecuteUICommand(a.pageCommandRequest("todo.item.open", string(cmdexec.EncodeArgs(actionExample{
 		Page: page.id, Source: todo.ID, Target: todo.Items[0].ID, Revision: fmt.Sprint(todo.Revision),
 	}))))
 	if done := wait(res); done.Error == nil || done.Error.Code != "source_changed" || a.current().current() != page {
@@ -186,7 +186,7 @@ func TestCLICompositeMutableSourceAndNativeOpen(t *testing.T) {
 
 func TestCompositeTodoNativeDrafts(t *testing.T) {
 	a, _, wait := collaborationFixture(t)
-	readRun(t, a, wait, "todo.open", cmdexec.Args{})
+	readRun(t, a, wait, "todo.open", cmdexec.Empty{})
 	p := a.current().current()
 	space := a.collaborationSpace(a.current())
 	store := a.collaboration.store

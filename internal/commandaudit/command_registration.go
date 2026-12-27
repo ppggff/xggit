@@ -182,7 +182,7 @@ func handlerSelector(expr ast.Expr) bool {
 func collectRegisteredValues(out map[string]string, rel string, file *ast.File, kind string) {
 	for _, decl := range file.Decls {
 		gen, ok := decl.(*ast.GenDecl)
-		if !ok {
+		if !ok || gen.Tok != token.CONST {
 			continue
 		}
 		for _, spec := range gen.Specs {
@@ -193,7 +193,7 @@ func collectRegisteredValues(out map[string]string, rel string, file *ast.File, 
 			if text := nodePublicationText(value.Type); value.Type != nil && (text == kind || text == "feature."+kind) {
 				text := literal(value.Values[0])
 				if name := declaredName(value.Values[0]); name != "" {
-					text = sameAs + name
+					text = sameAs + valueName(rel, name)
 				}
 				out[valueName(rel, value.Names[0].Name)] = text
 			}
@@ -203,6 +203,9 @@ func collectRegisteredValues(out map[string]string, rel string, file *ast.File, 
 
 func registrySource(r *Report, rel string, file *ast.File) {
 	commandRouteSource(r, rel, file)
+	if featureSupport(rel) {
+		parameterRegistration(r, rel, file)
+	}
 	if !application(rel) {
 		return
 	}
@@ -238,10 +241,10 @@ func registrySource(r *Report, rel string, file *ast.File) {
 		})
 		return
 	}
-	allowedFunctions := []string{"init", "valid", "query", "foreground", "info", "mustRegisterCommands", "registerCommands", "stableBuiltinCommandID", "validateRegisteredParameters", "cloneRegisteredParameters", "cloneCommandDefinition", "commandDefinitionAt", "builtinCommandExists", "commandDefinitions", "commandObservationCount", "commandObservationDefinition", "domainArguments", "findCommand"}
+	allowedFunctions := []string{"init", "valid", "query", "foreground", "info", "mustRegisterCommands", "registerCommands", "cloneCommandDefinition", "commandDefinitionAt", "builtinCommandExists", "commandDefinitions", "commandObservationCount", "commandObservationDefinition", "domainArguments", "findCommand", "commandFormFor"}
 	allowedCalls := append(slices.Clone(allowedFunctions), "buildCommandDefinitions", "buildFormalCommandRoutes", "buildCommandAvailabilityProfiles", "commandDefinitionInfo", "registeredFeatures", "registerInverses", "registerWorkspace", "checkpointParts", "featureHandler", "addStateContracts", "make", "len", "append", "panic", "string")
 	for _, imp := range file.Imports {
-		if imp.Name != nil || !slices.Contains([]string{"fmt", "reflect", "slices", "strings", executionPackage, featurePackage}, literal(imp.Path)) {
+		if imp.Name != nil || !slices.Contains([]string{"fmt", "reflect", "slices", "strings", "xggit/internal/commandschema", featurePackage}, literal(imp.Path)) {
 			r.Violations = append(r.Violations, "registered catalog imports execution authority: "+rel)
 		}
 	}
@@ -277,12 +280,56 @@ func registrySource(r *Report, rel string, file *ast.File) {
 		}
 		if sel, ok := fun.(*ast.SelectorExpr); ok {
 			if pkg, ok := sel.X.(*ast.Ident); ok {
-				allowed = pkg.Name == "feature" && sel.Sel.Name == "Undo" || pkg.Name == "inverseRegistry" && (sel.Sel.Name == "HasPolicy" || sel.Sel.Name == "Policy") || pkg.Name == "fmt" && sel.Sel.Name == "Errorf" || pkg.Name == "strings" && slices.Contains([]string{"Split", "TrimSpace"}, sel.Sel.Name) || pkg.Name == "slices" && slices.Contains([]string{"Clone", "Contains"}, sel.Sel.Name) || pkg.Name == "reflect" && slices.Contains([]string{"TypeFor", "VisibleFields"}, sel.Sel.Name)
+				allowed = pkg.Name == "commandschema" && (sel.Sel.Name == "BuiltinID" || sel.Sel.Name == "CloneParameters") ||
+					pkg.Name == "feature" && (sel.Sel.Name == "Undo" || sel.Sel.Name == "ValidateParameters") || pkg.Name == "inverseRegistry" && (sel.Sel.Name == "HasPolicy" || sel.Sel.Name == "Policy") || pkg.Name == "fmt" && sel.Sel.Name == "Errorf" || pkg.Name == "strings" && sel.Sel.Name == "TrimSpace" || pkg.Name == "slices" && sel.Sel.Name == "Clone"
 			}
-			allowed = allowed || nodePublicationText(call.Fun) == "d.Definition.Contract.Clone" && len(call.Args) == 0 || slices.Contains([]string{"valid", "Valid", "validate", "clone", "allowsAsync", "accepts", "query", "foreground", "info", "Kind", "Elem", "IsExported", "Get"}, sel.Sel.Name)
+			allowed = allowed || nodePublicationText(call.Fun) == "d.Definition.Contract.Clone" && len(call.Args) == 0 || slices.Contains([]string{"valid", "Valid", "validate", "clone", "allowsAsync", "query", "foreground", "info"}, sel.Sel.Name)
 		}
 		if !allowed {
 			r.Violations = append(r.Violations, "registered catalog calls execution or unbounded helper: "+rel)
+		}
+		return true
+	})
+}
+
+// Parameter validation keeps the same narrow reflection access it had in the
+// catalog. It can inspect field declarations but never construct an executor.
+func parameterRegistration(r *Report, rel string, file *ast.File) {
+	owner := rel == "internal/feature/parameters.go"
+	issue := func(reason string) { r.Violations = append(r.Violations, "parameter registration "+reason+": "+rel) }
+	for _, decl := range file.Decls {
+		fn, ok := decl.(*ast.FuncDecl)
+		if !ok {
+			continue
+		}
+		allowed := fn.Name.Name == "ValidateParameters" || fn.Name.Name == "validateParameters"
+		if owner && (!allowed || fn.Recv != nil) {
+			issue("adds a helper")
+		}
+		if !owner && allowed {
+			issue("outside its owner")
+		}
+	}
+	if !owner {
+		return
+	}
+	sharedSource(r, rel, file, map[string][]string{
+		"fmt": {"Errorf"}, "strings": {"Split", "TrimSpace"},
+		"reflect": {"Type", "VisibleFields", "Pointer", "String", "Uint64", "Int", "Bool", "Slice", "Struct"},
+	})
+	ast.Inspect(file, func(n ast.Node) bool {
+		switch v := n.(type) {
+		case *ast.CallExpr:
+			switch nodePublicationText(v.Fun) {
+			case "validateParameters", "len", "fmt.Errorf", "reflect.VisibleFields", "strings.Split", "strings.TrimSpace",
+				"f.IsExported", "f.Tag.Get", "t.Kind", "t.Elem", "t.Elem().Kind":
+			default:
+				issue("calls an unreviewed helper")
+			}
+		case *ast.Ident:
+			if slices.Contains([]string{"App", "session", "readingPrefs", "workspaceRuntime", "Execution"}, v.Name) {
+				issue("mentions writable business owner")
+			}
 		}
 		return true
 	})

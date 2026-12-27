@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"xggit/internal/cmdexec"
+	"xggit/internal/cmdkernel"
 	"xggit/internal/connectionform"
 	"xggit/internal/feature"
 	"xggit/internal/featuretest"
@@ -21,10 +22,14 @@ func TestConnectingTellsAboutTheServer(t *testing.T) {
 	if _, slot := h.engine.Slots(); !slot.Busy || h.engine.State.server.found != nil || !h.engine.State.server.fromWindow {
 		t.Error("while it runs", h.engine.State.server)
 	}
+	started := describeServer(h)
 	h.Finish(t)
 	featuretest.ExpectKinds(t, e, "ssh.probed")
 	effect := featuretest.Effects(e)[0]
 	before, after := ProgramFact.In(effect.Before), ProgramFact.In(effect.After)
+	if *before != started || *after != describeServer(h) {
+		t.Error("probe receipt does not describe the published state", before, after)
+	}
 	last := h.engine.State.server
 	if before.Version != "" || !strings.HasPrefix(after.Version, "git version ") || after.Endpoint != last.at.Config().ID() || last.found.GitVersion != after.Version || last.at != connectionform.ServerOf(gitread.SSHConfig{Host: "alpha", User: "me", Port: 22, Adapter: "ssh-native"}) {
 		t.Error("found", before, after, last)
@@ -67,6 +72,42 @@ func TestConnectingRefusesWhatItCannotUse(t *testing.T) {
 	h.Closes = true
 	if err := v.Apply(h, e); err == nil {
 		t.Error("ran while xggit closes")
+	}
+}
+
+// Even if the job passed its first check, a new source or a revoked
+// publication can still arrive before the owner thread commits the result.
+func TestLateServerAnswerRechecksWindowAndExecution(t *testing.T) {
+	for name, change := range map[string]func(*fakeHost){
+		"closing":        func(h *fakeHost) { h.Closes = true },
+		"another check":  func(h *fakeHost) { h.engine.ssh.Seq++ },
+		"another window": func(h *fakeHost) { h.window(true, connectionform.Address{Host: "other"}) },
+		"refused":        nil,
+	} {
+		h := newHost(t)
+		h.window(true, connectionform.Address{Host: "typed"})
+		h.engine.State = h.engine.State.trying("probe", "local").tried(gitread.Executor{Path: "path", Version: "old"}, "local")
+		v, err := h.prepare("repo.ssh.probe", `{"host":"alpha","adapter":"ssh-native"}`)
+		if err != nil {
+			t.Fatal(err)
+		}
+		w := v.(*connecting)
+		if w.before.Endpoint != "" || w.before.Candidate != "" || w.before.Path != "" || w.before.Version != "" {
+			t.Fatal("server inherited local Git", w.before)
+		}
+		e := h.start(t, "repo.ssh.probe", v)
+		h.engine.ssh.Seq = w.generation
+		h.engine.State = h.engine.State.connecting(w.config, true)
+		if change != nil {
+			change(h)
+		} else {
+			e.Kernel.EffectContract = &cmdkernel.ResultContract{Effects: []string{"unrelated"}}
+		}
+		err = w.publish(h.Answer(e), gitread.Capabilities{GitVersion: "new"})
+		if h.Canceled != (change != nil) || (err != nil) != (change == nil) || h.engine.State.server.found != nil {
+			t.Error(name, h.Canceled, err)
+		}
+		e.Kernel.Cancel("end", "")
 	}
 }
 

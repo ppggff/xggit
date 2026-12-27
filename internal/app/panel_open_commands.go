@@ -1,8 +1,12 @@
 package app
 
+// Cross-feature coordination. Stage the stores and mounted views required by a panel
+// transition.
+
 import (
 	"fmt"
 	"slices"
+	"xggit/internal/feature/panels"
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
@@ -29,14 +33,6 @@ type panelOpenIntent struct {
 	transaction                 selfupdate.Transaction
 	loadTransaction             bool
 	catalogClose                *catalog.Change
-}
-
-func panelOpenCommand(id string) bool {
-	switch id {
-	case "repo.ssh.dialog", "settings.open", "operations.open", "app.updates", "app.about", "diagnostics.settings", "diagnostics.operations":
-		return true
-	}
-	return false
 }
 
 func (a *App) panelOpenKey(v *panelOpenIntent) string {
@@ -67,7 +63,7 @@ func (a *App) panelOpenKey(v *panelOpenIntent) string {
 	case "ssh":
 		key.Draft = cmdkernel.Key(a.connections.State.Form())
 	case "commands":
-		key.Revision = a.commands.panel.Revision()
+		key.Revision = a.commandPanel.Revision()
 		key.Catalog = cmdkernel.Key(struct {
 			FromPanel, Focus, Open, Loaded bool
 		}{a.catalog.Stoppable(), a.versions.State.SeeksQuery(), a.versions.State.Open(), a.versions.State.Loaded()})
@@ -88,72 +84,58 @@ func (a *App) panelOpenKey(v *panelOpenIntent) string {
 	return cmdkernel.Key(key)
 }
 
-func (a *App) resolvePanelOpen(id string, args cmdexec.Args) (*auxiliaryIntent, error) {
-	v := &panelOpenIntent{close: []string{"commands"}}
-	switch id {
-	case "settings.open", "diagnostics.settings":
-		v.panel = "settings"
-		if a.connections.VerifiesSettings() {
-			return nil, fmt.Errorf("请等待设置探测完成")
-		}
-		v.settingsSection = args.Target
-		switch v.settingsSection {
-		case "":
-			v.settingsSection = "settings"
-		case "settings", "drafts":
-		default:
-			return nil, fmt.Errorf("未知管理分类")
-		}
+type panelsHost struct{ featureHost }
+
+func (h panelsHost) Checking() (program, settings bool) {
+	return h.a.connections.VerifiesProgram(), h.a.connections.VerifiesSettings()
+}
+func (h panelsHost) Open(plan panels.Opening) (feature.Intent[panels.Host], error) {
+	a := h.a
+	v := &panelOpenIntent{panel: plan.Panel(), settingsSection: plan.Section(), close: plan.Dismiss()}
+	switch v.panel {
+	case "settings":
 		if !a.settings.State.Open() {
 			values := a.prefs.Values
 			v.settings = &values
 		}
-	case "operations.open", "diagnostics.operations":
-		v.panel = "operations"
-	case "repo.ssh.dialog":
-		v.panel, v.ssh = "ssh", a.connections.State.Prepared()
-	case "app.updates":
-		v.panel, v.close = "updates", []string{"commands", "activity"}
+	case "ssh":
+		v.ssh = a.connections.State.Prepared()
+	case "updates":
 		v.manager, v.transaction = a.updates.Manager(), a.updates.State.Transaction()
-		// A live download/installation owns its transaction. Opening only observes it.
+		// A live download owns its transaction. Opening only observes it.
 		v.loadTransaction = v.manager != nil && !a.updates.Task().Busy && !a.updates.State.Installing()
-	case "app.about":
-		v.panel, v.close = "about", nil
-	default:
-		return nil, fmt.Errorf("未知面板命令")
 	}
-	if id == "diagnostics.settings" || id == "diagnostics.operations" {
-		if reason := a.logs.Unavailable(a.logsHost(), id); reason != "" {
+	if source := plan.Diagnostic(); source != "" {
+		if reason := a.logs.Unavailable(a.logsHost(), source); reason != "" {
 			return nil, fmt.Errorf("%s", reason)
 		}
-		v.close = append(v.close, "diagnostics")
 	}
-	return a.finishPanelOpen(v)
+	change, err := a.finishPanelOpen(v)
+	if err != nil {
+		return nil, err
+	}
+	return coordinateAuxiliary[panels.Host](a, change), nil
+}
+func (h panelsHost) Close(args panels.CloseRequest) (feature.Intent[panels.Host], error) {
+	v, err := h.a.resolvePanelClose(args)
+	if err != nil {
+		return nil, err
+	}
+	return coordinateAuxiliary[panels.Host](h.a, v), nil
 }
 func (a *App) finishPanelOpen(v *panelOpenIntent) (*auxiliaryIntent, error) {
 	v.before, _ = a.panelAux(v.panel)
-	v.after = *v.before
-	v.after.Visible = true
-	if v.panel == "settings" {
-		v.after.Mode = v.settingsSection
-	}
+	opening := panels.OpenState{Panel: v.panel, Section: v.settingsSection}
 	if v.settings != nil {
-		v.after.SettingsSession++
-		v.after.Key = a.settings.State.Filled(*v.settings, a.tr).Key(a.tr)
-	}
-	if (v.panel == "operations" || v.panel == "updates" || v.panel == "about" || v.panel == "commands") && !v.before.Visible {
-		v.after.Session++
+		opening.SettingsKey = a.settings.State.Filled(*v.settings, a.tr).Key(a.tr)
 	}
 	if v.panel == "ssh" {
-		if !v.before.Visible {
-			v.after.Session++
-		}
-		v.after.Key = cmdkernel.Key(v.ssh)
+		opening.SSHKey = cmdkernel.Key(v.ssh)
 	}
 	if v.form != nil {
-		v.after = *feature.PanelFact.In(v.form.after)
-		v.after.Visible = true
+		opening.Form = feature.PanelFact.In(v.form.after)
 	}
+	v.after = opening.Shown(*v.before)
 	v.key = a.panelOpenKey(v)
 	for _, panel := range v.close {
 		if panel == "catalog" {
@@ -194,28 +176,22 @@ func (a *App) applyPanelOpen(e *cmdexec.Execution, v *panelOpenIntent) error {
 		return fmt.Errorf("面板目标或草稿已变化，请重新选择")
 	}
 	effects := []cmdkernel.Effect{}
-	requestCancel := func(panel string, j *cmdexec.Slot) {
-		b := feature.PanelSummary{Panel: panel, TaskGeneration: j.Seq}
-		z := b
-		z.TaskCancellationRequested = true
-		effects = append(effects, cmdkernel.Effect{Kind: "panel.task.cancel.requested", Before: cmdkernel.Target{Facts: cmdkernel.Facts{feature.PanelFact.Of(&b)}}, After: cmdkernel.Target{Facts: cmdkernel.Facts{feature.PanelFact.Of(&z)}}})
-	}
 	if v.catalogClose != nil && v.catalogClose.Stops() {
-		requestCancel("catalog", a.catalog.Slot())
+		effects = append(effects, panels.RequestCancellation("catalog", a.catalog.Slot().Seq))
 	}
 	for _, panel := range v.close {
 		if panel == "diagnostics" {
 			task, follow := a.logs.Slots()
 			if task.Busy {
-				requestCancel("diagnostic-read", task)
+				effects = append(effects, panels.RequestCancellation("diagnostic-read", task.Seq))
 			}
 			if follow.Busy {
-				requestCancel("diagnostic-follow", follow)
+				effects = append(effects, panels.RequestCancellation("diagnostic-follow", follow.Seq))
 			}
 		}
 	}
 	if v.panel == "commands" && a.versions.State.Open() && a.versions.State.Loaded() && !a.versions.State.SeeksQuery() {
-		effects = append(effects, cmdkernel.Effect{Kind: "panel.focus.deferred", Before: cmdkernel.Target{Facts: cmdkernel.Facts{feature.PanelFact.Of(&feature.PanelSummary{Panel: "version-files", Visible: true})}}, After: cmdkernel.Target{Facts: cmdkernel.Facts{feature.PanelFact.Of(&feature.PanelSummary{Panel: "version-files", Visible: true, FocusRequested: true})}}})
+		effects = append(effects, panels.DeferVersionFocus())
 	}
 	if v.form != nil && v.form.changed {
 		effects = append(effects, cmdkernel.Effect{Kind: "command.form.applied", Before: v.form.before, After: v.form.after})
@@ -224,25 +200,18 @@ func (a *App) applyPanelOpen(e *cmdexec.Execution, v *panelOpenIntent) error {
 	if v.form != nil {
 		before = *feature.PanelFact.In(v.form.after)
 	}
-	if before != v.after {
-		kind := "panel.opened"
-		if before.Visible {
-			kind = "panel.refreshed"
-		}
-		effects = append(effects, cmdkernel.Effect{Kind: kind, Before: cmdkernel.Target{Facts: cmdkernel.Facts{feature.PanelFact.Of(&before)}}, After: cmdkernel.Target{Facts: cmdkernel.Facts{feature.PanelFact.Of(&v.after)}}})
+	if effect, changed := panels.Show(before, v.after); changed {
+		effects = append(effects, effect)
 	}
 	for _, panel := range v.close {
-		b, _ := a.panelAux(panel)
-		z := *b
-		z.Visible, z.DetailVisible = false, false
+		current, _ := a.panelAux(panel)
+		var replacement *feature.PanelSummary
 		if panel == "catalog" && v.catalogClose != nil {
-			z = v.catalogClose.Result()
+			summary := v.catalogClose.Result()
+			replacement = &summary
 		}
-		if (panel == "activity" || panel == "operations" || panel == "commands" || panel == "command-library") && b.Visible || panel == "diagnostics" && (b.Visible || b.DetailVisible) {
-			z.Session++
-		}
-		if *b != z {
-			effects = append(effects, cmdkernel.Effect{Kind: "panel.closed", Before: cmdkernel.Target{Facts: cmdkernel.Facts{feature.PanelFact.Of(b)}}, After: cmdkernel.Target{Facts: cmdkernel.Facts{feature.PanelFact.Of(&z)}}})
+		if effect, changed := panels.Yield(*current, replacement); changed {
+			effects = append(effects, effect)
 		}
 	}
 	if len(effects) != 0 {
@@ -250,16 +219,14 @@ func (a *App) applyPanelOpen(e *cmdexec.Execution, v *panelOpenIntent) error {
 			for _, panel := range v.close {
 				switch panel {
 				case "operations":
-					a.operations.State = a.operations.State.WithOpen(false, a.operations.State.Session()+1)
-				case "commands":
-					a.commands.panel.State = a.commands.panel.Closed()
-				case "command-library":
-					a.commands.library = a.commands.library.Closed()
+					a.setOperationsWindow(false, a.operations.State.Session()+1)
+				case "commands", "command-library":
+					a.yieldCommandWindow(panel)
 				case "catalog":
 					v.catalogClose.Install(a.catalogHost())
 				case "activity":
 					if s := a.activity.State; s.Open() {
-						a.activity.State = a.activity.State.WithOpen(false, s.Session()+1)
+						a.setActivityWindow(false, s.Session()+1)
 					}
 				case "diagnostics":
 					a.logs.Close()
@@ -270,24 +237,21 @@ func (a *App) applyPanelOpen(e *cmdexec.Execution, v *panelOpenIntent) error {
 				if v.form != nil && v.form.changed {
 					v.form.swap()
 				}
-				a.commands.panel.State = a.commands.panel.WithVisibility(true, v.after.Session)
+				a.showCommandPanel(v.after.Session)
 				if a.versions.State.Open() && a.versions.State.Loaded() {
-					a.versions.State = a.versions.State.WithQueryFocus()
+					a.deferVersionFocus()
 				}
 			case "settings":
-				if v.settings != nil {
-					a.settings.State = a.settings.State.Filled(*v.settings, a.tr)
-				}
-				a.settings.State = a.settings.State.WithWindow(true, v.after.SettingsSession)
-				a.managementSection = v.settingsSection
+				a.showSettingsWindow(v.settings, v.after.SettingsSession)
+				a.management = a.management.Show(v.settingsSection)
 			case "ssh":
-				a.connections.State = a.connections.State.WithWindow(v.ssh, v.after.Session)
+				a.setSSHWindow(v.ssh, v.after.Session)
 			case "operations":
-				a.operations.State = a.operations.State.WithOpen(true, v.after.Session)
+				a.setOperationsWindow(true, v.after.Session)
 			case "updates":
-				a.updates.State = a.updates.State.WithTransaction(v.transaction).WithOpen(true, v.after.Session)
+				a.showUpdateWindow(v.transaction, v.after.Session)
 			case "about":
-				a.about.state = a.about.state.WithOpen(true, v.after.Session)
+				a.setAboutWindow(true, v.after.Session)
 			}
 			return a.uiStateToken()
 		}); err != nil {
@@ -302,7 +266,7 @@ func (a *App) applyPanelOpen(e *cmdexec.Execution, v *panelOpenIntent) error {
 		a.logs.StopReading()
 	}
 	if v.panel == "commands" {
-		if id := a.commands.panel.ID(); commandFormFor(id).previewState {
+		if id := a.commandPanel.ID(); commandFormFor(id).previewState {
 			state := a.UIState()
 			a.setCommandPanelResult(cmdexec.Result{Version: UICommandSchema, CommandID: id, Status: "completed", BeforeToken: state.Token, AfterToken: state.Token, OriginContext: commandOrigin(state), Data: state})
 		}

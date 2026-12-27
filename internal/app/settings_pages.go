@@ -1,5 +1,8 @@
 package app
 
+// Cross-feature coordination. Bind settings to preference storage, theme and Git services and
+// the current reading.
+
 import (
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature/settings"
@@ -43,10 +46,29 @@ func (s settingsStore) Save(values preferences.Values) (func(), error) {
 	if err := s.a.persistPrefs(stored); err != nil {
 		return nil, err
 	}
-	return func() { s.a.prefs = stored }, nil
+	return func() { s.a.installPreferences(stored) }, nil
 }
 
 type settingsGit struct{ a *App }
 
 func (g settingsGit) Verifying() bool { return g.a.connections.VerifiesSettings() }
 func (g settingsGit) Forget()         { g.a.connections.ForgetProgram() }
+
+func (a *App) rebaseSettingsSpacing(before, spacing int) {
+	a.settings.State = a.settings.State.Rebased(before, spacing, a.tr)
+}
+
+func (a *App) installThemeChoice(open bool, session uint64, id string) {
+	a.settings.State = a.settings.State.WithWindow(open, session).WithTheme(id)
+}
+
+func (a *App) showSettingsWindow(values *preferences.Values, session uint64) {
+	if values != nil {
+		a.settings.State = a.settings.State.Filled(*values, a.tr)
+	}
+	a.settings.State = a.settings.State.WithWindow(true, session)
+}
+
+func (a *App) dismissSettingsWindow(session uint64) {
+	a.settings.State = a.settings.State.WithWindow(false, session)
+}

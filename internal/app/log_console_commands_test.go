@@ -43,13 +43,13 @@ func TestLogConsolePublicCloseOwnsReadGenerationsWithoutNewRoot(t *testing.T) {
 				j.Busy = true
 				j.Cancel = func() { stopped++ }
 			}
-			count, session := len(a.commands.executions), a.logs.State.Session()
+			count, session := a.commands.Count(), a.logs.State.Session()
 			args := `{}`
 			if id == "panel.close" {
 				args = `{"panel":"diagnostics"}`
 			}
 			r := a.ExecuteUICommand(a.pageCommandRequest(id, args))
-			if r.Status != "completed" || a.logs.State.Open() || a.logs.State.DetailOpen() || stopped != 2 || len(a.commands.executions) != count+1 || len(presentationFacts(r, "log.console.closed")) != 1 || len(presentationFacts(r, "task.cancel.requested")) != 2 {
+			if r.Status != "completed" || a.logs.State.Open() || a.logs.State.DetailOpen() || stopped != 2 || a.commands.Count() != count+1 || len(presentationFacts(r, "log.console.closed")) != 1 || len(presentationFacts(r, "task.cancel.requested")) != 2 {
 				t.Fatal("close lost exact cancellation or created a user root", r.Status, r.Error, stopped)
 			}
 			if logTask(a).Seq != 8 || logFollow(a).Seq != 10 || a.logs.State.Session() != session+1 {
@@ -66,16 +66,16 @@ func TestLogConsoleIndependentReadingRestoreDoesNotSubmitAnIntent(t *testing.T) 
 	diagnosticExecute(t, a, "wrap", `{"enabled":true}`)
 	reading := a.logs.Save().Logs
 	b := diagnosticCommandFixture(t)
-	before := len(b.commands.executions)
+	before := b.commands.Count()
 	restoreLogs(b, reading)
 	showLogs(b, logFixtureEntries()...)
-	if b.logs.State.Query() != reading.Query || !b.logs.Console().Detail.Wrap || b.logs.Console().Detail.Key != reading.DetailRun+"/2" || len(b.commands.executions) != before || logTask(b).Busy || logFollow(b).Busy {
+	if b.logs.State.Query() != reading.Query || !b.logs.Console().Detail.Wrap || b.logs.Console().Detail.Key != reading.DetailRun+"/2" || b.commands.Count() != before || logTask(b).Busy || logFollow(b).Busy {
 		t.Fatal("reading restore lost state or submitted a user intent")
 	}
 	// A query of the projection must not publish a new command/effect.
 	state := b.UIState()
 	b.UIState()
-	if state.Diagnostics.Token == "" || len(b.commands.executions) != before {
+	if state.Diagnostics.Token == "" || b.commands.Count() != before {
 		t.Fatal("query executed console work")
 	}
 }
@@ -99,14 +99,14 @@ func TestLogConsoleAttachedClosePublishesUnderOriginalPageExecution(t *testing.T
 		k.Cancel("fixture_done", "done")
 		otherKernel.Cancel("fixture_done", "done")
 	}()
-	count := len(a.commands.executions)
+	count := a.commands.Count()
 	if err := a.coordinatePanelClose(e, "diagnostics"); err != nil {
 		t.Fatal(err)
 	}
 	if len(otherKernel.Result.Receipts) != 0 {
 		t.Fatal("attached close borrowed another active root")
 	}
-	if a.logs.State.Open() || len(k.Result.Receipts) != 1 || k.Result.Receipts[0].ExecutionID != "original-page-execution" || k.Result.Receipts[0].Effects[0].Kind != "log.console.closed" || len(a.commands.executions) != count {
+	if a.logs.State.Open() || len(k.Result.Receipts) != 1 || k.Result.Receipts[0].ExecutionID != "original-page-execution" || k.Result.Receipts[0].Effects[0].Kind != "log.console.closed" || a.commands.Count() != count {
 		t.Fatal("attached close lost original scope or invented another root", a.error)
 	}
 }
@@ -121,7 +121,7 @@ func TestLogConsoleOptionalFenceKeepsArgumentFreeNavigatorCommandsDirect(t *test
 				t.Fatal("optional fence changed argument-free launch", id)
 			}
 			a.executeNavigator(navCandidate{Kind: "command", Command: id})
-			if a.commands.panel.Open() {
+			if a.commandPanel.Open() {
 				t.Fatal("argument-free navigation opened a form")
 			}
 			if id == "diagnostics.close" && a.logs.State.Open() || id == "diagnostics.filters.clear" && a.logs.State.Query() != "" || id == "diagnostics.detail.close" && a.logs.State.DetailOpen() {

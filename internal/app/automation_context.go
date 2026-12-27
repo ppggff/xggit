@@ -1,5 +1,6 @@
-// Cross-feature coordination. Expose only the installed page and text snapshots.
 package app
+
+// Cross-feature coordination. Expose only the installed page and text snapshots.
 
 import (
 	"fmt"
@@ -67,7 +68,7 @@ func (a *App) readAutomationContext(req automation.Request) automation.Response 
 
 // Worktree endpoint names identify the loaded snapshot, never a fresh disk read.
 // Diff deletion/addition empty sides retain the corresponding comparison side;
-// fileSource intentionally falls back to the surviving side for source viewing.
+// detailread.FileSource intentionally falls back to the surviving side for source viewing.
 func automationDiffSource(p *page, old bool) (string, string) {
 	f := p.file
 	if f.Path == "" {

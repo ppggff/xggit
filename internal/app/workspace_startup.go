@@ -1,5 +1,6 @@
-// Cross-feature coordination. Adapt stable catalog identities and startup order.
 package app
+
+// Cross-feature coordination. Adapt stable catalog identities and startup order.
 
 import (
 	"xggit/internal/feature/workspace"
@@ -52,3 +53,5 @@ func (a *App) upsertCatalogRestore(v savedSession) { a.startup = a.startup.Remem
 
 func (a *App) resetStartupNavigation() { a.startup = a.startup.ResetNavigation() }
 func (a *App) steerStartup()           { a.startup = a.startup.Steered() }
+
+func (a *App) discardPendingOpens() { a.openQueue = nil }

@@ -40,14 +40,14 @@ type Request struct {
 
 // Recent is a place that the user has been to, and the command that returns.
 type Recent struct {
-	Icon      string       `json:"icon"`
-	PageKind  string       `json:"pageKind,omitempty"`
-	Summary   string       `json:"summary,omitempty"`
-	ID        string       `json:"id"`
-	Kind      string       `json:"kind"`
-	Title     string       `json:"title"`
-	Detail    string       `json:"detail,omitempty"`
-	Command   string       `json:"commandId"`
-	Arguments cmdexec.Args `json:"arguments"`
-	Disabled  string       `json:"disabledReason,omitempty"`
+	Icon      string              `json:"icon"`
+	PageKind  string              `json:"pageKind,omitempty"`
+	Summary   string              `json:"summary,omitempty"`
+	ID        string              `json:"id"`
+	Kind      string              `json:"kind"`
+	Title     string              `json:"title"`
+	Detail    string              `json:"detail,omitempty"`
+	Command   string              `json:"commandId"`
+	Arguments feature.Destination `json:"arguments"`
+	Disabled  string              `json:"disabledReason,omitempty"`
 }

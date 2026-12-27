@@ -18,7 +18,7 @@ func TestHistoryRestorePreservesAcceptedPageOptions(t *testing.T) {
 			a, original, wait := collaborationFixture(t)
 			s := a.current()
 			a.initializeSessionReadingOptions(s)
-			readRun(t, a, wait, "editor.configure", cmdexec.Args{Page: original.id, Scope: "page", Context: change.before})
+			readRun(t, a, wait, "editor.configure", displayExample{Page: original.id, Scope: "page", Context: change.before})
 			collabRun(t, a, original, "collaboration.view", collaboration.Request{Kind: "expand", Target: anchorEditor(collaborationAnchor(original)), Status: "true"})
 			saved := capturePage(original)
 			if saved.Reading.Diff == nil || saved.Reading.Diff.ExpandUnchanged != (change.before == "full") || !saved.Collaboration.Open {
@@ -53,7 +53,7 @@ func TestHistoryRestorePreservesAcceptedPageOptions(t *testing.T) {
 			}
 			wrap := !a.effectiveReadingOptions(p).Wrap
 			full := change.after == "full"
-			readRun(t, a, wait, "editor.configure", cmdexec.Args{Page: p.id, Scope: "page", Wrap: cmdexec.Bool(wrap), Context: change.after})
+			readRun(t, a, wait, "editor.configure", displayExample{Page: p.id, Scope: "page", Wrap: cmdexec.Bool(wrap), Context: change.after})
 			check := func() {
 				t.Helper()
 				snapshot := pageSnapshot(p)
@@ -106,7 +106,7 @@ func TestRestoredPageReadHasIndependentFirstBindingAndDetachedSnapshot(t *testin
 		a.commands.active, a.commands.activeTask = nil, nil
 		a.taskExecutor, a.taskBinding, a.taskSourceID = nil, nil, ""
 	}()
-	count := len(a.commands.order)
+	count := a.commands.Len()
 	a.readRestoredPage(s, q)
 	if q.primaryJob.Command != nil || q.primaryJob.Binding == foreign || q.primaryJob.Executor.Executable == executor.Executable || a.commands.active != ambient || a.taskBinding != foreign {
 		t.Fatal("snapshot first read borrowed or replaced outer origin")
@@ -129,7 +129,7 @@ func TestRestoredPageReadHasIndependentFirstBindingAndDetachedSnapshot(t *testin
 			t.Fatal("reading completion failed to restore outer environment")
 		}
 	}
-	if q.commit.OID != p.commit.OID || q.currentPath != p.currentPath || q.timeline.Draft().Text() != originalText || q.timeline.Query().Text == saved.Query.Text || s.current() != p || len(a.commands.order) != count || len(executionResult(ambient).Tasks) != 1 {
+	if q.commit.OID != p.commit.OID || q.currentPath != p.currentPath || q.timeline.Draft().Text() != originalText || q.timeline.Query().Text == saved.Query.Text || s.current() != p || a.commands.Len() != count || len(executionResult(ambient).Tasks) != 1 {
 		t.Fatal("snapshot restoration lost identity/draft or created an unrelated user root", q.commit.OID, q.currentPath, q.timeline.Draft().Text())
 	}
 	s.stop()
@@ -235,7 +235,7 @@ func TestRestoreDomainReadsActualIdentityAndRejectsWrongTargetWithoutPartialPayl
 func TestCommandRestoreMissingSnapshotDoesNotReplaceExistingRead(t *testing.T) {
 	a, p, _ := readingFixture(t)
 	s := a.current()
-	v, err := a.resolveReadLifecycle("page.refresh", cmdexec.Args{})
+	v, err := a.registeredPageRequest("page.refresh", `{}`)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -1,5 +1,8 @@
 package app
 
+// Cross-feature coordination. Join the active repository, recent visits and running tasks for
+// the activity panel.
+
 import (
 	"fmt"
 	"strings"
@@ -67,10 +70,10 @@ func (h activityHost) Tasks() []activity.Task {
 			continue
 		}
 		for _, p := range s.pages.All() {
-			b := &p.enrich
-			if label, action, mode := b.status(s, time.Now(), a.prefs.Language); label != "" && b.state.Current(p.historyIndex) && !p.historyFilter().reading {
+			enrichment := p.enrich.state
+			if label, action, mode := p.backgroundStatus(s, time.Now(), a.prefs.Language); label != "" && enrichment.Current(p.historyIndex) && !p.historyFilter().reading {
 				request := a.backgroundRequest(s, p, mode)
-				out = append(out, activity.Task{Identity: cmdkernel.Key([]any{p.id, b.state.Progress().Generation, mode}), Icon: "refresh", Name: "history-enrich", Owner: p.id, Title: label, Context: repoName(s) + " · " + p.title + " " + b.state.Progress().Failure, Generation: b.state.Progress().Generation, Cancel: activityRequest(&request), Action: action})
+				out = append(out, activity.Task{Identity: cmdkernel.Key([]any{p.id, enrichment.Progress().Generation, mode}), Icon: "refresh", Name: "history-enrich", Owner: p.id, Title: label, Context: repoName(s) + " · " + p.title + " " + enrichment.Progress().Failure, Generation: enrichment.Progress().Generation, Cancel: activityRequest(&request), Action: action})
 			}
 		}
 	}
@@ -100,4 +103,8 @@ func activityRequest(v *UICommandRequest) *activity.Request {
 		return nil
 	}
 	return &activity.Request{Version: v.Version, ID: v.ID, Arguments: v.Arguments, Source: v.Source}
+}
+
+func (a *App) setActivityWindow(open bool, session uint64) {
+	a.activity.State = a.activity.State.WithOpen(open, session)
 }

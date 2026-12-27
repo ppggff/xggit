@@ -1,6 +1,9 @@
 package app
 
+// Cross-feature coordination. Follow reads shared by the main list, page restore and detail.
+
 import (
+	"xggit/internal/cmdexec"
 	"xggit/internal/pagekind"
 	"xggit/internal/readwait"
 )
@@ -41,9 +44,9 @@ func (w *slotWait[S]) begin(next S, read uint64) {
 	w.wait.Begin(read)
 }
 
-func (w *slotWait[S]) phase() readwait.Phase    { return w.wait.Phase() }
-func (w *slotWait[S]) reading(read uint64) bool { return w.wait.Reading(read) }
-func (w *slotWait[S]) owns(read uint64) bool    { return w.wait.Owns(read) }
+func (w slotWait[S]) phase() readwait.Phase    { return w.wait.Phase() }
+func (w slotWait[S]) reading(read uint64) bool { return w.wait.Reading(read) }
+func (w slotWait[S]) owns(read uint64) bool    { return w.wait.Owns(read) }
 
 func (w *slotWait[S]) stop(read uint64) { w.wait.Stop(read) }
 
@@ -65,29 +68,12 @@ type primaryTarget struct {
 	unverified bool
 }
 
-// detailTarget is the detail a page has yet to show. Selected says that the
-// page already names the new commits while the old detail stays on screen; mode
-// and side are asked for while the page keeps its current ones. Path is the
-// file to open, and reading the saved place to return to in it. A side is
-// read by fileJob, so only its pointer tells which request a result answers.
-type detailTarget struct {
-	selected   bool
-	mode, side *int
-	path       string
-	reading    *savedPage
-}
-
-type detailSlot struct {
-	slotWait[detailTarget]
-	shown *page
-}
-
 // awaitRestore replaces what a page shows with a saved reading that has yet to
 // be read. Nothing starts until the page is in front or a command asks.
 func (p *page) awaitRestore(saved *savedPage) {
 	p.primary.clear()
-	p.search = p.search.NotWaiting()
-	p.detail.park(p.detail.next)
+	p.installSearchState(p.search.NotWaiting())
+	p.parkDetail(p.detail.next)
 	if p.kind == pagekind.Blame {
 		p.awaitBlame(*saved)
 		return
@@ -108,14 +94,14 @@ func (p *page) beginPrimary(next primaryTarget, failed func(error)) {
 		p.endPrimary(read)
 		return
 	}
-	p.primaryJob.OnResult = func(err error) {
+	p.primaryJob.Observe(func(err error) {
 		if err != nil {
 			p.endPrimary(read)
 			if failed != nil {
 				failed(err)
 			}
 		}
-	}
+	})
 }
 
 func (p *page) endPrimary(read uint64) {
@@ -165,8 +151,7 @@ func (p *page) restoreUnfinished() bool {
 
 // searchWaiting reports a saved search that has yet to be run again.
 func (p *page) searchWaiting() bool {
-	_, waiting := p.search.Waiting()
-	return waiting
+	return p.search.Pending()
 }
 
 // listWaiting reports a saved list, of commits or of matches, that has yet to
@@ -193,72 +178,37 @@ func (p *page) restoreSnapshot() *savedPage {
 	return nil
 }
 
-// reopenFile names the file the next detail read opens.
-func (p *page) reopenFile(path string) {
-	next := p.detail.next
-	next.path = path
-	p.detail.park(next)
-}
-
-// reopenAt also returns to the saved place in that file.
-func (p *page) reopenAt(saved *savedPage) {
-	p.reopenFile(saved.CurrentPath)
-	p.detail.next.reading = saved
-}
-
-// placePending reports a saved place whose file is still to be read. A file
-// that was read but only shows a notice, such as one too large to load, keeps
-// its place for a later read without waiting for one.
-func (p *page) placePending() bool {
-	return p.detail.next.reading != nil && p.detail.wait.Pending()
-}
-
-// settleFile ends the wait for a file that was read on its own, by fileJob.
-func (p *page) settleFile() {
-	if next := p.detail.next; p.detail.phase() != readwait.Reading && !next.selected && next.mode == nil {
-		p.detail.clear()
-		p.detail.next.reading = next.reading
-	}
-}
-
-func (p *page) dropReading() { p.detail.next.reading = nil }
-
-// retargetDetail waits for a detail in the current mode. The file to open and
-// the place in it are kept: a canceled or failed restore can be read again. A
-// detail that is already shown does not start to wait.
-func (p *page) retargetDetail(selected bool) {
-	next := detailTarget{selected: selected, path: p.detail.next.path, reading: p.detail.next.reading}
-	if selected {
-		p.detail.park(next)
-	} else {
-		p.detail.replace(next)
-	}
-}
-
-// dropDetailMode withdraws a requested mode and the file it was asked for.
-func (p *page) dropDetailMode() {
-	p.detail.park(detailTarget{selected: p.detail.next.selected})
-}
-
 // retirePage stops the work of a page that is closed.
 func (a *App) retirePage(s *session, p *page) {
 	a.cancelLocationPageCommands(p)
 	if s.current() == p {
 		cancelResultOpen(s)
-		s.workJob.Stop()
-		s.locateJob.Stop()
+		s.stopWorktreeRead()
+		s.stopLocateRead()
 	}
-	s.navigation = s.navigation.WithoutPage(p)
+	s.removeVisitedPage(p)
 	stopPreviewResources(p)
 	p.sourceJob.Stop()
-	p.locationJob.Stop()
-	p.metadataJob.Stop()
+	p.stopLocationRead()
+	p.stopMetadataRead()
 	p.stopHistoryWorkers()
-	p.referenceJob.Stop()
+	p.stopReferenceRead()
 	p.primaryJob.Stop()
-	p.searchJob.Stop()
-	p.detailJob.Stop()
-	p.statsJob.Stop()
-	p.fileJob.Stop()
-	p.treeJob.Stop()
+	p.stopSearchRead()
+	p.stopDetailRead()
+	p.stopStatsRead()
+	p.stopFileRead()
+	p.stopTreeRead()
 }
+
+func (p *page) invalidatePrimaryRead(status string) { p.primaryJob.Invalidate(status) }
+func (p *page) observePrimaryRead(done func(error)) { p.primaryJob.Observe(done) }
+func (p *page) settlePrimaryRead(status string, completed bool, message string) {
+	p.primaryJob.SetOutcome(status, completed, message)
+}
+func (p *page) stopPrimaryRead()               { p.primaryJob.Stop() }
+func (p *page) primaryReadSlot() *cmdexec.Slot { return &p.primaryJob }
+func (p *page) sourceReadSlot() *cmdexec.Slot  { return &p.sourceJob }
+
+func (p *page) markPrimaryReady()   { p.primaryReady = true }
+func (p *page) clearPrimaryTarget() { p.primary.clear() }

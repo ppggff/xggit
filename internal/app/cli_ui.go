@@ -1,5 +1,6 @@
-// Cross-feature coordination. Post admitted requests and polls on the UI thread.
 package app
+
+// Cross-feature coordination. Post admitted requests and polls on the UI thread.
 
 import (
 	"context"

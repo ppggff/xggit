@@ -1,10 +1,11 @@
 package app
 
+// Cross-feature coordination. Coordinate the save dialog, export slot and active Git source
+// with export commands.
+
 import (
 	"os"
 	"path/filepath"
-	"slices"
-	"time"
 
 	"github.com/egoist/mygo"
 
@@ -52,8 +53,8 @@ func (h exportHost) Ask(name string) func() (string, error) {
 	return func() (string, error) { return save(opts) }
 }
 
-func (h exportHost) Retry()           { h.a.error = "" }
-func (h exportHost) Tell(path string) { h.a.notices.observeExport(path, time.Now()) }
+func (h exportHost) Retry()           { h.a.reportError("") }
+func (h exportHost) Tell(path string) { h.a.exported(path) }
 
 func (h exportHost) Source() export.Source {
 	p := h.page
@@ -72,7 +73,7 @@ func (h exportHost) Source() export.Source {
 			if selected {
 				return p.search.MarkedMatches()
 			}
-			return slices.Clone(p.search.Matches())
+			return p.search.Matches()
 		}}
 	}
 	if hasHistory(p) {
@@ -84,4 +85,8 @@ func (h exportHost) Source() export.Source {
 		}}
 	}
 	return v
+}
+
+func (a *App) acknowledgeExport() {
+	a.exports.State = a.exports.State.Seen()
 }

@@ -1,7 +1,6 @@
 package app
 
-// Cross-feature coordination. Obtain the batch size from application
-// preferences.
+// Cross-feature coordination. Obtain the batch size from application preferences.
 
 import "xggit/internal/preferences"
 

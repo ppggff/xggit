@@ -15,7 +15,7 @@ import (
 
 func TestHistoryReadonlyRendererPublishesActualSelectionAndRejectsForgedAck(t *testing.T) {
 	a, p, wait := readingFixture(t)
-	readRun(t, a, wait, "history.search", cmdexec.Args{Query: cmdexec.Text(""), Kind: "message"})
+	readRun(t, a, wait, "history.search", historyMenuInput{Query: cmdexec.Text(""), Kind: "message"})
 	s := a.current()
 	runtime := historyui.New()
 	var failure error
@@ -28,17 +28,17 @@ func TestHistoryReadonlyRendererPublishesActualSelectionAndRejectsForgedAck(t *t
 		}
 	}, 1100, 700)
 	target := p.timeline.Graph().Rows[p.timeline.Visible()-1].Commit
-	roots := len(a.commands.order)
+	roots := a.commands.Len()
 	if err := clickCommitTitle(tt, target.Subject(), 0, false); err != nil {
 		t.Fatal(err)
 	}
 	if failure != nil {
 		t.Fatal(failure)
 	}
-	if !p.timeline.Selected().Has(target.OID) || p.timeline.Selected().Len() != 1 || p.commit.OID != target.OID || len(a.commands.order) != roots+1 {
-		t.Fatalf("native candidate did not publish actual business selection: target=%s selected=%v commit=%s roots=%d/%d", target.OID, p.timeline.Selected().Len(), p.commit.OID, len(a.commands.order), roots)
+	if !p.timeline.Selected().Has(target.OID) || p.timeline.Selected().Len() != 1 || p.commit.OID != target.OID || a.commands.Len() != roots+1 {
+		t.Fatalf("native candidate did not publish actual business selection: target=%s selected=%v commit=%s roots=%d/%d", target.OID, p.timeline.Selected().Len(), p.commit.OID, a.commands.Len(), roots)
 	}
-	result := mustUICommandResult(t, a, a.commands.order[len(a.commands.order)-1])
+	result := mustUICommandResult(t, a, a.commands.LatestID())
 	result = wait(result)
 	if result.CommandID != "history.select" || result.Status != "completed" || len(presentationFacts(result, "history.selection.applied")) != 1 {
 		t.Fatal("selection lost real execution facts", result.Status)
@@ -76,10 +76,10 @@ func TestHistoryNativeCheckboxPendingGestureCannotReplaceNewAppliedValue(t *test
 			p.timeline = p.timeline.WithFollow(false)
 			tt := ui.NewTester(func(c *ui.Context) { a.historyView(c, s, p) }, 1100, 700)
 			label := "详情仅看此文件"
-			args := cmdexec.Args{OnlyFile: cmdexec.Bool(true)}
+			args := historyMenuInput{OnlyFile: cmdexec.Bool(true)}
 			if field == "follow" {
 				label = "追溯改名前的历史"
-				args = cmdexec.Args{Follow: cmdexec.Bool(true)}
+				args = historyMenuInput{Follow: cmdexec.Bool(true)}
 			}
 			rect, ok := tt.Find(label)
 			if !ok {
@@ -88,10 +88,10 @@ func TestHistoryNativeCheckboxPendingGestureCannotReplaceNewAppliedValue(t *test
 			x, y := rect.X+rect.W/2, rect.Y+rect.H/2
 			tt.Press(x, y)
 			readRun(t, a, wait, "file.history.configure", args)
-			roots := len(a.commands.order)
+			roots := a.commands.Len()
 			tt.Release(x, y)
-			if len(a.commands.order) != roots || field == "only" && !p.onlyFile || field == "follow" && !p.timeline.Follow() {
-				t.Fatal("pending gesture overwrote later applied value", a.error, p.onlyFile, p.timeline.Follow(), len(a.commands.order)-roots)
+			if a.commands.Len() != roots || field == "only" && !p.onlyFile || field == "follow" && !p.timeline.Follow() {
+				t.Fatal("pending gesture overwrote later applied value", a.error, p.onlyFile, p.timeline.Follow(), a.commands.Len()-roots)
 			}
 		})
 	}
@@ -101,7 +101,7 @@ func TestHistoryFrozenMenuCannotCopyFromLaterSelectionOrReplacement(t *testing.T
 	for _, replace := range []bool{false, true} {
 		t.Run(map[bool]string{false: "selection", true: "page"}[replace], func(t *testing.T) {
 			a, p, wait := readingFixture(t)
-			readRun(t, a, wait, "history.search", cmdexec.Args{Query: cmdexec.Text("")})
+			readRun(t, a, wait, "history.search", historyMenuInput{Query: cmdexec.Text("")})
 			s := a.current()
 			tt := ui.NewTester(func(c *ui.Context) { a.historyView(c, s, s.current()) }, 1100, 700)
 			original := p.timeline.Graph().Rows[p.timeline.Visible()-1].Commit
@@ -117,13 +117,13 @@ func TestHistoryFrozenMenuCannotCopyFromLaterSelectionOrReplacement(t *testing.T
 				next.timeline = next.timeline.WithGraph(p.timeline.Graph())
 				s.pages.Replace(0, next)
 			} else {
-				readRun(t, a, wait, "history.select", cmdexec.Args{Mode: "replace", Commits: []string{p.timeline.VisibleID(0)}})
+				readRun(t, a, wait, "history.select", historyChoiceInput{Mode: "replace", Commits: []string{p.timeline.VisibleID(0)}})
 			}
-			roots := len(a.commands.order)
+			roots := a.commands.Len()
 			if err := tt.ChooseMenuItem("复制完整 hash"); err != nil {
 				t.Fatal(err)
 			}
-			if len(a.commands.order) != roots || tt.Clipboard() != "" {
+			if a.commands.Len() != roots || tt.Clipboard() != "" {
 				t.Fatal("original menu retargeted later owner/selection", a.error)
 			}
 		})
@@ -131,14 +131,14 @@ func TestHistoryFrozenMenuCannotCopyFromLaterSelectionOrReplacement(t *testing.T
 }
 func TestHistoryExplicitArtifactRowUsesFrozenLoadedCommit(t *testing.T) {
 	a, p, wait := readingFixture(t)
-	readRun(t, a, wait, "history.search", cmdexec.Args{Query: cmdexec.Text("")})
+	readRun(t, a, wait, "history.search", historyMenuInput{Query: cmdexec.Text("")})
 	s := a.current()
 	target := p.timeline.Graph().Rows[p.timeline.Visible()-1].Commit
 	if p.commit.OID == target.OID {
 		t.Fatal("fixture needs independent current comparison")
 	}
-	before := len(a.commands.order)
-	r := a.ExecuteUICommand(a.pageCommandRequest("artifact.open", string(cmdexec.EncodeArgs(cmdexec.Args{Repository: a.repositoryCommandKey(s), Page: p.id, Kind: "patch", Target: target.OID}))))
+	before := a.commands.Len()
+	r := a.ExecuteUICommand(a.pageCommandRequest("artifact.open", string(cmdexec.EncodeArgs(historyMenuInput{Repository: a.repositoryCommandKey(s), Page: p.id, Kind: "patch", Target: target.OID}))))
 	if r.Error != nil {
 		t.Fatal(r.Error)
 	}
@@ -147,14 +147,14 @@ func TestHistoryExplicitArtifactRowUsesFrozenLoadedCommit(t *testing.T) {
 		t.Fatal("row artifact used ambient comparison", artifact.Comparison, artifact.commit.OID, r.Error)
 	}
 	r = wait(r)
-	if lifecycleOf(a.commands.executions[r.RequestID]).artifact != nil {
+	if lifecycleOf(a.commands.Execution(r.RequestID)).artifact != nil {
 		t.Fatal("terminal artifact execution retained frozen repository source")
 	}
-	if r.Status != "completed" || r.Target.Revision != target.OID || len(artifact.fileBody.Raw()) == 0 || len(a.commands.order) != before+1 {
+	if r.Status != "completed" || r.Target.Revision != target.OID || len(artifact.fileBody.Raw()) == 0 || a.commands.Len() != before+1 {
 		t.Fatal("actual artifact facts/payload missing", r.Status, r.Error)
 	}
-	roots := len(a.commands.order)
-	if rejected := a.ExecuteUICommand(a.pageCommandRequest("artifact.open", string(cmdexec.EncodeArgs(cmdexec.Args{Page: p.id, Kind: "diff", Target: "missing"})))); rejected.Status != "rejected" || len(a.commands.order) != roots {
+	roots := a.commands.Len()
+	if rejected := a.ExecuteUICommand(a.pageCommandRequest("artifact.open", string(cmdexec.EncodeArgs(historyMenuInput{Page: p.id, Kind: "diff", Target: "missing"})))); rejected.Status != "rejected" || a.commands.Len() != roots {
 		t.Fatal("missing row acquired root")
 	}
 }
@@ -233,7 +233,7 @@ func TestHistoryEmptyNativeFrameCannotReplacePendingSnapshotPosition(t *testing.
 	p.primary.begin(primaryTarget{saved: &saved, unverified: true}, p.primaryJob.Seq)
 	_ = ui.NewTester(func(c *ui.Context) { a.historyView(c, s, p) }, 1100, 500)
 	snapshot := capturePage(p)
-	if snapshot.Reading.History.Row != 80 || snapshot.Reading.History.Offset != 3 || snapshot.Reading.GraphX != 200 || len(a.commands.order) != 0 {
+	if snapshot.Reading.History.Row != 80 || snapshot.Reading.History.Offset != 3 || snapshot.Reading.GraphX != 200 || a.commands.Len() != 0 {
 		t.Fatal("empty pending restore lost original viewport", snapshot.Reading)
 	}
 }
@@ -241,7 +241,7 @@ func TestHistoryEmptyNativeFrameCannotReplacePendingSnapshotPosition(t *testing.
 func TestHistoryQueryResetAdvancesNativeGraphReadingVersion(t *testing.T) {
 	a, p, wait := readingFixture(t)
 	version := p.historyGraphReadingVersion
-	readRun(t, a, wait, "history.search", cmdexec.Args{Query: cmdexec.Text("")})
+	readRun(t, a, wait, "history.search", historyMenuInput{Query: cmdexec.Text("")})
 	if p.historyGraphReadingVersion <= version || p.timeline.GraphX() != 0 {
 		t.Fatal("actual query reset did not revoke old native graph position")
 	}
@@ -266,7 +266,7 @@ func TestHistoryLeavingModulePreservesFinalNativePosition(t *testing.T) {
 	if !ok || original.Reading.Position.Row < 50 {
 		t.Fatal("counterexample did not reveal native list")
 	}
-	result := a.ExecuteUICommand(a.pageCommandRequest("page.activate", string(cmdexec.EncodeArgs(cmdexec.Args{Page: other.id}))))
+	result := a.ExecuteUICommand(a.pageCommandRequest("page.activate", string(cmdexec.EncodeArgs(cmdexec.Address{Page: other.id}))))
 	if result.Status != "completed" {
 		t.Fatal(result)
 	}
@@ -278,7 +278,7 @@ func TestHistoryLeavingModulePreservesFinalNativePosition(t *testing.T) {
 	if saved.Reading.History != original.Reading.Position {
 		t.Fatal("module leave discarded final native viewport", saved.Reading.History, original.Reading.Position)
 	}
-	result = a.ExecuteUICommand(a.pageCommandRequest("page.activate", string(cmdexec.EncodeArgs(cmdexec.Args{Page: p.id}))))
+	result = a.ExecuteUICommand(a.pageCommandRequest("page.activate", string(cmdexec.EncodeArgs(cmdexec.Address{Page: p.id}))))
 	if result.Status != "completed" {
 		t.Fatal(result)
 	}
@@ -303,7 +303,7 @@ func TestHistoryScrollAcrossRowBoundaryKeepsFinalReadingWithoutNotice(t *testing
 	if !ok || before.Reading.Position.Row != 55 {
 		t.Fatal("test did not reveal original row", before.Reading.Position)
 	}
-	roots := len(a.commands.order)
+	roots := a.commands.Len()
 	tt.Scroll(area.X+area.W/2, area.Y+area.H/2, 0, -21)
 	after, ok := a.historyUI.Reading(a.historyScene(s, p))
 	if !ok || after.Reading.Position.Row >= before.Reading.Position.Row || after.Reading.Position.Offset < 0 {
@@ -313,7 +313,7 @@ func TestHistoryScrollAcrossRowBoundaryKeepsFinalReadingWithoutNotice(t *testing
 	if saved.Reading.History != after.Reading.Position || saved.TopCommit != p.timeline.VisibleID(after.Reading.Position.Row) {
 		t.Fatal("snapshot did not keep final reading anchor", saved.Reading.History, saved.TopCommit)
 	}
-	if a.error != "" || a.UIState().Notifications.Count != 0 || len(a.commands.order) != roots {
+	if a.error != "" || a.UIState().Notifications.Count != 0 || a.commands.Len() != roots {
 		t.Fatal("scroll generated a notice or semantic operation", a.error, a.UIState().Notifications)
 	}
 }

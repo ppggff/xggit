@@ -1,5 +1,8 @@
 package app
 
+// Cross-feature coordination. Bind derived directory reads to the current list configuration
+// and settle obsolete work.
+
 import (
 	"context"
 	"fmt"
@@ -34,7 +37,7 @@ func (a *App) directoryDerivedCurrent(read *directoryDerivedRead) bool {
 	}
 	p := read.page
 	list := p.files
-	return !a.closing && read.run == a.commandRun() && p.directoryRead == read && p.treeJob.Seq == read.generation && read.focus == a.navigationFocus() && a.foregroundPage(read.owner, p) && p.mode == 1 && list.Directory() != nil && !list.Options().Whole() && !list.Reading().Paused && !p.filesHidden && !p.info.Hidden() && list.Expanded(read.dir) && read.browsed.Current() && read.configuration == a.directoryConfiguration(p)
+	return !a.closing && read.run == a.commandRun() && p.directoryRead == read && p.treeJob.Seq == read.generation && read.focus == a.navigationFocus() && a.foregroundPage(read.owner, p) && p.mode == 1 && list.Directory() != nil && !list.Options().Whole() && !list.Reading().Paused && !p.files.Hidden() && !p.info.Hidden() && list.Expanded(read.dir) && read.browsed.Current() && read.configuration == a.directoryConfiguration(p)
 }
 
 func (p *page) endDirectoryRead() { p.files = p.files.WithoutRead() }
@@ -46,7 +49,7 @@ func (a *App) installDirectoryDerivedRead(read *directoryDerivedRead, entries []
 	p := read.page
 	if !a.directoryDerivedCurrent(read) {
 		if p.directoryRead == read && p.treeJob.Seq == read.generation {
-			p.treeJob.Err = ""
+			p.treeJob.ReportError("")
 			p.endDirectoryRead()
 			p.directoryRead = nil
 		}
@@ -80,7 +83,7 @@ func (a *App) maintainDirectoryReads() {
 				p.directoryRead = nil
 			}
 			list := p.files
-			if a.closing || owner != a.current() || owner.current() != p || p.loadingSnapshot || p.mode != 1 || list.Directory() == nil || list.Options().Whole() || p.detailJob.Busy || p.detail.next.selected || p.restoreUnfinished() || p.filesHidden || p.info.Hidden() {
+			if a.closing || owner != a.current() || owner.current() != p || p.loadingSnapshot || p.mode != 1 || list.Directory() == nil || list.Options().Whole() || p.detailJob.Busy || p.detail.next.selected || p.restoreUnfinished() || p.files.Hidden() || p.info.Hidden() {
 				continue
 			}
 			if p.treeJob.Busy {

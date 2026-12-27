@@ -1,7 +1,7 @@
 package app
 
-// Cross-feature coordination. Supply current repository metadata or a saved
-// filter to the immutable traversal.
+// Cross-feature coordination. Supply current repository metadata or a saved filter to the
+// immutable traversal.
 
 import (
 	"xggit/internal/cmdkernel"

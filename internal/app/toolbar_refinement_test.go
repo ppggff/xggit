@@ -9,7 +9,6 @@ import (
 	"strings"
 	"testing"
 
-	"xggit/internal/cmdexec"
 	"xggit/internal/feature/files"
 	"xggit/internal/feature/settings"
 	"xggit/internal/gitread"
@@ -77,7 +76,7 @@ func TestToolbarUsageSettingsAndRestoreDoNotReplay(t *testing.T) {
 	}
 	b.resume = &workspaceRuntime{panels: &state.Panels}
 	b.restorePanels()
-	if !b.settings.State.Open() || settingsForm(b).ToolbarSlots == nil || *settingsForm(b).ToolbarSlots != 2 || b.prefs.ToolbarSlots != 5 || len(b.commands.order) != 0 {
+	if !b.settings.State.Open() || settingsForm(b).ToolbarSlots == nil || *settingsForm(b).ToolbarSlots != 2 || b.prefs.ToolbarSlots != 5 || b.commands.Len() != 0 {
 		t.Fatal("draft applied or command replayed")
 	}
 	if !reflect.DeepEqual(a.prefs.ToolbarUsage, b.prefs.ToolbarUsage) {
@@ -206,11 +205,11 @@ func TestDetailModePendingRetainsAppliedReadingAndCancel(t *testing.T) {
 	if r := a.ExecuteUICommand(a.pageCommandRequest("page.cancel", `{}`)); r.Status != "completed" || p.detail.next.mode != nil || p.mode != 0 || p.currentPath != oldPath {
 		t.Fatal(r)
 	}
-	readRun(t, a, wait, "detail.mode", cmdexec.Args{Mode: "tree"})
+	readRun(t, a, wait, "detail.mode", compareExample{Mode: "tree"})
 	if p.mode != 1 || p.files.Directory() == nil || p.detail.next.mode != nil || p.currentPath != oldPath {
 		t.Fatal("tree not committed atomically")
 	}
-	readRun(t, a, wait, "detail.mode", cmdexec.Args{Mode: "changes"})
+	readRun(t, a, wait, "detail.mode", compareExample{Mode: "changes"})
 	if p.mode != 0 || p.files.Directory() != nil {
 		t.Fatal("changes mode kept directory")
 	}
@@ -321,12 +320,12 @@ func TestDetailModeShallowAndExecutorBindingCancellation(t *testing.T) {
 	a.bindingFactory = nil
 	p.commit.Shallow = true
 	p.Comparison.Old = ""
-	readRun(t, a, wait, "detail.mode", cmdexec.Args{Mode: "tree"})
-	readRun(t, a, wait, "detail.mode", cmdexec.Args{Mode: "changes"})
+	readRun(t, a, wait, "detail.mode", compareExample{Mode: "tree"})
+	readRun(t, a, wait, "detail.mode", compareExample{Mode: "changes"})
 	if p.mode != 0 || p.detail.next.mode != nil || !strings.Contains(p.info.Notice(), "浅克隆边界") {
 		t.Fatal("shallow boundary kept pending mode")
 	}
-	readRun(t, a, wait, "detail.mode", cmdexec.Args{Mode: "tree"})
+	readRun(t, a, wait, "detail.mode", compareExample{Mode: "tree"})
 	if p.mode != 1 || p.files.Directory() == nil || p.detail.next.mode != nil {
 		t.Fatal("shallow file tree no longer opens")
 	}
@@ -343,9 +342,9 @@ func TestDetailModeNavigationCancelsPendingMode(t *testing.T) {
 	}
 	p.timeline = p.timeline.WithQuery(gitread.Query{Tips: []string{p.repo.Head}})
 	p.timeline = p.timeline.WithCommits(cs)
-	readRun(t, a, wait, "history.locate", cmdexec.Args{Target: cs[1].OID})
+	readRun(t, a, wait, "history.locate", historyMenuInput{Target: cs[1].OID})
 	s.navigation = pushVisit(s.navigation, currentVisit(p))
-	readRun(t, a, wait, "history.locate", cmdexec.Args{Target: cs[0].OID})
+	readRun(t, a, wait, "history.locate", historyMenuInput{Target: cs[0].OID})
 	s.navigation = pushVisit(s.navigation, currentVisit(p))
 	r := a.ExecuteUICommand(a.pageCommandRequest("detail.mode", `{"mode":"tree"}`))
 	if r.Status != "accepted" {

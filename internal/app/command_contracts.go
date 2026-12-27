@@ -1,11 +1,15 @@
 package app
 
+// Registration. Check state, effect and task declarations against the application query and
+// execution surfaces.
+
 import (
 	"fmt"
 	"reflect"
 	"slices"
 	"strings"
 	"xggit/internal/cmdkernel"
+	"xggit/internal/commandschema"
 	"xggit/internal/feature"
 )
 
@@ -35,10 +39,8 @@ const (
 
 	stateSettingsDraft feature.StateID = feature.StateSettingsDraft
 	stateCatalog       feature.StateID = feature.StateCatalog
-	stateCommandPanel  feature.StateID = feature.StateCommandPanel
-	stateDefinitions   feature.StateID = feature.StateCommandDefinitions
 
-	stateTasks feature.StateID = "task-lifetime"
+	stateDefinitions feature.StateID = feature.StateCommandDefinitions
 )
 
 var commandStateContracts = map[feature.StateID]feature.StateContract{
@@ -57,8 +59,6 @@ var commandStateContracts = map[feature.StateID]feature.StateContract{
 	stateCatalog: {ID: string(stateCatalog), Owners: []string{"application-settings", "repository", "current-run"}, Fields: []string{"catalog", "repositories", "draftForms", "sshConnections"}, Default: "原repocatalog默认/来源身份及空独立草稿；活动Binding只当前运行", Save: "原catalog存储及workspace面板草稿；验证成功后正式提交", SaveFailure: "原条目/有效文件保持，保实际前缀/草稿；原执行失败", Restore: "直接安装catalog与草稿；不探测/连接/提交来源，不借旧Binding续任务"},
 
 	feature.StateExternalOutput: {ID: string(feature.StateExternalOutput), Owners: []string{"current-run"}, Fields: []string{"exportNotice", "commandOutput", "panels"}, Default: "无待执行复制/导出；显式冻结原目标/载荷", Save: "只显式外部目标/实际收据；原面板关闭/Reading沿原workspace", SaveFailure: "真实外部完成前缀保留；失败不得伪造输出或删除用户数据", Restore: "不重放复制/导出/对话框，不保存资源任务"},
-
-	stateTasks: {ID: string(stateTasks), Owners: []string{"current-run"}, Fields: []string{"jobs", "updates", "diagnostics", "commandSequences"}, Default: "当前运行无旧任务；原execution/target/job代次/Binding限定寿命", Save: "不保存任务/取消意图为待执行动作；实际记录按原operation存储", SaveFailure: "保实际事实与原事务取消结算，不伪造业务成功", Restore: "不恢复旧执行/PID/取消请求；独立读取按保存目标重新取得资源"},
 }
 var commandResultContracts = map[feature.ResultID]cmdkernel.ResultContract{
 	feature.ResultExecution:     {ID: string(feature.ResultExecution), Effects: []string{"git.*", "ssh.*", "settings.*", "catalog.execution.synced"}, TaskPolicies: []string{"read"}, Tasks: "原执行配置意图/设置scene与冻结探测资源；成功后同步真实catalog默认项", Notification: "git/ssh实际探测、settings已保存和catalog同步分步事实；失败保真实前缀"},
@@ -177,7 +177,7 @@ func validCommandEffectRule(rule string) bool {
 	if strings.HasSuffix(rule, ".*") {
 		rule = strings.TrimSuffix(rule, ".*")
 	}
-	return stableBuiltinCommandID(rule)
+	return commandschema.BuiltinID(rule)
 }
 
 func (c commandContract) allowsAsync() bool {

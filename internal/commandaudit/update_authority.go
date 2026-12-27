@@ -58,6 +58,7 @@ var updateSteps = map[string]map[string][]string{
 		"backend":              {"engine.go:*Engine.Start", "engine.go:*Engine.Token", "host.go:facts.Backend"},
 		"Checkpoint":           {"install.go:installHost.Checkpoint"},
 		"Snapshot":             {"install.go:installHost.Snapshot"},
+		"CommandWork":          {"check.go:*check.Apply", "install.go:*install.Apply", "reveal.go:*reveal.Apply", "cancel.go:*cancel.Apply"},
 		"Worker":               {"check.go:*check.Apply", "install.go:*install.Apply", "reveal.go:*reveal.Apply"},
 		"UpdateChecker":        {}, "RecoveryRevealer": {}, "Install": {}, "Prepare": {}, "PrepareLocal": {}, "StageOnExit": {},
 		"CaptureRecovery": {}, "RevealRecovery": {}, "Recover": {}, "Backup": {}, "NewNative": {},
@@ -94,6 +95,7 @@ var updateSteps = map[string]map[string][]string{
 		"restartTask":             {"restart_pages.go:restartHost.Task"},
 		// Which command work belongs to and how it settles is up to a feature.
 		"runWork":      {"feature_work.go:featureHost.Worker"},
+		"CommandWork":  {},
 		"Worker":       {},
 		"PrepareLocal": {}, "StageOnExit": {}, "CaptureRecovery": {}, "RevealRecovery": {}, "Healthy": {},
 	},
@@ -267,7 +269,7 @@ func updateQuery(issue func(string), owner string, fn *ast.FuncDecl) {
 			issue("query changes what it describes: " + owner)
 		case *ast.SelectorExpr:
 			root, _, _ := strings.Cut(nodePublicationText(v.X), ".")
-			if slices.Contains([]string{"c", "h", "u"}, root) && slices.Contains([]string{"Answer", "Worker", "Task", "Check", "Checkpoint", "Snapshot", "SaveSettings", "EndUndos", "Post", "Announce", "Commit", "CommitGuard", "Stop", "Start"}, v.Sel.Name) {
+			if slices.Contains([]string{"c", "h", "u"}, root) && slices.Contains([]string{"CommandWork", "Answer", "Worker", "Task", "Check", "Checkpoint", "Snapshot", "SaveSettings", "EndUndos", "Post", "Announce", "Commit", "CommitGuard", "Stop", "Start"}, v.Sel.Name) {
 				issue("query starts something: " + owner + ":" + v.Sel.Name)
 			}
 		}

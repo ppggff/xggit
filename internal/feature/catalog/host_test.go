@@ -174,3 +174,11 @@ func names(entries []repocatalog.Entry) string {
 }
 
 func text(v any) string { return fmt.Sprintf("%+v", v) }
+
+type fakeSessions struct {
+	Sessions
+	owner *fakeHost
+}
+
+func (h *fakeHost) Sessions() Sessions                  { return fakeSessions{owner: h} }
+func (s fakeSessions) CloseOthers(e *cmdexec.Execution) { s.owner.CloseOthers(e) }

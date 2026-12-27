@@ -1,7 +1,7 @@
 package app
 
-// Cross-feature coordination. Coordinate the guarded location with repository
-// metadata, navigation and details.
+// Cross-feature coordination. Coordinate the guarded location with repository metadata,
+// navigation and details.
 
 import (
 	"context"
@@ -32,7 +32,7 @@ type historyLocationIntent struct {
 	origin                              *page
 	focus                               navigationFocus
 	target, reference, refKind, sideKey string
-	searchInputs                        *cmdexec.Args
+	searchInputs                        *history.Plan
 	owner                               *session
 	source, history                     *page
 	dormant                             *savedPage
@@ -84,8 +84,8 @@ func (v *historyLocationIntent) release(e *cmdexec.Execution) {
 			commit, comparison := p.commit, p.Comparison
 			p.clearCommitDetailsState("")
 			setFileIdentity(p, gitread.File{})
-			p.pageState = p.withCommit(commit).withComparison(comparison)
-			p.info = p.info.WithNotice("读取已取消，请刷新重试")
+			p.installPageState(p.withCommit(commit).withComparison(comparison))
+			p.installDetailState(p.info.WithNotice("读取已取消，请刷新重试"))
 		}
 	}
 	v.owner = nil
@@ -114,14 +114,6 @@ func (a *App) newHistoryLocationExecution(result cmdexec.Result, v *historyLocat
 	e := cmdexec.New(result, k, v)
 	k.OnTerminal = func() { v.release(e) }
 	return e, nil
-}
-
-func (a *App) withLocationBinding(e *cmdexec.Execution, fn func()) {
-	executor := e.Kernel.Binding.Executor()
-	oldExecutor, oldBinding, oldSource := a.taskExecutor, a.taskBinding, a.taskSourceID
-	a.taskExecutor, a.taskBinding, a.taskSourceID = &executor, e.Kernel.Binding, e.Kernel.Guard.Owner.SourceID
-	defer func() { a.taskExecutor, a.taskBinding, a.taskSourceID = oldExecutor, oldBinding, oldSource }()
-	fn()
 }
 
 func (a *App) applyHistoryLocation(e *cmdexec.Execution) error {
@@ -170,17 +162,17 @@ func (a *App) applyHistoryLocation(e *cmdexec.Execution) error {
 		a.cancelKeyboardTransfer()
 	}
 	if v.from == nil && v.activate {
-		a.navPending = navPending{}
+		a.cancelPendingNavigation()
 	}
-	for _, old := range a.commands.executions {
+	for _, old := range a.commands.All() {
 		if old != e && locateOf(old) != nil && locateOf(old).owner == s && locateOf(old).source == v.source && old.Kernel.Running() {
 			a.cancelLocationExecution(old, "superseded", "new location requested")
 		}
 	}
 	if v.activate {
-		s.workJob.Stop()
+		s.stopWorktreeRead()
 	}
-	v.source.locationJob.Stop()
+	v.source.stopLocationRead()
 	scope := p.appliedHistoryRange().Range
 	q := scope.Query()
 	// Preserve the old successful history until the prepared location is ready.
@@ -201,7 +193,7 @@ func (a *App) applyHistoryLocation(e *cmdexec.Execution) error {
 	snapshot, folds, r := p.historyIndex, p.timeline.Folds(), p.repo
 	all, auto := a.prefs.HistoryBatch == 0, a.prefs.AutoHistoryLimit
 	if hasHistory(p) && !v.refreshScope {
-		p.primaryJob.Stop()
+		p.stopPrimaryRead()
 	}
 	latest, refreshScope := v.latest, v.refreshScope
 	target, wasHistory := v.oid, hasHistory(p)
@@ -210,7 +202,7 @@ func (a *App) applyHistoryLocation(e *cmdexec.Execution) error {
 	}
 	request := history.Location{Scope: scope, Index: snapshot, Folds: folds, Target: target, All: all, Latest: latest, Refresh: refreshScope, FromHistory: wasHistory, AutoLimit: auto}
 	a.withLocationBinding(e, func() {
-		a.taskRepo(&v.source.locationJob, r, "locate-commit", func(ctx context.Context) (func(), error) {
+		a.taskRepo(v.source.locationReadSlot(), r, "locate-commit", func(ctx context.Context) (func(), error) {
 			prepared, outside, err := request.Read(ctx, r)
 			if err != nil {
 				return nil, err
@@ -223,26 +215,6 @@ func (a *App) applyHistoryLocation(e *cmdexec.Execution) error {
 		})
 	})
 	return nil
-}
-
-// A scoped synchronous task allows a source-page command to commit a different
-// page under that page's guard, without nesting public commands or fake Effects.
-func (a *App) locationCommitTask(e *cmdexec.Execution, p *page, kind string, fn func(*cmdexec.Task) error) error {
-	prior := a.commands.activeTask
-	j := &cmdexec.Slot{Location: p.repo.Location(), SourceID: e.Kernel.Guard.Owner.SourceID, Binding: e.Kernel.Binding}
-	if !a.trackUICommandTask(e, prior, j, kind, "", 0, 0) {
-		return fmt.Errorf("无法登记定位提交")
-	}
-	task := j.Command
-	a.commands.activeTask = task
-	err := fn(task)
-	a.commands.activeTask = prior
-	if err != nil {
-		task.Finish("failed")
-	} else {
-		task.Finish("ok")
-	}
-	return err
 }
 
 func (a *App) publishHistoryLocation(e *cmdexec.Execution, prepared history.Located, outside bool) error {
@@ -323,7 +295,7 @@ func (a *App) publishHistoryLocation(e *cmdexec.Execution, prepared history.Loca
 				v.focus = a.navigationFocus()
 			}
 			if outside {
-				destination.notice = "此页显示目标提交及其祖先；原历史筛选条件已保留。"
+				destination.installPageState(destination.withNotice("此页显示目标提交及其祖先；原历史筛选条件已保留。"))
 			}
 			if !prepared.KeepWindow {
 				if metadata != nil {
@@ -335,17 +307,17 @@ func (a *App) publishHistoryLocation(e *cmdexec.Execution, prepared history.Loca
 				destination.timeline = destination.timeline.WithMore(prepared.Index != nil && prepared.Query.Skip+len(prepared.Commits) < prepared.Index.Len())
 			}
 			if v.latest || v.dormant != nil && !outside {
-				destination.info = destination.info.WithFocused(false)
-				destination.info = destination.info.WithHidden(false)
-				destination.compare = destination.compare.WithOnly(false)
+				destination.installDetailState(destination.info.WithFocused(false))
+				destination.installDetailState(destination.info.WithHidden(false))
+				destination.installComparisonState(destination.compare.WithOnly(false))
 			}
-			destination.primaryReady = true
+			destination.markPrimaryReady()
 			if v.dormant != nil && !outside {
 				destination.dropReading()
 			}
 			destination.timeline = destination.timeline.WithRowsOf(detached.timeline)
 			destination.timeline = destination.timeline.WithFolds(detached.timeline.Folds())
-			destination.primary.clear()
+			destination.clearPrimaryTarget()
 			destination.reopenFile("")
 			return a.uiStateToken()
 		})
@@ -353,7 +325,7 @@ func (a *App) publishHistoryLocation(e *cmdexec.Execution, prepared history.Loca
 	if err != nil {
 		return err
 	}
-	intent, err := a.resolveHistorySelection(cmdexec.Args{Repository: s.repo.Identity(), Page: destination.id, Mode: "replace", Commits: []string{prepared.Commit.OID}, Cursor: prepared.Commit.OID})
+	intent, err := a.resolveHistorySelection(history.SelectRequest{Repository: s.repo.Identity(), Page: destination.id, Mode: "replace", Commits: []string{prepared.Commit.OID}, Cursor: prepared.Commit.OID})
 	if err != nil {
 		return err
 	}
@@ -369,7 +341,7 @@ func (a *App) publishHistoryLocation(e *cmdexec.Execution, prepared history.Loca
 }
 
 func (a *App) cancelLocationPageCommands(p *page) {
-	for _, e := range a.commands.executions {
+	for _, e := range a.commands.All() {
 		if locateOf(e) == nil || (locateOf(e).source != p && locateOf(e).origin != p) || !e.Kernel.Running() {
 			continue
 		}

@@ -1,5 +1,8 @@
 package app
 
+// Cross-feature coordination. Share a workspace layout by page kind and migrate older
+// per-page column choices.
+
 import (
 	"maps"
 	"slices"

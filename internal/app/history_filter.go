@@ -1,7 +1,7 @@
 package app
 
-// Cross-feature coordination. Project page restore, active task and failure
-// information into history filter availability.
+// Cross-feature coordination. Project page restore, active task and failure information into
+// history filter availability.
 
 import (
 	"xggit/internal/feature"
@@ -23,8 +23,8 @@ type historyFilterState struct {
 func (p *page) historyFilter() historyFilterState {
 	f := history.Filtering{Restoring: p.historySourcePending(), Busy: p.primaryJob.Busy, Running: p.filterRunning, Finding: p.timeline.Find().Enabled, Comparing: p.hasComparisonTable()}
 	var failure *QueryFailure
-	if !f.Busy && p.failedQuery != nil && p.failedQuery.Kind == "history" {
-		failure = p.failedQuery
+	if failed := p.queries.Failed(); !f.Busy && failed != nil && failed.Kind == "history" {
+		failure = failed
 		f.Failed, f.Interrupted, f.Retry = true, failure.Status == "interrupted", retryQueryDisabled(p) == ""
 	}
 	v := f.Status()
@@ -40,10 +40,7 @@ func (v historyFilterState) checkEdit() error {
 
 // runningHistoryQuery is the read an edit made now would replace.
 func (p *page) runningHistoryQuery() *QueryFailure {
-	if r := p.requestedQuery; r != nil && r.Kind == "history" && r.Status == "running" {
-		return r
-	}
-	return nil
+	return p.queries.RunningHistory()
 }
 
 // conditionBase is the query an edit changes: the one still being read, which
@@ -60,7 +57,7 @@ func (p *page) conditionBase() gitread.Query {
 // whose read failed or was canceled is not part of it.
 func (p *page) scopeBase(s *session) filterState {
 	if r := p.runningHistoryQuery(); r != nil && r.Scope != nil {
-		return *cloneFilterState(r.Scope)
+		return *r.Scope
 	}
 	return p.historyBaseline(s)
 }

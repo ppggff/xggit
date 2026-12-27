@@ -52,12 +52,12 @@ func TestTagCancelButtonUsesTargetedCommandWithoutCancelingOtherReads(t *testing
 	a, origin, _ := readingFixture(t)
 	name, _ := typedTagFixture(t, a, "annotated")
 	q := fileSelectionQueue(a)
-	r := a.ExecuteUICommand(a.pageCommandRequest("tag.open", string(cmdexec.EncodeArgs(cmdexec.Args{Target: name}))))
+	r := a.ExecuteUICommand(a.pageCommandRequest("tag.open", string(cmdexec.EncodeArgs(tabExample{Target: name}))))
 	s, p := a.current(), a.current().current()
 	otherCanceled := false
 	s.recentJob = cmdexec.Slot{Busy: true, Cancel: func() { otherCanceled = true }}
 	clickShellProgressCancel(t, a, "history")
-	last, _ := a.UICommandResult(a.commands.order[len(a.commands.order)-1])
+	last, _ := a.UICommandResult(a.commands.LatestID())
 	if last.CommandID != "task.cancel" || last.Status != "completed" || !s.recentJob.Busy || otherCanceled || p.primaryJob.Busy || p.tagContent.Loaded() {
 		t.Fatal("cancel bypassed command or stopped unrelated read", last)
 	}
@@ -83,7 +83,7 @@ func TestTagTypedObjectsFixedBindingAndDetachedFacts(t *testing.T) {
 				name, object := typedTagFixture(t, a, kind)
 				before := viewerFingerprint(t, origin.repo.Path)
 				q := fileSelectionQueue(a)
-				r := a.ExecuteUICommand(a.pageCommandRequest("tag.open", string(cmdexec.EncodeArgs(cmdexec.Args{Target: name, Revision: object, Page: origin.id}))))
+				r := a.ExecuteUICommand(a.pageCommandRequest("tag.open", string(cmdexec.EncodeArgs(tabExample{Target: name, Revision: object, Page: origin.id}))))
 				s, p := a.current(), a.current().current()
 				if r.Status != "accepted" || r.Target.Revision != object || r.Target.DestinationPageID != p.id || len(r.Receipts) != 1 || r.Receipts[0].Effects[0].Kind != "tag.page.created" || p.tagContent.Loaded() || p.kind != "tag" {
 					t.Fatal(r)
@@ -116,7 +116,7 @@ func TestTagTypedObjectsFixedBindingAndDetachedFacts(t *testing.T) {
 				if tag.ObjectFact.In(actual.Receipts[1].Effects[0].After).OID != object || p.tagContent.Info().OID != object {
 					t.Fatal("object result aliases kernel/model")
 				}
-				if tagOf(a.commands.executions[r.RequestID]).Page() != nil {
+				if tagOf(a.commands.Execution(r.RequestID)).Page() != nil {
 					t.Fatal("terminal tag retained live owner/page")
 				}
 				if !reflect.DeepEqual(before, viewerFingerprint(t, origin.repo.Path)) {
@@ -145,7 +145,7 @@ func TestTagCancellationInvalidationAndIndependentOrigin(t *testing.T) {
 				a.sessions.Append(&session{repo: origin.repo, pages: workspacenav.Of(other)})
 				a.sessions.SelectAt(1)
 			}
-			r := a.ExecuteUICommand(a.pageCommandRequest("tag.open", string(cmdexec.EncodeArgs(cmdexec.Args{Target: name, Repository: s.repo.Identity(), Page: origin.id}))))
+			r := a.ExecuteUICommand(a.pageCommandRequest("tag.open", string(cmdexec.EncodeArgs(tabExample{Target: name, Repository: s.repo.Identity(), Page: origin.id}))))
 			p := s.pages.At(s.pages.Len() - 1)
 			if r.Status != "accepted" {
 				t.Fatal(r)
@@ -231,9 +231,9 @@ func TestTagSidebarPaletteAndMenuUseOneTypedExecution(t *testing.T) {
 	q := fileSelectionQueue(a)
 	s.current().sidebarRows = a.sideRows(s)
 	s.current().sideReading = s.current().sideReading.Showing(sidebarCursorIndex(s.current().sidebarRows, s.current().sidebar.Cursor()))
-	count := len(a.commands.order)
-	r := a.invokeCommand("sidebar.navigate", "shortcut", cmdexec.Args{Page: origin.id, Direction: "activate", Target: key})
-	if r.Status != "accepted" || r.CommandID != "sidebar.navigate" || origin.sidebar.Cursor() != key || len(a.commands.order) != count+1 || len(r.Receipts[0].Effects) != 2 {
+	count := a.commands.Len()
+	r := a.invokeCommand("sidebar.navigate", "shortcut", sidebarInput{Page: origin.id, Direction: "activate", Target: key})
+	if r.Status != "accepted" || r.CommandID != "sidebar.navigate" || origin.sidebar.Cursor() != key || a.commands.Len() != count+1 || len(r.Receipts[0].Effects) != 2 {
 		t.Fatal("sidebar nested/bypassed tag command", r)
 	}
 	p := s.current()
@@ -248,9 +248,9 @@ func TestTagSidebarPaletteAndMenuUseOneTypedExecution(t *testing.T) {
 	if p.sidebar.Cursor() != "" {
 		t.Fatal("new tag page inherited source sidebar cursor")
 	}
-	a.invokeCommand("page.activate", "test", cmdexec.Args{Page: origin.id})
+	a.invokeCommand("page.activate", "test", cmdexec.Address{Page: origin.id})
 	want := sidebarRowKey(s.current().sidebarRows[max(0, s.current().sideReading.Cursor()-1)])
-	moved := a.invokeCommand("sidebar.navigate", "shortcut", cmdexec.Args{Page: origin.id, Direction: "previous"})
+	moved := a.invokeCommand("sidebar.navigate", "shortcut", sidebarInput{Page: origin.id, Direction: "previous"})
 	if moved.Status != "completed" || s.current().sidebar.Cursor() != want {
 		t.Fatal("keyboard moved from old cursor", moved)
 	}
@@ -262,7 +262,7 @@ func TestTagSidebarPaletteAndMenuUseOneTypedExecution(t *testing.T) {
 		t.Fatal(id, args)
 	}
 	a.executeNavigator(v)
-	latest, _ := a.UICommandResult(a.commands.order[len(a.commands.order)-1])
+	latest, _ := a.UICommandResult(a.commands.LatestID())
 	if latest.CommandID != "tag.open" || latest.Status != "completed" || len(latest.Tasks) != 0 || s.current() != p || s.pages.Len() != 2 {
 		t.Fatal(latest)
 	}
@@ -276,7 +276,7 @@ func TestTagSidebarPaletteAndMenuUseOneTypedExecution(t *testing.T) {
 	if err := tt.ChooseMenuItem("查看标签详情"); err != nil {
 		t.Fatal(err)
 	}
-	latest, _ = a.UICommandResult(a.commands.order[len(a.commands.order)-1])
+	latest, _ = a.UICommandResult(a.commands.LatestID())
 	if latest.CommandID != "tag.open" || len(latest.Receipts) != 1 || tag.ObjectFact.In(latest.Receipts[0].Effects[0].After).OID != object {
 		t.Fatal(latest)
 	}
@@ -295,7 +295,7 @@ func TestTagPendingAndLoadedRestoreFrozenObjectWithoutReplay(t *testing.T) {
 			a, _, _ := readingFixture(t)
 			name, object := typedTagFixture(t, a, "annotated")
 			q := fileSelectionQueue(a)
-			r := a.ExecuteUICommand(a.pageCommandRequest("tag.open", string(cmdexec.EncodeArgs(cmdexec.Args{Target: name}))))
+			r := a.ExecuteUICommand(a.pageCommandRequest("tag.open", string(cmdexec.EncodeArgs(tabExample{Target: name}))))
 			p := a.current().current()
 			if !pending {
 				fileSelectionApply(t, q)
@@ -309,8 +309,8 @@ func TestTagPendingAndLoadedRestoreFrozenObjectWithoutReplay(t *testing.T) {
 			if decoded.SourceRev != object || decoded.SearchText != name {
 				t.Fatal("lost frozen object")
 			}
-			openTestPanel(t, a, "commands.open", cmdexec.Args{Target: "tag.open"})
-			a.commands.panel.State = a.commands.panel.WithField("target", "draft tag").WithField("revision", "unsubmitted object")
+			openTestPanel(t, a, "commands.open", formExample{Target: "tag.open"})
+			a.commandPanel.State = a.commandPanel.WithField("target", "draft tag").WithField("revision", "unsubmitted object")
 			panel := a.snapshotCommandPanel()
 			recentTagGit(t, a, "tag", "-f", "-a", "typed-annotated", "-m", "Moved", "HEAD^")
 			b := &App{prefs: defaults()}
@@ -327,7 +327,7 @@ func TestTagPendingAndLoadedRestoreFrozenObjectWithoutReplay(t *testing.T) {
 				fileSelectionApply(t, queue)
 			}
 			after, _ := json.Marshal(b.prefs.NavigatorRecent)
-			if !dest.tagContent.Loaded() || dest.tagContent.Info().OID != object || dest.tagContent.Info().Message != "Typed annotation annotated\n" || len(b.commands.executions) != 0 || !reflect.DeepEqual(mru, after) || b.commands.panel.Value("revision") != "unsubmitted object" || tagUIState(dest).RequestID != "" {
+			if !dest.tagContent.Loaded() || dest.tagContent.Info().OID != object || dest.tagContent.Info().Message != "Typed annotation annotated\n" || b.commands.Count() != 0 || !reflect.DeepEqual(mru, after) || b.commandPanel.Value("revision") != "unsubmitted object" || tagUIState(dest).RequestID != "" {
 				t.Fatal("restore followed moved ref/replayed/lost draft", dest.tagContent)
 			}
 			if again := capturePage(dest); tagUIState(dest).Name != name || again.SearchText != name || again.Inputs.Text != name {
@@ -376,11 +376,11 @@ func TestOpeningATagEndsAnUndoAndAboutLinksDoNot(t *testing.T) {
 	s, calls := a.current(), 0
 	s.undoRun.cancel = func() { calls++ }
 	defer func() { s.undoRun.cancel = nil }()
-	auxiliaryRun(t, a, "app.about", cmdexec.Args{})
+	auxiliaryRun(t, a, "app.about", cmdexec.Empty{})
 	if calls != 0 {
 		t.Fatal("the About window ended an undo")
 	}
-	if r := a.ExecuteUICommand(a.pageCommandRequest("tag.open", string(cmdexec.EncodeArgs(cmdexec.Args{Target: name})))); r.Status == "rejected" || calls != 1 {
+	if r := a.ExecuteUICommand(a.pageCommandRequest("tag.open", string(cmdexec.EncodeArgs(tabExample{Target: name})))); r.Status == "rejected" || calls != 1 {
 		t.Fatal("opening a tag left the undo running", r, calls)
 	}
 }
@@ -389,7 +389,7 @@ func TestTagReadForAnotherObjectIsDropped(t *testing.T) {
 	for _, change := range []bool{false, true} {
 		a, p, wait := readingFixture(t)
 		name, _ := typedTagFixture(t, a, "annotated")
-		readRun(t, a, wait, "tag.open", cmdexec.Args{Target: name})
+		readRun(t, a, wait, "tag.open", tabExample{Target: name})
 		p = a.current().current()
 		before := p.tagContent
 		q := fileSelectionQueue(a)
@@ -427,9 +427,9 @@ func TestOpeningATagStopsOnlyWorkOfThePageOnScreen(t *testing.T) {
 		slot := func(name string) cmdexec.Slot {
 			return cmdexec.Slot{Busy: true, Cancel: func() { stopped[name]++ }}
 		}
-		a.invokeCommand("ui.focus", "test", cmdexec.Args{Page: s.current().id, Target: "sidebar"})
+		a.invokeCommand("ui.focus", "test", panelExample{Page: s.current().id, Target: "sidebar"})
 		s.workJob, s.locateJob = slot("work"), slot("locate")
-		r := a.ExecuteUICommand(a.pageCommandRequest("tag.open", string(cmdexec.EncodeArgs(cmdexec.Args{Repository: s.repo.Identity(), Page: origin.id, Target: name}))))
+		r := a.ExecuteUICommand(a.pageCommandRequest("tag.open", string(cmdexec.EncodeArgs(tabExample{Repository: s.repo.Identity(), Page: origin.id, Target: name}))))
 		if r.Status == "rejected" {
 			t.Fatal(r)
 		}

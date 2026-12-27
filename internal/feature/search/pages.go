@@ -10,12 +10,17 @@ import (
 	"xggit/internal/tablecolumns"
 )
 
-// PageHost is what the commands of a page of results need from the application.
-// It is bound to the page a command names.
-type PageHost interface {
+// Host binds both kinds of searches to the same explicit owner. The record
+// store does not require a page of results and the page cannot save records.
+type Host interface {
 	feature.ColumnsHost
-	// Page is the page as it is now.
 	Page() Page
+	Actions() PageActions
+	SavedSearches() RecordStore
+}
+
+// PageActions are limited to the page selected by the request.
+type PageActions interface {
 	// SetState changes the page.
 	SetState(State)
 	// StopOpening gives up the file that is being opened from the page.
@@ -41,18 +46,27 @@ type Page struct {
 	State           State
 }
 
-// Pages is what a page of results adds to the application. Running a search and
-// opening what it found work like opening any other page.
-func Pages() feature.Feature[PageHost] {
+// Feature registers saved queries and the pages that display their matches.
+func Feature() feature.Feature[Host] {
 	text := func(name, title string) feature.Parameter {
 		return feature.Parameter{Name: name, Title: title, Type: "string"}
 	}
 	operation := feature.Parameter{Name: "operation", Title: "区间操作", Type: "string", Enum: []string{"replace", "add", "remove"}}
-	return feature.Feature[PageHost]{
-		Name:  "search-results",
-		Rules: []feature.Rule[PageHost]{{ID: feature.AvailableResult, Unavailable: unavailable}},
+	return feature.Feature[Host]{
+		Name:  "search",
+		Rules: []feature.Rule[Host]{{ID: feature.AvailableResult, Unavailable: unavailable}},
 		Parts: []feature.Part{savedPlace, savedQuery, savedPanel},
-		Commands: []feature.Command[PageHost]{
+		Commands: []feature.Command[Host]{
+			feature.NewCommand(feature.Definition{
+				ID: "search.record.manage", Title: "管理搜索记录", Action: "search-record",
+				Parameters: []feature.Parameter{
+					{Name: "mode", Title: "记录操作", Type: "string", Required: true, Enum: []string{"star", "unstar", "delete", "clear-recent"}},
+					{Name: "target", Title: "搜索记录 ID", Type: "string"},
+					{Name: "repository", Title: "仓库身份", Type: "string"},
+				},
+				Needs: feature.NeedsRepository, Uncovered: true, Admission: feature.AdmitResolved, Availability: feature.AvailableBase,
+				State: feature.StateRepositoryPreferences, Result: feature.ResultPreferences,
+			}, prepareManage),
 			feature.NewCommand(feature.Definition{
 				ID: "search.select", Title: "选择代码搜索结果", Action: "search-navigation",
 				Parameters: []feature.Parameter{
@@ -78,7 +92,7 @@ var Columns = tablecolumns.Table{
 	Titles: map[string]string{"文件": "path", "File": "path", "行": "line", "Line": "line", "内容": "text", "Content": "text"},
 }
 
-func unavailable(h PageHost, _ feature.Question) string {
+func unavailable(h Host, _ feature.Question) string {
 	p := h.Page()
 	if p.Covered {
 		return "请先关闭当前面板"
@@ -88,13 +102,13 @@ func unavailable(h PageHost, _ feature.Question) string {
 
 // Blocked is why no match of the page can be selected.
 func (p Page) Blocked() string {
-	_, waiting := p.State.Waiting()
+	waiting := p.State.Pending()
 	switch {
 	case p.Reading || p.Restoring || waiting:
 		return "请等待读取完成"
 	case p.History:
 		return "请先打开代码搜索结果"
-	case !p.Open || len(p.State.Matches()) == 0:
+	case !p.Open || p.State.Count() == 0:
 		return "当前页面没有搜索结果"
 	}
 	return ""
@@ -127,7 +141,7 @@ func (s State) Navigation(selected feature.SelectionSummary) *Navigation {
 	if hit, ok := s.Displayed(); ok {
 		v.DisplayedContextPath, v.DisplayedContextLine = hit.Path, hit.Line
 	}
-	if hit, ok := s.Selected(); ok {
+	if hit, ok := s.at(s.row); ok {
 		v.Index, v.Path, v.Line = s.row+1, hit.Path, hit.Line
 		v.CanPrevious, v.CanNext = s.row > 0, s.row+1 < v.Count
 	}

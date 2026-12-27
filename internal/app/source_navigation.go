@@ -1,5 +1,8 @@
 package app
 
+// Cross-feature coordination. Coordinate worktree identity, source pages and the selected
+// repository.
+
 import (
 	"slices"
 	"xggit/internal/gitread"
@@ -15,7 +18,8 @@ func (s *session) installWorktreeMain(r *gitread.Repo, main *page, selectMain bo
 	}
 	s.workPages[s.repo.Path] = s.pages.At(0)
 	s.workPages[r.Path] = main
-	s.repo, main.pageState = r, main.withRepo(r)
+	s.repo = r
+	main.installPageState(main.withRepo(r))
 	if s.pages.At(0) != main {
 		s.pages.Replace(0, main)
 	}
@@ -42,7 +46,7 @@ func (s *session) updateWorktreeRepository(r *gitread.Repo) {
 	}
 	update := func(p *page) {
 		if p != nil && readtarget.SameRepository(p.repo, r) {
-			p.pageState = p.withRepo(r)
+			p.installPageState(p.withRepo(r))
 		}
 	}
 	for _, p := range s.pages.All() {
@@ -98,7 +102,7 @@ func (a *App) installSessionState(s *session, path string, restoring, activate b
 			if old.pages.Len() > 1 {
 				s.pages.Append(old.pages.Snapshot()[1:]...)
 			}
-			s.navigation = old.navigation
+			s.inheritVisits(old)
 		default:
 			order = append(order, old)
 		}

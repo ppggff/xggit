@@ -8,6 +8,7 @@ import (
 	"strings"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature/navigator"
+	"xggit/internal/feature/sequence"
 	"xggit/internal/navigationview"
 
 	"github.com/egoist/mygo/ui"
@@ -130,15 +131,17 @@ func (a *App) navigatorCandidateIdentity(candidate navCandidate) string {
 		refs = candidate.Owner.referencesToken()
 	}
 	operation := ""
-	if id, _ := navigatorActivation(candidate); id == "history.undo" || id == "history.redo" {
+	id, _ := navigatorActivation(candidate)
+	policy := commandFormFor(id)
+	if policy.replay != sequence.NoReplay {
 		if owner := a.current(); owner != nil {
 			operation = a.undoState(owner).Token
 		}
-	} else if id == "page.cancel" {
+	} else if policy.cancelPage {
 		if owner := a.current(); owner != nil && owner.current() != nil {
 			p := owner.current()
 			operation = fmt.Sprintf("%d:%d:%d:%d:%d", p.primaryJob.Seq, p.detailJob.Seq, p.fileJob.Seq, p.treeJob.Seq, p.searchJob.Seq)
 		}
 	}
-	return cmdkernel.Key([]any{operation, a.commandRun(), a.navigator.Query(), a.navigator.Category(), source(a.current()), source(candidate.Owner), pageKey, refs, candidate.ID, candidate.Kind, candidate.Target, candidate.Path, candidate.Command, candidate.Disabled, a.commands.definitions.Key()})
+	return cmdkernel.Key([]any{operation, a.commandRun(), a.navigator.Query(), a.navigator.Category(), source(a.current()), source(candidate.Owner), pageKey, refs, candidate.ID, candidate.Kind, candidate.Target, candidate.Path, candidate.Command, candidate.Disabled, a.commandBook.Key()})
 }

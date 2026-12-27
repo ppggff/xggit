@@ -290,7 +290,7 @@ func (l *Engine) Resolve(h Host, p Panel, action logui.Action) (Action, error) {
 	if action.Scene != v.Scene || action.Token != v.Token || l.Token(h.Run()) != p.token {
 		return Action{}, fmt.Errorf("日志界面事件已失效")
 	}
-	command := func(id string, args cmdexec.Args) (Action, error) {
+	command := func(id string, args controlInput) (Action, error) {
 		args.ProjectionToken = p.token
 		return Action{Command: id, Arguments: cmdexec.EncodeArgs(args)}, nil
 	}
@@ -306,15 +306,15 @@ func (l *Engine) Resolve(h Host, p Panel, action logui.Action) (Action, error) {
 	case logview.ClearAssociation:
 		return raw("diagnostics.filter", map[string]any{"action": "", "task": "", "projectionToken": p.token}, false)
 	case logview.ClearFilters:
-		return command("diagnostics.filters.clear", cmdexec.Args{})
+		return command("diagnostics.filters.clear", controlInput{})
 	case logview.Follow:
-		return command("diagnostics.follow", cmdexec.Args{Enabled: cmdexec.Bool(action.Enabled)})
+		return command("diagnostics.follow", controlInput{Enabled: cmdexec.Bool(action.Enabled)})
 	case logview.Refresh:
-		return command(refreshCommand, cmdexec.Args{})
+		return command(refreshCommand, controlInput{})
 	case logview.Close:
-		return command(closeCommand, cmdexec.Args{})
+		return command(closeCommand, controlInput{})
 	case logview.Clean:
-		return command(cleanCommand, cmdexec.Args{Mode: action.Value})
+		return command(cleanCommand, controlInput{Mode: action.Value})
 	case logview.OpenCommands:
 		return raw("commands.open", nil, false)
 	case logview.OpenSettings:
@@ -333,7 +333,7 @@ func (l *Engine) Resolve(h Host, p Panel, action logui.Action) (Action, error) {
 		if action.Kind == logview.Export {
 			id = exportCommand
 		}
-		return command(id, cmdexec.Args{Scope: action.Value})
+		return command(id, controlInput{Scope: action.Value})
 	case logview.SelectRecord, logview.SelectTask:
 		task := action.Kind == logview.SelectTask
 		if !slices.ContainsFunc(p.Model.Rows(), func(r logview.Row) bool { return r.Key == action.Value && r.Task == task }) {
@@ -343,18 +343,18 @@ func (l *Engine) Resolve(h Host, p Panel, action logui.Action) (Action, error) {
 		if task {
 			id = "diagnostics.task"
 		}
-		return command(id, cmdexec.Args{Target: action.Value})
+		return command(id, controlInput{Target: action.Value})
 	case logview.CloseDetail, logview.Section, logview.Wrap:
 		if err := record("日志详情已变化"); err != nil {
 			return Action{}, err
 		}
 		switch action.Kind {
 		case logview.Section:
-			return command("diagnostics.section", cmdexec.Args{Section: action.Value})
+			return command("diagnostics.section", controlInput{Section: action.Value})
 		case logview.Wrap:
-			return command("diagnostics.wrap", cmdexec.Args{Enabled: cmdexec.Bool(action.Enabled)})
+			return command("diagnostics.wrap", controlInput{Enabled: cmdexec.Bool(action.Enabled)})
 		}
-		return command("diagnostics.detail.close", cmdexec.Args{})
+		return command("diagnostics.detail.close", controlInput{})
 	case logview.Reader:
 		if record("") != nil || action.ReaderToken != d.ReaderToken || action.ReaderVersion != d.ReaderVersion || l.State.bodyVersion != p.version || p.reader.Token == "" {
 			return Action{}, fmt.Errorf("日志阅读目标已变化")
@@ -398,4 +398,15 @@ func resolveReader(p Panel, v logui.ReaderIntent) (Action, error) {
 		args[v.Option] = v.Enabled
 	}
 	return raw("reader.control", args, v.Mode == "find.edit" || v.Mode == "goto")
+}
+
+// controlInput carries only the choices this view can submit.
+type controlInput struct {
+	cmdexec.Empty
+	ProjectionToken string `json:"projectionToken,omitempty"`
+	Section         string `json:"section,omitempty"`
+	Scope           string `json:"scope,omitempty"`
+	Enabled         *bool  `json:"enabled,omitempty"`
+	Mode            string `json:"mode,omitempty"`
+	Target          string `json:"target,omitempty"`
 }

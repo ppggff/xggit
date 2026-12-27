@@ -1,7 +1,7 @@
 package app
 
-// Cross-feature coordination. Read and save the shared layout of history and
-// comparison pages.
+// Cross-feature coordination. Read and save the shared layout of history and comparison
+// pages.
 
 import (
 	"fmt"
@@ -23,11 +23,11 @@ func (a *App) historyColumnsState(p *page) *feature.ColumnsState {
 	return feature.NewColumnsState(tablecolumns.Columns(a.tabLayouts[p.kind].Primary))
 }
 
-func (a *App) prepareHistoryColumns(p *page, args cmdexec.Args) (ui.TableLayout, error) {
+func (a *App) prepareHistoryColumns(p *page, args feature.ColumnsRequest) (ui.TableLayout, error) {
 	if p.historyState() == nil && (p == nil || p.kind != pagekind.Compare) {
 		return ui.TableLayout{}, fmt.Errorf("当前页面不支持历史列布局")
 	}
-	layout, err := history.ArrangeColumns(tablecolumns.Columns(a.tabLayouts[p.kind].Primary), feature.ColumnsRequestOf(args))
+	layout, err := history.ArrangeColumns(tablecolumns.Columns(a.tabLayouts[p.kind].Primary), args)
 	return ui.TableLayout(layout), err
 }
 

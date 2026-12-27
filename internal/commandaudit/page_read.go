@@ -193,6 +193,7 @@ func checkPageReads(r *Report, packages []*appsource.Package) {
 		if pkg.Path != appsource.Path {
 			continue
 		}
+		checkReadingOperations(r, pkg)
 		read, _ := pkg.Host.Scope().Lookup("pageRead").(*types.TypeName)
 		if read == nil {
 			continue

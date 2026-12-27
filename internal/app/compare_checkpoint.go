@@ -1,6 +1,7 @@
-// Cross-feature coordination. Bridge this owner's checkpoint to the
-// original workspace schema without replaying its commands.
 package app
+
+// Cross-feature coordination. Keep comparison inputs and the page visited before inspecting a
+// commit.
 
 import (
 	"xggit/internal/feature/compare"

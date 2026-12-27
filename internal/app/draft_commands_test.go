@@ -18,12 +18,12 @@ import (
 func TestDraftThemeRawTextValidPreviewAndAtomicRejection(t *testing.T) {
 	a, _, _ := operationFixture(t)
 	installSettingsViewFixture(a)
-	themeRun(t, a, "theme.editor", cmdexec.Args{Target: "accent-dark"})
+	themeRun(t, a, "theme.editor", themeExample{Target: "accent-dark"})
 	prefsKey := cmdkernel.Key(a.prefs)
 	role := themeShown(a).Role
 	color := themeShown(a).Draft.Colors[role]
 	token := a.draftFormState("theme", "").Token
-	r := auxiliaryRun(t, a, "theme.draft", cmdexec.Args{ProjectionToken: token, Fields: []cmdexec.FormField{{Name: "name", Value: ""}, {Name: "hex", Value: "#12"}}})
+	r := auxiliaryRun(t, a, "theme.draft", themeExample{ProjectionToken: token, Fields: []cmdexec.FormField{{Name: "name", Value: ""}, {Name: "hex", Value: "#12"}}})
 	if themeShown(a).Draft.Name != "" || themeShown(a).Hex != "#12" || themeShown(a).Error == "" || themeShown(a).Draft.Colors[role] != color || !themeShown(a).ReturnSettings || a.UIState().Drafts.ThemeEditor.Valid {
 		t.Fatal("incomplete draft/last valid color lost", themeShown(a))
 	}
@@ -31,7 +31,7 @@ func TestDraftThemeRawTextValidPreviewAndAtomicRejection(t *testing.T) {
 		t.Fatal("missing fact", r)
 	}
 	before := themeReport(a)
-	for _, args := range []cmdexec.Args{
+	for _, args := range []themeExample{
 		{Fields: []cmdexec.FormField{{Name: "name", Value: "partial"}, {Name: "bogus", Value: "bad"}}},
 		{Fields: []cmdexec.FormField{{Name: "name", Value: "first"}, {Name: "name", Value: "second"}}},
 		{Role: "missing", Fields: []cmdexec.FormField{{Name: "hex", Value: "#aabbcc"}}},
@@ -42,15 +42,15 @@ func TestDraftThemeRawTextValidPreviewAndAtomicRejection(t *testing.T) {
 			t.Fatal("invalid batch partly applied", r)
 		}
 	}
-	auxiliaryRun(t, a, "theme.draft", cmdexec.Args{Role: "ui.Background", Fields: []cmdexec.FormField{{Name: "hex", Value: "#AABBCC"}}})
+	auxiliaryRun(t, a, "theme.draft", themeExample{Role: "ui.Background", Fields: []cmdexec.FormField{{Name: "hex", Value: "#AABBCC"}}})
 	if themeShown(a).Hex != "#AABBCC" || themeShown(a).Draft.Colors["ui.Background"] != "#aabbcc" || a.colors.Theme().Background != ui.Hex("#aabbcc") || themeShown(a).Error != "" {
 		t.Fatal("valid color did not preview independently of empty name")
 	}
 	if r := a.ExecuteUICommand(a.pageCommandRequest("theme.save", "{}")); r.Status != "rejected" || len(r.Receipts) != 0 || cmdkernel.Key(a.prefs) != prefsKey {
 		t.Fatal("empty name saved", r)
 	}
-	auxiliaryRun(t, a, "theme.draft", cmdexec.Args{Fields: []cmdexec.FormField{{Name: "name", Value: "New theme"}}})
-	themeRun(t, a, "theme.save", cmdexec.Args{})
+	auxiliaryRun(t, a, "theme.draft", themeExample{Fields: []cmdexec.FormField{{Name: "name", Value: "New theme"}}})
+	themeRun(t, a, "theme.save", cmdexec.Empty{})
 	if !a.settings.State.Open() || a.themes.State.Open() || a.prefs.CustomThemes[a.prefs.Theme].Name != "New theme" {
 		t.Fatal("explicit save/return to settings changed")
 	}
@@ -159,10 +159,10 @@ func TestDraftProfilesRawValuesAndBackendCandidate(t *testing.T) {
 func TestDraftAllFormsRecoveryNoReplayOrSavedSettings(t *testing.T) {
 	a, entry, _ := draftCatalogFixture(t)
 	installSettingsViewFixture(a)
-	themeRun(t, a, "theme.editor", cmdexec.Args{})
-	auxiliaryRun(t, a, "theme.draft", cmdexec.Args{Fields: []cmdexec.FormField{{Name: "name", Value: ""}, {Name: "hex", Value: "#1e"}}})
-	auxiliaryRun(t, a, "repo.draft", cmdexec.Args{Target: "local", Fields: []cmdexec.FormField{{Name: "path", Value: "unfinished local path"}}})
-	auxiliaryRun(t, a, "repo.draft", cmdexec.Args{Target: "ssh", Fields: []cmdexec.FormField{{Name: "host", Value: "pending-host"}, {Name: "port", Value: "2e"}, {Name: "path", Value: "relative path"}, {Name: "python", Value: "hidden python"}, {Name: "adapter", Value: "ssh-native"}}})
+	themeRun(t, a, "theme.editor", cmdexec.Empty{})
+	auxiliaryRun(t, a, "theme.draft", themeExample{Fields: []cmdexec.FormField{{Name: "name", Value: ""}, {Name: "hex", Value: "#1e"}}})
+	auxiliaryRun(t, a, "repo.draft", formExample{Target: "local", Fields: []cmdexec.FormField{{Name: "path", Value: "unfinished local path"}}})
+	auxiliaryRun(t, a, "repo.draft", formExample{Target: "ssh", Fields: []cmdexec.FormField{{Name: "host", Value: "pending-host"}, {Name: "port", Value: "2e"}, {Name: "path", Value: "relative path"}, {Name: "python", Value: "hidden python"}, {Name: "adapter", Value: "ssh-native"}}})
 	catalogRun(t, a, "catalog.draft", map[string]any{"repository": entry, "path": "pending catalog", "port": "-"})
 	catalogRun(t, a, "catalog.profile.draft", map[string]any{"kind": "connection", "name": "", "port": "1e"})
 	a.resume = &workspaceRuntime{inputs: map[string]inputPosition{}}
@@ -178,7 +178,7 @@ func TestDraftAllFormsRecoveryNoReplayOrSavedSettings(t *testing.T) {
 	b := &App{prefs: a.prefs, resume: &workspaceRuntime{panels: &w.Panels}}
 	useCatalog(b, a.catalog.Store())
 	b.restorePanels()
-	if !reflect.DeepEqual(themeShown(b), themeShown(a)) || sshForm(b) != sshForm(a) || b.catalog.State.Path() != a.catalog.State.Path() || !reflect.DeepEqual(b.catalog.Saved(b.catalogHost()).Catalog, a.catalog.Saved(a.catalogHost()).Catalog) || len(b.commands.executions) != 0 || b.openJob.Busy || sshTask(b).Busy || b.catalog.Slot().Busy {
+	if !reflect.DeepEqual(themeShown(b), themeShown(a)) || sshForm(b) != sshForm(a) || b.catalog.State.Path() != a.catalog.State.Path() || !reflect.DeepEqual(b.catalog.Saved(b.catalogHost()).Catalog, a.catalog.Saved(a.catalogHost()).Catalog) || b.commands.Count() != 0 || b.openJob.Busy || sshTask(b).Busy || b.catalog.Slot().Busy {
 		t.Fatal("raw drafts not restored or commands replayed")
 	}
 	for panel, old := range state.DraftForms {
@@ -201,22 +201,22 @@ func TestDraftAllFormsRecoveryNoReplayOrSavedSettings(t *testing.T) {
 func TestDraftSSHCloseOwnsJobsAndRejectsLateSession(t *testing.T) {
 	a, _, _ := appSSHFixture(t)
 	holdProbe(t, a) // there is no window yet
-	openTestPanel(t, a, "repo.ssh.dialog", cmdexec.Args{})
+	openTestPanel(t, a, "repo.ssh.dialog", cmdexec.Empty{})
 	session := a.connections.State.Session()
 	a.openJob = cmdexec.Slot{Busy: true, Seq: 5}
 	a.connections.State = a.connections.State.WithOpening(4) // another open replaced the dialog's job
-	auxiliaryRun(t, a, "panel.close", cmdexec.Args{Panel: "ssh"})
+	auxiliaryRun(t, a, "panel.close", panelExample{Panel: "ssh"})
 	if !a.openJob.Busy || !sshTask(a).Busy || sshForm(a).Open {
 		t.Fatal("closed unrelated job")
 	}
-	openTestPanel(t, a, "repo.ssh.dialog", cmdexec.Args{})
+	openTestPanel(t, a, "repo.ssh.dialog", cmdexec.Empty{})
 	if !a.sshWindowGone(true, session) || a.sshWindowGone(false, session) {
 		t.Fatal("reopened session accepted old result")
 	}
 	a.connections.State = a.connections.State.WithOpening(a.openJob.Seq)
 	sshTask(a).Stop()
 	holdProbe(t, a)
-	auxiliaryRun(t, a, "panel.close", cmdexec.Args{Panel: "ssh"})
+	auxiliaryRun(t, a, "panel.close", panelExample{Panel: "ssh"})
 	if a.openJob.Busy || sshTask(a).Busy {
 		t.Fatal("owned jobs not stopped")
 	}
@@ -226,8 +226,8 @@ func TestDraftSSHDismissReopenPendingOpenAndProbe(t *testing.T) {
 	for _, id := range []string{"repo.ssh.open", "repo.ssh.probe"} {
 		t.Run(id, func(t *testing.T) {
 			a, repo, wait := appSSHFixture(t)
-			openTestPanel(t, a, "repo.ssh.dialog", cmdexec.Args{})
-			args := cmdexec.Args{Host: "host-a"}
+			openTestPanel(t, a, "repo.ssh.dialog", cmdexec.Empty{})
+			args := sourceExample{Host: "host-a"}
 			if id == "repo.ssh.open" {
 				args.Path = repo
 			}
@@ -235,8 +235,8 @@ func TestDraftSSHDismissReopenPendingOpenAndProbe(t *testing.T) {
 			if r.Status != "accepted" {
 				t.Fatal(r)
 			}
-			auxiliaryRun(t, a, "panel.close", cmdexec.Args{Panel: "ssh"})
-			openTestPanel(t, a, "repo.ssh.dialog", cmdexec.Args{})
+			auxiliaryRun(t, a, "panel.close", panelExample{Panel: "ssh"})
+			openTestPanel(t, a, "repo.ssh.dialog", cmdexec.Empty{})
 			if done := wait(r.RequestID); done.Status != "canceled" {
 				t.Fatal(done)
 			}
@@ -287,7 +287,7 @@ func TestDraftWidgetsUseCommandsAndKeepNativeInputIdentity(t *testing.T) {
 	}
 	assertCommand := func(id string) {
 		t.Helper()
-		if len(a.commands.order) == 0 || a.commands.executions[a.commands.order[len(a.commands.order)-1]].Result.CommandID != id {
+		if a.commands.Len() == 0 || a.commands.Execution(a.commands.LatestID()).Result.CommandID != id {
 			t.Fatal("widget bypassed command", id)
 		}
 	}
@@ -303,7 +303,7 @@ func TestDraftWidgetsUseCommandsAndKeepNativeInputIdentity(t *testing.T) {
 	}
 	// The actual theme widget shares the same command path and keeps invalid Hex.
 	setCatalogOpen(a, false)
-	themeRun(t, a, "theme.editor", cmdexec.Args{})
+	themeRun(t, a, "theme.editor", cmdexec.Empty{})
 	tt = newTester(a.themeEditorView, 900, 850)
 	clickInput(tt, "theme/hex")
 	tt.Key(ui.Cmd, ui.KeyA)
@@ -312,8 +312,8 @@ func TestDraftWidgetsUseCommandsAndKeepNativeInputIdentity(t *testing.T) {
 		t.Fatal(themeShown(a).Hex)
 	}
 	assertCommand("theme.draft")
-	themeRun(t, a, "theme.cancel", cmdexec.Args{})
-	openTestPanel(t, a, "repo.ssh.dialog", cmdexec.Args{})
+	themeRun(t, a, "theme.cancel", cmdexec.Empty{})
+	openTestPanel(t, a, "repo.ssh.dialog", cmdexec.Empty{})
 	tt = newTester(a.sshOpenView, 900, 850)
 	clickInput(tt, "ssh/port")
 	tt.Type("2e")
@@ -336,7 +336,7 @@ func TestDraftWidgetsUseCommandsAndKeepNativeInputIdentity(t *testing.T) {
 	}
 	assertCommand("repo.draft")
 	// Stable runtime results are bounded summaries rather than raw input copies.
-	last := a.commands.executions[a.commands.order[len(a.commands.order)-1]].Result.RequestID
+	last := a.commands.Execution(a.commands.LatestID()).Result.RequestID
 	result, _ := a.UICommandResult(last)
 	raw, _ := json.Marshal(result)
 	if strings.Contains(string(raw), "/incomplete/path") {

@@ -1,5 +1,6 @@
-// Cross-feature coordination. Bind value-only candidates to live tabs on commit.
 package app
+
+// Cross-feature coordination. Bind value-only candidates to live tabs on commit.
 
 import (
 	"xggit/internal/feature/workspace"
@@ -39,21 +40,6 @@ func (tabs workspaceTabs) reopenPage(p *page, index int) workspaceTabs {
 	tabs.pages = workspace.Reopened(tabs.pages, p, index)
 	return tabs
 }
-func (tabs workspaceTabs) install(a *App) {
-	current := a.current()
-	if current != tabs.repositories.Current() || tabs.owner != nil && current == tabs.owner && current.current() != tabs.pages.Current() {
-		a.cancelKeyboardTransfer()
-	}
-	a.sessions = tabs.repositories
-	a.releaseRemovedExternalOwner()
-	if current != nil && a.sessions.Len() == 0 {
-		a.heap.lastRepositoryClosed()
-	}
-	if tabs.owner != nil {
-		tabs.owner.pages = tabs.pages
-	}
-}
-
 func (tabs workspaceTabs) value(a *App, s *session, p *page) *workspaceSummary {
 	pages := s.pages
 	if tabs.owner == s {

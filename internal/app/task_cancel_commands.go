@@ -1,7 +1,9 @@
 package app
 
+// Cross-feature coordination. Capture live job slots and cancel the admitted generation with
+// its page reads.
+
 import (
-	"context"
 	"fmt"
 	"slices"
 	"strconv"
@@ -9,6 +11,7 @@ import (
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature"
 	"xggit/internal/feature/logs"
+	"xggit/internal/feature/tasks"
 	"xggit/internal/pagekind"
 )
 
@@ -49,16 +52,16 @@ const (
 func (p *page) jobRefs(s *session) [pageJobCount]commandJobRef {
 	return [pageJobCount]commandJobRef{
 		pageSourceSlot:     {&p.sourceJob, s, p, "page-source"},
-		pageLocationSlot:   {&p.locationJob, s, p, "page-location"},
-		pageReferencesSlot: {&p.referenceJob, s, p, "references"},
+		pageLocationSlot:   {p.locationReadSlot(), s, p, "page-location"},
+		pageReferencesSlot: {p.referenceReadSlot(), s, p, "references"},
 		pageHistorySlot:    {&p.primaryJob, s, p, "history"},
-		pageDetailSlot:     {&p.detailJob, s, p, "detail"},
-		pageMetadataSlot:   {&p.metadataJob, s, p, "commit-info"},
-		pageFileSlot:       {&p.fileJob, s, p, "file"},
-		pageTreeSlot:       {&p.treeJob, s, p, "tree"},
-		pageSearchSlot:     {&p.searchJob, s, p, "search-context"},
-		pageStatisticsSlot: {&p.statsJob, s, p, "file-statistics"},
-		pageAvatarsSlot:    {&p.avatarJob, s, p, "avatars"},
+		pageDetailSlot:     {p.detailReadSlot(), s, p, "detail"},
+		pageMetadataSlot:   {p.metadataReadSlot(), s, p, "commit-info"},
+		pageFileSlot:       {p.fileReadSlot(), s, p, "file"},
+		pageTreeSlot:       {p.treeReadSlot(), s, p, "tree"},
+		pageSearchSlot:     {p.searchReadSlot(), s, p, "search-context"},
+		pageStatisticsSlot: {p.statsReadSlot(), s, p, "file-statistics"},
+		pageAvatarsSlot:    {p.avatarReadSlot(), s, p, "avatars"},
 	}
 }
 
@@ -67,7 +70,7 @@ func (a *App) commandJobRefs() []commandJobRef {
 	reading, follow := a.logs.Slots()
 	program, server := a.connections.Slots()
 	appJobs := [...]commandJobRef{
-		{job: &a.openJob, name: "open-repository"}, {job: &a.chooseJob, name: "choose-repository"},
+		{job: a.repositoryOpenSlot(), name: "open-repository"}, {job: a.chooserSlot(), name: "choose-repository"},
 		{job: a.exports.Slot(), name: "export"}, {job: program, name: "git-configuration"},
 		{job: server, name: "ssh-probe"}, {job: a.catalog.Slot(), name: "catalog-management"},
 		{job: reading, name: "diagnostics"}, {job: follow, name: "diagnostics-live"},
@@ -85,11 +88,11 @@ func (a *App) commandJobRefs() []commandJobRef {
 			continue
 		}
 		out = append(out,
-			commandJobRef{&s.workJob, s, nil, "switch-worktree"},
-			commandJobRef{&s.locateJob, s, nil, "locate"},
-			commandJobRef{&s.recentJob, s, nil, "recent-page"},
-			commandJobRef{&s.versionFilesJob, s, nil, "version-files"},
-			commandJobRef{&s.moduleJob, s, nil, "submodules"})
+			commandJobRef{s.worktreeReadSlot(), s, nil, "switch-worktree"},
+			commandJobRef{s.locateReadSlot(), s, nil, "locate"},
+			commandJobRef{s.recentReadSlot(), s, nil, "recent-page"},
+			commandJobRef{s.versionFilesReadSlot(), s, nil, "version-files"},
+			commandJobRef{s.moduleReadSlot(), s, nil, "submodules"})
 		for _, p := range s.pages.All() {
 			slots := p.jobRefs(s)
 			out = append(out, slots[:]...)
@@ -98,8 +101,8 @@ func (a *App) commandJobRefs() []commandJobRef {
 	return out
 }
 
-func (a *App) cancelArguments(ref commandJobRef) cmdexec.Args {
-	args := cmdexec.Args{Job: ref.name, Generation: strconv.FormatUint(ref.job.Seq, 10)}
+func (a *App) cancelArguments(ref commandJobRef) jobCancelInput {
+	args := jobCancelInput{Job: ref.name, Generation: strconv.FormatUint(ref.job.Seq, 10)}
 	if ref.owner != nil {
 		args.Repository = a.repositoryCommandKey(ref.owner)
 	}
@@ -124,7 +127,7 @@ func (a *App) taskCancelRequest(ref commandJobRef) *UICommandRequest {
 			scope = "export"
 		}
 		if scope != "" {
-			return &UICommandRequest{Version: UICommandSchema, ID: "diagnostics.cancel", Arguments: cmdexec.EncodeArgs(cmdexec.Args{Target: scope, TaskToken: a.logs.CancelToken(a.logsHost(), scope)})}
+			return &UICommandRequest{Version: UICommandSchema, ID: "diagnostics.cancel", Arguments: cmdexec.EncodeArgs(diagnosticCancelInput{Target: scope, TaskToken: a.logs.CancelToken(a.logsHost(), scope)})}
 		}
 	}
 	return &UICommandRequest{Version: UICommandSchema, ID: "task.cancel", Arguments: cmdexec.EncodeArgs(a.cancelArguments(ref))}
@@ -146,132 +149,8 @@ func (a *App) cancelTaskFromUI(request *UICommandRequest) {
 	v := *request
 	v.Source = "button"
 	if result := a.ExecuteUICommand(v); result.Error != nil {
-		a.error = result.Error.Message
+		a.reportError(result.Error.Message)
 	}
-}
-
-func (a *App) resolveTaskCancel(args cmdexec.Args) (*taskCancelIntent, error) {
-	if a.closing {
-		return nil, fmt.Errorf("应用正在关闭")
-	}
-	var candidates []commandJobRef
-	for _, ref := range a.commandJobRefs() {
-		if ref.name != args.Job {
-			continue
-		}
-		if ref.owner == nil {
-			if args.Repository != "" || args.Page != "" {
-				continue
-			}
-		} else {
-			if args.Repository != "" {
-				if !a.catalogSessionMatches(ref.owner, args.Repository) {
-					continue
-				}
-			} else if args.Page == "" && ref.owner != a.current() {
-				continue
-			}
-			if ref.page != nil {
-				if args.Page == "" {
-					continue
-				}
-				if args.Page != "" {
-					if ref.page.id != args.Page {
-						continue
-					}
-				} else if ref.page != ref.owner.current() {
-					continue
-				}
-			} else if args.Page != "" {
-				continue
-			}
-		}
-		candidates = append(candidates, ref)
-	}
-	if len(candidates) != 1 {
-		return nil, fmt.Errorf("任务目标不唯一或已变化，请重新查询")
-	}
-	ref := candidates[0]
-	if !ref.job.Busy {
-		return nil, fmt.Errorf("当前没有可取消的读取")
-	}
-	if args.Generation != "" {
-		n, err := strconv.ParseUint(args.Generation, 10, 64)
-		if err != nil || n != ref.job.Seq {
-			return nil, fmt.Errorf("任务已变化，请重新查询")
-		}
-	}
-	v := &taskCancelIntent{ref: ref, generation: ref.job.Seq}
-	if ref.owner != nil {
-		v.actor = ref.page
-		if v.actor == nil {
-			v.actor = ref.owner.current()
-		}
-		if v.actor == nil {
-			return nil, fmt.Errorf("目标页面已关闭，请重新选择")
-		}
-		v.guard = a.historyOwnerGuard(ref.owner, v.actor)
-	}
-	v.guard.Requests = []cmdkernel.RequestFence{{Lane: "cancel-job", Generation: v.generation}}
-	return v, nil
-}
-
-func (a *App) resolvePageCancel(args cmdexec.Args) (*taskCancelIntent, error) {
-	s := a.current()
-	if s == nil || s.current() == nil {
-		return nil, fmt.Errorf("请先打开仓库")
-	}
-	p := s.current()
-	if args.Repository != "" || args.Page != "" {
-		var err error
-		s, p, err = a.commandOwnerPage(args, func(p *page) bool { return p != nil })
-		if err != nil {
-			return nil, err
-		}
-	}
-	name := ""
-	switch args.Target {
-	case "tag":
-		if p.kind == pagekind.Tag && p.primaryJob.Busy {
-			name = "history"
-		}
-	case "tree":
-		if p.treeJob.Busy {
-			name = "tree"
-		}
-	default:
-		if s.locateJob.Busy && jobBelongsToPage(&s.locateJob, p) {
-			name = "locate"
-		} else if s.recentJob.Busy && jobBelongsToPage(&s.recentJob, p) {
-			name = "recent-page"
-		} else if p.locationJob.Busy {
-			name = "page-location"
-		} else if p.sourceJob.Busy {
-			name = "page-source"
-		} else if p.primaryJob.Busy {
-			name = "history"
-		} else if p.detailJob.Busy {
-			name = "detail"
-		} else if p.fileJob.Busy {
-			name = "file"
-		} else if p.statsJob.Busy {
-			name = "file-statistics"
-		} else if p.treeJob.Busy {
-			name = "tree"
-		}
-	}
-	if name == "" {
-		return nil, fmt.Errorf("当前没有可取消的读取")
-	}
-	request := cmdexec.Args{Job: name, Repository: a.repositoryCommandKey(s)}
-	if name != "locate" && name != "recent-page" {
-		request.Page = p.id
-	}
-	v, err := a.resolveTaskCancel(request)
-	if err == nil {
-		v.cascade = args.Target == ""
-	}
-	return v, err
 }
 
 func (a *App) taskCancelGuard(v *taskCancelIntent) cmdkernel.Guard {
@@ -309,25 +188,19 @@ func taskCancelFact(ref commandJobRef, generation uint64) feature.TaskSummary {
 	return task
 }
 
-func (a *App) newTaskCancelExecution(result cmdexec.Result, v *taskCancelIntent) (*cmdexec.Execution, error) {
+func (a *App) beginTaskCancel(v *taskCancelIntent) (feature.Start, error) {
 	if v == nil || v.ref.job == nil {
-		return nil, fmt.Errorf("缺少正式任务取消合同")
+		return feature.Start{}, fmt.Errorf("缺少正式任务取消合同")
 	}
 	task := taskCancelFact(v.ref, v.generation)
 	facts := []feature.TaskSummary{task}
 	target := cmdkernel.Target{Owner: v.guard.Owner, Facts: cmdkernel.Facts{feature.TaskFact.Of(&task), feature.TasksFact.Of(&facts)}}
-	k, err := cmdkernel.New(context.Background(), cmdkernel.Start{ExecutionID: result.RequestID, CommandID: result.CommandID, Guard: v.guard, Target: target})
-	if err != nil {
-		return nil, err
-	}
-	e := cmdexec.New(result, k, v)
-	k.OnTerminal = func() {
+	return feature.Start{Target: target, Guard: v.guard, Release: func() {
 		v.ref.job = nil
 		v.ref.page = nil
 		v.ref.owner = nil
 		v.actor = nil
-	}
-	return e, nil
+	}}, nil
 }
 
 func (a *App) applyTaskCancel(e *cmdexec.Execution) error {
@@ -335,16 +208,9 @@ func (a *App) applyTaskCancel(e *cmdexec.Execution) error {
 		return fmt.Errorf("缺少正式任务取消合同")
 	}
 	v := cancelOf(e)
-	jobs := feature.TasksFact.In(e.Kernel.Result.Target)
-	if jobs == nil || len(*jobs) != 1 {
-		return fmt.Errorf("缺少取消目标合同")
-	}
-	effects := make([]cmdkernel.Effect, 0, len(*jobs))
-	for _, before := range *jobs {
-		after := before
-		after.Requested = true
-		effect := cmdkernel.Effect{Kind: "task.cancel.requested", Before: cmdkernel.Target{Owner: v.guard.Owner, Facts: cmdkernel.Facts{feature.TaskFact.Of(&before)}}, After: cmdkernel.Target{Owner: v.guard.Owner, Facts: cmdkernel.Facts{feature.TaskFact.Of(&after)}}}
-		effects = append(effects, effect)
+	effects, err := tasks.Effects(e.Kernel.Result.Target, v.guard.Owner)
+	if err != nil {
+		return err
 	}
 	return e.Kernel.Commit(a.taskCancelGuard(v), effects, func() cmdkernel.StateToken {
 		ref, p := v.ref, v.ref.page
@@ -355,21 +221,21 @@ func (a *App) applyTaskCancel(e *cmdexec.Execution) error {
 			case "history":
 				cancelPageHistoryRead(p)
 				if v.cascade {
-					p.fileJob.Stop()
-					p.searchJob.Stop()
+					p.stopFileRead()
+					p.stopSearchRead()
 				}
 			case "tree":
 				cancelDirectoryRead(p)
 			case "detail":
 				cancelPageRead(p)
 			case "file":
-				p.fileJob.Stop()
-				p.fileJob.Err = ""
+				p.stopFileRead()
+				p.reportFileReadError("")
 				if p.kind == pagekind.Artifact {
-					p.info = p.info.WithNotice("读取已取消，请刷新重试")
+					p.installDetailState(p.info.WithNotice("读取已取消，请刷新重试"))
 				}
 			case "open-repository":
-				a.openQueue = nil
+				a.discardPendingOpens()
 				ref.job.Stop()
 			default:
 				ref.job.Stop()
@@ -428,14 +294,14 @@ func (a *App) taskRuns(identity string) bool {
 func cancelPageHistoryRead(p *page) {
 	p.primaryJob.Stop()
 	if p.restoring() || p.listWaiting() {
-		p.primaryJob.Err = "读取已取消，请刷新重试"
+		p.primaryJob.ReportError("读取已取消，请刷新重试")
 	}
 }
 
 func cancelPageRead(p *page) {
 	if p.detail.next.mode != nil {
-		p.detailJob.Stop()
-		p.statsJob.Stop()
+		p.stopDetailRead()
+		p.stopStatsRead()
 		p.dropDetailMode()
 		return
 	}
@@ -444,30 +310,44 @@ func cancelPageRead(p *page) {
 		return
 	}
 	if p.kind == pagekind.Artifact {
-		p.fileJob.Stop()
-		p.fileJob.Err = ""
-		p.info = p.info.WithNotice("读取已取消，请刷新重试")
+		p.stopFileRead()
+		p.reportFileReadError("")
+		p.installDetailState(p.info.WithNotice("读取已取消，请刷新重试"))
 		return
 	}
 	if p.fileJob.Busy && !p.detailJob.Busy {
 		// A file selection applies only after success. Cancel just that job;
 		// retain the last consistent file/list, including deferred large files.
-		p.fileJob.Stop()
-		p.fileJob.Err = ""
+		p.stopFileRead()
+		p.reportFileReadError("")
 		return
 	}
 	commit, comparison := p.commit, p.Comparison
 	p.clearCommitDetails("读取已取消，请重新选择")
-	if p.kind == pagekind.Working || p.kind == pagekind.Compare || p.kind == pagekind.Stash {
+	if p.kind.Traits().StandaloneDetail() {
 		p.pageState = p.withCommit(commit).withComparison(comparison)
-		p.info = p.info.WithNotice("读取已取消，请刷新重试")
+		p.installDetailState(p.info.WithNotice("读取已取消，请刷新重试"))
 	}
-	p.timeline = p.timeline.Clearing()
-	p.timeline = p.timeline.WithRow(-1)
+	p.installTimeline(p.timeline.Clearing())
+	p.installTimeline(p.timeline.WithRow(-1))
 }
 
 func cancelDirectoryRead(p *page) {
 	list := p.listedFiles()
-	p.treeJob.Stop()
-	p.files = list.Canceled("读取已取消", p.mode == 1)
+	p.stopTreeRead()
+	p.installFilesState(list.Canceled("读取已取消", p.mode == 1))
+}
+
+type jobCancelInput struct {
+	cmdexec.Empty
+	Job        string `json:"job,omitempty"`
+	Generation string `json:"generation,omitempty"`
+	Repository string `json:"repository,omitempty"`
+	Page       string `json:"page,omitempty"`
+}
+
+type diagnosticCancelInput struct {
+	cmdexec.Empty
+	TaskToken string `json:"taskToken,omitempty"`
+	Target    string `json:"target,omitempty"`
 }

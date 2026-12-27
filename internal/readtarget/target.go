@@ -76,3 +76,14 @@ func (t ReadingTarget) ListRequest(mode int) detailread.FilesRequest {
 	}
 	return r
 }
+
+// ForFile also describes a whole comparison when path is empty. Scope
+// and comparison.Scope are independent for restored and fixed targets.
+func ForFile(comparison gitread.Comparison, scope, path string, side int) ReadingTarget {
+	return ReadingTarget{Comparison: comparison, Scope: scope, SinglePath: path, Side: side}
+}
+func (t ReadingTarget) WithComparison(next gitread.Comparison) ReadingTarget {
+	t.Comparison = next
+	return t
+}
+func (t ReadingTarget) WithSide(next int) ReadingTarget { t.Side = next; return t }

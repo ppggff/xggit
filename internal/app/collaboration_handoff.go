@@ -7,7 +7,6 @@ import (
 	"xggit/internal/collaborationui"
 	"xggit/internal/feature"
 	"xggit/internal/feature/discussion"
-	"xggit/internal/pagekind"
 )
 
 // Handoff runs during formal preparation, before steering or navigation effects.
@@ -83,12 +82,12 @@ func lifecycleCommentHandoffPage(v *readLifecycleIntent) *page {
 	}
 	// Todo reuse activates its existing page even for a background origin.
 	// Guard the page it actually replaces; new Todo creation respects activate.
-	target := v.args.Target
+	target := v.noteTarget
 	locateTodo := v.commentLocation != nil && v.commentLocation.anchor.Kind == "todo"
 	if locateTodo {
 		target = v.commentLocation.anchor.Todo
 	}
-	if locateTodo || v.route == "todo.open" && v.args.Mode != "new" {
+	if locateTodo || v.route == "todo.open" && !v.newTodo {
 		if dest := v.owner.todoDestination(v.origin); dest != nil {
 			current := v.owner.current()
 			if dest != current || target != "" && (target != dest.notes.List().Selected || dest.notes.Editing() != "") {
@@ -106,15 +105,14 @@ func lifecycleCommentHandoffPage(v *readLifecycleIntent) *page {
 	if !v.activate {
 		return nil
 	}
+	if v.pageAction.LeavesPage {
+		return v.origin
+	}
 	switch v.route {
-	case "todo.open", "workspace.open", "file.history", "file.blame", "history.related.open", "code.search", "stash.open", "submodule.open", "comparison.pin", "artifact.open", "results.open", "search.replay":
+	case "todo.open", "history.related.open":
 		return v.origin
 	case "identity.search":
-		if v.args.Mode == "new" {
-			return v.origin
-		}
-	case "search.open":
-		if v.origin.kind == pagekind.Search {
+		if v.historyPlan.Mode == "new" {
 			return v.origin
 		}
 	case "navigation.back":
@@ -137,11 +135,10 @@ func lifecycleCommentHandoffPage(v *readLifecycleIntent) *page {
 // displayed state. A refused read is settled by its original completion path.
 func (a *App) allowCommentPublication(s *session, p *page) bool {
 	if err := a.handoffCollaborationInput(s, p); err != nil {
-		a.error = err.Error()
+		a.reportError(err.Error())
 		if task := a.commands.activeTask; task != nil {
 			if task.Slot != nil {
-				task.Slot.Result = "input_blocked"
-				task.Slot.Completed = false
+				task.Slot.Invalidate("input_blocked")
 			}
 		}
 		if e := a.commands.active; e != nil {

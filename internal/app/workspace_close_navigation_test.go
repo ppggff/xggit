@@ -18,7 +18,7 @@ func TestWorkspaceCloseUndoRestoresMiddleSlotAndDraftBeforeRead(t *testing.T) {
 	ensureUndoStorage(t, a)
 	s := a.current()
 	source := a.repositoryCommandKey(s)
-	readRun(t, a, wait, "todo.open", cmdexec.Args{Mode: "new"})
+	readRun(t, a, wait, "todo.open", actionExample{Mode: "new"})
 	original := s.current()
 	collabRun(t, a, original, "collaboration.view", collaboration.Request{Kind: "edit", Target: "todo:new"})
 	draft, _, err := discussion.DraftRequest(a.collaboration.store.Snapshot(), a.collaborationSpace(s), original.id, original.notes.Editing())
@@ -41,14 +41,14 @@ func TestWorkspaceCloseUndoRestoresMiddleSlotAndDraftBeforeRead(t *testing.T) {
 			t.Fatalf("%s workspace: before=%+v after=%+v", kind, before, after)
 		}
 	}
-	r := readRun(t, a, wait, "page.close", cmdexec.Args{Page: original.id})
+	r := readRun(t, a, wait, "page.close", cmdexec.Address{Page: original.id})
 	checkFact(r, "page.closed", original, main, false)
 	if s.current() != main || s.pages.At(1) != last {
 		t.Fatal("active middle page did not give focus to its left neighbor")
 	}
 	original.sidebar, original.timeline = original.sidebar.WithFilter("retired sidebar"), original.timeline.WithDraft(original.timeline.Draft().WithText("retired input"))
 	serial := a.collaboration.store.Snapshot().Revision
-	count := len(a.commands.order)
+	count := a.commands.Len()
 	r = a.ExecuteUICommand(a.pageCommandRequest("history.undo", `{}`))
 	restored := s.current()
 	if r.Status != "accepted" || restored == original || restored.commandInstance == original.commandInstance || restored.id != original.id || s.pages.At(1) != restored || s.pages.At(2) != last {
@@ -72,10 +72,10 @@ func TestWorkspaceCloseUndoRestoresMiddleSlotAndDraftBeforeRead(t *testing.T) {
 		t.Fatal("reopen failed", r.Error)
 	}
 	got, _, err := discussion.DraftRequest(a.collaboration.store.Snapshot(), a.collaborationSpace(s), restored.id, restored.notes.Editing())
-	if err != nil || got.DraftID != draft.DraftID || got.Title != draft.Title || got.Body != draft.Body || a.collaboration.store.Snapshot().Revision != serial || len(a.commands.order) != count+1 {
+	if err != nil || got.DraftID != draft.DraftID || got.Title != draft.Title || got.Body != draft.Body || a.collaboration.store.Snapshot().Revision != serial || a.commands.Len() != count+1 {
 		t.Fatal("restore lost or replayed the Todo draft", got, err)
 	}
-	r = readRun(t, a, wait, "history.redo", cmdexec.Args{})
+	r = readRun(t, a, wait, "history.redo", cmdexec.Empty{})
 	checkFact(r, "redo.applied", restored, main, false)
 	if s.current() != main || s.pages.Len() != 2 || s.pages.At(1) != last {
 		t.Fatal("redo chose a different neighbor")
@@ -88,8 +88,8 @@ func TestWorkspaceBackgroundClosePreservesPendingFocusAndTrail(t *testing.T) {
 	background := newPage(s.repo, "background", "todo")
 	s.pages.Append(background)
 	other := openOtherNavigationRepo(t, a, wait)
-	readRun(t, a, wait, "repo.activate", cmdexec.Args{Repository: a.repositoryCommandKey(s)})
-	readRun(t, a, wait, "ui.focus", cmdexec.Args{Target: "sidebar-filter"})
+	readRun(t, a, wait, "repo.activate", cmdexec.Address{Repository: a.repositoryCommandKey(s)})
+	readRun(t, a, wait, "ui.focus", panelExample{Target: "sidebar-filter"})
 	focus := a.keyboard
 	if focus.Waiting().Key == "" {
 		t.Fatal("expected a pending keyboard transfer")
@@ -97,10 +97,10 @@ func TestWorkspaceBackgroundClosePreservesPendingFocusAndTrail(t *testing.T) {
 	generation, trail := a.navigationFocus(), captureTrail(s)
 	for _, step := range []struct {
 		id   string
-		args cmdexec.Args
+		args cmdexec.Address
 	}{
-		{"page.close", cmdexec.Args{Page: background.id}},
-		{"repo.close", cmdexec.Args{Repository: other.repo.Identity()}},
+		{"page.close", cmdexec.Address{Page: background.id}},
+		{"repo.close", cmdexec.Address{Repository: other.repo.Identity()}},
 	} {
 		r := readRun(t, a, wait, step.id, step.args)
 		after := workspace.WorkspaceFact.In(r.Receipts[0].Effects[0].After)
@@ -116,16 +116,16 @@ func TestWorkspaceRepositoryCloseSelectsAdjacentRepositoryAndItsPage(t *testing.
 			a, first, _, wait := catalogActivationFixture(t)
 			middle := openOtherNavigationRepo(t, a, wait)
 			openOtherNavigationRepo(t, a, wait)
-			readRun(t, a, wait, "todo.open", cmdexec.Args{Mode: "new"})
+			readRun(t, a, wait, "todo.open", actionExample{Mode: "new"})
 			right := a.current()
 			todo := right.current()
-			readRun(t, a, wait, "repo.activate", cmdexec.Args{Repository: middle.repo.Identity()})
+			readRun(t, a, wait, "repo.activate", cmdexec.Address{Repository: middle.repo.Identity()})
 			for _, step := range []struct {
 				close *page
 				want  *page
 			}{{middle, todo}, {todo, first}} {
 				s := a.current()
-				r := readRun(t, a, wait, id, cmdexec.Args{Repository: a.repositoryCommandKey(s)})
+				r := readRun(t, a, wait, id, cmdexec.Address{Repository: a.repositoryCommandKey(s)})
 				facts := presentationFacts(r, "repository.closed")
 				if len(facts) != 1 || a.sessions.Contains(s) || a.current().current() != step.want {
 					t.Fatal(id, "wrong repository successor", r.Status)

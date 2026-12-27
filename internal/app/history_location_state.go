@@ -1,7 +1,7 @@
 package app
 
-// Cross-feature coordination. Expose the destination of the active location
-// alongside page task state.
+// Cross-feature coordination. Expose the destination of the active location alongside page
+// task state.
 
 type UILocationRequest struct {
 	RequestID         string `json:"requestId"`
@@ -13,8 +13,8 @@ type UILocationRequest struct {
 }
 
 func (a *App) locationRequestState(s *session) *UILocationRequest {
-	for i := len(a.commands.order) - 1; i >= 0; i-- {
-		e := a.commands.executions[a.commands.order[i]]
+	for i := a.commands.Len() - 1; i >= 0; i-- {
+		e := a.commands.Execution(a.commands.RequestID(i))
 		if e == nil || locateOf(e) == nil || locateOf(e).owner != s || !e.Kernel.Running() {
 			continue
 		}

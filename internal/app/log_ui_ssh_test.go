@@ -37,7 +37,7 @@ func TestLogConsoleRealSSHActualCopyAndSnapshotRestore(t *testing.T) {
 			a.bindingFactory.Close()
 		}
 	})
-	r := a.ExecuteUICommand(a.pageCommandRequest("repo.ssh.open", string(cmdexec.EncodeArgs(cmdexec.Args{Host: f.Host, Path: f.Repo, Git: dir + "/git", Adapter: "ssh-native"}))))
+	r := a.ExecuteUICommand(a.pageCommandRequest("repo.ssh.open", string(cmdexec.EncodeArgs(sourceExample{Host: f.Host, Path: f.Repo, Git: dir + "/git", Adapter: "ssh-native"}))))
 	if r = wait(r.RequestID); r.Status != "completed" {
 		t.Fatal("real remote open", r.Status, r.Error)
 	}
@@ -68,13 +68,13 @@ func TestLogConsoleRealSSHActualCopyAndSnapshotRestore(t *testing.T) {
 		t.Fatal(err)
 	}
 	saved := a.logs.Save().Logs
-	roots := len(a.commands.order)
+	roots := a.commands.Len()
 	entries := []diagnostic.Entry{entry}
 	restoreLogs(a, saved)
 	showLogs(a, entries...)
 	logText(t, a)
 	tt.Frame()
-	if got := a.UIState().Diagnostics.Detail; got.Key != logs.Key(entry) || got.Section != "stdout" || !got.Find.Open || len(a.commands.order) != roots || logFocus(a) != 0 {
+	if got := a.UIState().Diagnostics.Detail; got.Key != logs.Key(entry) || got.Section != "stdout" || !got.Find.Open || a.commands.Len() != roots || logFocus(a) != 0 {
 		t.Fatal("real output restore replayed or changed identity", got, a.error)
 	}
 	t.Log("real OpenSSH/native Git captured stdout; actual isolated SDK copy/search; direct snapshot restore without new roots; source Git fingerprint preserved")

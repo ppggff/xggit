@@ -1,5 +1,6 @@
-// Cross-feature coordination. Project page reports without advancing any reader.
 package app
+
+// Cross-feature coordination. Project page reports without advancing any reader.
 
 import (
 	"maps"
@@ -33,7 +34,7 @@ func summarizePageOptions(f *pageSummary) {
 	a := f.frame.app
 	p := f.target.page
 	page := f.state
-	page.RequestedQuery = cloneQueryFailure(p.requestedQuery)
+	page.RequestedQuery = p.queries.Requested()
 	page.EffectiveOptions = a.effectiveReadingOptions(p)
 }
 
@@ -75,7 +76,7 @@ func summarizePageFiles(f *pageSummary) {
 	page := f.state
 	page.FilesColumns = a.filesColumnsState(p)
 	page.LoadedFiles = p.files.Len()
-	page.FilesVisible = !p.filesHidden
+	page.FilesVisible = !p.files.Hidden()
 	page.TreeCollapsed = p.files.Collapsed()
 }
 
@@ -182,7 +183,7 @@ func summarizePageLoading(f *pageSummary) {
 	p := f.target.page
 	page := f.state
 	pending := p.restorePending()
-	page.HistoryState = cli.LoadState(p.primaryJob, p.timeline.Loaded() || p.blame.Lines() != nil || p.search.Shown() || tagShown(p), pending)
+	page.HistoryState = cli.LoadState(p.primaryJob, p.timeline.Loaded() || p.blame.HasContent() || p.search.Shown() || tagShown(p), pending)
 	page.DetailState = cli.LoadState(p.detailJob, p.files.Loaded(), pending)
 	page.FileState = cli.LoadState(p.fileJob, p.hasSource() || p.hasDiff() || p.hasImage() || p.md != nil || p.fileBody.Loaded(), pending)
 	page.TreeState = cli.LoadState(p.treeJob, p.files.Directory() != nil || p.files.Loaded(), pending)
@@ -241,7 +242,7 @@ func summarizePageTag(f *pageSummary) {
 func summarizePageCollections(f *pageSummary) {
 	p := f.target.page
 	page := f.state
-	queryKey, selectionKey := p.observation.fingerprints(p)
+	queryKey, selectionKey := p.observationKeys()
 	f.collections = pageCollections{Query: queryKey, Selected: selectionKey}
 	if hasHistory(p) {
 		populateHistoryReadingState(page, p)

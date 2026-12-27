@@ -1,9 +1,11 @@
 package search
 
 import (
+	"fmt"
 	"slices"
 
 	"xggit/internal/gitread"
+	"xggit/internal/readwait"
 	"xggit/internal/rowset"
 	"xggit/internal/searchread"
 	"xggit/internal/searchview"
@@ -31,7 +33,7 @@ type State struct {
 	chosen  rowset.Set[int] // replaced as a whole, because copies share its keys
 
 	next *Target // the saved search that has yet to be run again
-	read uint64  // whose results may be shown, until something else is wanted
+	wait readwait.Wait
 
 	position stdwidgets.ListPosition
 	version  uint64
@@ -61,37 +63,52 @@ func (s State) Within(subset []searchread.Target) State {
 	return s
 }
 
-// Subset returns those lines, which callers must not change.
-func (s State) Subset() []searchread.Target { return s.subset }
+func (s State) HasSubset() bool             { return len(s.subset) > 0 }
+func (s State) Subset() []searchread.Target { return slices.Clone(s.subset) }
+
+func (t Target) detached() Target {
+	if t.Place != nil {
+		place := t.Place.clone()
+		t.Place = &place
+	}
+	return t
+}
 
 // Awaiting waits for a saved search to be run again.
 func (s State) Awaiting(next Target) State {
 	next.Saved = true
-	s.next, s.read = &next, 0
+	next = next.detached()
+	s.next = &next
+	s.wait.Park()
 	return s
 }
 
 // NotWaiting gives up a saved search, because the page is being restored anew.
 func (s State) NotWaiting() State {
-	s.next, s.read = nil, 0
+	s.next = nil
+	s.wait.Clear()
 	return s
 }
 
 // WithRead follows the read of a search. What is shown stays until there is a
 // result, and a saved search is kept when there is none.
 func (s State) WithRead(read uint64) State {
-	s.read = read
+	s.wait.Begin(read)
 	return s
 }
 
-func (s State) Owns(read uint64) bool { return read != 0 && s.read == read }
+func (s State) Owns(read uint64) bool { return s.wait.Owns(read) }
+
+// Pending reports only saved searches. A new request may run while the
+// current results remain available and does not block the page.
+func (s State) Pending() bool { return s.next != nil }
 
 // Waiting returns the saved search that has yet to be run again.
 func (s State) Waiting() (Target, bool) {
 	if s.next == nil {
 		return Target{}, false
 	}
-	return *s.next, true
+	return s.next.detached(), true
 }
 
 // Again is the search that is shown, to be read once more at the same place.
@@ -103,7 +120,8 @@ func (s State) Again() Target {
 // WithResults shows what a search has found.
 func (s State) WithResults(target Target, results Results) State {
 	last, x, y := s.displayed(), s.file.x, s.file.y
-	s.next, s.read = nil, 0
+	s.next = nil
+	s.wait.Clear()
 	s.results, s.shown = results, true
 	s.asked, s.file, s.previous, s.held = -1, excerpt{}, excerpt{}, false
 
@@ -114,7 +132,7 @@ func (s State) WithResults(target Target, results Results) State {
 	}
 	position := s.position
 	if place := target.Place; place != nil {
-		if hit, ok := s.Selected(); ok && place.MatchTarget != nil {
+		if hit, ok := s.at(s.row); ok && place.MatchTarget != nil {
 			s.held = targetOf(hit) == *place.MatchTarget
 		}
 		s.file.x, s.file.y = x, y // may have been scrolled since the search began
@@ -164,15 +182,31 @@ func (s State) Shown() bool { return s.shown }
 // Query is the search whose results are shown.
 func (s State) Query() Query { return s.results.query }
 
-// Matches returns the lines that are shown, which callers must not change.
-func (s State) Matches() []gitread.Match { return s.results.hits }
+// Count and Identity read the current list without allocating a copy.
+func (s State) Count() int                               { return s.results.Len() }
+func (s State) Identity() rowset.Identity[gitread.Match] { return rowset.IdentityOf(s.results.hits) }
+
+// ListKey is the existing process-local input scope, including the empty key.
+// Its address is never a command target and is not stored in the workspace.
+func (s State) ListKey() string {
+	if len(s.results.hits) == 0 {
+		return ""
+	}
+	return fmt.Sprintf("%p", &s.results.hits[0])
+}
+
+func (s State) Match(row int) gitread.Match { return detachedMatch(s.results.hits[row]) }
+func (s State) Matches() []gitread.Match    { return s.results.Matches() }
 
 func (s State) Files() int { return len(s.results.index) }
 
 // Row is the index of the match under the cursor, or one that no match has.
 func (s State) Row() int { return s.row }
 
-func (s State) Selected() (gitread.Match, bool) { return s.at(s.row) }
+func (s State) Selected() (gitread.Match, bool) {
+	hit, ok := s.at(s.row)
+	return detachedMatch(hit), ok
+}
 
 func (s State) at(row int) (gitread.Match, bool) {
 	if row >= 0 && row < len(s.results.hits) {
@@ -181,13 +215,20 @@ func (s State) at(row int) (gitread.Match, bool) {
 	return gitread.Match{}, false
 }
 
-func (s State) Marked() rowset.Set[int] { return s.chosen }
+// Marks exposes no operations that change the published selection.
+type Marks struct{ rows rowset.Set[int] }
+
+func (v Marks) Has(row int) bool { return v.rows.Has(row) }
+func (v Marks) Len() int         { return v.rows.Len() }
+func (v Marks) Revision() uint64 { return v.rows.Revision() }
+func (v Marks) Sorted() []int    { return v.rows.Sorted() }
+func (s State) Marked() Marks    { return Marks{s.chosen} }
 
 // MarkedMatches returns the selected matches in the order of the list.
 func (s State) MarkedMatches() []gitread.Match {
 	var out []gitread.Match
 	for _, row := range s.chosen.Sorted() {
-		out = append(out, s.results.hits[row])
+		out = append(out, s.Match(row))
 	}
 	return out
 }

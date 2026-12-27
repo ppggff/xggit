@@ -8,7 +8,7 @@ import (
 func BenchmarkCommandParameterSuggestions(b *testing.B) {
 	for _, n := range []int{12, 4200, 50000} {
 		a := stateScaleFixture("history", 0)
-		a.commands.panel.State = a.commands.panel.WithForm(a.commands.panel.ID(), map[string]string{})
+		a.commandPanel.State = a.commandPanel.WithForm(a.commandPanel.ID(), map[string]string{})
 		values := make([]string, 0, n)
 		for i := range n {
 			j := (i*173 + 5) % n
@@ -20,7 +20,7 @@ func BenchmarkCommandParameterSuggestions(b *testing.B) {
 				continue
 			}
 			b.Run(fmt.Sprintf("n=%d/%s", n, query.name), func(b *testing.B) {
-				a.commands.panel.State = a.commands.panel.WithField("path", query.term)
+				a.commandPanel.State = a.commandPanel.WithField("path", query.term)
 				b.ReportAllocs()
 				for b.Loop() {
 					out := a.commandSuggestions("repo.open", "path")

@@ -1,5 +1,6 @@
-// Registration. Expose the value contract without an executable route.
 package app
+
+// Registration. Expose the value contract without an executable route.
 
 import "xggit/internal/feature"
 

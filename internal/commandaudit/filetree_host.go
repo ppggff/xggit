@@ -66,7 +66,7 @@ func fileTreeHostSource(r *Report, rel string, file *ast.File) {
 			"fileTreeFrameValid":          {"a.current() == f.owner", "f.owner.current() == f.page", "f.guard.Matches", "f.token == a.fileTreeFrameToken"},
 			"consumeFileTreeReport":       {"report.Scene != f.scene", "!a.fileTreeFrameValid(f)", "action.Token != original", "action.Dispatch(port)", "source: action.Source"},
 			"execute":                     {"!m.app.fileTreeFrameValid(m.frame)", "request.Source = m.source", "m.app.ExecuteUICommand(request)"},
-			"submit":                      {"m.frame.guard.Owner.PageID", "m.frame.guard.Owner.RepoIdentity", "m.execute(UICommandRequest{"},
+			"submit":                      {"input.WithOwner(cmdexec.Address{", "m.frame.guard.Owner.PageID", "m.frame.guard.Owner.RepoIdentity", "m.execute(UICommandRequest{"},
 			"Choose":                      {"actions[key]", "m.app.fileTreeRowMenu(m.frame, row)", "m.execute(UICommandRequest{Version: UICommandSchema, ID: action.Command, Arguments: action.Arguments})"},
 			"filesComponentPose":          {"p.placePending()", "p.filesSource.owner != p", "p.filesSource.native.Read()", "report.Scene != p.filesSource.scene", "report.Rows != fileTreeRowsToken(p)", "report.Reading.Version != p.files.Place().Version", "viewstate.ValidCoordinate"},
 			"directoryDerivedCurrent":     {"read.run == a.commandRun()", "p.directoryRead == read", "p.treeJob.Seq == read.generation", "a.foregroundPage(read.owner, p)", "read.focus == a.navigationFocus()", "list.Expanded(read.dir)", "read.browsed.Current()", "read.configuration == a.directoryConfiguration(p)"},
@@ -75,8 +75,8 @@ func fileTreeHostSource(r *Report, rel string, file *ast.File) {
 		}
 		if rel == "internal/feature/files/folders.go" {
 			required = map[string][]string{
-				"load":          {"h.Worker(e, slot)", "Binding: v.binding", "v.publishFolder(e, answer, folder, found, err)", "v.settle(slot, true)"},
-				"publishFolder": {"v.here()", "!v.guard.Matches(live)", "answer.Commit(", "v.h.InstallFileList(s)", "directory.metadata.loaded", "directory.metadata.failed"},
+				"load":          {"h.List().Worker(e, slot)", "Binding: v.binding", "v.publishFolder(e, answer, folder, found, err)", "v.settle(slot, true)"},
+				"publishFolder": {"v.here()", "!v.guard.Matches(live)", "answer.Commit(", "v.h.List().InstallFileList(s)", "directory.metadata.loaded", "directory.metadata.failed"},
 				"TaskGuard":     {"v.here()", "tree-job", "Generation: generation"},
 			}
 		}

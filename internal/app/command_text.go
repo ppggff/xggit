@@ -1,5 +1,7 @@
-// Native mount. Bind window observations and editor lifetimes to the command controls.
 package app
+
+// Native mount. Preserve the native editor lifetime as accepted text replaces the immutable
+// index.
 
 import (
 	"strings"
@@ -24,7 +26,7 @@ func newCommandText(path, text string) *commandText {
 }
 
 func (a *App) definitionText(d *definitionDraft) *commandText {
-	r := &a.commands.definitions
+	r := &a.commandBook
 	if r.texts == nil {
 		r.texts = map[string]*commandText{}
 	}

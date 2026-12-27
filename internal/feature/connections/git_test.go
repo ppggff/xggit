@@ -26,6 +26,7 @@ func TestProbeLearnsAboutAProgramWithoutUsingIt(t *testing.T) {
 	if !h.engine.VerifiesProgram() || h.engine.VerifiesSettings() {
 		t.Error("the settings wait for a probe")
 	}
+	started := Describe(h)
 	h.Finish(t)
 	featuretest.ExpectKinds(t, e, "git.probed")
 	got := h.engine.Program(h.settings.git)
@@ -37,6 +38,9 @@ func TestProbeLearnsAboutAProgramWithoutUsingIt(t *testing.T) {
 	}
 	effect := featuretest.Effects(e)[0]
 	before, after := ProgramFact.In(effect.Before), ProgramFact.In(effect.After)
+	if *before != started || *after != Describe(h) {
+		t.Error("probe receipt does not describe the published state", before, after)
+	}
 	if before.Version != "" || before.Candidate != other || after.Version != "git version 2.0" || after.Path != other || after.Configured != h.settings.git || after.AppliedKey != before.AppliedKey {
 		t.Error("receipt", before, after)
 	}

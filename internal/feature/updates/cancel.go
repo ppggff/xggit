@@ -121,12 +121,12 @@ func (v *cancel) Apply(h Host, e *cmdexec.Execution) error {
 		CheckFact.Set(&target, &fact)
 		return target
 	}
-	id := h.Answer(e).Request()
+	id := h.CommandWork().Answer(e).Request()
 	return e.Kernel.CommitGuard(v.guard, v.live(), []cmdkernel.Effect{{Kind: "task.cancel.requested", Before: requested(false), After: requested(true)}}, func() cmdkernel.StateToken {
 		u := h.Updates()
 		if v.install != nil {
 			u.control.RequestInstallCancel(v.install, id)
-			u.task.Cancel()
+			u.task.SignalCancel()
 		} else {
 			u.control.RequestCheckCancel(v.check)
 			u.task.Stop()

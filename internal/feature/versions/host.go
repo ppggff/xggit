@@ -27,10 +27,7 @@ type Host interface {
 	HasWindow() bool
 	// Uncover closes the palettes that would cover the window.
 	Uncover(*cmdexec.Execution)
-	// Answer writes to the receipt of a running command.
-	Answer(*cmdexec.Execution) feature.Answer
-	// Worker starts work of a command in one slot.
-	Worker(*cmdexec.Execution, *cmdexec.Slot) func(feature.Work)
+	CommandWork() feature.CommandWork
 }
 
 // Repository is one that is open in the application, as it is now.

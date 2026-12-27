@@ -1,5 +1,7 @@
-// Cross-feature coordination. Check source and author bindings before collaborating on a composite item.
 package app
+
+// Cross-feature coordination. Check source and author bindings before collaborating on a
+// composite item.
 
 import (
 	"context"

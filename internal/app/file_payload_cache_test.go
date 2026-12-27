@@ -2,20 +2,19 @@ package app
 
 import (
 	"testing"
-	"xggit/internal/cmdexec"
 )
 
 func TestFileCacheCommandsTokenAndRestoration(t *testing.T) {
 	a, p, wait := readingFixture(t)
 	before := a.UIState()
-	readRun(t, a, wait, "file.select", cmdexec.Args{Path: "other.txt"})
-	readRun(t, a, wait, "file.select", cmdexec.Args{Path: "README.md"})
+	readRun(t, a, wait, "file.select", fileSelectionInput{Path: "other.txt"})
+	readRun(t, a, wait, "file.select", fileSelectionInput{Path: "README.md"})
 	if state := a.UIState(); state.FilePayloadCache.Hits <= before.FilePayloadCache.Hits || state.Token == before.Token {
 		t.Fatal("command/query bypassed cache", state.FilePayloadCache)
 	}
 	oldDiff := p.fileBody.Model()
-	readRun(t, a, wait, "file.select", cmdexec.Args{Path: "other.txt"})
-	readRun(t, a, wait, "file.select", cmdexec.Args{Path: "README.md"})
+	readRun(t, a, wait, "file.select", fileSelectionInput{Path: "other.txt"})
+	readRun(t, a, wait, "file.select", fileSelectionInput{Path: "README.md"})
 	if p.fileBody.Model() == oldDiff {
 		t.Fatal("mutable DiffState shared")
 	}

@@ -1,5 +1,6 @@
-// Cross-feature coordination. Bind inverse commands to the original undo stack and owner.
 package app
+
+// Cross-feature coordination. Bind inverse commands to the original undo stack and owner.
 
 import (
 	"encoding/json"
@@ -30,7 +31,7 @@ func (a *App) sealSequenceUndo(r *commandSequenceRun) {
 	if r.groupIncomplete || s == nil || !a.sessions.Contains(s) {
 		return
 	}
-	s.undo = s.undo.Seal(r.groupEntries, undoGroup{Root: r.view.RequestID, Definition: r.view.DefinitionID, Revision: r.view.Revision, Name: r.view.Name, Count: n})
+	s.sealUndoGroup(r.groupEntries, undoGroup{Root: r.view.RequestID, Definition: r.view.DefinitionID, Revision: r.view.Revision, Name: r.view.Name, Count: n})
 }
 
 func (a *App) sequenceUndoPlan(redo bool) (*sequencePlan, *userCommandDefinition) {

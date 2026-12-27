@@ -61,7 +61,7 @@ func TestFrequentUIKeyboardFlowMatrix(t *testing.T) {
 					if history.files.Options().Filter() != "" || history.timeline.Draft().Text() != "history draft 未提交" {
 						t.Fatal("clearing files changed history draft")
 					}
-					readRun(t, a, wait, "file.select", cmdexec.Args{Path: "other.txt"})
+					readRun(t, a, wait, "file.select", fileSelectionInput{Path: "other.txt"})
 					settleKeyboard(tt)
 					for _, label := range []string{"历史搜索", "刷新", "文件操作", "应用菜单"} {
 						r, ok := tt.Find(a.tr(label))
@@ -79,36 +79,36 @@ func TestFrequentUIKeyboardFlowMatrix(t *testing.T) {
 						t.Fatal("editor find escaped into history search")
 					}
 					tt.Key(0, ui.KeyEscape)
-					readRun(t, a, wait, "file.blame", cmdexec.Args{Path: "other.txt", Revision: history.Comparison.New})
+					readRun(t, a, wait, "file.blame", tabExample{Path: "other.txt", Revision: history.Comparison.New})
 					settleKeyboard(tt)
 					blame := a.current().current()
 					focus("blame", ui.Cmd, ui.Key2)
-					readRun(t, a, wait, "blame.select", cmdexec.Args{Line: "1"})
-					readRun(t, a, wait, "blame.open", cmdexec.Args{})
+					readRun(t, a, wait, "blame.select", searchExample{Line: "1"})
+					readRun(t, a, wait, "blame.open", cmdexec.Empty{})
 					settleKeyboard(tt)
-					readRun(t, a, wait, "navigation.back", cmdexec.Args{})
+					readRun(t, a, wait, "navigation.back", cmdexec.Empty{})
 					settleKeyboard(tt)
 					if a.current().current() != blame || blame.blame.SelectedLine() != 1 {
 						t.Fatal("blame return lost page or line")
 					}
-					readRun(t, a, wait, "code.search", cmdexec.Args{Query: cmdexec.Text("new")})
+					readRun(t, a, wait, "code.search", historyExample{Query: cmdexec.Text("new")})
 					settleKeyboard(tt)
 					search := a.current().current()
 					focus("search-results", ui.Cmd, ui.Key2)
-					readRun(t, a, wait, "search.select", cmdexec.Args{Path: "other.txt", Line: "1"})
+					readRun(t, a, wait, "search.select", searchExample{Path: "other.txt", Line: "1"})
 					focus("search-input", ui.Cmd, ui.KeyF)
 					tt.Key(ui.Cmd, ui.KeyA)
 					tt.Type("search draft 未提交")
 					settleKeyboard(tt)
-					readRun(t, a, wait, "search.open", cmdexec.Args{})
+					readRun(t, a, wait, "search.open", cmdexec.Empty{})
 					settleKeyboard(tt)
-					readRun(t, a, wait, "navigation.back", cmdexec.Args{})
+					readRun(t, a, wait, "navigation.back", cmdexec.Empty{})
 					settleKeyboard(tt)
 					if a.current().current() != search || search.timeline.Draft().Text() != "search draft 未提交" || search.search.Query().Text != "new" {
 						t.Fatal("search return mixed draft with applied results")
 					}
-					readRun(t, a, wait, "navigation.files.open", cmdexec.Args{})
-					readRun(t, a, wait, "navigation.files.load", cmdexec.Args{})
+					readRun(t, a, wait, "navigation.files.open", cmdexec.Empty{})
+					readRun(t, a, wait, "navigation.files.load", cmdexec.Empty{})
 					settleKeyboard(tt)
 					if !tt.Focused(a.tr("路径 fuzzy 查询")) {
 						t.Fatal("picker query not focused after load")
@@ -120,12 +120,12 @@ func TestFrequentUIKeyboardFlowMatrix(t *testing.T) {
 					}
 					tt.Key(ui.Cmd|ui.Shift, ui.KeyK)
 					settleKeyboard(tt)
-					if !a.commands.panel.Open() || tt.Focused(a.tr("路径 fuzzy 查询")) {
+					if !a.commandPanel.Open() || tt.Focused(a.tr("路径 fuzzy 查询")) {
 						t.Fatal("picker retained focus through command panel")
 					}
 					tt.Key(0, ui.KeyEscape)
 					settleKeyboard(tt)
-					if a.commands.panel.Open() || !versionWindow(a).Open {
+					if a.commandPanel.Open() || !versionWindow(a).Open {
 						t.Fatal("Esc closed both layers or left command panel open")
 					}
 					if !tt.Focused(a.tr("路径 fuzzy 查询")) {
@@ -166,7 +166,7 @@ func TestReadingFindFieldPaintsAboveHunkHeader(t *testing.T) {
 				theme = c.Theme()
 				renderFileBodyTextFixture(t, c, a, p, nil)
 			}, 410, 200)
-			themeRun(t, a, "reader.control", cmdexec.Args{Scope: "page", Target: "new", Mode: "find.open"})
+			themeRun(t, a, "reader.control", readerInput{Scope: "page", Target: "new", Mode: "find.open"})
 			settleKeyboard(tt)
 			tt.Type("new")
 			settleKeyboard(tt)
@@ -216,7 +216,7 @@ func TestReadingOverlayIdentityAcrossSidesAndFiles(t *testing.T) {
 			if kind == "goto" {
 				mode = "goto"
 			}
-			themeRun(t, a, "reader.control", cmdexec.Args{Scope: "page", Target: "new", Mode: mode})
+			themeRun(t, a, "reader.control", readerInput{Scope: "page", Target: "new", Mode: mode})
 			settleKeyboard(tt)
 			tt.Key(ui.Cmd, ui.KeyA)
 			tt.Type("2")
@@ -253,7 +253,7 @@ func TestReadingOverlayIdentityAcrossSidesAndFiles(t *testing.T) {
 			if len(ids) != 1 || ids[0] == rightID {
 				t.Fatal("new file reused previous input identity")
 			}
-			themeRun(t, a, "reader.control", cmdexec.Args{Scope: "page", Target: "new", Mode: mode})
+			themeRun(t, a, "reader.control", readerInput{Scope: "page", Target: "new", Mode: mode})
 			settleKeyboard(tt)
 			tt.Key(ui.Cmd, ui.KeyZ)
 			settleKeyboard(tt)
@@ -283,7 +283,7 @@ func TestReadingBarsOptionsNavigationAndRestore(t *testing.T) {
 				}
 				installFileBodyFixture(p)
 				settleKeyboard(tt)
-				themeRun(t, a, "ui.focus", cmdexec.Args{Target: "content"})
+				themeRun(t, a, "ui.focus", panelExample{Target: "content"})
 				settleKeyboard(tt)
 				tt.Key(ui.Cmd, ui.KeyF)
 				settleKeyboard(tt)
@@ -366,8 +366,8 @@ func TestVersionFilesShortWindowLayoutMatrix(t *testing.T) {
 					a, _, wait := readingFixture(t)
 					a.prefs.Language, a.prefs.Theme = locale, theme
 					a.refreshTheme()
-					readRun(t, a, wait, "navigation.files.open", cmdexec.Args{})
-					readRun(t, a, wait, "navigation.files.load", cmdexec.Args{})
+					readRun(t, a, wait, "navigation.files.open", cmdexec.Empty{})
+					readRun(t, a, wait, "navigation.files.load", cmdexec.Empty{})
 					tt := ui.NewTester(a.view, 757, height)
 					tt.SetLocale(locale)
 					settleKeyboard(tt)

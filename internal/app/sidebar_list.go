@@ -58,7 +58,7 @@ func (a *App) consumeSidebarReport(frame sidebarFrame, report navigationui.Repor
 			return fmt.Errorf("未知侧栏事件来源")
 		}
 		id := ""
-		args := cmdexec.Args{Repository: a.repositoryCommandKey(owner), Page: frame.page.id}
+		args := sidebarInput{Repository: a.repositoryCommandKey(owner), Page: frame.page.id}
 		continued := false
 		switch action.Kind {
 		case navigationview.Preference:
@@ -111,9 +111,7 @@ func (a *App) prepareSidebarPresentation(owner *session, rows []sideRow) {
 }
 
 func (a *App) renderSidebar(c *ui.Context, owner *session) (sidebarFrame, navigationui.Report) {
-	if a.navigationUI == nil {
-		a.navigationUI = navigationui.New()
-	}
+	a.ensureNavigationUI()
 	frame := a.sidebarProjection(c, owner)
 	a.prepareSidebarPresentation(owner, frame.sidebarRows)
 	report := a.navigationUI.Sidebar(c, frame.model, a.bindSidebarCommands(frame))
@@ -124,7 +122,7 @@ func (a *App) renderSidebar(c *ui.Context, owner *session) (sidebarFrame, naviga
 func (a *App) sidebar(c *ui.Context, owner *session) {
 	frame, report := a.renderSidebar(c, owner)
 	if err := a.consumeSidebarReport(frame, report); err != nil {
-		a.error = err.Error()
+		a.reportError(err.Error())
 	}
 }
 
@@ -154,4 +152,35 @@ func (p sidebarRowsProjection) directoryStates() []UISidebarDirectory {
 		}
 	}
 	return out
+}
+
+type sidebarInput struct {
+	cmdexec.Empty
+	ProjectionToken string  `json:"projectionToken,omitempty"`
+	Sort            string  `json:"sort,omitempty"`
+	Mode            string  `json:"mode,omitempty"`
+	Direction       string  `json:"direction,omitempty"`
+	Repository      string  `json:"repository,omitempty"`
+	Page            string  `json:"page,omitempty"`
+	Target          string  `json:"target,omitempty"`
+	Query           *string `json:"query,omitempty"`
+	Tree            string  `json:"tree,omitempty"`
+	Expanded        *bool   `json:"expanded,omitempty"`
+}
+
+func (a *App) releaseAbsentSidebar() {
+	if a.navigationUI == nil {
+		a.navigationSidebarRows = sidebarFrameRows{}
+		return
+	}
+	owner := a.current()
+	if owner == nil || owner.unavailable.Present() || a.sidebarHidden() || a.sidebarScene(owner) != a.navigationSidebarScene {
+		for _, prior := range a.sessions.All() {
+			a.captureSidebarComponentReading(prior)
+		}
+		a.navigationUI.Release(a.navigationSidebarScene)
+		a.navigationSidebarScene = ""
+		a.navigationSidebarRows = sidebarFrameRows{}
+	}
+
 }

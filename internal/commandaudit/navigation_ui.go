@@ -113,20 +113,20 @@ func navigationUISource(r *Report, rel string, file *ast.File) {
 				"consumeNavigatorReport":        {"a.navigatorToken() != expected", "action.Scene != frame.scene", "action.Token != frame.token", "frame.candidates[action.Target]", "a.navigationMenuValid(plan)", "plan.requests[action.Target]"},
 				"sidebarFrameValid":             {"a.current() == owner", "owner.commandEpoch == frame.epoch", "frame.page.commandInstance == frame.pageInstance", "owner.current() == frame.page", "a.commandRun() == frame.run", "a.sidebarScene(owner) == frame.scene"},
 				"consumeSidebarReport":          {"!a.sidebarFrameValid(frame)", "a.sidebarProjectionToken(owner) != expected", "action.Scene != frame.scene", "action.Token != frame.token", "a.resolveSidebarAction(frame, action)", "a.ExecuteUICommand(request)"},
-				"describeSidebarMenu":           {"!a.sidebarFrameValid(frame)", "a.sidebarProjectionToken(frame.owner) != frame.token", "sidebarFrameRow(frame, target)", "a.commands.admission", "frame.page.primaryJob.Seq"},
+				"describeSidebarMenu":           {"!a.sidebarFrameValid(frame)", "a.sidebarProjectionToken(frame.owner) != frame.token", "sidebarFrameRow(frame, target)", "a.commands.Admission()", "frame.page.primaryJob.Seq"},
 				"resolveSidebarAction":          {"menu.Scope == action.Scope", "a.navigationMenuValid(plan)", "enabledSidebarMenuItem(menu.Items, action.Target)", "plan.requests[action.Target]", "sidebarFrameRow(frame, action.SidebarTarget)", "quick.view.Key == action.Target"},
 				"sidebarFrameRow":               {"target.Index < 0", "target.Index >= len(frame.sidebarRows)", "target.Row == sidebarRowKey(row)"},
 				"navigationMenuValid":           {"a.current() != plan.owner", "plan.owner.commandEpoch != plan.epoch", "plan.owner.current() != plan.page", "plan.page.commandInstance != plan.pageInstance", "plan.primary.commandInstance != plan.primaryInstance", "a.navigationMenuToken(plan.owner) == plan.token"},
 				"renderNavigationMenu":          {"a.navigationMenuValid(plan)", "frame.model.Values().Sidebar.Menu", "action.Token != plan.token", "plan.requests[action.Target]", "a.ExecuteUICommand(request)"},
 				"sidebarReferenceReadCurrent":   {"a.commandRun() != read.run", "!a.foregroundPage(read.owner, read.page)", "read.focus != a.navigationFocus()", "read.owner.commandEpoch != read.epoch", "read.page.commandInstance != read.instance", "read.page.repo != read.repository", "read.page.referenceJob.Seq != read.generation", "!read.page.membership.Reading(read.key, read.generation)", "key == read.key"},
 				"installSidebarReferenceRead":   {"!a.sidebarReferenceReadCurrent(read)", "read.page.referenceJob.Seq == read.generation", "read.page.membership = read.page.membership.Delivered(read.generation, visible, err)", "read.page.membership.Invalidated()"},
-				"maintainSidebarReferenceReads": {"owner.current().membership.Key() != key", "p.membership = sidebar.StartMembership(key, read.generation)", "owner.current().referenceJob.Stop()", "a.configuredExecutionForLocation", "a.newExecutionBinding(executor)", "preparationErr := resources.err", "resources.binding == nil", "resources.err = nil", "a.runTask(nil, nil, &p.referenceJob", "a.installSidebarReferenceRead(read, nil, preparationErr)", "a.installSidebarReferenceRead(read, visible, err)", "read.generation = p.referenceJob.Seq"},
+				"maintainSidebarReferenceReads": {"owner.current().membership.Key() != key", "p.membership = sidebar.StartMembership(key, read.generation)", "owner.current().stopReferenceRead()", "a.configuredExecutionForLocation", "a.newExecutionBinding(executor)", "preparationErr := resources.err", "resources.binding == nil", "resources.err = nil", "a.runTask(nil, nil, p.referenceReadSlot()", "a.installSidebarReferenceRead(read, nil, preparationErr)", "a.installSidebarReferenceRead(read, visible, err)", "read.generation = p.referenceJob.Seq"},
 			}
 			// Configuration resolution is a closed, pure key helper; the maintainer
 			// must call it before deciding a replacement target is still loading.
 			if fn.Name.Name == "maintainSidebarReferenceReads" {
 				required[fn.Name.Name] = slices.DeleteFunc(required[fn.Name.Name], func(s string) bool { return s == "a.configuredExecutionForLocation" })
-				if strings.Index(body, "a.sidebarReferenceKey(owner)") > strings.Index(body, "if p.primaryJob.Busy") || strings.Contains(body, ".OnResult =") {
+				if strings.Index(body, "a.sidebarReferenceKey(owner)") > strings.Index(body, "if p.primaryJob.Busy") || strings.Contains(body, ".OnResult =") || strings.Contains(body, ".Observe(") || strings.Contains(body, ".AlsoObserve(") {
 					issue("derived read loses early invalidation or final failure port")
 				}
 			}
@@ -187,6 +187,12 @@ func navigationUISource(r *Report, rel string, file *ast.File) {
 					return true
 				})
 			}
+			if host && fn.Name.Name == "ensureNavigationUI" {
+				const init = "{ if a.navigationUI == nil { a.navigationUI = navigationui.New() } }"
+				if rel != "internal/app/navigation_components.go" || strings.Join(strings.Fields(nodePublicationText(fn.Body)), " ") != init {
+					issue("mount executes outside initialization")
+				}
+			}
 			if host && slices.Contains([]string{"sidebar", "renderSidebar", "paletteView", "versionsView"}, fn.Name.Name) {
 				releaseCalls, closedRelease := 0, 0
 				for _, stmt := range fn.Body.List {
@@ -208,13 +214,13 @@ func navigationUISource(r *Report, rel string, file *ast.File) {
 						if name == "a.navigationUI.Release" {
 							releaseCalls++
 						}
-						if !slices.Contains([]string{"navigationui.New", "a.renderSidebar", "a.prepareNavigatorPresentation", "a.prepareSidebarPresentation", "a.navigatorScene", "a.navigationUI.Release", "a.navigatorProjection", "a.sidebarProjection", "a.navigationUI.Navigator", "a.navigationUI.Sidebar", "a.bindSidebarCommands", "a.versions.State.Open", "a.navigator.Open", "a.versionsFrame", "frame.Values", "a.navigationUI.FilePicker", "a.consumeVersions", "a.consumeNavigatorReport", "a.consumeSidebarReport", "err.Error"}, name) {
+						if !slices.Contains([]string{"a.ensureNavigationUI", "a.renderSidebar", "a.prepareNavigatorPresentation", "a.prepareSidebarPresentation", "a.navigatorScene", "a.navigationUI.Release", "a.navigatorProjection", "a.sidebarProjection", "a.navigationUI.Navigator", "a.navigationUI.Sidebar", "a.bindSidebarCommands", "a.versions.State.Open", "a.navigator.Open", "a.versionsFrame", "frame.Values", "a.navigationUI.FilePicker", "a.consumeVersions", "a.consumeNavigatorReport", "a.consumeSidebarReport", "a.reportError", "err.Error"}, name) {
 							issue("assembly executes unbounded helper")
 						}
 					case *ast.AssignStmt:
 						if x.Tok != token.DEFINE {
 							for _, lhs := range x.Lhs {
-								if !slices.Contains([]string{"a.navigationUI", "a.navigationSidebarScene", "a.navigationNavigatorScene", "a.navigationFilePickerScene", "a.error"}, nodePublicationText(lhs)) {
+								if !slices.Contains([]string{"a.navigationSidebarScene", "a.navigationNavigatorScene", "a.navigationFilePickerScene"}, nodePublicationText(lhs)) {
 									issue("assembly writes business state")
 								}
 							}

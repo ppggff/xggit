@@ -170,7 +170,7 @@ func (s State) stepped(previous bool) (int, []int) {
 
 // selecting is one command that selects matches and may scroll to one.
 type selecting struct {
-	h             PageHost
+	h             Host
 	command       string
 	page          Page
 	guard         cmdkernel.Guard
@@ -180,20 +180,20 @@ type selecting struct {
 	before, after feature.SelectionSummary
 }
 
-func selectMatches(h PageHost, args SelectRequest) (feature.Intent[PageHost], error) {
+func selectMatches(h Host, args SelectRequest) (feature.Intent[Host], error) {
 	return prepareSelecting(h, "search.select", args.ProjectionToken, args.SelectionToken, args.Reveal, func(s State) (int, []int, error) { return s.chosenBy(args) })
 }
 
 // Step prepares search.navigate for a page of results. The application has the
 // same command go through a search of the history.
-func Step(h PageHost, args StepRequest) (feature.Intent[PageHost], error) {
+func Step(h Host, args StepRequest) (feature.Intent[Host], error) {
 	return prepareSelecting(h, "search.navigate", args.ProjectionToken, args.SelectionToken, nil, func(s State) (int, []int, error) {
 		row, rows := s.stepped(args.Previous)
 		return row, rows, nil
 	})
 }
 
-func prepareSelecting(h PageHost, command, list, selection string, reveal *bool, pick func(State) (int, []int, error)) (feature.Intent[PageHost], error) {
+func prepareSelecting(h Host, command, list, selection string, reveal *bool, pick func(State) (int, []int, error)) (feature.Intent[Host], error) {
 	p := h.Page()
 	if p.Unavailable {
 		return nil, errRepository
@@ -225,7 +225,7 @@ func (p Page) asked(list, selection string) error {
 	return nil
 }
 
-func (v *selecting) Start(h PageHost) (feature.Start, error) {
+func (v *selecting) Start(h Host) (feature.Start, error) {
 	location, guard := h.Place()
 	v.guard = guard
 	return feature.ReadingStart(v.command, location, guard, feature.SelectionFact.Of(&v.after)), nil
@@ -242,14 +242,14 @@ func (v *selecting) TaskGuard(generation uint64) cmdkernel.Guard {
 	return live
 }
 
-func (v *selecting) Apply(h PageHost, e *cmdexec.Execution) error {
+func (v *selecting) Apply(h Host, e *cmdexec.Execution) error {
 	now := h.Page()
 	_, guard := h.Place()
 	if !v.guard.Matches(guard) || now.List != v.page.List || now.Selection != v.page.Selection {
 		return errSelection
 	}
 	if _, unread := now.State.unreadAt(now.Revision, v.row); unread || v.row != now.State.Row() {
-		h.StopOpening()
+		h.Actions().StopOpening()
 	}
 	next := now.State
 	if v.before != v.after {
@@ -257,22 +257,22 @@ func (v *selecting) Apply(h PageHost, e *cmdexec.Execution) error {
 		target := func(selected *feature.SelectionSummary) cmdkernel.Target {
 			return cmdkernel.Target{Owner: guard.Owner, Facts: cmdkernel.Facts{feature.SelectionFact.Of(selected)}}
 		}
-		if h.Commit(e, []cmdkernel.Effect{{Kind: "search.selection.applied", Before: target(&v.before), After: target(&v.after)}}, func() { h.SetState(next) }) != nil {
+		if h.Commit(e, []cmdkernel.Effect{{Kind: "search.selection.applied", Before: target(&v.before), After: target(&v.after)}}, func() { h.Actions().SetState(next) }) != nil {
 			return fmt.Errorf("结果选择已失效")
 		}
 	}
 	v.rows = nil // can be long, and the finished command is kept
 	if v.reveal {
 		// Scrolling alone is not reported.
-		h.SetState(next.RevealedTo(v.row))
+		h.Actions().SetState(next.RevealedTo(v.row))
 	}
-	h.ReadNearby(e)
+	h.Actions().ReadNearby(e)
 	return nil
 }
 
 var table = feature.Table{Command: "search.columns", Name: "搜索", Kind: "search-columns", Columns: Columns}
 
-func arrangeColumns(h PageHost, args feature.ColumnsRequest) (feature.Intent[PageHost], error) {
+func arrangeColumns(h Host, args feature.ColumnsRequest) (feature.Intent[Host], error) {
 	p := h.Page()
 	_, waiting := p.State.Waiting()
 	switch {

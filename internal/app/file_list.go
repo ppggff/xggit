@@ -1,6 +1,11 @@
 package app
 
+// Cross-feature coordination. Keep the displayed file list, directory identity and in-flight
+// tree reads on the same page.
+
 import (
+	"xggit/internal/cmdexec"
+	"xggit/internal/detailread"
 	"xggit/internal/feature/files"
 	"xggit/internal/gitread"
 )
@@ -27,7 +32,7 @@ func (p *page) listedTarget(file gitread.File) displayedTarget {
 	if p.mode == 1 {
 		rev, path := p.Comparison.New, file.Path
 		if p.files.Directory() == nil && p.SinglePath != "" {
-			rev, path = fileSource(p.repo, p.Comparison, file, p.Scope, p.Side)
+			rev, path = detailread.FileSource(p.repo, p.Comparison, file, p.Scope, p.Side)
 		}
 		return displayedTarget{kind: "source", version: rev, path: path}
 	}
@@ -41,3 +46,13 @@ func treeKey(p *page) string {
 	}
 	return p.repo.Path + "\x00" + p.Comparison.New
 }
+
+func (p *page) installFilesState(next files.State) { p.files = next }
+
+func (p *page) copyDisplayedFiles(snapshot *page) {
+	snapshot.files = p.shownFiles()
+}
+
+func (p *page) reportTreeReadError(message string) { p.treeJob.ReportError(message) }
+func (p *page) stopTreeRead()                      { p.treeJob.Stop() }
+func (p *page) treeReadSlot() *cmdexec.Slot        { return &p.treeJob }

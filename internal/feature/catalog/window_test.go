@@ -442,6 +442,18 @@ func TestCatalogFailureIsToldOnce(t *testing.T) {
 	if c.Recovered() != notice || c.Broken() != "" || c.Recovered() != "" {
 		t.Error("the notice stays")
 	}
+	files := map[string][]byte{"a": []byte("old")}
+	c.Use(nil, files)
+	files["a"][0] = 'x'
+	if string(c.Legacy()["a"]) != "old" {
+		t.Error("backup retained caller's bytes")
+	}
+	external := c.Legacy()
+	external["a"][1] = 'y'
+	delete(external, "a")
+	if string(c.Legacy()["a"]) != "old" {
+		t.Error("caller changed backup bytes")
+	}
 	c.Use(nil, map[string][]byte{"a": nil})
 	if len(c.Legacy()) != 1 {
 		t.Error("no backup")

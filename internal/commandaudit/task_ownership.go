@@ -7,6 +7,10 @@ import (
 )
 
 func taskOwnershipSource(r *Report, rel string, file *ast.File) {
+	if strings.HasPrefix(rel, "internal/cmdexec/") {
+		checkTaskRegistration(r, rel, file)
+		return
+	}
 	if !application(rel) {
 		return
 	}
@@ -109,7 +113,7 @@ func taskOwnershipSource(r *Report, rel string, file *ast.File) {
 		}
 
 		if bodyReadCalls[call] && s.Sel.Name == "runTask" && call != nil && len(call.Args) == 8 && !call.Ellipsis.IsValid() && (rel == "internal/app/history_read_result.go" || rel == "internal/app/detail_read_result.go") {
-			slot, operation := "&p.primaryJob", `"load-history"`
+			slot, operation := "p.primaryReadSlot()", `"load-history"`
 			if rel == "internal/app/detail_read_result.go" {
 				slot, operation = "plan.job", "operation"
 			}
@@ -117,7 +121,7 @@ func taskOwnershipSource(r *Report, rel string, file *ast.File) {
 		}
 
 		if independentReferenceCalls[call] && s.Sel.Name == "runTask" && call != nil && len(call.Args) == 8 && !call.Ellipsis.IsValid() {
-			valid = nodePublicationText(call.Args[0]) == "nil" && nodePublicationText(call.Args[1]) == "nil" && nodePublicationText(call.Args[2]) == "&p.referenceJob" && nodePublicationText(call.Args[4]) == `"load-ref-scope"` && nodePublicationText(call.Args[5]) == "resources" && nodePublicationText(call.Args[6]) == "cmdkernel.DiscardCanceledRead"
+			valid = nodePublicationText(call.Args[0]) == "nil" && nodePublicationText(call.Args[1]) == "nil" && nodePublicationText(call.Args[2]) == "p.referenceReadSlot()" && nodePublicationText(call.Args[4]) == `"load-ref-scope"` && nodePublicationText(call.Args[5]) == "resources" && nodePublicationText(call.Args[6]) == "cmdkernel.DiscardCanceledRead"
 		}
 
 		if independentDirectoryCalls[call] && s.Sel.Name == "runTask" && call != nil && len(call.Args) == 8 && !call.Ellipsis.IsValid() {
@@ -163,28 +167,23 @@ func taskOwnershipSource(r *Report, rel string, file *ast.File) {
 		allowed := []string{"execution.Fail", "execution.Kernel.Running", "execution.Typed"}
 		switch fn.Name.Name {
 		case "runTask":
-			allowed = []string{"append", "read", "post", "a.completeTask", "a.taskOwnerAllowed", "a.trackUICommandTask", "a.uiPost", "a.win.Update", "cancel", "context.Background", "context.WithCancel", "context.WithValue", "ctx.Err", "diagnostic.Default.Begin", "diagnostic.Identity", "diagnostic.WithAction", "execution.Fail", "execution.Kernel.EffectContract.AllowsTask", "filecontent.WithSource", "finish", "gitread.ClassifyDiagnosticError", "gitread.WithBinding", "j.Stop", "time.Now", "work"}
+			allowed = []string{"a.reportError", "append", "read", "post", "a.completeTask", "a.taskOwnerAllowed", "a.trackUICommandTask", "a.uiPost", "a.win.Update", "cancel", "context.Background", "context.WithCancel", "context.WithValue", "ctx.Err", "diagnostic.Default.Begin", "diagnostic.Identity", "diagnostic.WithAction", "execution.Fail", "execution.Kernel.EffectContract.AllowsTask", "filecontent.WithSource", "finish", "gitread.ClassifyDiagnosticError", "gitread.WithBinding", "j.Stop", "j.Start", "j.BindRead", "work"}
 			if !taskOwnerCheck(fn.Body, 1, "!a.taskOwnerAllowed(execution, parentTask)", "") {
 				r.Violations = append(r.Violations, "task scheduler lacks owner admission before replacing job: "+rel)
 			}
 		case "trackUICommandTask":
-			allowed = []string{"a.observeCommandTask", "a.taskOwnerAllowed", "a.trackCatalogReloadTask", "a.typedTaskGuard", "append", "err.Error", "execution.Fail", "execution.Kernel.BeginTask", "j.Binding.Info", "kindOrBackground", "len", "parent.Kernel.ContinueTask"}
+			allowed = []string{"a.observeCommandTask", "a.taskOwnerAllowed", "a.trackCatalogReloadTask", "a.typedTaskGuard", "j.RegisterTask", "err.Error", "execution.Fail"}
+			if !strings.Contains(nodePublicationText(fn.Body), "j.RegisterTask(execution, parent, guard, kind, run, traceID, generation)") {
+				r.Violations = append(r.Violations, "task scheduler missing slot registration: "+rel)
+			}
 			if !taskOwnerCheck(fn.Body, 0, "!a.taskOwnerAllowed(execution, parent)", "false") {
 				r.Violations = append(r.Violations, "task registration lacks owner admission: "+rel)
 			}
 		case "taskOwnerAllowed":
-			allowed = append(allowed, "featureOwned", "exportOf", "readsInBackground")
-			terms := map[string]bool{}
-			ast.Inspect(fn.Body, func(n ast.Node) bool {
-				if v, ok := n.(*ast.IfStmt); ok {
-					terms[nodePublicationText(v.Cond)] = true
-				}
-				return true
-			})
-			for _, term := range []string{"execution != nil && (execution.Kernel == nil || execution.Observation || !execution.Typed())", "execution != nil && (!execution.Kernel.Running() || execution.Kernel.Applying || execution.Kernel.Sealed && parent == nil)", "parent != nil && (execution == nil || parent.Execution != execution || parent.Kernel == nil || parent.Kernel.Owner != execution.Kernel || parent.Done || parent.Kernel.Done)"} {
-				if !terms[term] {
-					r.Violations = append(r.Violations, "task owner validation loses root or parent contract: "+rel)
-				}
+			allowed = []string{"execution.TaskRejection", "execution.Fail", "a.reportError", "builtinCommandExists", "readsInBackground"}
+			if len(fn.Body.List) == 0 || nodePublicationText(fn.Body.List[0]) != "message := execution.TaskRejection(parent)" ||
+				!strings.Contains(nodePublicationText(fn.Body), "message == \"\" && execution != nil && builtinCommandExists(execution.Result.CommandID) && !readsInBackground(execution)") {
+				r.Violations = append(r.Violations, "task owner validation loses root or parent contract: "+rel)
 			}
 		}
 		ast.Inspect(fn.Body, func(n ast.Node) bool {
@@ -220,7 +219,7 @@ func taskOwnerCheck(body *ast.BlockStmt, index int, condition, result string) bo
 }
 
 func taskCompletionOrigin(r *Report, rel string, fn *ast.FuncDecl) {
-	if rel != "internal/app/app.go" || fn.Body == nil {
+	if rel != "internal/app/task_completion.go" || fn.Body == nil {
 		r.Violations = append(r.Violations, "task completion origin escapes owner: "+rel)
 		return
 	}
@@ -233,10 +232,12 @@ func taskCompletionOrigin(r *Report, rel string, fn *ast.FuncDecl) {
 	owned := statements["if command != nil {\n\ta.commands.active, a.commands.activeTask = command.Execution, command\n}"]
 	restore := statements["defer func() {\n\tif command != nil {\n\t\tcommand.Finish(appliedTaskResult(j, id, err))\n\t}\n\ta.commands.active, a.commands.activeTask = prior, priorTask\n}()"]
 	resources := statements[`a.taskExecutor, a.taskBinding, a.taskSourceID = nil, nil, ""`]
-	if capture == 0 || clear <= capture || owned <= clear || restore <= owned || resources == 0 || resources >= clear {
+	read := statements["command := j.EndRead(err)"]
+	observer := statements["resultCallback := j.TakeObserver()"]
+	if read <= resources || capture <= read || observer <= restore || clear <= capture || owned <= clear || restore <= owned || resources == 0 || resources >= clear {
 		r.Violations = append(r.Violations, "task completion lacks unconditional origin installation or restoration: "+rel)
 	}
-	allowed := []string{"a.nextOpen", "a.startPreviewResources", "a.settleCatalogReloads", "a.typedTaskGuard", "appliedTaskResult", "applyTaskResult", "command.Execution.Kernel.CheckContext", "command.Finish", "command.Kernel.Guard.Matches", "fmt.Errorf", "gitread.ClassifyDiagnosticError", "j.Stop", "resultCallback"}
+	allowed := []string{"a.openingRepository", "a.nextOpen", "a.startPreviewResources", "a.settleCatalogReloads", "a.typedTaskGuard", "appliedTaskResult", "applyTaskResult", "command.Execution.Kernel.CheckContext", "command.Finish", "command.Kernel.Guard.Matches", "fmt.Errorf", "j.EndRead", "j.TakeObserver", "j.Stop", "resultCallback"}
 	for i, stmt := range fn.Body.List {
 		ast.Inspect(stmt, func(n ast.Node) bool {
 			call, ok := n.(*ast.CallExpr)
@@ -258,6 +259,51 @@ func taskCompletionOrigin(r *Report, rel string, fn *ast.FuncDecl) {
 			}
 			if slices.Contains([]string{"resultCallback", "applyTaskResult"}, name) && i+1 <= restore {
 				r.Violations = append(r.Violations, "task completion invokes callback before origin installation: "+rel)
+			}
+			return true
+		})
+	}
+}
+
+// Follow task ownership through the two kernel adapters. Keep checking the
+// actual root and parent conditions, including required continuation tasks.
+func checkTaskRegistration(r *Report, rel string, file *ast.File) {
+	for _, decl := range file.Decls {
+		fn, ok := decl.(*ast.FuncDecl)
+		if !ok || (fn.Name.Name != "TaskRejection" && fn.Name.Name != "RegisterTask") {
+			continue
+		}
+		if rel != "internal/cmdexec/slot.go" {
+			r.Violations = append(r.Violations, "task registration outside slot owner: "+rel)
+			continue
+		}
+		var allowed []string
+		if fn.Name.Name == "TaskRejection" {
+			allowed = []string{"execution.Kernel.Running", "execution.Typed"}
+			terms := map[string]bool{}
+			ast.Inspect(fn.Body, func(n ast.Node) bool {
+				if v, ok := n.(*ast.IfStmt); ok {
+					terms[nodePublicationText(v.Cond)] = true
+				}
+				return true
+			})
+			for _, term := range []string{"execution != nil && (execution.Kernel == nil || execution.Observation || !execution.Typed())", "execution != nil && (!execution.Kernel.Running() || execution.Kernel.Applying || execution.Kernel.Sealed && parent == nil)", "parent != nil && (execution == nil || parent.Execution != execution || parent.Kernel == nil || parent.Kernel.Owner != execution.Kernel || parent.Done || parent.Kernel.Done)"} {
+				if !terms[term] {
+					r.Violations = append(r.Violations, "task owner validation loses root or parent contract: "+rel)
+				}
+			}
+		} else {
+			allowed = []string{"execution.Kernel.BeginTask", "parent.Kernel.ContinueTask", "j.Binding.Info", "len", "append"}
+			body := nodePublicationText(fn.Body)
+			for _, must := range []string{"parent.Kernel.ContinueTask(kind, guard, true)", "execution.Kernel.BeginTask(kind, guard, true)", "j.Command = linked", "Generation: generation", "Execution: execution"} {
+				if !strings.Contains(body, must) {
+					r.Violations = append(r.Violations, "task registration missing required scheduling: "+must)
+				}
+			}
+		}
+		ast.Inspect(fn.Body, func(n ast.Node) bool {
+			if c, ok := n.(*ast.CallExpr); ok && !slices.Contains(allowed, nodePublicationText(c.Fun)) {
+				r.Violations = append(r.Violations, "task registration calls unbounded owner helper: "+nodePublicationText(c.Fun))
 			}
 			return true
 		})

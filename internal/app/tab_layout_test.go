@@ -34,11 +34,11 @@ func TestTabLayoutSharesByKindAcrossRepositories(t *testing.T) {
 	token := a.historyColumnsState(second).Token
 	for _, change := range []struct {
 		id   string
-		args cmdexec.Args
+		args focusExample
 	}{
-		{"history.columns", cmdexec.Args{ColumnWidths: []cmdexec.ColumnWidth{{ID: "graph", Width: "130"}}}},
-		{"files.columns", cmdexec.Args{ColumnWidths: []cmdexec.ColumnWidth{{ID: "name", Width: "170"}}}},
-		{"layout.resize", cmdexec.Args{Panel: "diff-sides", Value: "63"}},
+		{"history.columns", focusExample{ColumnWidths: []cmdexec.ColumnWidth{{ID: "graph", Width: "130"}}}},
+		{"files.columns", focusExample{ColumnWidths: []cmdexec.ColumnWidth{{ID: "name", Width: "170"}}}},
+		{"layout.resize", focusExample{Panel: "diff-sides", Value: "63"}},
 	} {
 		result := a.invokeReadingPresentation(first, change.id, "test", change.args)
 		if result.Status != "completed" {
@@ -53,7 +53,7 @@ func TestTabLayoutSharesByKindAcrossRepositories(t *testing.T) {
 		len(a.filesColumnsState(file).Widths) != 0 || a.layoutSize("diff-sides", file) != 50 {
 		t.Fatal("file history acquired a regular history layout")
 	}
-	stale := a.invokeReadingPresentation(second, "history.columns", "test", cmdexec.Args{ProjectionToken: token, Reset: cmdexec.Bool(true)})
+	stale := a.invokeReadingPresentation(second, "history.columns", "test", focusExample{ProjectionToken: token, Reset: cmdexec.Bool(true)})
 	if stale.Status != "rejected" || a.historyColumnsState(first).Widths[0].Width != "130" {
 		t.Fatal("stale column token acquired another repository's change", stale.Status)
 	}
@@ -107,7 +107,7 @@ func TestTabLayoutResetMenuRestoresOnlyCurrentKind(t *testing.T) {
 		t.Fatal(err)
 	}
 	settleKeyboard(tt)
-	result := mustUICommandResult(t, a, a.commands.order[len(a.commands.order)-1])
+	result := mustUICommandResult(t, a, a.commands.LatestID())
 	if result.CommandID != "layout.reset" || result.Status != "completed" || len(result.Receipts) != 1 {
 		t.Fatal("menu did not complete the shared layout command", result)
 	}
@@ -122,7 +122,7 @@ func TestTabLayoutResetMenuRestoresOnlyCurrentKind(t *testing.T) {
 	saved := readTabLayoutFixtureWorkspace(t)
 	restored := &App{}
 	restored.restoreTabLayouts(saved.TabLayouts, saved.ActiveRepo, saved.Sessions, saved.SourceReadings)
-	if !tabLayoutEmpty(restored.tabLayouts["history"]) || restored.tabLayouts["file"].DiffSplit != 55 || len(restored.commands.order) != 0 {
+	if !tabLayoutEmpty(restored.tabLayouts["history"]) || restored.tabLayouts["file"].DiffSplit != 55 || restored.commands.Len() != 0 {
 		t.Fatal("reset was not persisted or workspace restore replayed it")
 	}
 }
@@ -149,7 +149,7 @@ func TestTabLayoutMigratesActiveCustomizationWithoutReplaying(t *testing.T) {
 	if got := a.tabLayouts["search"]; got.Primary.Widths["path"] != 255 || got.PaneSplit != 69 {
 		t.Fatal("default search layout masked an existing customization", got)
 	}
-	if a.tabLayouts["todo"].PaneSplit != 275 || a.tabLayouts["file"].DiffSplit != 40 || len(a.commands.order) != 0 {
+	if a.tabLayouts["todo"].PaneSplit != 275 || a.tabLayouts["file"].DiffSplit != 40 || a.commands.Len() != 0 {
 		t.Fatal("migration lost a stored layout or ran a command")
 	}
 	a.restoreTabLayouts(map[pagekind.Kind]tabLayout{}, "legacy", []savedSession{

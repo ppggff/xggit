@@ -1,8 +1,11 @@
 package app
 
+// Cross-feature coordination. Connect reader commands to the current native mount and install
+// only on a matching target.
+
 import (
 	"fmt"
-	"xggit/internal/cmdexec"
+
 	"xggit/internal/feature/body"
 	"xggit/internal/filebodyview"
 )
@@ -11,7 +14,7 @@ import (
 // Only preparation takes a native reading. Publication checks the mount again.
 func (h *bodyHost) Reader(r body.ReaderRequest, capture bool) (body.Reader, error) {
 	a := h.a
-	args := cmdexec.Args{Scope: r.Scope, Source: r.Source, Target: r.Target, ProjectionToken: r.ProjectionToken, Repository: r.Repository, Page: r.Page}
+	args := readerInput{Scope: r.Scope, Source: r.Source, Target: r.Target, ProjectionToken: r.ProjectionToken, Repository: r.Repository, Page: r.Page}
 	if capture {
 		var err error
 		switch r.Scope {
@@ -64,14 +67,12 @@ func (h *bodyHost) InstallReader(r body.ReaderRequest, u body.ReaderUpdate) {
 			u.Focus = "body"
 		}
 	case "diagnostic":
-		a.logs.State = a.logs.State.WithReaderCommand(u.Reading, u.Reveal, u.FocusText)
-	case "definition":
-		a.commands.definitions.Book = a.commands.definitions.WithReaderAction(m.args.Source, u.Reading, u.Reveal, u.FocusText)
-	case "command-output":
-		a.commands.panel.State = a.commands.panel.WithReaderAction(u.Reading, u.Reveal, u.FocusText)
+		a.installDiagnosticReading(u.Reading, u.Reveal, u.FocusText)
+	case "definition", "command-output":
+		a.installCommandReading(r.Scope, m.args.Source, u)
 	}
 	if u.Focus != "" {
-		a.readerFocus = readerFocusRequest{Token: m.identity, Kind: u.Focus, Serial: a.readerFocus.Serial + 1}
+		a.requestReaderFocus(m.identity, u.Focus)
 	}
 	h.mounted = nil
 }

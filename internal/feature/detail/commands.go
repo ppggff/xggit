@@ -53,16 +53,14 @@ func Feature() feature.Feature[Host] {
 	params := func(first feature.Parameter) []feature.Parameter {
 		return []feature.Parameter{first, str("repository", "仓库 ID", false), str("page", "页面 ID", false)}
 	}
-	const availableReading feature.AvailabilityID = "reading"
-	const stateCommandPanel feature.StateID = "command-panel"
 	return feature.Feature[Host]{Name: "detail",
 		Parts: []feature.Part{feature.NewPart("AppSavedPage", Restore), feature.NewPart("AppPageReading", RestorePosition), feature.NewPart("AppSavedPanels", RestorePanel)},
-		Rules: []feature.Rule[Host]{{ID: availableReading, Unavailable: func(h Host, q feature.Question) string { return h.DetailPage().Conditions.Disabled(q.Command) }}},
+		Rules: []feature.Rule[Host]{{ID: feature.AvailableReading, Unavailable: func(h Host, q feature.Question) string { return h.DetailPage().Conditions.Disabled(q.Command) }}},
 		Commands: []feature.Command[Host]{
-			feature.NewCommand(feature.Definition{ID: "detail.mode", Title: "切换详情模式", Action: "layout", Needs: feature.NeedsPage, Async: true, Admission: feature.AdmitExplicitOwner, Availability: availableReading, State: feature.StateFileReading, Result: feature.ResultReading, Parameters: params(choice("mode", "详情模式", "changes", "tree"))}, mode),
-			feature.NewCommand(feature.Definition{ID: "file.side", Title: "切换文件版本", Action: "select-file", Needs: feature.NeedsPage, Async: true, Admission: feature.AdmitExplicitOwner, Availability: availableReading, State: feature.StateFileReading, Result: feature.ResultReading, Parameters: params(choice("side", "文件版本", "new", "old", "worktree", "base", "ours", "theirs"))}, side),
-			feature.NewCommand(feature.Definition{ID: "layout.detail", Title: "详情放大或返回", Action: "layout", Needs: feature.NeedsPage, Uncovered: true, Admission: feature.AdmitResolved, Availability: availableReading, State: feature.StateFileReading, Result: feature.ResultReading, Parameters: params(feature.Parameter{Name: "expanded", Title: "放大详情", Type: "boolean", Required: true})}, layout),
-			feature.NewCommand(feature.Definition{ID: "message.open", ApplicationControl: true, Title: "完整提交信息", Action: "open-message", Admission: feature.AdmitResolved, Availability: feature.AvailableBase, State: stateCommandPanel, Result: feature.ResultAuxiliary, Parameters: []feature.Parameter{str("target", "已读取的完整提交 ID", true), str("repository", "仓库身份", false), str("page", "页面 ID", false)}}, openMessage),
+			feature.NewCommand(feature.Definition{ID: "detail.mode", Title: "切换详情模式", Action: "layout", Needs: feature.NeedsPage, Async: true, Admission: feature.AdmitExplicitOwner, Availability: feature.AvailableReading, State: feature.StateFileReading, Result: feature.ResultReading, Parameters: params(choice("mode", "详情模式", "changes", "tree"))}, mode),
+			feature.NewCommand(feature.Definition{ID: "file.side", Title: "切换文件版本", Action: "select-file", Needs: feature.NeedsPage, Async: true, Admission: feature.AdmitExplicitOwner, Availability: feature.AvailableReading, State: feature.StateFileReading, Result: feature.ResultReading, Parameters: params(choice("side", "文件版本", "new", "old", "worktree", "base", "ours", "theirs"))}, side),
+			feature.NewCommand(feature.Definition{ID: "layout.detail", Title: "详情放大或返回", Action: "layout", Needs: feature.NeedsPage, Uncovered: true, Admission: feature.AdmitResolved, Availability: feature.AvailableReading, State: feature.StateFileReading, Result: feature.ResultReading, Parameters: params(feature.Parameter{Name: "expanded", Title: "放大详情", Type: "boolean", Required: true})}, layout),
+			feature.NewCommand(feature.Definition{ID: "message.open", ApplicationControl: true, Title: "完整提交信息", Action: "open-message", Admission: feature.AdmitResolved, Availability: feature.AvailableBase, State: feature.StateCommandPanel, Result: feature.ResultAuxiliary, Parameters: []feature.Parameter{str("target", "已读取的完整提交 ID", true), str("repository", "仓库身份", false), str("page", "页面 ID", false)}}, openMessage),
 		}}
 }
 

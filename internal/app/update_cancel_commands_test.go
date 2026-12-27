@@ -54,7 +54,7 @@ func blockingManagedInstall(t *testing.T) (*App, chan func(), cmdexec.Result, fu
 func TestUpdateCancelBindsOriginalExecutionAndWaitsForSettlement(t *testing.T) {
 	a, q, original, finish := blockingManagedInstall(t)
 	before := a.updates.Summary(a.updatesHost())
-	result := a.ExecuteUICommand(UICommandRequest{Version: UICommandSchema, ID: "updates.cancel", Arguments: cmdexec.EncodeArgs(cmdexec.Args{TaskToken: before.CancelToken, ProjectionToken: before.Token})})
+	result := a.ExecuteUICommand(UICommandRequest{Version: UICommandSchema, ID: "updates.cancel", Arguments: cmdexec.EncodeArgs(jobExample{TaskToken: before.CancelToken, ProjectionToken: before.Token})})
 	facts := presentationFacts(result, "task.cancel.requested")
 	if result.Status != "completed" || len(facts) != 1 || feature.TaskFact.In(facts[0].After).ExecutionID != original.RequestID || !feature.TaskFact.In(facts[0].After).Requested || updates.CheckFact.In(facts[0].After) == nil || updates.CheckFact.In(facts[0].After).Target != a.updates.Manager().Metadata().Target || !a.updates.Task().Busy || !a.updates.Summary(a.updatesHost()).CancelRequested {
 		t.Fatal("cancel did not bind actual original task", result)
@@ -119,7 +119,7 @@ func TestUpdateCancelOldControlAndStageCannotReachNewTask(t *testing.T) {
 	if got := a.ExecuteUICommand(a.pageCommandRequest("updates.cancel", `{"taskToken":"old"}`)); got.Status != "rejected" || a.updates.Summary(a.updatesHost()).CancelRequested {
 		t.Fatal("old control canceled original", got)
 	}
-	intent, err := prepareUpdate(a, "updates.cancel", cmdexec.Args{TaskToken: before.CancelToken})
+	intent, err := prepareUpdate(a, "updates.cancel", formUpdateExample{TaskToken: before.CancelToken})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -144,7 +144,7 @@ func TestUpdateCancelOldControlAndStageCannotReachNewTask(t *testing.T) {
 	if next.Status != "accepted" {
 		t.Fatal(next.Status, next.Error)
 	}
-	if got := a.ExecuteUICommand(UICommandRequest{Version: 1, ID: "updates.cancel", Arguments: cmdexec.EncodeArgs(cmdexec.Args{TaskToken: before.CancelToken, ProjectionToken: before.Token})}); got.Status != "rejected" {
+	if got := a.ExecuteUICommand(UICommandRequest{Version: 1, ID: "updates.cancel", Arguments: cmdexec.EncodeArgs(jobExample{TaskToken: before.CancelToken, ProjectionToken: before.Token})}); got.Status != "rejected" {
 		t.Fatal("old UI control canceled replacement task", got)
 	}
 	awaitDiagnosticOwner(t, q)()
@@ -203,7 +203,7 @@ func TestUpdateCancelMissingOriginalContractOrWrongCommandFails(t *testing.T) {
 		t.Fatal("unowned legacy slot was canceled", got, calls)
 	}
 	a, q, _, finish := blockingManagedInstall(t)
-	intent, err := prepareUpdate(a, "updates.cancel", cmdexec.Args{})
+	intent, err := prepareUpdate(a, "updates.cancel", formUpdateExample{})
 	if err != nil {
 		t.Fatal(err)
 	}

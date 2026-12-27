@@ -40,7 +40,7 @@ func threeBlameLines(t *testing.T) (*App, *page) {
 
 func TestBlameReportCountsOnlyForTheFrameItWasDrawnFrom(t *testing.T) {
 	a, p := threeBlameLines(t)
-	commands := len(a.commands.order)
+	commands := a.commands.Len()
 	f := drawnBlame(t, a, p)
 	for name, change := range map[string]func(*blameui.Report){
 		"scene":           func(r *blameui.Report) { r.Scene = "other" },
@@ -53,19 +53,19 @@ func TestBlameReportCountsOnlyForTheFrameItWasDrawnFrom(t *testing.T) {
 		r := blameReport(f)
 		r.Actions = []blameui.Action{blameAction(f, "select")}
 		change(&r)
-		if err := a.consumeBlameReport(f, r); err == nil || len(a.commands.order) != commands || p.blame.Row() != 1 {
+		if err := a.consumeBlameReport(f, r); err == nil || a.commands.Len() != commands || p.blame.Row() != 1 {
 			t.Error("accepted another", name, err)
 		}
 	}
 	p.loadingSnapshot = true
 	r := blameReport(f)
 	r.Actions = []blameui.Action{blameAction(f, "select")}
-	if err := a.consumeBlameReport(f, r); err != nil || len(a.commands.order) != commands {
+	if err := a.consumeBlameReport(f, r); err != nil || a.commands.Len() != commands {
 		t.Error("a page that is being restored takes no action", err)
 	}
 	p.loadingSnapshot = false
 	p.blame = p.blame.WithRow(0)
-	if err := a.consumeBlameReport(f, r); err == nil || len(a.commands.order) != commands {
+	if err := a.consumeBlameReport(f, r); err == nil || a.commands.Len() != commands {
 		t.Error("the selection has changed since", err)
 	}
 	if err := a.consumeBlameReport(f, blameReport(f)); err != nil {
@@ -74,7 +74,7 @@ func TestBlameReportCountsOnlyForTheFrameItWasDrawnFrom(t *testing.T) {
 	f = drawnBlame(t, a, p)
 	r = blameReport(f)
 	r.Actions = []blameui.Action{blameAction(f, "select")}
-	if err := a.consumeBlameReport(f, r); err != nil || len(a.commands.order) != commands+1 || p.blame.Row() != 2 {
+	if err := a.consumeBlameReport(f, r); err != nil || a.commands.Len() != commands+1 || p.blame.Row() != 2 {
 		t.Error("the action of the frame was refused", err, p.blame.Row())
 	}
 }

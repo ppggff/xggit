@@ -1,5 +1,6 @@
-// Cross-feature coordination. Read a bound source off-thread and recheck access on return.
 package app
+
+// Cross-feature coordination. Read a bound source off-thread and recheck access on return.
 
 import (
 	"context"

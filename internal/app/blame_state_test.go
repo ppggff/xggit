@@ -42,7 +42,7 @@ var blameReadStarts = map[string]func(*testing.T, *App, *page) (*page, bool){
 		return p, true
 	},
 	"open": func(t *testing.T, a *App, p *page) (*page, bool) {
-		r := a.ExecuteUICommand(a.pageCommandRequest("file.blame", string(cmdexec.EncodeArgs(cmdexec.Args{Path: "other.txt", Revision: p.sourceRev}))))
+		r := a.ExecuteUICommand(a.pageCommandRequest("file.blame", string(cmdexec.EncodeArgs(tabExample{Path: "other.txt", Revision: p.sourceRev}))))
 		if r.Status != "accepted" {
 			t.Fatal(r)
 		}
@@ -314,7 +314,7 @@ func TestBlameRestoreKeepsPageChangesMadeWhileReading(t *testing.T) {
 	p := waitingBlameCopy(a, source)
 	a.maintainPageRestores()
 	late := finishBlameRead(t, q, p)
-	preferenceRun(t, a, "sidebar.configure", cmdexec.Args{Page: p.id, Query: cmdexec.Text("typed meanwhile")})
+	preferenceRun(t, a, "sidebar.configure", preferenceExample{Page: p.id, Query: cmdexec.Text("typed meanwhile")})
 	want := pageSnapshot(p).Sidebar
 	late()
 	if got := pageSnapshot(p).Sidebar; !p.blame.Shown() || got == nil || got.Filter != "typed meanwhile" || !reflect.DeepEqual(got, want) {

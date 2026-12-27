@@ -22,6 +22,7 @@ func TestSearchPackagesRejectWritableOwnersExecutorsAndSharedProjections(t *test
 		{"internal/searchcommand/helper.go", `func Execute(id string,args any)Result{return Result{}}`, "API leaks writable authority"},
 		{"internal/searchcommand/helper.go", `type Client struct{Owner *App}`, "projection or report leaks authority"},
 		{"internal/searchread/helper.go", `import "github.com/egoist/mygo/ui";func hidden(){_=ui.NewWindow}`, "imports writable owner or executor"},
+		{"internal/app/panel_coordination.go", `func(a *App)closeReplayedSearchRecords(){p.installSearchPanel(p.searchPanel.Showing(false))}`, "Page part changes outside its owner"},
 		{"internal/app/helper.go", `type page struct{matchList ui.ListState}`, "Core retains native search state"},
 		{"internal/app/helper.go", `type searchFrame struct{chosen ui.Selection[int]}`, "business state retains native SDK object"},
 		{"internal/app/helper.go", `import "xggit/internal/searchcommand";func helper(){_=searchcommand.Bind}`, "command callbacks escape Core assembly"},
@@ -44,7 +45,7 @@ func TestSearchPackagesRejectWritableOwnersExecutorsAndSharedProjections(t *test
 		{"internal/app/helper.go", `func helper(h searchHost){h.SetState(search.New())}`, "changes for a command of its feature only"},
 		{"internal/app/search_pages.go", `func(h searchHost)SetState(v search.State){h.page.search=v.WithSelection(1,nil)}`, "changes outside its owner"},
 		{"internal/app/search_host.go", `func(a *App)consumeSearchReport(port *searchCommandPort,report searchui.Report)error{a.searchContext(port.frame.page);return nil}`, "host renders or owns business publication"},
-		{"internal/app/search_pages.go", `func(a *App)resolveSearchStep(args cmdexec.Args)(*session,search.PageHost,feature.Intent[search.PageHost],error){return nil,nil,nil,nil}`, "source or lifecycle guard missing resolveSearchStep"},
+		{"internal/app/search_pages.go", `func(a *App)resolveSearchStep(args history.Plan)(*session,search.Host,feature.Intent[search.Host],error){return nil,nil,nil,nil}`, "source or lifecycle guard missing resolveSearchStep"},
 	} {
 		t.Run(tc.want, func(t *testing.T) {
 			root := t.TempDir()

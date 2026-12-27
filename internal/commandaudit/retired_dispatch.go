@@ -50,7 +50,7 @@ func retiredDispatchSource(r *Report, rel string, file *ast.File) {
 			default:
 				return true
 			}
-			allowed := fn != nil && (rel == path && fn.Name == id || rel == "internal/app/page_creation_commands.go" && fn.Name.Name == "applyPageCreation")
+			allowed := fn != nil && (rel == path && fn.Name == id || owner == "applyIdentitySearch" && rel == "internal/app/identity_search.go" && fn.Name.Name == "openIdentitySearch" || owner == "openMatchedFile" && rel == "internal/app/page_destination.go" && fn.Name.Name == "Match")
 			if !allowed {
 				r.Violations = append(r.Violations, "formal page helper escapes prepared intent: "+rel+":"+owner)
 			}
@@ -58,16 +58,16 @@ func retiredDispatchSource(r *Report, rel string, file *ast.File) {
 		})
 	}
 
-	allowedInput := map[string]string{"prepareHistoryInputs": "resolveReadLifecycle", "applyHistoryInputs": "applyReadLifecycle"}
+	allowedInput := map[string]string{"prepareHistoryInputs": "prepareHistoryCommand", "applyHistoryInputs": "prepareHistoryCommand"}
 	for _, decl := range file.Decls {
 		fn, _ := decl.(*ast.FuncDecl)
 		ast.Inspect(decl, func(n ast.Node) bool {
 			if sel, ok := n.(*ast.SelectorExpr); ok {
-				if owner, protected := allowedInput[sel.Sel.Name]; protected && (fn == nil || rel != "internal/app/read_lifecycle.go" || fn.Name.Name != owner) {
+				if owner, protected := allowedInput[sel.Sel.Name]; protected && (fn == nil || rel != "internal/app/history_read_commands.go" || fn.Name.Name != owner) {
 					r.Violations = append(r.Violations, "history input authority escapes owner: "+rel+":"+sel.Sel.Name)
 				}
 			}
-			if id, ok := n.(*ast.Ident); ok && id.Name == "prepareHistoryInputs" && (fn == nil || !(rel == "internal/app/history_input_commands.go" && fn.Name.Name == id.Name || rel == "internal/app/read_lifecycle.go" && fn.Name.Name == "resolveReadLifecycle")) {
+			if id, ok := n.(*ast.Ident); ok && id.Name == "prepareHistoryInputs" && (fn == nil || !(rel == "internal/app/history_input_commands.go" && fn.Name.Name == id.Name || rel == "internal/app/history_read_commands.go" && fn.Name.Name == "prepareHistoryCommand")) {
 				r.Violations = append(r.Violations, "history input preparation escapes owner: "+rel)
 			}
 			return true

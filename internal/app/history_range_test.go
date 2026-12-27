@@ -18,7 +18,7 @@ func narrowHistoryFixture(t *testing.T) queryFixture {
 	f := newQueryFixture(t)
 	creationGit(t, f.page.repo.Path, "branch", "first-only", "HEAD^")
 	refreshHistoryLoadFixture(t, f.app, f.page)
-	readRun(t, f.app, f.wait, "history.filters.clear", cmdexec.Args{})
+	readRun(t, f.app, f.wait, "history.filters.clear", cmdexec.Empty{})
 	runScope(t, f.app, f.wait, "only", firstOnlyRef, nil)
 	return f
 }
@@ -41,7 +41,7 @@ func TestAppliedHistoryRangeNarrowBranch(t *testing.T) {
 			if tc.outcome == "failed" {
 				a.prefs.GitExecutable = "/nonexistent/xggit-scope-test"
 			}
-			change := a.ExecuteUICommand(a.pageExportRequest("history.scope", cmdexec.Args{Mode: tc.mode, Target: target}))
+			change := a.ExecuteUICommand(a.pageExportRequest("history.scope", historyMenuInput{Mode: tc.mode, Target: target}))
 			if tc.outcome == "canceled" {
 				readRun(t, a, f.wait, "task.cancel", a.cancelArguments(p.jobRefs(a.current())[pageHistorySlot]))
 			}
@@ -78,13 +78,13 @@ func TestAppliedHistoryRangeNarrowBranch(t *testing.T) {
 				t.Fatal("checkpoint collapsed the applied and requested ranges", q.Tips)
 			}
 			if tc.mode == "only" {
-				readRun(t, a, f.wait, "page.query.retry", cmdexec.Args{})
+				readRun(t, a, f.wait, "page.query.retry", cmdexec.Empty{})
 				if p.historyIndex.Len() != 2 || !p.timeline.AppliedFilter().Included[target] {
 					t.Fatal("explicit retry did not use the interrupted request")
 				}
 			} else {
-				readRun(t, a, f.wait, "history.order", cmdexec.Args{Sort: "topo"})
-				readRun(t, a, f.wait, "page.refresh", cmdexec.Args{})
+				readRun(t, a, f.wait, "history.order", historyMenuInput{Sort: "topo"})
+				readRun(t, a, f.wait, "page.refresh", cmdexec.Empty{})
 				check()
 			}
 		})
@@ -117,21 +117,21 @@ func TestAppliedHistoryRangeFreshTipsAndPaging(t *testing.T) {
 	if hasBadge(first) || !hasBadge(second) || !slices.Equal(p.appliedHistoryRange().resolve(a.current(), p.repo).Tips, p.timeline.Query().Tips) {
 		t.Fatal("the selected branch badge and the installed traversal disagree")
 	}
-	readRun(t, a, f.wait, "history.load", cmdexec.Args{Mode: "next"})
+	readRun(t, a, f.wait, "history.load", historyMenuInput{Mode: "next"})
 	if p.historyIndex != index || p.timeline.Len() != 2 || p.timeline.ID(1) != first || p.timeline.More() {
 		t.Fatal("continuation lost the newly installed index")
 	}
 	// Editing the presentation or text must preserve the new starting point.
-	readRun(t, a, f.wait, "history.order", cmdexec.Args{Sort: "topo"})
+	readRun(t, a, f.wait, "history.order", historyMenuInput{Sort: "topo"})
 	if !slices.Equal(p.historyIndex.IDs(), []string{second, first}) || !slices.Equal(p.timeline.Query().Tips, []string{second}) {
 		t.Error("sorting moved the applied range back to the stale sidebar tip")
 	}
-	readRun(t, a, f.wait, "history.search", cmdexec.Args{Kind: "message", Query: cmdexec.Text("Second")})
+	readRun(t, a, f.wait, "history.search", historyMenuInput{Kind: "message", Query: cmdexec.Text("Second")})
 	if !slices.Equal(p.historyIndex.IDs(), []string{second}) || !p.historyIndex.Matches(p.repo, p.timeline.Query()) {
 		t.Fatal("filtering lost the newly installed branch tip")
 	}
 	index = p.historyIndex
-	readRun(t, a, f.wait, "history.locate", cmdexec.Args{Target: second})
+	readRun(t, a, f.wait, "history.locate", historyMenuInput{Target: second})
 	if a.current().current() != p || p.historyIndex != index {
 		t.Fatal("the current row was treated as outside the applied range")
 	}
@@ -139,7 +139,7 @@ func TestAppliedHistoryRangeFreshTipsAndPaging(t *testing.T) {
 	creationGit(t, p.repo.Path, "commit", "--allow-empty", "-m", "Third")
 	creationGit(t, p.repo.Path, "branch", "-f", "first-only", "HEAD")
 	refreshHistoryLoadFixture(t, a, p)
-	readRun(t, a, f.wait, "history.filters.clear", cmdexec.Args{})
+	readRun(t, a, f.wait, "history.filters.clear", cmdexec.Empty{})
 	if !slices.Equal(p.historyIndex.IDs(), []string{p.repo.Head, second, first}) || !slices.Equal(p.timeline.Query().Tips, []string{p.repo.Head}) {
 		t.Fatal("a newer repository observation did not replace the located tips")
 	}
@@ -183,7 +183,7 @@ func TestAppliedHistoryRangeContinuationGuards(t *testing.T) {
 func TestAppliedHistoryRangeMetadataPublication(t *testing.T) {
 	f := newQueryFixture(t)
 	a, p := f.app, f.page
-	readRun(t, a, f.wait, "history.filters.clear", cmdexec.Args{})
+	readRun(t, a, f.wait, "history.filters.clear", cmdexec.Empty{})
 	head := p.repo.Head
 	creationGit(t, p.repo.Path, "commit", "--allow-empty", "-m", "New tip")
 	out := f.object(t, automation.ObjectRequest{Action: "read", URI: "xggit://ui/history/latest"})
@@ -191,7 +191,7 @@ func TestAppliedHistoryRangeMetadataPublication(t *testing.T) {
 	if next == head || p.repo.Head != head || a.current().repo.Head != head || p.commit.OID != head {
 		t.Fatal("a read-only query must see the new tip without publishing it")
 	}
-	result := readRun(t, a, f.wait, "history.latest", cmdexec.Args{})
+	result := readRun(t, a, f.wait, "history.latest", cmdexec.Empty{})
 	facts := presentationFacts(result, "history.location.applied")
 	if len(facts) != 1 || feature.LifecycleFact.In(facts[0].Before) == nil || feature.LifecycleFact.In(facts[0].After) == nil ||
 		feature.LifecycleFact.In(facts[0].Before).Head != head || feature.LifecycleFact.In(facts[0].After).Head != next ||
@@ -201,7 +201,7 @@ func TestAppliedHistoryRangeMetadataPublication(t *testing.T) {
 	}
 	// Re-reading identical metadata does not replace the repository descriptor.
 	repo := p.repo
-	again := readRun(t, a, f.wait, "history.latest", cmdexec.Args{})
+	again := readRun(t, a, f.wait, "history.latest", cmdexec.Empty{})
 	facts = presentationFacts(again, "history.location.applied")
 	if len(facts) != 1 || feature.LifecycleFact.In(facts[0].After) != nil || p.repo != repo {
 		t.Fatal("unchanged metadata was published again")
@@ -214,7 +214,7 @@ func TestAppliedHistoryRangeEmptyLocationPreservesMetadata(t *testing.T) {
 	creationGit(t, p.repo.Path, "branch", "first-only", "HEAD")
 	refreshHistoryLoadFixture(t, a, p)
 	runScope(t, a, f.wait, "only", firstOnlyRef, nil)
-	readRun(t, a, f.wait, "history.search", cmdexec.Args{Kind: "message", Query: cmdexec.Text("Second")})
+	readRun(t, a, f.wait, "history.search", historyMenuInput{Kind: "message", Query: cmdexec.Text("Second")})
 	version, index, previous := p.historyRefsVersion(a.current()), p.historyIndex, p.displayedReading()
 	creationGit(t, p.repo.Path, "branch", "-f", "first-only", "HEAD^")
 	result := f.wait(a.ExecuteUICommand(a.pageCommandRequest("history.latest", "{}")))
@@ -227,12 +227,12 @@ func TestAppliedHistoryRangeEmptyLocationPreservesMetadata(t *testing.T) {
 func TestAppliedHistoryRangeFilterDoesNotSubmitBranchDraft(t *testing.T) {
 	f := narrowHistoryFixture(t)
 	a, p := f.app, f.page
-	change := a.ExecuteUICommand(a.pageExportRequest("history.scope", cmdexec.Args{Mode: "all"}))
+	change := a.ExecuteUICommand(a.pageExportRequest("history.scope", historyMenuInput{Mode: "all"}))
 	readRun(t, a, f.wait, "task.cancel", a.cancelArguments(p.jobRefs(a.current())[pageHistorySlot]))
 	if got := f.wait(change); got.Status != "canceled" {
 		t.Fatal(got.Status, got.Error)
 	}
-	before := len(a.commands.order)
+	before := a.commands.Len()
 	f.call(t, "cli.ui.find", automation.UIRequest{Find: &automation.UIFindRequest{
 		Scope: "filter", Action: "set", Expr: cmdexec.Text("/message Second"),
 	}}, 5000, "")
@@ -240,7 +240,7 @@ func TestAppliedHistoryRangeFilterDoesNotSubmitBranchDraft(t *testing.T) {
 	if p.historyIndex.Len() != 0 || p.timeline.ReferenceMode() != "all" || !p.timeline.AppliedFilter().Included[firstOnlyRef] {
 		t.Fatal("editing a filter widened the active branch selection")
 	}
-	readRun(t, a, f.wait, "history.filters.clear", cmdexec.Args{})
+	readRun(t, a, f.wait, "history.filters.clear", cmdexec.Empty{})
 	if p.historyIndex.Len() != 1 || !p.timeline.AppliedFilter().Included[firstOnlyRef] || p.commit.Subject() != "First" {
 		t.Fatal("clearing the filter lost the applied branch")
 	}
@@ -252,8 +252,8 @@ func TestAppliedHistoryRangeOrderFailure(t *testing.T) {
 	old, index := p.timeline.Query().Order, p.historyIndex
 	git := a.prefs.GitExecutable
 	a.prefs.GitExecutable = "/nonexistent/xggit-order-test"
-	r := a.ExecuteUICommand(a.pageExportRequest("history.order", cmdexec.Args{Sort: "topo"}))
-	if r.Status != "accepted" || p.timeline.Query().Order != old || p.requestedQuery == nil || p.requestedQuery.Query.Order != "topo" {
+	r := a.ExecuteUICommand(a.pageExportRequest("history.order", historyMenuInput{Sort: "topo"}))
+	if r.Status != "accepted" || p.timeline.Query().Order != old || p.queries.Requested() == nil || p.queries.Requested().Query.Order != "topo" {
 		t.Error("pending order must be separate from the installed traversal")
 	}
 	got := f.wait(r)
@@ -262,7 +262,7 @@ func TestAppliedHistoryRangeOrderFailure(t *testing.T) {
 		p.timeline.Query().Order != old || p.historyIndex != index || !index.Matches(p.repo, p.timeline.Query()) {
 		t.Fatal("failed sort detached the current query from the installed index")
 	}
-	readRun(t, a, f.wait, "page.query.retry", cmdexec.Args{})
+	readRun(t, a, f.wait, "page.query.retry", cmdexec.Empty{})
 	if p.timeline.Query().Order != "topo" || !p.historyIndex.Matches(p.repo, p.timeline.Query()) {
 		t.Fatal("retry did not install the requested order")
 	}
@@ -273,15 +273,15 @@ func TestAppliedHistoryRangeLateLocation(t *testing.T) {
 	a, p := f.app, f.page
 	creationGit(t, p.repo.Path, "branch", "first-only", "HEAD^")
 	refreshHistoryLoadFixture(t, a, p)
-	readRun(t, a, f.wait, "history.filters.clear", cmdexec.Args{})
-	readRun(t, a, f.wait, "todo.open", cmdexec.Args{})
+	readRun(t, a, f.wait, "history.filters.clear", cmdexec.Empty{})
+	readRun(t, a, f.wait, "todo.open", cmdexec.Empty{})
 	origin := a.current().current()
 	r := a.ExecuteUICommand(a.pageCommandRequest("history.latest", "{}"))
 	if r.Status != "accepted" {
 		t.Fatal(r.Status, r.Error)
 	}
 	deliver := receiveProfileCallback(t, f.queue)
-	readRun(t, a, f.wait, "history.scope", cmdexec.Args{Page: p.id, Mode: "only", Target: firstOnlyRef})
+	readRun(t, a, f.wait, "history.scope", historyMenuInput{Page: p.id, Mode: "only", Target: firstOnlyRef})
 	index := p.historyIndex
 	deliver()
 	done := f.wait(mustUICommandResult(t, a, r.RequestID))

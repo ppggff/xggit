@@ -6,6 +6,7 @@ import (
 	"go/token"
 	"go/types"
 	"reflect"
+	"slices"
 	"strings"
 
 	"xggit/internal/appsource"
@@ -194,15 +195,102 @@ func boundArguments(t types.Type) bool {
 	return true
 }
 
+// A request can supply ownership fields even if it is named by a feature
+// or embedded by a second request. Follow actual types, including aliases.
 func commandRouteType(t types.Type) bool {
-	if ptr, ok := types.Unalias(t).(*types.Pointer); ok {
-		t = ptr.Elem()
-	}
-	n, ok := types.Unalias(t).(*types.Named)
-	if !ok || n.Obj().Pkg() == nil {
+	return routeType(t, nil)
+}
+func routeType(t types.Type, ancestors []types.Type) bool {
+	if t == nil {
 		return false
 	}
-	return n.Obj().Pkg().Path() == executionPackage && n.Obj().Name() == "Args" || n.Obj().Pkg().Path() == "xggit/internal/collaboration" && n.Obj().Name() == "Request"
+	t = types.Unalias(t)
+	if ptr, ok := t.(*types.Pointer); ok {
+		t = types.Unalias(ptr.Elem())
+	}
+	if named, ok := t.(*types.Named); ok && named.Obj().Pkg() != nil {
+		pkg, name := named.Obj().Pkg().Path(), named.Obj().Name()
+		if pkg == executionPackage && (name == "Address" || name == "Empty" || name == "Payload" || name == "Scoped") {
+			return true
+		}
+		if pkg == "xggit/internal/collaboration" && name == "Request" {
+			return true
+		}
+	}
+	if contract, ok := t.Underlying().(*types.Interface); ok {
+		for method := range contract.Methods() {
+			if method.Pkg() != nil && method.Pkg().Path() == executionPackage && method.Name() == "commandPayload" {
+				return true
+			}
+		}
+		return false
+	}
+	shape, ok := t.Underlying().(*types.Struct)
+	if !ok || slices.Contains(ancestors, t) {
+		return false
+	}
+	for f := range shape.Fields() {
+		if f.Embedded() && routeType(f.Type(), append(ancestors, t)) {
+			return true
+		}
+	}
+	return false
+}
+
+// Hidden aliases and custom encoders must not smuggle event-provided page
+// identities past the selector and composite-literal checks below.
+func checkPayloadDeclaration(pkg *targetPackage, r *Report, decl ast.Decl) {
+	// A local declaration, alias or anonymous type can put the same names
+	// on the wire as a package-level request.
+	ast.PreorderStack(decl, nil, func(spec ast.Node, stack []ast.Node) bool {
+		var t types.Type
+		switch node := spec.(type) {
+		case *ast.TypeSpec:
+			if obj := pkg.Info.Defs[node.Name]; obj != nil {
+				t = types.Unalias(obj.Type())
+			}
+		case *ast.StructType:
+			if len(stack) > 0 {
+				if _, named := stack[len(stack)-1].(*ast.TypeSpec); named {
+					return true
+				}
+			}
+			t = pkg.Info.TypeOf(node)
+		default:
+			return true
+		}
+		if t == nil {
+			return true
+		}
+		shape, ok := t.Underlying().(*types.Struct)
+		if !ok || !commandRouteType(t) {
+			return true
+		}
+		methods := types.NewMethodSet(types.NewPointer(t))
+		for i := range methods.Len() {
+			if strings.HasPrefix(methods.At(i).Obj().Name(), "Marshal") {
+				pkg.diagnose(r, spec, "command payload overrides its encoding")
+			}
+		}
+		for i := range shape.NumFields() {
+			f := shape.Field(i)
+			name, _, _ := strings.Cut(reflect.StructTag(shape.Tag(i)).Get("json"), ",")
+			if name == "-" {
+				continue
+			}
+			if name == "" {
+				name = f.Name()
+			}
+			if routeField(name) && !(strings.EqualFold(name, "page") && f.Name() == "Page" || strings.EqualFold(name, "repository") && f.Name() == "Repository") {
+				pkg.diagnose(r, spec, "command payload aliases an owner field: "+name)
+			}
+			_, dynamic := f.Type().Underlying().(*types.Interface)
+			if f.Embedded() && (dynamic || !commandRouteType(f.Type())) {
+				pkg.diagnose(r, spec, "command payload embeds an unchecked type")
+			}
+		}
+		return true
+	})
 }
 
 func checkEventRoutes(info *types.Info, n ast.Node, defs localTargetValues, issue func(ast.Node, string)) {

@@ -67,13 +67,13 @@ func TestVersionFilesRealSSH(t *testing.T) {
 		return result
 	}
 	for _, kind := range []string{"history", "blame"} {
-		readRun(t, a, wait, "navigation.files.open", cmdexec.Args{})
-		readRun(t, a, wait, "navigation.files.load", cmdexec.Args{})
-		readRun(t, a, wait, "navigation.files.filter", cmdexec.Args{Query: cmdexec.Text("README")})
+		readRun(t, a, wait, "navigation.files.open", cmdexec.Empty{})
+		readRun(t, a, wait, "navigation.files.load", cmdexec.Empty{})
+		readRun(t, a, wait, "navigation.files.filter", navigatorInput{Query: cmdexec.Text("README")})
 		if versionWindow(a).Revision != r.Head || versionWindow(a).Count == 0 {
 			t.Fatal("wrong SSH snapshot")
 		}
-		readRun(t, a, wait, "navigation.files.activate", cmdexec.Args{Path: "README.md", Kind: kind})
+		readRun(t, a, wait, "navigation.files.activate", tabExample{Path: "README.md", Kind: kind})
 		page := s.current()
 		if navPageLocator(page) != r.Head || page.timeline.Query().Path != "README.md" || kind == "history" && page.timeline.Len() == 0 || kind == "blame" && len(page.blame.Lines()) == 0 {
 			t.Fatal("wrong SSH open")
@@ -165,31 +165,31 @@ func TestVersionFilesRealSSHCancelAndLateActivation(t *testing.T) {
 		t.Fatal("owned remote picker read did not start")
 		return nil
 	}
-	readRun(t, a, wait, "repo.ssh.open", cmdexec.Args{Host: f.Host, Path: f.Repo, Git: f.Git, Adapter: "ssh-native"})
+	readRun(t, a, wait, "repo.ssh.open", sourceExample{Host: f.Host, Path: f.Repo, Git: f.Git, Adapter: "ssh-native"})
 	s, p := a.current(), a.current().current()
 	commit, path := p.commit.OID, p.currentPath
-	readRun(t, a, wait, "navigation.files.open", cmdexec.Args{})
+	readRun(t, a, wait, "navigation.files.open", cmdexec.Empty{})
 	mode("slow")
-	pending := a.ExecuteUICommand(a.pageExportRequest("navigation.files.load", cmdexec.Args{}))
+	pending := a.ExecuteUICommand(a.pageExportRequest("navigation.files.load", cmdexec.Empty{}))
 	loadPIDs := ready()
-	readRun(t, a, wait, "navigation.files.cancel", cmdexec.Args{})
+	readRun(t, a, wait, "navigation.files.cancel", cmdexec.Empty{})
 	canceled := wait(pending)
 	if canceled.Status != "canceled" || versionWindow(a).Loaded || len(presentationFacts(canceled, "version-files.loaded")) != 0 || s.current() != p {
 		t.Fatal("canceled SSH tree published a snapshot", canceled.Status)
 	}
 	mode("normal")
-	readRun(t, a, wait, "navigation.files.load", cmdexec.Args{})
+	readRun(t, a, wait, "navigation.files.load", cmdexec.Empty{})
 	oid, snapshot := versionWindow(a).Revision, versionWindow(a).Snapshot
 	mode("slow")
-	pending = a.ExecuteUICommand(a.pageExportRequest("navigation.files.activate", cmdexec.Args{Path: "README.md"}))
+	pending = a.ExecuteUICommand(a.pageExportRequest("navigation.files.activate", tabExample{Path: "README.md"}))
 	activationPIDs := ready()
-	readRun(t, a, wait, "navigation.files.filter", cmdexec.Args{Query: cmdexec.Text("README")})
+	readRun(t, a, wait, "navigation.files.filter", navigatorInput{Query: cmdexec.Text("README")})
 	canceled = wait(pending)
 	if canceled.Status != "canceled" || !versionWindow(a).Open || !versionWindow(a).Loaded || versionWindow(a).Snapshot != snapshot || s.current() != p || p.commit.OID != commit || p.currentPath != path || len(presentationFacts(canceled, "page.rebuilt")) != 0 || len(presentationFacts(canceled, "version-files.activated")) != 0 {
 		t.Fatal("late SSH activation changed the current reading", canceled.Status)
 	}
 	mode("normal")
-	r := readRun(t, a, wait, "navigation.files.activate", cmdexec.Args{Path: "README.md"})
+	r := readRun(t, a, wait, "navigation.files.activate", tabExample{Path: "README.md"})
 	if s.current() == p || s.current().sourceRev != oid || s.current().timeline.Query().Path != "README.md" || len(s.current().timeline.Commits()) == 0 || versionWindow(a).Open || len(presentationFacts(r, "page.rebuilt")) != 1 || len(presentationFacts(r, "version-files.activated")) != 1 {
 		t.Fatal("explicit SSH retry lacks actual fixed-page success")
 	}

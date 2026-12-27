@@ -1,5 +1,6 @@
-// Cross-feature coordination. Encode one whole workspace at the storage boundary.
 package app
+
+// Cross-feature coordination. Encode one whole workspace at the storage boundary.
 
 import (
 	"encoding/json"

@@ -67,7 +67,7 @@ func TestComparisonTargetMatrix(t *testing.T) {
 				}
 				open := showFile(t, a, req, wait)
 				q := open(g)
-				run := func(id string, args cmdexec.Args) { t.Helper(); readRun(t, a, wait, id, args) }
+				run := func(id string, args cmdexec.Payload) { t.Helper(); readRun(t, a, wait, id, args) }
 				check := func(stage string, reverse bool) {
 					t.Helper()
 					left, right, from, to := old, next, file.old, file.new
@@ -104,16 +104,16 @@ func TestComparisonTargetMatrix(t *testing.T) {
 					}
 				}
 				check("open", false)
-				run("page.refresh", cmdexec.Args{})
+				run("page.refresh", cmdexec.Empty{})
 				check("refresh", false)
 				if g.Path != "" {
-					run("detail.mode", cmdexec.Args{Mode: "tree"})
+					run("detail.mode", compareExample{Mode: "tree"})
 					check("tree", false)
-					run("detail.mode", cmdexec.Args{Mode: "changes"})
+					run("detail.mode", compareExample{Mode: "changes"})
 					check("changes", false)
 				}
 				if file.old != "" && file.new != "" {
-					run("comparison.swap", cmdexec.Args{})
+					run("comparison.swap", cmdexec.Empty{})
 					check("swap", true)
 					reverse := g
 					reverse.Old, reverse.New, reverse.Path = next, old, file.old
@@ -132,13 +132,13 @@ func TestComparisonTargetMatrix(t *testing.T) {
 							t.Fatal("reverse visit kept the previous filename")
 						}
 						closePageForTest(t, a, s)
-						run("navigation.recent.open", cmdexec.Args{Target: navigator.RecordID(visit)})
+						run("navigation.recent.open", navigatorInput{Target: navigator.RecordID(visit)})
 						q = s.current()
 						check("reversed recent", true)
 						// Earlier builds retained the forward path after swapping.
 						stale := rewriteRecentTarget(visit, func(target *navPageTarget) { target.Path = file.new })
 						a.prefs.NavigatorRecent = navigator.Records(append(a.prefs.NavigatorRecent.Save(), stale))
-						run("navigation.recent.open", cmdexec.Args{Target: navigator.RecordID(stale)})
+						run("navigation.recent.open", navigatorInput{Target: navigator.RecordID(stale)})
 						if s.current() != q {
 							t.Fatal("legacy rename record opened a duplicate")
 						}
@@ -148,13 +148,13 @@ func TestComparisonTargetMatrix(t *testing.T) {
 						}
 						check("reversed restart", true)
 					}
-					run("comparison.swap", cmdexec.Args{})
+					run("comparison.swap", cmdexec.Empty{})
 					check("double swap", false)
 				}
-				run("comparison.inspect", cmdexec.Args{Target: old})
+				run("comparison.inspect", compareExample{Target: old})
 				saved := capturePage(q)
-				run("page.activate", cmdexec.Args{Page: origin.id})
-				run("page.activate", cmdexec.Args{Page: q.id})
+				run("page.activate", cmdexec.Address{Page: origin.id})
+				run("page.activate", cmdexec.Address{Page: q.id})
 				var v navVisit
 				for _, item := range a.prefs.NavigatorRecent.All() {
 					if item.PageKind == "compare" {
@@ -166,7 +166,7 @@ func TestComparisonTargetMatrix(t *testing.T) {
 					t.Fatalf("inspection changed recent target: %+v, want %+v %s", v.PageTarget, saved.Comparison, saved.SinglePath)
 				}
 				closePageForTest(t, a, s)
-				run("navigation.recent.open", cmdexec.Args{Target: navigator.RecordID(v)})
+				run("navigation.recent.open", navigatorInput{Target: navigator.RecordID(v)})
 				q = s.current()
 				check("recent", false)
 				if open(g) != q {

@@ -1,5 +1,8 @@
 package app
 
+// Cross-feature coordination. Connect a document change to the active page, its view and its
+// file-read slot.
+
 import (
 	"fmt"
 	"xggit/internal/cmdexec"
@@ -7,6 +10,7 @@ import (
 	"xggit/internal/feature"
 	"xggit/internal/feature/body"
 	"xggit/internal/filebodyview"
+	"xggit/internal/filereading"
 	"xggit/internal/preferences"
 )
 
@@ -64,7 +68,7 @@ func (h bodyHost) PublishBody(e *cmdexec.Execution, kind string, before, after f
 				p.bodyDelivery = filebodyview.Delivery{}
 				p.installPreview(u.Preview)
 			}
-			p.info = p.info.WithHidden(false)
+			p.installDetailState(p.info.WithHidden(false))
 			rememberDetail(p)
 		}
 		if u.Reveal {
@@ -84,3 +88,51 @@ func (h bodyHost) PublishBody(e *cmdexec.Execution, kind string, before, after f
 }
 
 func (h bodyHost) LoadMore(limit int) { h.a.loadFileLimit(h.page, h.page.file, limit) }
+
+func (p *page) installBodyState(next body.State) { p.fileBody = next }
+
+func (p *page) copyDisplayedBody(snapshot *page) {
+	snapshot.fileBody = p.fileBody.Shown(p.fileBodyReadingValue())
+	snapshot.bodyDocumentVersion = p.bodyDocumentVersion
+	snapshot.bodyReadingVersion = p.bodyReadingVersion
+	snapshot.markdownInstance = p.markdownInstance
+	snapshot.md = p.md
+}
+
+func (p *page) reportFileReadError(message string) { p.fileJob.ReportError(message) }
+func (p *page) settleFileRead(status string, completed bool, message string) {
+	p.fileJob.SetOutcome(status, completed, message)
+}
+func (p *page) stopFileRead()               { p.fileJob.Stop() }
+func (p *page) fileReadSlot() *cmdexec.Slot { return &p.fileJob }
+
+func (p *page) requestReadingVisit() { p.recordReadingVisit = true }
+
+func (p *page) takeReadingVisit() bool {
+	requested := p.recordReadingVisit
+	p.recordReadingVisit = false
+	return requested
+}
+
+func (dest *page) installReadingPosition(p filereading.Position) {
+	if !p.Reposition {
+		return
+	}
+	dest.installBodyState(dest.fileBody.WithReading(p.Reading))
+	dest.bodyReadingVersion++
+	dest.bodyDelivery = filebodyview.Delivery{}
+	if p.Reveal {
+		dest.bodyDelivery = filebodyview.Delivery{Kind: "reveal", Version: dest.bodyReadingVersion}
+	}
+}
+
+// A new document invalidates any queued reveal or expansion from the old
+// document. Its next view starts with no command to deliver.
+func (p *page) clearBodyDocument() {
+	p.fileBody = p.fileBody.Cleared()
+	p.bodyDelivery = filebodyview.Delivery{}
+	p.bodyDocumentVersion++
+}
+
+func (h *bodyHost) FileSelection() body.SelectionHost { return h }
+func (h *bodyHost) Document() body.DocumentHost       { return h }

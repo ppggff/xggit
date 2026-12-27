@@ -1,5 +1,8 @@
 package app
 
+// Cross-feature coordination. Bind a folder chosen in the browser to the still-current
+// catalog draft.
+
 import (
 	"strconv"
 

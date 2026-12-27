@@ -1,5 +1,8 @@
 package app
 
+// Cross-feature coordination. Associate staged inverses with their originating command
+// receipts and committed effects.
+
 import (
 	"xggit/internal/feature/undo"
 

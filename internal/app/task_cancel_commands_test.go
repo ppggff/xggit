@@ -14,7 +14,7 @@ import (
 
 func TestTaskCancelQueryReferenceTargetsExactJobAndGeneration(t *testing.T) {
 	a, p, wait := readingFixture(t)
-	readRun(t, a, wait, "file.view", cmdexec.Args{Mode: "source"})
+	readRun(t, a, wait, "file.view", displayExample{Mode: "source"})
 	queue := fileSelectionQueue(a)
 	r := a.ExecuteUICommand(a.pageCommandRequest("file.select", `{"path":"other.txt"}`))
 	p.primaryJob = cmdexec.Slot{Busy: true}
@@ -107,7 +107,7 @@ func TestTaskCancelGenericViewWorktreeAndSearchContext(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			last, _ := a.UICommandResult(a.commands.order[len(a.commands.order)-1])
+			last, _ := a.UICommandResult(a.commands.LatestID())
 			if last.CommandID != "task.cancel" || last.Status != "completed" || ref.job.Busy || !s.recentJob.Busy {
 				t.Fatal("generic button bypassed owner-specific command", last)
 			}
@@ -135,10 +135,10 @@ func TestTaskCancelPendingUndoAndRedoPreserveOnlyMatchedReplay(t *testing.T) {
 				a, p, wait := readingFixture(t)
 				ensureUndoStorage(t, a)
 				s := a.current()
-				readRun(t, a, wait, "history.search", cmdexec.Args{Query: cmdexec.Text("Sec"), Kind: "message"})
-				readRun(t, a, wait, "history.search", cmdexec.Args{Query: cmdexec.Text("Second"), Kind: "message"})
+				readRun(t, a, wait, "history.search", historyMenuInput{Query: cmdexec.Text("Sec"), Kind: "message"})
+				readRun(t, a, wait, "history.search", historyMenuInput{Query: cmdexec.Text("Second"), Kind: "message"})
 				if redo {
-					readRun(t, a, wait, "history.undo", cmdexec.Args{})
+					readRun(t, a, wait, "history.undo", cmdexec.Empty{})
 				}
 				before := currentFilter(s, p)
 				past, future := s.undo.Len(false), s.undo.Len(true)
@@ -155,14 +155,14 @@ func TestTaskCancelPendingUndoAndRedoPreserveOnlyMatchedReplay(t *testing.T) {
 					// An independent lane must not roll back this replay merely
 					// because it belongs to the same repository/page.
 					p.fileJob = cmdexec.Slot{Busy: true}
-					unrelated := a.ExecuteUICommand(a.pageCommandRequest("task.cancel", string(cmdexec.EncodeArgs(cmdexec.Args{Job: "file", Page: p.id}))))
+					unrelated := a.ExecuteUICommand(a.pageCommandRequest("task.cancel", string(cmdexec.EncodeArgs(jobExample{Job: "file", Page: p.id}))))
 					if unrelated.Status != "completed" || !s.undoRun.busy || !p.primaryJob.Busy {
 						t.Fatal("unrelated cancel interrupted Undo", unrelated)
 					}
 				}
-				args := cmdexec.Args{}
+				args := jobExample{}
 				if command == "task.cancel" {
-					args = cmdexec.Args{Job: "history", Page: p.id, Generation: strconv.FormatUint(p.primaryJob.Seq, 10)}
+					args = jobExample{Job: "history", Page: p.id, Generation: strconv.FormatUint(p.primaryJob.Seq, 10)}
 				}
 				result := a.ExecuteUICommand(a.pageCommandRequest(command, string(cmdexec.EncodeArgs(args))))
 				fileSelectionApply(t, queue)
@@ -179,11 +179,11 @@ func TestTaskCancelPendingUndoAndRedoPreserveOnlyMatchedReplay(t *testing.T) {
 
 func TestTaskCancelDraftAndAppliedWorkspaceRestoreNeverReplay(t *testing.T) {
 	a, p, _ := readingFixture(t)
-	openTestPanel(t, a, "commands.open", cmdexec.Args{Target: "task.cancel"})
-	if a.commands.panel.Value("repository") != "" || a.commands.panel.Value("page") != "" || a.commands.panel.Value("generation") != "" {
+	openTestPanel(t, a, "commands.open", formExample{Target: "task.cancel"})
+	if a.commandPanel.Value("repository") != "" || a.commandPanel.Value("page") != "" || a.commandPanel.Value("generation") != "" {
 		t.Fatal("cancel draft picked an implicit owner/generation")
 	}
-	a.commands.panel.State = a.commands.panel.WithField("job", "history").WithField("page", p.id).WithField("generation", "unsubmitted generation")
+	a.commandPanel.State = a.commandPanel.WithField("job", "history").WithField("page", p.id).WithField("generation", "unsubmitted generation")
 	data, _ := json.Marshal(a.snapshotCommandPanel())
 	var panel savedCommandPanel
 	if err := json.Unmarshal(data, &panel); err != nil {
@@ -191,7 +191,7 @@ func TestTaskCancelDraftAndAppliedWorkspaceRestoreNeverReplay(t *testing.T) {
 	}
 	b := &App{prefs: defaults()}
 	b.restoreCommandPanel(panel)
-	if b.commands.panel.Value("generation") != "unsubmitted generation" || len(b.commands.executions) != 0 {
+	if b.commandPanel.Value("generation") != "unsubmitted generation" || b.commands.Count() != 0 {
 		t.Fatal("cancel draft replayed")
 	}
 }

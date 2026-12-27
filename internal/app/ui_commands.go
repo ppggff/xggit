@@ -1,20 +1,11 @@
 package app
 
+// Registration. List each built-in once in its public order and attach its page and form
+// requirements.
+
 import (
-	"bytes"
-	"encoding/json"
-	"fmt"
-	"io"
-	"reflect"
-	"strings"
-	"xggit/internal/cmdexec"
 	"xggit/internal/commandschema"
 	"xggit/internal/feature"
-	"xggit/internal/feature/about"
-	"xggit/internal/feature/connections"
-	"xggit/internal/feature/operations"
-	"xggit/internal/feature/sequence"
-	"xggit/internal/preferences"
 )
 
 type commandDefinition struct {
@@ -30,228 +21,158 @@ type commandDefinition struct {
 	argumentLimit                     int
 }
 
-func buildCommandDefinitions() []commandDefinition {
-	str := func(name, title string, required bool) feature.Parameter {
-		return feature.Parameter{Name: name, Title: title, Type: "string", Required: required}
+// Bind the order to one installation. Schema adjustments for the form must
+// not modify the feature's original parameters or a sibling command.
+func buildCommandDefinitions(features []registeredFeature) []commandDefinition {
+	byID := make(map[string]commandDefinition)
+	for _, f := range features {
+		for _, c := range f.commands {
+			if _, exists := byID[c.ID]; exists {
+				panic("duplicate feature command: " + c.ID)
+			}
+			byID[c.ID] = c.command()
+		}
 	}
-	boolean := func(name, title string) feature.Parameter {
-		return feature.Parameter{Name: name, Title: title, Type: "boolean", Required: true}
+	order := []string{
+		"markdown.diagram",
+		"layout.resize", "layout.reset",
+		"reader.control",
+		"automation.configure", "automation.report", "automation.context", "automation.status",
+		"commands.sequence.cancel", "commands.sequence.result",
+		"history.select", "history.graph.spacing",
+		"interface.zoom",
+		"history.columns",
+		"files.columns",
+		"blame.columns",
+		"search.columns",
+		"commands.library.open", "commands.library.filter", "commands.library.select",
+		"settings.edit",
+		"navigation.open", "navigation.input", "navigation.select",
+		"commands.form",
+		"panel.close",
+		"notification.history",
+		"message.open",
+		"results.export",
+		"artifact.export",
+		"clipboard.copy",
+		"favorite.set", "favorite.move",
+		"search.record.manage",
+		"sidebar.configure",
+		"history.fold",
+		"activity.panel", "activity.configure",
+		"ui.state", "ui.commands", "ui.result",
+		"sidebar.navigate",
+		"ui.show",
+		"todo.item.open",
+		"ui.mark.set", "ui.mark.clear", "ui.focus",
+		"commands.output",
+		"toolbar.configure",
+		"commands.open",
+		"repo.ssh.dialog", "repo.ssh.help", "repo.ssh.probe", "repo.ssh.open", "repo.open", "repo.browse",
+		"repo.draft", "repo.close", "repo.activate",
+		"page.activate", "page.close",
+		"task.cancel",
+		"worktree.activate",
+		"history.latest", "history.locate", "history.search", "history.background", "history.find",
+		"code.search",
+		"page.top",
+		"history.filter.add", "history.filters.clear", "history.scope", "history.order", "history.load",
+		"comparison.inspect", "comparison.swap",
+		"history.condition.remove",
+		"comparison.configure",
+		"history.main",
+		"workspace.open",
+		"page.refresh", "page.query.retry", "page.cancel",
+		"navigation.back", "navigation.forward", "navigation.recent.open",
+		"file.history", "file.blame",
+		"blame.select", "blame.move", "blame.open",
+		"search.select", "search.navigate", "search.open",
+		"layout.detail",
+		"detail.mode",
+		"file.side", "file.view", "file.select",
+		"files.filter", "files.scope", "files.sort", "files.layout",
+		"tag.open",
+		"diff.context", "diff.expand",
+		"editor.configure",
+		"layout.panel",
+		"search.input",
+		"image.zoom",
+		"markdown.toc",
+		"diff.navigate",
+		"file.history.configure", "file.load",
+		"tree.retry", "tree.expand",
+		"diagnostics.open",
+		"operations.open",
+		"git.probe", "git.configure",
+		"theme.filter", "theme.role.select", "theme.role.move", "theme.group", "theme.editor",
+		"theme.duplicate", "theme.edit", "theme.draft", "theme.preview", "theme.save", "theme.cancel",
+		"theme.reset", "theme.select", "theme.apply", "theme.delete", "theme.import", "theme.export",
+		"settings.apply", "settings.open",
+		"app.updates",
+		"updates.check",
+		"app.about",
+		"about.link",
+		"updates.install", "updates.cancel", "updates.recovery.reveal",
+		"app.restart",
+		"history.undo", "history.redo",
+		"todo.list", "todo.get",
+		"thread.list", "thread.get",
+		"todo.create", "todo.update", "todo.status", "todo.archive", "todo.restore",
+		"todo.create-from-thread",
+		"thread.create", "thread.resolve", "thread.reopen", "thread.delete",
+		"comment.reply", "comment.edit", "comment.retract", "comment.restore",
+		"collaboration.draft", "collaboration.draft.discard", "collaboration.view", "collaboration.client",
+		"collaboration.management", "collaboration.grant", "collaboration.revoke",
+		"catalog.open", "catalog.filter", "catalog.select", "catalog.draft", "catalog.add", "catalog.edit",
+		"catalog.activate", "catalog.close", "catalog.remove", "catalog.restore", "catalog.section",
+		"catalog.profile.select", "catalog.profile.draft",
+		"repo.source.configure", "repo.source.select",
+		"connection.probe", "connection.configure", "connection.remove",
+		"execution.configure", "execution.remove",
+		"diagnostics.close", "diagnostics.refresh", "diagnostics.cancel", "diagnostics.filter",
+		"diagnostics.filters.clear", "diagnostics.follow", "diagnostics.select", "diagnostics.task",
+		"diagnostics.detail.close", "diagnostics.section", "diagnostics.wrap", "diagnostics.find",
+		"diagnostics.find.move", "diagnostics.find.close", "diagnostics.copy", "diagnostics.export",
+		"diagnostics.clean", "diagnostics.settings", "diagnostics.operations",
+		"content.find", "content.find.move", "content.find.close", "content.goto", "content.goto.apply",
+		"content.goto.close",
+		"navigation.files.open", "navigation.files.configure", "navigation.files.load",
+		"navigation.files.filter", "navigation.files.select", "navigation.files.activate",
+		"navigation.files.cancel", "navigation.files.close",
+		"comment.locate",
+		"todo.open",
+		"history.related.open",
+		"stash.open",
+		"submodule.open",
+		"comparison.pin",
+		"artifact.open",
+		"results.open",
+		"identity.search",
+		"search.replay",
+		"operations.receipts", "operations.filter", "operations.select", "operations.clear",
+		"operations.diagnostics",
+		"commands.definition.new", "commands.definition.edit", "commands.definition.draft",
+		"commands.definition.editor", "commands.definition.input", "commands.definition.step",
+		"commands.definition.binding", "commands.definition.validate", "commands.definition.save",
+		"commands.definition.discard", "commands.definition.archive",
 	}
-	choice := func(name, title string, values ...string) feature.Parameter {
-		return feature.Parameter{Name: name, Title: title, Type: "string", Required: true, Enum: values}
+	out := make([]commandDefinition, 0, len(order))
+	for _, id := range order {
+		d, ok := byID[id]
+		if !ok {
+			panic("missing or repeated feature command: " + id)
+		}
+		delete(byID, id)
+		d.Parameters = commandschema.CloneParameters(d.Parameters)
+		out = append(out, d)
 	}
-	def := func(id string, handler commandHandler, admission feature.Admission, undo commandUndo, contract commandContract, title, action string, repo, page, async bool, args ...feature.Parameter) commandDefinition {
-		return commandDefinition{handler: handler, contract: contract, admission: admission, undo: undo, UICommandSpec: UICommandSpec{ID: id, Title: title, Parameters: args}, repository: repo, page: page, async: async, action: action}
+	for id := range byID {
+		panic("feature command missing from public order: " + id)
 	}
-	out := []commandDefinition{
-		featureDefinition("markdown.diagram"),
-		def("layout.resize", handleReadLifecycle, feature.AdmitResolved, undoNone, contract(availableBase, stateWorkspace, feature.ResultReading), "设置分隔区域尺寸", "layout", false, false, false, choice("panel", "区域", "sidebar", "history", "files", "search-results", "diff-sides", "commit-info"), str("value", "尺寸或百分比", true), str("repository", "仓库身份", false), str("page", "页面 ID", false)),
-		def("layout.reset", handleReadLifecycle, feature.AdmitExplicitOwner, undoNone, contract(availableBase, stateTabLayout, feature.ResultReading), "恢复此类标签的默认布局", "layout", true, true, false, str("repository", "仓库身份", true), str("page", "页面 ID", true)),
-		featureDefinition("reader.control"),
-		featureDefinition("automation.configure"),
-		featureDefinition("automation.report"),
-		featureDefinition("automation.context"),
-		featureDefinition("automation.status"),
-
-		featureDefinition("commands.sequence.cancel"),
-
-		featureDefinition("commands.sequence.result"),
-		featureDefinition("history.select"),
-		featureDefinition("history.graph.spacing"),
-		featureDefinition("interface.zoom"),
-		featureDefinition("history.columns"), featureDefinition("files.columns"), featureDefinition("blame.columns"), featureDefinition("search.columns"),
-
-		featureDefinition("commands.library.open"),
-
-		featureDefinition("commands.library.filter"),
-
-		featureDefinition("commands.library.select"),
-		featureDefinition("settings.edit"),
-		featureDefinition("navigation.open"),
-		featureDefinition("navigation.input"),
-		featureDefinition("navigation.select"),
-
-		featureDefinition("commands.form"),
-		def("panel.close", handleAuxiliary, feature.AdmitResolved, undoNone, contract(availableBase, stateCommandPanel, feature.ResultAuxiliary), "关闭辅助面板", "close-panel", false, false, false, choice("panel", "面板", "activity", "commands", "command-library", "catalog", "settings", "message", "operations", "navigator", "export-notice", "notification", "ssh", "updates", "diagnostics", "about"), str("projectionToken", "原面板或通知身份", false)),
-		def("notification.history", handleAuxiliary, feature.AdmitResolved, undoNone, contract(availableBase, stateCommandPanel, feature.ResultAuxiliary), "管理通知记录", "notification", false, false, false, choice("mode", "通知操作", "read", "clear-read"), str("projectionToken", "通知记录版本", true)),
-		featureDefinition("message.open"),
-		featureDefinition("results.export"),
-		featureDefinition("artifact.export"),
-		def("clipboard.copy", handleClipboard, feature.AdmitResolved, undoNone, contract(availableBase, feature.StateExternalOutput, feature.ResultExternal), "复制查看内容", "copy", false, false, false, feature.Parameter{Name: "scope", Title: "复制来源", Type: "string", Enum: []string{"page", "message-panel"}}, choice("kind", "复制内容", "hash", "short-hash", "message", "author-name", "author-email", "committer-name", "committer-email", "path", "file-name", "file-path", "file-absolute", "file-old-path", "ref-name", "ref-full", "worktree-path", "hunk-header", "hunk-section", "condition", "artifact", "tag-object", "tag-target", "submodule-recorded", "submodule-head", "command-result", "operation", "notification", "diagram", "markdown-code", "todo-number", "thread-number", "comment-number", "cli-connection", "cli-ai", "cli-usage"), str("target", "提交/条件/结果/记录身份", false), str("revision", "预期内容摘要", false), str("repository", "仓库身份", false), str("page", "页面 ID", false)),
-		featureDefinition("favorite.set"),
-		featureDefinition("favorite.move"),
-		featureDefinition("search.record.manage"),
-		featureDefinition("sidebar.configure"),
-		featureDefinition("history.fold"),
-		featureDefinition("activity.panel"),
-		featureDefinition("activity.configure"),
-		featureDefinition("ui.state"), featureDefinition("ui.commands"), featureDefinition("ui.result"),
-		featureDefinition("sidebar.navigate"),
-		featureDefinition("ui.show"),
-		featureDefinition("todo.item.open"),
-		featureDefinition("ui.mark.set"),
-		featureDefinition("ui.mark.clear"),
-		featureDefinition("ui.focus"),
-
-		featureDefinition("commands.output"),
-		featureDefinition("toolbar.configure"),
-
-		featureDefinition("commands.open"),
-		def("repo.ssh.dialog", handleAuxiliary, feature.AdmitResolved, undoNone, contract(availableBase, stateSettingsDraft, feature.ResultAuxiliary), "打开 SSH 仓库…", "open-panel", false, false, false),
-		featureDefinition("repo.ssh.help"),
-		featureDefinition("repo.ssh.probe"),
-		def("repo.ssh.open", handleReadLifecycle, feature.AdmitExplicitOwner, undoNone, contract(availableSSHOpen, stateWorkspace, feature.ResultRepository), "连接 SSH 仓库", "open-repository", false, false, true, str("host", "SSH 主机", true), str("path", "远程仓库路径", true), str("user", "SSH 用户", false), str("port", "SSH 端口", false), str("git", "远端 Git", false), str("python", "远端 Python", false), str("adapter", "SSH 策略", false), str("projectionToken", "仓库浏览窗口版本", false)),
-		def("repo.open", handleReadLifecycle, feature.AdmitExplicitOwner, undoNone, contract(availableRepositoryOpen, stateWorkspace, feature.ResultRepository), "打开仓库…", "open-repository", false, false, true, str("path", "仓库路径", false), str("projectionToken", "仓库浏览窗口版本", false)),
-		featureDefinition("repo.browse"),
-		def("repo.draft", handleAuxiliary, feature.AdmitResolved, undoNone, contract(availableBase, stateSettingsDraft, feature.ResultAuxiliary), "编辑打开仓库草稿", "repository-draft", false, false, false, choice("target", "草稿类型", "local", "ssh"), feature.Parameter{Name: "fields", Title: "表单草稿", Type: "object[]", Required: true, Fields: []feature.Parameter{str("name", "字段", true), str("value", "草稿值", true)}}, str("projectionToken", "草稿版本", false)),
-		featureDefinition("repo.close"),
-		featureDefinition("repo.activate"),
-		featureDefinition("page.activate"),
-		featureDefinition("page.close"),
-		def("task.cancel", handleCancel, feature.AdmitResolved, undoNone, contract(availableAnyTask, stateTasks, feature.ResultCancel), "取消任务", "cancel-read", false, false, false, str("job", "任务名称", true), str("repository", "仓库身份", false), str("page", "页面 ID", false), str("generation", "任务代次", false)),
-		def("worktree.activate", handleReadLifecycle, feature.AdmitExplicitOwner, undoNone, contract(availableBase, stateWorkspace, feature.ResultRepository), "切换工作区", "switch-worktree", true, false, true, str("path", "工作区路径", true), str("repository", "仓库身份", false), str("page", "页面 ID", false)),
-		featureDefinition("history.latest"),
-		featureDefinition("history.locate"),
-		featureDefinition("history.search"),
-		featureDefinition("history.background"),
-		featureDefinition("history.find"),
-		def("code.search", handleReadLifecycle, feature.AdmitExplicitOwner, undoNone, contract(availableBase, stateWorkspace, feature.ResultRepository), "搜索版本代码", "search", true, true, true, str("query", "搜索内容", true), feature.Parameter{Name: "regexp", Title: "正则表达式", Type: "boolean"}, str("repository", "仓库身份", false), str("page", "页面 ID", false)),
-		def("page.top", handleReadLifecycle, feature.AdmitResolved, undoNone, contract(availablePresentation, statePageListReading, feature.ResultReading), "滚动到页面列表顶部", "layout", true, true, false, str("repository", "仓库 ID", false), str("page", "页面 ID", false)),
-		featureDefinition("history.filter.add"),
-		featureDefinition("history.filters.clear"),
-		featureDefinition("history.scope"),
-		featureDefinition("history.order"),
-		featureDefinition("history.load"),
-		featureDefinition("comparison.inspect"),
-		featureDefinition("comparison.swap"),
-		featureDefinition("history.condition.remove"),
-		featureDefinition("comparison.configure"),
-		featureDefinition("history.main"),
-		def("workspace.open", handleReadLifecycle, feature.AdmitExplicitOwner, undoNone, contract(availableWorktree, stateWorkspace, feature.ResultRepository), "查看未提交", "open-working", true, false, true),
-		def("page.refresh", handleReadLifecycle, feature.AdmitExplicitOwner, undoNone, contract(availablePageRefresh, stateWorkspace, feature.ResultRepository), "刷新当前页", "refresh", true, true, true, str("repository", "仓库身份", false), str("page", "页面 ID", false)),
-		def("page.query.retry", handleReadLifecycle, feature.AdmitExplicitOwner, undoNone, contract(availableQueryRetry, stateWorkspace, feature.ResultRepository), "重试失败查询", "retry-query", true, true, true, str("repository", "仓库身份", false), str("page", "页面 ID", false)),
-		def("page.cancel", handleCancel, feature.AdmitResolved, undoNone, contract(availablePageCancel, stateTasks, feature.ResultCancel), "取消读取", "cancel-read", true, true, false, feature.Parameter{Name: "target", Title: "取消目标", Type: "string", Enum: []string{"tree", "tag"}}, str("repository", "仓库身份", false), str("page", "页面 ID", false)),
-		featureDefinition("navigation.back"), featureDefinition("navigation.forward"),
-		featureDefinition("navigation.recent.open"),
-		def("file.history", handleReadLifecycle, feature.AdmitExplicitOwner, undoNone, contract(availableBase, stateWorkspace, feature.ResultRepository), "文件历史", "open-file", true, true, true, str("path", "文件路径", false), str("revision", "提交版本", false), str("repository", "仓库身份", false), str("page", "页面 ID", false)),
-		def("file.blame", handleReadLifecycle, feature.AdmitExplicitOwner, undoNone, contract(availableBase, stateWorkspace, feature.ResultRepository), "查看 Blame", "open-file", true, true, true, str("path", "文件路径", false), str("revision", "提交版本", false), str("repository", "仓库身份", false), str("page", "页面 ID", false)),
-		featureDefinition("blame.select"),
-		featureDefinition("blame.move"),
-		featureDefinition("blame.open"),
-		featureDefinition("search.select"),
-		featureDefinition("search.navigate"),
-		def("search.open", handleReadLifecycle, feature.AdmitExplicitOwner, undoNone, contract(availableResult, stateWorkspace, feature.ResultRepository), "打开搜索结果", "open-file", true, true, true, str("path", "文件路径", false), str("line", "行号", false), str("repository", "仓库身份", false), str("page", "页面 ID", false)),
-		featureDefinition("layout.detail"),
-		featureDefinition("detail.mode"),
-		featureDefinition("file.side"),
-		featureDefinition("file.view"),
-		featureDefinition("file.select"),
-		featureDefinition("files.filter"), featureDefinition("files.scope"), featureDefinition("files.sort"), featureDefinition("files.layout"),
-		featureDefinition("tag.open"),
-		featureDefinition("diff.context"),
-		featureDefinition("diff.expand"),
-		def("editor.configure", handleReadLifecycle, feature.AdmitResolved, undoNone, contract(availableBase, feature.StateSettings, feature.ResultReading), "代码显示设置", "layout", false, false, false, choice("scope", "作用范围", "page", "defaults"), str("repository", "仓库身份", false), str("page", "页面 ID", false), feature.Parameter{Name: "context", Title: "默认 Diff 上下文", Type: "string", Enum: preferences.DiffContexts}, feature.Parameter{Name: "whitespace", Title: "显示不可见字符", Type: "boolean"}, feature.Parameter{Name: "tabWidth", Title: "Tab 宽度", Type: "string", Enum: []string{"1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16"}}, feature.Parameter{Name: "columns", Title: "Diff 列数", Type: "string", Enum: []string{"1", "2"}}, feature.Parameter{Name: "wrap", Title: "自动换行", Type: "boolean"}, feature.Parameter{Name: "wrapEditor", Title: "换行视图", Type: "string", Enum: []string{"diff", "source"}}),
-		def("layout.panel", handleReadLifecycle, feature.AdmitResolved, undoNone, contract(availableBase, stateWorkspace, feature.ResultReading), "面板显隐", "layout", false, false, false, choice("panel", "面板", "sidebar", "details", "files", "filters", "conditions", "commit-info", "search-records", "comparison-items", "comparison-compact", "comparison-metadata", "comparison-history", "comparison-common", "comparison-file-history"), boolean("visible", "显示"), str("repository", "仓库 ID", false), str("page", "页面 ID", false)),
-		def("search.input", handleReadLifecycle, feature.AdmitResolved, undoNone, contract(availablePresentation, stateHistory, feature.ResultReading), "编辑搜索输入", "layout", true, true, false, str("target", "输入字段或条件键", false), str("query", "输入内容", false), feature.Parameter{Name: "kind", Title: "搜索类型", Type: "string", Enum: []string{"commit", "message", "author", "committer", "pickaxe", "ref", "code", "hash", "branch", "path", "date"}}, feature.Parameter{Name: "regexp", Title: "正则表达式", Type: "boolean"}, str("repository", "仓库 ID", false), str("page", "页面 ID", false)),
-		featureDefinition("image.zoom"),
-		featureDefinition("markdown.toc"),
-		featureDefinition("diff.navigate"),
-		featureDefinition("file.history.configure"),
-		featureDefinition("file.load"),
-		featureDefinition("tree.retry"),
-		featureDefinition("tree.expand"),
-		featureDefinition("diagnostics.open"), def("operations.open", handleAuxiliary, feature.AdmitResolved, undoNone, contract(availableBase, operations.StateID, feature.ResultAuxiliary), "操作历史", "open-panel", false, false, false),
-		featureDefinition("git.probe"),
-		featureDefinition("git.configure"),
-		featureDefinition("theme.filter"),
-		featureDefinition("theme.role.select"),
-		featureDefinition("theme.role.move"),
-		featureDefinition("theme.group"),
-		featureDefinition("theme.editor"),
-		featureDefinition("theme.duplicate"),
-		featureDefinition("theme.edit"),
-		featureDefinition("theme.draft"),
-		featureDefinition("theme.preview"),
-		featureDefinition("theme.save"),
-		featureDefinition("theme.cancel"),
-		featureDefinition("theme.reset"),
-		featureDefinition("theme.select"),
-		featureDefinition("theme.apply"),
-		featureDefinition("theme.delete"),
-		featureDefinition("theme.import"),
-		featureDefinition("theme.export"),
-		def("settings.apply", handleExecutionConfiguration, feature.AdmitForeground, undoNone, contract(connections.Available, stateExecution, feature.ResultExecution), "保存设置", "settings", false, false, true),
-		def("settings.open", handleAuxiliary, feature.AdmitResolved, undoNone, contract(availableSettingsOpen, stateSettingsDraft, feature.ResultAuxiliary), "设置", "open-panel", false, false, false, feature.Parameter{Name: "target", Title: "管理分类", Type: "string", Enum: []string{"settings", "drafts"}}), def("app.updates", handleAuxiliary, feature.AdmitResolved, undoNone, contract(availableBase, feature.StateUpdate, feature.ResultUpdate), "版本与更新", "open-panel", false, false, false),
-		featureDefinition("updates.check"),
-		def("app.about", handleAuxiliary, feature.AdmitResolved, undoNone, contract(availableBase, about.StateID, feature.ResultAuxiliary), "关于 xggit", "open-panel", false, false, false),
-		featureDefinition("about.link"),
-		featureDefinition("updates.install"),
-		featureDefinition("updates.cancel"),
-		featureDefinition("updates.recovery.reveal"),
-		featureDefinition("app.restart"), featureDefinition("history.undo"), featureDefinition("history.redo"),
-	}
-	for i := range out {
-		out[i].Undoable = commandDefinitionInfo(out[i]).Undo.Mode == "state"
-	}
-	out = append(out,
-		featureDefinition("todo.list"),
-		featureDefinition("todo.get"),
-		featureDefinition("thread.list"),
-		featureDefinition("thread.get"),
-		featureDefinition("todo.create"),
-		featureDefinition("todo.update"),
-		featureDefinition("todo.status"),
-		featureDefinition("todo.archive"),
-		featureDefinition("todo.restore"),
-		featureDefinition("todo.create-from-thread"),
-		featureDefinition("thread.create"),
-		featureDefinition("thread.resolve"),
-		featureDefinition("thread.reopen"),
-		featureDefinition("thread.delete"),
-		featureDefinition("comment.reply"),
-		featureDefinition("comment.edit"),
-		featureDefinition("comment.retract"),
-		featureDefinition("comment.restore"),
-		featureDefinition("collaboration.draft"),
-		featureDefinition("collaboration.draft.discard"),
-		featureDefinition("collaboration.view"),
-		featureDefinition("collaboration.client"),
-		featureDefinition("collaboration.management"),
-		featureDefinition("collaboration.grant"),
-		featureDefinition("collaboration.revoke"),
-	)
-	out = append(out, catalogCommandDefinitions()...)
-	out = append(out, logCommandDefinitions()...)
-	out = append(out, featureDefinition("content.find"), featureDefinition("content.find.move"), featureDefinition("content.find.close"), featureDefinition("content.goto"), featureDefinition("content.goto.apply"), featureDefinition("content.goto.close"))
-	out = append(out,
-		featureDefinition("navigation.files.open"),
-		featureDefinition("navigation.files.configure"),
-		featureDefinition("navigation.files.load"),
-		featureDefinition("navigation.files.filter"),
-		featureDefinition("navigation.files.select"),
-		featureDefinition("navigation.files.activate"),
-		featureDefinition("navigation.files.cancel"),
-		featureDefinition("navigation.files.close"),
-	)
-	out = append(out, pageCreationDefinitions()...)
-	out = append(out, featureDefinition("operations.receipts"), featureDefinition("operations.filter"), featureDefinition("operations.select"), featureDefinition("operations.clear"), featureDefinition("operations.diagnostics"))
-	out = append(out,
-		featureDefinition("commands.definition.new"),
-		featureDefinition("commands.definition.edit"),
-		featureDefinition("commands.definition.draft"),
-		featureDefinition("commands.definition.editor"),
-		featureDefinition("commands.definition.input"),
-		featureDefinition("commands.definition.step"),
-		featureDefinition("commands.definition.binding"),
-		featureDefinition("commands.definition.validate"),
-		featureDefinition("commands.definition.save"),
-		featureDefinition("commands.definition.discard"),
-		featureDefinition("commands.definition.archive"),
-	)
 	buildCommandForms().attach(out)
 	for i := range out {
 		d := &out[i]
-		if d.form.explicitContext || !commandNeedsPage(*d, cmdexec.Args{}) {
+		if d.form.explicitContext || !commandNeedsPage(*d, commandInput{}) {
 			continue
 		}
 		d.page = true
@@ -261,7 +182,7 @@ func buildCommandDefinitions() []commandDefinition {
 			repoField = repoField || param.Name == "repository"
 		}
 		if !repoField {
-			d.Parameters = append(d.Parameters, str("repository", "仓库身份", false))
+			d.Parameters = append(d.Parameters, feature.Parameter{Name: "repository", Title: "仓库身份", Type: "string"})
 		}
 		found := false
 		for j := range d.Parameters {
@@ -271,191 +192,9 @@ func buildCommandDefinitions() []commandDefinition {
 			}
 		}
 		if !found {
-			d.Parameters = append(d.Parameters, str("page", "页面 ID", true))
+			d.Parameters = append(d.Parameters, feature.Parameter{Name: "page", Title: "页面 ID", Type: "string", Required: true})
 		}
 	}
 	return out
 }
-func (a *App) commandDisabled(d commandDefinition) string {
-	return a.commandDisabledWith(d, cmdexec.Args{})
-}
-
-// commandDisabledWith asks about the foreground, with the arguments entered.
-func (a *App) commandDisabledWith(d commandDefinition, args cmdexec.Args) string {
-	if a.restarts.Pending() && !d.handler.query() {
-		return a.tr("重启请求正在处理")
-	}
-	if sequence.UserCommand(d.ID) {
-		return a.sequenceDisabled(d.ID)
-	}
-	return a.registeredCommandAvailability(d, args)
-}
-
-// d owns an isolated copy of its parameters, obtained by index or ID.
-func (a *App) builtinCommandSpec(d commandDefinition) UICommandSpec {
-	spec := d.UICommandSpec
-	spec.Definition = commandDefinitionInfo(d)
-	spec.Definition.Undo.Condition = a.tr(spec.Definition.Undo.Condition)
-	spec.Undoable = spec.Definition.Undo.Mode == "state"
-	spec.Title = a.tr(spec.Title)
-	spec.Disabled = a.commandDisabled(d)
-	a.localizeCommandParameters(spec.Parameters)
-	return spec
-}
-
-func (a *App) UICommands() []UICommandSpec {
-	n := commandObservationCount()
-	out := make([]UICommandSpec, 0, n+a.commands.definitions.EntryCount())
-	for i := range n {
-		out = append(out, a.builtinCommandSpec(commandDefinitionAt(i)))
-	}
-	return append(out, a.userCommandSpecs()...)
-}
-func parseCommandArguments(d commandDefinition, raw json.RawMessage) (cmdexec.Args, error) {
-	var args cmdexec.Args
-	if len(raw) == 0 {
-		raw = json.RawMessage(`{}`)
-	}
-	limit := 16 << 10
-	if d.argumentLimit > 0 {
-		limit = d.argumentLimit
-	}
-	if len(raw) > limit {
-		return args, fmt.Errorf("命令参数超过上限")
-	}
-	var fields map[string]json.RawMessage
-	if err := json.Unmarshal(raw, &fields); err != nil || fields == nil {
-		return args, fmt.Errorf("命令参数必须是对象")
-	}
-	allowed := map[string]feature.Parameter{}
-	for _, p := range d.Parameters {
-		allowed[p.Name] = p
-		if p.Required && fields[p.Name] == nil {
-			return args, fmt.Errorf("缺少参数：%s", p.Name)
-		}
-	}
-	for key, v := range fields {
-		p, ok := allowed[key]
-		if !ok {
-			return args, fmt.Errorf("未知参数：%s", key)
-		}
-		if bytes.Equal(bytes.TrimSpace(v), []byte("null")) {
-			return args, fmt.Errorf("参数不能为 null：%s", key)
-		}
-		if p.Type == "object" {
-			var row map[string]json.RawMessage
-			if json.Unmarshal(v, &row) != nil || row == nil {
-				return args, fmt.Errorf("参数需要对象：%s", key)
-			}
-			if err := commandschema.LiteralArguments(p.Fields, row); err != nil {
-				return args, err
-			}
-		}
-		if p.Type == "string[]" || p.Type == "object[]" {
-			var entries []json.RawMessage
-			if json.Unmarshal(v, &entries) != nil || entries == nil {
-				return args, fmt.Errorf("参数需要 JSON 数组：%s", key)
-			}
-			for _, entry := range entries {
-				if bytes.Equal(bytes.TrimSpace(entry), []byte("null")) {
-					return args, fmt.Errorf("数组项不能为 null：%s", key)
-				}
-				if p.Type == "string[]" {
-					var value string
-					if json.Unmarshal(entry, &value) != nil {
-						return args, fmt.Errorf("数组项需要文字：%s", key)
-					}
-				}
-				if p.Type == "object[]" {
-					var value map[string]json.RawMessage
-					if json.Unmarshal(entry, &value) != nil || value == nil {
-						return args, fmt.Errorf("数组项需要对象：%s", key)
-					}
-				}
-			}
-		}
-		if p.Type == "string" {
-			var value string
-			if json.Unmarshal(v, &value) != nil {
-				return args, fmt.Errorf("参数需要文字：%s", key)
-			}
-			if p.Required && strings.TrimSpace(value) == "" {
-				return args, fmt.Errorf("参数不能为空：%s", key)
-			}
-			if len(p.Enum) > 0 {
-				valid := false
-				for _, choice := range p.Enum {
-					if value == choice {
-						valid = true
-					}
-				}
-				if !valid {
-					return args, fmt.Errorf("参数值无效：%s", key)
-				}
-			}
-		}
-	}
-	dec := json.NewDecoder(bytes.NewReader(raw))
-	var target any = &args
-	if model, early := d.domainArguments(); model != nil {
-		args.DomainRaw = raw
-		if early {
-			strict := json.NewDecoder(bytes.NewReader(raw))
-			strict.DisallowUnknownFields()
-			if strict.Decode(reflect.New(model).Interface()) != nil {
-				return args, fmt.Errorf("命令参数类型无效")
-			}
-		}
-		for _, p := range d.Parameters {
-			var value bool
-			if v := fields[p.Name]; p.Type == "boolean" && v != nil && json.Unmarshal(v, &value) != nil {
-				return args, fmt.Errorf("命令参数类型无效")
-			}
-		}
-		// Only repository/page are common admission fields. Domain fields never
-		// decode through the unrelated legacy argument union.
-		target = &struct {
-			Repository *string `json:"repository"`
-			Page       *string `json:"page"`
-		}{&args.Repository, &args.Page}
-	} else {
-		dec.DisallowUnknownFields()
-	}
-	if err := dec.Decode(target); err != nil {
-		return args, fmt.Errorf("命令参数类型无效")
-	}
-	if dec.Decode(&struct{}{}) != io.EOF {
-		return args, fmt.Errorf("命令参数包含多余内容")
-	}
-	args.Present = map[string]bool{}
-	for key := range fields {
-		args.Present[key] = true
-	}
-	return args, nil
-}
 func commandAction(id string) string { d, _ := findCommand(id); return d.action }
-
-func commandFileSource(id string, p *page, args cmdexec.Args) (rev, file string) {
-	if args.Revision != "" {
-		file = args.Path
-		if file == "" {
-			file = p.currentPath
-		}
-		return args.Revision, file
-	}
-	source := fileSource
-	if id == "file.history" {
-		source = historyFileSource
-	}
-	rev, file = source(p.repo, p.Comparison, p.file, p.Scope, fileNavigationSide(p))
-	if rev == "" {
-		rev = p.sourceRev
-	}
-	if file == "" {
-		file = p.currentPath
-	}
-	if args.Path != "" {
-		file = args.Path
-	}
-	return
-}

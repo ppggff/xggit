@@ -1,5 +1,8 @@
 package app
 
+// Native mount. Retain only bounded row projections for visible and recently parked history
+// components.
+
 import (
 	"slices"
 

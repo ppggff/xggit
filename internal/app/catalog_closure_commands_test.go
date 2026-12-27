@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"xggit/internal/feature/catalog"
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
@@ -57,7 +58,7 @@ func TestCatalogClosureFormalArchiveRestoreAndNoopFacts(t *testing.T) {
 	if len(r.Receipts) != 0 || r.Data.(catalogClosureResult).Closed != 0 || len(r.Tasks) != 0 {
 		t.Fatal("already closed source fabricated business success")
 	}
-	e := a.commands.executions[r.RequestID]
+	e := a.commands.Execution(r.RequestID)
 	if auxiliaryOf(e).catalogClosure != nil || feature.CatalogFact.In(auxiliaryOf(e).after) != nil {
 		t.Fatal("terminal retained closure state")
 	}
@@ -158,7 +159,11 @@ func TestCatalogClosureProjectionStaleAndMissingPlanFailClosed(t *testing.T) {
 	if err := a.applyAuxiliary(&cmdexec.Execution{Result: cmdexec.Result{CommandID: "catalog.close"}}); err == nil {
 		t.Fatal("missing closure contract accepted")
 	}
-	plan, err := a.resolveCatalogClosure("catalog.close", cmdexec.Args{Repository: ref.SourceID})
+	change, err := catalog.PrepareArchiving(a.catalogHost(), catalog.CloseCommand, ref.SourceID, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	plan, err := a.prepareCatalogClosure(change)
 	if err != nil {
 		t.Fatal(err)
 	}

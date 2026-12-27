@@ -30,18 +30,18 @@ func TestFilePickerUIRealSSHFailureCancelAndFixedBlameActivation(t *testing.T) {
 			a.bindingFactory.Close()
 		}
 	})
-	opened := waitReadLifecycle(t, a, q, a.ExecuteUICommand(a.pageExportRequest("repo.ssh.open", cmdexec.Args{Host: f.Host, Path: f.Repo, Git: dir + "/git", Adapter: "ssh-native"})))
+	opened := waitReadLifecycle(t, a, q, a.ExecuteUICommand(a.pageExportRequest("repo.ssh.open", sourceExample{Host: f.Host, Path: f.Repo, Git: dir + "/git", Adapter: "ssh-native"})))
 	if opened.Status != "completed" {
 		t.Fatal("real SSH open failed", opened.Status, opened.Error)
 	}
-	auxiliaryRun(t, a, "navigation.files.open", cmdexec.Args{})
+	auxiliaryRun(t, a, "navigation.files.open", cmdexec.Empty{})
 	tt := ui.NewTester(a.versionsView, 900, 650)
 	clickLoad := func() cmdexec.Result {
 		t.Helper()
 		if err := tt.Click("加载版本文件候选"); err != nil {
 			t.Fatal(err)
 		}
-		r := mustUICommandResult(t, a, a.commands.order[len(a.commands.order)-1])
+		r := mustUICommandResult(t, a, a.commands.LatestID())
 		if r.CommandID != "navigation.files.load" || r.Status != "accepted" {
 			t.Fatal("UI did not start original remote load", r.Status, r.Error)
 		}
@@ -114,7 +114,7 @@ func TestFilePickerUIRealSSHFailureCancelAndFixedBlameActivation(t *testing.T) {
 	if err := tt.Click("打开"); err != nil {
 		t.Fatal(err)
 	}
-	result := mustUICommandResult(t, a, a.commands.order[len(a.commands.order)-1])
+	result := mustUICommandResult(t, a, a.commands.LatestID())
 	result = waitReadLifecycle(t, a, q, result)
 	p := a.current().current()
 	if result.CommandID != "navigation.files.activate" || result.Status != "completed" || p.kind != "blame" || p.timeline.Query().Path != "README.md" || p.sourceRev != revision || len(p.blame.Lines()) == 0 || versionWindow(a).Open {

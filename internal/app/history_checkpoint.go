@@ -1,6 +1,7 @@
-// Cross-feature coordination. Bridge this owner's checkpoint to the
-// original workspace schema without replaying its commands.
 package app
+
+// Cross-feature coordination. Preserve the requested and applied history separately across a
+// restored traversal.
 
 import (
 	"maps"
@@ -105,17 +106,13 @@ func decodeHistoryPosition(v *workspacesnapshot.AppPageReading, out *pageReading
 }
 
 func captureRequestedHistory(p *page, v *savedPage) {
-	v.RelatedOrigin, v.RequestedQuery, v.FailedQuery = p.relatedOrigin, savedRequestedQuery(p), failedQuery(p)
+	v.RelatedOrigin, v.RequestedQuery, v.FailedQuery = p.relatedOrigin, p.queries.SavedRequest(), failedQuery(p)
 }
 
 func installRequestedHistory(p *page, v *savedPage) {
 	p.inputsRestored = true
-	p.failedQuery = cloneQueryFailure(v.FailedQuery)
 	p.relatedOrigin = v.RelatedOrigin
-	p.requestedQuery = cloneQueryFailure(v.RequestedQuery)
-	if p.requestedQuery != nil && (p.requestedQuery.Status == "interrupted" || p.requestedQuery.Status == "failed") {
-		p.failedQuery = cloneQueryFailure(p.requestedQuery)
-	}
+	p.restoreQueryStatus(v.FailedQuery, v.RequestedQuery)
 }
 
 func encodeRequestedHistory(v *savedPage, out *workspacesnapshot.AppSavedPage) {

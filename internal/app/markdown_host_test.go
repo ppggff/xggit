@@ -27,16 +27,16 @@ func diagramSourceForTest(source string, index int) string {
 func TestMarkdownHostRejectsReplacedBodyAndRestoreReports(t *testing.T) {
 	a, p, wait := readingFixture(t)
 	frame := a.markdownProjection(p)
-	readRun(t, a, wait, "page.refresh", cmdexec.Args{})
-	count := len(a.commands.order)
+	readRun(t, a, wait, "page.refresh", cmdexec.Empty{})
+	count := a.commands.Len()
 	before := p.fileBody.Outline().Filter()
 	report := markdownui.Report{Actions: []markdownui.Action{{Kind: markdownui.OutlineFilter, Value: "stale"}}, HasReading: true, Y: 99}
-	if err := a.consumeMarkdownReport(p, frame, report); err == nil || p.fileBody.Outline().Filter() != before || len(a.commands.order) != count || p.fileBody.Outline().Y() == 99 {
+	if err := a.consumeMarkdownReport(p, frame, report); err == nil || p.fileBody.Outline().Filter() != before || a.commands.Len() != count || p.fileBody.Outline().Y() == 99 {
 		t.Fatal("old body report changed replacement", err)
 	}
 	frame = a.markdownProjection(p)
 	p.fileBody = p.fileBody.RestoredPanel(p.fileBody.Outline().Open(), p.fileBody.Outline().Filter(), p.fileBody.Outline().X(), p.fileBody.Outline().Y(), p.fileBody.Diagrams())
-	if err := a.consumeMarkdownReport(p, frame, report); err == nil || len(a.commands.order) != count {
+	if err := a.consumeMarkdownReport(p, frame, report); err == nil || a.commands.Len() != count {
 		t.Fatal("old reading report overwrote snapshot installation", err)
 	}
 	frame = a.markdownProjection(p)
@@ -72,7 +72,7 @@ func TestMarkdownCodeCopyUsesActualCommandAndFrozenBlock(t *testing.T) {
 	block := p.fileBody.Outline().Blocks()[0]
 	before := tt.Clipboard()
 	p.fileBody = p.fileBody.WithRaw([]byte(strings.ReplaceAll(p.fileBody.Text(), "Println(1)", "Println(2)")))
-	r = a.ExecuteUICommand(a.pageExportRequest("clipboard.copy", cmdexec.Args{Kind: "markdown-code", Target: strconv.Itoa(block.Index), Revision: block.Key}))
+	r = a.ExecuteUICommand(a.pageExportRequest("clipboard.copy", copyExample{Kind: "markdown-code", Target: strconv.Itoa(block.Index), Revision: block.Key}))
 	if r.Status != "rejected" || tt.Clipboard() != before {
 		t.Fatal("changed body copied using old digest", r)
 	}
@@ -89,7 +89,7 @@ func TestMarkdownReadingRestoreInstallsWithoutSemanticEvents(t *testing.T) {
 	p.fileBody = p.fileBody.WithDiagrams(map[string]string{diagramModeKey(d.Index, d.Key): "source"})
 	p.fileBody = p.fileBody.WithPanel(true, "saved filter", p.fileBody.Outline().Target()).Scrolled(p.fileBody.Outline().X(), 450, false)
 	saved := capturePage(p)
-	count := len(a.commands.order)
+	count := a.commands.Len()
 	p.fileBody = p.fileBody.WithOutline(parsedMarkdownTOC(p.fileBody.Text()))
 	p.fileBody = p.fileBody.WithDiagrams(nil)
 	installMarkdownViewFixture(p)
@@ -100,7 +100,7 @@ func TestMarkdownReadingRestoreInstallsWithoutSemanticEvents(t *testing.T) {
 		t.Fatal("reading snapshot lost")
 	}
 	_ = ui.NewTester(func(c *ui.Context) { a.markdownPreview(c, p) }, 600, 400)
-	if p.fileBody.Outline().Y() != 450 || len(a.commands.order) != count {
+	if p.fileBody.Outline().Y() != 450 || a.commands.Len() != count {
 		t.Fatal("restore replayed intent or lost reading")
 	}
 }
@@ -114,10 +114,10 @@ func TestPendingMarkdownDetailSnapshotIsReadOnlyWithoutGlobalError(t *testing.T)
 	if display == p || !display.loadingSnapshot {
 		t.Fatal("fixture is not pending detail")
 	}
-	count := len(a.commands.order)
+	count := a.commands.Len()
 	before := p.fileBody.Outline().Scroll()
 	_ = ui.NewTester(func(c *ui.Context) { a.markdownPreview(c, display) }, 600, 400)
-	if a.error != "" || len(a.commands.order) != count || p.fileBody.Outline().Scroll() != before {
+	if a.error != "" || a.commands.Len() != count || p.fileBody.Outline().Scroll() != before {
 		t.Fatal("old detail consumed business report", a.error)
 	}
 	if a.markdownProjection(display).Values().Source != p.fileBody.Text() || !a.markdownProjection(display).Values().ReadOnly {

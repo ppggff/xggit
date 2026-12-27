@@ -1,6 +1,7 @@
-// Cross-feature coordination. Bridge this owner's checkpoint to the
-// original workspace schema without replaying its commands.
 package app
+
+// Cross-feature coordination. Record panel state independently of the persisted operation
+// history.
 
 import (
 	"xggit/internal/workspacecodec"

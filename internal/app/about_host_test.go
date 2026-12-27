@@ -33,7 +33,7 @@ func TestAboutPanelUsesInstalledNotesAndStableLinkCommands(t *testing.T) {
 				t.Fatal("native About menu is missing its localized command entry")
 			}
 			installSettingsViewFixture(a)
-			openTestPanel(t, a, "app.about", cmdexec.Args{})
+			openTestPanel(t, a, "app.about", cmdexec.Empty{})
 			if !a.UIState().Panels.Settings {
 				t.Fatal("opening About discarded the settings draft")
 			}
@@ -74,7 +74,7 @@ func TestAboutPanelUsesInstalledNotesAndStableLinkCommands(t *testing.T) {
 				if err := tt.Click(label); err != nil {
 					t.Fatal(err)
 				}
-				if r := mustUICommandResult(t, a, a.commands.order[len(a.commands.order)-1]); r.CommandID != "about.link" || r.Status != "completed" || len(r.Receipts) != 1 {
+				if r := mustUICommandResult(t, a, a.commands.LatestID()); r.CommandID != "about.link" || r.Status != "completed" || len(r.Receipts) != 1 {
 					t.Fatal("link bypassed its stable command", r)
 				}
 			}
@@ -82,10 +82,10 @@ func TestAboutPanelUsesInstalledNotesAndStableLinkCommands(t *testing.T) {
 			if !slices.Equal(opened, want) {
 				t.Fatal("unexpected browser destinations", opened)
 			}
-			if r := openTestPanel(t, a, "panel.close", cmdexec.Args{Panel: "about"}); a.UIState().Panels.About || !a.UIState().Panels.Settings {
+			if r := openTestPanel(t, a, "panel.close", panelExample{Panel: "about"}); a.UIState().Panels.About || !a.UIState().Panels.Settings {
 				t.Fatal("closing About disturbed the underlying panel", r)
 			}
-			openTestPanel(t, a, "app.about", cmdexec.Args{})
+			openTestPanel(t, a, "app.about", cmdexec.Empty{})
 			if state := a.UIState(); !state.Panels.About || state.About.Token == old.Token || a.updates.State.Open() || a.updates.Task().Busy {
 				t.Fatal("reopening About reused an old session or touched the updater", state.About)
 			}
@@ -110,7 +110,7 @@ func TestAboutPanelUsesInstalledNotesAndStableLinkCommands(t *testing.T) {
 func TestAboutShowsVersionAndLinksWithoutBundledNotes(t *testing.T) {
 	a, _, _ := operationFixture(t)
 	a.prefs.Language = "en"
-	openTestPanel(t, a, "app.about", cmdexec.Args{})
+	openTestPanel(t, a, "app.about", cmdexec.Empty{})
 	tt := ui.NewTester(a.aboutView, 900, 600)
 	if a.UIState().About.HasReleaseNotes || !tt.HasText("This build has no bundled release notes.") || !tt.HasText("All releases") {
 		t.Fatal("missing notes made About unavailable", tt.Texts())
@@ -120,7 +120,7 @@ func TestAboutShowsVersionAndLinksWithoutBundledNotes(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
-	result := mustUICommandResult(t, a, a.commands.order[len(a.commands.order)-1])
+	result := mustUICommandResult(t, a, a.commands.LatestID())
 	if result.Status != "failed" || len(result.Receipts) != 0 || !tt.HasText("Could not open the browser") {
 		t.Fatal("failed browser handoff did not stay visible without a success receipt", result)
 	}

@@ -306,6 +306,7 @@ func checkPageTargets(r *Report, packages []*appsource.Package) {
 		graph = append(graph, pkg)
 		for _, file := range p.Files {
 			for _, decl := range file.Decls {
+				checkPayloadDeclaration(pkg, r, decl)
 				if f, ok := decl.(*ast.FuncDecl); ok {
 					functions[targetKey(p.Info.Defs[f.Name].(*types.Func))] = targetFunction{pkg, f}
 				}

@@ -1,5 +1,8 @@
 package app
 
+// Cross-feature coordination. Connect focus transfers to the selected repository, page and
+// active keyboard surface.
+
 import (
 	"fmt"
 
@@ -12,7 +15,7 @@ import (
 func pageFocusKey(p *page, name string) string { return keyboard.PageKey(p.id, name) }
 
 func (a *App) keyboardPlace() keyboard.Place {
-	v := keyboard.Place{Covered: a.workspaceModalOpen(), Palette: a.commands.panel.Open()}
+	v := keyboard.Place{Covered: a.workspaceModalOpen(), Palette: a.commandPanel.Open()}
 	s := a.current()
 	if s == nil || s.repo == nil {
 		return v
@@ -24,7 +27,7 @@ func (a *App) keyboardPlace() keyboard.Place {
 	}
 	v.Page, v.Kind, v.Restoring = p.id, p.kind, p.restorePending()
 	v.Commits, v.Unchosen, v.Loading = p.hasCommitTable(), hasHistory(p) && p.commit.OID == "", p.loadingSnapshot
-	v.Subset, v.Context = len(p.search.Subset()) > 0, p.search.Ready() && !p.searchJob.Busy && p.searchJob.Err == ""
+	v.Subset, v.Context = p.search.HasSubset(), p.search.Ready() && !p.searchJob.Busy && p.searchJob.Err == ""
 	v.Readable = !p.fileJob.Busy && !p.fileBody.Large() && p.fileBody.Module() == nil && p.files.Len() > 0 && p.fileJob.Err == ""
 	switch {
 	case p.preview == 0 && p.hasDiff():
@@ -118,7 +121,7 @@ func (h keyboardHost) Page() keyboard.Page {
 
 func (h keyboardHost) Layout() keyboard.Layout {
 	p := h.origin
-	return keyboard.Layout{Sidebar: !h.a.prefs.SidebarHidden, SidebarVisible: !h.a.sidebarHidden(), Details: !p.info.Hidden(), Files: !p.filesHidden, DetailOnly: p.info.Focused()}
+	return keyboard.Layout{Sidebar: !h.a.prefs.SidebarHidden, SidebarVisible: !h.a.sidebarHidden(), Details: !p.info.Hidden(), Files: !p.files.Hidden(), DetailOnly: p.info.Focused()}
 }
 
 func (h keyboardHost) Show(e *cmdexec.Execution, layout keyboard.Layout, next keyboard.State, effects []cmdkernel.Effect) error {
@@ -132,8 +135,9 @@ func (h keyboardHost) Show(e *cmdexec.Execution, layout keyboard.Layout, next ke
 	}
 	p.captureBodyComponentPose()
 	err := e.Kernel.Commit(a.liveOpenPageGuard(h.owner, p), effects, func() cmdkernel.StateToken {
-		a.prefs.SidebarHidden = stored.SidebarHidden
-		p.info, p.filesHidden = p.info.WithHidden(!layout.Details).WithFocused(layout.DetailOnly), !layout.Files
+		a.installSidebarVisibility(stored.SidebarHidden)
+		p.installDetailState(p.info.WithHidden(!layout.Details).WithFocused(layout.DetailOnly))
+		p.installFilesState(p.files.WithHidden(!layout.Files))
 		a.cancelKeyboardTransfer()
 		a.keyboard = next
 		return a.uiStateToken()
@@ -152,7 +156,7 @@ type keyboardWindow struct{ a *App }
 func (w keyboardWindow) Place() keyboard.Place { return w.a.keyboardPlace() }
 func (w keyboardWindow) Region() string        { return keyboard.Region(w.a.keyboardContext()) }
 func (w keyboardWindow) Exporting() bool       { return w.a.exports.Slot().Busy }
-func (w keyboardWindow) LastForm() string      { return w.a.commands.panel.ID() }
+func (w keyboardWindow) LastForm() string      { return w.a.commandPanel.ID() }
 func (w keyboardWindow) Own() []keyboard.UserShortcut {
 	return w.a.userShortcutState()
 }
@@ -189,12 +193,8 @@ func (w keyboardWindow) Rows() string {
 	if p == nil || p.kind != pagekind.Search {
 		return ""
 	}
-	first := ""
-	matches := p.search.Matches()
-	if len(matches) > 0 {
-		first = fmt.Sprintf("%p", &matches[0])
-	}
-	return cmdkernel.Key([]any{p.commandInstance, p.primaryJob.Seq, p.sourceRev, first, len(matches), p.search.Query().Text, p.search.Query().Regexp})
+	first := p.search.ListKey()
+	return cmdkernel.Key([]any{p.commandInstance, p.primaryJob.Seq, p.sourceRev, first, p.search.Count(), p.search.Query().Text, p.search.Query().Regexp})
 }
 
 func (a *App) workspaceModalOpen() bool {
@@ -207,5 +207,5 @@ func (a *App) workspacePanelOpen() bool {
 }
 
 func (a *App) otherWorkspacePanelOpen() bool {
-	return a.commands.library.Open() || a.versions.State.Open() || a.themes.State.Open() || a.connections.State.Open() || a.operations.State.Open() || a.logs.State.Shown() || a.updates.State.Open() || a.about.state.Open() || a.messagePanel.Open() || a.browse.State.Open() || a.chooseJob.Busy
+	return a.commandLibrary.Open() || a.versions.State.Open() || a.themes.State.Open() || a.connections.State.Open() || a.operations.State.Open() || a.logs.State.Shown() || a.updates.State.Open() || a.about.state.Open() || a.messagePanel.Open() || a.browse.State.Open() || a.chooseJob.Busy
 }

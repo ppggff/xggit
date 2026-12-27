@@ -80,7 +80,7 @@ func TestFramePreferenceKeyMatchesOriginalEncoding(t *testing.T) {
 }
 
 func TestFrameControlArgumentsKeepCommandAndKeyEncodings(t *testing.T) {
-	for _, v := range []cmdexec.Args{
+	for _, v := range []encodingExample{
 		{}, {Page: "历史<&>", Mode: "right"}, {Query: cmdexec.Text(""), Enabled: cmdexec.Bool(false)},
 		{Commits: []string{"abc", "def"}, SelectionToken: "selection", Line: "42"},
 		{Present: map[string]bool{"line": true}},

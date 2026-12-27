@@ -26,6 +26,8 @@ func TestFileBodyDomainAndHostRejectRetainedAuthorityAndSnapshotReplay(t *testin
 		{"internal/filereading/helper.go", `func copyReading(reading filebodyview.Reading)filebodyview.Reading{return reading}`, "detached value guard missing"},
 		{"internal/filereading/helper.go", `func(m *Model)Reading()filebodyview.Reading{return m.reading}`, "detached value guard missing"},
 		{"internal/filereading/helper.go", `func(m *Model)CurrentHunk(p filebodyview.Reading, layout int) *editor.Buffer{return m.old}`, "API leaks writable state"},
+		{"internal/filereading/helper.go", `func(m *Model)PlanPosition(s string,n int,p filebodyview.Reading,o DiffOptions)(Position,error){return Position{Reading:p},nil}`, "detached value guard missing"},
+		{"internal/filereading/helper.go", `func DiffRow(d filebodyview.Document,side string,n int)*editor.Buffer{return nil}`, "API leaks writable state"},
 		{"internal/filereading/helper.go", `func(m *Model)PlanHunk(i int,p filebodyview.Reading)(filebodyview.Reading,error){return p,nil}`, "detached value guard missing"},
 		{"internal/filereading/helper.go", `func(m *Model)DiffView(p filebodyview.Reading,o DiffOptions)(DiffView,error){return m.cache,nil}`, "detached value guard missing"},
 		{"internal/readingcontrol/helper.go", `import "xggit/internal/stdreader";type Helper struct{ranges stdreader.DiffRangeOptions}`, "unreviewed standard UI adapter capability"},

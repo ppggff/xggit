@@ -14,7 +14,7 @@ import (
 
 func TestSettingsCategorySwitchPreservesSharedDraftAndInvalidInput(t *testing.T) {
 	a, _, _ := operationFixture(t)
-	auxiliaryRun(t, a, "settings.open", cmdexec.Args{})
+	auxiliaryRun(t, a, "settings.open", cmdexec.Empty{})
 	prefs := cmdkernel.Key(a.prefs)
 	tt := ui.NewTester(a.settingsView, 900, 700)
 	click := func(label string) {
@@ -65,7 +65,7 @@ func TestSettingsCategorySwitchPreservesSharedDraftAndInvalidInput(t *testing.T)
 
 func TestSettingsCategoryCommandRestoreAndAtomicRejection(t *testing.T) {
 	a, _, _ := operationFixture(t)
-	auxiliaryRun(t, a, "settings.open", cmdexec.Args{})
+	auxiliaryRun(t, a, "settings.open", cmdexec.Empty{})
 	editSetting(a, "font", "restart draft")
 	editSetting(a, "fontSize", "-")
 	token := a.settings.Report(a.settingsHost()).Token
@@ -91,7 +91,7 @@ func TestSettingsCategoryCommandRestoreAndAtomicRejection(t *testing.T) {
 	}
 	b := &App{prefs: a.prefs, resume: &workspaceRuntime{panels: &saved.Panels}}
 	b.restorePanels()
-	if b.settings.Report(b.settingsHost()).Category != "reading" || settingsForm(b).Font != "restart draft" || b.settings.State.Numbers(b.tr)["fontSize"].Text != "-" || len(b.commands.order) != 0 {
+	if b.settings.Report(b.settingsHost()).Category != "reading" || settingsForm(b).Font != "restart draft" || b.settings.State.Numbers(b.tr)["fontSize"].Text != "-" || b.commands.Len() != 0 {
 		t.Fatal("restore changed category/draft or replayed")
 	}
 	old := saved.Panels
@@ -105,7 +105,7 @@ func TestSettingsCategoryCommandRestoreAndAtomicRejection(t *testing.T) {
 
 func TestSettingsCategoryAllDeclaredFieldsHaveExactlyOneCategory(t *testing.T) {
 	a, _, _ := operationFixture(t)
-	auxiliaryRun(t, a, "settings.open", cmdexec.Args{})
+	auxiliaryRun(t, a, "settings.open", cmdexec.Empty{})
 	known := map[string]bool{}
 	for _, c := range settingsview.Categories() {
 		known[c.Value] = true

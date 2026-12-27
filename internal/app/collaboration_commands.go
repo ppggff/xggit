@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"path/filepath"
+	"strings"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/collaboration"
@@ -115,7 +116,7 @@ func (a *App) applyCollaboration(e *cmdexec.Execution) error {
 	}
 	if anchor, ok := v.change.VerifyPublish(); ok {
 		repo := p.repo
-		a.taskRepo(&p.sourceJob, repo, "verify-comment-location", func(ctx context.Context) (func(), error) {
+		a.taskRepo(p.sourceReadSlot(), repo, "verify-comment-location", func(ctx context.Context) (func(), error) {
 			scopeOnly, err := a.verifyWorkingComment(ctx, repo, anchor)
 			if err != nil {
 				return nil, err
@@ -134,7 +135,7 @@ func (a *App) applyCollaboration(e *cmdexec.Execution) error {
 	}
 	if id, anchor, ok := v.change.VerifyDelete(); ok {
 		repo := p.repo
-		a.taskRepo(&p.sourceJob, repo, "verify-historical-comment", func(ctx context.Context) (func(), error) {
+		a.taskRepo(p.sourceReadSlot(), repo, "verify-historical-comment", func(ctx context.Context) (func(), error) {
 			row := workingcommentread.Read(ctx, repo, map[string]collaboration.Anchor{id: anchor})[id]
 			return func() {
 				if p.repo != repo || !v.change.VerifiedDelete(p.notes, row.Status) {
@@ -180,7 +181,7 @@ func (a *App) applyCollaboration(e *cmdexec.Execution) error {
 		}
 		p.notes, a.collaboration.local = applied.State, applied.Local
 		if applied.ShowDetails {
-			p.info = p.info.WithHidden(false)
+			p.installDetailState(p.info.WithHidden(false))
 		}
 		a.todoFindSerial = max(a.todoFindSerial, applied.Reveal)
 		if applied.Split != 0 {
@@ -221,4 +222,30 @@ func (r *collaborationRuntime) snapshot() collaboration.State {
 		r.cached = r.store.Snapshot()
 	}
 	return r.cached
+}
+
+// Only the admitted CLI command carries these local publication details.
+func (a *App) beginTodoPublication(actor *collaboration.Actor, sourceRef, key string) {
+	a.collaboration.actor, a.collaboration.cliPublication, a.collaboration.cliSourceRef, a.collaboration.cliCompositeKey = actor, true, sourceRef, key
+}
+func (a *App) endTodoPublication() {
+	a.collaboration.actor, a.collaboration.cliPublication, a.collaboration.cliSourceRef, a.collaboration.cliCompositeKey = nil, false, "", ""
+}
+
+// The reader receives just the patch, never the store or its cached maps.
+func (a *App) commentSnapshotPatch(s *session, p *page) (string, error) {
+	state := a.collaboration.snapshot()
+	th, ok := state.Threads[strings.TrimPrefix(p.notes.Thread(), "thread:")]
+	anchor := th.Anchor
+	space := th.Space
+	if !ok {
+		t, found := state.Todos[p.notes.Thread()]
+		ok = found
+		anchor = t.Anchor
+		space = t.Space
+	}
+	if !ok || space != a.collaborationSpace(s) || anchor.Snapshot == "" {
+		return "", fmt.Errorf("评论快照不可用")
+	}
+	return anchor.Patch, nil
 }

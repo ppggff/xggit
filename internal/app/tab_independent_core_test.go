@@ -30,11 +30,11 @@ func openOtherNavigationRepo(t *testing.T, a *App, wait func(cmdexec.Result) cmd
 			t.Fatalf("git %v: %v: %s", args, err, out)
 		}
 	}
-	readRun(t, a, wait, "repo.open", cmdexec.Args{Path: dir})
+	readRun(t, a, wait, "repo.open", sourceExample{Path: dir})
 	s := a.current()
 	t.Cleanup(s.stop)
 	p := s.current()
-	readRun(t, a, wait, "file.select", cmdexec.Args{Page: p.id, Path: "other.txt"})
+	readRun(t, a, wait, "file.select", fileSelectionInput{Page: p.id, Path: "other.txt"})
 	if p.fileBody.Text() != "repository B\n" {
 		t.Fatal("second repository did not display its own file", p.currentPath, p.fileBody.Text())
 	}
@@ -71,8 +71,8 @@ func tabGitSince(cut uint64) int {
 func TestTabBoundaryWarmNavigation(t *testing.T) {
 	a, p, wait := collaborationFixture(t)
 	other := openOtherNavigationRepo(t, a, wait)
-	readRun(t, a, wait, "repo.activate", cmdexec.Args{Repository: p.repo.Identity()})
-	readRun(t, a, wait, "todo.open", cmdexec.Args{})
+	readRun(t, a, wait, "repo.activate", cmdexec.Address{Repository: p.repo.Identity()})
+	readRun(t, a, wait, "todo.open", cmdexec.Empty{})
 	todo := a.current().current()
 	a.setExternalForeground(false)
 
@@ -84,16 +84,16 @@ func TestTabBoundaryWarmNavigation(t *testing.T) {
 	}
 	cut = tabTraceCut()
 	rev, _, _, _ := a.collaboration.store.Summary()
-	commandCount := len(a.commands.order)
+	commandCount := a.commands.Len()
 	for _, step := range []struct {
 		cmd, kind string
-		args      cmdexec.Args
+		args      cmdexec.Address
 		from, to  *page
 	}{
-		{"page.activate", "page.activated", cmdexec.Args{Page: p.id}, todo, p},
-		{"repo.activate", "repository.activated", cmdexec.Args{Repository: other.repo.Identity()}, p, other},
-		{"repo.activate", "repository.activated", cmdexec.Args{Repository: p.repo.Identity()}, other, p},
-		{"page.activate", "page.activated", cmdexec.Args{Page: todo.id}, p, todo},
+		{"page.activate", "page.activated", cmdexec.Address{Page: p.id}, todo, p},
+		{"repo.activate", "repository.activated", cmdexec.Address{Repository: other.repo.Identity()}, p, other},
+		{"repo.activate", "repository.activated", cmdexec.Address{Repository: p.repo.Identity()}, other, p},
+		{"page.activate", "page.activated", cmdexec.Address{Page: todo.id}, p, todo},
 	} {
 		result := readRun(t, a, wait, step.cmd, step.args)
 		if len(result.Tasks) != 0 || len(result.Receipts) != 1 || len(result.Receipts[0].Effects) != 1 {
@@ -107,8 +107,8 @@ func TestTabBoundaryWarmNavigation(t *testing.T) {
 		}
 	}
 	end, _, _, _ := a.collaboration.store.Summary()
-	if count := tabGitSince(cut); count != 0 || end != rev || len(a.commands.order)-commandCount != 4 {
-		t.Fatalf("warm navigation: %d Git executions, collaboration revision %d -> %d, %d commands", count, rev, end, len(a.commands.order)-commandCount)
+	if count := tabGitSince(cut); count != 0 || end != rev || a.commands.Len()-commandCount != 4 {
+		t.Fatalf("warm navigation: %d Git executions, collaboration revision %d -> %d, %d commands", count, rev, end, a.commands.Len()-commandCount)
 	}
 }
 
@@ -121,7 +121,7 @@ func TestTabBoundaryExplicitFile(t *testing.T) {
 	if !ok || comp.New != p.repo.Head || comp.Old == "" {
 		t.Fatal("missing fixed comparison", comp, f)
 	}
-	target := cmdexec.Args{Repository: p.repo.Identity(), Page: p.id, Path: path}
+	target := tabExample{Repository: p.repo.Identity(), Page: p.id, Path: path}
 	req := commandRequest("file.select", string(cmdexec.EncodeArgs(target)))
 	owner := a.historyOwnerGuard(a.sessionForPage(p), p).Owner
 	// Read the exact same repository, comparison, side and file with no App.
@@ -135,11 +135,11 @@ func TestTabBoundaryExplicitFile(t *testing.T) {
 	drain := func(r cmdexec.Result) cmdexec.Result { return finishHistorySelection(t, a, queue, r) }
 	for _, scene := range []string{"foreground", "background", "delivery-after-switch", "headless"} {
 		t.Run(scene, func(t *testing.T) {
-			readRun(t, a, drain, "repo.activate", cmdexec.Args{Repository: p.repo.Identity()})
-			readRun(t, a, drain, "file.select", cmdexec.Args{Page: p.id, Path: "README.md"})
+			readRun(t, a, drain, "repo.activate", cmdexec.Address{Repository: p.repo.Identity()})
+			readRun(t, a, drain, "file.select", fileSelectionInput{Page: p.id, Path: "README.md"})
 			foreground := p
 			activateB := func() {
-				readRun(t, a, drain, "repo.activate", cmdexec.Args{Repository: other.repo.Identity()})
+				readRun(t, a, drain, "repo.activate", cmdexec.Address{Repository: other.repo.Identity()})
 				foreground = other
 			}
 			if scene == "background" || scene == "headless" {
@@ -270,7 +270,7 @@ func TestTabBoundaryExplicitTodo(t *testing.T) {
 				if scene == "background" || scene == "background-no-page" {
 					front = other
 				}
-				readRun(t, a, wait, "repo.activate", cmdexec.Args{Repository: front.repo.Identity()})
+				readRun(t, a, wait, "repo.activate", cmdexec.Address{Repository: front.repo.Identity()})
 				previous := a.collaboration
 				a.collaboration = collaborationRuntime{store: store}
 				defer func() { a.collaboration = previous }()

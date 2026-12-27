@@ -44,11 +44,11 @@ func TestPreviewResourcesRealSSHFailureAndRepositoryCancellation(t *testing.T) {
 			a.bindingFactory.Close()
 		}
 	})
-	count := len(a.commands.order)
+	count := a.commands.Len()
 	// This is a real SSH blob read; the fixture README is text, so image
 	// decoding fails without changing the accepted primary document.
 	image, err := lifetime.Client().LoadImage("/README.md")
-	if image != nil || err == nil || len(a.commands.order) != count || p.fileBody.Text() != "# remote document" {
+	if image != nil || err == nil || a.commands.Len() != count || p.fileBody.Text() != "# remote document" {
 		t.Fatal("remote resource failure changed primary body or created a root", err)
 	}
 	f.remote(t, "printf slow > "+owned+"/mode")
@@ -79,7 +79,7 @@ func TestPreviewResourcesRealSSHFailureAndRepositoryCancellation(t *testing.T) {
 		t.Fatal("resource cancellation did not return")
 	}
 	waitPreviewClosed(t, lifetime)
-	if a.sessions.Len() != 0 || len(a.commands.order) != count+1 || lifetime.Client().Active() {
+	if a.sessions.Len() != 0 || a.commands.Len() != count+1 || lifetime.Client().Active() {
 		t.Fatal("resource created a root or outlived repository")
 	}
 	for _, pid := range pids {

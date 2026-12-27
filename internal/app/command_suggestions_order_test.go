@@ -57,7 +57,7 @@ func allParameterSuggestions(values []string, needle string) []string {
 func TestCommandParameterSuggestionsMatchCompleteOrdering(t *testing.T) {
 	rng := rand.New(rand.NewPCG(31, 72))
 	a := stateScaleFixture("history", 0)
-	a.commands.panel.State = a.commands.panel.WithForm(a.commands.panel.ID(), map[string]string{})
+	a.commandPanel.State = a.commandPanel.WithForm(a.commandPanel.ID(), map[string]string{})
 	long := strings.Repeat("界", 240)
 	special := []string{"", "same", "Same", "SAME", " a ", "a ", "\x00", "path/中文ß /𐐀", "A/候选", string([]byte{0xff, 0x23, 'A'}), long + "a"}
 	for _, n := range []int{0, 1, 12, 199, 200, 201, 202, 500, 5000} {
@@ -83,7 +83,7 @@ func TestCommandParameterSuggestionsMatchCompleteOrdering(t *testing.T) {
 			}
 			for _, needle := range needles {
 				a.prefs.RecentRepos = slices.Clone(input)
-				a.commands.panel.State = a.commands.panel.WithField("path", needle)
+				a.commandPanel.State = a.commandPanel.WithField("path", needle)
 				want := allParameterSuggestions(input, needle)
 				got := a.commandSuggestions("repo.open", "path")
 				if !slices.Equal(got, want) || (got == nil) != (want == nil) {
@@ -105,7 +105,7 @@ func TestCommandScopeSuggestionsWithLateExactAndMixedSources(t *testing.T) {
 	s := a.current()
 	p := s.current()
 	p.id = "view"
-	a.commands.panel.State = a.commands.panel.WithForm(a.commands.panel.ID(), map[string]string{"page": p.id, "repository": p.repo.Identity()})
+	a.commandPanel.State = a.commandPanel.WithForm(a.commandPanel.ID(), map[string]string{"page": p.id, "repository": p.repo.Identity()})
 	var source []string
 	for i := range 1200 {
 		key := fmt.Sprintf("group/%04d-name", (1199-i)%730)
@@ -117,18 +117,18 @@ func TestCommandScopeSuggestionsWithLateExactAndMixedSources(t *testing.T) {
 	p.timeline = p.timeline.WithHidden(map[string]bool{"on": true, "group/hidden": true, "false": false})
 	source = append(source, "zzz-last", "on", "group/hidden")
 	for _, needle := range []string{"", "group", "name", "group/hidden", "ZzZ", "zzz-last", "off", "false", "not-a-commit", "on"} {
-		a.commands.panel.State = a.commands.panel.WithField("target", needle)
+		a.commandPanel.State = a.commandPanel.WithField("target", needle)
 		got := a.commandSuggestions("history.scope", "target")
 		want := allParameterSuggestions(source, needle)
 		if !slices.Equal(got, want) || (got == nil) != (want == nil) || cap(got) != len(got) {
 			t.Fatal(needle, len(got), len(want), cap(got))
 		}
 	}
-	a.commands.panel.State = a.commands.panel.WithField("target", "inexact")
+	a.commandPanel.State = a.commandPanel.WithField("target", "inexact")
 	if got := a.commandSuggestions("commands.form", "target"); len(got) != commandObservationCount() {
 		t.Fatal("truncated command IDs", len(got))
 	}
-	a.commands.panel.State = a.commands.panel.WithField("page", "closed")
+	a.commandPanel.State = a.commandPanel.WithField("page", "closed")
 	if got := a.commandSuggestions("history.scope", "target"); len(got) != 0 {
 		t.Fatal("wrong page")
 	}
