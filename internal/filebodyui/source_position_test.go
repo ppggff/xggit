@@ -101,3 +101,29 @@ func TestSourcePositionHonorsExplicitRevealAndLegacyScroll(t *testing.T) {
 		t.Fatalf("anchor replaced reveal: %d..%d", first, last)
 	}
 }
+
+func TestSourceAnchorAcrossShorterLineHeights(t *testing.T) {
+	text := strings.Repeat("short\n", 400)
+	doc := filebodyview.NewDocument(filebodyview.DocumentValues{Source: text, SourcePath: "a.txt"}, editor.FilePatch{}, nil)
+	opts := filebodyview.Options{FontFamily: "monospace", FontSize: 12, TabSize: 4}
+	v := filebodyview.Values{Scene: "a", DocumentID: "fixed", Kind: "source", TextAvailable: true, ReadingVersion: 1}
+	for _, offset := range []float64{0, 4, 17, 18, 19, 22} {
+		r := filebodyview.Reading{Code: stdreader.ReadingState{Y: 120*24 + offset, AnchorLine: 120, AnchorOffset: offset}}
+		frame := filebodyview.New(v, opts, r, doc)
+		rt := New()
+		tt := ui.NewTester(func(c *ui.Context) { rt.RenderText(c, frame) }, 720, 400)
+		code := rt.readers[v.Scene].code
+		for range 3 {
+			tt.Frame()
+		}
+		height := code.LineTop(121) - code.LineTop(120)
+		want := offset
+		if want >= height {
+			want = 0
+		}
+		got := code.SnapshotReading()
+		if got.AnchorLine != 120 || got.AnchorOffset != want {
+			t.Errorf("old offset %v, measured height %v: got line %d, offset %v, want line 120, offset %v", offset, height, got.AnchorLine, got.AnchorOffset, want)
+		}
+	}
+}

@@ -39138,8 +39138,8 @@
     },
     "internal/stdreader/state.go:*State.RestoreSource": {
       "kind": "component",
-      "digest": "a6669342a18b7243de1e13a807d62c57f6eb9d877b593c3ad4b5ad33fc8e978b",
-      "reason": "可见文件首次布局使用已保存的行号建立原生锚点，显式跳转优先，隐藏行和缺失锚点沿用原坐标。只安装本地阅读几何。"
+      "digest": "a435e11876c90e8829f9de4a4beea5d238064e5eff73315837ed65036318a8c2",
+      "reason": "仅安装原文档的阅读几何。显式定位仍优先，缺失和隐藏锚点沿用原坐标。新编辑器先定位原行，所有非零偏移统一待真实行高可用时再核对。"
     },
     "internal/stdreader/state.go:*State.finishSourceOffset": {
       "kind": "component",

@@ -163,14 +163,11 @@ func (s *State) RestoreSource(r ReadingState, reveal bool) {
 			return
 		}
 	}
-	top, end := s.LineTop(r.AnchorLine), s.LineTop(r.AnchorLine+1)
-	if r.AnchorOffset < end-top {
-		s.SetScrollY(top + r.AnchorOffset)
-		return
-	}
-	// A tall or wrapped row might not fit its offset until it is measured.
+	// Even a small offset can fall into the next line when the first
+	// layout measures a shorter row. Wait for the measured height before
+	// applying any offset. The editor requests a frame on viewport resize.
 	s.ScrollTo(r.AnchorLine)
-	s.awaitSourceOffset = true
+	s.awaitSourceOffset = r.AnchorOffset > 0
 }
 
 func (s *State) finishSourceOffset() {
