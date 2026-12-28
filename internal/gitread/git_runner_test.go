@@ -210,3 +210,49 @@ func TestBindingSnapshotAndRepositoryEndpointSelection(t *testing.T) {
 		t.Fatal("closed owner silently fell back", err)
 	}
 }
+
+// A real canceled open can land at any of these reads depending on which
+// process finishes first. In particular a canceled optional config probe
+// must not publish a repository with a partial set of capabilities.
+func TestOpenCancellationAtMetadataReads(t *testing.T) {
+	for _, stage := range []string{"--path-format=absolute", "--show-toplevel", "--verify", "symbolic-ref", "config"} {
+		t.Run(stage, func(t *testing.T) {
+			dir := t.TempDir()
+			b := NewBinding(Executor{})
+			ctx, cancel := context.WithCancel(WithBinding(t.Context(), b))
+			defer cancel()
+			b.runner = fakeGitRunner{run: func(query context.Context, q gitQuery) gitResult {
+				if query.Err() != nil {
+					t.Fatal("continued after cancellation", q.Args)
+				}
+				if q.Probe {
+					return gitResult{Output: []byte("git version 2.50.0\n")}
+				}
+				key := q.Operation
+				if key == "rev-parse" {
+					key = q.Args[1]
+				}
+				if key == stage {
+					cancel()
+					return gitResult{Err: query.Err()}
+				}
+				switch key {
+				case "--path-format=absolute":
+					return gitResult{Output: []byte("false\nfalse\nsha1\n" + filepath.Join(dir, ".git") + "\n")}
+				case "--show-toplevel":
+					return gitResult{Output: []byte(dir + "\n")}
+				case "--verify":
+					return gitResult{Output: []byte(strings.Repeat("a", 40) + "\n")}
+				case "symbolic-ref":
+					return gitResult{Output: []byte("main\n")}
+				}
+				t.Fatal("unexpected metadata probe", q.Args)
+				return gitResult{}
+			}}
+			repo, err := Open(ctx, dir)
+			if repo != nil || !errors.Is(err, context.Canceled) || ctx.Err() == nil {
+				t.Fatalf("canceled open returned %+v, %v", repo, err)
+			}
+		})
+	}
+}

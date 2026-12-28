@@ -63,6 +63,7 @@ func samplePath(t *testing.T, name string) string {
 	if dir := os.Getenv(movedSources); dir != "" {
 		return dir + "/" + name
 	}
+	movableRules.record(t)
 	return "internal/app/" + name
 }
 

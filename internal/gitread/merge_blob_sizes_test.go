@@ -95,3 +95,26 @@ func TestWholePrefetchedParentDoesNotAlsoScheduleChildren(t *testing.T) {
 		}
 	}
 }
+
+// If cancellation or early exit truncates the batch, one valid side is
+// never enough to serve a hint. Do not depend on process pipe timing here.
+func TestMergeBlobHintRejectsIncompletePairs(t *testing.T) {
+	repo := &Repo{Path: "/test/merge"}
+	c := Comparison{Old: strings.Repeat("a", 40), New: strings.Repeat("b", 40)}
+	row := "100644 blob 4 " + c.Old + "\x00"
+	for _, input := range []gitResult{
+		{Output: []byte(row + row)},
+		{Output: []byte(row + row + "missing\x00")},
+		{Output: []byte(row + row + row), Err: context.Canceled},
+	} {
+		b := NewBinding(Executor{})
+		b.runner = fakeGitRunner{run: func(context.Context, gitQuery) gitResult { return input }}
+		ctx := WithBinding(t.Context(), b)
+		slot := startMergeBlobSizes(ctx, ctx, repo, c, b.Info().ConfigurationID, "first")
+		got, err := slot.read.wait(ctx)
+		slot.read.stop()
+		if got != nil || err != input.Err {
+			t.Fatalf("incomplete result returned %+v, %v", got, err)
+		}
+	}
+}

@@ -1,10 +1,14 @@
 package commandaudit
 
 import (
+	"flag"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
+	"sync"
 	"testing"
 )
 
@@ -34,14 +38,60 @@ var fixedLocationRules = []string{
 	"TestRulesCoverEveryOwnedDirectory",
 }
 
+// A normal run discovers the rules that actually use a movable source.
+// Record the whole top-level test so all its variants travel together.
+type sampleUsers struct {
+	sync.Mutex
+	names  map[string]bool
+	frozen bool
+}
+
+var movableRules = sampleUsers{names: make(map[string]bool)}
+
+func (s *sampleUsers) record(t *testing.T) {
+	t.Helper()
+	name, _, _ := strings.Cut(t.Name(), "/")
+	s.Lock()
+	defer s.Unlock()
+	if s.frozen && !s.names[name] {
+		t.Fatalf("%s first used a movable fixture after relocation started. Keep its top-level test sequential", name)
+	}
+	s.names[name] = true
+}
+
+func (s *sampleUsers) filter(t *testing.T) string {
+	t.Helper()
+	// A filtered parent cannot discover the complete set. Repeat the
+	// original conservative matrix, omitting only the guarded fixed paths.
+	if flag.Lookup("test.run").Value.String() != "" || flag.Lookup("test.skip").Value.String() != "" {
+		return "-test.skip=^(" + strings.Join(fixedLocationRules, "|") + ")$"
+	}
+	s.Lock()
+	defer s.Unlock()
+	s.frozen = true
+	if len(s.names) == 0 {
+		t.Fatal("no movable rules discovered")
+	}
+	names := slices.Sorted(maps.Keys(s.names))
+	t.Logf("checking %d rules with movable sources", len(names))
+	return "-test.run=^(" + strings.Join(names, "|") + ")$"
+}
+
 func TestRulesFollowMovedCode(t *testing.T) {
 	if os.Getenv(movedSources) != "" {
 		t.Skip("already running on moved samples")
 	}
+	// Resume only after all sequential top-level tests and their subtests.
+	t.Parallel()
+	filter := movableRules.filter(t)
 	for _, dir := range []string{"internal/feature/sample", "internal/cmdkernel/sample"} {
 		t.Run(dir, func(t *testing.T) {
 			t.Parallel()
-			cmd := exec.Command(os.Args[0], "-test.skip=^("+strings.Join(fixedLocationRules, "|")+")$")
+			cmd := exec.Command(os.Args[0], filter)
+			// Include child counters in the parent's Go coverage profile.
+			if dir := flag.Lookup("test.gocoverdir").Value.String(); dir != "" {
+				cmd.Args = append(cmd.Args, "-test.gocoverdir="+dir)
+			}
 			cmd.Env = append(os.Environ(), movedSources+"="+dir)
 			if out, err := cmd.CombinedOutput(); err != nil {
 				t.Fatalf("%v\n%s", err, out)

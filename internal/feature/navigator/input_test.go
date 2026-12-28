@@ -577,3 +577,15 @@ func TestCompactCommitSnapshotExposesOnlyAValue(t *testing.T) {
 		t.Fatal("replacing the observed handle changed its owner")
 	}
 }
+
+func TestNavigatorRanksTheActualPathEvenWhenTitlesMatch(t *testing.T) {
+	rows := []item{
+		{Kind: "repo", ID: "unrelated", Title: "repo", Detail: "/tmp/path-q/repo"},
+		{Kind: "repo", ID: "subsequence", Title: "repo", Detail: "/tmp/path-l-o-n-g/repo"},
+		{Kind: "repo", ID: "exact", Title: "repo", Detail: "/tmp/long/repo"},
+	}
+	matches, total := Rank(rows, "long", "全部")
+	if total != 2 || len(matches) != 2 || matches[0].Item.ID != "exact" || matches[1].Item.ID != "subsequence" {
+		t.Fatal("directory must affect both inclusion and rank", total, matches)
+	}
+}

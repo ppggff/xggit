@@ -19,6 +19,21 @@ python3 scripts/test-release-profile.py
 ./scripts/go.sh test ./internal/app -run '^TestRecorded(PageRestore|OldWorkspace)$'
 ```
 
+### 本地完整回归
+
+普通开发先测改动的功能及其宿主入口。要覆盖整个应用包，使用 `python3 scripts/test-app.py`。要同时运行仓库内其余 Go 包，使用 `python3 scripts/test-app.py --all`。这两条命令只编译一份应用测试程序，使用系统构建缓存，默认启动三个隔离的应用测试进程，枚举并核对所有顶层名称。子测试跟随父测试。每个进程使用 `GOMAXPROCS=2`，其余包最多同时运行两个。机器繁忙时可加 `-j 2` 或 `-j 1`。计时不使用测试结果缓存。
+
+脚本保留 `XGGIT_GO` 和系统构建缓存，将本次子进程的 `GOFLAGS` 设为 `-count=1`，避免继承筛选而少跑测试。它隔离应用状态，不继承其他 `XGGIT_` 验收、远程仓库或录制开关。需要真实 SSH、重录或专项构建标签时用原有的单独流程。多进程可能隐藏进程内状态相互影响，涉及全局缓存、账号、应用退出或测试隔离的修改还要在同一进程运行完整应用包。
+
+| 验证目标 | 命令 |
+| --- | --- |
+| 对照串行和分片的全部用例、子用例和跳过原因 | `python3 scripts/test-app.py --compare` |
+| 同一程序的覆盖对照，含直接用例与回放子进程 | `python3 scripts/test-app.py --compare --cover` |
+| 保存一份新的全仓覆盖文件 | `python3 scripts/test-app.py --all --coverprofile /tmp/xggit-check.cover` |
+| 验证分片工具对遗漏、重复及覆盖缺口的检测 | `python3 scripts/test-app-runner.py` |
+
+`--cover` 沿用应用、功能、命令内核和执行层、Git、更新、操作记录、讨论存储与命令审查的范围。加 `--all` 会扩大插桩和包内测试范围，应分开比较。串行和分片的直接包测试只跑一次，分别与各自应用覆盖取并集。具体到源文件、起止行列和语句数，串行命中而分片未命中的块会报错。覆盖率运行不与普通测试混合计时。
+
 准备提交时保留完整的回归检查。分析慢用例时用 `./scripts/go.sh test -count=1 -json` 重新运行，保留 Go 构建缓存。先按顶层用例找出耗时集中的部分，再检查外部进程、等待和样例准备。父子用例不要重复计时。并行子用例可以在父函数返回后执行，比较这类改动时看同一组用例的包耗时。
 
 精简测试时，先核对操作、初始状态、故障条件和断言。相同准备可以合并，写入仍使用独立仓库和状态目录。对照两版的测试名、跳过项和原有断言。生产代码没变时，用相同的 `-coverpkg` 范围和 `-covermode=set -coverprofile=文件名` 逐块比较命中位置，防止总百分比掩盖丢失的路径。
@@ -62,12 +77,13 @@ python3 scripts/test-release-profile.py
 XGGIT_RECORD=1 ./scripts/go.sh test ./internal/app -run 'TestRecorded(History|Reading|Files|Workspace|Discussion|OldWorkspace|PageRestore)$'
 ```
 
-`TestRecordedWorkspace` 中的快速跳转会在仓库绝对路径里模糊匹配 `long`。若仅候选数量或顺序有差异，先对照两版的 `TMPDIR` 和实际仓库路径。本次复测沿用系统临时目录，应用状态和仓库仍由每个测试独立创建。
+`TestRecordedWorkspace` 的快速跳转在仓库路径里模糊匹配 `long`。这项回放单独在 `/tmp` 创建有固定字母前缀、随机数字后缀的私有目录，结束时清理，保持原有 29 个候选、顺序和选中项。其余用例沿用系统临时目录。修改匹配规则时还须核对 `TestNavigatorRanksTheActualPathEvenWhenTitlesMatch`。
 
-`BenchmarkLargeRepository` 在 5 万个提交和 5 万行文件的临时仓库上测量读取和滚动一帧：
+大仓库基准使用临时 Git 仓库、5 万次提交和 5 万行文件。首次打开每次重建应用状态，历史测打开仓库，文件和 Blame 单测仓库打开后的操作。刷新从已显示页面开始。两者均计到绘制一帧。连续滚动每次输入后也绘制一帧。要比较两个版本，先编译各自的测试程序，退出其他测试后交替测五轮，再取中位数。
 
 ```sh
-./scripts/go.sh test ./internal/app -run '^$' -bench LargeRepository -benchtime 1s -count 5
+./scripts/go.sh test ./internal/app -run '^$' -bench '^Benchmark(Open)?LargeRepository$' -benchmem -benchtime 5x -count 5
+./scripts/go.sh test ./internal/app -run '^$' -bench '^BenchmarkLargeRepository$/^scroll$' -benchmem -benchtime 120x -count 5
 ```
 
 控件、CLI 和恢复行为的要求见[功能状态约定](feature-state-contract.md)。

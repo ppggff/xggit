@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"crypto/sha256"
 	"encoding/json"
+	"flag"
 	"fmt"
 	"maps"
 	"os"
@@ -17,9 +18,10 @@ import (
 	"time"
 	"xggit/internal/feature/discussion"
 
-	"github.com/egoist/mygo/ui"
 	"xggit/internal/cmdexec"
 	"xggit/internal/operation"
+
+	"github.com/egoist/mygo/ui"
 )
 
 // The recordings in testdata/behavior hold what a fixed series of commands
@@ -656,6 +658,11 @@ func inOwnProcess(t *testing.T) bool {
 		}
 	}
 	cmd := exec.Command(os.Args[0], "-test.run", "^"+t.Name()+"$", "-test.timeout", "3m")
+	// The parent collects the counter files for this same test binary at
+	// exit. Its coverage must include the work done in the isolated run.
+	if dir := flag.Lookup("test.gocoverdir").Value.String(); dir != "" {
+		cmd.Args = append(cmd.Args, "-test.gocoverdir="+dir)
+	}
 	cmd.Env = append(os.Environ(), "XGGIT_RECORDING="+t.Name())
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Errorf("%v\n%s", err, out)
@@ -666,6 +673,22 @@ func inOwnProcess(t *testing.T) bool {
 func compareRecording(t *testing.T, name string) {
 	if !inOwnProcess(t) {
 		return
+	}
+	if name == "workspace" {
+		// The navigator scores the absolute Git path *before* the recorder
+		// substitutes REPO. Fix the letters in the path for the "long"
+		// query, while keeping each run private with a random numeric suffix.
+		// Changing the prefix can change the order of the 29 matches.
+		root, err := os.MkdirTemp("/tmp", "xggit-workspace-folder-reading-")
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() {
+			if err := os.RemoveAll(root); err != nil {
+				t.Error(err)
+			}
+		})
+		t.Setenv("TMPDIR", root)
 	}
 	t.Setenv("XGGIT_STATE_DIR", t.TempDir())
 	dir := recordingRepository(t)

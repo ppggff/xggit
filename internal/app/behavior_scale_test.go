@@ -14,9 +14,8 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-// BenchmarkLargeRepository reads and scrolls large pages through commands and
-// the window's root view only, so the same source measures every version.
-func BenchmarkLargeRepository(b *testing.B) {
+func largeRepositoryFixture(b *testing.B) string {
+	b.Helper()
 	const commits, lines = 50_000, 50_000
 	b.Setenv("XGGIT_STATE_DIR", b.TempDir())
 	b.Setenv("GIT_CONFIG_GLOBAL", os.DevNull)
@@ -48,11 +47,11 @@ func BenchmarkLargeRepository(b *testing.B) {
 	if err := os.WriteFile(filepath.Join(dir, "large.txt"), []byte(strings.Replace(text, "line 7 of", "changed 7 of", 1)), 0o644); err != nil {
 		b.Fatal(err)
 	}
+	return dir
+}
 
-	r := startBehaviorRun(b, newBehaviorRecorder(b, dir))
-	defer r.stop()
-	tt := ui.NewTester(r.a.view, 1400, 900)
-	run := func(command, args string) {
+func largeRepositoryCommands(b *testing.B, r *behaviorRun) func(string, string) {
+	return func(command, args string) {
 		b.Helper()
 		result := r.a.ExecuteUICommand(r.a.pageCommandRequest(command, args))
 		for deadline := time.Now().Add(time.Minute); ; {
@@ -80,6 +79,17 @@ func BenchmarkLargeRepository(b *testing.B) {
 			}
 		}
 	}
+}
+
+// BenchmarkLargeRepository reads and scrolls large pages through commands and
+// the window's root view only, so the same source measures every version.
+func BenchmarkLargeRepository(b *testing.B) {
+	dir := largeRepositoryFixture(b)
+
+	r := startBehaviorRun(b, newBehaviorRecorder(b, dir))
+	defer r.stop()
+	tt := ui.NewTester(r.a.view, 1400, 900)
+	run := largeRepositoryCommands(b, r)
 	saved := func() string {
 		v, err := r.a.workspaceSnapshot()
 		if err != nil {
@@ -137,5 +147,49 @@ func BenchmarkLargeRepository(b *testing.B) {
 			run("file.view", `{"mode":"source"}`) // the difference has a single line
 		}
 		b.Run("scroll/"+page.name, scroll(page.y))
+	}
+}
+
+// BenchmarkOpenLargeRepository measures the first successful command(s)
+// and one frame on a fresh application state. Repository construction and
+// opening the containing repository for a file or Blame are not timed.
+func BenchmarkOpenLargeRepository(b *testing.B) {
+	dir := largeRepositoryFixture(b)
+	open := fmt.Sprintf(`{"path":%q}`, dir)
+	for _, kind := range []string{"file", "history", "blame"} {
+		b.Run(kind, func(b *testing.B) {
+			b.ReportAllocs()
+			b.StopTimer()
+			for range b.N {
+				b.Setenv("XGGIT_STATE_DIR", b.TempDir())
+				r := startBehaviorRun(b, newBehaviorRecorder(b, dir))
+				run := largeRepositoryCommands(b, r)
+				tt := ui.NewTester(r.a.view, 1400, 900)
+				if kind != "history" {
+					run("repo.open", open)
+				}
+				b.StartTimer()
+				switch kind {
+				case "history":
+					run("repo.open", open)
+				case "file":
+					run("workspace.open", `{}`)
+					run("file.select", `{"path":"large.txt"}`)
+					run("file.view", `{"mode":"source"}`)
+				case "blame":
+					run("file.blame", `{"path":"large.txt"}`)
+				}
+				tt.Frame()
+				b.StopTimer()
+				p := r.a.current().current()
+				if p.primaryJob.Err != "" || p.detailJob.Err != "" || p.fileJob.Err != "" ||
+					kind == "file" && (p.currentPath != "large.txt" || !p.hasSource()) ||
+					kind == "history" && p.timeline.Len() == 0 ||
+					kind == "blame" && p.blame.Count() != 50000 {
+					b.Fatalf("first %s frame unavailable: %s %s %s", kind, p.primaryJob.Err, p.detailJob.Err, p.fileJob.Err)
+				}
+				r.stop()
+			}
+		})
 	}
 }

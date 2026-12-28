@@ -8,11 +8,15 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 )
 
-func TestMergeListReadyWhileCountsRunAcrossTaskContexts(t *testing.T) {
+// A full merge expansion has enough files to start the path and count
+// reads separately. Both fixtures describe the same rename.
+func largeMergeFixture() (Comparison, []byte, []byte) {
 	oldID, newID, zero := strings.Repeat("a", 40), strings.Repeat("b", 40), strings.Repeat("0", 40)
 	var plain, renamed bytes.Buffer
 	for i := 0; i < 1024; i++ {
@@ -22,6 +26,11 @@ func TestMergeListReadyWhileCountsRunAcrossTaskContexts(t *testing.T) {
 	}
 	fmt.Fprintf(&plain, ":100644 000000 %s %s D\x00old\x00:000000 100644 %s %s A\x00renamed\x00", oldID, zero, zero, oldID)
 	fmt.Fprintf(&renamed, ":100644 100644 %s %s R100\x00old\x00renamed\x00", oldID, oldID)
+	return Comparison{Old: oldID, New: newID}, plain.Bytes(), renamed.Bytes()
+}
+
+func TestMergeListReadyWhileCountsRunAcrossTaskContexts(t *testing.T) {
+	c, plain, renamed := largeMergeFixture()
 	namesStarted, allowNames, countsStarted := make(chan struct{}), make(chan struct{}), make(chan struct{})
 	var countOnce sync.Once
 	binding := NewBinding(Executor{})
@@ -32,12 +41,12 @@ func TestMergeListReadyWhileCountsRunAcrossTaskContexts(t *testing.T) {
 			<-ctx.Done()
 			return gitResult{Err: ctx.Err()}
 		case slices.Contains(q.Args, "--raw") && slices.Contains(q.Args, "--no-renames"):
-			return gitResult{Output: plain.Bytes()}
+			return gitResult{Output: plain}
 		case slices.Contains(q.Args, "--raw"):
 			close(namesStarted)
 			select {
 			case <-allowNames:
-				return gitResult{Output: renamed.Bytes()}
+				return gitResult{Output: renamed}
 			case <-ctx.Done():
 				return gitResult{Err: ctx.Err()}
 			}
@@ -52,7 +61,6 @@ func TestMergeListReadyWhileCountsRunAcrossTaskContexts(t *testing.T) {
 	stage, endStage := context.WithCancel(ctx)
 	var cache MergeChanges
 	repo := &Repo{Path: "/test/merge"}
-	c := Comparison{Old: oldID, New: newID}
 	first, pending, err := cache.First(stage, owner, repo, c)
 	endStage()
 	if err != nil || len(first) != 1 || !pending.NeedsPaths() {
@@ -286,5 +294,106 @@ func TestPrefetchedDirectoryHasOneSlotAndKeepsRenameEndpoints(t *testing.T) {
 		if n != 1 {
 			t.Fatalf("%s is covered by %d ordinary groups", f.Path, n)
 		}
+	}
+}
+
+// The real Git test observes what the page shows after a cancel. Pin the two
+// possible interruption points separately so the assertions don't depend on
+// how fast Git returns the rename-aware list.
+func TestMergeExpansionCancellationStages(t *testing.T) {
+	for _, stage := range []string{"selection-ended", "waiting-for-names"} {
+		t.Run(stage, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				// Use the same raw merge format and threshold as the full-list test.
+				repo := &Repo{Path: "/test/merge"}
+				comparison, raw, _ := largeMergeFixture()
+				var listing, counting, countStopped atomic.Bool
+				binding := NewBinding(Executor{})
+				binding.runner = fakeGitRunner{run: func(ctx context.Context, q gitQuery) gitResult {
+					switch {
+					case slices.Contains(q.Args, "--numstat"):
+						counting.Store(true)
+						<-ctx.Done()
+						countStopped.Store(true)
+						return gitResult{Err: ctx.Err()}
+					case slices.Contains(q.Args, "--raw") && slices.Contains(q.Args, "--no-renames"):
+						return gitResult{Output: raw}
+					case slices.Contains(q.Args, "--raw"):
+						listing.Store(true)
+						<-ctx.Done()
+						return gitResult{Err: ctx.Err()}
+					}
+					return gitResult{}
+				}}
+				base := WithBinding(context.Background(), binding)
+				selection, stopSelection := context.WithCancel(base)
+				defer stopSelection()
+				task, cancelTask := context.WithCancel(base)
+				defer cancelTask()
+				var cache MergeChanges
+				first, pending, err := cache.First(base, selection, repo, comparison)
+				if err != nil || len(first) != 1 || !pending.NeedsPaths() {
+					t.Fatalf("failed to read the first file independently: %v, %v", first, err)
+				}
+				names := pending.names
+				defer names.stop()
+				synctest.Wait()
+				if !listing.Load() {
+					t.Fatal("name prefetch did not start")
+				}
+				if stage == "selection-ended" {
+					stopSelection()
+				}
+				type result struct {
+					files []File
+					next  *PendingMerge
+					err   error
+				}
+				answer := make(chan result, 1)
+				go func() {
+					files, next, err := pending.Expand(task, repo, comparison)
+					answer <- result{files, next, err}
+				}()
+				synctest.Wait()
+				if stage == "waiting-for-names" {
+					if !counting.Load() || countStopped.Load() {
+						t.Fatal("count worker not pending while waiting for names")
+					}
+					select {
+					case got := <-answer:
+						t.Fatalf("expansion finished without the file list: %v", got.err)
+					default:
+					}
+					cancelTask()
+					synctest.Wait()
+					if !countStopped.Load() {
+						t.Fatal("count worker survived a canceled expansion")
+					}
+					select {
+					case <-names.done:
+						t.Fatal("canceling the list task also stopped the selection's prefetch")
+					default:
+					}
+				}
+				select {
+				case got := <-answer:
+					if !errors.Is(got.err, context.Canceled) || got.files != nil || got.next != nil {
+						t.Fatalf("canceled expansion published a result: %+v", got)
+					}
+				default:
+					t.Fatal("expansion did not finish after cancellation")
+				}
+				if stage == "selection-ended" && counting.Load() {
+					t.Fatal("started counting after the selection ended")
+				}
+				stopSelection()
+				synctest.Wait()
+				select {
+				case <-names.done:
+				default:
+					t.Fatal("prefetch survived the end of its selection")
+				}
+			})
+		})
 	}
 }
