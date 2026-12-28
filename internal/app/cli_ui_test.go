@@ -8,8 +8,6 @@ import (
 	"testing"
 	"xggit/internal/feature/cli"
 
-	"github.com/egoist/mygo/ui"
-	"github.com/egoist/mygo/ui/editor"
 	"xggit/internal/automation"
 	"xggit/internal/cmdexec"
 	"xggit/internal/collaboration"
@@ -18,6 +16,9 @@ import (
 	"xggit/internal/graph"
 	"xggit/internal/sourceread"
 	"xggit/internal/stdreader"
+
+	"github.com/egoist/mygo/ui"
+	"github.com/egoist/mygo/ui/editor"
 )
 
 func cliUIFixture(t *testing.T) (*App, *page, func(cmdexec.Result) cmdexec.Result, automation.Request, automation.Request) {
@@ -66,11 +67,11 @@ func cliUIViewFor(t *testing.T, a *App, r automation.Request) cliUIView {
 func cliTestLineRef(t *testing.T, a *App, instance string, anchor collaboration.Anchor) string {
 	t.Helper()
 	repo := a.collaborationSpace(a.current())
-	b, err := a.cliSourceBinding(repo)
+	b, err := a.cliSources().Default(repo)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return a.rememberCLISource(instance, cliSourcePlan{repository: repo, binding: b},
+	return a.automation.references.Remember(instance, repo, b,
 		&sourceread.Reference{Anchor: anchor, Target: cli.AnchorTarget(anchor)})
 }
 

@@ -313,7 +313,7 @@ func (a *App) objectCollab(req automation.Request, r automation.ObjectRequest, t
 		if !ok {
 			return cli.Error("not_found")
 		}
-		return a.cliTodoReceipt(cli.TodoScope{Local: true, Instance: req.Instance, Aliases: map[string]string{repo.ID: repo.Alias}}, collaboration.Request{Repository: repo.ID}, t.Get("key"), result)
+		return a.cliReadAccess().Receipt(cli.TodoScope{Local: true, Instance: req.Instance, Aliases: map[string]string{repo.ID: repo.Alias}}, collaboration.Request{Repository: repo.ID}, t.Get("key"), result)
 	}
 	args := automation.TodoRequest{Repository: repo.ID, Limit: r.Limit, Cursor: r.Cursor}
 	req.Method = "cli.todo.list"

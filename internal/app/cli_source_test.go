@@ -95,7 +95,7 @@ func TestCLISourceReadsOldSideOffPageAndRechecksAccess(t *testing.T) {
 	a.prefs.AutomationContentRead = true
 	written := automation.TodoRequest{AtRef: first.SourceRead.SourceRef, Body: "a new fixed source discussion", RequestKey: "stage4-fixed"}
 	newThread := decode(call("cli.todo.create", written, ""))
-	a.automation.sourceRefs, a.automation.sourceOrder = nil, nil // runtime gone, durable receipts remain
+	a.automation.references = cli.ReferenceBook{} // runtime gone, durable receipts remain
 	if replay := decode(call("cli.todo.create", written, "")); replay.Ref != newThread.Ref || replay.Ref == "" {
 		t.Fatalf("retry did not recover the first publication: %+v", replay)
 	}

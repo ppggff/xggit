@@ -8,6 +8,7 @@ import (
 	"xggit/internal/cmdexec"
 	"xggit/internal/collaboration"
 	"xggit/internal/collaborationui"
+	"xggit/internal/feature/cli"
 	"xggit/internal/feature/discussion"
 	"xggit/internal/pagekind"
 	"xggit/internal/preferences"
@@ -47,7 +48,7 @@ func (a *App) collaborationModel(s *session, p *page, compact bool, override *co
 	}
 	m = projection.Render(m, state, input, &p.collaborationList, &p.collaborationRows, t)
 	if m.Publish != "" {
-		m.MentionAuthors = a.cliMentionAuthors(space)
+		m.MentionAuthors = cli.MentionAuthors(a.collaboration.store.MentionableAuthors(space))
 	}
 	return m
 }

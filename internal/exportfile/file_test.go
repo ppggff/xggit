@@ -221,3 +221,28 @@ func TestUnused(t *testing.T) {
 		t.Error("a path that cannot be looked at was accepted")
 	}
 }
+
+// Simulate a caller canceling at the final check, after the write and
+// explicit close. No dependency on the local disk's sync latency.
+type cancelBeforeReturn struct {
+	context.Context
+	cancel context.CancelFunc
+	checks int
+}
+
+func (c *cancelBeforeReturn) Err() error {
+	c.checks++
+	if c.checks == 3 {
+		c.cancel()
+	}
+	return c.Context.Err()
+}
+func TestCanceledAfterFlushIsNotHandedToCaller(t *testing.T) {
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	dir := t.TempDir()
+	f, err := Prepare(&cancelBeforeReturn{Context: ctx, cancel: cancel}, filepath.Join(dir, "out"), func(context.Context, io.Writer) error { return nil })
+	if f != nil || !errors.Is(err, context.Canceled) || len(leftovers(t, dir)) != 0 {
+		t.Fatal("late cancellation handed off or left a file", f, err)
+	}
+}

@@ -10,8 +10,9 @@ import (
 const cliPackage = "xggit/internal/feature/cli"
 
 var cliWriters = map[string][]string{
-	cliPackage + ".State":    {"app/automation.go:*App.reconcileAutomation", "app/automation.go:*App.syncCLIUsage", "app/cli_commands.go:cliHost.Coordinate"},
-	cliPackage + ".Revision": {"app/ui_command_types.go:*App.observeRevision"},
+	cliPackage + ".ReferenceBook": {"app/automation.go:*App.reconcileAutomation"},
+	cliPackage + ".State":         {"app/automation.go:*App.reconcileAutomation", "app/automation.go:*App.syncCLIUsage", "app/cli_commands.go:cliHost.Coordinate"},
+	cliPackage + ".Revision":      {"app/ui_command_types.go:*App.observeRevision"},
 	// A whole-runtime replacement would also replace the guarded value.
 	appsource.Path + ".automationRuntime": {},
 	appsource.Path + ".uiCommandRuntime":  {},

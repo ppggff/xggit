@@ -4,6 +4,7 @@ package app
 
 import (
 	"fmt"
+	"xggit/internal/feature/cli"
 
 	"xggit/internal/cmdkernel"
 	"xggit/internal/historyread"
@@ -30,7 +31,7 @@ type cliFindGuard struct {
 	indexKey            string
 }
 
-func (a *App) cliFindGuard(s *session, p *page, g cliScope, registered bool) cliFindGuard {
+func (a *App) cliFindGuard(s *session, p *page, g cli.Scope, registered bool) cliFindGuard {
 	v := cliFindGuard{availability: a.cliUIFindAvailability(s, p, g, registered)}
 	if v.availability != "available" {
 		return v

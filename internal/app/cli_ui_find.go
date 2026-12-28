@@ -15,9 +15,9 @@ import (
 
 type cliUIFindView = cli.FindView[UIHistoryWindow]
 
-func (a *App) cliUIFindAvailability(s *session, p *page, g cliScope, registered bool) string {
+func (a *App) cliUIFindAvailability(s *session, p *page, g cli.Scope, registered bool) string {
 	switch {
-	case !g.write || !registered:
+	case !g.CanWrite() || !registered:
 		return "collaboration_access_required"
 	case !a.foregroundPage(s, p):
 		return "view_not_foreground"
@@ -37,7 +37,7 @@ func (a *App) cliUIFindAvailability(s *session, p *page, g cliScope, registered 
 	return "available"
 }
 
-func (a *App) cliUIFindView(instance string, s *session, p *page, g cliScope, registered bool) cliUIFindView {
+func (a *App) cliUIFindView(instance string, s *session, p *page, g cli.Scope, registered bool) cliUIFindView {
 	guard := a.cliFindGuard(s, p, g, registered)
 	v := cliUIFindView{Availability: guard.availability, ViewToken: guard.token}
 	if v.Availability != "available" {
@@ -81,9 +81,9 @@ func (a *App) cliListSearchInputPending(s *session, p *page) bool {
 	return a.pendingDiscussionSearch(p)
 }
 
-func (a *App) cliUIFind(req automation.Request, r automation.UIRequest, g cliScope) automation.Response {
+func (a *App) cliUIFind(req automation.Request, r automation.UIRequest, g cli.Scope) automation.Response {
 	s := a.current()
-	if !g.write || s == nil || s.current() == nil || !a.cliUIRepository(g, a.collaborationSpace(s)) {
+	if !g.CanWrite() || s == nil || s.current() == nil || !a.cliUIRepository(g, a.collaborationSpace(s)) {
 		return cli.Error("permission_denied")
 	}
 	p := s.current()
@@ -155,7 +155,7 @@ func (a *App) cliUIFind(req automation.Request, r automation.UIRequest, g cliSco
 	return a.cliSearchResponse(req, s, p, g, find)
 }
 
-func (a *App) cliSearchResponse(req automation.Request, s *session, p *page, g cliScope, r *automation.UIFindRequest) automation.Response {
+func (a *App) cliSearchResponse(req automation.Request, s *session, p *page, g cli.Scope, r *automation.UIFindRequest) automation.Response {
 	v := a.cliUIFindView(req.Instance, s, p, g, true)
 	if v.Availability != "available" {
 		return cli.Error(v.Availability)
@@ -212,9 +212,9 @@ type cliSearchReceipt struct {
 	focus                    navigationFocus
 }
 
-func (a *App) cliUIFindResult(req automation.Request, id string, g cliScope) automation.Response {
+func (a *App) cliUIFindResult(req automation.Request, id string, g cli.Scope) automation.Response {
 	original := a.automation.ui.search
-	if !req.Local || !g.write || id == "" || id != original.operation {
+	if !req.Local || !g.CanWrite() || id == "" || id != original.operation {
 		return cli.Error("view_changed")
 	}
 	s := a.current()

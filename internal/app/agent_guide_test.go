@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"xggit/internal/feature/cli"
 
 	"xggit/internal/automation"
 	"xggit/internal/cmdexec"
@@ -33,7 +34,7 @@ func TestAgentGuideSettingsCopyFollowsLanguage(t *testing.T) {
 			tt.Frame()
 			text := tt.Clipboard()
 			id, _ := a.cliInstance()
-			for _, part := range []string{tc.opening, "guide --lang " + tc.lang, "status --brief --json", "ui state --json", id, cliPath(), automationDirectory()} {
+			for _, part := range []string{tc.opening, "guide --lang " + tc.lang, "status --brief --json", "ui state --json", id, cli.Path(), automationDirectory()} {
 				if strings.Count(text, part) != 1 {
 					t.Fatalf("expected one %q in handoff: %q", part, text)
 				}

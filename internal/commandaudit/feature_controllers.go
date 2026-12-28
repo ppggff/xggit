@@ -93,6 +93,25 @@ var controllerRules = map[string]controllerRule{
 		"WithCompleted": {"app/command_sequence_execution.go:*App.finishSequenceRun"},
 	}},
 
+	cliPackage + ".ReferenceBook": {host: true, steps: map[string][]string{
+		"Sources":   {"app/cli_source.go:*App.cliSources"},
+		"Selection": {"app/cli_ui_state.go:*App.cliUISelection"},
+		"Remember":  {"app/object_git.go:*App.finishObjectGit"},
+		"Reference": {"app/cli_marks.go:*App.cliMarkTarget", "app/cli_ui_show.go:*App.cliShow"},
+	}},
+	cliPackage + ".SourceRead": {host: true, steps: map[string][]string{
+		"Prepare": {"app/cli_source.go:*App.queryCLISource"},
+		"Read":    {"app/cli_source.go:*App.queryCLISource"},
+		"Respond": {"app/cli_source.go:*App.queryCLISource"},
+	}},
+	cliPackage + ".Excerpts": {host: true, steps: map[string][]string{
+		"Prepare": {"app/cli_composite.go:*App.queryCLICompositeExcerpt"},
+		"Read":    {"app/cli_composite.go:*App.queryCLICompositeExcerpt"},
+		"Publish": {"app/cli_composite.go:*App.queryCLICompositeExcerpt"},
+	}},
+	cliPackage + ".Todos": {host: true, steps: map[string][]string{
+		"Execute": {"app/cli_todo.go:*App.executeCLITodo"},
+	}},
 	cliPackage + ".State": {host: true, free: []string{"ReportVisible", "Groups", "Mark"}, steps: map[string][]string{
 		"WithReport":     {"app/automation.go:*App.syncCLIUsage"},
 		"WithoutContent": {"app/automation.go:*App.reconcileAutomation"},
@@ -1080,6 +1099,9 @@ func checkFeatureControllers(r *Report, packages []*appsource.Package) {
 							name := typeName(pkg.Info.TypeOf(v.X))
 							if _, ok := commandWindowWriters[name]; ok && !slices.Contains(commandWindowAddresses[name], owner) {
 								issue("shares command window or sequence state")
+							}
+							if name == cliPackage+".ReferenceBook" && owner != "app/cli_source.go:*App.queryCLISource" {
+								issue("shares CLI reference book")
 							}
 							if name == cliPackage+".State" || name == cliPackage+".Revision" {
 								issue("shares CLI state or revision")

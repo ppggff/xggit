@@ -7863,8 +7863,8 @@
     },
     "internal/app/collaboration_host.go:*App.collaborationModel": {
       "kind": "execution",
-      "digest": "950057a2e38a2bd6e5c2388ea15329277868f4a42c08eb2c80f924d9220c65c3",
-      "reason": "宿主提供显示版本、语言、布局与已核对工作区位置，由功能生成脱离缓存的渲染模型。"
+      "digest": "44d169179edc466443e463c5d653df2d7c928f65f74b34e579ec552a79e3fec5",
+      "reason": "宿主提供显示版本、语言、布局与已核对工作区位置，由功能生成脱离缓存的渲染模型。 同一仓库的可提及作者由 CLI 只提取公开编号和显示名。"
     },
     "internal/app/collaboration_host.go:*App.consumeCollaborationActions": {
       "digest": "2d73880e058ded5372aeca648f4c2dc0e7840f1d7176ed0d9e7d6a7fbf6b1fac",
@@ -8432,9 +8432,9 @@
       "reason": "纯文字区间到 MyGo Span 构造。仅获准构造展示值，无法访问原生事件、业务数据或存储。"
     },
     "internal/app/cli_ui.go:*App.executeCLIUI": {
-      "digest": "39ae24c1208db99d6cb9a08b20daa082cfc7fdd43d02a94e96c0084ac3e05ba6",
+      "digest": "6e045cb4d2f2e020d9624a7a12b37d75d24cf33c8b278f42bed5af67a515884c",
       "kind": "execution",
-      "reason": "先核对连接和授权，再将作者、作用域及写权限交给固定的 UI 请求表。"
+      "reason": "先验实例与授权。按 Scope 取作者、写权限和注册状态，再走完整 UI 分派表。"
     },
     "internal/app/cli_ui_find.go:*App.cliListSearchInputPending": {
       "digest": "eb3367d4bb372f68b36b7e757bae65947a841d799c1c7a6b7dc02695fc78ee20",
@@ -8442,24 +8442,24 @@
       "reason": "CLI 检查待办搜索是否仍有输入，继续按原挂载与页面核验。"
     },
     "internal/app/cli_ui_find.go:*App.cliUIFind": {
-      "digest": "8966bbe9248271d5ae261e0ca2d537272cd9d7c40ae2225d34db1fd813d50b94",
+      "digest": "5d49464f7e3dfb903b080f9a72d913f776ec7fe4d248f1656a3fd020e805a58b",
       "kind": "execution",
-      "reason": "非历史查找只提交地址、方向、模式和查询，历史路径仍采用独立准备结果。"
+      "reason": "非历史查找只提交地址、方向、模式和查询，历史路径仍采用独立准备结果。 从 Scope.CanWrite 读取原授权，当前仓库与查找令牌核对不变。"
     },
     "internal/app/cli_ui_find.go:*App.cliUIFindAvailability": {
       "kind": "execution",
-      "digest": "03a11ce3707701b1dbbfcaffeb64a0e501152055a3cd0b33f1910c5c5e16b67e",
-      "reason": "CLI 查找可用性只读取原命令窗口显隐及结果来源。"
+      "digest": "7267c1aa6c39f8455734c242339427a8af0d81a5c1e036f2648a36b5adb8e69f",
+      "reason": "CLI 查找可用性只读取原命令窗口显隐及结果来源。 写准入仍同时要求协作权限和注册作者。"
     },
     "internal/app/cli_ui_find.go:*App.cliUIFindView": {
       "kind": "execution",
-      "digest": "ccd6b08d57f1fb9f2bd8604c2b2d8faf976b663d74e8fdc6ed9e0f5f03f102ae",
-      "reason": "依据列表守卫与所显示的历史或讨论索引返回位置，不读取文件正文。"
+      "digest": "7a0700ae88a4062d609d11c0ef943dcad7b4b04606cf7e9ad111f482aca65825",
+      "reason": "依据列表守卫与所显示的历史或讨论索引返回位置，不读取文件正文。 查找守卫复用同一 cli.Scope。"
     },
     "internal/app/cli_ui_state.go:*App.cliUIState": {
-      "digest": "a51fcd0c4384e4df22c4f7e4cee5890340002094388b9a82113cab3e26239864",
+      "digest": "0419201bf79ce7a93a4b8b0d4bde851024548d6488bd17f7161adbdfadff3c21",
       "kind": "execution",
-      "reason": "先解析授权页面，不可访问时只返回原空摘要；其余内容按登记顺序读取。"
+      "reason": "先解析授权页面，不可访问时只返回原空摘要；其余内容按登记顺序读取。 将已查明的 cli.Scope 用于本次摘要，不另发请求。"
     },
     "internal/app/list_find.go:*page.historyFindPlan": {
       "kind": "execution",
@@ -9043,13 +9043,13 @@
     },
     "internal/app/cli_ui_show.go:*App.cliShowAvailability": {
       "kind": "execution",
-      "digest": "18349d0f2534a01e7985abcd040c7d675b1fe53741fa720767040dc0d1b2870d",
-      "reason": "前台面板与连接能力控制显示命令可用性。"
+      "digest": "03be316735189da1e70dd7d4b2cce9afd75f0ef7d1badba19febaf86ebd9c876",
+      "reason": "前台面板与连接能力控制显示命令可用性。 协作写入和已登记作者两个条件同时成立才准入。"
     },
     "internal/app/cli_ui_show.go:*App.cliShow": {
       "kind": "execution",
-      "digest": "9ea2fef17fab50cf7c0098a2c70eb77a7525d51ac020a5eb1bd6d1276b65b09e",
-      "reason": "CLI 展示使用已解析页面和调用方视图令牌，来源仍为自动化。"
+      "digest": "50999036ec6aa10c8b4e2f699092046cf2c8aa309de4cb12f64922a651d99671",
+      "reason": "CLI 展示使用已解析页面和调用方视图令牌，来源仍为自动化。 将同一授权修订号记录在原显示计划里。 正文目标由 ReadAccess.Target 解析，引用或默认来源均从当前准入取值，仍提交 ui.show。"
     },
     "internal/app/cli_marks.go:*App.cliMarkSetAvailability": {
       "kind": "execution",
@@ -9058,8 +9058,8 @@
     },
     "internal/app/cli_marks.go:*App.cliMark": {
       "kind": "execution",
-      "digest": "d92ca4e3b5ee274cb183c339d4a5d05e83d93525610bf534c0d4e917db236f36",
-      "reason": "先查组的作者、仓库、修订及视图；全部目标核验后才保留编号并提交稳定标记命令。"
+      "digest": "8a22245b1e031f1c2d0f0e87b5bbb1b19ec3611c6d8bb01dfef6f7435543e4b8",
+      "reason": "先查组的作者、仓库、修订及视图；全部目标核验后才保留编号并提交稳定标记命令。 标记携带同一授权快照的 Revision()，原有效性和发布顺序不变。"
     },
     "internal/filebodyui/runtime.go:*Runtime.mountedReader": {
       "kind": "execution",
@@ -9753,23 +9753,23 @@
     },
     "internal/app/automation.go:*App.reconcileAutomation": {
       "kind": "execution",
-      "digest": "f9ef746f2fb33597ecb22f5bb2369b4f1f49ae10931c52aabd084a6c7a391e2d",
-      "reason": "按开关和会话存储状态管理服务，关闭清空本次运行的引用，撤销正文访问时移除含行号的组。"
+      "digest": "b45a68b4cd650d05efe8b989960a9227ca9581259583453de24fbfec1c8bebab",
+      "reason": "按 PlanListener 保留停服、清理、重建及锁检查的先后关系，关闭时同步清空该次运行的引用登记表与标记，不保留过期索引。"
     },
     "internal/app/cli_local.go:*App.cliAccess": {
       "kind": "execution",
-      "digest": "0b8908f9065846b08b4ce567806ec3fb4b53157e1fd6633aab3ecbb3a100e02f",
-      "reason": "本机连接只允许有效目录条目，只有正式发表请求可创建共享作者，查询不写作者。 Reads the catalog through the engine of its feature; the function is otherwise the same."
+      "digest": "25485cf106089ae8b65da41ee6459045529a8a10334675f58993915dc21c8f94",
+      "reason": "把当前授权存储、开关和仓库目录接给 Authorize，不跨请求复用。"
     },
     "internal/app/cli_local.go:*App.cliActorLive": {
       "kind": "execution",
-      "digest": "0fdafe48ee05e6608f3051f193a7510f8268c5a334eac1a629321135011c501b",
-      "reason": "本机操作者复核开关及仓库存续，旧记录仍按原作者校验。 Reads the catalog through the engine of its feature; the function is otherwise the same."
+      "digest": "89c66ccb8bf63a432e72d2abfab9dd68ea37156028e0a69188db64625ef60851",
+      "reason": "带原作者、版本及是否导航调用 ActorLive，使用当前开关和目录重新核对。"
     },
     "internal/app/cli_local.go:*App.prepareLocalRequest": {
       "kind": "execution",
-      "digest": "046113aea35651c0c30b9f1dca78e698701a637d4a52696e43c09123121857d4",
-      "reason": "本地简写在首次异步交接前冻结，按公开实例、仓库和前台视图检查后填回当次请求。"
+      "digest": "ee8e625dab7bf44b3b55b4fd16379cbbbdb338946327221f2a8b0198287258cc",
+      "reason": "先核对实例，再用当前仓库和讨论解析短地址。查找令牌仍单独认证并读取 cliFindGuard。"
     },
     "internal/app/object.go:*App.objectApp": {
       "kind": "execution",
@@ -9778,8 +9778,8 @@
     },
     "internal/app/object.go:*App.objectCollab": {
       "kind": "execution",
-      "digest": "d7893b8a39aa0ed3c35c4344d822de70980dea627c89101d1d216b4484212894",
-      "reason": "讨论对象打开 Todo 仍给出实际仓库来源和当前页面。"
+      "digest": "a793764853c495c05ad3e35aa0fa7511cbc104e557463294bd21a0dbe5d6b3e3",
+      "reason": "讨论对象打开 Todo 仍给出实际仓库来源和当前页面。 只读回执使用原本机实例和目录别名，查询端口无提交能力。"
     },
     "internal/app/object.go:*App.queryObject": {
       "kind": "execution",
@@ -9788,13 +9788,13 @@
     },
     "internal/app/object_git.go:*App.finishObjectGit": {
       "kind": "execution",
-      "digest": "024fe678d9cf45f8d050a72b079925e9799b211a3bc0f2ce1a58edad628d158a",
-      "reason": "Git 对象读完仅从既定所有者与解析路径构造提交或文件跳转。"
+      "digest": "3473434a70f8dfbe769f771e1b92ed279a021599830032f52f6edb14a2fc3722",
+      "reason": "核对原始绑定后在当前引用簿登记来源，打开和标记仍核对活动页和视图并通过原命令。"
     },
     "internal/app/object_git.go:*App.planObjectGit": {
       "kind": "execution",
-      "digest": "cc834926438c276c68528ba11034c84a4fe9c67601fd7f85aa6816f27a347864",
-      "reason": "以当前工作树和固定执行器建立读取计划，提交列表取已应用历史范围，工作线程不持有会话。"
+      "digest": "fce8c86ea10b1f15d7c2013ac364c57e6802e79c8393951d92b2aeaf3470a0a3",
+      "reason": "以当前工作树和固定执行器建立读取计划，提交列表取已应用历史范围，工作线程不持有会话。 通过 Sources.At 取得已登记工作树，实际执行绑定仍由窗口创建。"
     },
     "internal/app/object_ui.go:*App.checkObjectView": {
       "kind": "execution",
@@ -9898,8 +9898,8 @@
     },
     "internal/app/cli_ui_find.go:*App.cliSearchResponse": {
       "kind": "execution",
-      "digest": "bf6f29b15ca11c0a371d24538cd3f4616a05297bfb1f87246f1a4432d56e738e",
-      "reason": "按当前页的历史、定位和后台过滤状态返回搜索摘要，等待中不重复改变条件。"
+      "digest": "bcf304858fcbc03d4dc296bf9fc75244eb93b92cea0c7b9608640ed25bf2fed5",
+      "reason": "按当前页的历史、定位和后台过滤状态返回搜索摘要，等待中不重复改变条件。 响应仍由发起请求的 cli.Scope 限制。"
     },
     "internal/app/history_locate.go:*page.applyLocateMove": {
       "kind": "execution",
@@ -9998,8 +9998,8 @@
     },
     "internal/app/cli_find_guard.go:*App.cliFindGuard": {
       "kind": "execution",
-      "digest": "8789976ee6b97e9de415c1620582cc3082f2479856f3c77e200be568bd0c8c0a",
-      "reason": "CLI 查找令牌沿用原仓库、页面、列表查询、查找修订与投影代次，分支键仍参与核对。"
+      "digest": "98c8aa3471d2adcf652f5385b3a61052d50833fe69d6b11ae8795cc8d2f32e46",
+      "reason": "CLI 查找令牌沿用原仓库、页面、列表查询、查找修订与投影代次，分支键仍参与核对。 授权参数改由 cli.Scope 提供，令牌正文不变。"
     },
     "internal/app/cli_find_guard.go:*page.cliHistoryFindToken": {
       "kind": "execution",
@@ -17258,8 +17258,8 @@
     },
     "internal/app/settings_host.go:*App.settingsCLI": {
       "kind": "execution",
-      "digest": "8f36e7253cfc30d99b4d71b160b279d8bb0ee06513b8597caa5d65930207a3b1",
-      "reason": "Collects what the window says about the connection for xggitctl. It reads and changes nothing."
+      "digest": "14db65b468ccb32702067091e6e09bcf0ab118dfc0c23bb320f427b552da2f39",
+      "reason": "Collects what the window says about the connection for xggitctl. It reads and changes nothing. 设置页仍显示当前应用随包路径。"
     },
     "internal/app/settings_host.go:*App.settingsFrame": {
       "kind": "execution",
@@ -32023,8 +32023,8 @@
     },
     "internal/app/automation.go:*App.automationState": {
       "kind": "execution",
-      "digest": "5ce19bf821d71facfde12a1cf12ada6ad1cc5228a05644d0b6a1bdd5ae5a452b",
-      "reason": "汇总当前有效标记、反馈、使用报告、协议和路径，保持实例与运行号来源，不返回报告内容。"
+      "digest": "87b498c6bc35caab3e8c2e002219ba92273da7f583da85635ff7cfcfbdebba2a",
+      "reason": "窗口提供实际实例、活动页标记数、报告可见性与设置，ServiceStatus 读取现有服务计数，不启动或更改监听。"
     },
     "internal/app/automation.go:*App.readAutomation": {
       "kind": "execution",
@@ -32078,8 +32078,8 @@
     },
     "internal/app/automation_routes.go:init": {
       "kind": "execution",
-      "digest": "9055dcd819494a83d6460f4bea106fbd2e5a56a00dfbfb59e3a5ad446a57185a",
-      "reason": "登记固定的服务方法、前台操作及有序摘要函数，均为未绑定实例的函数，登记时不执行请求。"
+      "digest": "636070b95b2a6570ec90cad1d624c8c5e2f424ecb3e81960d9de4b6b37739e19",
+      "reason": "登记固定的服务方法、前台操作及有序摘要函数，均为未绑定实例的函数，登记时不执行请求。 UI 路由只将准入的只读 cli.Scope 传给已有处理器，不保存窗口或凭据。"
     },
     "internal/app/cli_commands.go:cliHost.Before": {
       "kind": "execution",
@@ -32136,65 +32136,35 @@
       "digest": "160e3aa72e86834dc6cb184b9b37df186630c9f8fe738d66602f32d81f478e33",
       "reason": "校验前台、受理凭据和原视图后才准备跳转，任务、撤销和回执归原页面读取。"
     },
-    "internal/app/cli_composite.go:*App.compositeGitReference": {
-      "kind": "execution",
-      "digest": "6557b62a5f2a9a37b5cd94c1963f761c5069b6b74ee316d5571b5a1294b34baa",
-      "reason": "组合条目从已登记 Git 引用重建目标前核对仓库和来源绑定。"
-    },
-    "internal/app/cli_composite.go:*App.compositeMarkItem": {
-      "kind": "execution",
-      "digest": "7a7c374ba6b6d1bcdaf08bc37a34d0ec96ef53dc01def713c43d2edba8a1defb",
-      "reason": "保存标记时分别核对讨论、选区和固定代码行，正文权限和原版本限制保留。"
-    },
-    "internal/app/cli_composite.go:*App.planCLIComposite": {
-      "kind": "execution",
-      "digest": "5d3676f332c16bc663190994fb997cda358dc2bd7382dafd2f0f6ceef047ef28",
-      "reason": "组合写入先查原请求回执，再校验修订与每项来源，准备结果仅含待提交的协作请求。"
-    },
     "internal/app/cli_composite.go:*App.queryCLICompositeExcerpt": {
       "kind": "execution",
-      "digest": "a514bfb3e7d16aaec182c693a3aaad0d820b454d561a0f58366d701a7cbfb2bd",
-      "reason": "摘录后台读取携带已解析绑定，回到界面线程重查授权、请求重放、条目和来源后才提交。"
-    },
-    "internal/app/cli_composite.go:*App.resolveCLIItem": {
-      "kind": "execution",
-      "digest": "ef88be646a1d214d4d778cd36be9d4a745367c04cebfdcfa3f8eb25aed00c7f4",
-      "reason": "按授权的仓库、事项、已读源码或可见标记解析条目，拒绝跨仓库或失效引用。"
+      "digest": "1149a595762e5c24f8a86333a078511eb5bf0db78974216b827e335a0d039e74",
+      "reason": "准备和提交两次回界面线程分别验实例和当前权限，独立绑定交给 Excerpts.Read，不传活动页面给后台。"
     },
     "internal/app/cli_composite.go:*App.resolveNativeMarkSave": {
       "kind": "execution",
-      "digest": "9ed35313406568bd6091158188630be4756552d44196b4b92adafff9c92c9e81",
-      "reason": "原生保存限定组合更新及原视图，重新匹配仍然有效的标记编号。"
+      "digest": "6417f42b632d54d19f07344bd796216eba5e59c82d82bd501cc0398ed7c11544",
+      "reason": "只把同一页面的阅读令牌、活动标记与来源接到 NativeMark，入口仍在讨论更新命令中。"
     },
     "internal/app/cli_connection.go:*App.cliAgentCommand": {
       "kind": "execution",
-      "digest": "b8ea80b3270b0bb46b0e4ada0ea0dd0dd1fabbd8aeca88e2a921820081ff1a49",
-      "reason": "只构造本地实例的调用说明，不替用户运行外部程序。"
+      "digest": "471bbad3eed12fb3f17fbf4711e04aa190e4809772b9633a91679b1fbfc1a2a9",
+      "reason": "传入当前实例和状态目录，仅按原规则产生指令文本。"
     },
     "internal/app/cli_connection.go:*App.cliConnectionText": {
       "kind": "execution",
-      "digest": "b2d330b5c1698e41f8fbfd2ea91198f5eeeabb313ba608a4e20b816e076496f3",
-      "reason": "用已打开目录和协作公开编号构造连接文字，保留当前讨论引用，不触发操作。"
+      "digest": "2ccdd1b0d1f5fa2a51a894e4e5468d9dd00dab7383b615546cf35651c753d0cd",
+      "reason": "仅在实例可用时读取当前选中的讨论与公开编号，返回含可选地址的状态指令。"
     },
     "internal/app/cli_connection.go:*App.cliInstance": {
       "kind": "execution",
       "digest": "075a40677f803402b90942f8a06f95214b1dc8ee0bdc79baa28e9932a7265ab9",
       "reason": "从协作存储取公开实例身份，未就绪时返回原错误。"
     },
-    "internal/app/cli_connection.go:*App.cliStatus": {
-      "kind": "execution",
-      "digest": "95a4a477e6b044e916869b6d9272964af785d0a17c123c92c233a954787ed157",
-      "reason": "状态列表按授权过滤并按仓库身份排序，打开标志由当前会话集合计算。"
-    },
     "internal/app/cli_connection.go:*App.executeCLI": {
       "kind": "execution",
-      "digest": "766c825e61068b4b5042abdcdb0fe57ae5af9c7716f6a66684972d29ca4fe735",
-      "reason": "核对协议、运行和实例后分派状态、作者管理或待办；作者变更仍由协作存储处理。"
-    },
-    "internal/app/cli_connection.go:cliPath": {
-      "kind": "execution",
-      "digest": "6a25ba1cd72d5638a2892e9fb3f5c00b025ec100154df840f69a763e6b9300fb",
-      "reason": "仅从当前可执行文件和平台推导同目录的 CLI 路径。"
+      "digest": "b6d7d3d456f8f8929e94a61d6cda11aef86f5f895383467e0c3af94707f27bb8",
+      "reason": "读取真实例并把运行号、授权存储和当前会话迭代器接给 Serve，Todo 执行入口不变。"
     },
     "internal/app/cli_mark_projection.go:*App.cliBodyMarks": {
       "kind": "execution",
@@ -32228,8 +32198,8 @@
     },
     "internal/app/cli_marks.go:*App.cliMarkTarget": {
       "kind": "execution",
-      "digest": "74f6ce50e1530ac7bbd53a6bd35d34512d4fe84f5a42fcf9b92b6985f44a0b2e",
-      "reason": "先查区域，再核对正文权限、文件来源、文档和行指纹；过期选区不得改作普通行标记。"
+      "digest": "d128a1ae0e1fd7a817d7498e91e999723787846afb4622e6e29e8bacf991560b",
+      "reason": "先查区域，再核对正文权限、文件来源、文档和行指纹；过期选区不得改作普通行标记。 从当前引用表取目标，仍逐次校验正文许可、原仓库与实时绑定。"
     },
     "internal/app/cli_marks.go:*App.submitCLIMark": {
       "kind": "execution",
@@ -32246,85 +32216,25 @@
       "digest": "24d1ee9d8cf09667834ced449f3f7b978bffe25ef0fa3c13e238124a766b52c0",
       "reason": "报告显示限于连接设置页及同一设置会话，切换后旧会话不适用。"
     },
-    "internal/app/cli_source.go:*App.cliBindingAt": {
-      "kind": "execution",
-      "digest": "99fc72bb30a0cab92ee1ebdadd00ad31d15f97f9c389fd12a8dcf5342723a1d7",
-      "reason": "从目录快照核对已登记来源和工作树，仅改变返回绑定副本的位置。"
-    },
-    "internal/app/cli_source.go:*App.cliBindingForSource": {
-      "kind": "execution",
-      "digest": "44d9fb74873cd7a32f1513cef96864bc8006ce2716e2b4a6d083c973e23ed4d8",
-      "reason": "从已登记来源核对执行器能力、身份和绑定键，失败返回原授权或能力错误，不读取 Git。"
-    },
-    "internal/app/cli_source.go:*App.cliGitReference": {
-      "kind": "execution",
-      "digest": "d5efd6e4a7536087a67b859dc1a39a72964c4ad996706f4ee896c769cff6ce68",
-      "reason": "只查本次运行登记的 Git 引用，缺失即按过期处理，不尝试用路径补读。"
-    },
-    "internal/app/cli_source.go:*App.cliSourceBinding": {
-      "kind": "execution",
-      "digest": "36aed0a86e03df32f72de97c48b3da3915493c4051baa79f31ea00b6e28bb2ef",
-      "reason": "以默认来源键调用相同的仓库来源绑定解析。"
-    },
-    "internal/app/cli_source.go:*App.cliSourceBindingCurrent": {
-      "kind": "execution",
-      "digest": "442b9a0f6dda4087d846456439d8bffaa0a1dad8fbba4eea57d5541d71924613",
-      "reason": "用原来源及工作树重新解析并比较整个绑定值，未找到或执行器变化均拒绝。"
-    },
-    "internal/app/cli_source.go:*App.cliSourceDiscussion": {
-      "kind": "execution",
-      "digest": "7b0cf5dc1e002ea5865006cbfed852828fc41d7d77a923b62be55db916492768",
-      "reason": "先核对待办可见范围，再从已发布条目、组合引用或固定锚点确定来源；失败保留讨论结果。"
-    },
     "internal/app/cli_source.go:*App.cliSourceIdentity": {
       "kind": "execution",
-      "digest": "b46cf82238033e9353f47dad84172ac51abde114bb28324471c0d1d54df7b4da",
-      "reason": "协议、公开实例和本次运行须全部一致，错误在页面读取前返回。"
-    },
-    "internal/app/cli_source.go:*App.cliSourceTarget": {
-      "kind": "execution",
-      "digest": "da8d6a8710880346f645dd4f563be90dcb67f5105f7a1f4cf382f1e826f8c5a3",
-      "reason": "代码目标由授权范围、已登记引用及稳定版本共同确定，过期或跨仓库目标不会交给读取器。"
+      "digest": "f8c12f6aff654671cf4ca61bd284541b2f188b43de72766c5366a7886daf9c67",
+      "reason": "先查实际实例。Connected 延迟获取当前运行号以保持协议和实例检查的短路顺序。"
     },
     "internal/app/cli_source.go:*App.queryCLISource": {
       "kind": "execution",
-      "digest": "f4123436b49eadacbfdc614445d7ba745ec21adfd1488e8449f8b6292e02de91",
-      "reason": "进入与发布均在界面线程复核实例、权限和绑定。后台只携带已解析的源目标，失败不安装内容。"
-    },
-    "internal/app/cli_source.go:*App.rememberCLISource": {
-      "kind": "execution",
-      "digest": "38b8e5f008c61d631589ac7f34b9df250e46ed5d8eeb7411f8eac95d5d892e12",
-      "reason": "仅把已接受来源复制到本次运行的有限引用表，按原顺序淘汰最早登记的引用。"
-    },
-    "internal/app/cli_todo.go:*App.cliMentionAuthors": {
-      "kind": "execution",
-      "digest": "5df40bba1e061e6333d5ae3a52204c4c6c91a8a2684cd49b085c0623bf505a3c",
-      "reason": "只从授权协作空间取可提及的作者编号和显示名。"
-    },
-    "internal/app/cli_todo.go:*App.cliTodoAccess": {
-      "kind": "execution",
-      "digest": "4bb54f12a85cbd20aef8f9f03d6df369299c4a0397636071347b9e80a9fa22c4",
-      "reason": "校验可写权限、作者、活动目录、仓库范围及实例，发布只含允许空间的待办快照。"
-    },
-    "internal/app/cli_todo.go:*App.cliTodoReceipt": {
-      "kind": "execution",
-      "digest": "28bd8fda58ababa2cec931504501119fbfd43e3e6a3de14b6136f7df129079fd",
-      "reason": "将原协作回执翻译为公开编号与稳定引用，分别保留本地对象和外部 CLI 响应。"
+      "digest": "f7b37f1b06ebaf105bd8fb326e4f25158356038c42d3d04ca95170ef71bd39ec",
+      "reason": "初次准入创建独立绑定，后台只接收 SourceRead。返回时先验实例，提供新权限和本次运行引用簿，授权通过后才登记位置。"
     },
     "internal/app/cli_todo.go:*App.executeCLITodo": {
       "kind": "execution",
-      "digest": "8ba25ac3b1cdf8650cb7692a4a53905f2c45d8d492f18f6d3f762fce44b5842c",
-      "reason": "待办读只访问授权快照。创建及更新核对来源和原请求回执，多次调用不重复写入。"
-    },
-    "internal/app/cli_todo.go:*App.publishCLITodo": {
-      "kind": "execution",
-      "digest": "06c770865732406464aecbe372fbfe9206b57c2751c3b20e4a5f132a38f81e8e",
-      "reason": "校验提及的作者，按待办准备结果把动作和参数交给唯一的协作提交路径。"
+      "digest": "e6dff6e9dee1292856fb6ad64355a3abb8ce5379a95e1f431b790fae01ce2db9",
+      "reason": "用当前连接服务执行已分派的五种 Todo 请求，不单独发布状态。"
     },
     "internal/app/cli_todo.go:*App.submitCLITodo": {
       "kind": "execution",
-      "digest": "7e95dceb9ad52d985765d2985c94f2c965b6061d9afb168afcba48430ea3e6ff",
-      "reason": "CLI 待办参数校验与序列化完成后才绑定发布者，并在所有返回路径释放身份。"
+      "digest": "d86f2465fe6c2c3ada3b17416c0d46f4d0e5e7fc1acae038d79820637e25d3a2",
+      "reason": "将作者和来源绑定在本次发布期间，仍经 ExecuteUICommand，以 automation 提交参数并保证退出时清除上下文。"
     },
     "internal/app/cli_ui.go:*App.queryCLIUI": {
       "kind": "execution",
@@ -32333,8 +32243,8 @@
     },
     "internal/app/cli_ui_find.go:*App.cliUIFindResult": {
       "kind": "execution",
-      "digest": "070c62f5b6571940a0bfa20ad377508f3a93bc001aeb52945dc57fe9f04fded9",
-      "reason": "结果方法只查原查找回执，重验仓库授权、页面和焦点，过期不重新执行。"
+      "digest": "18419dcfdd66302f34a1cd54b3d3ca9c7019571c789aa219b3dc1b109abb9d31",
+      "reason": "结果方法只查原查找回执，重验仓库授权、页面和焦点，过期不重新执行。 通过 Scope.CanWrite 核对协作权限，本机限制与操作号检查不变。"
     },
     "internal/app/cli_ui_show.go:*App.applyCLIShow": {
       "kind": "execution",
@@ -32343,13 +32253,13 @@
     },
     "internal/app/cli_ui_show.go:*App.cliShowCurrent": {
       "kind": "execution",
-      "digest": "463be7a6c3b63ed8ff806dfb07d7babb86beed6a553c2d1290dcc9d35d383017",
-      "reason": "检查原作者资格、页面来源、组合条目与视图是否仍匹配，不导航。"
+      "digest": "39362fa715275e654a187b647fb6c88f3b52769220b2c6056e500b1771c72e2c",
+      "reason": "检查原作者资格、页面来源、组合条目与视图是否仍匹配，不导航。 原作者、页面和令牌核对后仍以 Sources.Current 重新比对完整来源。"
     },
     "internal/app/cli_ui_show.go:*App.cliShowResult": {
       "kind": "execution",
-      "digest": "b0fd43fbc86b14ba57b5102bf16a7dc65b745b4c1d71b6c4c91d96254208866b",
-      "reason": "观察既有命令与目标最终状态，区分已到达、已失效和仍未完成，不再次发起跳转。"
+      "digest": "12be5b8fac51680c0f5c69d90ac7bbc9a908ab95129f6d134abc0b2ab751619a",
+      "reason": "观察既有命令与目标最终状态，区分已到达、已失效和仍未完成，不再次发起跳转。 改为 Scope.CanWrite，结果仍逐次核对原客户、作者、仓库和授权版本。"
     },
     "internal/app/cli_ui_show.go:*App.prepareShowIntent": {
       "kind": "execution",
@@ -32363,8 +32273,8 @@
     },
     "internal/app/cli_ui_state.go:*App.cliUIPage": {
       "kind": "execution",
-      "digest": "81e590c2e176fc9026ff88f056363ba85b7aeef301b77b4f7bc8d4e0f21ce481",
-      "reason": "查指定页或前台页时检查所属协作空间，保持无目标与无访问权的区别。"
+      "digest": "62622b598dffaed3b3a138b865619ac8201a741d56ded0715d9098c0137995bb",
+      "reason": "查指定页或前台页时检查所属协作空间，保持无目标与无访问权的区别。 目标页查询使用同一 cli.Scope。"
     },
     "internal/app/cli_ui_state.go:*App.cliUIRegions": {
       "kind": "execution",
@@ -32373,13 +32283,13 @@
     },
     "internal/app/cli_ui_state.go:*App.cliUIRepository": {
       "kind": "execution",
-      "digest": "72f99c4153b91ea34631ba238f17536d88b6a764fdbb32486ff786e3620a1903",
-      "reason": "同时检查授权范围、目录条目存在和未归档，不按本地路径旁路。"
+      "digest": "14013e6cdf91f3aadd2fb99b1d2eb7906c9639d386498c01e9b8b120735d4659",
+      "reason": "以当前目录和原请求的 Scope 同时限制仓库。没有目录、越权或归档都拒绝。"
     },
     "internal/app/cli_ui_state.go:*App.cliUISelection": {
       "kind": "execution",
-      "digest": "29fe131bb09ffe53242b414730aeec28fd80741b39e83b560d2b3ca9acb85c7b",
-      "reason": "读取当前组件选区，按文档、姿态与已解析来源登记引用，复用同一选区的引用。"
+      "digest": "6dbe3573df69981b89de96f95bc0f681ab00227e537ca3c7cb3ef857947b04a8",
+      "reason": "同一次选区查询只取一次对应文档令牌，仍用原缓存键和已核对的绑定向本次运行取得临时引用。"
     },
     "internal/app/cli_ui_state.go:*App.cliViewToken": {
       "kind": "execution",
@@ -32448,8 +32358,8 @@
     },
     "internal/app/cli_ui_state.go:cliViewSearch": {
       "kind": "execution",
-      "digest": "2a5340f0df729eea0456120e3a80f137ffb2bdb41d6a2636fce3b8af82c5eb83",
-      "reason": "本机搜索详情仍要求写权限、已注册作者、正文许可和非比较历史；普通查找只返回其摘要。"
+      "digest": "8cff24d1c0f6dfc6f0afecc70b0716a240875019390a804a5acc7c242bbeab61",
+      "reason": "本机搜索详情仍要求写权限、已注册作者、正文许可和非比较历史；普通查找只返回其摘要。 搜索内容继续要求本地请求、指定字段、授权写入、注册作者、正文许可及合适的页面。"
     },
     "internal/app/cli_ui_state.go:cliViewSelection": {
       "kind": "execution",
@@ -32498,8 +32408,8 @@
     },
     "internal/app/object_ui.go:*App.objectCurrent": {
       "kind": "execution",
-      "digest": "aaae641b9db8d96de60ff951264e8bcb37e5aea34d21ce257243ebc03049d2fd",
-      "reason": "从当前仓库、可见文件列表及受限页面状态组成对象摘要，保留未打开时的空值。"
+      "digest": "d72ff5f4b6644c6b2bb77e82c9d9a21c858f52ff561da79e2b576eed82b85aa4",
+      "reason": "从当前仓库、可见文件列表及受限页面状态组成对象摘要，保留未打开时的空值。 只为已准入的仓库构造只读范围，供对象摘要使用。"
     },
     "internal/app/object_ui.go:*App.objectViewport": {
       "kind": "execution",
@@ -38908,8 +38818,8 @@
     },
     "internal/app/todo_item_navigation.go:*App.prepareTodoItemDestination": {
       "kind": "execution",
-      "digest": "d6e5e4ae053bc0f7a481302211ce89ba0c21d1d690047b88e54c7b458a8d9c63",
-      "reason": "交接前核对条目可用性，Git 目标另查正文权限及来源身份，再填入待定位计划。"
+      "digest": "7d51466710d07ecbcac3c1908f6fe5030852015f27d3af662d3995672dcbb343",
+      "reason": "交接前核对条目可用性，Git 目标另查正文权限及来源身份，再填入待定位计划。 读取默认来源改用 Sources.Default，保留条目版本与绑定的检查。"
     },
     "internal/app/todo_item_navigation.go:*App.resolveTodoItemOpen": {
       "kind": "execution",
@@ -39246,10 +39156,295 @@
       "digest": "3890491dc9aadb3d10c90093ded8c69735449477472c00766e3dc5a27dc11b7a",
       "reason": "专项后台单写者仅处理隔离计划下的报告和停止请求，写入失败保留到后续确认。"
     },
+    "internal/feature/cli/authorization.go:ActorLive": {
+      "kind": "execution",
+      "digest": "bf2922fccfc97c4023b983905904038d0d18dd7862976e744cd8670c7ca55bf2",
+      "reason": "本机要求服务启用、作者等于本机和仓库未归档。其它作者按是否导航选实时权限检查并传递原版本。"
+    },
+    "internal/feature/cli/authorization.go:Authorize": {
+      "kind": "execution",
+      "digest": "fa70d6804f9ae4c4061963aa216e17186236b8f60695c638b89cad8992bbd0ec",
+      "reason": "外部请求用存储鉴权。本机只在启用且有目录时冻结快照，只有三类 Todo 写操作可创建作者。"
+    },
+    "internal/feature/cli/authorization.go:ForRepository": {
+      "kind": "execution",
+      "digest": "d278000fdded95783348ac6f21d10c38ad92ea537888fe6f1d63f1cdbe49d5fb",
+      "reason": "仅按给定仓库 ID 判断，不带客户、版本和写权限。"
+    },
+    "internal/feature/cli/authorization.go:FreezeLocal": {
+      "kind": "execution",
+      "digest": "25aa0f6a1adb7b90f958180e211af5b34a4b48cb1c0d08fe016ce3dcf8660fde",
+      "reason": "在首次交接前解码本机请求，解析尚未钉住的仓库和讨论，缺省显示取阅读令牌、查找取查找令牌，不覆盖指定版本。"
+    },
+    "internal/feature/cli/authorization.go:FromGrant": {
+      "kind": "execution",
+      "digest": "c105056c4bb5f60f2375281f5208878d1aa2482638cd88f51be2bf53624bee38",
+      "reason": "从已验证的授权取得客户、修订号和原有的范围判断，只有协作权限可写。"
+    },
+    "internal/feature/cli/authorization.go:Scope.Active": {
+      "kind": "execution",
+      "digest": "a9140c850f6e582699711ce5b46dafcb592822aeabcf0430a403be0e4517a0b9",
+      "reason": "先拒绝无目录或授权外仓库，再取当前快照排除归档与不存在的条目。"
+    },
+    "internal/feature/cli/authorization.go:Scope.Actor": {
+      "kind": "execution",
+      "digest": "1ea7110eb6bb3ef918d5d086f20e77409258c4972629705cbf7f2e9154c0b0df",
+      "reason": "没有作者返回零值，已登记作者以原客户、公开编号和显示名归因。"
+    },
+    "internal/feature/cli/authorization.go:Scope.Allows": {
+      "kind": "execution",
+      "digest": "f825bf1d6f9791d81efb2f622ffb99be89847cc3b4c47b47c9b09c4b45759fd4",
+      "reason": "调用该次准入冻结的仓库范围判断，零值没有权限。"
+    },
+    "internal/feature/cli/authorization.go:Scope.CanWrite": {
+      "kind": "execution",
+      "digest": "b2263e2b25102d3c81f727069b81ca7739c33c08b9a07e3d10daa7d4a75aa1d2",
+      "reason": "只读已核对的协作位。"
+    },
+    "internal/feature/cli/authorization.go:Scope.Revision": {
+      "kind": "execution",
+      "digest": "5767ea66ea8c2773586210328efdf5c6c2b339f85fa867d88d0be053d089086f",
+      "reason": "只读授权版本，供异步完成时复核。"
+    },
+    "internal/feature/cli/authorization.go:active": {
+      "kind": "execution",
+      "digest": "a893d1a57dcd4e45298e3acbad00c9c349e9cc112eb9918959288aa4a833d185",
+      "reason": "仅检查传入的仓库条目存在且未归档。"
+    },
+    "internal/feature/cli/authorization.go:writesTodo": {
+      "kind": "execution",
+      "digest": "70207212fbac9642a43c75a4a1ccc39b0632eb3f0c29cf3ba167a5597d9f2416",
+      "reason": "仅创建、回复和更新属于写入。"
+    },
+    "internal/feature/cli/connection.go:AgentCommand": {
+      "kind": "execution",
+      "digest": "00678dd2c1b87f2ecad53693b840f2d5d7f22898af9b02625947301fe239cf28",
+      "reason": "只有当前实例和工具路径都可用才生成带状态目录的示例命令，不执行。"
+    },
+    "internal/feature/cli/connection.go:Connected": {
+      "kind": "execution",
+      "digest": "bcebe157433cc1f4f4760ff4a6543e5ddf4164263951c6ffa8eb05a6a9612389",
+      "reason": "依次核对协议、实例和运行号，先前条件不符不访问后者。"
+    },
+    "internal/feature/cli/connection.go:ConnectionStatus": {
+      "kind": "execution",
+      "digest": "e6893ce36e8e2846f47b21296d84a8d22aea122612ae2a816ba3fe34eb5bdbdb",
+      "reason": "未认证只返回实例公开信息，已认证只列出获准且未归档的仓库，按 ID 排序。"
+    },
+    "internal/feature/cli/connection.go:ConnectionText": {
+      "kind": "execution",
+      "digest": "5c99b9f4fb06b935c1792f2f50ddd6cf07c07daa040abf2c8a817baa5469307f",
+      "reason": "可选地址只使用活动页所选的公开 Todo 或话题编号和目录别名。"
+    },
+    "internal/feature/cli/connection.go:Path": {
+      "kind": "execution",
+      "digest": "b54f0549679c32da012d53406dba2b6781f34c4b456c746a98af5c99cd46bfba",
+      "reason": "从应用所在目录推导随包工具位置，保留 Windows 扩展名。"
+    },
+    "internal/feature/cli/connection.go:Serve": {
+      "kind": "execution",
+      "digest": "41b5a458f2f6f343e78ff60817037002ebfad277d1681f099fa997c77dabad0b",
+      "reason": "先禁止跨协议、实例与运行请求，按原白名单分派状态、作者注册或更名和五种 Todo 请求，其余拒绝。"
+    },
     "internal/feature/history/query.go:State.LimitedQuery": {
       "kind": "execution",
       "digest": "d1e608008588802a209ac8233579ee5e7773627a0ded6e1e7e021090ae632728",
       "reason": "仅按调用方提供的列表上限省略整个超限字段，再复制留下的列表。不改历史基线。"
+    },
+    "internal/app/cli_composite.go:*App.cliMarkPage": {
+      "kind": "execution",
+      "digest": "c1ba170580016d025bc15f95c8f1f4ea4a6d18fb1179b3afebd8575967c81441",
+      "reason": "取当前有效标记，仅在解析保存目标时从同一页取得所选讨论、工作树和文档摘要。"
+    },
+    "internal/app/cli_source.go:*App.cliSources": {
+      "kind": "execution",
+      "digest": "eed09c0e6a1b7cc3260c7ab0992d2df7335a0c5109ffea2c6f21812ddcd543b3",
+      "reason": "以当前目录与实际执行配置借用该次运行引用簿，仅提供本次准入所需读取能力。"
+    },
+    "internal/app/cli_todo.go:*App.cliReadAccess": {
+      "kind": "execution",
+      "digest": "5bc4e918dbc25acc6d7aedb6c26c7854f9743a7bc7d472f0657f885633d758dd",
+      "reason": "每次查询只借出已发布的讨论、当前仓库、访问策略和来源，不能提交命令。"
+    },
+    "internal/app/cli_todo.go:*App.cliTodos": {
+      "kind": "execution",
+      "digest": "cdc4f7e6347d30229e64cfc73d8283cccba73c83a1f8e07fe91e5bb8d19101e1",
+      "reason": "为同步写入补上已核对仓库的当前标记查询和唯一 submitCLITodo 提交方法，后台不保存它。"
+    },
+    "internal/feature/cli/binding.go:Sources.At": {
+      "kind": "execution",
+      "digest": "286b1f7a3e498e7de5884f9662ca892f39eed491c313243b4e05f7d3882c96ad",
+      "reason": "对不同于默认来源的位置再次查看目录，只允许该来源登记的工作树。 目录改为私有的本次准入输入。"
+    },
+    "internal/feature/cli/binding.go:Sources.Current": {
+      "kind": "execution",
+      "digest": "37681c209b9c1d0e10079059114692bde5fcf348cb097f952a9b9e3498e82030",
+      "reason": "使用原来源和位置重建绑定，必须读取成功且与旧值完全相同。"
+    },
+    "internal/feature/cli/binding.go:Sources.Default": {
+      "kind": "execution",
+      "digest": "f064939c07e30d0646162f910ae194d101d8faf4fc698b98ef759e4fa49a05db",
+      "reason": "以仓库本身作为查找键解析默认来源。"
+    },
+    "internal/feature/cli/binding.go:Sources.binding": {
+      "kind": "execution",
+      "digest": "e7502df28f7f3f8ad85f59298b6616f5dd8da4e5b38b07d5cb13c7f4730618dc",
+      "reason": "核对目录、仓库、归档、执行配置、来源键和实际身份后才返回可读取的值。 按本次准入提供的执行配置取值，保留来源档案优先级。"
+    },
+    "internal/feature/cli/composite_plan.go:MarkPage.item": {
+      "kind": "execution",
+      "digest": "04383b23ea06d5d7f10f5eb1df11deaa04951693349be46a0c0de2a279930ef2",
+      "reason": "讨论标记用当前选中项。代码标记须有正文许可，并固定到提交、比较端点或工作区摘要，保留原作者与标记号。"
+    },
+    "internal/feature/cli/composite_plan.go:Sources.NativeMark": {
+      "kind": "execution",
+      "digest": "9759aae367bf4f22b5f0793128659e959c4704c13cf908d5162d3c393e678759",
+      "reason": "只接受带当前令牌且没有其它条目变更和草稿的 todo.update，从同一页的有效组核对原标记。"
+    },
+    "internal/feature/cli/composite_plan.go:Sources.gitItem": {
+      "kind": "execution",
+      "digest": "7a516bc8ada031c287b88d3ad6a88ac2081f6617ab4b0a696d2a5aa8afe4463a",
+      "reason": "已验证位置须仍属于同一仓库和绑定，优先使用来源目标并保留锚点回退。 从当前进程的只读查询结果解析，过期地址拒绝。"
+    },
+    "internal/feature/cli/composite_plan.go:Todos.planComposite": {
+      "kind": "execution",
+      "digest": "e6e0fbf55261ad8f566b42f0b9f3a6f65efd98358b8f61129367cbf92045fceb",
+      "reason": "区分新建与更新，先核对幂等回执，再检查修订、引用、行和摘录。返回计划，不写讨论。"
+    },
+    "internal/feature/cli/composite_plan.go:Todos.resolveItem": {
+      "kind": "execution",
+      "digest": "213da880125f551c0ce03c840e398769d68d678e768e4446282b5988cfd02a10",
+      "reason": "限于相同实例、授权仓库、同一事项来源。正文要求许可，数字回退到可见评论及同一作者的活动标记。"
+    },
+    "internal/feature/cli/excerpts.go:*Excerpts.Prepare": {
+      "kind": "execution",
+      "digest": "fbf6242f7be10ad25329f99dd104a0e165ac5ecd675398f3bee1a2518752a90a",
+      "reason": "已处理的请求直接给回执。仅为选中的摘录准备执行绑定，核对来源身份，不保留窗口服务。"
+    },
+    "internal/feature/cli/excerpts.go:*Excerpts.Publish": {
+      "kind": "execution",
+      "digest": "c9a2cd90f352c20dd355137ee94df6d4ff46d754e14eed7599d86b0f08a2335f",
+      "reason": "重新准入和生成计划，优先使用已保存回执，逐项核对原内容、正文许可及执行来源才提交。"
+    },
+    "internal/feature/cli/excerpts.go:*Excerpts.Read": {
+      "kind": "execution",
+      "digest": "b9b5d25408a095a20dd5b7873371e56142224ab281a66f0487b44a78b20832d5",
+      "reason": "后台在同一 12 秒预算内读取，每个摘录都要求版本当前、没有截断、行数和字节数在上限内。"
+    },
+    "internal/feature/cli/excerpts.go:Todos.prepare": {
+      "kind": "execution",
+      "digest": "c9a031e4010f22df734da970b85f21f13f9900f73e7e3f08a72b3991437b9892",
+      "reason": "每次用新授权范围与作者生成组合事项计划，拒绝时不创建后台读取。"
+    },
+    "internal/feature/cli/publication.go:MentionAuthors": {
+      "kind": "execution",
+      "digest": "5bd86efb631fa7891e3773bb5805a620cc8c7a900570d8ba07fb03c706460cea",
+      "reason": "仅保留作者的公开号和显示名，次序与原空值不变。"
+    },
+    "internal/feature/cli/publication.go:ReadAccess.Admit": {
+      "kind": "execution",
+      "digest": "e3406690723291911a56ea8934c47ba5c89206bc87c22fb6ce3da1122fee0afc",
+      "reason": "在公开快照读取之前验证客户端、作者及写权限，排除归档，按本机当前仓库或完整实例引用逐步缩小范围。 读取当前已接入的目录，将调用者限定在所属仓库。"
+    },
+    "internal/feature/cli/publication.go:ReadAccess.Receipt": {
+      "kind": "execution",
+      "digest": "536571fc04214feccf2d90334b5b2d27a33fef11bd80012828520670ed2066de",
+      "reason": "回执须有已发布编号。仅本机回执含重试标志和别名地址。"
+    },
+    "internal/feature/cli/publication.go:Todos.Execute": {
+      "kind": "execution",
+      "digest": "ddfe86c3165bfdac2dd8073ca621ea930f7473f27fe3d355c10918063dc4cfb5",
+      "reason": "解码准入后分派读取或写操作。先检查组合与来源回执，首次按权限、固定锚点及实时来源裁决，摘录另走异步读取。 引用查询改到当前运行的索引，重试继续优先匹配原回执。"
+    },
+    "internal/feature/cli/publication.go:Todos.publish": {
+      "kind": "execution",
+      "digest": "d9c7899b40878c5f4ad238283026c9bcc47ae5089b12983eeacd5e7169db7298",
+      "reason": "仅补入公开且正文中尚未存在的提及，超过原正文上限拒绝，不改已发布文档。"
+    },
+    "internal/feature/cli/publication.go:Todos.submit": {
+      "kind": "execution",
+      "digest": "36da2de171f5d034a96ac361534e51285d269028daeb4b1859bb7ce87a58e8c5",
+      "reason": "从命令正文分离内部来源和幂等键，经既有提交端口执行。只接受完成且带协作结果的回执。"
+    },
+    "internal/feature/cli/source_read.go:*SourceRead.Prepare": {
+      "kind": "execution",
+      "digest": "28615923fcd5ea81dcfb1bf1ddd0395bbc37453296e797e94c3db6f97a7ff48c",
+      "reason": "解析已获准的来源，先检查正文、来源标识和绑定，再申请当前执行器，不把实时服务交给后台。 从当前运行查找原地址的绑定，后台不持有引用簿。"
+    },
+    "internal/feature/cli/source_read.go:*SourceRead.Read": {
+      "kind": "execution",
+      "digest": "14c5c495f68068aa066a0b3509f803a0c3d48091f63635c98e8d6ad0b5258e99",
+      "reason": "仅对已绑定计划执行限时读取，原上下文取消照常生效。"
+    },
+    "internal/feature/cli/source_read.go:*SourceRead.Respond": {
+      "kind": "execution",
+      "digest": "449915a576aee706214cec275ac13a363ad2e7d3053de44ed41bc44cf5697f11",
+      "reason": "重新核对发布视图、仓库许可、正文开关和原绑定后，才给仍有效的根、文件和各项位置登记临时地址并返回。"
+    },
+    "internal/feature/cli/source_read.go:ReadAccess.Target": {
+      "kind": "execution",
+      "digest": "68276f4a533ee5980457b202cfcc36c069baf5dec94aad78171b445c9ed73137",
+      "reason": "核对实例、仓库权限和正文能力，针对 Git、讨论、组合事项三类引用验证来源与行段，禁止覆盖固定范围。 已登记引用经当前运行索引取得，过期目标和来源变化沿用各自错误。"
+    },
+    "internal/feature/cli/source_read.go:ReadAccess.discussionSource": {
+      "kind": "execution",
+      "digest": "ceb61848506ba747ba6b009746f1ad0de08e92f264b4f3685454a2add9d7e71f",
+      "reason": "用该次获准的已发布视图查目标，组合引用和普通锚点分别给出可读取的位置或无正文状态。"
+    },
+    "internal/feature/cli/status.go:LocalHandler": {
+      "kind": "execution",
+      "digest": "7cff413dd4ec8dc2eb0de2cea6f795a4470279cb6ebfc86fbd4e5dd29f7cf773",
+      "reason": "先拒绝非本机连接，再交给窗口绑定的自动化分派入口。"
+    },
+    "internal/feature/cli/status.go:PlanListener": {
+      "kind": "execution",
+      "digest": "3b0ed8cd21bb5d87eb2b92f4f96f69c265dbe66f096ece32339afe24ffe49a5c",
+      "reason": "按关闭、开关、现有监听、窗口和工作区锁决定停止、清理发现、同步记录或启动，规划本身无副作用。"
+    },
+    "internal/feature/cli/status.go:ServiceStatus": {
+      "kind": "execution",
+      "digest": "bb71c845814ae754c6f4d302eb5cc9bc8e7d0ecc502c682e28139541d4e5fbb4",
+      "reason": "从当前连接、计数与公开设置生成状态摘要，不披露正文、凭据或草稿。"
+    },
+    "internal/feature/cli/binding.go:*ReferenceBook.Sources": {
+      "kind": "execution",
+      "digest": "ca425e0ed7920fdd119bcc1f7d5ab2c0edf34e987da48f7b167099c7a4dc9ce1",
+      "reason": "只组合本次准入的运行索引、仓库目录和执行配置，不发起读或写。"
+    },
+    "internal/feature/cli/references.go:*ReferenceBook.Reference": {
+      "kind": "execution",
+      "digest": "cd0b67234da19cf07dcce0f5b881db12cf54b2453992b817ea063df1ee47c397",
+      "reason": "当前运行按键查询，命中交付独立来源值，淘汰或缺失均返回 source_ref_expired。"
+    },
+    "internal/feature/cli/references.go:*ReferenceBook.Remember": {
+      "kind": "execution",
+      "digest": "1888c122aa1ecb2b965c7f053ad33dd4813f395044b66dad0653e281d11c4399",
+      "reason": "只为非空的已准入位置创建临时地址。窗口仅在已核对的 Git 对象返回路径登记，来源读取在 Respond 中登记。"
+    },
+    "internal/feature/cli/references.go:*ReferenceBook.Selection": {
+      "kind": "execution",
+      "digest": "88ce1fe339312a1f4e858ac6558d8e30689853dc9daf7ffdc83c60f3caaa773e",
+      "reason": "选区仅在相同缓存键和原绑定仍有效时复用，未命中记录文档、阅读姿态和目标，保留原容量和刷新规则。"
+    },
+    "internal/feature/cli/references.go:*ReferenceBook.register": {
+      "kind": "execution",
+      "digest": "8a7d15e20551f3db97297c7f64fa3c5895aae885e812426aa192d22225fe839e",
+      "reason": "入表先分离工作树头指针，按新有序窗口排除被淘汰的键后同步发布索引，全部在所有者线程执行。"
+    },
+    "internal/feature/cli/references.go:detachHead": {
+      "kind": "execution",
+      "digest": "29c70ed5b06c7239a13edb2aaf70e33fa0e077135026524fef665e81f2b867b7",
+      "reason": "分离工作树头的可选字符串，保留缺失和空值的区别。"
+    },
+    "internal/feature/cli/references.go:referenceWindow.adding": {
+      "kind": "execution",
+      "digest": "0e1d002806249564a1db8bd53e96a35d2e4e603a8664253b27d8fdb8e2bccb02",
+      "reason": "生成最多 1024 条的有序窗口，满时只淘汰最早条目，反转新建节点，不写旧版本。"
+    },
+    "internal/feature/cli/references.go:sourceKey": {
+      "kind": "execution",
+      "digest": "effaac29c582bc6c736b9b8bffba94162bf373d670050688c393e1b00223648e",
+      "reason": "保留原实例、仓库和随机 ID 的地址格式，不含文件正文。"
     }
   },
   "commands": {

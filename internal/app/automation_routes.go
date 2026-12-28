@@ -8,7 +8,7 @@ import (
 
 var automationRoutes cli.Dispatcher[*App]
 
-var automationUI cli.UIRoutes[*App, cliScope]
+var automationUI cli.UIRoutes[*App, cli.Scope]
 var cliViewSummaries cli.Table[cliViewFrame]
 
 func init() {
@@ -26,7 +26,7 @@ func init() {
 		cli.Entry[cliViewFrame]{Owner: "marks", Fill: cliViewMarks},
 	)
 
-	automationUI = cli.RegisterUI(cli.UIHandlers[*App, cliScope]{
+	automationUI = cli.RegisterUI(cli.UIHandlers[*App, cli.Scope]{
 		State: (*App).cliUIState, Find: (*App).cliUIFind, FindResult: (*App).cliUIFindResult,
 		Show: (*App).cliShow, Result: (*App).cliShowResult, Mark: (*App).cliMark,
 	})

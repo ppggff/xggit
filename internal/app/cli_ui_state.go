@@ -26,7 +26,7 @@ type cliViewFrame struct {
 	page       *page
 	req        automation.Request
 	view       automation.UIRequest
-	scope      cliScope
+	scope      cli.Scope
 	registered bool
 	out        *cliUIView
 }
@@ -51,7 +51,7 @@ func (a *App) cliViewToken(s *session, p *page) string {
 		p.files.Generation(), p.files.Options(), p.todoListValue().Selected, a.automation.ui.steering, p.info.Hidden(), p.files.Hidden(), a.workspaceModalOpen()})
 }
 
-func (a *App) cliUIPage(g cliScope, id string) (*session, *page, string) {
+func (a *App) cliUIPage(g cli.Scope, id string) (*session, *page, string) {
 	if id == "" {
 		s := a.current()
 		if s != nil && s.current() != nil && a.cliUIRepository(g, a.collaborationSpace(s)) {
@@ -75,15 +75,11 @@ func (a *App) cliUIPage(g cliScope, id string) (*session, *page, string) {
 	return nil, nil, "inaccessible"
 }
 
-func (a *App) cliUIRepository(g cliScope, repo string) bool {
-	if a.catalog.Store() == nil || !g.Allows(repo) {
-		return false
-	}
-	entry, ok := a.catalog.Store().Snapshot().Entries[repo]
-	return ok && !entry.Archived
+func (a *App) cliUIRepository(g cli.Scope, repo string) bool {
+	return g.Active(repo, a.catalog.Store())
 }
 
-func (a *App) cliUIState(req automation.Request, r automation.UIRequest, g cliScope, registered bool) automation.Response {
+func (a *App) cliUIState(req automation.Request, r automation.UIRequest, g cli.Scope, registered bool) automation.Response {
 	s, p, status := a.cliUIPage(g, r.Page)
 	v := cliUIView{SchemaVersion: 1, Instance: req.Instance, Run: req.Run, Readiness: status, Selection: []cli.ViewTarget{}}
 	if p == nil {
@@ -209,7 +205,7 @@ func (a *App) cliUISelection(instance, repo string, p *page) []cli.ViewTarget {
 	if !ok {
 		return out
 	}
-	binding, err := a.cliSourceBinding(repo)
+	binding, err := a.cliSources().Default(repo)
 	if err != nil || binding.Identity != p.repo.Identity() {
 		return out
 	}
@@ -222,20 +218,9 @@ func (a *App) cliUISelection(instance, repo string, p *page) []cli.ViewTarget {
 			if !ok {
 				continue
 			}
-			key := cmdkernel.Key([]any{repo, a.fileBodyDocumentIdentity(p), span})
-			old := a.automation.selectionRefs[key]
-			if cached, ok := a.automation.sourceRefs[old]; ok && cached.Binding == binding {
-				target.Ref = old
-			} else {
-				target.Ref = a.rememberCLISource(instance, cliSourcePlan{repository: repo, binding: binding}, &ref)
-				stored := a.automation.sourceRefs[target.Ref]
-				stored.SelectionDocument, stored.SelectionPose, stored.SelectionTarget = a.fileBodyDocumentIdentity(p), p.preview, target
-				a.automation.sourceRefs[target.Ref] = stored
-				if len(a.automation.selectionRefs) >= 1024 || a.automation.selectionRefs == nil {
-					a.automation.selectionRefs = map[string]string{}
-				}
-				a.automation.selectionRefs[key] = target.Ref
-			}
+			document := a.fileBodyDocumentIdentity(p)
+			key := cmdkernel.Key([]any{repo, document, span})
+			target = a.automation.references.Selection(key, instance, repo, binding, ref, document, p.preview, target)
 			out = append(out, target)
 		}
 	}
@@ -428,7 +413,7 @@ func cliViewSearch(f *cliViewFrame) {
 	g := f.scope
 	registered := f.registered
 	v := f.out
-	search := req.Local && slices.Contains(r.Include, "search") && g.write && registered && a.prefs.AutomationContentRead && hasHistory(p) && !p.hasComparisonTable()
+	search := req.Local && slices.Contains(r.Include, "search") && g.CanWrite() && registered && a.prefs.AutomationContentRead && hasHistory(p) && !p.hasComparisonTable()
 	find := slices.Contains(r.Include, "find")
 	if search || find {
 		view := a.cliUIFindView(req.Instance, s, p, g, registered)

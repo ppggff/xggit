@@ -15,7 +15,7 @@ import (
 )
 
 func (a *App) planObjectGit(r automation.ObjectRequest, t address.Address, repo objectRepo) (*cli.GitPlan, automation.Response) {
-	b, err := a.cliBindingAt(repo.ID, repo.Source, repo.Location)
+	b, err := a.cliSources().At(repo.ID, repo.Source, repo.Location)
 	if err != nil {
 		return nil, cli.TodoFailure(err)
 	}
@@ -40,12 +40,11 @@ func (a *App) planObjectGit(r automation.ObjectRequest, t address.Address, repo 
 }
 
 func (a *App) finishObjectGit(req automation.Request, p *cli.GitPlan, data cli.Data) automation.Response {
-	if !a.cliSourceBindingCurrent(p.Repo.ID, p.Binding) {
+	if !a.cliSources().Current(p.Repo.ID, p.Binding) {
 		return cli.Error("source_changed")
 	}
-	plan := cliSourcePlan{repository: p.Repo.ID, binding: p.Binding}
 	if p.Root != nil {
-		data["sourceRef"] = a.rememberCLISource(req.Instance, plan, p.Root)
+		data["sourceRef"] = a.automation.references.Remember(req.Instance, p.Repo.ID, p.Binding, p.Root)
 	}
 	if p.Request.Action != "open" && p.Request.Action != "mark" {
 		return cli.ObjectOK(data)
@@ -79,6 +78,6 @@ func (a *App) finishObjectGit(req automation.Request, p *cli.GitPlan, data cli.D
 	if p.Source == nil {
 		return cli.Error("target_unavailable")
 	}
-	ref := a.rememberCLISource(req.Instance, cliSourcePlan{repository: p.Repo.ID, binding: p.Binding}, p.Source)
+	ref := a.automation.references.Remember(req.Instance, p.Repo.ID, p.Binding, p.Source)
 	return a.openObjectRef(req, ref)
 }

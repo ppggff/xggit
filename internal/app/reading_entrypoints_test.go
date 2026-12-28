@@ -276,11 +276,11 @@ func TestOpenCLISourceLineWithoutDiffRow(t *testing.T) {
 				}
 			}
 			// An anchor requiring a Diff coordinate cannot fall back to source.
-			ref, err := a.cliGitReference(source.SourceRef)
+			ref, err := a.automation.references.Reference(source.SourceRef)
 			if err != nil {
 				t.Fatal(err)
 			}
-			diffRef := a.rememberCLISource(req.Instance, cliSourcePlan{repository: ref.Repository, binding: ref.Binding},
+			diffRef := a.automation.references.Remember(req.Instance, ref.Repository, ref.Binding,
 				&sourceread.Reference{Anchor: ref.Reference.Anchor})
 			p := a.current().current()
 			reissued := readGitSourceForEntryPoint(t, a, req, automation.GitRequest{AtRef: diffRef})

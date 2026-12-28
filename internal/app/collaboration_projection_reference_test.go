@@ -6,6 +6,7 @@ import (
 	"strings"
 	"xggit/internal/collaboration"
 	"xggit/internal/collaborationui"
+	"xggit/internal/feature/cli"
 	"xggit/internal/feature/discussion"
 	"xggit/internal/historyread"
 )
@@ -205,7 +206,7 @@ func (a *App) legacyCollaborationModel(s *session, p *page, compact bool, overri
 				m.RecoveryCurrent = strings.TrimSpace(fresh.Title + "\n" + fresh.Body)
 			}
 			m.Publish = cmd
-			m.MentionAuthors = a.cliMentionAuthors(space)
+			m.MentionAuthors = cli.MentionAuthors(a.collaboration.store.MentionableAuthors(space))
 			m.EditorLabel = discussion.EditorLabel(cmd)
 			if r.Parent != "" {
 				parent := state.Comments[r.Parent]

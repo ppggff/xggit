@@ -208,13 +208,13 @@ func showFile(t *testing.T, a *App, req automation.Request, wait func(cmdexec.Re
 	t.Helper()
 	s := a.current()
 	repo := a.collaborationSpace(s)
-	b, err := a.cliSourceBinding(repo)
+	b, err := a.cliSources().Default(repo)
 	if err != nil {
 		t.Fatal(err)
 	}
 	open := func(g automation.GitRequest) *page {
 		t.Helper()
-		ref := a.rememberCLISource(req.Instance, cliSourcePlan{repository: repo, binding: b}, &sourceread.Reference{Target: sourceread.Target{GitRequest: g}})
+		ref := a.automation.references.Remember(req.Instance, repo, b, &sourceread.Reference{Target: sourceread.Target{GitRequest: g}})
 		id := cli.OperationID(cliUICall(t, a, req, "show", automation.UIRequest{Target: ref, View: cliUIViewFor(t, a, req).View}, ""))
 		result, ok := a.UICommandResult(id)
 		if !ok {
@@ -306,12 +306,12 @@ func TestReadingTargetWaitsWithoutStealingFocus(t *testing.T) {
 				t.Fatal("missing restore completion")
 			}
 			repo := a.collaborationSpace(s)
-			b, err := a.cliSourceBinding(repo)
+			b, err := a.cliSources().Default(repo)
 			if err != nil {
 				t.Fatal(err)
 			}
 			g.Start, g.End = 3, 3
-			ref := a.rememberCLISource(req.Instance, cliSourcePlan{repository: repo, binding: b}, &sourceread.Reference{Target: sourceread.Target{GitRequest: g}})
+			ref := a.automation.references.Remember(req.Instance, repo, b, &sourceread.Reference{Target: sourceread.Target{GitRequest: g}})
 			id := cli.OperationID(cliUICall(t, a, req, "show", automation.UIRequest{Target: ref, View: cliUIViewFor(t, a, req).View}, ""))
 			fileSelectionApply(t, q)
 			if s.current() != p || s.pages.Len() != 2 || !p.sourceJob.Busy || reader.primaryJob.Seq != generation {

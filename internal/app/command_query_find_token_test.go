@@ -3,12 +3,14 @@ package app
 import (
 	"encoding/json"
 	"testing"
+	"xggit/internal/feature/cli"
 	"xggit/internal/feature/history"
 
-	"github.com/egoist/mygo/ui"
 	"xggit/internal/automation"
 	"xggit/internal/cmdexec"
 	"xggit/internal/collaboration"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func (f queryFixture) rejectFindToken(t *testing.T, token string) {
@@ -297,7 +299,7 @@ func TestCommandQueryFindTokenExactSet(t *testing.T) {
 	p := s.current()
 	token := func() string {
 		t.Helper()
-		v := a.cliFindGuard(s, p, cliScope{write: true}, true)
+		v := a.cliFindGuard(s, p, cli.FromGrant(collaboration.Grant{CLIAccess: collaboration.CLICollaborate}), true)
 		if v.availability != "available" || v.token == "" {
 			t.Fatal("missing search guard", v.availability)
 		}

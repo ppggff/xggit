@@ -41,7 +41,7 @@ func (a *App) cliMarkSetAvailability(s *session, p *page, registered bool) strin
 	return "available"
 }
 
-func (a *App) cliMark(req automation.Request, r automation.UIRequest, g cliScope, actor collaboration.Actor) automation.Response {
+func (a *App) cliMark(req automation.Request, r automation.UIRequest, g cli.Scope, actor collaboration.Actor) automation.Response {
 	s, p := a.current(), (*page)(nil)
 	if s != nil {
 		p = s.current()
@@ -74,7 +74,7 @@ func (a *App) cliMark(req automation.Request, r automation.UIRequest, g cliScope
 		return cli.Error("target_changed")
 	}
 	group := cli.MarkGroup{Number: r.Group, Revision: r.Revision + 1, Actor: actor, Repository: a.collaborationSpace(s),
-		Page: p.id, GrantRevision: g.Revision, Scene: a.fileBodyScene(s, p), Document: a.fileBodyDocumentIdentity(p), Pose: p.preview}
+		Page: p.id, GrantRevision: g.Revision(), Scene: a.fileBodyScene(s, p), Document: a.fileBodyDocumentIdentity(p), Pose: p.preview}
 	next, failure := cli.BuildGroup(group, existing, ok, req.Local, r.Items,
 		func() []cli.MarkGroup { return a.activeCLIMarks(s, p) },
 		func(ref string) (cli.ViewTarget, bool) {
@@ -112,8 +112,8 @@ func (a *App) cliMarkTarget(instance, repo, view string, p *page, ref string) (c
 	if !a.prefs.AutomationContentRead || p.info.Hidden() {
 		return cli.ViewTarget{}, false
 	}
-	s, err := a.cliGitReference(ref)
-	if err != nil || s.Repository != repo || !a.cliSourceBindingCurrent(repo, s.Binding) {
+	s, err := a.automation.references.Reference(ref)
+	if err != nil || s.Repository != repo || !a.cliSources().Current(repo, s.Binding) {
 		return cli.ViewTarget{}, false
 	}
 	if s.SelectionDocument != "" {

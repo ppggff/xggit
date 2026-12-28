@@ -45,7 +45,7 @@ func (a *App) prepareTodoItemDestination(plan *cliShowAdmission, state collabora
 	if !contentRead {
 		return cli.TodoError("permission_denied", "需开启正文权限")
 	}
-	binding, err := a.cliSourceBinding(todo.Space)
+	binding, err := a.cliSources().Default(todo.Space)
 	if err != nil {
 		return cli.TodoError("repository_unavailable", err.Error())
 	}

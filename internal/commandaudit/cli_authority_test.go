@@ -12,6 +12,11 @@ func TestCLIStateAndDispatchStayWithTheirOwners(t *testing.T) {
 		"a.automation.state=other.State{}", "copy:=a;copy.commands.revision=other.Revision{}",
 		"ptr:=&a.automation.state;_=ptr", "ptr:=&a.commands.revision;_=ptr",
 		"var ptr *other.State; *ptr=other.State{}", "var ptr *other.Revision;*ptr=other.Revision{}",
+		"a.automation.refs=other.ReferenceBook{}", "ptr:=&a.automation.refs;_=ptr",
+		"a.automation.refs.Selection()", "f:=a.automation.refs.Remember; f()", "a.automation.refs.Reference()", "a.automation.refs.Sources()",
+		"var r other.SourceRead; r.Prepare()", "var r other.SourceRead; r.Read()", "var r other.SourceRead; r.Respond()",
+		"var p other.Excerpts; p.Prepare()", "var p other.Excerpts; p.Read()", "var p other.Excerpts; p.Publish()",
+		"var todo other.Todos;todo.Execute()",
 		"a.automation=automationRuntime{}", "a.commands=uiCommandRuntime{}",
 		"a.automation.state.WithReport()", "alias:=a.automation.state;alias.WithoutContent()",
 		"a.commands.revision.Observe()", "f:=a.change.Apply;f()", "a.change.Apply()",
@@ -28,7 +33,7 @@ func TestCLIStateAndDispatchStayWithTheirOwners(t *testing.T) {
 	var code strings.Builder
 	code.WriteString(`package app
  import other "xggit/internal/feature/cli"
- type automationRuntime struct{state other.State}
+ type automationRuntime struct{state other.State; refs other.ReferenceBook}
  type uiCommandRuntime struct{revision other.Revision}
  type App struct{automation automationRuntime;commands uiCommandRuntime;change other.Change}
  `)

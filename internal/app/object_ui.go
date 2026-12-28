@@ -466,7 +466,7 @@ func (a *App) objectCurrent() cli.Data {
 	p := s.current()
 	repo := a.collaborationSpace(s)
 	instance, _ := a.cliInstance()
-	g := cliScope{Allows: func(id string) bool { return id == repo }}
+	g := cli.ForRepository(repo)
 	// Use the same displayed vs selected snapshot as ui state. Empty pages
 	// and pending file loads must not claim a commit is displayed.
 	snapshot := cli.ObjectMap(a.cliUIState(automation.Request{Instance: instance, Local: true}, automation.UIRequest{Page: p.id}, g, true))

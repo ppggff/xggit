@@ -5,7 +5,6 @@ package app
 import (
 	"context"
 	"xggit/internal/automation"
-	"xggit/internal/collaboration"
 	"xggit/internal/feature/cli"
 )
 
@@ -31,9 +30,6 @@ func (a *App) executeCLIUI(req automation.Request, r automation.UIRequest) autom
 	if err != nil {
 		return cli.Error("permission_denied")
 	}
-	request := cli.UIRequest[*App, cliScope]{Host: a, Grant: g, Request: req, View: r, Registered: author != nil, Write: g.write}
-	if author != nil {
-		request.Actor = collaboration.Actor{ID: author.ID, ClientID: g.ID, PublicNumber: author.Number, Name: author.DisplayName, Kind: "agent"}
-	}
+	request := cli.UIRequest[*App, cli.Scope]{Host: a, Grant: g, Request: req, View: r, Registered: author != nil, Write: g.CanWrite(), Actor: g.Actor(author)}
 	return automationUI.Execute(request)
 }

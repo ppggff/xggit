@@ -95,7 +95,7 @@ func TestCLICompositeReferencesAndIndependentReplies(t *testing.T) {
 	}
 	item := shown.Items[1]
 	cliUICall(t, a, first, "mark.clear", automation.UIRequest{Group: marks.Group.Number, Revision: marks.Group.Revision}, "")
-	a.automation.sourceRefs = nil
+	a.automation.references = cli.ReferenceBook{}
 	replay := call(first, "create", q, "")
 	if replay.Ref != created.Ref {
 		t.Fatal("retry lost its receipt after clearing the mark", replay)

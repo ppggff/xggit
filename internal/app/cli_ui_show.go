@@ -45,8 +45,8 @@ type cliShowOperation struct {
 	destination                *cliShowAdmission
 }
 
-func (a *App) cliShowAvailability(g cliScope, registered bool) string {
-	if !registered || !g.write {
+func (a *App) cliShowAvailability(g cli.Scope, registered bool) string {
+	if !registered || !g.CanWrite() {
 		return "collaboration_access_required"
 	}
 	if a.workspaceModalOpen() {
@@ -55,7 +55,7 @@ func (a *App) cliShowAvailability(g cliScope, registered bool) string {
 	return "available"
 }
 
-func (a *App) cliShow(req automation.Request, r automation.UIRequest, g cliScope, actor collaboration.Actor) automation.Response {
+func (a *App) cliShow(req automation.Request, r automation.UIRequest, g cli.Scope, actor collaboration.Actor) automation.Response {
 	s := a.current()
 	if s == nil || s.current() == nil || !a.cliUIRepository(g, a.collaborationSpace(s)) {
 		return cli.Error("permission_denied")
@@ -67,7 +67,7 @@ func (a *App) cliShow(req automation.Request, r automation.UIRequest, g cliScope
 	if reason := a.cliShowAvailability(g, true); reason != "available" {
 		return cli.Error(reason)
 	}
-	plan := &cliShowAdmission{repo: a.collaborationSpace(s), actor: actor, originalView: r.View, grantRevision: g.Revision}
+	plan := &cliShowAdmission{repo: a.collaborationSpace(s), actor: actor, originalView: r.View, grantRevision: g.Revision()}
 	isNumber := !strings.Contains(r.Target, ":")
 	parts := strings.Split(r.Target, ":")
 	isTodo := len(parts) == 5 && (parts[3] == "todo" || parts[3] == "thread")
@@ -111,7 +111,7 @@ func (a *App) cliShow(req automation.Request, r automation.UIRequest, g cliScope
 		data, _ := json.Marshal(automation.GitRequest{AtRef: r.Target})
 		sourceReq := req
 		sourceReq.Method, sourceReq.Arguments, sourceReq.WaitMillis = "cli.git.read", data, 0
-		target, repo, err := a.cliSourceTarget(sourceReq)
+		target, repo, err := a.cliReadAccess().Target(sourceReq)
 		if err != nil {
 			return cli.TodoFailure(err)
 		}
@@ -125,10 +125,10 @@ func (a *App) cliShow(req automation.Request, r automation.UIRequest, g cliScope
 		}
 		if cli.IsGitRef(r.Target) {
 			var ref cli.SourceReference
-			ref, err = a.cliGitReference(r.Target)
+			ref, err = a.automation.references.Reference(r.Target)
 			plan.binding = ref.Binding
 		} else {
-			plan.binding, err = a.cliSourceBinding(repo)
+			plan.binding, err = a.cliSources().Default(repo)
 		}
 		if err != nil {
 			return cli.TodoFailure(err)
@@ -157,9 +157,9 @@ func (a *App) cliShow(req automation.Request, r automation.UIRequest, g cliScope
 	return a.cliShowResult(result.RequestID, g, actor)
 }
 
-func (a *App) cliShowResult(id string, g cliScope, actor collaboration.Actor) automation.Response {
+func (a *App) cliShowResult(id string, g cli.Scope, actor collaboration.Actor) automation.Response {
 	op, ok := a.automation.ui.operations[id]
-	if !ok || !g.write || op.client != actor.ClientID || op.author != actor.ID || !a.cliUIRepository(g, op.repository) ||
+	if !ok || !g.CanWrite() || op.client != actor.ClientID || op.author != actor.ID || !a.cliUIRepository(g, op.repository) ||
 		op.destination.source && !a.prefs.AutomationContentRead {
 		return cli.Error("not_found")
 	}
@@ -248,7 +248,7 @@ func (a *App) cliShowCurrent(v *readLifecycleIntent) bool {
 	s, p, d := v.owner, v.origin, v.cliShow
 	return v.fence.current(a, s, p) && a.cliViewToken(s, p) == d.originalView &&
 		(d.local || a.prefs.AutomationEnabled && a.cliActorLive(d.actor, d.repo, d.grantRevision, true)) &&
-		(!d.source || (d.local || a.prefs.AutomationContentRead) && a.cliSourceBindingCurrent(d.repo, d.binding)) &&
+		(!d.source || (d.local || a.prefs.AutomationContentRead) && a.cliSources().Current(d.repo, d.binding)) &&
 		a.todoItemDestinationCurrent(d)
 }
 

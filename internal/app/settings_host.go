@@ -5,6 +5,7 @@ package app
 import (
 	"encoding/json"
 	"fmt"
+	"xggit/internal/feature/cli"
 
 	"xggit/internal/feature/settings"
 	"xggit/internal/settingsui"
@@ -43,7 +44,7 @@ func (a *App) settingsFrame(c *ui.Context) settingsFrame {
 
 // settingsCLI is what the window says about the connection for xggitctl.
 func (a *App) settingsCLI(text func(string) string) settings.CLI {
-	v := settings.CLI{Path: cliPath(), Status: a.tr("已停用")}
+	v := settings.CLI{Path: cli.Path(), Status: a.tr("已停用")}
 	v.Instance, _ = a.cliInstance()
 	if a.automation.err != "" {
 		v.Status = a.automation.err

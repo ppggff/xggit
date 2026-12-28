@@ -11,14 +11,12 @@ import (
 )
 
 type automationRuntime struct {
-	state         cli.State
-	server        *automation.Server
-	err           string
-	sourceRefs    map[string]cli.SourceReference
-	sourceOrder   []string
-	selectionRefs map[string]string
-	ui            cliUIRuntime
-	objectOps     map[string]string
+	state      cli.State
+	server     *automation.Server
+	err        string
+	references cli.ReferenceBook
+	ui         cliUIRuntime
+	objectOps  map[string]string
 }
 
 func automationDirectory() string { p, _ := filepath.Abs(filepath.Dir(prefPath())); return p }
@@ -28,40 +26,40 @@ func (a *App) automationState() cli.Status {
 	if s := a.current(); s != nil && s.current() != nil {
 		markCount = cli.MarkItemCount(a.activeCLIMarks(s, s.current()))
 	}
-	active, count := a.automation.server.UsageState()
-	feedback, n := a.automation.server.FeedbackState()
-	return cli.Status{ReportVisible: a.cliReportVisible(), FeedbackEnabled: a.prefs.CLIFeedback, FeedbackActive: feedback, FeedbackCount: n, UsageRecording: a.prefs.CLIUsageRecording, UsageActive: active, UsageCount: count, MarkCount: markCount, ContentRead: a.prefs.AutomationContentRead, ContextLimits: map[string]int{"lines": cli.ContextLines, "bytes": cli.ContextBytes},
-		Enabled: a.prefs.AutomationEnabled, Running: a.automation.server != nil, ReadOnly: false, Error: a.automation.err,
-		InstanceID: instance, RunID: a.commands.run, Protocol: automation.CLIProtocol, CLIPath: cliPath(), StateDirectory: automationDirectory()}
+	return cli.ServiceStatus(a.automation.server, cli.Settings{
+		Enabled: a.prefs.AutomationEnabled, ContentRead: a.prefs.AutomationContentRead, Usage: a.prefs.CLIUsageRecording, Feedback: a.prefs.CLIFeedback,
+	}, cli.RunStatus{Instance: instance, Run: a.commands.run, Directory: automationDirectory(), Error: a.automation.err,
+		MarkCount: markCount, ReportVisible: a.cliReportVisible()})
 }
 
 // UI-thread owned. Shutdown never waits for a queued UI callback.
 func (a *App) reconcileAutomation() {
-	if a.closing || !a.prefs.AutomationEnabled {
+	plan := cli.PlanListener(a.closing, a.prefs.AutomationEnabled, a.prefs.AutomationContentRead, a.automation.server != nil,
+		a.win != nil || a.uiPost != nil, a.resume != nil && a.resume.blocked)
+	if plan.Stop {
 		a.automation.state = cli.State{}
 		a.automation.server.Close()
 		a.automation.server = nil
-		a.automation.sourceRefs, a.automation.sourceOrder, a.automation.selectionRefs = nil, nil, nil
+		a.automation.references = cli.ReferenceBook{}
 		a.automation.ui = cliUIRuntime{}
 		a.automation.objectOps = nil
 		a.automation.err = ""
-		if !a.closing && (a.resume == nil || !a.resume.blocked) && (a.win != nil || a.uiPost != nil) {
+		if plan.ClearDiscovery {
 			automation.ClearDiscovery(automationDirectory())
 		}
 		return
 	}
-	if !a.prefs.AutomationContentRead {
+	if plan.DropContent {
 		a.automation.state = a.automation.state.WithoutContent()
 	}
-	if a.automation.server != nil {
+	if plan.Sync {
 		a.syncCLIUsage()
 		return
 	}
-	if a.win == nil && a.uiPost == nil {
-		return
-	}
-	if a.resume != nil && a.resume.blocked {
+	if plan.Blocked {
 		a.automation.err = a.tr("会话状态存储不可用")
+	}
+	if !plan.Start {
 		return
 	}
 	instance, err := a.cliInstance()
@@ -69,12 +67,7 @@ func (a *App) reconcileAutomation() {
 		a.automation.err = err.Error()
 		return
 	}
-	server, err := automation.StartCLI(automationDirectory(), instance, a.commandRun(), func(ctx context.Context, req automation.Request) automation.Response {
-		if !req.Local {
-			return cli.Error("context_removed")
-		}
-		return a.queryAutomation(ctx, req)
-	})
+	server, err := automation.StartCLI(automationDirectory(), instance, a.commandRun(), cli.LocalHandler(a.queryAutomation))
 	if err != nil {
 		a.automation.err = a.tr("CLI 连接启动失败")
 		return
