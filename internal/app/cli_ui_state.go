@@ -219,8 +219,7 @@ func (a *App) cliUISelection(instance, repo string, p *page) []cli.ViewTarget {
 				continue
 			}
 			document := a.fileBodyDocumentIdentity(p)
-			key := cmdkernel.Key([]any{repo, document, span})
-			target = a.automation.references.Selection(key, instance, repo, binding, ref, document, p.preview, target)
+			target = a.automation.references.Selection(instance, repo, binding, ref, document, p.preview, target)
 			out = append(out, target)
 		}
 	}

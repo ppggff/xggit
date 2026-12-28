@@ -24,9 +24,9 @@ func TestSourceReferencesAreBoundedAndKeepEarlierVersions(t *testing.T) {
 	if empty := book.Remember("i", "r", binding, nil); empty != "" || book.window.count != 1 {
 		t.Fatal("nil ref")
 	}
-	target := book.Selection("range", "i", "r", binding, source, "doc", 2, ViewTarget{Start: 1, End: 3})
+	target := book.Selection("i", "r", binding, source, "doc", 2, ViewTarget{Start: 1, End: 3})
 	two := book.window
-	again := book.Selection("range", "i", "r", binding, source, "doc", 2, ViewTarget{Start: 1, End: 3})
+	again := book.Selection("i", "r", binding, source, "doc", 2, ViewTarget{Start: 1, End: 3})
 	if again != target || book.window.count != 2 || target.Ref == first {
 		t.Fatal("selection reference unstable")
 	}
@@ -53,7 +53,7 @@ func TestSourceReferencesAreBoundedAndKeepEarlierVersions(t *testing.T) {
 		t.Fatal("eviction mutated an earlier value")
 	}
 	book.Remember("i", "r", binding, &source)
-	replacement := book.Selection("range", "i", "r", binding, source, "doc", 2, ViewTarget{})
+	replacement := book.Selection("i", "r", binding, source, "doc", 2, ViewTarget{Start: 1, End: 3})
 	if replacement.Ref == target.Ref || book.window.count != referenceLimit || two.incoming.entry.value.SelectionTarget != target {
 		t.Fatal("reused an evicted selection")
 	}
@@ -73,5 +73,33 @@ func TestSourceReferencesAreBoundedAndKeepEarlierVersions(t *testing.T) {
 		if _, err := rolling.Reference(keys[i-referenceLimit+1]); err != nil || len(rolling.byKey) != referenceLimit {
 			t.Fatal("out of order expiry", i)
 		}
+	}
+}
+
+func TestSelectionReferenceTracksEveryCoordinateAndBinding(t *testing.T) {
+	var book ReferenceBook
+	pick := func(repo, doc, side, identity string, pose, start, end int) string {
+		v := book.Selection("instance", repo, SourceBinding{Identity: identity}, sourceread.Reference{}, doc, pose, ViewTarget{Side: side, Start: start, End: end})
+		stored, err := book.Reference(v.Ref)
+		if err != nil || stored.SelectionTarget != v || stored.Binding.Identity != identity || stored.SelectionDocument != doc || stored.SelectionPose != pose || stored.Repository != repo {
+			t.Fatalf("wrong coordinates for %s %d..%d", side, start, end)
+		}
+		return v.Ref
+	}
+	first := pick("r", "doc", "new", "a", 1, 1, 4)
+	seen := map[string]bool{first: true}
+	for _, next := range []string{
+		pick("r", "doc", "new", "a", 1, 1, 2), pick("r", "doc", "new", "a", 1, 2, 4),
+		pick("r", "doc", "old", "a", 1, 1, 4), pick("r", "doc", "source", "a", 1, 1, 4),
+		pick("r", "doc", "new", "a", 2, 1, 4), pick("r", "second", "new", "a", 1, 1, 4),
+		pick("other", "doc", "new", "a", 1, 1, 4),
+	} {
+		if seen[next] {
+			t.Fatal("different selections shared a reference")
+		}
+		seen[next] = true
+	}
+	if pick("r", "doc", "new", "a", 1, 1, 4) != first || pick("r", "doc", "new", "b", 1, 1, 4) == first {
+		t.Fatal("wrong reuse after source change")
 	}
 }

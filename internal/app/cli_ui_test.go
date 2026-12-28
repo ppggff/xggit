@@ -214,7 +214,7 @@ func TestCLIUIAuthorsMarkSameDiffAndClearIndependently(t *testing.T) {
 }
 
 func TestCLIUISourceAndDiffSelectionCoordinates(t *testing.T) {
-	a, p, wait, _, _ := cliUIFixture(t)
+	a, p, wait, req, _ := cliUIFixture(t)
 	readRun(t, a, wait, "file.select", fileSelectionInput{Path: "other.txt"})
 	selected := filebodyview.Reading{Diff: stdreader.DiffReadingState{HasSelection: true, Selected: editor.DiffLineRange{Side: editor.DiffOld, Start: 0, End: 0}}}
 	spans := cliUISelections(p, selected)
@@ -224,6 +224,61 @@ func TestCLIUISourceAndDiffSelectionCoordinates(t *testing.T) {
 	r, where, ok := cliSelectionReference(p, spans[0])
 	if !ok || where.Version == "" || !r.Target.PinLine || r.Anchor.Kind != "line" {
 		t.Fatal(r, where, ok)
+	}
+	// Exercise the actual component report. One document can expose several
+	// selections, including the same line number on opposite sides of a diff.
+	repo := a.collaborationSpace(a.current())
+	tt := ui.NewTester(func(c *ui.Context) {
+		a.beginWorkspaceFrame()
+		defer a.endWorkspaceFrame(c)
+		a.fileView(c, a.current(), p)
+	}, 850, 500)
+	selectRef := func(side editor.DiffSide, start, end int) string {
+		t.Helper()
+		restoreBodyDiffFixture(p, stdreader.DiffReadingState{HasSelection: true, Selected: editor.DiffLineRange{Side: side, Start: start, End: end}})
+		settleKeyboard(tt)
+		values := a.cliUISelection(req.Instance, repo, p)
+		state := cliUIViewFor(t, a, req)
+		if !reflect.DeepEqual(state.Selection, values) || len(state.Selection) == 0 || len(state.Targets) == 0 || state.Targets[len(state.Targets)-1] != values[len(values)-1] {
+			t.Fatalf("CLI returned different selection or target: %v, %v", state.Selection, values)
+		}
+		if len(values) != 1 {
+			t.Fatalf("selection %v at %d..%d: %v", side, start, end, values)
+		}
+		v := values[0]
+		name := "new"
+		if side == editor.DiffOld {
+			name = "old"
+		}
+		if v.Side != name || v.Start != start+1 || v.End != end+1 || v.Ref == "" {
+			t.Fatalf("wrong selection %v", v)
+		}
+		stored, err := a.automation.references.Reference(v.Ref)
+		if err != nil || stored.SelectionTarget != v || stored.Reference.Anchor.Side != name || stored.Reference.Anchor.Line != v.Start || stored.Reference.Anchor.EndLine != v.End {
+			t.Errorf("reference for %s %d..%d resolves to %s %d..%d: %v", v.Side, v.Start, v.End, stored.SelectionTarget.Side, stored.SelectionTarget.Start, stored.SelectionTarget.End, err)
+		}
+		return v.Ref
+	}
+	left := selectRef(editor.DiffOld, 0, 0)
+	right := selectRef(editor.DiffNew, 0, 0)
+	if left == right || selectRef(editor.DiffOld, 0, 0) != left {
+		t.Error("different sides share a reference or a stable selection changed")
+	}
+	// Submit both addresses in one stable mark command. A reader may use a
+	// previous reference while the selection is now on the opposite side.
+	view := cliUIViewFor(t, a, req)
+	var marks struct{ Group cli.MarkGroup }
+	raw := cliUICall(t, a, req, "mark.set", automation.UIRequest{View: view.View, Items: []automation.UIMarkItem{{At: left, Label: "before"}, {At: right, Label: "after"}}}, "")
+	if err := json.Unmarshal(raw, &marks); err != nil || len(marks.Group.Items) != 2 || marks.Group.Items[0].Target.Side != "old" || marks.Group.Items[1].Target.Side != "new" {
+		t.Fatal("CLI marks did not preserve both sides", marks.Group, err)
+	}
+	cliUICall(t, a, req, "mark.clear", automation.UIRequest{Group: marks.Group.Number, Revision: marks.Group.Revision}, "")
+	readRun(t, a, wait, "file.select", fileSelectionInput{Path: "README.md"})
+	first := selectRef(editor.DiffNew, 0, 0)
+	last := selectRef(editor.DiffNew, 2, 2)
+	both := selectRef(editor.DiffNew, 0, 2)
+	if first == right || first == last || first == both || last == both || selectRef(editor.DiffNew, 0, 0) != first {
+		t.Error("different documents or line ranges share a reference")
 	}
 }
 

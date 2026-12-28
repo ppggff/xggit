@@ -32288,8 +32288,8 @@
     },
     "internal/app/cli_ui_state.go:*App.cliUISelection": {
       "kind": "execution",
-      "digest": "6dbe3573df69981b89de96f95bc0f681ab00227e537ca3c7cb3ef857947b04a8",
-      "reason": "同一次选区查询只取一次对应文档令牌，仍用原缓存键和已核对的绑定向本次运行取得临时引用。"
+      "digest": "f48aec06e9b12386a523805a7e3c24a93cff359698b16b368c40513e9e51121b",
+      "reason": "选区通过已验证的目标和当前文档接入临时引用簿，仍限制到 16 段，不再散列无法编码坐标的私有行段。"
     },
     "internal/app/cli_ui_state.go:*App.cliViewToken": {
       "kind": "execution",
@@ -39423,8 +39423,8 @@
     },
     "internal/feature/cli/references.go:*ReferenceBook.Selection": {
       "kind": "execution",
-      "digest": "88ce1fe339312a1f4e858ac6558d8e30689853dc9daf7ffdc83c60f3caaa773e",
-      "reason": "选区仅在相同缓存键和原绑定仍有效时复用，未命中记录文档、阅读姿态和目标，保留原容量和刷新规则。"
+      "digest": "b851829395b43c19bda0bc665ace5b8c97fcade8c588a2264b5d0dc19c8211bb",
+      "reason": "以仓库、文档、阅读姿态、侧别和闭区间起止行定位选区，绑定一致且引用存在才复用。不修改正文、页面和持久化设置。"
     },
     "internal/feature/cli/references.go:*ReferenceBook.register": {
       "kind": "execution",

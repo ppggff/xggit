@@ -40,13 +40,20 @@ func (w referenceWindow) adding(entry *registeredSource) (referenceWindow, strin
 	return w, expired
 }
 
+// Use coordinates directly. A private span encoded in a generic JSON
+// projection loses its fields and makes every range in a document collide.
+type selectionKey struct {
+	repository, document, side string
+	pose, start, end           int
+}
+
 // ReferenceBook holds the current run's lookup indexes. Only the owner
 // thread publishes records here. Background readers receive detached values,
 // never the book or either map. The zero value is ready for a new run.
 type ReferenceBook struct {
 	window    referenceWindow
 	byKey     map[string]*registeredSource
-	selection map[string]string
+	selection map[selectionKey]string
 }
 
 // WorktreeHead is the only indirect field of the reference. Detach it
@@ -93,7 +100,8 @@ func (b *ReferenceBook) Remember(instance, repo string, binding SourceBinding, s
 	return key
 }
 
-func (b *ReferenceBook) Selection(key, instance, repo string, binding SourceBinding, source sourceread.Reference, document string, pose int, target ViewTarget) ViewTarget {
+func (b *ReferenceBook) Selection(instance, repo string, binding SourceBinding, source sourceread.Reference, document string, pose int, target ViewTarget) ViewTarget {
+	key := selectionKey{repo, document, target.Side, pose, target.Start, target.End}
 	old := b.selection[key]
 	if cached := b.byKey[old]; cached != nil && cached.value.Binding == binding {
 		target.Ref = old
@@ -102,7 +110,7 @@ func (b *ReferenceBook) Selection(key, instance, repo string, binding SourceBind
 	target.Ref = sourceKey(instance, repo)
 	b.register(&registeredSource{target.Ref, SourceReference{Repository: repo, Binding: binding, Reference: source, SelectionDocument: document, SelectionPose: pose, SelectionTarget: target}})
 	if len(b.selection) >= referenceLimit || b.selection == nil {
-		b.selection = map[string]string{}
+		b.selection = map[selectionKey]string{}
 	}
 	b.selection[key] = target.Ref
 	return target
