@@ -24,41 +24,19 @@ func (a *App) workspaceTabs(owner *session) workspaceTabs {
 	return tabs
 }
 
-func (tabs workspaceTabs) after(v *workspaceIntent) workspaceTabs {
-	tabs.repositories, tabs.pages = workspace.Next(v.change, tabs.repositories, tabs.pages, v.owner, v.page, v.close)
-	return tabs
-}
 func (tabs workspaceTabs) closeRepositories(targets []*session) workspaceTabs {
 	tabs.repositories = workspace.Remove(tabs.repositories, targets)
 	return tabs
 }
-func (tabs workspaceTabs) closePage(p *page) workspaceTabs {
-	tabs.pages = workspace.Closed(tabs.pages, p)
-	return tabs
-}
-func (tabs workspaceTabs) reopenPage(p *page, index int) workspaceTabs {
-	tabs.pages = workspace.Reopened(tabs.pages, p, index)
-	return tabs
-}
 func (tabs workspaceTabs) value(a *App, s *session, p *page) *workspaceSummary {
-	pages := s.pages
-	if tabs.owner == s {
-		pages = tabs.pages
-	}
-	w := &workspaceSummary{RepositoryOpen: tabs.repositories.Contains(s)}
-	w.PageOpen = w.RepositoryOpen && pages.Contains(p)
-	if current := tabs.repositories.Current(); current != nil {
-		w.ActiveRepository = current.repo.Identity()
-		if ref, ok := a.catalogRefForSession(current); ok {
-			w.ActiveSourceID = ref.SourceID
-		}
-		active := current.current()
-		if current == tabs.owner {
-			active = tabs.pages.Current()
-		}
-		if active != nil {
-			w.ActivePage = active.id
-		}
-	}
-	return w
+	return workspace.Describe(tabs.repositories, tabs.owner, tabs.pages, s, p,
+		func(s *session) workspacenav.Tabs[*page] { return s.pages },
+		func(current *session) (string, string) {
+			identity := current.repo.Identity()
+			if ref, ok := a.catalogRefForSession(current); ok {
+				return identity, ref.SourceID
+			}
+			return identity, ""
+		},
+		func(active *page) string { return active.ID() })
 }

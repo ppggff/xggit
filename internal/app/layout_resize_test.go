@@ -7,8 +7,9 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/egoist/mygo/ui"
 	"xggit/internal/cmdexec"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func TestLayoutResizeCommandsSaveAndRestoreWithoutReplay(t *testing.T) {
@@ -25,7 +26,7 @@ func TestLayoutResizeCommandsSaveAndRestoreWithoutReplay(t *testing.T) {
 		t.Fatal("sizes not restored", b.prefs.Sidebar, b.prefs.History, b.prefs.Files)
 	}
 	ensureUndoStorage(t, a)
-	p.kind = "search"
+	p.installPageState(p.WithKind("search"))
 	before, _ := os.ReadFile(prefPath())
 	r := a.invokeReadingPresentation(p, "layout.resize", "test", focusExample{Panel: "search-results", Value: "72"})
 	if r.Status != "completed" || len(r.Receipts) != 1 {
@@ -68,18 +69,18 @@ func TestLayoutResizeDiffSidesSavesPerKind(t *testing.T) {
 	roots := a.commands.Len()
 	tt.Press(x, y)
 	tt.Move(x+100, y)
-	if preview := divider(tt); preview.X <= line.X || a.tabLayouts[p.kind].DiffSplit != 0 || a.commands.Len() != roots {
-		t.Fatal("drag failed to preview privately", preview, a.tabLayouts[p.kind].DiffSplit, a.error)
+	if preview := divider(tt); preview.X <= line.X || a.tabLayouts[p.Kind()].DiffSplit != 0 || a.commands.Len() != roots {
+		t.Fatal("drag failed to preview privately", preview, a.tabLayouts[p.Kind()].DiffSplit, a.error)
 	}
 	tt.Release(x+100, y)
-	if a.tabLayouts[p.kind].DiffSplit <= 50 || a.commands.Len() != roots+1 {
-		t.Fatal("drag did not submit one resize", a.tabLayouts[p.kind].DiffSplit, a.error)
+	if a.tabLayouts[p.Kind()].DiffSplit <= 50 || a.commands.Len() != roots+1 {
+		t.Fatal("drag did not submit one resize", a.tabLayouts[p.Kind()].DiffSplit, a.error)
 	}
 	drag := mustUICommandResult(t, a, a.commands.RequestID(roots))
 	if drag.CommandID != "layout.resize" || drag.Status != "completed" || len(drag.Receipts) != 1 {
 		t.Fatal(drag)
 	}
-	percent := a.tabLayouts[p.kind].DiffSplit
+	percent := a.tabLayouts[p.Kind()].DiffSplit
 	if state := a.UIState(); state.Repositories[0].Pages[0].DiffSplitPercent != percent {
 		t.Fatal("resize missing from public state")
 	}
@@ -91,7 +92,7 @@ func TestLayoutResizeDiffSidesSavesPerKind(t *testing.T) {
 	}
 
 	r := a.ExecuteUICommand(a.pageExportRequest("layout.resize", panelExample{Panel: "diff-sides", Value: "42"}))
-	if a.tabLayouts[p.kind].DiffSplit != 42 || r.Status != "completed" || len(r.Receipts) != 1 {
+	if a.tabLayouts[p.Kind()].DiffSplit != 42 || r.Status != "completed" || len(r.Receipts) != 1 {
 		t.Fatal("stable command did not set split", r)
 	}
 	tt.Frame()
@@ -100,7 +101,7 @@ func TestLayoutResizeDiffSidesSavesPerKind(t *testing.T) {
 		t.Fatal("stable command did not change the mounted divider", next, line)
 	}
 	r = a.ExecuteUICommand(a.pageExportRequest("layout.resize", panelExample{Panel: "diff-sides", Value: "100"}))
-	if r.Status != "rejected" || a.tabLayouts[p.kind].DiffSplit != 42 {
+	if r.Status != "rejected" || a.tabLayouts[p.Kind()].DiffSplit != 42 {
 		t.Fatal("invalid ratio changed state", r)
 	}
 

@@ -43,7 +43,7 @@ func (a *App) continueCommandHistoryResult(plan *historyReadPlan, follow history
 		a.rememberSearch(plan.repo, plan.recordValue)
 	}
 	if plan.recordPage {
-		a.rememberNavigator(navCandidate{Kind: "page", Owner: s, Page: p, Common: plan.repo.Identity(), Worktree: plan.repo.Path, Title: p.title})
+		a.rememberNavigator(navCandidate{Kind: "page", Owner: s, Page: p, Common: plan.repo.Identity(), Worktree: plan.repo.Path, Title: p.Title()})
 	}
 	if plan.advance {
 		if err := a.stepHistory(plan.execution, s, p, 1); err != nil {
@@ -157,8 +157,8 @@ func (a *App) selectionTargets(e *cmdexec.Execution) (before, after cmdkernel.Ta
 }
 
 func historyRowForMetadata(p *page, id string) gitread.Commit {
-	if id == p.commit.OID {
-		return p.commit
+	if id == p.CommitID() {
+		return p.Commit()
 	}
 	for _, co := range p.timeline.All() {
 		if co.OID == id {

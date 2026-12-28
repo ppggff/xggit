@@ -3,6 +3,7 @@ package app
 // Cross-feature coordination. Reconcile runtime tabs with startup and catalog readings.
 
 import (
+	"xggit/internal/feature/catalog"
 	"xggit/internal/feature/sidebar"
 	"xggit/internal/stdwidgets"
 )
@@ -54,30 +55,19 @@ func (a *App) captureSessionState() ([]savedSession, string) {
 		a.captureSidebarComponentReading(s)
 		sessions = append(sessions, captureSessionReading(s))
 	}
-	if a.catalog.Store() != nil {
-		catalog := a.catalog.Store().Snapshot()
+	if store := a.catalog.Store(); store != nil {
+		snapshot := store.Snapshot()
 		for i := range sessions {
-			saved := &sessions[i]
-			lookup := a.sessions.At(i).repo.Identity()
-			if a.sessions.At(i).unavailable.Present() && saved.SourceID != "" {
-				lookup = saved.SourceID
-			}
-			ref, ok := catalog.Resolve(lookup)
-			if !ok {
-				ref, ok = catalog.Resolve(saved.Path)
-			}
-			if ok {
-				saved.EntryID, saved.SourceID = ref.EntryID, ref.SourceID
-			}
+			saved, s := &sessions[i], a.sessions.At(i)
+			saved.EntryID, saved.SourceID = catalog.ReadingIdentity(snapshot, s.repo.Identity(), saved.Path, s.unavailable.Present(), saved.EntryID, saved.SourceID)
 		}
 	}
-	sessions = append(sessions, a.startup.Remaining(sessions)...)
+	var front *string
 	if s := a.current(); s != nil {
-		active = s.repo.Location()
-	} else if !a.startup.Pending(active) {
-		active = ""
+		location := s.repo.Location()
+		front = &location
 	}
-	return sessions, active
+	return a.startup.Captured(sessions, active, front)
 }
 func (a *App) restoreSession(s *session, snapshots ...savedSession) {
 	defer a.initializeSessionReadingOptions(s)
@@ -93,39 +83,27 @@ func (a *App) restoreSession(s *session, snapshots ...savedSession) {
 	}
 }
 func (a *App) nextOpen() {
-	if a.closing || a.openJob.Busy {
+	step, rest, ok := a.startup.Next(a.openQueue, a.closing, a.openJob.Busy)
+	if !ok {
 		return
 	}
-	if len(a.openQueue) > 0 {
-		path := a.openQueue[0]
-		a.openQueue = a.openQueue[1:]
-		a.readRepositorySnapshot(path)
-	} else if a.startup.Active() != "" {
+	if step.Read {
+		a.openQueue = rest
+		a.readRepositorySnapshot(step.Path)
+	} else if step.Focus != "" {
 		for _, s := range a.sessions.All() {
-			if s.repo.Location() == a.startup.Active() {
+			if s.repo.Location() == step.Focus {
 				a.selectRepository(s)
 				break
 			}
 		}
-		a.forgetStartupFocus()
 	}
-	if len(a.openQueue) == 0 && !a.openJob.Busy {
-		a.resetStartupNavigation()
-	}
+	a.startup = a.startup.AfterOpen(step, len(a.openQueue), a.openJob.Busy)
 	a.finishWorkspaceStartup()
 }
 
 func pageSnapshot(p *page) savedPage {
-	// Do not replace an installed snapshot by an empty reader between
-	// repository identity, history and file completions.
-	if saved := p.primary.next.saved; saved != nil {
-		v := *saved
-		checkpoints.waiting.Capture(p, &v)
-		return v
-	}
-	v := capturePage(p)
-	checkpoints.ready.Capture(p, &v)
-	return v
+	return checkpoints.phases.Snapshot(p, p.primary.Next().saved, capturePage)
 }
 
 func (a *App) sessionForPage(p *page) *session {

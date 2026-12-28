@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 	"xggit/internal/cmdexec"
+	"xggit/internal/feature/workspace"
 	"xggit/internal/gitread"
 	"xggit/internal/stdreader"
 	"xggit/internal/workspacenav"
@@ -20,11 +21,11 @@ func keyboardFixture(t *testing.T) (*App, *session, *page, *ui.Tester) {
 	a.refreshTheme()
 	s.current().sidebar = s.current().sidebar.WithCollapsed(map[string]bool{})
 	s.refs = []gitread.Ref{{Name: "refs/heads/main", Kind: "branch"}, {Name: "refs/heads/topic/one", Kind: "branch"}}
-	p.commit = gitread.Commit{OID: strings.Repeat("a", 40), Message: "fixture"}
-	p.files = p.files.WithFiles([]gitread.File{{Path: "test.go", Status: "M"}}, p.mode == 1)
-	p.file = p.files.Files()[0]
-	p.currentPath = "test.go"
-	p.files = p.files.Arranged(p.mode == 1, true)
+	p.installPageState(p.WithCommit(gitread.Commit{OID: strings.Repeat("a", 40), Message: "fixture"}))
+	p.files = p.files.WithFiles([]gitread.File{{Path: "test.go", Status: "M"}}, p.Mode() == 1)
+	p.installPageState(p.WithFile(p.files.Files()[0]))
+	p.installPageState(p.WithPath("test.go"))
+	p.files = p.files.Arranged(p.Mode() == 1, true)
 	setBodySourceFixture(p, textCode("test.go", []byte("package main\n")))
 	setBodyDiffFixture(p, &stdreader.DiffState{DiffState: editor.DiffState{Old: editor.NewBuffer("old\n"), New: editor.NewBuffer("new\n")}})
 	installFileBodyFixture(p)
@@ -58,7 +59,7 @@ func TestKeyboardRegionCommandsAndShortcuts(t *testing.T) {
 	if p.files.Options().Filter() != "unsubmitted" || p.timeline.Query().Text != "" {
 		t.Fatal("focus executed a search or lost input")
 	}
-	p.preview = 1
+	p.installPageState(p.WithPreview(1))
 	themeRun(t, a, "ui.focus", panelExample{Target: "content"})
 	settleKeyboard(tt)
 	if a.UIState().Focus.Key != pageFocusKey(p, "code") {
@@ -104,17 +105,17 @@ func TestKeyboardFocusRevealsPanelsAndRejectsUnavailableTargets(t *testing.T) {
 		t.Fatal("modal shortcut escaped")
 	}
 	showSettings(a, false)
-	p.preview = 2
+	p.installPageState(p.WithPreview(2))
 	r = a.ExecuteUICommand(a.pageCommandRequest("ui.focus", `{"target":"content"}`))
 	if r.Status != "rejected" {
 		t.Fatal("preview falsely focusable")
 	}
-	p.kind = "blame"
+	p.installPageState(p.WithKind("blame"))
 	r = a.ExecuteUICommand(a.pageCommandRequest("ui.focus", `{"target":"history"}`))
 	if r.Status != "rejected" {
 		t.Fatal("blame reported history target")
 	}
-	p.kind = "history"
+	p.installPageState(p.WithKind("history"))
 
 }
 func TestKeyboardSidebarCursorIdentityAndCommands(t *testing.T) {
@@ -168,7 +169,7 @@ func TestKeyboardSidebarCursorIdentityAndCommands(t *testing.T) {
 func TestKeyboardPendingFocusAndInputRestoreWithoutReplay(t *testing.T) {
 	a, _, p, tt := keyboardFixture(t)
 	p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("keep draft"))
-	previousFocus := a.resume.focus
+	previousFocus := a.resume.input.Focus()
 	themeRun(t, a, "ui.focus", panelExample{Target: "history-search"})
 	data, err := a.workspaceSnapshot()
 	if err != nil {
@@ -190,8 +191,7 @@ func TestKeyboardPendingFocusAndInputRestoreWithoutReplay(t *testing.T) {
 	}
 	themeRun(t, a, "ui.focus", panelExample{Target: "content"})
 	settleKeyboard(tt)
-	a.resume.restoreFocus = saved.Focus
-	a.resume.restoreInputs = saved.Inputs
+	a.resume.input = workspace.NewInputs(a.resume.input.Positions(), a.resume.input.Focus(), saved.Inputs, saved.Focus)
 	settleKeyboard(tt)
 	if !tt.Focused("历史搜索") || p.timeline.Draft().Text() != "draft2" || p.timeline.Query().Text != "" || p.primaryJob.Busy {
 		t.Fatal("restoration submitted query")
@@ -280,20 +280,20 @@ func TestKeyboardSidebarButtonEnterAndOtherInputRestoration(t *testing.T) {
 		t.Fatal("ancestor Enter swallowed the focused button")
 	}
 	hidden := "page/hidden/query"
-	a.resume.restoreInputs = map[string]inputPosition{hidden: {Anchor: 2, Caret: 5}}
+	a.resume.input = workspace.NewInputs(a.resume.input.Positions(), a.resume.input.Focus(), map[string]inputPosition{hidden: {Anchor: 2, Caret: 5}}, a.resume.input.Restoring())
 	themeRun(t, a, "ui.focus", panelExample{Target: "history-search"})
 	settleKeyboard(tt)
 	tt.Type("edit")
-	if pos, ok := a.resume.restoreInputs[hidden]; !ok || pos.Anchor != 2 || pos.Caret != 5 {
+	if pos, ok := a.resume.input.Pending()[hidden]; !ok || pos.Anchor != 2 || pos.Caret != 5 {
 		t.Fatal("explicit focus/edit discarded other pages' pending selections")
 	}
-	a.resume.restoreFocus = pageFocusKey(p, "code")
+	a.resume.input = a.resume.input.WithRestoring(pageFocusKey(p, "code"))
 	s.pages.Append(newPage(p.repo, "other", "history"))
-	a.invokeCommand("page.activate", "test", cmdexec.Address{Page: s.pages.At(1).id})
-	if a.resume.restoreFocus != "" {
+	a.invokeCommand("page.activate", "test", cmdexec.Address{Page: s.pages.At(1).ID()})
+	if a.resume.input.Restoring() != "" {
 		t.Fatal("user page switch kept a deferred restore focus")
 	}
-	if _, ok := a.resume.restoreInputs[hidden]; !ok {
+	if _, ok := a.resume.input.Pending()[hidden]; !ok {
 		t.Fatal("page switch discarded other selection restoration")
 	}
 }
@@ -301,14 +301,14 @@ func TestKeyboardSidebarButtonEnterAndOtherInputRestoration(t *testing.T) {
 func TestKeyboardRestoreWaitsForCommandPanel(t *testing.T) {
 	a, _, p, tt := keyboardFixture(t)
 	openTestPanel(t, a, "commands.open", formExample{Target: "ui.focus"})
-	a.resume.restoreFocus = pageFocusKey(p, "query")
+	a.resume.input = a.resume.input.WithRestoring(pageFocusKey(p, "query"))
 	settleKeyboard(tt)
-	if a.resume.restoreFocus != pageFocusKey(p, "query") || tt.Focused("历史搜索") {
+	if a.resume.input.Restoring() != pageFocusKey(p, "query") || tt.Focused("历史搜索") {
 		t.Fatal("restoration entered or was consumed behind command panel")
 	}
 	a.commandPanel.State = a.commandPanel.WithVisibility(false, a.commandPanel.Session())
 	settleKeyboard(tt)
-	if !tt.Focused("历史搜索") || a.resume.restoreFocus != "" {
+	if !tt.Focused("历史搜索") || a.resume.input.Restoring() != "" {
 		t.Fatal("focus did not restore when its region became available")
 	}
 }

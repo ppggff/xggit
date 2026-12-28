@@ -25,7 +25,7 @@ func (a *App) applyPagelessCollaboration(e *cmdexec.Execution, v *collaborationI
 					continue
 				}
 				for _, p := range s.pages.All() {
-					if p.notes.Editing() != "" && p.id+"/"+p.notes.Editing() == applied.DiscardID {
+					if p.notes.Editing() != "" && p.ID()+"/"+p.notes.Editing() == applied.DiscardID {
 						p.finishEditor("")
 					}
 				}

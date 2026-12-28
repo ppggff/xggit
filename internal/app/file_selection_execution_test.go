@@ -37,10 +37,10 @@ func fileSelectionApply(t *testing.T, q chan func()) {
 func TestFileSelectionTypedPublicationAndRequestedDisplayedState(t *testing.T) {
 	a, p, wait := readingFixture(t, "sha256")
 	readRun(t, a, wait, "file.select", fileSelectionInput{Path: "README.md"})
-	oldCode, oldPath := p.fileBody.Model(), p.currentPath
+	oldCode, oldPath := p.fileBody.Model(), p.CurrentPath()
 	q := fileSelectionQueue(a)
 	r := a.ExecuteUICommand(a.pageCommandRequest("file.select", `{"path":"other.txt"}`))
-	if r.Status != "accepted" || r.Target.Path != "other.txt" || len(r.Receipts) != 0 || p.currentPath != oldPath || p.fileBody.Model() != oldCode {
+	if r.Status != "accepted" || r.Target.Path != "other.txt" || len(r.Receipts) != 0 || p.CurrentPath() != oldPath || p.fileBody.Model() != oldCode {
 		t.Fatal("request replaced prior publication", r)
 	}
 	state := a.UIState().Repositories[0].Pages[0]
@@ -49,7 +49,7 @@ func TestFileSelectionTypedPublicationAndRequestedDisplayedState(t *testing.T) {
 	}
 	fileSelectionApply(t, q)
 	done, _ := a.UICommandResult(r.RequestID)
-	if done.Status != "completed" || p.currentPath != "other.txt" || p.fileBody.Text() != "new\n" || len(done.Receipts) != 1 {
+	if done.Status != "completed" || p.CurrentPath() != "other.txt" || p.fileBody.Text() != "new\n" || len(done.Receipts) != 1 {
 		t.Fatal("prepared payload not committed", done)
 	}
 	fact := done.Receipts[0].Effects[0]
@@ -75,7 +75,7 @@ func TestFileSelectionStaleContextReplacementAndClosedOwner(t *testing.T) {
 		t.Run(mode, func(t *testing.T) {
 			a, p, wait := readingFixture(t)
 			readRun(t, a, wait, "file.select", fileSelectionInput{Path: "README.md"})
-			oldCode, oldPath := p.fileBody.Model(), p.currentPath
+			oldCode, oldPath := p.fileBody.Model(), p.CurrentPath()
 			q := fileSelectionQueue(a)
 			r := a.ExecuteUICommand(a.pageCommandRequest("file.select", `{"path":"other.txt"}`))
 			switch mode {
@@ -89,11 +89,11 @@ func TestFileSelectionStaleContextReplacementAndClosedOwner(t *testing.T) {
 					t.Fatal(done)
 				}
 			case "scope":
-				p.Scope = "staged"
+				p.installPageState(p.WithScope("staged"))
 			case "side":
-				p.Side++
+				p.installPageState(p.WithSide(p.Side() + 1))
 			case "single-file":
-				target := p.ReadingTarget
+				target := p.ReadingTarget()
 				target.SinglePath = "README.md"
 				p.installTarget(target)
 			case "context":
@@ -114,10 +114,10 @@ func TestFileSelectionStaleContextReplacementAndClosedOwner(t *testing.T) {
 			}
 			done, _ := a.UICommandResult(r.RequestID)
 			if mode == "background" {
-				if done.Status != "completed" || p.currentPath != "other.txt" || a.sessions.Index() != 1 {
+				if done.Status != "completed" || p.CurrentPath() != "other.txt" || a.sessions.Index() != 1 {
 					t.Fatal("background owner lost", done)
 				}
-			} else if done.Status != "canceled" || p.currentPath != oldPath || (mode != "replacement" && p.fileBody.Model() != oldCode) || len(done.Receipts) != 0 {
+			} else if done.Status != "canceled" || p.CurrentPath() != oldPath || (mode != "replacement" && p.fileBody.Model() != oldCode) || len(done.Receipts) != 0 {
 				t.Fatal("stale publication changed displayed file", done)
 			}
 		})
@@ -133,7 +133,7 @@ func TestFileSelectionFailureAndPendingRestartDoNotReplay(t *testing.T) {
 	failed := a.ExecuteUICommand(a.pageCommandRequest("file.select", `{"path":"deep/missing.go"}`))
 	fileSelectionApply(t, q)
 	failed, _ = a.UICommandResult(failed.RequestID)
-	if failed.Status != "failed" || p.currentPath != "README.md" || p.fileBody.Model() != oldCode || p.files.Directory() != oldModel || len(failed.Receipts) != 0 {
+	if failed.Status != "failed" || p.CurrentPath() != "README.md" || p.fileBody.Model() != oldCode || p.files.Directory() != oldModel || len(failed.Receipts) != 0 {
 		t.Fatal("failed target published", failed)
 	}
 	request := a.UIState().Repositories[0].Pages[0].FileRequest
@@ -169,8 +169,8 @@ func TestFileSelectionFailureAndPendingRestartDoNotReplay(t *testing.T) {
 	for dest.primaryJob.Busy || dest.detailJob.Busy || dest.fileJob.Busy {
 		fileSelectionApply(t, rq)
 	}
-	if dest.currentPath != "README.md" || dest.timeline.Draft().Text() != p.timeline.Draft().Text() || b.commands.Count() != 0 || b.fileRequestState(owner, dest) != nil || !reflect.DeepEqual(before, b.prefs.NavigatorRecent) {
-		t.Fatal("restoration replayed request or lost actual reading", dest.currentPath)
+	if dest.CurrentPath() != "README.md" || dest.timeline.Draft().Text() != p.timeline.Draft().Text() || b.commands.Count() != 0 || b.fileRequestState(owner, dest) != nil || !reflect.DeepEqual(before, b.prefs.NavigatorRecent) {
+		t.Fatal("restoration replayed request or lost actual reading", dest.CurrentPath())
 	}
 	owner.stop()
 	if b.bindingFactory != nil {
@@ -185,14 +185,14 @@ func TestFileSelectionExplicitOwnerRejectsWithoutMutation(t *testing.T) {
 	other := newPage(p.repo, "foreground", "tag")
 	a.sessions.Append(&session{repo: p.repo, pages: workspacenav.Of(other)})
 	a.sessions.SelectAt(1)
-	r := a.ExecuteUICommand(a.pageCommandRequest("file.select", string(cmdexec.EncodeArgs(filesExample{Page: p.id, Path: "other.txt"}))))
+	r := a.ExecuteUICommand(a.pageCommandRequest("file.select", string(cmdexec.EncodeArgs(filesExample{Page: p.ID(), Path: "other.txt"}))))
 	fileSelectionApply(t, q)
 	done, _ := a.UICommandResult(r.RequestID)
-	if done.Status != "completed" || p.currentPath != "other.txt" || a.sessions.Index() != 1 {
+	if done.Status != "completed" || p.CurrentPath() != "other.txt" || a.sessions.Index() != 1 {
 		t.Fatal(done)
 	}
 	before := a.UIState().Token
-	for _, args := range []filesExample{{Page: "closed-page", Path: "other.txt"}, {Repository: "wrong-repo", Page: p.id, Path: "other.txt"}, {Page: p.id, Path: "../other.txt"}} {
+	for _, args := range []filesExample{{Page: "closed-page", Path: "other.txt"}, {Repository: "wrong-repo", Page: p.ID(), Path: "other.txt"}, {Page: p.ID(), Path: "../other.txt"}} {
 		r := a.ExecuteUICommand(a.pageCommandRequest("file.select", string(cmdexec.EncodeArgs(args))))
 		if r.Status != "rejected" || a.UIState().Token != before {
 			t.Fatal("rejection mutated model", r)
@@ -212,7 +212,7 @@ func TestFileSelectionCapturedBindingSurvivesPreferenceChange(t *testing.T) {
 	a.prefs.GitExecutable = "/nonexistent/git-after-admission"
 	fileSelectionApply(t, q)
 	done, _ := a.UICommandResult(r.RequestID)
-	if done.Status != "completed" || p.currentPath != "other.txt" || *done.Tasks[0].Binding != bound {
+	if done.Status != "completed" || p.CurrentPath() != "other.txt" || *done.Tasks[0].Binding != bound {
 		t.Fatal("configuration change redirected or canceled an admitted read", done)
 	}
 }
@@ -279,10 +279,10 @@ func TestTagOpenStablePublicEntryFreezesObjectAndPalette(t *testing.T) {
 	}
 	a.commandPanel.State = a.commandPanel.WithVisibility(false, a.commandPanel.Session())
 	q := fileSelectionQueue(a)
-	r := a.ExecuteUICommand(a.pageCommandRequest("tag.open", string(cmdexec.EncodeArgs(filesExample{Target: ref.Name, Page: p.id, Revision: ref.ObjectOID}))))
+	r := a.ExecuteUICommand(a.pageCommandRequest("tag.open", string(cmdexec.EncodeArgs(filesExample{Target: ref.Name, Page: p.ID(), Revision: ref.ObjectOID}))))
 	dest := s.current()
 	count := s.pages.Len()
-	reused := a.ExecuteUICommand(a.pageCommandRequest("tag.open", string(cmdexec.EncodeArgs(filesExample{Target: ref.Name, Page: p.id, Revision: ref.ObjectOID}))))
+	reused := a.ExecuteUICommand(a.pageCommandRequest("tag.open", string(cmdexec.EncodeArgs(filesExample{Target: ref.Name, Page: p.ID(), Revision: ref.ObjectOID}))))
 	if reused.Status != "completed" || len(reused.Tasks) != 0 || s.pages.Len() != count || !dest.primaryJob.Busy || dest.tagContent.Loaded() {
 		t.Fatal("reuse must only activate the existing pending page", reused)
 	}
@@ -294,7 +294,7 @@ func TestTagOpenStablePublicEntryFreezesObjectAndPalette(t *testing.T) {
 	}
 	fileSelectionApply(t, q)
 	done, _ := a.UICommandResult(r.RequestID)
-	if done.Status != "completed" || !dest.tagContent.Loaded() || dest.tagContent.Info().OID != ref.ObjectOID || dest.sourceRev != ref.ObjectOID {
+	if done.Status != "completed" || !dest.tagContent.Loaded() || dest.tagContent.Info().OID != ref.ObjectOID || dest.SourceRevision() != ref.ObjectOID {
 		t.Fatal(done)
 	}
 	if done.Target == nil || done.Target.Revision != ref.ObjectOID || len(done.Receipts) != 2 || done.Receipts[1].Effects[0].Kind != "tag.loaded" || tag.ObjectFact.In(done.Receipts[1].Effects[0].After).OID != ref.ObjectOID {
@@ -342,7 +342,7 @@ func TestTagOpenStablePublicEntryFreezesObjectAndPalette(t *testing.T) {
 
 func TestFileSelectionLateDeliveryAfterWorktreeActivation(t *testing.T) {
 	a, p, wait := readingFixture(t)
-	readRun(t, a, wait, "file.select", fileSelectionInput{Page: p.id, Path: "README.md"})
+	readRun(t, a, wait, "file.select", fileSelectionInput{Page: p.ID(), Path: "README.md"})
 	s := a.current()
 	dir := filepath.Join(t.TempDir(), "linked")
 	creationGit(t, p.repo.Path, "worktree", "add", "-b", "file-selection-linked", dir, p.repo.Head)
@@ -360,21 +360,21 @@ func TestFileSelectionLateDeliveryAfterWorktreeActivation(t *testing.T) {
 	}
 	queue := fileSelectionQueue(a)
 	drain := func(r cmdexec.Result) cmdexec.Result { return finishHistorySelection(t, a, queue, r) }
-	pending := a.ExecuteUICommand(a.pageCommandRequest("file.select", string(cmdexec.EncodeArgs(filesExample{Page: p.id, Path: "other.txt"}))))
+	pending := a.ExecuteUICommand(a.pageCommandRequest("file.select", string(cmdexec.EncodeArgs(filesExample{Page: p.ID(), Path: "other.txt"}))))
 	if pending.Status != "accepted" {
 		t.Fatal(pending)
 	}
 	deliver := receiveProfileCallback(t, queue)
-	readRun(t, a, drain, "worktree.activate", tabExample{Page: p.id, Path: dir})
+	readRun(t, a, drain, "worktree.activate", tabExample{Page: p.ID(), Path: dir})
 	replacement := s.current()
 	if replacement.repo.Path != dir {
 		t.Fatalf("worktree activation selected %s, want %s", replacement.repo.Path, dir)
 	}
-	readRun(t, a, drain, "file.select", fileSelectionInput{Page: replacement.id, Path: "other.txt"})
+	readRun(t, a, drain, "file.select", fileSelectionInput{Page: replacement.ID(), Path: "other.txt"})
 	pose := fileBodyPoseKey(replacement)
 	deliver()
 	got, _ := a.UICommandResult(pending.RequestID)
 	if got.Status != "canceled" || len(got.Receipts) != 0 || fileBodyPoseKey(replacement) != pose || string(replacement.fileBody.Raw()) != "linked worktree\n" {
-		t.Fatal("old file reached replacement worktree", got, replacement.currentPath, string(replacement.fileBody.Raw()))
+		t.Fatal("old file reached replacement worktree", got, replacement.CurrentPath(), string(replacement.fileBody.Raw()))
 	}
 }

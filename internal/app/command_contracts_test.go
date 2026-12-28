@@ -86,7 +86,7 @@ func TestRegisteredContractQueryIsDetachedAndFieldPathsAreReal(t *testing.T) {
 func TestRegisteredActualEffectAndTaskContractPrecedeStateReplacement(t *testing.T) {
 	a, p, wait := readingFixture(t)
 	readRun(t, a, wait, "history.search", historyMenuInput{Query: cmdexec.Text("First|Second"), Kind: "message", Regexp: cmdexec.Bool(true)})
-	before, roots := p.commit.OID, a.commands.Len()
+	before, roots := p.CommitID(), a.commands.Len()
 	// Deliberately misbind a real registered action in this test only. The
 	// production registry is restored before cleanup and no parallel test uses it.
 	i := builtinCommandRegistry.byID["search.navigate"]
@@ -94,7 +94,7 @@ func TestRegisteredActualEffectAndTaskContractPrecedeStateReplacement(t *testing
 	defer func() { builtinCommandRegistry.definitions[i] = saved }()
 	builtinCommandRegistry.definitions[i].contract.result = feature.ResultReader
 	result := wait(a.ExecuteUICommand(a.pageCommandRequest("search.navigate", `{"direction":"next"}`)))
-	if result.Status != "failed" || p.commit.OID != before || len(result.Receipts) != 0 || a.commands.Len() != roots+1 {
+	if result.Status != "failed" || p.CommitID() != before || len(result.Receipts) != 0 || a.commands.Len() != roots+1 {
 		t.Fatal("undeclared effect mutated actual selection", result.Status, result.Error)
 	}
 	// A policy mismatch is rejected before stopping or replacing an existing job.

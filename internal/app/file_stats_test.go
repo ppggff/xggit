@@ -13,23 +13,31 @@ import (
 func TestFileStatsFollowLoadedIdentityAndSnapshot(t *testing.T) {
 	p := newPage(&gitread.Repo{}, "history", "history")
 	setFileIdentity(p, gitread.File{Path: "a"})
-	p.file.Stats = &gitread.LineStats{Added: 12, Deleted: 5}
+	{
+		updatedFile := p.File()
+		updatedFile.Stats = &gitread.LineStats{Added: 12, Deleted: 5}
+		p.installPageState(p.WithFile(updatedFile))
+	}
 	rememberDetail(p)
 	setFileIdentity(p, gitread.File{Path: "b"})
-	if p.file.Stats != nil || p.detail.shown.file.Stats.Added != 12 {
+	if p.File().Stats != nil || p.detail.shown.File().Stats.Added != 12 {
 		t.Fatal("stale stats or snapshot lost")
 	}
-	p.file.Stats = &gitread.LineStats{Added: 1}
+	{
+		updatedFile := p.File()
+		updatedFile.Stats = &gitread.LineStats{Added: 1}
+		p.installPageState(p.WithFile(updatedFile))
+	}
 	p.clearCommitDetails("")
-	if p.file.Stats != nil {
+	if p.File().Stats != nil {
 		t.Fatal("empty details retained totals")
 	}
 }
 func TestFileStatsColumnAndNoToolbarDuplication(t *testing.T) {
 	a := &App{prefs: defaults()}
 	p := newPage(&gitread.Repo{}, "history", "history")
-	p.files = p.files.WithFiles([]gitread.File{{Path: "a.go", Status: "M", Stats: &gitread.LineStats{Added: 12, Deleted: 5}}, {Path: "b.png", Stats: &gitread.LineStats{Binary: true}}}, p.mode == 1)
-	p.files = p.files.Arranged(p.mode == 1, true)
+	p.files = p.files.WithFiles([]gitread.File{{Path: "a.go", Status: "M", Stats: &gitread.LineStats{Added: 12, Deleted: 5}}, {Path: "b.png", Stats: &gitread.LineStats{Binary: true}}}, p.Mode() == 1)
+	p.files = p.files.Arranged(p.Mode() == 1, true)
 	a.sessions = workspacenav.Of(&session{repo: p.repo, pages: workspacenav.Of(p)})
 	tt := ui.NewTester(func(c *ui.Context) { a.filesView(c, p) }, 340, 300)
 	plus, ok := tt.Find("+12")
@@ -43,7 +51,11 @@ func TestFileStatsColumnAndNoToolbarDuplication(t *testing.T) {
 	if _, ok := tt.Find("二进制"); !ok {
 		t.Fatal("binary label missing")
 	}
-	p.file.Stats = p.files.Files()[0].Stats
+	{
+		updatedFile := p.File()
+		updatedFile.Stats = p.files.Files()[0].Stats
+		p.installPageState(p.WithFile(updatedFile))
+	}
 	detail := ui.NewTester(func(c *ui.Context) { a.fileView(c, a.current(), p) }, 500, 300)
 	if _, ok := detail.Find("+12"); ok {
 		t.Fatal("duplicate toolbar count")
@@ -55,8 +67,8 @@ func TestFileColumnsFitCountsAndGiveRoomToNames(t *testing.T) {
 		for _, stats := range []gitread.LineStats{{Added: 84}, {Added: 123456789, Deleted: 987654321}, {Binary: true}} {
 			a := &App{prefs: defaults()}
 			p := newPage(&gitread.Repo{}, "history", "history")
-			p.files = p.files.WithFiles([]gitread.File{{Path: "rpccall_pb.c", Status: "M", Stats: &stats}}, p.mode == 1)
-			p.files = p.files.Arranged(p.mode == 1, true)
+			p.files = p.files.WithFiles([]gitread.File{{Path: "rpccall_pb.c", Status: "M", Stats: &stats}}, p.Mode() == 1)
+			p.files = p.files.Arranged(p.Mode() == 1, true)
 			a.sessions = workspacenav.Of(&session{repo: p.repo, pages: workspacenav.Of(p)})
 			tt := ui.NewTester(func(c *ui.Context) {
 				c.SetTheme(colors.Theme(theme))

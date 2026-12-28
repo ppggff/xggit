@@ -51,7 +51,7 @@ func (a *App) readSnapshotHistoryDetail(origin *historyReadPlan) {
 // Keep the previous, internally consistent detail while the next selection is
 // read. Its action toolbars are disabled while shown; code stays at full opacity.
 func rememberDetail(p *page) {
-	p.detail.next.selected = false
+	p.installPendingDetail(p.detail.ExpectSelection(false))
 	p.captureInfoComponentPose()
 	// Use the same display adapter as a live page, but capture only the
 	// inputs to the three detail surfaces. A future page field must opt in.
@@ -75,8 +75,8 @@ func setFileIdentity(p *page, f gitread.File) {
 	p.captureFilesComponentPose()
 	// Rebuilding the saved file is not a new selection. Keep a parent the user
 	// deliberately closed, even while the file's content remains on screen.
-	saved := p.detail.next.reading
-	restoring := saved != nil && saved.Comparison == p.Comparison && saved.CurrentPath == f.Path && saved.Mode == p.mode && saved.Side == p.Side && saved.Scope == p.Scope
+	saved := p.detail.Next().Reading
+	restoring := saved != nil && saved.Comparison == p.Comparison() && saved.CurrentPath == f.Path && saved.Mode == p.Mode() && saved.Side == p.Side() && saved.Scope == p.Scope()
 	if !restoring {
 		p.installFilesState(p.files.Revealing(f.Path))
 	}
@@ -87,7 +87,7 @@ func setFileIdentity(p *page, f gitread.File) {
 // reads. Keep their last native positions with their original snapshot.
 func (p *page) archiveDisplayedFilePose(display *page) {
 	if display == nil || display != p.detail.shown || !display.loadingSnapshot ||
-		p.currentPath != display.currentPath || p.bodyDocumentVersion != display.bodyDocumentVersion {
+		p.CurrentPath() != display.CurrentPath() || p.bodyDocumentVersion != display.bodyDocumentVersion {
 		return
 	}
 	if report, ok := p.fileBodyComponentPose(); ok {

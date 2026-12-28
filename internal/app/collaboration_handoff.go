@@ -24,11 +24,11 @@ func (a *App) handoffCollaborationInput(s *session, p *page) error {
 	if !ok {
 		return nil
 	}
-	if capture.Page != p.id || capture.Repository != a.repositoryCommandKey(s) || capture.Editing != p.notes.Editing() {
+	if capture.Page != p.ID() || capture.Repository != a.repositoryCommandKey(s) || capture.Editing != p.notes.Editing() {
 		return &feature.Rejection{Code: "stale_input", Message: "评论输入目标已变化，请等待界面更新后重试"}
 	}
 	input := discussion.Input{Request: capture.Request, Editing: capture.Editing, BeforeTitle: capture.BeforeTitle, BeforeBody: capture.BeforeBody, Composing: capture.Composing, Queued: capture.Queued}
-	current, save, err := input.Handoff(a.collaboration.store, a.collaboration.local, a.collaborationSpace(s), p.id, capture.Modified)
+	current, save, err := input.Handoff(a.collaboration.store, a.collaboration.local, a.collaborationSpace(s), p.ID(), capture.Modified)
 	if err != nil || !save {
 		return err
 	}
@@ -70,7 +70,7 @@ func (a *App) captureCollaborationInput(s *session, p *page) (collaborationInput
 	r := mount.draft
 	r.Title, r.Body = input.Title, input.Body
 	return collaborationInput{InputCapture: input, Request: r, Document: mount.document, Repository: mount.repository,
-		Page: p.id, Editing: mount.editing, BeforeTitle: mount.draft.Title, BeforeBody: mount.draft.Body}, true
+		Page: p.ID(), Editing: mount.editing, BeforeTitle: mount.draft.Title, BeforeBody: mount.draft.Body}, true
 }
 
 // This explicit list covers only resolved, page-owned navigation. Catalog

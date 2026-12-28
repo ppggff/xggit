@@ -83,7 +83,7 @@ func TestDirectoryReadCancellationAndProjectionAdmissionRealGit(t *testing.T) {
 	a, p, wait := readingFixture(t, "sha256")
 	readRun(t, a, wait, "detail.mode", compareExample{Mode: "tree"})
 	q := fileSelectionQueue(a)
-	oldFile, oldCode, model := p.currentPath, p.fileBody.Model(), p.files.Directory()
+	oldFile, oldCode, model := p.CurrentPath(), p.fileBody.Model(), p.files.Directory()
 	token := fileTreeToken(p)
 	r := a.ExecuteUICommand(a.pageCommandRequest("tree.expand", string(cmdexec.EncodeArgs(treeExample{Tree: "files", Target: "deep", Expanded: cmdexec.Bool(true), ProjectionToken: token}))))
 	if r.Status != "accepted" || len(r.Tasks) != 1 || r.Tasks[0].Binding == nil || p.files.Directory() != model {
@@ -95,7 +95,7 @@ func TestDirectoryReadCancellationAndProjectionAdmissionRealGit(t *testing.T) {
 	}
 	fileSelectionApply(t, q)
 	r, _ = a.UICommandResult(r.RequestID)
-	if r.Status != "canceled" || p.files.Directory() != model || p.currentPath != oldFile || p.fileBody.Model() != oldCode {
+	if r.Status != "canceled" || p.files.Directory() != model || p.CurrentPath() != oldFile || p.fileBody.Model() != oldCode {
 		t.Fatal("collapsed directory published late", r)
 	}
 	before := a.UIState().Token
@@ -138,7 +138,7 @@ func TestDirectoryRestoreUsesPublishedStateAndDraftDoesNotReplay(t *testing.T) {
 	for dest.primaryJob.Busy || dest.detailJob.Busy || dest.fileJob.Busy {
 		fileSelectionApply(t, q)
 	}
-	if dest.files.Opened("deep") || !dest.files.Opened("deep/nested") || dest.currentPath != saved.CurrentPath || b.commands.Count() != 0 {
+	if dest.files.Opened("deep") || !dest.files.Opened("deep/nested") || dest.CurrentPath() != saved.CurrentPath || b.commands.Count() != 0 {
 		t.Fatal("restore replayed or lost expansion")
 	}
 	if dest.files.Opened("deep") {
@@ -167,8 +167,8 @@ func TestDirectoryExplicitBackgroundAndSidebarParity(t *testing.T) {
 	other := newPage(p.repo, "other", "tag")
 	a.sessions.Append(&session{repo: p.repo, pages: workspacenav.Of(other)})
 	a.sessions.SelectAt(1)
-	r := readRun(t, a, wait, "tree.expand", treeExample{Tree: "files", Target: "deep", Page: p.id, Expanded: cmdexec.Bool(true)})
-	if !p.files.Opened("deep") || a.sessions.Index() != 1 || r.OriginContext.PageID != other.id {
+	r := readRun(t, a, wait, "tree.expand", treeExample{Tree: "files", Target: "deep", Page: p.ID(), Expanded: cmdexec.Bool(true)})
+	if !p.files.Opened("deep") || a.sessions.Index() != 1 || r.OriginContext.PageID != other.ID() {
 		t.Fatal("lost explicit owner", r)
 	}
 	a.sessions.SelectAt(0)
@@ -221,7 +221,7 @@ func TestDirectoryFilteredGestureKeepsUnrelatedTemporaryExpansionOutOfSave(t *te
 	readRun(t, a, wait, "tree.expand", treeExample{Tree: "files", Expanded: cmdexec.Bool(false)})
 	p.files = p.files.Expand(nil, true) // Permit automatic filter reveal after the explicit bulk collapse.
 	p.files = p.files.WithOptions(p.files.Options().WithFilter("file.go"))
-	p.files = p.files.Arranged(p.mode == 1, true)
+	p.files = p.files.Arranged(p.Mode() == 1, true)
 	if !p.files.Opened("deep") || len(p.files.KeptOpen()) != 0 {
 		t.Fatal("fixture did not temporarily reveal filter matches")
 	}
@@ -230,13 +230,13 @@ func TestDirectoryFilteredGestureKeepsUnrelatedTemporaryExpansionOutOfSave(t *te
 		t.Fatal("unrelated auto-expanded parent persisted")
 	}
 	p.files = p.files.WithOptions(p.files.Options().WithFilter(""))
-	p.files = p.files.Arranged(p.mode == 1, true)
+	p.files = p.files.Arranged(p.Mode() == 1, true)
 	if p.files.Opened("deep") {
 		t.Fatal("clearing filter retained temporary parent expansion")
 	}
 	// Explicit expansion is remembered independently of automatic parents.
 	p.files = p.files.WithOptions(p.files.Options().WithFilter("file.go"))
-	p.files = p.files.Arranged(p.mode == 1, true)
+	p.files = p.files.Arranged(p.Mode() == 1, true)
 	readRun(t, a, wait, "tree.expand", treeExample{Tree: "files", Target: "deep/nested", Expanded: cmdexec.Bool(true)})
 	saved := capturePage(p)
 	if len(saved.OpenDirs) != 1 || saved.OpenDirs[0] != "deep/nested" {
@@ -295,7 +295,7 @@ func TestDirectoryAdmissionRequiresCompletionChannelOnlyForReads(t *testing.T) {
 	}
 	next := p.files.Directory()
 	next = next.WithFolder("src", []gitread.File{})
-	p.files = p.files.WithDirectory(next, p.mode == 1)
+	p.files = p.files.WithDirectory(next, p.Mode() == 1)
 	r = a.ExecuteUICommand(a.pageCommandRequest("tree.expand", `{"tree":"files","target":"src","expanded":true}`))
 	if r.Status != "completed" || !p.files.Opened("src") || p.treeJob.Busy {
 		t.Fatal("loaded expansion incorrectly requires window", r)
@@ -304,17 +304,17 @@ func TestDirectoryAdmissionRequiresCompletionChannelOnlyForReads(t *testing.T) {
 
 func TestDirectoryRestoreRevealRequiresSameComparison(t *testing.T) {
 	p := newPage(&gitread.Repo{}, "history", "history")
-	p.Comparison = gitread.Comparison{Old: "parent", New: "B"}
+	p.installPageState(p.WithComparison(gitread.Comparison{Old: "parent", New: "B"}))
 	saved := capturePage(p)
 	saved.CurrentPath = "deep/nested/file.go"
-	p.detail.next.reading = &saved
+	p.detail.PendingDetail = p.detail.KeepReading(&saved)
 	setFileIdentity(p, gitread.File{Path: saved.CurrentPath})
 	if p.files.OpenCount() != 0 {
 		t.Fatal("same-version restoration reopened a hidden parent")
 	}
 	// A new selection can supersede restoration while its old file is pending.
 	// The saved path matches B's first file, but this is a different comparison.
-	p.Comparison = gitread.Comparison{Old: "B", New: "C"}
+	p.installPageState(p.WithComparison(gitread.Comparison{Old: "B", New: "C"}))
 	setFileIdentity(p, gitread.File{Path: saved.CurrentPath})
 	if !p.files.Opened("deep") || !p.files.Opened("deep/nested") {
 		t.Fatal("old restoration suppressed revealing a new commit's file")

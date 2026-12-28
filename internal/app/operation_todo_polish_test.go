@@ -178,7 +178,7 @@ func TestReviewReferencePickerAndNote(t *testing.T) {
 	}
 	editor := "todo:new-composite"
 	collabRun(t, a, p, "collaboration.view", collaboration.Request{Kind: "edit", Target: editor})
-	req, cmd, err := discussion.DraftRequest(a.collaboration.store.Snapshot(), a.collaborationSpace(a.current()), p.id, editor)
+	req, cmd, err := discussion.DraftRequest(a.collaboration.store.Snapshot(), a.collaborationSpace(a.current()), p.ID(), editor)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -236,7 +236,7 @@ func TestReviewReferencePickerAndNote(t *testing.T) {
 	if err := tt.ChooseMenuItem("编辑说明"); err != nil {
 		t.Fatal(err)
 	}
-	split := a.tabLayouts[p.kind].PaneSplit
+	split := a.tabLayouts[p.Kind()].PaneSplit
 	tt.SetSize(720, 442)
 	settleKeyboard(tt)
 	for _, name := range []string{"保存说明", "收起（保留草稿）", "引用说明"} {
@@ -265,7 +265,7 @@ func TestReviewReferencePickerAndNote(t *testing.T) {
 		t.Fatal(tt.Texts())
 	}
 	click("保存说明")
-	if len(a.collaboration.store.Snapshot().Todos[x.ID].Items[0].Note) != 510 || a.tabLayouts[p.kind].PaneSplit != split || p.notes.List().Tag != "composite" {
+	if len(a.collaboration.store.Snapshot().Todos[x.ID].Items[0].Note) != 510 || a.tabLayouts[p.Kind()].PaneSplit != split || p.notes.List().Tag != "composite" {
 		t.Fatal("note or split", a.error)
 	}
 }

@@ -3,6 +3,7 @@ package app
 import (
 	"encoding/json"
 	"testing"
+	"xggit/internal/feature/workspace"
 
 	"github.com/egoist/mygo/ui"
 
@@ -15,7 +16,7 @@ func TestStartupPanelRestoreCannotOverwriteAcceptedDraft(t *testing.T) {
 	a, _, _ := operationFixture(t)
 	old := a.prefs.Form()
 	old.Font = "saved-old-draft"
-	a.resume = &workspaceRuntime{inputs: map[string]inputPosition{}, panels: &savedPanels{Settings: true, SettingsDraft: old}}
+	a.resume = &workspaceRuntime{panels: &savedPanels{Settings: true, SettingsDraft: old}, input: workspace.NewInputs(map[string]inputPosition{}, "", nil, "")}
 	a.openJob.Busy = true
 	a.openQueue = []string{"pending repository"}
 	// Startup installs application panels before exposing input or automation.
@@ -52,10 +53,8 @@ func TestStartupPickerRestoreUsesOriginalEpoch(t *testing.T) {
 	for _, changed := range []bool{false, true} {
 		a, s, _ := operationFixture(t)
 		old := versions.Saved{Present: true, Open: true, Common: s.repo.Identity(), Worktree: s.repo.Path, Source: versionsRepository{a, s}.Source().Catalog, Query: "saved query"}
-		a.resume = &workspaceRuntime{inputs: map[string]inputPosition{}, panels: &savedPanels{VersionFiles: old}}
-		a.resume.restoreInputs = map[string]inputPosition{"version-files/query": {Anchor: 3, Caret: 8}}
-		a.resume.inputs["version-files/query"] = inputPosition{Anchor: 3, Caret: 8}
-		a.resume.restoreFocus, a.resume.focus = "version-files/query", "version-files/query"
+		a.resume = &workspaceRuntime{panels: &savedPanels{VersionFiles: old}, input: workspace.NewInputs(map[string]inputPosition{}, "", nil, "")}
+		a.resume.input = workspace.RestoreInputs(map[string]inputPosition{"version-files/query": {Anchor: 3, Caret: 8}}, "version-files/query")
 		a.openJob.Busy = true
 		a.restorePanels()
 		if _, ok := a.resume.versionFiles.Current(a.versions.State.Epoch()); !ok {
@@ -76,7 +75,7 @@ func TestStartupPickerRestoreUsesOriginalEpoch(t *testing.T) {
 			t.Fatal("lost pending picker checkpoint")
 		}
 		if changed {
-			if _, exists := checkpoint.Inputs["version-files/query"]; exists || checkpoint.Focus == "version-files/query" || len(a.resume.restoreInputs) != 0 {
+			if _, exists := checkpoint.Inputs["version-files/query"]; exists || checkpoint.Focus == "version-files/query" || len(a.resume.input.Pending()) != 0 {
 				t.Fatal("new picker inherited old recovery input pose")
 			}
 		}
@@ -144,7 +143,7 @@ func TestStartupNavigatorBindsContextWithoutReplacingDrafts(t *testing.T) {
 func TestStartupPickerSameFrameInputCannotConsumeOldPose(t *testing.T) {
 	a, _, _ := operationFixture(t)
 	const key = "version-files/query"
-	a.resume = &workspaceRuntime{inputs: map[string]inputPosition{}, restoreInputs: map[string]inputPosition{key: {Anchor: 3, Caret: 8}}, restoreFocus: key}
+	a.resume = &workspaceRuntime{input: workspace.NewInputs(map[string]inputPosition{}, "", map[string]inputPosition{key: {Anchor: 3, Caret: 8}}, key)}
 	a.resume.awaitPicker(versions.Saved{}, versionWindow(a).Epoch)
 	a.openJob.Busy = true
 	mounted := false
@@ -157,7 +156,7 @@ func TestStartupPickerSameFrameInputCannotConsumeOldPose(t *testing.T) {
 		input := renderTextValueForTest(c, a, key, "new picker text").Element.Width(220).Label("new picker")
 		a.installWorkspaceInputReading() // Same-frame mount; no snapshot or next frame cleanup.
 		anchor, caret := input.TextAnchorCaret()
-		if anchor == 3 && caret == 8 || input.Focused() || a.resume.restoreFocus != "" || len(a.resume.restoreInputs) != 0 {
+		if anchor == 3 && caret == 8 || input.Focused() || a.resume.input.Restoring() != "" || len(a.resume.input.Pending()) != 0 {
 			t.Fatal("new picker consumed previous picker pose", anchor, caret)
 		}
 	}, 260, 70)

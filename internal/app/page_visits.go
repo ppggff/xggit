@@ -9,6 +9,7 @@ import (
 	"maps"
 	"reflect"
 	"slices"
+	"xggit/internal/feature/pages"
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/feature/history"
@@ -17,7 +18,7 @@ import (
 )
 
 func currentVisit(p *page) visit {
-	v := visit{commits: p.timeline.Series(), query: p.timeline.Query(), start: p.timeline.Start(), more: p.timeline.More(), page: p, commit: p.commit, ReadingTarget: p.persistentTarget(), parent: p.info.Parent()}
+	v := visit{commits: p.timeline.Series(), query: p.timeline.Query(), start: p.timeline.Start(), more: p.timeline.More(), page: p, commit: p.Commit(), ReadingTarget: p.persistentTarget(), parent: p.info.Parent()}
 	if under, ok := p.compare.Visit(); ok {
 		v.commit, v.parent = under.Commit, p.compared.Parent
 		v.selected = slices.Clone(p.compared.Selected)
@@ -40,7 +41,7 @@ func visitAlreadyObserved(n *navigation, p *page) bool {
 	if sameWindow && p.timeline.Len() > 0 {
 		sameWindow = v.commits.Key() == p.timeline.CommitKey()
 	}
-	current := visit{page: p, commit: p.commit, ReadingTarget: p.persistentTarget()}
+	current := visit{page: p, commit: p.Commit(), ReadingTarget: p.persistentTarget()}
 	if under, ok := p.compare.Visit(); ok {
 		current.commit = under.Commit
 	}
@@ -68,11 +69,11 @@ func (a *App) applyVisit(e *cmdexec.Execution, s *session, next int, v visit, ve
 		snapshot.Commit = v.commit.OID
 		saveTarget(&snapshot, v.ReadingTarget)
 		snapshot.Selected = append([]string(nil), v.selected...)
-		destination := newPage(repo, p.title+" · "+a.tr("历史访问"), pagekind.Revision)
-		if p.kind != pagekind.History {
-			destination.installPageState(destination.withKind(p.kind))
+		destination := newPage(repo, p.Title()+" · "+a.tr("历史访问"), pagekind.Revision)
+		if p.Kind() != pagekind.History {
+			destination.installPageState(destination.WithKind(p.Kind()))
 		}
-		snapshot.Kind, snapshot.PageID = destination.kind, destination.id
+		snapshot.Kind, snapshot.PageID = destination.Kind(), destination.ID()
 		applyPageInputs(destination, snapshot)
 		a.initializePageReadingOptions(destination, p)
 		p = destination
@@ -83,9 +84,9 @@ func (a *App) applyVisit(e *cmdexec.Execution, s *session, next int, v visit, ve
 	cold := v.needsRestore
 	same := sameVisit(currentVisit(p), v)
 	var comparisonReading *savedPage
-	if p.kind == pagekind.Compare && v.saved != nil && v.saved.Kind == pagekind.Compare {
+	if p.Kind() == pagekind.Compare && v.saved != nil && v.saved.Kind == pagekind.Compare {
 		comparisonReading = v.saved
-		same = same && p.mode == comparisonReading.Mode && p.currentPath == comparisonReading.CurrentPath
+		same = same && p.Mode() == comparisonReading.Mode && p.CurrentPath() == comparisonReading.CurrentPath
 	}
 	var mainRepo *gitread.Repo
 	if s.isWorktreeMain(p) {
@@ -110,7 +111,7 @@ func (a *App) applyVisit(e *cmdexec.Execution, s *session, next int, v visit, ve
 	var window *page
 	if !cold && !same && hasHistory(p) {
 		// Build geometry on an isolated model before entering the publication.
-		window = pageProjection(pageState{}.withRepo(p.repo))
+		window = pageProjection(p.repo, pages.State{})
 		window.installTimeline(history.State{}.WithFolds(maps.Clone(p.timeline.Folds())))
 		restoreHistoryWindow(window, v)
 		revealCommit(window, v.commit.OID)
@@ -139,11 +140,11 @@ func (a *App) applyVisit(e *cmdexec.Execution, s *session, next int, v visit, ve
 		}
 		if cold {
 			copy := *v.saved
-			copy.PageID = p.id
+			copy.PageID = p.ID()
 			// Navigation restores a visit, never submits or replaces live drafts.
 			copy.Inputs = p.savedInputs()
 			copy.Sidebar = capturePageSidebar(p)
-			copy.ReadingOptions = encodePageReadingOptions(p.readingOptions)
+			copy.ReadingOptions = pages.SaveReadingOptions(p.readingOptions)
 			copy.ReferenceMode = p.timeline.ReferenceMode()
 			copy.Included, copy.Hidden = cloneFlags(p.timeline.Included()), cloneFlags(p.timeline.Hidden())
 			copy.FailedQuery = failedQuery(p)
@@ -160,13 +161,13 @@ func (a *App) applyVisit(e *cmdexec.Execution, s *session, next int, v visit, ve
 			p.installTimeline(p.timeline.WithStart(window.timeline.Start()).WithMore(window.timeline.More()))
 			p.installTimeline(p.timeline.WithCanFold(window.timeline.CanFold()).WithFolds(window.timeline.Folds()))
 		}
-		p.retargetDetail(p.detail.next.selected)
+		p.installPendingDetail(p.detail.Retarget(p.detail.Next().Selected))
 		p.installTarget(v.ReadingTarget)
 		if comparisonReading != nil {
-			p.installPageState(p.withMode(comparisonReading.Mode))
+			p.installPageState(p.WithMode(comparisonReading.Mode))
 			p.reopenAt(comparisonReading)
 		}
-		p.installPageState(p.withCommit(v.commit))
+		p.installPageState(p.WithCommit(v.commit))
 		p.installDetailState(p.info.WithParent(v.parent))
 		p.endVisit()
 		p.installTimeline(p.timeline.Clearing())
@@ -197,7 +198,7 @@ func (a *App) applyVisit(e *cmdexec.Execution, s *session, next int, v visit, ve
 	if same {
 		return nil
 	}
-	if v.commit.OID != "" || v.Comparison.New != "" || p.kind == pagekind.Working {
+	if v.commit.OID != "" || v.Comparison.New != "" || p.Kind() == pagekind.Working {
 		a.readCommandDetail(a.commands.active, p)
 	}
 	return nil

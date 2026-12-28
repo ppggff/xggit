@@ -101,3 +101,9 @@ func (t ReadingTarget) LoadedDiffSource(file gitread.File, currentPath string, o
 	}
 	return rev, path
 }
+
+// WorkingBase pairs a checked working target with the commit used to resolve it.
+type WorkingBase struct {
+	Target ReadingTarget
+	Commit gitread.Commit
+}

@@ -264,3 +264,19 @@ func TestRememberAtReplacesOnlyTheSelectedRepository(t *testing.T) {
 		t.Fatal(old, next, last)
 	}
 }
+
+func TestReplayUsesFirstMatchingRecordWithoutKeepingMutableQueryFields(t *testing.T) {
+	list := []Record{{ID: "other"}, {ID: "r", Worktree: "a", Query: gitread.Query{Skip: 3, Limit: 9, Tips: []string{"tip"}, Exact: []string{"exact"}}}, {ID: "r", Worktree: "b"}}
+	if v, err := ReplayRecord(list, "missing"); v != nil || err == nil || err.Error() != "页面目标已变化，请重新选择" {
+		t.Fatal(v, err)
+	}
+	v, err := ReplayRecord(list, "r")
+	if err != nil || v.Worktree != "a" || v.Query.Skip != 0 || v.Query.Limit != 0 {
+		t.Fatal(v, err)
+	}
+	v.Query.Tips[0] = "other"
+	v.Query.Exact[0] = "changed"
+	if q := list[1].Query; q.Skip != 3 || q.Limit != 9 || q.Tips[0] != "tip" || q.Exact[0] != "exact" {
+		t.Fatal(q)
+	}
+}

@@ -27,7 +27,7 @@ func fullDiffFixture(t *testing.T) editor.FilePatch {
 }
 func TestDiffContextExpansionCommandsAndRestore(t *testing.T) {
 	a, _, p := operationFixture(t)
-	p.currentPath = "sample.txt"
+	p.installPageState(p.WithPath("sample.txt"))
 	setBodyDiffFixture(p, &stdreader.DiffState{DiffState: editor.DiffState{}})
 	if !setBodyFullPatchFixture(p, fullDiffFixture(t)) {
 		t.Fatal("full patch rejected")

@@ -49,7 +49,7 @@ func (a *App) historyView(c *ui.Context, s *session, p *page) {
 		a.reportError(err.Error())
 	}
 	if report.HasColumns {
-		current := tablecolumns.Of(tablecolumns.Columns(a.tabLayouts[p.kind].Primary))
+		current := tablecolumns.Of(tablecolumns.Columns(a.tabLayouts[p.Kind()].Primary))
 		a.historyUI.ColumnsOutcome(frame.scene, a.historyFrameValid(frame) && slices.Equal(current.Order, report.Reading.Columns.Order) && slices.Equal(current.Widths, report.Reading.Columns.Widths))
 	}
 }

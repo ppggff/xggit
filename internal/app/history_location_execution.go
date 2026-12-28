@@ -80,11 +80,11 @@ func (v *historyLocationIntent) release(e *cmdexec.Execution) {
 	// This is cancellation cleanup, not a successful publication receipt.
 	if e.Kernel.Result.Status == "canceled" && selectionOf(e) != nil {
 		p := selectionOf(e).page
-		if p != nil && p.detail.next.selected && historySelectionToken(p) == selectionOf(e).target.SelectionKey {
-			commit, comparison := p.commit, p.Comparison
+		if p != nil && p.detail.Next().Selected && historySelectionToken(p) == selectionOf(e).target.SelectionKey {
+			commit, comparison := p.Commit(), p.Comparison()
 			p.clearCommitDetailsState("")
 			setFileIdentity(p, gitread.File{})
-			p.installPageState(p.withCommit(commit).withComparison(comparison))
+			p.installPageState(p.WithCommit(commit).WithComparison(comparison))
 			p.installDetailState(p.info.WithNotice("读取已取消，请刷新重试"))
 		}
 	}
@@ -276,7 +276,7 @@ func (a *App) publishHistoryLocation(e *cmdexec.Execution, prepared history.Loca
 		before := a.historyTarget(s, p)
 		after := before.Clone()
 		after.ObjectIDs = []string{prepared.Commit.OID}
-		after.DestinationPageID = destination.id
+		after.DestinationPageID = destination.ID()
 		live := a.typedTaskGuard(e, &cmdexec.Slot{}, 0)
 		if metadata != nil {
 			// The observed HEAD and reference counts belong to this location.
@@ -295,7 +295,7 @@ func (a *App) publishHistoryLocation(e *cmdexec.Execution, prepared history.Loca
 				v.focus = a.navigationFocus()
 			}
 			if outside {
-				destination.installPageState(destination.withNotice("此页显示目标提交及其祖先；原历史筛选条件已保留。"))
+				destination.installPageState(destination.WithNotice("此页显示目标提交及其祖先；原历史筛选条件已保留。"))
 			}
 			if !prepared.KeepWindow {
 				if metadata != nil {
@@ -313,19 +313,19 @@ func (a *App) publishHistoryLocation(e *cmdexec.Execution, prepared history.Loca
 			}
 			destination.markPrimaryReady()
 			if v.dormant != nil && !outside {
-				destination.dropReading()
+				destination.installPendingDetail(destination.detail.DropReading())
 			}
 			destination.timeline = destination.timeline.WithRowsOf(detached.timeline)
 			destination.timeline = destination.timeline.WithFolds(detached.timeline.Folds())
 			destination.clearPrimaryTarget()
-			destination.reopenFile("")
+			destination.installPendingDetail(destination.detail.ReopenFile(""))
 			return a.uiStateToken()
 		})
 	})
 	if err != nil {
 		return err
 	}
-	intent, err := a.resolveHistorySelection(history.SelectRequest{Repository: s.repo.Identity(), Page: destination.id, Mode: "replace", Commits: []string{prepared.Commit.OID}, Cursor: prepared.Commit.OID})
+	intent, err := a.resolveHistorySelection(history.SelectRequest{Repository: s.repo.Identity(), Page: destination.ID(), Mode: "replace", Commits: []string{prepared.Commit.OID}, Cursor: prepared.Commit.OID})
 	if err != nil {
 		return err
 	}

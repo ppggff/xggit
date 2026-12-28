@@ -70,8 +70,8 @@ func TestVersionFilesFixedRevisionOpenReuseAndRestore(t *testing.T) {
 			}
 			readRun(t, a, wait, "navigation.files.activate", cmdexec.Empty{})
 			p := s.current()
-			if p == origin || p.kind != "file" || navPageLocator(p) != tip || p.timeline.Query().Path != "other.txt" || p.timeline.Len() != 2 {
-				t.Fatal("opened moving HEAD or lost history", p.kind, navPageLocator(p))
+			if p == origin || p.Kind() != "file" || navPageLocator(p) != tip || p.timeline.Query().Path != "other.txt" || p.timeline.Len() != 2 {
+				t.Fatal("opened moving HEAD or lost history", p.Kind(), navPageLocator(p))
 			}
 			readRun(t, a, wait, "navigation.files.open", cmdexec.Empty{})
 			readRun(t, a, wait, "navigation.files.activate", cmdexec.Empty{})
@@ -80,7 +80,7 @@ func TestVersionFilesFixedRevisionOpenReuseAndRestore(t *testing.T) {
 			}
 			readRun(t, a, wait, "navigation.files.open", cmdexec.Empty{})
 			readRun(t, a, wait, "navigation.files.activate", tabExample{Kind: "blame"})
-			if got := s.current(); got.kind != "blame" || got.sourceRev != tip || len(got.blame.Lines()) != 1 || got.blame.Lines()[0].Text != "new" {
+			if got := s.current(); got.Kind() != "blame" || got.SourceRevision() != tip || len(got.blame.Lines()) != 1 || got.blame.Lines()[0].Text != "new" {
 				t.Fatal("wrong blame")
 			}
 			readRun(t, a, wait, "navigation.files.open", cmdexec.Empty{})
@@ -122,8 +122,8 @@ func TestVersionFilesLateLoadCannotPublishAfterNewIntent(t *testing.T) {
 				s := a.current()
 				other := newPage(s.repo, "other", "history")
 				s.pages.Append(other)
-				a.invokeCommand("page.activate", "test", cmdexec.Address{Page: other.id})
-				a.invokeCommand("page.activate", "test", cmdexec.Address{Page: origin.id})
+				a.invokeCommand("page.activate", "test", cmdexec.Address{Page: other.ID()})
+				a.invokeCommand("page.activate", "test", cmdexec.Address{Page: origin.ID()})
 			}
 			callback()
 			result, _ := a.UICommandResult(r.RequestID)

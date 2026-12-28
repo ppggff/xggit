@@ -4,105 +4,38 @@ package app
 // restored traversal.
 
 import (
-	"maps"
-	"slices"
 	"xggit/internal/feature/history"
 	"xggit/internal/gitread"
 	"xggit/internal/pagekind"
-	"xggit/internal/workspacecodec"
-	"xggit/internal/workspacesnapshot"
 )
 
 func captureHistoryInputs(p *page, v *pageInputs) {
-	inputs := p.timeline.Inputs().Save()
-	if p.kind == pagekind.Blame {
-		inputs.Path = p.currentPath
-	}
-	v.EditingTerm, v.Find, v.Text, v.Kind = inputs.EditingTerm, inputs.Find, inputs.Text, inputs.Kind
-	v.Path, v.Since, v.Until = inputs.Path, inputs.Since, inputs.Until
-	v.Regexp, v.Follow, v.Filters, v.FilterDraft = inputs.Regexp, inputs.Follow, inputs.Filters, inputs.FilterDraft
-	v.FiltersOpen, v.ConditionsHidden = inputs.FiltersOpen, inputs.ConditionsHidden
+	writeHistoryInputsFields(v, p.timeline.Inputs().SaveForPage(p.Kind(), p.CurrentPath()))
 }
 
 func installHistoryInputs(p *page, v *pageInputs) {
-	p.timeline = p.timeline.WithInputs(history.RestoreInputs(history.SavedInputs{EditingTerm: v.EditingTerm, Find: v.Find, Text: v.Text, Kind: v.Kind, Path: v.Path, Since: v.Since, Until: v.Until, Regexp: v.Regexp, Follow: v.Follow, Filters: v.Filters, FilterDraft: v.FilterDraft, FiltersOpen: v.FiltersOpen, ConditionsHidden: v.ConditionsHidden}))
-}
-
-func encodeHistoryInputs(v *pageInputs, out *workspacesnapshot.AppPageInputs) {
-	out.EditingTerm = v.EditingTerm
-	out.Find = v.Find
-	out.Text = v.Text
-	out.Kind = v.Kind
-	out.Path = v.Path
-	out.Since = v.Since
-	out.Until = v.Until
-	out.Regexp = v.Regexp
-	out.Follow = v.Follow
-	out.Filters = workspacecodec.Slice(v.Filters, workspacecodec.EncodeHistoryFilter)
-	out.FilterDraft = workspacecodec.EncodeHistoryFilter(v.FilterDraft)
-	out.FiltersOpen = v.FiltersOpen
-	out.ConditionsHidden = v.ConditionsHidden
-}
-
-func decodeHistoryInputs(v *workspacesnapshot.AppPageInputs, out *pageInputs) {
-	out.EditingTerm = v.EditingTerm
-	out.Find = v.Find
-	out.Text = v.Text
-	out.Kind = v.Kind
-	out.Path = v.Path
-	out.Since = v.Since
-	out.Until = v.Until
-	out.Regexp = v.Regexp
-	out.Follow = v.Follow
-	out.Filters = workspacecodec.Slice(v.Filters, workspacecodec.DecodeHistoryFilter)
-	out.FilterDraft = workspacecodec.DecodeHistoryFilter(v.FilterDraft)
-	out.FiltersOpen = v.FiltersOpen
-	out.ConditionsHidden = v.ConditionsHidden
+	p.timeline = p.timeline.WithInputs(history.RestoreInputs(readHistoryInputsFields(v)))
 }
 
 func captureHistoryPosition(p *page, v *pageReading) {
-	historyPose := p.timeline.Reading().Save()
-	v.History, v.GraphX = historyPose.History, historyPose.GraphX
-	v.ConditionX, v.ConditionY = historyPose.ConditionX, historyPose.ConditionY
-	if hasHistory(p) {
-		v.HistoryCursor = historyPose.HistoryCursor
+	pose := p.timeline.Reading().Save()
+	if !hasHistory(p) {
+		pose.HistoryCursor = v.HistoryCursor
 	}
 	if native, ok := p.historyComponentPose(); ok {
-		if native.Reading.Version == p.historyReadingVersion {
-			v.History = native.Reading.Position
-		}
-		if native.Reading.GraphVersion == p.historyGraphReadingVersion {
-			v.GraphX = native.Reading.GraphX
-		}
-		if native.Reading.ConditionVersion == p.historyConditionReadingVersion {
-			v.ConditionX, v.ConditionY = native.Reading.ConditionX, native.Reading.ConditionY
-		}
+		versions := history.ReadingVersions{List: p.historyReadingVersion, Graph: p.historyGraphReadingVersion, Conditions: p.historyConditionReadingVersion}
+		pose = pose.WithReport(native.Reading, versions)
 	}
+	writeHistoryPositionFields(v, pose)
 }
 
 func installHistoryPosition(p *page, v *pageReading) {
 	if h := p.historyState(); h != nil {
-		h.timeline = h.timeline.Positioned(history.RestoreReading(history.SavedReading{ConditionX: v.ConditionX, ConditionY: v.ConditionY, History: v.History, GraphX: v.GraphX, HistoryCursor: v.HistoryCursor}))
+		h.timeline = h.timeline.Positioned(history.RestoreReading(readHistoryPositionFields(v)))
 		h.historyConditionReadingVersion++
 		h.restoreHistoryPosition(v.History)
 		h.historyGraphReadingVersion++
 	}
-}
-
-func encodeHistoryPosition(v *pageReading, out *workspacesnapshot.AppPageReading) {
-	out.History = workspacecodec.EncodeListPosition(v.History)
-	out.GraphX = v.GraphX
-	out.ConditionX = v.ConditionX
-	out.ConditionY = v.ConditionY
-	out.HistoryCursor = v.HistoryCursor
-}
-
-func decodeHistoryPosition(v *workspacesnapshot.AppPageReading, out *pageReading) {
-	out.History = workspacecodec.DecodeListPosition(v.History)
-	out.GraphX = v.GraphX
-	out.ConditionX = v.ConditionX
-	out.ConditionY = v.ConditionY
-	out.HistoryCursor = v.HistoryCursor
 }
 
 func captureRequestedHistory(p *page, v *savedPage) {
@@ -112,72 +45,31 @@ func captureRequestedHistory(p *page, v *savedPage) {
 func installRequestedHistory(p *page, v *savedPage) {
 	p.inputsRestored = true
 	p.relatedOrigin = v.RelatedOrigin
-	p.restoreQueryStatus(v.FailedQuery, v.RequestedQuery)
-}
-
-func encodeRequestedHistory(v *savedPage, out *workspacesnapshot.AppSavedPage) {
-	out.RelatedOrigin = v.RelatedOrigin
-	out.RequestedQuery = workspacecodec.Pointer(v.RequestedQuery, encodeAppQueryFailure)
-	out.FailedQuery = workspacecodec.Pointer(v.FailedQuery, encodeAppQueryFailure)
-}
-
-func decodeRequestedHistory(v *workspacesnapshot.AppSavedPage, out *savedPage) {
-	out.RelatedOrigin = v.RelatedOrigin
-	out.RequestedQuery = workspacecodec.Pointer(v.RequestedQuery, decodeAppQueryFailure)
-	out.FailedQuery = workspacecodec.Pointer(v.FailedQuery, decodeAppQueryFailure)
+	p.installQueries(history.RestoreQueries(v.FailedQuery, v.RequestedQuery))
 }
 
 func captureAppliedHistory(p *page, v *savedPage) {
 	// Take the anchor from the captured viewport, including for a
 	// background page which has never been mounted.
 	saved := p.timeline.Checkpoint(v.Reading.History.Row).Save()
-	v.AppliedFilter, v.ReferenceMode = cloneFilterState(saved.AppliedFilter), saved.ReferenceMode
-	v.Included, v.Hidden = cloneFlags(saved.Included), cloneFlags(saved.Hidden)
-	v.LoadedCount, v.SearchRegexp, v.SearchKind = saved.LoadedCount, saved.SearchRegexp, saved.SearchKind
-	v.SearchText, v.Selected, v.TopCommit = p.savedSearchText(), saved.Selected, saved.TopCommit
-	v.Query, v.Folds = saved.Query, saved.Folds
+	saved.AppliedFilter = cloneFilterState(saved.AppliedFilter)
+	saved.Included, saved.Hidden = cloneFlags(saved.Included), cloneFlags(saved.Hidden)
+	saved.SearchText = p.savedSearchText()
+	writeAppliedHistoryFields(v, saved)
 }
 
 func installAppliedHistory(p *page, v *savedPage) {
 	// A legacy commit tab also needs its scope before its first read.
-	applied := v.Query
-	applied.Path = savedHistoryPath(*v)
-	checkpoint := history.Restore(history.Saved{AppliedFilter: cloneFilterState(v.AppliedFilter), ReferenceMode: v.ReferenceMode, Included: cloneFlags(v.Included), Hidden: cloneFlags(v.Hidden), LoadedCount: v.LoadedCount, SearchRegexp: v.SearchRegexp, SearchKind: v.SearchKind, SearchText: v.SearchText, Selected: v.Selected, TopCommit: v.TopCommit, Query: applied, Folds: v.Folds})
-	p.timeline = p.timeline.Restored(checkpoint, hasHistory(p) || p.kind == pagekind.Commit && v.Commit != "", p.kind == pagekind.History)
-}
-
-func encodeAppliedHistory(v *savedPage, out *workspacesnapshot.AppSavedPage) {
-	out.AppliedFilter = workspacecodec.Pointer(v.AppliedFilter, encodeAppFilterState)
-	out.ReferenceMode = v.ReferenceMode
-	out.Included = maps.Clone(v.Included)
-	out.Hidden = maps.Clone(v.Hidden)
-	out.LoadedCount = v.LoadedCount
-	out.SearchRegexp = v.SearchRegexp
-	out.SearchKind = v.SearchKind
-	out.SearchText = v.SearchText
-	out.Selected = slices.Clone(v.Selected)
-	out.TopCommit = v.TopCommit
-	out.Query = workspacecodec.EncodeQuery(v.Query)
-	out.Folds = maps.Clone(v.Folds)
-}
-
-func decodeAppliedHistory(v *workspacesnapshot.AppSavedPage, out *savedPage) {
-	out.AppliedFilter = workspacecodec.Pointer(v.AppliedFilter, decodeAppFilterState)
-	out.ReferenceMode = v.ReferenceMode
-	out.Included = maps.Clone(v.Included)
-	out.Hidden = maps.Clone(v.Hidden)
-	out.LoadedCount = v.LoadedCount
-	out.SearchRegexp = v.SearchRegexp
-	out.SearchKind = v.SearchKind
-	out.SearchText = v.SearchText
-	out.Selected = slices.Clone(v.Selected)
-	out.TopCommit = v.TopCommit
-	out.Query = workspacecodec.DecodeQuery(v.Query)
-	out.Folds = maps.Clone(v.Folds)
+	saved := readAppliedHistoryFields(v)
+	saved.Query.Path = history.SavedPath(v.Kind, v.Query.Path, v.historyInputs())
+	saved.AppliedFilter = cloneFilterState(saved.AppliedFilter)
+	saved.Included, saved.Hidden = cloneFlags(saved.Included), cloneFlags(saved.Hidden)
+	checkpoint := history.Restore(saved)
+	p.timeline = p.timeline.Restored(checkpoint, hasHistory(p) || p.Kind() == pagekind.Commit && v.Commit != "", p.Kind() == pagekind.History)
 }
 
 func installLegacyFilterDraft(p *page, v *savedPage) {
-	p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithFilter(savedFilterDraft(p, *v)))
+	p.timeline = p.timeline.WithLegacyDraft(v.historyInputs(), v.Inputs != nil, hasHistory(p), p.Kind() == pagekind.File)
 }
 
 func captureMainTraversal(s *session, v *savedSession) {
@@ -191,95 +83,12 @@ func captureMainTraversal(s *session, v *savedSession) {
 }
 
 func installMainTraversal(s *session, v *savedSession) {
-	saved := v
+	saved := readMainTraversalFields(v)
 	p := s.pages.At(0)
-	if saved.Included != nil {
-		s.current().timeline = s.current().timeline.WithIncluded(saved.Included)
+	if saved.Included != nil || saved.Hidden != nil {
+		s.current().timeline = s.current().timeline.RestoreReferences(saved)
 	}
-	if saved.Hidden != nil {
-		s.current().timeline = s.current().timeline.WithHidden(saved.Hidden)
-	}
-	if saved.Folds != nil {
-		p.timeline = p.timeline.WithFolds(saved.Folds)
-	}
-	// Workspaces without saved pages kept only these inputs of the main list.
-	p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText(saved.Text).WithKind(saved.Kind))
-	{
-		nextQuery := p.timeline.Query()
-		nextQuery.Text, nextQuery.Kind, nextQuery.Regexp = shownHistorySearch(p)
-		p.timeline = p.timeline.WithQuery(nextQuery)
-	}
-	{
-		nextQuery := p.timeline.Query()
-		nextQuery.Path, nextQuery.Since, nextQuery.Until = saved.QueryPath, saved.Since, saved.Until
-		p.timeline = p.timeline.WithQuery(nextQuery)
-	}
-}
-
-func encodeMainTraversal(v *savedSession, out *workspacesnapshot.AppSavedSession) {
-	out.Included = maps.Clone(v.Included)
-	out.Hidden = maps.Clone(v.Hidden)
-	out.Text = v.Text
-	out.Kind = v.Kind
-	out.QueryPath = v.QueryPath
-	out.Since = v.Since
-	out.Until = v.Until
-	out.Folds = maps.Clone(v.Folds)
-}
-
-func decodeMainTraversal(v *workspacesnapshot.AppSavedSession, out *savedSession) {
-	out.Included = maps.Clone(v.Included)
-	out.Hidden = maps.Clone(v.Hidden)
-	out.Text = v.Text
-	out.Kind = v.Kind
-	out.QueryPath = v.QueryPath
-	out.Since = v.Since
-	out.Until = v.Until
-	out.Folds = maps.Clone(v.Folds)
-}
-
-func encodeAppFilterState(v filterState) workspacesnapshot.AppFilterState {
-	var out workspacesnapshot.AppFilterState
-	out.ReferenceMode = v.ReferenceMode
-	out.Context = slices.Clone(v.Context)
-	out.Query = workspacecodec.EncodeQuery(v.Query)
-	out.Included = maps.Clone(v.Included)
-	out.Hidden = maps.Clone(v.Hidden)
-	return out
-}
-
-func decodeAppFilterState(v workspacesnapshot.AppFilterState) filterState {
-	var out filterState
-	out.ReferenceMode = v.ReferenceMode
-	out.Context = slices.Clone(v.Context)
-	out.Query = workspacecodec.DecodeQuery(v.Query)
-	out.Included = maps.Clone(v.Included)
-	out.Hidden = maps.Clone(v.Hidden)
-	return out
-}
-
-func encodeAppQueryFailure(v QueryFailure) workspacesnapshot.AppQueryFailure {
-	var out workspacesnapshot.AppQueryFailure
-	out.Status = v.Status
-	out.Scope = workspacecodec.Pointer(v.Scope, encodeAppFilterState)
-	out.Kind = v.Kind
-	out.Query = workspacecodec.EncodeQuery(v.Query)
-	out.Revision = v.Revision
-	out.All = v.All
-	out.Error = v.Error
-	return out
-}
-
-func decodeAppQueryFailure(v workspacesnapshot.AppQueryFailure) QueryFailure {
-	var out QueryFailure
-	out.Status = v.Status
-	out.Scope = workspacecodec.Pointer(v.Scope, decodeAppFilterState)
-	out.Kind = v.Kind
-	out.Query = workspacecodec.DecodeQuery(v.Query)
-	out.Revision = v.Revision
-	out.All = v.All
-	out.Error = v.Error
-	return out
+	p.timeline = p.timeline.RestoreTraversal(saved)
 }
 
 func captureWaitingReferences(p *page, v *savedPage) {
@@ -292,47 +101,92 @@ func captureWaitingText(p *page, v *savedPage) {
 	}
 }
 
-// A file page saved before its first list arrived recorded the path only
-// among its inputs.
-func savedHistoryPath(v savedPage) string {
-	if v.Kind == pagekind.File && v.Query.Path == "" && v.Inputs != nil {
-		return v.Inputs.Path
+func (v *savedPage) historyInputs() history.SavedInputs {
+	if v.Inputs == nil {
+		return history.SavedInputs{}
 	}
-	return v.Query.Path
-}
-
-// Older versions could save a path or date that was typed but not applied.
-// Offer it in the filter fields, where it takes effect only when submitted.
-func savedFilterDraft(p *page, v savedPage) gitread.HistoryFilter {
-	if v.Inputs == nil || !hasHistory(p) {
-		return p.timeline.Draft().Filter()
-	}
-	return p.timeline.LegacyFilter(p.kind == pagekind.File, v.Inputs.Path, v.Inputs.Since, v.Inputs.Until)
+	return readHistoryInputsFields(v.Inputs)
 }
 
 func restoreHistoryQuery(s *session, p *page, v savedPage, batch int) gitread.Query {
-	q := p.savedHistoryRange(&v).resolve(s, p.repo)
-	q.Limit = batch
-	return q
+	return p.savedHistoryRange(&v).Resume(p.repo, s.refs, s.worktrees, batch)
 }
 func restoreHistoryReading(p *page, v savedPage) {
-	reading := v.Reading
-	if reading == nil {
+	if v.Reading == nil {
 		return
 	}
-	if reading.HistoryCursor != "" {
-		remapHistoryGraphCursor(p, reading.HistoryCursor)
-	}
-	p.timeline = p.timeline.WithGraphX(reading.GraphX)
+	saved := readHistoryPositionFields(v.Reading)
+	p.timeline = p.timeline.RestoreViewport(saved)
 	p.historyGraphReadingVersion++
-	position := reading.History
-	if v.TopCommit != "" {
-		for i, visibleID := range p.timeline.VisibleIDs() {
-			if visibleID == v.TopCommit {
-				position.Row = i
-				break
-			}
-		}
+	p.restoreHistoryPosition(p.timeline.AnchorPosition(saved, v.TopCommit))
+}
+
+func readHistoryInputsFields(v *pageInputs) history.SavedInputs {
+	return history.SavedInputs{
+		EditingTerm: v.EditingTerm, Find: v.Find, Text: v.Text,
+		Kind: v.Kind, Path: v.Path, Since: v.Since,
+		Until: v.Until, Regexp: v.Regexp, Follow: v.Follow,
+		Filters: v.Filters, FilterDraft: v.FilterDraft, FiltersOpen: v.FiltersOpen,
+		ConditionsHidden: v.ConditionsHidden,
 	}
-	p.restoreHistoryPosition(position)
+}
+
+func writeHistoryInputsFields(v *pageInputs, s history.SavedInputs) {
+	v.EditingTerm, v.Find, v.Text = s.EditingTerm, s.Find, s.Text
+	v.Kind, v.Path, v.Since = s.Kind, s.Path, s.Since
+	v.Until, v.Regexp, v.Follow = s.Until, s.Regexp, s.Follow
+	v.Filters, v.FilterDraft, v.FiltersOpen = s.Filters, s.FilterDraft, s.FiltersOpen
+	v.ConditionsHidden = s.ConditionsHidden
+}
+
+func readHistoryPositionFields(v *pageReading) history.SavedReading {
+	return history.SavedReading{
+		History: v.History, GraphX: v.GraphX, ConditionX: v.ConditionX,
+		ConditionY: v.ConditionY, HistoryCursor: v.HistoryCursor,
+	}
+}
+
+func writeHistoryPositionFields(v *pageReading, s history.SavedReading) {
+	v.History, v.GraphX, v.ConditionX = s.History, s.GraphX, s.ConditionX
+	v.ConditionY, v.HistoryCursor = s.ConditionY, s.HistoryCursor
+}
+
+func readAppliedHistoryFields(v *savedPage) history.Saved {
+	return history.Saved{
+		AppliedFilter: v.AppliedFilter, ReferenceMode: v.ReferenceMode, Included: v.Included,
+		Hidden: v.Hidden, LoadedCount: v.LoadedCount, SearchRegexp: v.SearchRegexp,
+		SearchKind: v.SearchKind, SearchText: v.SearchText, Selected: v.Selected,
+		TopCommit: v.TopCommit, Query: v.Query, Folds: v.Folds,
+	}
+}
+
+func writeAppliedHistoryFields(v *savedPage, s history.Saved) {
+	v.AppliedFilter, v.ReferenceMode, v.Included = s.AppliedFilter, s.ReferenceMode, s.Included
+	v.Hidden, v.LoadedCount, v.SearchRegexp = s.Hidden, s.LoadedCount, s.SearchRegexp
+	v.SearchKind, v.SearchText, v.Selected = s.SearchKind, s.SearchText, s.Selected
+	v.TopCommit, v.Query, v.Folds = s.TopCommit, s.Query, s.Folds
+}
+
+func readRequestedHistoryFields(v *savedPage) history.Requested {
+	return history.Requested{
+		RelatedOrigin: v.RelatedOrigin, RequestedQuery: v.RequestedQuery, FailedQuery: v.FailedQuery,
+	}
+}
+
+func writeRequestedHistoryFields(v *savedPage, s history.Requested) {
+	v.RelatedOrigin, v.RequestedQuery, v.FailedQuery = s.RelatedOrigin, s.RequestedQuery, s.FailedQuery
+}
+
+func readMainTraversalFields(v *savedSession) history.Traversal {
+	return history.Traversal{
+		Included: v.Included, Hidden: v.Hidden, Text: v.Text,
+		Kind: v.Kind, QueryPath: v.QueryPath, Since: v.Since,
+		Until: v.Until, Folds: v.Folds,
+	}
+}
+
+func writeMainTraversalFields(v *savedSession, s history.Traversal) {
+	v.Included, v.Hidden, v.Text = s.Included, s.Hidden, s.Text
+	v.Kind, v.QueryPath, v.Since = s.Kind, s.QueryPath, s.Since
+	v.Until, v.Folds = s.Until, s.Folds
 }

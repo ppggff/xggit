@@ -4,9 +4,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/egoist/mygo/ui"
 	"xggit/internal/cmdexec"
 	"xggit/internal/shellui"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func newShellProgressTester(t *testing.T, a *App) *ui.Tester {
@@ -62,7 +63,7 @@ func TestShellProgressCommitReadingDelayAndCancellation(t *testing.T) {
 				t.Fatal("page header displaced its refresh control")
 			}
 			if !slow {
-				if result := finishHistorySelection(t, a, queue, selection); result.Status != "completed" || p.commit.OID != target || p.currentPath == "" {
+				if result := finishHistorySelection(t, a, queue, selection); result.Status != "completed" || p.CommitID() != target || p.CurrentPath() == "" {
 					t.Fatal("commit details were not delivered", result)
 				}
 				tt.Advance(2 * time.Millisecond)
@@ -89,7 +90,7 @@ func TestShellProgressCommitReadingDelayAndCancellation(t *testing.T) {
 			}
 			receiveProfileCallback(t, queue)()
 			tt.Frame()
-			if tt.HasText("读取提交详情") || p.currentPath != "" {
+			if tt.HasText("读取提交详情") || p.CurrentPath() != "" {
 				t.Fatal("late completion reinstalled canceled details")
 			}
 		})
@@ -99,7 +100,7 @@ func TestShellProgressCommitReadingDelayAndCancellation(t *testing.T) {
 func TestShellProgressIgnoresReplacingTaskAndPage(t *testing.T) {
 	a, s, p := operationFixture(t)
 	other := newPage(s.repo, "Other", "history")
-	other.id = "other"
+	other.installPageState(other.WithID("other"))
 	p.detailJob = cmdexec.Slot{Busy: true, Seq: 3}
 	var f shellStatusFrame
 	ui.NewTester(func(c *ui.Context) { f = a.projectShellStatus(c) }, 400, 200).Frame()

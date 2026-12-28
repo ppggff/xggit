@@ -104,8 +104,8 @@ func TestCommandScopeSuggestionsWithLateExactAndMixedSources(t *testing.T) {
 	a := stateScaleFixture("history", 0)
 	s := a.current()
 	p := s.current()
-	p.id = "view"
-	a.commandPanel.State = a.commandPanel.WithForm(a.commandPanel.ID(), map[string]string{"page": p.id, "repository": p.repo.Identity()})
+	p.installPageState(p.WithID("view"))
+	a.commandPanel.State = a.commandPanel.WithForm(a.commandPanel.ID(), map[string]string{"page": p.ID(), "repository": p.repo.Identity()})
 	var source []string
 	for i := range 1200 {
 		key := fmt.Sprintf("group/%04d-name", (1199-i)%730)

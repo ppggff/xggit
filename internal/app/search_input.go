@@ -11,7 +11,7 @@ import (
 )
 
 func (a *App) searchInputPlan(p *page, args presentation.InputRequest) (before, after feature.PresentationSummary, swap func(), stored *prefs, err error) {
-	view := history.DraftView{History: hasHistory(p), Search: p.kind == pagekind.Search, RecordFilter: p.searchPanel.Filter(), FocusSerial: p.historyFocusSerial,
+	view := history.DraftView{History: hasHistory(p), Search: p.Kind() == pagekind.Search, RecordFilter: p.searchPanel.Filter(), FocusSerial: p.historyFocusSerial,
 		HasCondition: func(field string) bool {
 			for _, c := range historyConditions(p) {
 				if c.Key == field && c.Reference() == "" {

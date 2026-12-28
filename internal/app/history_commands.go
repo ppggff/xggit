@@ -28,7 +28,7 @@ func historyConditionsFor(p *page) history.Conditions {
 		return history.Conditions{}
 	}
 	filter := p.historyFilter()
-	return history.Conditions{History: hasHistory(p), Table: p.hasCommitTable(), File: p.kind == pagekind.File, Search: p.kind == pagekind.Search, Dynamic: p.dynamicReferences(), Restoring: p.restoreUnfinished(), Busy: p.primaryJob.Busy, Reading: filter.reading, Editable: filter.editable, More: p.timeline.More(), Start: p.timeline.Start(), Visible: p.timeline.Visible() > 0, Searched: p.timeline.Criteria().Text != "" || p.timeline.ExactCount() > 0}
+	return history.Conditions{History: hasHistory(p), Table: p.hasCommitTable(), File: p.Kind() == pagekind.File, Search: p.Kind() == pagekind.Search, Dynamic: p.dynamicReferences(), Restoring: p.restoreUnfinished(), Busy: p.primaryJob.Busy, Reading: filter.reading, Editable: filter.editable, More: p.timeline.More(), Start: p.timeline.Start(), Visible: p.timeline.Visible() > 0, Searched: p.timeline.Criteria().Text != "" || p.timeline.ExactCount() > 0}
 }
 func (h *historyHost) SelectionPage(args history.SelectRequest) (history.Projection, map[string]bool, error) {
 	s, p, err := h.a.historySelectionPage(cmdexec.Address{Repository: args.Repository, Page: args.Page})
@@ -62,13 +62,13 @@ func (h *historyHost) location(id string, args history.Plan) (feature.Intent[his
 		v, err = a.resolveHistoryLocation(args)
 		if err == nil && (latest || h.source == "automation") {
 			main := v.owner.pages.At(0)
-			if !v.activate || main == nil || main.kind != pagekind.History || main.repo.Location() != v.source.repo.Location() || main.primaryJob.Busy {
+			if !v.activate || main == nil || main.Kind() != pagekind.History || main.repo.Location() != v.source.repo.Location() || main.primaryJob.Busy {
 				return nil, fmt.Errorf("主历史尚未就绪")
 			}
 			// A dormant tab already owns its saved query. Let the location
 			// read rebuild it once, without activating the old selection first.
 			if saved := main.parkedReading(); saved != nil {
-				if !main.inputsRestored || saved.Kind != main.kind || saved.Path != main.repo.Location() {
+				if !main.inputsRestored || saved.Kind != main.Kind() || saved.Path != main.repo.Location() {
 					return nil, fmt.Errorf("主历史尚未就绪")
 				}
 				v.dormant = saved

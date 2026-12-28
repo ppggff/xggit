@@ -38,3 +38,8 @@ func (p Panel) Restored(v SavedPanel) Panel {
 	return p
 }
 func (p Panel) Save() SavedPanel { return SavedPanel{p.x, p.y, p.open, p.Commit()} }
+
+func (v SavedPosition) WithoutFile() SavedPosition {
+	v.InfoX, v.InfoY = 0, 0
+	return v
+}

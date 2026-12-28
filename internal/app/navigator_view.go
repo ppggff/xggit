@@ -50,13 +50,13 @@ func (a *App) navigatorSubtitle(v navCandidate, context *session) string {
 	case "page":
 		if v.Page != nil {
 			p := v.Page
-			path := p.currentPath
+			path := p.CurrentPath()
 			if path == "" {
 				path = p.timeline.Criteria().Path
 			}
-			rev := p.sourceRev
+			rev := p.SourceRevision()
 			if rev == "" {
-				rev = p.commit.OID
+				rev = p.CommitID()
 			}
 			if path != "" {
 				parts = append(parts, path)

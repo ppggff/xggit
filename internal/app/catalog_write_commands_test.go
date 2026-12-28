@@ -58,8 +58,8 @@ func TestCatalogWritePreparationMetadataIsOfflineAndPreservesOmittedFields(t *te
 func TestCatalogWritePublicGitReloadRetainsSessionPagesRawAndInversePayloads(t *testing.T) {
 	a, p, ref, wait := catalogActivationFixture(t)
 	s := a.current()
-	readRun(t, a, wait, "favorite.set", referenceMenuInput{Kind: "commit", Target: p.commit.OID, Name: "real inverse", Enabled: cmdexec.Bool(true)})
-	if s.undo.Len(false) == 0 || s.undo.At(false, s.undo.Len(false)-1).origin == nil {
+	readRun(t, a, wait, "favorite.set", referenceMenuInput{Kind: "commit", Target: p.CommitID(), Name: "real inverse", Enabled: cmdexec.Bool(true)})
+	if s.undo.Len(false) == 0 || s.undo.At(false, s.undo.Len(false)-1).Origin == nil {
 		t.Fatal("fixture has no actual inverse payload")
 	}
 	other := newPage(p.repo, "other retained page", "history")
@@ -73,7 +73,7 @@ func TestCatalogWritePublicGitReloadRetainsSessionPagesRawAndInversePayloads(t *
 	q := fileSelectionQueue(a)
 	r := waitReadLifecycle(t, a, q, a.ExecuteUICommand(a.pageExportRequest("catalog.edit", sourceExample{Repository: ref.SourceID, Git: "/usr/bin/git"})))
 	data := r.Data.(catalogWriteResult)
-	if r.Status != "completed" || !data.Validated || !data.CatalogChanged || data.ReloadTotal != 1 || data.Reloaded != 1 || a.commands.Count() != count+1 || len(presentationFacts(r, "repository.reloaded")) != 1 || a.current() != s || s.current() != p || s.pages.Len() != 2 || s.pages.At(1) != other || other.timeline.Draft().Text() != "foreign raw text" || p.timeline.Draft().Text() != before.Inputs.Text || p.files.Options().Filter() != "keep reading filter" || p.commit.OID != before.Commit {
+	if r.Status != "completed" || !data.Validated || !data.CatalogChanged || data.ReloadTotal != 1 || data.Reloaded != 1 || a.commands.Count() != count+1 || len(presentationFacts(r, "repository.reloaded")) != 1 || a.current() != s || s.current() != p || s.pages.Len() != 2 || s.pages.At(1) != other || other.timeline.Draft().Text() != "foreign raw text" || p.timeline.Draft().Text() != before.Inputs.Text || p.files.Options().Filter() != "keep reading filter" || p.CommitID() != before.Commit {
 		t.Fatal("formal reload lost the actual source/reading/progress", r.Status, r.Error, data)
 	}
 	if !reflect.DeepEqual(s.undo.Entries(false), past) || !reflect.DeepEqual(s.undo.Entries(true), future) {
@@ -284,13 +284,13 @@ func TestCatalogWritePublicWriteOpenAdmissionKeepsLaterNavigationFocus(t *testin
 			r := a.ExecuteUICommand(a.pageExportRequest("catalog.add", sourceExample{Kind: "local-git", Path: location, Name: "late saved open", Open: cmdexec.Bool(true)}))
 			// Navigate before validation has even completed. Steering must be
 			// captured at the write admission, not when opening starts afterward.
-			to := a.ExecuteUICommand(a.pageExportRequest("page.activate", cmdexec.Address{Page: alternate.id}))
+			to := a.ExecuteUICommand(a.pageExportRequest("page.activate", cmdexec.Address{Page: alternate.ID()}))
 			if to.Status != "completed" {
 				t.Fatal(to.Status, to.Error)
 			}
 			chosen := alternate
 			if scenario == "away-back" {
-				to = a.ExecuteUICommand(a.pageExportRequest("page.activate", cmdexec.Address{Page: foreground.pages.At(0).id}))
+				to = a.ExecuteUICommand(a.pageExportRequest("page.activate", cmdexec.Address{Page: foreground.pages.At(0).ID()}))
 				if to.Status != "completed" {
 					t.Fatal(to.Status, to.Error)
 				}

@@ -188,3 +188,5 @@ func (s State) Preferred(id string) (gitread.Commit, int) {
 	}
 	return s.Commit(chosen), count
 }
+
+func (s State) AfterDetailCancellation() State { return s.Clearing().WithRow(-1) }

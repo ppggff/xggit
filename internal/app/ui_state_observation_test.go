@@ -102,8 +102,8 @@ func TestObservationQueryPreservesNilAndCopiedOwner(t *testing.T) {
 	copy := *p
 	copy.timeline = copy.timeline.WithoutSelection()
 	copy.timeline = copy.timeline.Adding("new") // same revision/count in a different owner
-	_, oldKey := p.observation.fingerprints(p)
-	_, newKey := copy.observation.fingerprints(&copy)
+	_, oldKey := p.observationKeys()
+	_, newKey := copy.observationKeys()
 	if oldKey == newKey {
 		t.Fatal("copied page inherited original selection cache")
 	}

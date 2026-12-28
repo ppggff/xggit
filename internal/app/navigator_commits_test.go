@@ -89,7 +89,7 @@ func TestNavigatorCompactCommitSnapshotAndRelease(t *testing.T) {
 	a := stateScaleFixture("history", 120)
 	s := a.current()
 	p := s.current()
-	p.id = "original"
+	p.installPageState(p.WithID("original"))
 	target := p.timeline.ID(80)
 	{
 		nextCommits := p.timeline.Commits()
@@ -119,7 +119,7 @@ func TestNavigatorCompactCommitSnapshotAndRelease(t *testing.T) {
 	}
 	command := state.Candidates[0].Activation
 	var args feature.Destination
-	if command.ID != "history.locate" || json.Unmarshal(command.Arguments, &args) != nil || args.Target != target || args.Page != p.id || args.Worktree != s.repo.Path || args.Repository != s.repo.Identity() {
+	if command.ID != "history.locate" || json.Unmarshal(command.Arguments, &args) != nil || args.Target != target || args.Page != p.ID() || args.Worktree != s.repo.Path || args.Repository != s.repo.Identity() {
 		t.Fatal("wrong activation", command)
 	}
 	saved := n.Candidate(0)

@@ -18,6 +18,7 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+	"xggit/internal/feature/workspace"
 
 	"xggit/internal/buildinfo"
 	"xggit/internal/cmdexec"
@@ -866,7 +867,7 @@ func TestUpdateInstallSnapshotRestoresPanelAndDraftWithoutRuntimeOrReplay(t *tes
 	var checks atomic.Int64
 	checker.check = func(ctx context.Context) (updateexec.Candidate, error) { checks.Add(1); return original(ctx) }
 	t.Cleanup(func() { checker.check = original })
-	b := &App{prefs: a.prefs, resume: &workspaceRuntime{inputs: saved.Inputs}, uiPost: func(func()) {}}
+	b := &App{prefs: a.prefs, resume: &workspaceRuntime{input: workspace.NewInputs(saved.Inputs, "", nil, "")}, uiPost: func(func()) {}}
 	// An executable check service is intentionally present: absence of replay
 	// cannot be explained by an unavailable backend. This isolates panel snapshot
 	// installation; complete native startup/health remains separate acceptance.

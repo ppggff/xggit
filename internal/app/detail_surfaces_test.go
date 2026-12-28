@@ -19,7 +19,7 @@ func TestDetailSummaryHoverTogglesCommitInfo(t *testing.T) {
 	a, p, _ := readingFixture(t)
 	s := a.current()
 	tt := ui.NewTester(func(c *ui.Context) { a.detailView(c, s, p) }, 1000, 550)
-	title, ok := tt.Find(p.commit.Subject())
+	title, ok := tt.Find(p.CommitSubject())
 	if !ok {
 		t.Fatal("missing commit summary")
 	}
@@ -135,7 +135,11 @@ func TestDetailCommitInfoHeightSharesByTabKind(t *testing.T) {
 func TestDetailNativeInfoPoseInstallSwitchAndSnapshotWithoutReplay(t *testing.T) {
 	a, p, wait := readingFixture(t)
 	s := a.current()
-	p.commit.Message = strings.Repeat("long accepted commit metadata line\n", 160)
+	{
+		updatedCommit := p.Commit()
+		updatedCommit.Message = strings.Repeat("long accepted commit metadata line\n", 160)
+		p.installPageState(p.WithCommit(updatedCommit))
+	}
 	tt := ui.NewTester(func(c *ui.Context) {
 		a.beginWorkspaceFrame()
 		defer a.endWorkspaceFrame(c)
@@ -163,8 +167,8 @@ func TestDetailNativeInfoPoseInstallSwitchAndSnapshotWithoutReplay(t *testing.T)
 	}
 	before := a.commands.Len()
 	q := newPage(p.repo, "rebuilt", "history")
-	q.commit = p.commit
-	q.Comparison = p.Comparison
+	q.installPageState(q.WithCommit(p.Commit()))
+	q.installPageState(q.WithComparison(p.Comparison()))
 	applyPageInputs(q, saved)
 	restorePageReading(q, saved.Reading)
 	s.pages.Replace(s.pages.Index(), q)
@@ -173,7 +177,7 @@ func TestDetailNativeInfoPoseInstallSwitchAndSnapshotWithoutReplay(t *testing.T)
 		t.Fatal("snapshot replayed or lost info", q.infoReadingValue(), a.error)
 	}
 	// A same-object install invalidates the old source before another UI draw.
-	restorePageReading(q, &pageReading{InfoY: 80})
+	restorePageReading(q, &pageReading{savedInfoPosition: savedInfoPosition{InfoY: 80}})
 	if q.infoReadingValue().Y != 80 {
 		t.Fatal("old pose overrode install")
 	}
@@ -196,7 +200,7 @@ func TestDetailSnapshotPreferencesAreProjectedWithoutMutatingDisplayedState(t *t
 	s := a.current()
 	rememberDetail(p)
 	d := p.detail.shown
-	p.detail.next.selected = true
+	p.detail.PendingDetail = p.detail.ExpectSelection(true)
 	p.info = p.info.WithInfo(true)
 	p.files = p.files.WithHidden(true)
 	p.info = p.info.WithFocused(true)
@@ -220,7 +224,11 @@ func TestDetailSnapshotPreferencesAreProjectedWithoutMutatingDisplayedState(t *t
 func TestDetailPendingSelectionArchivesLatestPoseToOriginalDisplayedDocument(t *testing.T) {
 	a, p, queue := historyReadFixture(t)
 	s := a.current()
-	p.commit.Message = strings.Repeat("accepted original metadata line\n", 160)
+	{
+		updatedCommit := p.Commit()
+		updatedCommit.Message = strings.Repeat("accepted original metadata line\n", 160)
+		p.installPageState(p.WithCommit(updatedCommit))
+	}
 	rememberDetail(p)
 	p.info = p.info.WithInfo(true)
 	tt := ui.NewTester(func(c *ui.Context) { a.detailView(c, s, p) }, 1000, 550)
@@ -287,7 +295,7 @@ func TestDetailFrozenMenuAndOldInfoPressRejectReplacedTarget(t *testing.T) {
 	}
 	x, y := button.X+button.W/2, button.Y+button.H/2
 	tt.Press(x, y)
-	restorePageReading(p, &pageReading{InfoY: 73})
+	restorePageReading(p, &pageReading{savedInfoPosition: savedInfoPosition{InfoY: 73}})
 	tt.Frame()
 	before = a.commands.Len()
 	tt.Release(x, y)
@@ -304,7 +312,7 @@ func TestDetailNativeMenusPublishActualClipboardFavoriteAndParentTarget(t *testi
 	if err := tt.Click("提交"); err != nil {
 		t.Fatal(err)
 	}
-	if err := tt.ChooseMenuItem("复制完整 message"); err != nil || tt.Clipboard() != p.commit.Message {
+	if err := tt.ChooseMenuItem("复制完整 message"); err != nil || tt.Clipboard() != p.Commit().Message {
 		t.Fatal("actual metadata copy", err, a.error)
 	}
 	r := mustUICommandResult(t, a, a.commands.LatestID())
@@ -317,19 +325,19 @@ func TestDetailNativeMenusPublishActualClipboardFavoriteAndParentTarget(t *testi
 	if err := tt.ChooseMenuItem("收藏 / 取消收藏"); err != nil {
 		t.Fatal(err)
 	}
-	if bookmark.Index(a.prefs.Stars[s.repo.Identity()], bookmark.Bookmark{Kind: "commit", Target: p.commit.OID}) < 0 {
+	if bookmark.Index(a.prefs.Stars[s.repo.Identity()], bookmark.Bookmark{Kind: "commit", Target: p.CommitID()}) < 0 {
 		t.Fatal("favorite menu did not persist target", a.error)
 	}
 	readRun(t, a, wait, "layout.panel", panelExample{Panel: "commit-info", Visible: cmdexec.Bool(true)})
 	tt.Frame()
-	parent := p.commit.Parents[0]
+	parent := p.ParentAt(0)
 	if err := tt.Click("父提交 " + parent); err != nil {
 		t.Fatal(err)
 	}
 	last := a.commands.LatestID()
 	r = wait(mustUICommandResult(t, a, last))
-	if r.CommandID != "history.locate" || r.Status != "completed" || s.current().commit.OID != parent {
-		t.Fatal("parent link changed original main history target", r.CommandID, r.Status, r.Error, s.current().commit.OID, parent, a.error, a.commands.Len())
+	if r.CommandID != "history.locate" || r.Status != "completed" || s.current().CommitID() != parent {
+		t.Fatal("parent link changed original main history target", r.CommandID, r.Status, r.Error, s.current().CommitID(), parent, a.error, a.commands.Len())
 	}
 }
 
@@ -397,7 +405,7 @@ func TestDetailInfoCloseUndoAndFailedCheckpointRetainFinalNativePose(t *testing.
 	readRun(t, a, wait, "page.refresh", cmdexec.Empty{})
 	readRun(t, a, wait, "history.search", historyMenuInput{Kind: "message", Query: cmdexec.Text("")})
 	readRun(t, a, wait, "history.select", historyChoiceInput{Mode: "replace", Commits: []string{p.repo.Head}})
-	readRun(t, a, wait, "results.open", cmdexec.Address{Page: p.id})
+	readRun(t, a, wait, "results.open", cmdexec.Address{Page: p.ID()})
 	p = s.current()
 	if s.pages.Index() == 0 {
 		t.Fatal("missing closable result page")
@@ -449,11 +457,11 @@ func TestDetailInfoCloseUndoAndFailedCheckpointRetainFinalNativePose(t *testing.
 	if err = a.checkpoint(true); err != nil {
 		t.Fatal(err)
 	}
-	id := p.id
+	id := p.ID()
 	readRun(t, a, wait, "page.close", cmdexec.Address{Page: id})
 	readRun(t, a, wait, "history.undo", cmdexec.Empty{})
 	p = s.current()
-	if p.id != id || !p.info.Info() {
+	if p.ID() != id || !p.info.Info() {
 		t.Fatal("Undo did not restore page info")
 	}
 	roots = a.commands.Len()
@@ -464,7 +472,7 @@ func TestDetailInfoCloseUndoAndFailedCheckpointRetainFinalNativePose(t *testing.
 	// A cold independent snapshot installation rebuilds Git data without
 	// replaying the command that opened, toggled, or scrolled the panel.
 	saved := capturePage(p)
-	q := newPage(p.repo, p.title, p.kind)
+	q := newPage(p.repo, p.Title(), p.Kind())
 	applyPageInputs(q, saved)
 	q.awaitRestore(&saved)
 	s.pages.Replace(s.pages.Index(), q)
@@ -483,16 +491,16 @@ func TestDetailNativeIdentityStashAndWorkingControlsShareSemanticImplementations
 	a, p, wait := readingFixture(t)
 	s := a.current()
 	tt := ui.NewTester(func(c *ui.Context) { a.detailView(c, s, s.current()) }, 1100, 550)
-	if err := tt.RightClick(p.commit.Author); err != nil {
+	if err := tt.RightClick(p.Commit().Author); err != nil {
 		t.Fatal(err)
 	}
 	if err := tt.ChooseMenuItem("复制邮箱"); err != nil {
 		t.Fatal(err)
 	}
-	if tt.Clipboard() != p.commit.Identity().Email {
+	if tt.Clipboard() != p.Commit().Identity().Email {
 		t.Fatal("identity copy used wrong accepted role", a.error)
 	}
-	if err := tt.RightClick(p.commit.Author); err != nil {
+	if err := tt.RightClick(p.Commit().Author); err != nil {
 		t.Fatal(err)
 	}
 	if err := tt.ChooseMenuItem("在新标签页搜索此身份"); err != nil {
@@ -500,10 +508,10 @@ func TestDetailNativeIdentityStashAndWorkingControlsShareSemanticImplementations
 	}
 	r := wait(mustUICommandResult(t, a, a.commands.LatestID()))
 	identity := s.current()
-	if r.CommandID != "identity.search" || r.Status != "completed" || identity == p || identity.timeline.Query().Kind != "作者" || identity.timeline.Query().Text != searchterm.Identity(p.commit.Author, p.commit.Identity().Email) {
+	if r.CommandID != "identity.search" || r.Status != "completed" || identity == p || identity.timeline.Query().Kind != "作者" || identity.timeline.Query().Text != searchterm.Identity(p.Commit().Author, p.Commit().Identity().Email) {
 		t.Fatal("identity menu did not apply original role/query", r.Status, r.Error, a.error)
 	}
-	readRun(t, a, wait, "page.activate", cmdexec.Address{Page: p.id})
+	readRun(t, a, wait, "page.activate", cmdexec.Address{Page: p.ID()})
 	creationStash(t, a, p)
 	readRun(t, a, wait, "stash.open", tabExample{Target: s.stashes[0].Name})
 	tt.Frame()
@@ -524,7 +532,7 @@ func TestDetailNativeIdentityStashAndWorkingControlsShareSemanticImplementations
 	}
 	r = wait(mustUICommandResult(t, a, a.commands.LatestID()))
 	tt.Frame()
-	if r.CommandID != "comparison.configure" || r.Status != "completed" || working.Scope != "untracked" || capturePage(working).Scope != "untracked" {
+	if r.CommandID != "comparison.configure" || r.Status != "completed" || working.Scope() != "untracked" || capturePage(working).Scope != "untracked" {
 		t.Fatal("native working scope did not publish actual target", r.Status, r.Error, a.error)
 	}
 }

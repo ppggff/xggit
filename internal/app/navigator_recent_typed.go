@@ -9,6 +9,7 @@ import (
 	"path"
 	"strings"
 	"xggit/internal/feature/navigator"
+	"xggit/internal/feature/pages"
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/feature/history"
@@ -47,7 +48,7 @@ func reviveRevision(t *navPageTarget) (*navPageTarget, string) {
 	if !navigator.ValidHistoryQuery(t.Query) {
 		return nil, "最近页面的版本或路径无效"
 	}
-	p := pageProjection(pageState{}.withKind(pagekind.Revision))
+	p := pageProjection(nil, pages.State{}.WithKind(pagekind.Revision))
 	p.installTimeline(history.State{}.WithQuery(*t.Query))
 	return buildPageTarget(p), ""
 }
@@ -55,7 +56,7 @@ func reviveTag(t *navPageTarget) (*navPageTarget, string) {
 	if !historyread.FixedRevision(t.Revision) || t.Name == "" || strings.ContainsRune(t.Name, 0) {
 		return nil, "最近页面的版本或路径无效"
 	}
-	p := pageProjection(pageState{}.withKind(pagekind.Tag))
+	p := pageProjection(nil, pages.State{}.WithKind(pagekind.Tag))
 	p.showTag(tag.Target{Name: t.Name, Object: t.Revision})
 	return buildPageTarget(p), ""
 }
@@ -87,7 +88,7 @@ func reviveSearch(t *navPageTarget) (*navPageTarget, string) {
 			return nil, "最近页面目标无效"
 		}
 	}
-	p := pageProjection(pageState{}.withKind(pagekind.Search).withRevision(t.Revision))
+	p := pageProjection(nil, pages.State{}.WithKind(pagekind.Search).WithRevision(t.Revision))
 	p.fillResults(t.Subset, search.ResultsOf(search.Query{Text: t.Text, Regexp: t.Regexp}, searchread.Result{}))
 	return buildPageTarget(p), ""
 }
@@ -138,17 +139,17 @@ func (a *App) rebuildRecentTypedPage(e *cmdexec.Execution, s *session, v navVisi
 			}
 			p := newPage(fresh, "", v.PageKind)
 			initialize(p)
-			if p.kind == pagekind.Revision && v.Label != "" {
-				p.installPageState(p.withTitle(v.Label))
+			if p.Kind() == pagekind.Revision && v.Label != "" {
+				p.installPageState(p.WithTitle(v.Label))
 			}
 			// Reject any reader/default that cannot preserve the captured semantic target.
-			if !recentReadingKey(v).matches(p) {
+			if !p.matchesReading(v.ReadingKey()) {
 				s.recentJob.SetOutcome("failed", s.recentJob.Completed, a.tr("页面目标已变化，请重新选择"))
 				return
 			}
 			// Prepare the initial selection on the private candidate. Rebuilding
 			// publishes the complete page, rather than changing its target later.
-			if p.kind == pagekind.Revision {
+			if p.Kind() == pagekind.Revision {
 				applied := installedFilterState(p.timeline.Query(), currentFilter(s, p))
 				p.installTimeline(p.timeline.WithAppliedFilter(&applied))
 				if p.timeline.Len() > 0 {
@@ -169,12 +170,12 @@ func (a *App) rebuildRecentTypedPage(e *cmdexec.Execution, s *session, v navVisi
 			if !a.publishReadLifecycle(e, "page.rebuilt", before, after, opening.install) {
 				return
 			}
-			if p.kind == pagekind.Revision {
+			if p.Kind() == pagekind.Revision {
 				if p.timeline.Len() > 0 {
 					a.readCommandDetail(e, p)
 				}
 			}
-			if p.kind == pagekind.Search && p.search.Count() > 0 {
+			if p.Kind() == pagekind.Search && p.search.Count() > 0 {
 				a.searchContext(p)
 			}
 		}, nil
@@ -194,7 +195,7 @@ func (*App) reopenTag(ctx context.Context, r *gitread.Repo, t *navPageTarget, _ 
 		return nil, err
 	}
 	return func(p *page) {
-		p.installPageState(p.withTitle("Tag · " + refname.Label(t.Name)))
+		p.installPageState(p.WithTitle("Tag · " + refname.Label(t.Name)))
 		p.showRecentTag(target, content)
 	}, nil
 }
@@ -209,15 +210,15 @@ func (*App) reopenSearch(ctx context.Context, r *gitread.Repo, t *navPageTarget,
 		return nil, err
 	}
 	return func(p *page) {
-		p.installPageState(p.withRevision(t.Revision))
+		p.installPageState(p.WithRevision(t.Revision))
 		p.installTimeline(p.timeline.WithDraft(p.timeline.Draft().WithText(t.Text).WithRegexp(t.Regexp)))
 		p.fillResults(t.Subset, results)
 	}, nil
 }
 
 func (a *App) reopenComparison(ctx context.Context, r *gitread.Repo, t *navPageTarget, _ recentHistoryPolicy) (func(*page), error) {
-	load := readingLoad{ReadingTarget: readtarget.ForFile(*t.Comparison, t.Scope, t.Path, t.Side)}
-	if err := load.prepare(ctx, a.fileReader(), r, readingPolicy{}); err != nil {
+	load := pages.Load{ReadingTarget: readtarget.ForFile(*t.Comparison, t.Scope, t.Path, t.Side)}
+	if err := load.Prepare(ctx, readingSources(a.fileReader()), r, pages.LoadPolicy{}); err != nil {
 		return nil, err
 	}
 	if load.SinglePath != t.Path {
@@ -230,15 +231,15 @@ func (a *App) reopenComparison(ctx context.Context, r *gitread.Repo, t *navPageT
 		title := "比较 · " + a.short(load.Comparison.Old) + " → " + a.short(load.Comparison.New)
 		if load.SinglePath != "" {
 			title = path.Base(load.SinglePath)
-			if load.mode == 1 {
+			if load.Mode == 1 {
 				title = "文件 · " + title
 			}
 		}
-		p.installPageState(p.withTitle(title))
-		load.install(p)
-		if load.content != nil {
-			a.installFileContent(p, load.content)
-		} else if len(load.files) == 0 {
+		p.installPageState(p.WithTitle(title))
+		p.installReadingLoad(load)
+		if load.Content != nil {
+			a.installFileContent(p, load.Content)
+		} else if len(load.Files) == 0 {
 			p.installDetailState(p.info.WithNotice("此范围没有文件改动"))
 		}
 		rememberDetail(p)

@@ -54,11 +54,11 @@ func (a *App) operationsPanel(c *ui.Context) operationsFrame {
 // operationsInverse is a step back or forward as the history offers it.
 func (a *App) operationsInverse(owner *session, redo bool, text operations.Text) operationsview.Inverse {
 	cmd, reason := a.undoReady(owner, redo)
-	step := operations.InverseStep{Kind: cmd.kind, Favorite: operations.Favorite(cmd.bookmark), WasStarred: cmd.wasStarred}
-	if cmd.group != nil {
-		step.Group = cmd.group.Name
+	step := operations.InverseStep{Kind: cmd.Kind, Favorite: operations.Favorite(cmd.Bookmark), WasStarred: cmd.WasStarred}
+	if cmd.Group != nil {
+		step.Group = cmd.Group.Name
 		step.Grouped = true
-		step.Remaining, step.Total = owner.undo.GroupRemaining(redo), cmd.group.Count
+		step.Remaining, step.Total = owner.undo.GroupRemaining(redo), cmd.Group.Count
 	}
 	var epoch uint64
 	var token string
@@ -75,7 +75,7 @@ func (a *App) operationsInverse(owner *session, redo bool, text operations.Text)
 func (a *App) undoNotice(owner *session) string {
 	return operations.UndoNotice(owner.undoRun.notice, func(redo bool) (string, string) {
 		cmd, reason := a.undoReady(owner, redo)
-		return cmd.kind, reason
+		return cmd.Kind, reason
 	})
 }
 

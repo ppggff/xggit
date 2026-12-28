@@ -16,7 +16,7 @@ func copyPath(p *page, target string) clipboard.Path {
 	if p == nil {
 		return clipboard.Path{}
 	}
-	return clipboard.VisiblePath(target, p.currentPath, p.loadingSnapshot, func() (gitread.File, bool, bool) {
+	return clipboard.VisiblePath(target, p.CurrentPath(), p.loadingSnapshot, func() (gitread.File, bool, bool) {
 		file, listed := p.files.Listed(target)
 		return file, listed, p.files.Tree().IsFolder(target)
 	})
@@ -40,5 +40,5 @@ func (a *App) copyMetadata(s *session, p *page, kind, target string) (string, er
 	return clipboard.ResolveMetadata(kind, target, p.repo, s.refs, s.worktrees, func() []copyValue { return copyPathValues(p, target) }, func() []copyValue { return a.copyHeaderValues(p) })
 }
 func (a *App) copyTargets(p *page) []UICopyTarget {
-	return clipboard.PageTargets(copyPathValues(p, p.currentPath), a.copyHeaderValues(p))
+	return clipboard.PageTargets(copyPathValues(p, p.CurrentPath()), a.copyHeaderValues(p))
 }

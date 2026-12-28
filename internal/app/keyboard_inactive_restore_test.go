@@ -12,7 +12,7 @@ func TestKeyboardInactiveWindowPreservesInputRestorePose(t *testing.T) {
 	}
 	tt.Type("pending-filter")
 	settleKeyboard(tt)
-	before := a.resume.focus
+	before := a.resume.input.Focus()
 	if before == "" {
 		t.Fatal("missing focused input")
 	}
@@ -42,7 +42,7 @@ func TestKeyboardInactiveWindowPreservesInputRestorePose(t *testing.T) {
 		t.Fatal(err)
 	}
 	settleKeyboard(tt)
-	if a.resume.focus == before || a.resume.inputs[before].Focused {
+	if a.resume.input.Focus() == before || a.resume.input.Positions()[before].Focused {
 		t.Fatal("real focus change incorrectly retained old target")
 	}
 }

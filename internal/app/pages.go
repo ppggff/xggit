@@ -5,9 +5,8 @@ package app
 
 import (
 	"context"
-	"path/filepath"
+	"xggit/internal/feature/pages"
 
-	"xggit/internal/bookmark"
 	"xggit/internal/cmdexec"
 
 	"xggit/internal/historyread"
@@ -15,15 +14,13 @@ import (
 )
 
 func (a *App) refreshPage(e *cmdexec.Execution, s *session, p *page) {
-	if p.kind == pagekind.Todo {
+	switch p.RefreshStep(p.primaryJob.Busy) {
+	case pages.RefreshLocal:
 		p.behavior().refresh(a, s, p)
 		return
-	}
-
-	if p.primaryJob.Busy {
+	case pages.DeferRefresh:
 		before := a.lifecycleValue(s, p, p.repo, "reading")
-		after := before
-		after.Phase = "refresh-deferred"
+		after := pages.DeferredRefresh(before)
 		a.publishReadLifecycle(e, "page.refresh.deferred", before, after, func() { p.deferRefreshRequest() })
 		return
 	}
@@ -32,11 +29,11 @@ func (a *App) refreshPage(e *cmdexec.Execution, s *session, p *page) {
 	if a.current() == s && s.current() == p {
 		cancelResultOpen(s)
 	}
-	if s.unavailable.Present() {
+	switch pages.RepositoryRefresh(s.unavailable.Present(), p.restorePending) {
+	case pages.ReopenRepository:
 		a.openConfigured(e, s.repo.Location(), nil)
 		return
-	}
-	if p.restorePending() {
+	case pages.ResumeSnapshot:
 		if !a.allowCommentPublication(s, p) {
 			return
 		}
@@ -56,8 +53,7 @@ func (a *App) refreshPage(e *cmdexec.Execution, s *session, p *page) {
 			}
 			a.syncCatalog(fresh)
 			before := a.lifecycleValue(s, p, p.repo, "open")
-			after := a.lifecycleValue(s, p, fresh, "refreshed")
-			after.References, after.Worktrees, after.Stashes = len(prepared.Refs), len(prepared.Worktrees), len(prepared.Stashes)
+			after := pages.Refreshed(a.lifecycleValue(s, p, fresh, "refreshed"), prepared)
 			if !a.publishReadLifecycle(a.commands.active, "repository.refreshed", before, after, func() {
 				s.installPageMetadata(p, prepared)
 			}) {
@@ -80,16 +76,13 @@ func (a *App) refreshBlamePage(_ *session, p *page)    { a.loadBlame(p) }
 func (a *App) refreshArtifactPage(_ *session, p *page) { a.loadArtifact(p) }
 func (a *App) refreshSearchPage(_ *session, p *page)   { a.search(p, false) }
 func (a *App) refreshDetailPage(_ *session, p *page) {
-	if refreshesSingleFile(p) {
-		file := p.file
-		if file.Path == "" {
-			file.Path = p.currentPath // A restore ended before the file was read.
-		}
-		a.loadFile(p, file)
+	next := p.RefreshDetail(p.fileBody.HasModule())
+	if next.Single {
+		a.loadFile(p, next.File)
 		return
 	}
-	if p.currentPath != "" {
-		p.reopenFile(p.currentPath)
+	if next.Reopen != "" {
+		p.installPendingDetail(p.detail.ReopenFile(next.Reopen))
 	}
 	a.readCommandDetail(a.commands.active, p)
 }
@@ -116,31 +109,19 @@ func (a *App) addReadingPage(s *session, candidate *page) bool {
 }
 
 func (a *App) filePage(s *session, source *page, rev, path string, kind pagekind.Kind) {
-
-	if len(rev) < 40 {
+	open, ok := pages.OpenFile(rev, path, kind)
+	if !ok {
 		return
 	}
-	r := source.repo
-	p := newPage(r, string(kind)+" · "+filepath.Base(path), kind)
-	{
-		nextQuery := p.timeline.Query()
-		nextQuery.Tips = []string{rev}
-		p.installTimeline(p.timeline.WithQuery(nextQuery))
-	}
-	p.pageState = p.withRevision(rev).withPath(path)
-	if kind == pagekind.File {
-		{
-			nextQuery := p.timeline.Query()
-			nextQuery.Path = path
-			p.installTimeline(p.timeline.WithQuery(nextQuery))
-		}
-	}
+	p := newPage(source.repo, open.Title, kind)
+	p.installTimeline(p.timeline.WithQuery(open.Query(p.timeline.Query())))
+	p.installPageState(p.WithRevision(rev).WithPath(path))
 	p.requestReadingVisit()
 	if !a.addReadingPage(s, p) {
 		return
 	}
-	a.recent(s, bookmark.Bookmark{Kind: string(kind), Target: rev, Path: path, Label: string(kind) + " · " + path})
-	if kind == pagekind.File {
+	a.recent(s, open.Recent)
+	if open.History {
 		a.history(s, p, false)
 	} else {
 		a.loadBlame(p)
@@ -148,14 +129,13 @@ func (a *App) filePage(s *session, source *page, rev, path string, kind pagekind
 }
 
 func (a *App) codeSearch(s *session, source *page, query string, regexp bool) {
-	rev := codeSearchRevision(s, source)
-	p := newPage(source.repo, "搜索 · "+query, pagekind.Search)
-	p.installTimeline(p.timeline.WithDraft(p.timeline.Draft().WithText(query).WithRegexp(regexp)))
-	p.pageState = p.withRevision(rev)
-	if !a.addPage(s, p) {
-		return
+	open := pages.OpenSearch(codeSearchRevision(s, source), query, regexp)
+	p := newPage(source.repo, open.Title, pagekind.Search)
+	p.installTimeline(p.timeline.WithDraft(open.Draft))
+	p.installPageState(p.WithRevision(open.Revision))
+	if a.addPage(s, p) {
+		a.search(p)
 	}
-	a.search(p)
 }
 
 func (a *App) stashPage(s *session, source *page, target string) {
@@ -167,8 +147,9 @@ func (a *App) stashPage(s *session, source *page, target string) {
 			return nil, err
 		}
 		return func() {
-			p := newPage(r, "Stash · "+a.short(commit.OID), pagekind.Stash)
-			p.installPageState(p.withCommit(commit).withComparison(parts[0]))
+			open := pages.OpenStash(commit.OID, parts, a.short)
+			p := newPage(r, open.Title, pagekind.Stash)
+			p.installPageState(p.WithCommit(commit).WithComparison(open.Initial))
 			p.installDetailState(p.info.WithParts(parts))
 			if !a.addReadingPage(s, p) {
 				return
@@ -229,14 +210,9 @@ func (a *App) retireRepository(target *session) {
 	target.stop()
 }
 
-func refreshesSingleFile(p *page) bool {
-	return p.fileBody.Module() != nil || p.kind == pagekind.Compare && p.ReadingTarget.StandaloneWorktreeFile(p.currentPath)
-}
-
 // Capture reading intent now. The read plan resolves saved names once.
 func prepareHistoryRefresh(p *page) {
-	saved := capturePage(p)
-	p.awaitList(&saved)
+	p.awaitList(checkpoints.page.CaptureReading(p, coveredPage))
 }
 
 func (p *page) deferRefreshRequest()  { p.refreshPending = true }

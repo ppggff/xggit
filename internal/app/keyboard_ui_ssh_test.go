@@ -1,9 +1,11 @@
 package app
 
 import (
-	"github.com/egoist/mygo/ui"
 	"maps"
 	"testing"
+	"xggit/internal/feature/workspace"
+
+	"github.com/egoist/mygo/ui"
 
 	"xggit/internal/workspacenav"
 )
@@ -73,16 +75,15 @@ func TestKeyboardUIRealSSHRefreshFocusDraftAndIndependentRestore(t *testing.T) {
 		t.Fatal(err)
 	}
 	saved := capturePage(p)
-	focus := a.resume.focus
-	positions := maps.Clone(a.resume.inputs)
+	focus := a.resume.input.Focus()
+	positions := maps.Clone(a.resume.input.Positions())
 	serial := a.keyboard.Serial()
 	roots := a.commands.Len()
-	rebuilt := newPage(p.repo, p.title, p.kind)
+	rebuilt := newPage(p.repo, p.Title(), p.Kind())
 	applyPageInputs(rebuilt, saved)
 	rebuilt.awaitRestore(&saved)
 	s.pages.Replace(s.pages.Index(), rebuilt)
-	a.resume.restoreFocus = focus
-	a.resume.restoreInputs = positions
+	a.resume.input = workspace.NewInputs(a.resume.input.Positions(), a.resume.input.Focus(), positions, focus)
 	tt.Frame()
 	for rebuilt.primaryJob.Busy || rebuilt.detailJob.Busy || rebuilt.fileJob.Busy {
 		fileSelectionApply(t, q)

@@ -5,11 +5,12 @@ package app
 
 import (
 	"fmt"
-	"github.com/egoist/mygo/ui"
 	"xggit/internal/cmdexec"
 	"xggit/internal/feature"
 	"xggit/internal/feature/history"
 	"xggit/internal/tablecolumns"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func (h *historyHost) display(plan history.Plan) (feature.Intent[history.Host], error) {
@@ -35,10 +36,10 @@ func (h *historyHost) display(plan history.Plan) (feature.Intent[history.Host], 
 			if err != nil {
 				return
 			}
-			tab := a.tabLayouts[p.kind]
+			tab := a.tabLayouts[p.Kind()]
 			before, after = feature.ColumnsPresentation("history-columns", tablecolumns.Columns(tab.Primary)), feature.ColumnsPresentation("history-columns", tablecolumns.Columns(layout))
 			tab.Primary = layout
-			swap = func() { a.setTabLayout(p.kind, tab) }
+			swap = func() { a.setTabLayout(p.Kind(), tab) }
 			return
 		}
 	default:

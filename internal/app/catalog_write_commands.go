@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"xggit/internal/feature/pages"
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
@@ -164,13 +165,13 @@ func failCatalogWrite(e *cmdexec.Execution, err error) error {
 
 func (a *App) catalogWriteTaskGuard(v *catalogWriteIntent, j *cmdexec.Slot, generation uint64) cmdkernel.Guard {
 	if a.catalogWriteValid(v) != nil {
-		return invalidLifecycleGuard()
+		return pages.InvalidGuard()
 	}
 	if v.saving.Saved() {
 		return cmdkernel.Guard{}
 	}
 	if j != a.catalog.Slot() || generation != v.firstGeneration {
-		return invalidLifecycleGuard()
+		return pages.InvalidGuard()
 	}
 	return v.saving.Guard(generation)
 }

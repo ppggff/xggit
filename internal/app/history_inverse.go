@@ -28,13 +28,13 @@ func filterQuery(q gitread.Query) gitread.Query { return historyread.FilterQuery
 func currentFilter(s *session, p *page) filterState {
 	q := p.timeline.Query()
 	q.Follow = p.timeline.Follow()
-	source := p.sourceRev
+	source := p.SourceRevision()
 	if hasHistory(p) {
 		source = ""
 	} // Displayed blob revision is not a query owner.
-	scope := []string{string(p.kind), p.repo.Path, source}
+	scope := []string{string(p.Kind()), p.repo.Path, source}
 	// Tips identify a frozen page. Elsewhere they only resolve the references.
-	if p.kind.Traits().ScopedHistory && !p.dynamicReferences() {
+	if p.Kind().Traits().ScopedHistory && !p.dynamicReferences() {
 		scope = append(scope, p.timeline.Tips()...)
 	}
 	return filterState{ReferenceMode: p.timeline.ReferenceMode(), Context: scope, Query: filterQuery(q), Included: cloneFlags(p.timeline.Included()), Hidden: cloneFlags(p.timeline.Hidden())}
@@ -68,13 +68,13 @@ func cloneFilterState(v *filterState) *filterState {
 type historyInverse struct{ history.Inverse }
 
 func (r historyInverse) ready(_ *App, s *session, c undoCommand, redo bool) string {
-	p := findUndoPage(s, c.pageID)
-	if p == nil || p.repo.Path != c.worktree || p.restorePending() || p.primaryJob.Busy {
+	p := findUndoPage(s, c.PageID)
+	if p == nil || p.repo.Path != c.Worktree || p.restorePending() || p.primaryJob.Busy {
 		return "目标历史不可用或正在加载"
 	}
-	expected := c.after
+	expected := c.After
 	if redo {
-		expected = c.before
+		expected = c.Before
 	}
 	if r.ScopeOnly() {
 		return r.Blocked(p.historyBaseline(s), expected, p.dynamicReferences())
@@ -82,7 +82,7 @@ func (r historyInverse) ready(_ *App, s *session, c undoCommand, redo bool) stri
 	return r.Blocked(appliedFilter(s, p), expected, p.dynamicReferences())
 }
 func (r historyInverse) target(_ *App, s *session, c undoCommand, t *cmdkernel.Target) {
-	p := findUndoPage(s, c.pageID)
+	p := findUndoPage(s, c.PageID)
 	if p == nil {
 		return
 	}
@@ -106,14 +106,14 @@ type historyReplay struct {
 
 func (r historyInverse) prepareInverse(a *App, v *undoReplayIntent) (inversePlan, error) {
 	s, c := v.owner, v.command
-	p := findUndoPage(s, c.pageID)
+	p := findUndoPage(s, c.PageID)
 	if p == nil {
 		return nil, fmt.Errorf("原逆向页面已关闭")
 	}
 	v.page, v.reads = p, true
-	target := c.before
+	target := c.Before
 	if v.redo {
-		target = c.after
+		target = c.After
 	}
 	var tips []string
 	if p.dynamicReferences() {

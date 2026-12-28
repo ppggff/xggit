@@ -118,7 +118,7 @@ func (a *App) navigatorCandidateIdentity(candidate navCandidate) string {
 		}
 		pageKey := ""
 		if p := owner.current(); p != nil {
-			pageKey = fmt.Sprintf("%p:%d:%s:%d:%d:%d", p, p.commandInstance, p.currentPath, p.timeline.Selected().Revision(), p.detailJob.Seq, p.fileJob.Seq)
+			pageKey = fmt.Sprintf("%p:%d:%s:%d:%d:%d", p, p.commandInstance, p.CurrentPath(), p.timeline.Selected().Revision(), p.detailJob.Seq, p.fileJob.Seq)
 		}
 		return fmt.Sprintf("%p:%d:%s:%s:%s", owner, owner.commandEpoch, owner.repo.Identity(), owner.repo.Path, pageKey)
 	}

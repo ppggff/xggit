@@ -71,7 +71,7 @@ func TestFileBodyUIRealSSHReadingArtifactFailureCancelAndSnapshot(t *testing.T) 
 		t.Fatal("remote failure lost actual effect or retained body", failed.Status, failed.Error)
 	}
 	f.remote(t, "rm -f "+owned+"/ready\nprintf slow > "+owned+"/mode")
-	themeRun(t, a, "page.activate", cmdexec.Address{Page: p.id})
+	themeRun(t, a, "page.activate", cmdexec.Address{Page: p.ID()})
 	started := a.ExecuteUICommand(a.pageExportRequest("artifact.open", tabExample{Kind: "diff"}))
 	canceledPage := s.current()
 	deadline := time.Now().Add(12 * time.Second)

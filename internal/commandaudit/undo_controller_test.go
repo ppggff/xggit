@@ -15,6 +15,13 @@ func TestUndoStateHasOnlyItsPublishers(t *testing.T) {
 		{"*ptr = State{}", "replaces undo state"},
 		{"_ = &v.stack", "shares undo state"},
 		{"v.stack.Push()", "by Push"},
+		{"v.stack.PrepareMove()", "by PrepareMove"},
+		{"v.stack.Effect()", "by Effect"},
+		{"v.stack.ReplayCurrent()", "by ReplayCurrent"},
+		{"v.queue.Moving()", "by Moving"},
+		{"v.queue.Advance()", "by Advance"},
+		{"v.queue.Staged()", "by Staged"},
+		{"v.queue.Link()", "by Link"},
 		{"f := v.stack.Move; f()", "by Move"},
 		{"x := &v.stack; x.Seal()", "by Seal"},
 		{"v.stack.Linked()", "by Linked"},
@@ -25,7 +32,7 @@ func TestUndoStateHasOnlyItsPublishers(t *testing.T) {
 	body.WriteString(`package app
  import inv "xggit/internal/feature/undo"
  type State = inv.State
- type session struct{stack State}
+ type session struct{stack State;queue inv.Queue}
 `)
 	for i, sample := range samples {
 		fmt.Fprintf(&body, "func quiet%d(v *session,ptr *State){%s}\n", i, sample.source)

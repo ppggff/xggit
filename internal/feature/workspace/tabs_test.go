@@ -2,6 +2,7 @@ package workspace
 
 import (
 	"slices"
+	"strconv"
 	"testing"
 
 	"xggit/internal/cmdkernel"
@@ -125,5 +126,50 @@ func TestWorkspaceClosingAndCandidateOrder(t *testing.T) {
 	}
 	if got := Reopened(pages, "x", 1); got.Current() != "x" || got.Index() != 1 || got.At(2) != "1" {
 		t.Fatal("restored slot")
+	}
+}
+
+func TestPrepareTabChecksIdentityBeforeHandingOffInput(t *testing.T) {
+	repos := workspacenav.Of(7)
+	tabs := workspacenav.Of(1, 2)
+	opened := TabOpening{Create: true, Activate: true}
+	revisit := TabOpening{Activate: true, Revisit: true, MatchesMain: true}
+	for _, tc := range []struct {
+		v                   TabOpening
+		owner, origin, dest int
+		want                string
+	}{
+		{opened, 0, 0, 3, "建页来源已变化"}, {opened, 7, 1, 0, "建页来源已变化"}, {opened, 2, 1, 3, "建页来源已变化"}, {opened, 7, 9, 3, "建页来源已变化"},
+		{opened, 7, 1, 1, "新页面身份已被占用"}, {opened, 7, 1, 11, "新页面身份已被占用"}, {TabOpening{}, 7, 1, 3, "要复用的页面已关闭"},
+		{revisit, 7, 1, 2, "回访的工作树主页已变化"}, {TabOpening{Revisit: true, Activate: true}, 7, 1, 1, "回访的工作树主页已变化"},
+		{TabOpening{Revisit: true, MatchesMain: true}, 7, 1, 1, "回访的工作树主页已变化"},
+		{TabOpening{Create: true, Activate: true, Revisit: true, MatchesMain: true}, 7, 1, 1, "回访的工作树主页已变化"},
+	} {
+		inherit, err := PrepareTab(tc.v, repos, tc.owner, tc.origin, tc.dest, func(int) workspacenav.Tabs[int] { return tabs }, func(i int) string { return strconv.Itoa(i % 10) }, nil, nil)
+		if inherit || err == nil || err.Error() != tc.want {
+			t.Error(tc, inherit, err)
+		}
+	}
+	get := func(int) workspacenav.Tabs[int] { return tabs }
+	if _, err := PrepareTab(revisit, repos, 7, 0, 1, get, nil, nil, nil); err != nil {
+		t.Fatal("same tab", err)
+	}
+	if _, err := PrepareTab(revisit, repos, 7, 1, 9, get, nil, func(current int) bool { return current == 1 }, nil); err != nil {
+		t.Fatal("parked main", err)
+	}
+	if _, err := PrepareTab(TabOpening{Activate: true}, repos, 7, 1, 2, get, nil, func(int) bool { return false }, nil); err == nil || err.Error() != "评论输入尚未交接" {
+		t.Fatal(err)
+	}
+	for _, preset := range []bool{false, true} {
+		handed := false
+		inherit, err := PrepareTab(opened, repos, 7, 1, 3, get, strconv.Itoa, func(p int) bool { handed = p == 1; return true }, func(p int) bool {
+			if !handed || p != 3 {
+				t.Fatal("options before handoff")
+			}
+			return preset
+		})
+		if err != nil || inherit == preset || tabs.Len() != 2 || tabs.Current() != 1 {
+			t.Fatal(inherit, err)
+		}
 	}
 }

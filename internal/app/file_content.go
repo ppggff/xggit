@@ -22,7 +22,7 @@ func (a *App) installFileContent(p *page, v *filecontent.Content) {
 	}
 	p.fileBody = p.fileBody.WithContent(v, instance)
 	p.bodyDocumentVersion++
-	p.installPageState(p.withSource(v.Revision, v.Path))
+	p.installPageState(p.WithSource(v.Revision, v.Path))
 	if v.NoticeOnly {
 		p.installPreview(1)
 		p.installDetailState(p.info.WithNotice(v.Message))
@@ -32,7 +32,7 @@ func (a *App) installFileContent(p *page, v *filecontent.Content) {
 	a.configurePageDiff(p)
 	// Freshly reconstructed readers start on the requested file side.
 	// A saved reading pose, when present, is applied below.
-	if p.SinglePath != "" && p.Side == 1 && p.hasDiff() {
+	if p.SinglePath() != "" && p.Side() == 1 && p.hasDiff() {
 		pose := p.fileBody.Reading()
 		pose.Diff.OldActive = true
 		p.fileBody = p.fileBody.WithReading(pose)
@@ -54,7 +54,7 @@ func (a *App) installFileContent(p *page, v *filecontent.Content) {
 		p.installDiscussionState(p.notes.WithLine(0))
 	}
 	restoreReadingPreview(p)
-	if anchor := p.notes.Comment(); anchor != nil && anchor.Path == p.currentPath && p.hasDiff() {
+	if anchor := p.notes.Comment(); anchor != nil && anchor.Path == p.CurrentPath() && p.hasDiff() {
 		a.revealCommentLine(p, anchor.Side, anchor.Line)
 		p.installDiscussionState(p.notes.WithComment(nil))
 	}

@@ -60,17 +60,17 @@ func TestDetailUIRealSSHModeFailureRetryCancelAndOriginalMetadata(t *testing.T) 
 		}
 		return r
 	}
-	oldBody, oldPath := p.fileBody.Model(), p.currentPath
+	oldBody, oldPath := p.fileBody.Model(), p.CurrentPath()
 	f.remote(t, "printf fail > "+owned+"/mode")
 	failed := waitReadLifecycle(t, a, q, start("文件树"))
 	tt.Frame()
-	if failed.Status != "failed" || p.mode != 0 || p.fileBody.Model() != oldBody || p.currentPath != oldPath {
+	if failed.Status != "failed" || p.Mode() != 0 || p.fileBody.Model() != oldBody || p.CurrentPath() != oldPath {
 		t.Fatal("failed tree replaced applied reader", failed.Status, failed.Error)
 	}
 	f.remote(t, "printf normal > "+owned+"/mode")
 	ready := waitReadLifecycle(t, a, q, start("文件树"))
 	tt.Frame()
-	if ready.Status != "completed" || p.mode != 1 || p.files.Directory() == nil {
+	if ready.Status != "completed" || p.Mode() != 1 || p.files.Directory() == nil {
 		t.Fatal("real tree retry", ready.Status, ready.Error)
 	}
 	bound := false
@@ -80,7 +80,7 @@ func TestDetailUIRealSSHModeFailureRetryCancelAndOriginalMetadata(t *testing.T) 
 	if !bound {
 		t.Fatal("original mode task Binding lost")
 	}
-	if err := tt.Click("复制完整 message"); err != nil || tt.Clipboard() != p.commit.Message {
+	if err := tt.Click("复制完整 message"); err != nil || tt.Clipboard() != p.Commit().Message {
 		t.Fatal("original remote metadata copy", err, a.error)
 	}
 	waitReadLifecycle(t, a, q, start("变更"))
@@ -92,7 +92,7 @@ func TestDetailUIRealSSHModeFailureRetryCancelAndOriginalMetadata(t *testing.T) 
 	if selected.Status != "completed" {
 		t.Fatal(selected.Status, selected.Error)
 	}
-	oldPath = p.currentPath
+	oldPath = p.CurrentPath()
 	tt.Frame()
 	f.remote(t, "rm -f "+owned+"/ready\nprintf slow > "+owned+"/mode")
 	pending := start("文件树")
@@ -111,7 +111,7 @@ func TestDetailUIRealSSHModeFailureRetryCancelAndOriginalMetadata(t *testing.T) 
 	clickShellProgressCancel(t, a, "detail")
 	canceled := waitReadLifecycle(t, a, q, pending)
 	tt.Frame()
-	if canceled.Status != "canceled" || p.mode != 0 || p.detail.next.mode != nil || p.currentPath != oldPath {
+	if canceled.Status != "canceled" || p.Mode() != 0 || p.detail.Next().Mode != nil || p.CurrentPath() != oldPath {
 		t.Fatal("cancel or late result acquired replacement", canceled.Status, canceled.Error)
 	}
 	for _, pid := range pids {
@@ -125,7 +125,7 @@ func TestDetailUIRealSSHModeFailureRetryCancelAndOriginalMetadata(t *testing.T) 
 	f.remote(t, "printf normal > "+owned+"/mode")
 	saved := capturePage(p)
 	roots := a.commands.Len()
-	rebuilt := newPage(p.repo, p.title, p.kind)
+	rebuilt := newPage(p.repo, p.Title(), p.Kind())
 	applyPageInputs(rebuilt, saved)
 	rebuilt.awaitRestore(&saved)
 	s.pages.Replace(s.pages.Index(), rebuilt)
@@ -134,8 +134,8 @@ func TestDetailUIRealSSHModeFailureRetryCancelAndOriginalMetadata(t *testing.T) 
 		fileSelectionApply(t, q)
 		tt.Frame()
 	}
-	if rebuilt.parkedReading() != nil || rebuilt.restoring() || rebuilt.commit.OID != saved.Commit || a.commands.Len() != roots {
-		t.Fatal("independent remote snapshot replayed or lost target", rebuilt.commit.OID, saved.Commit, a.error)
+	if rebuilt.parkedReading() != nil || rebuilt.restoring() || rebuilt.CommitID() != saved.Commit || a.commands.Len() != roots {
+		t.Fatal("independent remote snapshot replayed or lost target", rebuilt.CommitID(), saved.Commit, a.error)
 	}
 	t.Log("actual workspace/detail SDK + owned real SSH: mode failure/retry, original Binding, metadata copy, cancellation/late rejection/PID release, independent snapshot without user roots; original remote Git unchanged")
 }

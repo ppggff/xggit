@@ -341,6 +341,12 @@ func TestMaintenanceCancellationAfterAdmissionAndDuringPreparation(t *testing.T)
 		t.Fatal("caller did not observe cancellation")
 	}
 
+	// Reusing the canceled scope context must fail before admission, even
+	// when a writer would be ready to claim the next request.
+	if lease, err := scope.Prepare(ctx); lease != nil || !errors.Is(err, context.Canceled) {
+		t.Fatal("canceled before admission", lease, err)
+	}
+
 	// A later request can be canceled while the writer closes the active
 	// log, before file preparation. It is not a storage failure.
 	preparing, stop := context.WithCancel(t.Context())

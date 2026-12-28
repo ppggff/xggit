@@ -64,7 +64,7 @@ func TestCommandQueryFindTokenReaderIsolation(t *testing.T) {
 	check("file request")
 	f.command(t, roots, "file.select")
 	check("file delivery")
-	readRun(t, a, f.wait, "reader.control", readerInput{Scope: "page", Page: p.id, Target: "old", Mode: "find.open"})
+	readRun(t, a, f.wait, "reader.control", readerInput{Scope: "page", Page: p.ID(), Target: "old", Mode: "find.open"})
 	check("active diff side")
 	readRun(t, a, f.wait, "file.view", displayExample{Mode: "source"})
 	check("source preview")
@@ -91,7 +91,7 @@ func TestCommandQueryFindTokenCommitSelection(t *testing.T) {
 	f := newQueryFixture(t)
 	a, p := f.app, f.page
 	readRun(t, a, f.wait, "history.filters.clear", cmdexec.Empty{})
-	first, second := p.commit.Parents[0], p.commit.OID
+	first, second := p.ParentAt(0), p.CommitID()
 	original := f.locateState(t)
 	for _, target := range []string{first, second} {
 		roots := a.commands.Len()
@@ -155,7 +155,7 @@ func TestCommandQueryFindTokenHistoryLifetime(t *testing.T) {
 		t.Fatal("shorthand must use the original search guard", err)
 	}
 	readRun(t, a, f.wait, "todo.open", cmdexec.Empty{})
-	readRun(t, a, f.wait, "page.activate", cmdexec.Address{Page: p.id})
+	readRun(t, a, f.wait, "page.activate", cmdexec.Address{Page: p.ID()})
 	roots := a.commands.Len()
 	if r := a.executeCLIUI(req, frozen); r.Error == nil || r.Error.Code != "view_changed" || a.commands.Len() != roots {
 		t.Fatal("returning to the original page revived a frozen request", r.Error)
@@ -222,7 +222,7 @@ func TestCommandQueryFindTokenTodo(t *testing.T) {
 
 func TestCommandQueryFindTokenComparison(t *testing.T) {
 	a, p, wait, req, _ := cliUIFixture(t)
-	cmp := showFile(t, a, req, wait)(automation.GitRequest{Old: p.commit.Parents[0], New: p.repo.Head})
+	cmp := showFile(t, a, req, wait)(automation.GitRequest{Old: p.ParentAt(0), New: p.repo.Head})
 	req.Local, req.Grant, req.Author = true, "", ""
 	queue := fileSelectionQueue(a)
 	f := queryFixture{app: a, page: cmp, req: req, queue: queue, wait: waitReadQueue(a, queue, t)}

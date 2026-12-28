@@ -22,7 +22,7 @@ func TestTaskCancelQueryReferenceTargetsExactJobAndGeneration(t *testing.T) {
 	fileJob := func() UIJobState {
 		t.Helper()
 		for _, j := range a.UIState().Jobs {
-			if j.Name == "file" && j.Owner == p.id {
+			if j.Name == "file" && j.Owner == p.ID() {
 				return j
 			}
 		}
@@ -34,9 +34,9 @@ func TestTaskCancelQueryReferenceTargetsExactJobAndGeneration(t *testing.T) {
 	if request == nil || request.ID != "task.cancel" || first.ExecutionID != r.RequestID {
 		t.Fatal("running file has no cancellation reference for the original request", first)
 	}
-	oldPath, oldCode := p.currentPath, p.fileBody.Model()
+	oldPath, oldCode := p.CurrentPath(), p.fileBody.Model()
 	result := a.ExecuteUICommand(*request)
-	if result.Status != "completed" || p.fileJob.Busy || !p.primaryJob.Busy || !a.current().recentJob.Busy || p.currentPath != oldPath || p.fileBody.Model() != oldCode || result.Receipts[0].Effects[0].Kind != "task.cancel.requested" || feature.TaskFact.In(result.Receipts[0].Effects[0].After).ExecutionID != r.RequestID {
+	if result.Status != "completed" || p.fileJob.Busy || !p.primaryJob.Busy || !a.current().recentJob.Busy || p.CurrentPath() != oldPath || p.fileBody.Model() != oldCode || result.Receipts[0].Effects[0].Kind != "task.cancel.requested" || feature.TaskFact.In(result.Receipts[0].Effects[0].After).ExecutionID != r.RequestID {
 		t.Fatal(result)
 	}
 	fileSelectionApply(t, queue)
@@ -155,14 +155,14 @@ func TestTaskCancelPendingUndoAndRedoPreserveOnlyMatchedReplay(t *testing.T) {
 					// An independent lane must not roll back this replay merely
 					// because it belongs to the same repository/page.
 					p.fileJob = cmdexec.Slot{Busy: true}
-					unrelated := a.ExecuteUICommand(a.pageCommandRequest("task.cancel", string(cmdexec.EncodeArgs(jobExample{Job: "file", Page: p.id}))))
+					unrelated := a.ExecuteUICommand(a.pageCommandRequest("task.cancel", string(cmdexec.EncodeArgs(jobExample{Job: "file", Page: p.ID()}))))
 					if unrelated.Status != "completed" || !s.undoRun.busy || !p.primaryJob.Busy {
 						t.Fatal("unrelated cancel interrupted Undo", unrelated)
 					}
 				}
 				args := jobExample{}
 				if command == "task.cancel" {
-					args = jobExample{Job: "history", Page: p.id, Generation: strconv.FormatUint(p.primaryJob.Seq, 10)}
+					args = jobExample{Job: "history", Page: p.ID(), Generation: strconv.FormatUint(p.primaryJob.Seq, 10)}
 				}
 				result := a.ExecuteUICommand(a.pageCommandRequest(command, string(cmdexec.EncodeArgs(args))))
 				fileSelectionApply(t, queue)
@@ -183,7 +183,7 @@ func TestTaskCancelDraftAndAppliedWorkspaceRestoreNeverReplay(t *testing.T) {
 	if a.commandPanel.Value("repository") != "" || a.commandPanel.Value("page") != "" || a.commandPanel.Value("generation") != "" {
 		t.Fatal("cancel draft picked an implicit owner/generation")
 	}
-	a.commandPanel.State = a.commandPanel.WithField("job", "history").WithField("page", p.id).WithField("generation", "unsubmitted generation")
+	a.commandPanel.State = a.commandPanel.WithField("job", "history").WithField("page", p.ID()).WithField("generation", "unsubmitted generation")
 	data, _ := json.Marshal(a.snapshotCommandPanel())
 	var panel savedCommandPanel
 	if err := json.Unmarshal(data, &panel); err != nil {

@@ -4,9 +4,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/egoist/mygo/ui"
 	"xggit/internal/cmdexec"
 	"xggit/internal/collaboration"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func TestTodoReviewFiltersAndEnglishControls(t *testing.T) {
@@ -24,7 +25,7 @@ func TestTodoReviewFiltersAndEnglishControls(t *testing.T) {
 	set("branch", "refs/heads/"+branch, "")
 	set("filter", "", "done")
 
-	saved := decodeAppSavedPage(encodeAppSavedPage(capturePage(p)))
+	saved := checkpoints.page.Decoded(checkpoints.page.Encoded(capturePage(p)))
 	restored := newPage(p.repo, "restored", "todo")
 	applyPageInputs(restored, saved)
 	if view := restored.todoListValue(); view.Tag != "composite" || view.Branch != "refs/heads/"+branch || view.Filter != "done" {

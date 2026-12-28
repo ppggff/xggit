@@ -18,7 +18,7 @@ func fileOf(e *cmdexec.Execution) *body.Selection { return cmdexec.ValueOf[body.
 // File selection coordinates the file list, reading page, collaboration input
 // and the active task. The document feature owns admission and source checks.
 func fileChoice(p *page, f readingSelectionFence) body.Choice {
-	return body.Choice{ReadingTarget: p.ReadingTarget, Mode: p.mode, Full: p.fileBody.Full(), Selection: f.selection, Result: f.result}
+	return body.Choice{ReadingTarget: p.ReadingTarget(), Mode: p.Mode(), Full: p.fileBody.Full(), Selection: f.Revision, Result: f.Result}
 }
 func (h bodyHost) FilePage(path string) body.FilePage {
 	a, s, p := h.a, h.owner, h.page
@@ -26,7 +26,7 @@ func (h bodyHost) FilePage(path string) body.FilePage {
 		return body.FilePage{Blocked: "目标页面已关闭或不支持此阅读操作"}
 	}
 	f := a.captureReadingSelection(s, p)
-	v := body.FilePage{Choice: fileChoice(p, f), Repo: p.repo, Guard: a.liveOpenPageGuard(s, p), Document: p.bodyDocumentVersion, Expansion: p.files.OpenRevision(), Current: p.currentPath, Busy: p.fileJob.Busy, Failed: p.fileJob.Err != "" || p.fileJob.Result == "input_blocked", Tree: p.files.Directory() != nil}
+	v := body.FilePage{Choice: fileChoice(p, f), Repo: p.repo, Guard: a.liveOpenPageGuard(s, p), Document: p.bodyDocumentVersion, Expansion: p.files.OpenRevision(), Current: p.CurrentPath(), Busy: p.fileJob.Busy, Failed: p.fileJob.Err != "" || p.fileJob.Result == "input_blocked", Tree: p.files.Directory() != nil}
 	if path != "" {
 		_, v.Known = p.files.Known(path)
 	}
@@ -50,13 +50,13 @@ func (h bodyHost) BeginFile(e *cmdexec.Execution, path string, ready bool) error
 		return h.commitFileSelection(e, nil)
 	}
 	chosen, _ := p.files.Known(path)
-	input := body.SelectionInput{Reader: a.fileReader(), File: chosen, Blobs: s.mergeChanges.BlobHint(p.repo, p.Comparison, chosen)}
+	input := body.SelectionInput{Reader: a.fileReader(), File: chosen, Blobs: s.mergeChanges.BlobHint(p.repo, p.Comparison(), chosen)}
 	if d := p.files.Directory(); d != nil {
 		input.Tree = true
 		input.Folders = d.Folders()
 	}
 	read := fileOf(e).SelectionRead(input)
-	p.dropReading()
+	p.installPendingDetail(p.detail.DropReading())
 	binding := e.Kernel.Binding
 	resources := taskResources{binding: binding, executor: binding.Executor(), sourceID: e.Kernel.Guard.Owner.SourceID}
 	a.runTask(e, a.commands.activeTask, &p.fileJob, p.repo.Location(), "select-file", resources, cmdkernel.DiscardCanceledRead, func(ctx context.Context) (func(), error) {
@@ -80,7 +80,7 @@ func (h bodyHost) commitFileSelection(e *cmdexec.Execution, result *filecontent.
 	task := a.commands.activeTask
 	valid := task != nil && task.Execution == e && task.Slot == &p.fileJob && task.Generation == p.fileJob.Seq && a.taskBinding == e.Kernel.Binding
 	tree := p.files.Directory()
-	publication, err := fileOf(e).CheckSelection(e.Kernel.Result.Target, e.Kernel.Binding, p.currentPath, result, task != nil, valid, tree != nil && tree.Key() == treeKey(p))
+	publication, err := fileOf(e).CheckSelection(e.Kernel.Result.Target, e.Kernel.Binding, p.CurrentPath(), result, task != nil, valid, tree != nil && tree.Key() == treeKey(p))
 	if err != nil {
 		return err
 	}
@@ -91,7 +91,7 @@ func (h bodyHost) commitFileSelection(e *cmdexec.Execution, result *filecontent.
 		if result != nil {
 			if d := p.files.Directory(); d != nil {
 				if found := d.WithFound(result.Selection.Dirs); found != d {
-					p.installFilesState(p.listedFiles().WithDirectory(found, p.mode == 1))
+					p.installFilesState(p.listedFiles().WithDirectory(found, p.Mode() == 1))
 				}
 			}
 			if publication.Expansion == p.files.OpenRevision() {
@@ -128,7 +128,7 @@ func (a *App) fileRequestState(s *session, p *page) *UIFileRequest {
 			continue
 		}
 		f := a.captureReadingSelection(s, p)
-		if path, ok := fileOf(e).Requested(fileChoice(p, f), f.guard); ok {
+		if path, ok := fileOf(e).Requested(fileChoice(p, f), f.Guard); ok {
 			return &UIFileRequest{RequestID: e.Result.RequestID, Path: path, Status: e.Kernel.Result.Status}
 		}
 	}

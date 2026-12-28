@@ -12,8 +12,8 @@ func BenchmarkFoldParameterSuggestions(b *testing.B) {
 	const n = 50_000
 	a := stateScaleFixture("history", 0)
 	p := a.current().current()
-	p.id = "fold"
-	a.commandPanel.State = a.commandPanel.WithForm(a.commandPanel.ID(), map[string]string{"page": p.id})
+	p.installPageState(p.WithID("fold"))
+	a.commandPanel.State = a.commandPanel.WithForm(a.commandPanel.ID(), map[string]string{"page": p.ID()})
 	p.timeline = p.timeline.WithCommits(make([]gitread.Commit, n))
 	{
 		nextCommits := p.timeline.Commits()

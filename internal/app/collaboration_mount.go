@@ -75,8 +75,8 @@ func commentMountForScene(mounts map[string]collaborationMount, scene string) co
 // editor. Preserve untouched fields and reject conflicting input. Publishing
 // also requires that every field being published was visible in this frame.
 func (a *App) reconcileComposerInput(b collaborationMount, action string, r *collaboration.Request) bool {
-	state := discussion.ReadContext(a.collaboration.store, "collaboration.draft", b.draft, b.page.id)
-	current, _, err := discussion.DraftRequest(state, a.collaborationSpace(b.owner), b.page.id, b.editing)
+	state := discussion.ReadContext(a.collaboration.store, "collaboration.draft", b.draft, b.page.ID())
+	current, _, err := discussion.DraftRequest(state, a.collaborationSpace(b.owner), b.page.ID(), b.editing)
 	if err != nil || current.DraftID != b.draft.DraftID {
 		return false
 	}
@@ -87,19 +87,19 @@ func (a *App) reconcileComposerInput(b collaborationMount, action string, r *col
 // the draft ID, parent, base revision, publish command and original anchor.
 func (b collaborationMount) command(action collaborationui.Action) (string, collaboration.Request, bool) {
 	in := action.Input
-	r := collaboration.Request{Repository: b.repository, Page: b.page.id, Target: in.Target, Source: in.Source, Kind: in.Kind, Title: in.Title, Body: in.Body, Status: in.Status, ExpectedRevision: in.ExpectedRevision, Reading: in.Reading}
+	r := collaboration.Request{Repository: b.repository, Page: b.page.ID(), Target: in.Target, Source: in.Source, Kind: in.Kind, Title: in.Title, Body: in.Body, Status: in.Status, ExpectedRevision: in.ExpectedRevision, Reading: in.Reading}
 	switch action.ID {
 	case "composer.start":
 		if b.startTarget == "" {
 			return "", collaboration.Request{}, false
 		}
-		return "collaboration.view", collaboration.Request{Repository: b.repository, Page: b.page.id, Kind: "edit", Target: b.startTarget}, true
+		return "collaboration.view", collaboration.Request{Repository: b.repository, Page: b.page.ID(), Kind: "edit", Target: b.startTarget}, true
 	case "composer.publish", "collaboration.draft":
 		if b.publish == "" || b.draft.DraftID == "" {
 			return "", collaboration.Request{}, false
 		}
 		r = b.draft
-		r.Repository, r.Page, r.Title, r.Body = b.repository, b.page.id, in.Title, in.Body
+		r.Repository, r.Page, r.Title, r.Body = b.repository, b.page.ID(), in.Title, in.Body
 		if action.ID == "composer.publish" {
 			return b.publish, r, true
 		}

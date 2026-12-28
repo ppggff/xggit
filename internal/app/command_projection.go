@@ -44,7 +44,7 @@ func (a *App) commandPanelObservation() (string, commandObservation) {
 	if s := a.current(); s != nil {
 		source = fmt.Sprintf("%p:%d", s, s.commandEpoch)
 		if page := s.current(); page != nil {
-			source += fmt.Sprintf("/%s:%d:%p", page.id, page.commandInstance, page)
+			source += fmt.Sprintf("/%s:%d:%p", page.ID(), page.commandInstance, page)
 		}
 	}
 	run, form, result := a.commandRun(), a.commandFormState().Token, p.OutputKey()+":"+p.result.Status

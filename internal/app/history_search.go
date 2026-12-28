@@ -49,7 +49,7 @@ func (a *App) stepHistory(e *cmdexec.Execution, s *session, p *page, delta int) 
 		a.history(s, p, true)
 		return nil
 	}
-	intent, err := a.resolveHistorySelection(history.SelectRequest{Repository: a.repositoryCommandKey(s), Page: p.id, Mode: "replace", Commits: []string{id}})
+	intent, err := a.resolveHistorySelection(history.SelectRequest{Repository: a.repositoryCommandKey(s), Page: p.ID(), Mode: "replace", Commits: []string{id}})
 	if err != nil {
 		return err
 	}

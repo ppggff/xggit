@@ -17,7 +17,7 @@ func multiRepositoryObservationFixture() *App {
 		r := &gitread.Repo{Path: path, Common: path + "/.git", Branch: "main", Head: fmt.Sprintf("%040x", k+1)}
 		s := &session{repo: r}
 		p := newPage(r, "history", "history")
-		p.id = fmt.Sprintf("history-%d", k)
+		p.installPageState(p.WithID(fmt.Sprintf("history-%d", k)))
 		p.timeline = p.timeline.WithQuery(gitread.Query{Tips: []string{r.Head}, Order: "date"})
 		p.timeline = p.timeline.WithCommits(make([]gitread.Commit, 724))
 		p.timeline = p.timeline.WithCanFold(map[string]bool{})
@@ -39,9 +39,9 @@ func multiRepositoryObservationFixture() *App {
 		}
 
 		p.timeline = p.timeline.WithGraph(graph.BuildIndexed(p.timeline.Commits(), nil))
-		p.commit = p.timeline.Commits()[0]
+		p.installPageState(p.WithCommit(p.timeline.Commits()[0]))
 		p.timeline = p.timeline.WithRow(0)
-		p.timeline = p.timeline.Adding(p.commit.OID)
+		p.timeline = p.timeline.Adding(p.CommitID())
 		for i := range 200 {
 			name := fmt.Sprintf("refs/remotes/upstream-%d/topic-%d", i%12, i)
 			s.refs = append(s.refs, gitread.Ref{Kind: "remote", Name: name, OID: p.timeline.ID(i)})
@@ -49,7 +49,7 @@ func multiRepositoryObservationFixture() *App {
 		s.pages = workspacenav.Of(p)
 		for j, kind := range []string{"search", "artifact", "artifact"} {
 			page := newPage(r, kind, pagekind.Kind(kind))
-			page.id = fmt.Sprintf("side-%d-%d", k, j)
+			page.installPageState(page.WithID(fmt.Sprintf("side-%d-%d", k, j)))
 			s.pages.Append(page)
 		}
 		a.sessions.Append(s)

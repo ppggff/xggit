@@ -67,7 +67,10 @@ func BenchmarkSidebarFrame(b *testing.B) {
 				}
 				a.prefs.OperationsDisabled = true
 				a.refreshTheme()
-				s.current().id = "primary"
+				{
+					currentPage := s.current()
+					currentPage.installPageState(currentPage.WithID("primary"))
+				}
 				var count int
 				tt := ui.NewTester(func(c *ui.Context) {
 					c.SetTheme(a.colors.Theme())

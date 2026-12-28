@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"sort"
 	"strings"
+	"xggit/internal/pagekind"
 
 	"xggit/internal/gitread"
 	"xggit/internal/refname"
@@ -120,4 +121,8 @@ func SummarizeConditions(conditions []Condition, t func(string) string) string {
 		groups = append(groups, t("隐藏：")+strings.Join(hidden, t("、")))
 	}
 	return strings.Join(append(groups, other...), " · ")
+}
+
+func (s State) PageReferences(kind pagekind.Kind) bool {
+	return s.DynamicReferences(kind == pagekind.File)
 }

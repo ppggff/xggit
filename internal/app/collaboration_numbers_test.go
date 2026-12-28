@@ -6,9 +6,10 @@ import (
 	"testing"
 	"xggit/internal/feature/discussion"
 
-	"github.com/egoist/mygo/ui"
 	"xggit/internal/cmdexec"
 	"xggit/internal/collaboration"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func TestCollaborationNumbersUseSamePublishedObjectsInTodoAndDiff(t *testing.T) {
@@ -25,7 +26,7 @@ func TestCollaborationNumbersUseSamePublishedObjectsInTodoAndDiff(t *testing.T) 
 	collabRun(t, a, p, "collaboration.view", collaboration.Request{Kind: "edit", Target: panel})
 	store := a.collaboration.store
 	space := a.collaborationSpace(s)
-	draft, command, err := discussion.DraftRequest(store.Snapshot(), space, p.id, panel)
+	draft, command, err := discussion.DraftRequest(store.Snapshot(), space, p.ID(), panel)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -86,7 +87,7 @@ func TestCollaborationNumbersUseSamePublishedObjectsInTodoAndDiff(t *testing.T) 
 	}
 	collabRun(t, a, p, "collaboration.view", collaboration.Request{Kind: "select", Target: "thread:" + thread.ID})
 	collabRun(t, a, p, "collaboration.view", collaboration.Request{Kind: "edit", Target: "reply-to:" + root.ID})
-	draft, _, err = discussion.DraftRequest(store.Snapshot(), space, p.id, "reply-to:"+root.ID)
+	draft, _, err = discussion.DraftRequest(store.Snapshot(), space, p.ID(), "reply-to:"+root.ID)
 	if err != nil {
 		t.Fatal(err)
 	}

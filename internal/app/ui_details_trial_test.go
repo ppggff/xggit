@@ -12,7 +12,7 @@ import (
 
 func TestUIDetailsTodoEmptySelectionClearsFilterWithoutReselect(t *testing.T) {
 	a, p, wait := collaborationFixture(t)
-	wait(collabRun(t, a, p, "thread.create", collaboration.Request{Kind: "commit", OID: p.commit.OID, Body: "visible thread"}))
+	wait(collabRun(t, a, p, "thread.create", collaboration.Request{Kind: "commit", OID: p.CommitID(), Body: "visible thread"}))
 	readRun(t, a, wait, "todo.open", cmdexec.Empty{})
 	s := a.current()
 	target := s.current()
@@ -80,7 +80,7 @@ func TestUIDetailsComparisonDirectionTracksSwap(t *testing.T) {
 	wait(selectHistory(t, a, p, historyChoiceInput{Mode: "replace", Commits: []string{p.timeline.ID(1), p.timeline.ID(0)}}))
 	readRun(t, a, wait, "comparison.pin", cmdexec.Empty{})
 	page := a.current().current()
-	old, newID := page.Comparison.Old, page.Comparison.New
+	old, newID := page.Comparison().Old, page.Comparison().New
 	tt := ui.NewTester(func(c *ui.Context) { a.workspace(c, a.current()) }, 555, 490)
 	for i := 0; i < 2; i++ {
 		settleKeyboard(tt)

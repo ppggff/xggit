@@ -78,7 +78,7 @@ func TestSearchNativePendingGestureCannotAcquireReplacementSelectionOrScene(t *t
 func TestSearchColumnsSaveFailurePrefixRetryConversionAndDetachedQuery(t *testing.T) {
 	a, p, _ := resultSearchFixture(t)
 	ensureUndoStorage(t, a)
-	args := rectExample{Page: p.id, ColumnOrder: []string{"line", "path", "text"}, ColumnWidths: []cmdexec.ColumnWidth{{ID: "path", Width: "280"}}}
+	args := rectExample{Page: p.ID(), ColumnOrder: []string{"line", "path", "text"}, ColumnWidths: []cmdexec.ColumnWidth{{ID: "path", Width: "280"}}}
 	first := a.ExecuteUICommand(a.pageCommandRequest("search.columns", string(cmdexec.EncodeArgs(args))))
 	if first.Status != "completed" || len(presentationFacts(first, "reading.presentation.applied")) != 1 {
 		t.Fatal(first)
@@ -91,7 +91,7 @@ func TestSearchColumnsSaveFailurePrefixRetryConversionAndDetachedQuery(t *testin
 	state := a.searchColumnsState(p)
 	state.Order[0] = "mutated"
 	state.Widths[0].Width = "1"
-	if a.tabLayouts[p.kind].Primary.Order[0] != "line" || a.tabLayouts[p.kind].Primary.Widths["path"] != 280 {
+	if a.tabLayouts[p.Kind()].Primary.Order[0] != "line" || a.tabLayouts[p.Kind()].Primary.Widths["path"] != 280 {
 		t.Fatal("query leaked")
 	}
 	if err = os.Chmod(workspacePath(), 0500); err != nil {
@@ -101,7 +101,7 @@ func TestSearchColumnsSaveFailurePrefixRetryConversionAndDetachedQuery(t *testin
 	args.ColumnWidths[0].Width = "310"
 	failed := a.ExecuteUICommand(a.pageCommandRequest("search.columns", string(cmdexec.EncodeArgs(args))))
 	after, err := os.ReadFile(path)
-	if failed.Status != "failed" || a.tabLayouts[p.kind].Primary.Widths["path"] != 310 || len(presentationFacts(failed, "reading.presentation.applied")) != 1 || len(presentationFacts(failed, "search.columns.saved")) != 0 || err != nil || !bytes.Equal(before, after) {
+	if failed.Status != "failed" || a.tabLayouts[p.Kind()].Primary.Widths["path"] != 310 || len(presentationFacts(failed, "reading.presentation.applied")) != 1 || len(presentationFacts(failed, "search.columns.saved")) != 0 || err != nil || !bytes.Equal(before, after) {
 		t.Fatal("lost prefix/durable", failed.Status, failed.Error, err)
 	}
 	if err = os.Chmod(workspacePath(), 0700); err != nil {
@@ -128,8 +128,8 @@ func TestSearchColumnsSaveFailurePrefixRetryConversionAndDetachedQuery(t *testin
 	}
 	for _, keys := range [][]string{{"文件", "行", "内容"}, {"File", "Line", "Content"}} {
 		legacy := &App{tabLayouts: make(map[pagekind.Kind]tabLayout)}
-		legacy.importTabLayout(savedPage{Kind: next.kind, Reading: &pageReading{MatchesColumns: ui.TableLayout{Order: keys, Widths: map[string]float32{keys[0]: 330}}}})
-		if !reflect.DeepEqual(legacy.tabLayouts[next.kind].Primary.Order, []string{"path", "line", "text"}) || legacy.tabLayouts[next.kind].Primary.Widths["path"] != 330 {
+		legacy.restoreTabLayouts(nil, "", []savedSession{{Pages: []savedPage{savedPage{Kind: next.Kind(), Reading: &pageReading{MatchesColumns: ui.TableLayout{Order: keys, Widths: map[string]float32{keys[0]: 330}}}}}}}, nil)
+		if !reflect.DeepEqual(legacy.tabLayouts[next.Kind()].Primary.Order, []string{"path", "line", "text"}) || legacy.tabLayouts[next.Kind()].Primary.Widths["path"] != 330 {
 			t.Fatal("current layout lost")
 		}
 	}
@@ -172,8 +172,8 @@ func TestSearchNativeColumnPreviewAndSplitPublishOnlyAtRelease(t *testing.T) {
 		t.Fatal("native columns preview persisted")
 	}
 	tt.Release(x-25, y)
-	if a.commands.Len() != roots+1 || a.tabLayouts[p.kind].Primary.Widths["path"] <= 0 {
-		t.Fatal("no formal column release", a.error, a.tabLayouts[p.kind].Primary)
+	if a.commands.Len() != roots+1 || a.tabLayouts[p.Kind()].Primary.Widths["path"] <= 0 {
+		t.Fatal("no formal column release", a.error, a.tabLayouts[p.Kind()].Primary)
 	}
 	got := mustUICommandResult(t, a, a.commands.LatestID())
 	if got.CommandID != "search.columns" {
@@ -192,15 +192,15 @@ func TestSearchNativeColumnPreviewAndSplitPublishOnlyAtRelease(t *testing.T) {
 		}
 	}
 	roots = a.commands.Len()
-	before := a.tabLayouts[p.kind].PaneSplit
+	before := a.tabLayouts[p.Kind()].PaneSplit
 	tt.Press(x, y)
 	tt.Move(x, y-30)
-	if a.commands.Len() != roots || a.tabLayouts[p.kind].PaneSplit != before || captureReading(p).SearchSplit != 0 {
+	if a.commands.Len() != roots || a.tabLayouts[p.Kind()].PaneSplit != before || captureReading(p).SearchSplit != 0 {
 		t.Fatal("split preview persisted")
 	}
 	tt.Release(x, y-30)
-	if a.commands.Len() != roots+1 || a.tabLayouts[p.kind].PaneSplit == before {
-		t.Fatal("no formal split release", a.error, a.tabLayouts[p.kind].PaneSplit, before)
+	if a.commands.Len() != roots+1 || a.tabLayouts[p.Kind()].PaneSplit == before {
+		t.Fatal("no formal split release", a.error, a.tabLayouts[p.Kind()].PaneSplit, before)
 	}
 }
 func TestSearchSnapshotRepeatedPendingRestoreKeepsDraftAnchorAndAppliedQuery(t *testing.T) {
@@ -272,9 +272,9 @@ func TestSearchReadQueuedLateCompletionCannotReplaceCanceledClosedOrRevisedPage(
 			case "cancel":
 				a.cancelTaskFromUI(a.jobCancelRequest(&p.primaryJob))
 			case "close":
-				themeRun(t, a, "page.close", cmdexec.Address{Page: p.id})
+				themeRun(t, a, "page.close", cmdexec.Address{Page: p.ID()})
 			case "replace":
-				p.sourceRev = "replacement"
+				p.installPageState(p.WithRevision("replacement"))
 			}
 			callback()
 			got := waitReadLifecycle(t, a, q, mustUICommandResult(t, a, started.RequestID))
@@ -325,7 +325,7 @@ func TestSearchBindingPreparationFailureSettlesOriginalTask(t *testing.T) {
 			if kind == "grep" {
 				got = wait(a.ExecuteUICommand(a.pageCommandRequest("history.search", string(cmdexec.EncodeArgs(searchExample{Kind: "code", Query: cmdexec.Text("new")})))))
 			} else {
-				p.sourceRev = "WORKTREE"
+				p.installPageState(p.WithRevision("WORKTREE"))
 				hit := p.search.Matches()[len(p.search.Matches())-1]
 				got = wait(a.ExecuteUICommand(a.pageCommandRequest("search.select", string(cmdexec.EncodeArgs(searchExample{Path: hit.Path, Line: strconv.Itoa(hit.Line), Reveal: cmdexec.Bool(false)})))))
 			}
@@ -414,7 +414,7 @@ func TestSearchNativeMenuUsesAcceptedRowAndFrozenOpeningScope(t *testing.T) {
 				t.Fatal("menu opened wrong actual subset", got.Status, got.Error, dest.search.Matches())
 			}
 			for _, fact := range presentationFacts(got, "search.context.target.applied") {
-				if feature.LifecycleFact.In(fact.After) == nil || feature.LifecycleFact.In(fact.After).PageID != dest.id || feature.LifecycleFact.In(fact.After).Path != target.Path {
+				if feature.LifecycleFact.In(fact.After) == nil || feature.LifecycleFact.In(fact.After).PageID != dest.ID() || feature.LifecycleFact.In(fact.After).Path != target.Path {
 					t.Fatal("derived context lost destination", fact)
 				}
 			}
@@ -491,7 +491,7 @@ func TestCatalogReloadConcreteBodiesKeepTaskAuthorityAndActualPageTarget(t *test
 		t.Run(kind, func(t *testing.T) {
 			a, source, wait := readingFixture(t)
 			if kind == "blame" {
-				readRun(t, a, wait, "file.blame", tabExample{Path: "README.md", Revision: source.Comparison.New})
+				readRun(t, a, wait, "file.blame", tabExample{Path: "README.md", Revision: source.Comparison().New})
 			} else {
 				readRun(t, a, wait, "code.search", historyExample{Query: cmdexec.Text("hello")})
 				readRun(t, a, wait, "search.open", searchExample{Path: "README.md", Line: "3"})
@@ -511,7 +511,7 @@ func TestCatalogReloadConcreteBodiesKeepTaskAuthorityAndActualPageTarget(t *test
 			}
 			actual := false
 			for _, fact := range append(presentationFacts(got, "page.body.ready"), presentationFacts(got, "page.restored")...) {
-				if feature.LifecycleFact.In(fact.After) != nil && feature.LifecycleFact.In(fact.After).PageID == p.id && feature.BodyFact.In(fact.After) != nil && feature.BodyFact.In(fact.After).Path == "README.md" {
+				if feature.LifecycleFact.In(fact.After) != nil && feature.LifecycleFact.In(fact.After).PageID == p.ID() && feature.BodyFact.In(fact.After) != nil && feature.BodyFact.In(fact.After).Path == "README.md" {
 					actual = true
 				}
 			}

@@ -8,7 +8,6 @@ import (
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
-	"xggit/internal/operation"
 )
 
 // Provenance, never inverse instructions or authorization to replay an Effect.
@@ -16,26 +15,19 @@ import (
 type UndoReceiptReference = undo.Reference
 
 type stagedUndo struct {
-	owner    *session
-	command  undoCommand
-	sequence uint64
+	owner   *session
+	command undoCommand
 }
 type undoProjection struct {
-	moveOwner    *session
-	moveSequence uint64
-	through      uint64
-	pending      []stagedUndo
+	moveOwner *session
+	queue     undo.Queue
+	pending   []stagedUndo
 }
 
 func undoProjectionOf(e *cmdexec.Execution) *undoProjection {
 	return cmdexec.ValueOf[undoProjection](e)
 }
 
-func undoPayloadKey(c undoCommand) string { return undo.Key(c) }
-func undoReference(e *cmdexec.Execution, r cmdkernel.Receipt, effect string, c undoCommand) *UndoReceiptReference {
-	return &UndoReceiptReference{Version: 1, OperationID: e.Result.ActionID, ExecutionID: r.ExecutionID, CommandID: e.Result.CommandID, Sequence: r.Sequence, Effect: effect, Token: r.CommittedToken, PayloadKey: undoPayloadKey(c)}
-}
-func undoIdentity(s string, max int) bool { return undo.Identity(s, max) }
 func (a *App) prepareUndoProjection(e *cmdexec.Execution) {
 	e.Attach(&undoProjection{})
 	terminal := e.Kernel.OnTerminal
@@ -57,62 +49,50 @@ func stageUndo(e *cmdexec.Execution, s *session, c undoCommand) bool {
 		}
 		return false
 	}
-	undoProjectionOf(e).pending = append(undoProjectionOf(e).pending, stagedUndo{owner: s, command: c, sequence: uint64(len(e.Kernel.Result.Receipts) + 1)})
+	projection := undoProjectionOf(e)
+	projection.queue = projection.queue.Staged(uint64(len(e.Kernel.Result.Receipts) + 1))
+	projection.pending = append(projection.pending, stagedUndo{owner: s, command: c})
 	return true
-}
-func undoOriginEffect(kind string, f cmdkernel.Effect) bool {
-	rule, ok := inverseRegistry.Lookup(kind)
-	return ok && rule.Matches(f)
-}
-
-func undoOriginKind(kind string) string {
-	if rule, ok := inverseRegistry.Lookup(kind); ok {
-		return rule.Origin()
-	}
-	return ""
 }
 
 func (a *App) consumeUndoReceipt(e *cmdexec.Execution, r cmdkernel.Receipt) {
 	n := undoProjectionOf(e)
-	if n == nil || r.ExecutionID != e.Result.RequestID || r.Sequence == 0 || r.Sequence <= n.through {
+	if n == nil {
 		return
 	}
-	n.through = r.Sequence
-	pending := n.pending
-	n.pending = nil
-	for _, v := range pending {
-		if v.sequence > r.Sequence {
-			n.pending = append(n.pending, v)
+	next, delivery, accepted := n.queue.Advance(e.Result.RequestID, r)
+	if !accepted {
+		return
+	}
+	pending, due := undo.Release(delivery, n.pending)
+	n.queue, n.pending = next, pending
+	publication := undo.Publication{Action: e.Result.ActionID, Command: e.Result.CommandID, Receipt: r}
+	for _, v := range due {
+		if !a.sessions.Contains(v.owner) {
 			continue
 		}
-		if v.sequence != r.Sequence || !a.sessions.Contains(v.owner) {
+		rule, ok := inverseRegistry.Lookup(v.command.Kind)
+		if !ok {
 			continue
 		}
-		for _, effect := range r.Effects {
-			if undoOriginEffect(v.command.kind, effect) {
-				if v.command.id == "" {
-					v.command.id = operation.Token()
-				}
-				v.command.origin = undoReference(e, r, effect.Kind, v.command)
-				if v.owner.pushUndo(v.command) {
-					a.collectSequenceUndo(e, v.owner, v.command.id)
-				} else {
-					a.collectSequenceUndo(e, v.owner, "")
-				}
-				break
-			}
+		c, matched := undo.Origin(publication, v.command, rule)
+		if !matched {
+			continue
 		}
+		if v.owner.pushUndo(c) {
+			a.collectSequenceUndo(e, v.owner, c.ID)
+		} else {
+			a.collectSequenceUndo(e, v.owner, "")
+		}
+	}
+	s := n.moveOwner
+	if s == nil || !a.sessions.Contains(s) {
+		return
 	}
 	for _, f := range r.Effects {
-		if (f.Kind != "undo.applied" && f.Kind != "redo.applied") || undo.UndoFact.In(f.After) == nil {
-			continue
+		if link, ok := n.queue.Link(publication, f, s.repo.Identity); ok {
+			s.undo = s.undo.Linked(link.Future, link.Entry, link.Kind, link.Reference)
 		}
-		v := undo.UndoFact.In(f.After)
-		s := n.moveOwner
-		if s == nil || n.moveSequence != r.Sequence || !a.sessions.Contains(s) || s.repo.Identity() != v.Repository {
-			continue
-		}
-		ref := UndoReceiptReference{Version: 1, OperationID: e.Result.ActionID, ExecutionID: r.ExecutionID, CommandID: e.Result.CommandID, Sequence: r.Sequence, Effect: f.Kind, Token: r.CommittedToken, PayloadKey: v.PayloadKey}
-		s.undo = s.undo.Linked(v.Position == "future", v.EntryID, v.Kind, ref)
 	}
+
 }

@@ -9,7 +9,7 @@ import (
 )
 
 // Grouping is an association, never an inverse payload or a definition replay.
-// Keep it outside cmdState so original receipt payload hashes remain valid.
+// Keep it outside the inverse payload so original receipt payload hashes remain valid.
 type undoGroup = undo.Group
 
 func (a *App) collectSequenceUndo(e *cmdexec.Execution, s *session, id string) {
@@ -41,7 +41,7 @@ func (a *App) sequenceUndoPlan(redo bool) *sequencePlan {
 	if len(replay) == 0 {
 		return nil
 	}
-	g := replay[0].group
+	g := replay[0].Group
 	return &sequencePlan{prepared: sequence.InverseSteps(g.Definition, g.Name, g.Revision, len(replay), redo), replay: replay, redo: redo}
 }
 
@@ -51,7 +51,7 @@ func (a *App) checkSequenceInverse(r *commandSequenceRun, index int) error {
 	}
 	s := r.owner
 	err := sequence.CheckInverse(s != nil && s == a.current() && s.pages.Len() != 0, index, len(r.inverse), func() bool {
-		return r.inverse[index].group != nil && s.undo.Matches(r.redo, r.inverse[index])
+		return r.inverse[index].Group != nil && s.undo.Matches(r.redo, r.inverse[index])
 	})
 	if err != nil {
 		return err

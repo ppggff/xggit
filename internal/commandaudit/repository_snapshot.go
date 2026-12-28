@@ -76,12 +76,15 @@ func repositorySnapshotSource(r *Report, rel string, file *ast.File) {
 				return true
 			})
 		}
+		if rel == "internal/feature/pages/lifecycle.go" && fn.Name.Name == "MayPublish" && nodePublicationText(fn.Body) != "{\n\treturn lifecycle || undo || matching\n}" {
+			r.Violations = append(r.Violations, "read command lacks mandatory original contract: "+key)
+		}
 		if fn.Name.Name == "publishReadModel" || fn.Name.Name == "publishReadLifecycle" {
 			if fn.Type.Params == nil || len(fn.Type.Params.List) == 0 || nodePublicationText(fn.Type.Params.List[0].Type) != "*cmdexec.Execution" {
 				r.Violations = append(r.Violations, "read publication loses original execution: "+key)
 			}
 		}
-		if fn.Name.Name == "readsPages" && nodePublicationText(fn.Body) != "{\n\treturn lifecycleOf(e) != nil || undoOf(e) != nil || selectsMatches(e)\n}" {
+		if fn.Name.Name == "readsPages" && (rel != "internal/app/read_lifecycle.go" || nodePublicationText(fn.Body) != "{\n\treturn pages.MayPublish(lifecycleOf(e) != nil, undoOf(e) != nil, selectsMatches(e))\n}") {
 			r.Violations = append(r.Violations, "read command lacks mandatory original contract: "+key)
 		}
 		if fn.Name.Name == "publishReadModel" || fn.Name.Name == "openConfigured" || fn.Name.Name == "choose" {

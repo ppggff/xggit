@@ -16,7 +16,7 @@ func TestPageIsolationSidebarBackgroundQueryAndDurableState(t *testing.T) {
 	p.sidebar = p.sidebar.WithFilter("foreground draft")
 	p.sidebar = p.sidebar.WithCollapsed(map[string]bool{"BRANCHES": true})
 	before := capturePageSidebar(p)
-	preferenceRun(t, a, "sidebar.configure", preferenceExample{Page: other.id, Query: cmdexec.Text("background draft"), Sort: "folders-recent", Mode: "hidden"})
+	preferenceRun(t, a, "sidebar.configure", preferenceExample{Page: other.ID(), Query: cmdexec.Text("background draft"), Sort: "folders-recent", Mode: "hidden"})
 	if s.current() != p || !reflect.DeepEqual(before, capturePageSidebar(p)) {
 		t.Fatal("background configuration altered foreground")
 	}
@@ -27,7 +27,7 @@ func TestPageIsolationSidebarBackgroundQueryAndDurableState(t *testing.T) {
 	other.sidebar = other.sidebar.WithCollapsed(map[string]bool{"TAGS": true})
 	other.sidebar = other.sidebar.WithFilterCollapsed(map[string]bool{"filtered": true})
 	other.sidebar = other.sidebar.WithCursor("retained cursor")
-	saved := decodeAppSavedPage(encodeAppSavedPage(capturePage(other)))
+	saved := checkpoints.page.Decoded(checkpoints.page.Encoded(capturePage(other)))
 	restored := newPage(p.repo, "restored", "history")
 	applyPageInputs(restored, saved)
 	if !reflect.DeepEqual(capturePageSidebar(other), capturePageSidebar(restored)) {
@@ -63,7 +63,7 @@ func TestPageIsolationReferenceJobsStayBoundToPages(t *testing.T) {
 	}
 	stopped := false
 	other.referenceJob.Cancel = func() { stopped = true }
-	preferenceRun(t, a, "page.close", preferenceExample{Page: other.id})
+	preferenceRun(t, a, "page.close", preferenceExample{Page: other.ID()})
 	if !stopped || s.current() != p {
 		t.Fatal("close did not retire only target page reference job")
 	}
@@ -81,14 +81,14 @@ func TestPageIsolationBackgroundSidebarExpansionAndFocusRejection(t *testing.T) 
 	s.pages.Append(other)
 	before := capturePageSidebar(p)
 	token := a.pageSidebarState(s, other, s.referenceLookup()).Token
-	result := a.ExecuteUICommand(exportRequest("tree.expand", treeExample{Page: other.id, Tree: "sidebar", Expanded: cmdexec.Bool(true), ProjectionToken: token}))
-	if result.Status != "completed" || result.Target.Owner.PageID != other.id || s.current() != p || !reflect.DeepEqual(before, capturePageSidebar(p)) {
+	result := a.ExecuteUICommand(exportRequest("tree.expand", treeExample{Page: other.ID(), Tree: "sidebar", Expanded: cmdexec.Bool(true), ProjectionToken: token}))
+	if result.Status != "completed" || result.Target.Owner.PageID != other.ID() || s.current() != p || !reflect.DeepEqual(before, capturePageSidebar(p)) {
 		t.Fatal("background expansion changed foreground", result.Status, result.Error)
 	}
 	if !sidebarAllExpandedForTest(a, s, other) {
 		t.Fatal("background expansion not installed")
 	}
-	result = a.ExecuteUICommand(exportRequest("sidebar.navigate", sidebarInput{Page: other.id, Direction: "next"}))
+	result = a.ExecuteUICommand(exportRequest("sidebar.navigate", sidebarInput{Page: other.ID(), Direction: "next"}))
 	if result.Status != "rejected" || s.current() != p {
 		t.Fatal("background keyboard action borrowed foreground")
 	}

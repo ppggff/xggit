@@ -8,6 +8,7 @@ import (
 	"testing"
 	"unicode"
 	"xggit/internal/feature/pages"
+	undostack "xggit/internal/feature/undo"
 
 	"xggit/internal/bookmark"
 	"xggit/internal/cmdexec"
@@ -196,16 +197,20 @@ func TestCommandCatalogUniqueAndAllSchemaEnumsValidate(t *testing.T) {
 
 func TestCommandFileSourcePreservesRenameOldSideAndExplicitTargets(t *testing.T) {
 	a, _, p := operationFixture(t)
-	p.file = gitread.File{Path: "new.go", OldPath: "old.go", Status: "R"}
-	p.currentPath = "new.go"
-	p.Side = 1
-	p.Comparison = gitread.Comparison{Old: strings.Repeat("a", 40), New: strings.Repeat("b", 40)}
+	p.installPageState(p.WithFile(gitread.File{Path: "new.go", OldPath: "old.go", Status: "R"}))
+	p.installPageState(p.WithPath("new.go"))
+	p.installPageState(p.WithSide(1))
+	p.installPageState(p.WithComparison(gitread.Comparison{Old: strings.Repeat("a", 40), New: strings.Repeat("b", 40)}))
 	rev, file := (openingLocations{page: p}).File(true, "", "")
-	if rev != p.Comparison.Old || file != "old.go" {
+	if rev != p.Comparison().Old || file != "old.go" {
 		t.Fatal(rev, file)
 	}
-	p.file.Mode = "160000"
-	args := tabExample{Revision: p.Comparison.New, Path: "normal.go"}
+	{
+		updatedFile := p.File()
+		updatedFile.Mode = "160000"
+		p.installPageState(p.WithFile(updatedFile))
+	}
+	args := tabExample{Revision: p.Comparison().New, Path: "normal.go"}
 	if _, err := pages.File(cmdexec.Address{}, args.Revision, args.Path, true).Prepare(openingSource{a: a, owner: a.current(), origin: p}); err != nil {
 		t.Fatal("unrelated selected submodule blocked explicit file", err)
 	}
@@ -231,7 +236,7 @@ func TestCommandKeepsLoadedListButReportsNestedContentError(t *testing.T) {
 	a.commands.active = nil
 	e.Kernel.FinishBody(nil)
 	a.completeTask(&j, 0, func() {
-		p.files = p.files.WithFiles([]gitread.File{{Path: "broken.go"}}, p.mode == 1)
+		p.files = p.files.WithFiles([]gitread.File{{Path: "broken.go"}}, p.Mode() == 1)
 		p.fileJob.Err = "blob missing"
 		a.commandContentFailure(errors.New("blob missing"))
 	}, nil, cmdkernel.DiscardCanceledRead)
@@ -279,7 +284,7 @@ func TestCommandStateReportsTreeExpansionAndGuardsUndoChanges(t *testing.T) {
 		t.Fatal("collapse is not represented in state", result)
 	}
 	token := a.UIState().Token
-	s.undo = restoredUndoHistory(append(s.undo.Entries(false), undoCommand{kind: "favorite", bookmark: bookmark.Bookmark{Target: "a"}}), s.undo.Entries(true))
+	s.undo = undostack.FromStacks[undoCommand](append(s.undo.Entries(false), undoCommand{Stored: savedUndo{Kind: "favorite", Bookmark: bookmark.Bookmark{Target: "a"}}}), s.undo.Entries(true))
 	if a.UIState().Token == token {
 		t.Fatal("undo stack change missing from state guard")
 	}
@@ -301,7 +306,7 @@ func (a *App) pageCommandRequest(id, raw string) UICommandRequest {
 			if fields == nil {
 				fields = map[string]json.RawMessage{}
 			}
-			fields["page"], _ = json.Marshal(a.current().current().id)
+			fields["page"], _ = json.Marshal(a.current().current().ID())
 			req.Arguments, _ = json.Marshal(fields)
 		}
 	}

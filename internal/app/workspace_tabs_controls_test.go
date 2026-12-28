@@ -39,12 +39,12 @@ func TestPageTabCloseMenuTargetsTheClickedTab(t *testing.T) {
 	}
 	for _, restored := range []*page{middle, right} {
 		readRun(t, a, wait, "history.undo", cmdexec.Empty{})
-		if s.current().id != restored.id {
+		if s.current().ID() != restored.ID() {
 			t.Fatal("bulk close undo did not reopen in original order")
 		}
 	}
 	tt.Frame()
-	if got := s.pages.Snapshot(); len(got) != 4 || got[2].id != middle.id || got[3].id != right.id {
+	if got := s.pages.Snapshot(); len(got) != 4 || got[2].ID() != middle.ID() || got[3].ID() != right.ID() {
 		t.Fatal("undo changed tab order")
 	}
 	if err := tt.RightClick("右侧测试页"); err != nil {
@@ -53,10 +53,10 @@ func TestPageTabCloseMenuTargetsTheClickedTab(t *testing.T) {
 	if err := tt.ChooseMenuItem("关闭左侧所有标签"); err != nil {
 		t.Fatal(err)
 	}
-	if s.pages.Len() != 2 || s.pages.At(0) != home || s.current().id != right.id {
+	if s.pages.Len() != 2 || s.pages.At(0) != home || s.current().ID() != right.ID() {
 		t.Fatal("left close removed a protected tab or the right target")
 	}
-	readRun(t, a, wait, "page.close", tabExample{Page: home.id, Mode: "others"})
+	readRun(t, a, wait, "page.close", tabExample{Page: home.ID(), Mode: "others"})
 	tt.Frame()
 	button, ok := tt.AccessByRole(ui.RoleButton, "关闭当前页面")
 	if s.pages.Len() != 1 || !ok || !button.Disabled {
@@ -108,9 +108,9 @@ func TestWorkingFileTreeKeepsExpandedRowsAcrossPageAndScopeSwitches(t *testing.T
 	if position.Row <= 0 || anchor == "" {
 		t.Fatalf("did not move from the top of the working file tree: %+v, %q", position, anchor)
 	}
-	readRun(t, a, wait, "page.activate", cmdexec.Address{Page: home.id})
+	readRun(t, a, wait, "page.activate", cmdexec.Address{Page: home.ID()})
 	tt.Frame()
-	readRun(t, a, wait, "page.activate", cmdexec.Address{Page: work.id})
+	readRun(t, a, wait, "page.activate", cmdexec.Address{Page: work.ID()})
 	tt.Frame()
 	check()
 	if restored, name := work.fileTreeViewport(); restored != position || name != anchor {
@@ -141,7 +141,7 @@ func TestTitlebarDetailsControlsSearchAndTodo(t *testing.T) {
 		if !tt.HasText("layout-resize/search-results") {
 			t.Fatal("search results did not show the context split")
 		}
-		readRun(t, a, wait, "layout.panel", panelExample{Page: p.id, Panel: "details", Visible: cmdexec.Bool(false)})
+		readRun(t, a, wait, "layout.panel", panelExample{Page: p.ID(), Panel: "details", Visible: cmdexec.Bool(false)})
 		tt.Frame()
 		if !p.info.Hidden() || tt.HasText("layout-resize/search-results") || !tt.HasText("long.txt") {
 			t.Fatal("hiding search details did not keep the search result list")

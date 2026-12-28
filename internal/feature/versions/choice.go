@@ -83,3 +83,12 @@ func activate(h Host, args OpenRequest) (feature.Intent[Host], error) {
 	}
 	return owner.OpenFile(args, choice)
 }
+
+// SetReadingTarget adds the captured version window only when a choice
+// was made. Direct fixed-file links have no version window.
+func SetReadingTarget(target *cmdkernel.Target, revision, path string, chosen *Choice) {
+	target.Revision, target.Path = revision, path
+	if chosen != nil {
+		WindowFact.Set(target, &chosen.Window)
+	}
+}

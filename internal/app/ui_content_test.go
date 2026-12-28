@@ -99,32 +99,44 @@ func TestNavigatorCompactRowsKeepSearchAndDisambiguation(t *testing.T) {
 func TestPreviewCapabilitiesRetainVersionAndComparison(t *testing.T) {
 	a := &App{prefs: defaults()}
 	p := newPage(&gitread.Repo{}, "history", "history")
-	p.currentPath = "readme.MD"
-	setBodySourceFixture(p, textCode(p.currentPath, []byte("# Hello")))
+	p.installPageState(p.WithPath("readme.MD"))
+	setBodySourceFixture(p, textCode(p.CurrentPath(), []byte("# Hello")))
 	installMarkdownViewFixture(p)
-	if !renderedPreviewAvailable(p) {
+	if !p.fileBody.CanPreview(p.CurrentPath(), p.md != nil) {
 		t.Fatal("markdown preview removed")
 	}
-	p.currentPath = "main.go"
-	if renderedPreviewAvailable(p) {
+	p.installPageState(p.WithPath("main.go"))
+	if p.fileBody.CanPreview(p.CurrentPath(), p.md != nil) {
 		t.Fatal("plain code has rendered preview")
 	}
-	p.commit = gitread.Commit{OID: strings.Repeat("a", 40), Parents: []string{strings.Repeat("b", 40)}}
-	p.Comparison = gitread.Comparison{Old: p.commit.Parents[0], New: p.commit.OID}
+	p.installPageState(p.WithCommit(gitread.Commit{OID: strings.Repeat("a", 40), Parents: []string{strings.Repeat("b", 40)}}))
+	p.installPageState(p.WithComparison(gitread.Comparison{Old: p.ParentAt(0), New: p.CommitID()}))
 	if strings.Contains(comparisonLabel(a, p), "→") {
 		t.Fatal("ordinary parent repeated")
 	}
-	p.Comparison.Old, p.Comparison.New = p.Comparison.New, p.Comparison.Old
+	{
+		updatedComparison := p.Comparison()
+		updatedComparison.Old, updatedComparison.New = p.Comparison().New, p.Comparison().Old
+		p.installPageState(p.WithComparison(updatedComparison))
+	}
 	if !strings.Contains(comparisonLabel(a, p), "→") {
 		t.Fatal("reversed comparison hidden")
 	}
-	p.Comparison.Old, p.Comparison.New = p.Comparison.New, p.Comparison.Old
-	p.kind = "compare"
+	{
+		updatedComparison := p.Comparison()
+		updatedComparison.Old, updatedComparison.New = p.Comparison().New, p.Comparison().Old
+		p.installPageState(p.WithComparison(updatedComparison))
+	}
+	p.installPageState(p.WithKind("compare"))
 	if !strings.Contains(comparisonLabel(a, p), "→") {
 		t.Fatal("comparison direction hidden")
 	}
-	p.kind = "history"
-	p.commit.Parents = append(p.commit.Parents, strings.Repeat("c", 40))
+	p.installPageState(p.WithKind("history"))
+	{
+		updatedCommit := p.Commit()
+		updatedCommit.Parents = append(p.Commit().Parents, strings.Repeat("c", 40))
+		p.installPageState(p.WithCommit(updatedCommit))
+	}
 	if !strings.Contains(comparisonLabel(a, p), "→") {
 		t.Fatal("merge base hidden")
 	}

@@ -132,7 +132,7 @@ func TestDiscoveryTemplateResize(t *testing.T) {
 func TestDiscoverySpacingStable(t *testing.T) {
 	a, p, _, _, _ := historyGraphFixture(t)
 	tt := ui.NewTester(func(c *ui.Context) { a.historyView(c, a.current(), p) }, 840, 425)
-	if err := tt.RightClick("提交 · " + a.short(p.commit.OID)); err != nil {
+	if err := tt.RightClick("提交 · " + a.short(p.CommitID())); err != nil {
 		t.Fatal(err)
 	}
 	if err := tt.ChooseMenuItem("分支图间距", "自定义间距…"); err != nil {
@@ -181,7 +181,7 @@ func TestDiscoveryConditionPanelPreservesFilters(t *testing.T) {
 			t.Fatal(r.CommandID, r.Status)
 		}
 		restored := newPage(p.repo, "restored", "history")
-		state := decodeAppPageInputs(encodeAppPageInputs(*captureInputs(p)))
+		state := checkpoints.inputs.Decoded(checkpoints.inputs.Encoded(*captureInputs(p)))
 		count := a.commands.Len()
 		applyInputs(restored, &state)
 		if restored.timeline.ConditionsHidden() != hide || restored.timeline.Draft().Filter().Path != "unsent" || a.commands.Len() != count {
@@ -249,10 +249,10 @@ func TestDiscoveryInlineDraftUsesSpace(t *testing.T) {
 
 func TestDiscoveryEmptyFocusCue(t *testing.T) {
 	a, _, p, tt := keyboardFixture(t)
-	themeRun(t, a, "ui.focus", panelExample{Page: p.id, Target: "sidebar"})
+	themeRun(t, a, "ui.focus", panelExample{Page: p.ID(), Target: "sidebar"})
 	settleKeyboard(tt)
 	side := append([]byte(nil), tt.Image().Pix...)
-	themeRun(t, a, "ui.focus", panelExample{Page: p.id, Target: "history"})
+	themeRun(t, a, "ui.focus", panelExample{Page: p.ID(), Target: "history"})
 	settleKeyboard(tt)
 	if a.UIState().Focus.Region != "history" || bytes.Equal(side, tt.Image().Pix) {
 		t.Fatal("empty list focus is invisible")

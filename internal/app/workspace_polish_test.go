@@ -7,8 +7,10 @@ import (
 	"strings"
 	"testing"
 	"xggit/internal/cmdexec"
+	"xggit/internal/feature/detail"
 	"xggit/internal/feature/files"
 	"xggit/internal/gitread"
+	"xggit/internal/preferences"
 
 	"github.com/egoist/mygo/ui"
 )
@@ -33,7 +35,7 @@ func TestWorkspacePolishCountsAndActions(t *testing.T) {
 	if !tt.HasText("工作区干净") {
 		t.Fatal(tt.Texts())
 	}
-	run("page.activate", cmdexec.Address{Page: p.id})
+	run("page.activate", cmdexec.Address{Page: p.ID()})
 	write := func(name, body string) {
 		t.Helper()
 		if err := os.WriteFile(filepath.Join(p.repo.Path, name), []byte(body), 0600); err != nil {
@@ -69,8 +71,8 @@ func TestWorkspacePolishCountsAndActions(t *testing.T) {
 		}
 	}
 	click("查看全部 2 个文件", "comparison.configure")
-	if working.Scope != "all" || working.files.Len() != 2 {
-		t.Fatal(working.Scope)
+	if working.Scope() != "all" || working.files.Len() != 2 {
+		t.Fatal(working.Scope())
 	}
 	run("files.filter", filesExample{Query: cmdexec.Text("missing-a-file")})
 	tt = ui.NewTester(func(c *ui.Context) { a.fileView(c, s, working) }, 510, 350)
@@ -137,24 +139,24 @@ func TestWorkspacePolishMetadata(t *testing.T) {
 	run("layout.panel", panelExample{Panel: "commit-info", Visible: cmdexec.Bool(true)})
 	tt := ui.NewTester(func(c *ui.Context) { a.detailView(c, a.current(), p) }, 820, 430)
 	settleKeyboard(tt)
-	id := p.commit.Parents[0]
+	id := p.ParentAt(0)
 	if err := tt.RightClick("父提交 " + id); err != nil {
 		t.Fatal(err, tt.Texts())
 	}
 	if err := tt.ChooseMenuItem("复制完整 hash"); err != nil || tt.Clipboard() != id {
 		t.Fatal(err, tt.Clipboard(), a.error)
 	}
-	if p.commit.OID != p.repo.Head {
+	if p.CommitID() != p.repo.Head {
 		t.Fatal("copy navigated")
 	}
 	if err := tt.RightClick("提交者"); err != nil {
 		t.Fatal(err)
 	}
-	if err := tt.ChooseMenuItem("复制邮箱"); err != nil || tt.Clipboard() != p.commit.Identity().CommitterEmail {
+	if err := tt.ChooseMenuItem("复制邮箱"); err != nil || tt.Clipboard() != p.Commit().Identity().CommitterEmail {
 		t.Fatal(err, tt.Clipboard())
 	}
 	ids := []string{"aabbccddeeff1", "aabbccddeeff2"}
-	if a.parentShort(ids[0], ids) == a.parentShort(ids[1], ids) {
+	if detail.ParentID(ids[0], ids, preferences.HashLength(a.prefs.HashLength)) == detail.ParentID(ids[1], ids, preferences.HashLength(a.prefs.HashLength)) {
 		t.Fatal("ambiguous short ids")
 	}
 }

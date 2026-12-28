@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"syscall"
 	"testing"
+	"xggit/internal/feature/workspace"
 
 	"github.com/egoist/mygo"
 
@@ -60,7 +61,7 @@ func TestThemeImportAtomicActualFactSettingsAndSnapshotRestore(t *testing.T) {
 	if stored.History == nil || len(stored.History.Executions) != 1 || stored.History.Executions[0].Route != "dedicated" {
 		t.Fatal(stored)
 	}
-	a.resume = &workspaceRuntime{inputs: map[string]inputPosition{}}
+	a.resume = &workspaceRuntime{input: workspace.NewInputs(map[string]inputPosition{}, "", nil, "")}
 	snapshot, err := a.workspaceSnapshot()
 	if err != nil {
 		t.Fatal(err)

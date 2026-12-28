@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 	"xggit/internal/feature/discussion"
+	"xggit/internal/feature/workspace"
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
@@ -135,7 +136,7 @@ func TestRealAppSSHDisconnectRetryCancelAndCurrentRestore(t *testing.T) {
 		t.Fatal("open", opened.Error)
 	}
 	s, p := a.current(), a.current().current()
-	if p.commit.OID == "" || p.currentPath == "" || p.timeline.Len() != 2 {
+	if p.CommitID() == "" || p.CurrentPath() == "" || p.timeline.Len() != 2 {
 		t.Fatal("remote reading not loaded")
 	}
 	const searchDraft = "unsent remote recovery"
@@ -144,9 +145,9 @@ func TestRealAppSSHDisconnectRetryCancelAndCurrentRestore(t *testing.T) {
 	if draft.Status != "completed" {
 		t.Fatal("edit draft", draft.Error)
 	}
-	editor := "thread:commit:" + p.commit.OID
+	editor := "thread:commit:" + p.CommitID()
 	collabRun(t, a, p, "collaboration.view", collaboration.Request{Kind: "edit", Target: editor})
-	comment, _, err := discussion.DraftRequest(a.collaboration.store.Snapshot(), a.collaborationSpace(s), p.id, editor)
+	comment, _, err := discussion.DraftRequest(a.collaboration.store.Snapshot(), a.collaborationSpace(s), p.ID(), editor)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -154,9 +155,9 @@ func TestRealAppSSHDisconnectRetryCancelAndCurrentRestore(t *testing.T) {
 	if result := collabRun(t, a, p, "collaboration.draft", comment); result.Status != "completed" {
 		t.Fatal("save comment draft", result)
 	}
-	draftKey := p.id + "/" + editor
+	draftKey := p.ID() + "/" + editor
 	originalDraft := a.collaboration.store.Snapshot().Drafts[draftKey]
-	if originalDraft.Body != commentDraft || originalDraft.Page != p.id {
+	if originalDraft.Body != commentDraft || originalDraft.Page != p.ID() {
 		t.Fatal("test comment draft was not saved to the current page")
 	}
 	body := func() string {
@@ -169,7 +170,7 @@ func TestRealAppSSHDisconnectRetryCancelAndCurrentRestore(t *testing.T) {
 		}
 		return value
 	}
-	selected, path, pageID, content := p.commit.OID, p.currentPath, p.id, body()
+	selected, path, pageID, content := p.CommitID(), p.CurrentPath(), p.ID(), body()
 	if content == "" {
 		t.Fatal("remote file body not loaded")
 	}
@@ -183,7 +184,7 @@ func TestRealAppSSHDisconnectRetryCancelAndCurrentRestore(t *testing.T) {
 	}
 	checkReading := func(stage string) {
 		t.Helper()
-		if a.sessions.Len() != 1 || s.pages.Len() != 1 || a.current() != s || s.current() != p || p.id != pageID || p.commit.OID != selected || p.currentPath != path || body() != content {
+		if a.sessions.Len() != 1 || s.pages.Len() != 1 || a.current() != s || s.current() != p || p.ID() != pageID || p.CommitID() != selected || p.CurrentPath() != path || body() != content {
 			t.Fatalf("%s changed the active repository, page or file content", stage)
 		}
 		if p.timeline.Draft().Text() != searchDraft || p.timeline.Query().Text != "" || p.notes.Editing() != editor {
@@ -299,7 +300,7 @@ func TestRealAppSSHDisconnectRetryCancelAndCurrentRestore(t *testing.T) {
 	if savedPage.PageID != pageID || savedPage.Commit != selected || savedPage.CurrentPath != path || savedPage.Inputs == nil || savedPage.Inputs.Text != searchDraft || savedPage.Collaboration.Editing != editor {
 		t.Fatal("workspace lost the page, reading target or draft")
 	}
-	b := &App{prefs: defaults(), resume: &workspaceRuntime{inputs: map[string]inputPosition{}, panels: &saved.Panels}}
+	b := &App{prefs: defaults(), resume: &workspaceRuntime{panels: &saved.Panels, input: workspace.NewInputs(map[string]inputPosition{}, "", nil, "")}}
 	b.restorePanels()
 	if b.commands.Len() != 0 {
 		t.Fatal("panel restoration replayed an operation")

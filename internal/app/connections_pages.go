@@ -117,7 +117,7 @@ func (a *App) findSSHPage(v *sshOpening, effect cmdkernel.Effect) {
 			continue
 		}
 		for _, p := range s.pages.All() {
-			if p.id == fact.PageID {
+			if p.ID() == fact.PageID {
 				v.owner, v.page = s, p
 				v.guard = a.historyOwnerGuard(s, p)
 				break

@@ -41,3 +41,7 @@ func (d Deferred[T]) Take(open bool, epoch uint64, busy bool) (Deferred[T], T, b
 	}
 	return Deferred[T]{}, d.value, true
 }
+
+func (d Deferred[T]) TakeForRepository(epoch uint64, opening bool, queued int) (Deferred[T], T, bool) {
+	return d.Take(true, epoch, opening || queued > 0)
+}

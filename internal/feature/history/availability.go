@@ -90,3 +90,13 @@ func rules() []feature.Rule[Host] {
 		{ID: availableFold, Unavailable: ask, Windowless: true}, {ID: availableLoad, Unavailable: ask, Windowless: true},
 	}
 }
+
+// A streamed list can already show rows before the primary job finishes.
+// A restored index permits reading but does not settle panel navigation.
+type Availability struct {
+	Rows                          int
+	Published, Indexed, Completed bool
+}
+
+func (v Availability) Ready() bool   { return v.Published || v.Rows > 0 || v.Indexed }
+func (v Availability) Settled() bool { return v.Rows > 0 || v.Completed }

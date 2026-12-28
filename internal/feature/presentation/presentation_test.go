@@ -174,3 +174,27 @@ func TestDividerLimitsAndVisibility(t *testing.T) {
 		}
 	}
 }
+
+func TestMoveListChecksAccessBeforeCaptureAndPublication(t *testing.T) {
+	for _, v := range []ListAccess{{Missing: true}, {Restoring: true}, {SearchPending: true, Bound: true}, {}} {
+		reason := "请等待页面恢复完成"
+		if v == (ListAccess{}) {
+			reason = "当前页面没有可滚动的列表"
+		}
+		_, _, move, err := v.Plan(nil)
+		if v.Disabled() != reason || err == nil || err.Error() != reason || move != nil {
+			t.Fatalf("access %v error %v", v, err)
+		}
+	}
+	moved := false
+	b, a, move, err := (ListAccess{Bound: true}).Plan(func() (feature.PresentationSummary, func()) {
+		return feature.PresentationSummary{Field: "todo", Serial: 3, Size: 4}, func() { moved = true }
+	})
+	if err != nil || moved || move == nil || b.Kind != "page-list-position" || b.Serial != 3 || b.Size != 4 || a.Size != 0 || a.Serial != 0 {
+		t.Fatalf("plan %v %v %v", b, a, err)
+	}
+	move()
+	if !moved {
+		t.Fatal("no move")
+	}
+}

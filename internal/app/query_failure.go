@@ -5,7 +5,7 @@ package app
 
 import (
 	"xggit/internal/feature/history"
-	"xggit/internal/pagekind"
+	"xggit/internal/feature/search"
 )
 
 type QueryFailure = history.QueryFailure
@@ -33,41 +33,30 @@ func retryQueryDisabled(p *page) string {
 	if p == nil {
 		return (history.Queries{}).RetryDisabled(history.RetryContext{})
 	}
-	return p.queries.RetryDisabled(history.RetryContext{
-		Reading: p.primaryJob.Busy || p.detailJob.Busy || p.fileJob.Busy || p.listWaiting() || p.historySourcePending(),
-		Search:  p.kind == pagekind.Search, History: hasHistory(p), Revision: p.sourceRev, Subset: p.search.HasSubset(),
-	})
+	return p.queries.RetryDisabled(p.queryRetryContext())
 }
 
-type UIQueryFailure struct {
-	QueryFailure
-	CanRetry bool   `json:"canRetry"`
-	Disabled string `json:"disabledReason,omitempty"`
-}
+type UIQueryFailure = history.FailureState
 
 func queryFailureState(p *page) *UIQueryFailure {
-	f := failedQuery(p)
-	if f == nil {
+	if p == nil {
 		return nil
 	}
-	reason := retryQueryDisabled(p)
-	return &UIQueryFailure{QueryFailure: *f, CanRetry: reason == "", Disabled: reason}
+	return p.queries.FailureState(p.queryRetryContext)
 }
 
 // The applied code query is separate from both the failed request and drafts.
-type UIAppliedCodeQuery struct {
-	Text     string `json:"text"`
-	Regexp   bool   `json:"regexp"`
-	Revision string `json:"revision"`
-}
+type UIAppliedCodeQuery = search.AppliedQuery
 
 func appliedCodeQueryState(p *page) *UIAppliedCodeQuery {
-	if p == nil || p.kind != pagekind.Search || !p.search.Shown() {
+	if p == nil {
 		return nil
 	}
-	return &UIAppliedCodeQuery{Text: p.search.Query().Text, Regexp: p.search.Query().Regexp, Revision: p.sourceRev}
+	return p.search.AppliedQuery(p.Kind(), p.SourceRevision())
 }
 
-func (p *page) restoreQueryStatus(failed, requested *QueryFailure) {
-	p.queries = history.RestoreQueries(failed, requested)
+func (p *page) installQueries(next history.Queries) { p.queries = next }
+
+func (p *page) queryRetryContext() history.RetryContext {
+	return (history.RetryPage{Kind: p.Kind(), Revision: p.SourceRevision(), Primary: p.primaryJob.Busy, Detail: p.detailJob.Busy, File: p.fileJob.Busy, List: p.listWaiting(), Source: p.historySourcePending(), Subset: p.search.HasSubset()}).Context()
 }

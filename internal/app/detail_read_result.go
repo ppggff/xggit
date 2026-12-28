@@ -69,23 +69,23 @@ func (a *App) prepareDetailRead(p *page, e *cmdexec.Execution) (*detailReadPlan,
 	p.stopFileRead()
 	p.stopTreeRead()
 	p.installFilesState(p.files.Stopped())
-	modeChange := p.detail.next.mode != nil
-	plan := &detailReadPlan{owner: s, page: p, repo: p.repo, guard: guard, execution: e, job: &p.detailJob, sourceKey: fileBodyPoseKey(p), selection: p.timeline.Selected().Revision(), pendingMode: p.detail.next.mode, pendingSide: p.detail.next.side, Read: detail.Read{Kind: detail.Changes, ReadingTarget: p.ReadingTarget, Mode: requestedDetailMode(p), Preview: p.preview, Full: p.fileBody.Full(), PreserveOnFileError: modeChange}}
+	modeChange := p.detail.Next().Mode != nil
+	plan := &detailReadPlan{owner: s, page: p, repo: p.repo, guard: guard, execution: e, job: &p.detailJob, sourceKey: fileBodyPoseKey(p), selection: p.timeline.Selected().Revision(), pendingMode: p.detail.Next().Mode, pendingSide: p.detail.Next().Side, Read: detail.Read{Kind: detail.Changes, ReadingTarget: p.ReadingTarget(), Mode: requestedDetailMode(p), Preview: p.Preview(), Full: p.fileBody.Full(), PreserveOnFileError: modeChange}}
 	plan.Pair = p.comparison().Explicit()
 	if plan.Pair {
 		plan.Endpoints = p.comparison().Commits()
 	}
-	path := p.detail.next.path
+	path := p.detail.Next().Path
 	if modeChange && path == "" {
-		if other := p.files.Left(plan.Mode, p.Comparison); other != nil {
+		if other := p.files.Left(plan.Mode, p.Comparison()); other != nil {
 			path = other.Path
 		}
 	}
-	plan.Read = plan.Read.ForList(detail.List{Path: path, Changing: modeChange, Filter: p.timeline.Criteria().Path, Only: p.kind == pagekind.File && p.onlyFile, Follow: p.timeline.Follow(), Tips: p.timeline.Tips(), Shallow: missingShallowParent(p)})
+	plan.Read = plan.Read.ForList(detail.List{Path: path, Changing: modeChange, Filter: p.timeline.Criteria().Path, Only: p.Kind() == pagekind.File && p.OnlyFile(), Follow: p.timeline.Follow(), Tips: p.timeline.Tips(), Shallow: missingShallowParent(p)})
 	if plan.Kind == detailTree {
 		key := treeKey(p)
 		known := p.files.Kept(key).Read()
-		plan.Read = plan.Read.ForTree(key, p.currentPath, p.files.Options().Whole() || p.files.Options().Flat(), detail.TreeCache(known))
+		plan.Read = plan.Read.ForTree(key, p.CurrentPath(), p.files.Options().Whole() || p.files.Options().Flat(), detail.TreeCache(known))
 	}
 	return plan, nil
 }
@@ -117,7 +117,7 @@ func (a *App) readFileSide(e *cmdexec.Execution, p *page, v *readingTransitionIn
 		e.Fail("missing_detail_contract", err.Error())
 		return
 	}
-	plan.job, plan.Read = p.fileReadSlot(), plan.Read.ForSide(v.change.Mode(), v.nextSide, p.file)
+	plan.job, plan.Read = p.fileReadSlot(), plan.Read.ForSide(v.change.Mode(), v.nextSide, p.File())
 	if plan.File.Path == "" {
 		e.Fail("missing_detail_contract", "文件版本缺少实际文件目标")
 		return
@@ -132,7 +132,7 @@ func (a *App) beginDetailRead(plan *detailReadPlan, parent *cmdexec.Task) {
 	}
 	p := plan.page
 	stageMerge := plan.execution != nil && selectedPage(plan.execution) == p
-	localMerge := plan.Kind == detailChanges && p.kind == pagekind.History && len(p.commit.Parents) > 1 &&
+	localMerge := plan.Kind == detailChanges && p.Kind() == pagekind.History && p.ParentCount() > 1 &&
 		p.timeline.Selected().Len() == 1 && plan.Mode == 0 && plan.Scope == "" && plan.ListRequest.RestorePath == "" && plan.repo.Endpoint.Host == ""
 	if plan.MergeStats == nil && localMerge {
 		if stageMerge && plan.owner.mergeChanges == nil {
@@ -145,17 +145,17 @@ func (a *App) beginDetailRead(plan *detailReadPlan, parent *cmdexec.Task) {
 			p.installFilesState(p.files.Resumed())
 		}
 	}
-	selected := p.commit
+	selected := p.Commit()
 	if plan.Kind == detailShallow && !selected.SummaryOnly {
 		plan.generation, plan.task = p.detailJob.Seq, parent
-		p.detail.begin(p.detail.next, plan.generation)
+		p.installPendingDetail(p.detail.Begin(p.detail.Next(), plan.generation))
 		result := detailReadResult{}
 		if plan.snapshot {
 			a.installSnapshotDetailResult(plan, result)
 		} else {
 			a.publishCommandDetailResult(plan, result)
 		}
-		p.detail.stop(plan.generation)
+		p.installPendingDetail(p.detail.Stop(plan.generation))
 		return
 	}
 	input := plan.Read
@@ -193,7 +193,7 @@ func (a *App) beginDetailRead(plan *detailReadPlan, parent *cmdexec.Task) {
 				a.beginDetailRead(&fill, plan.task)
 			}
 			if plan.job == &p.detailJob {
-				p.detail.stop(plan.generation)
+				p.installPendingDetail(p.detail.Stop(plan.generation))
 			}
 		}, result.Failure
 	})
@@ -202,14 +202,14 @@ func (a *App) beginDetailRead(plan *detailReadPlan, parent *cmdexec.Task) {
 	}
 	plan.generation, plan.task = plan.job.Seq, plan.job.Command
 	if plan.job == &p.detailJob {
-		p.detail.begin(p.detail.next, plan.generation)
+		p.installPendingDetail(p.detail.Begin(p.detail.Next(), plan.generation))
 		if !plan.job.Busy {
-			p.detail.stop(plan.generation)
+			p.installPendingDetail(p.detail.Stop(plan.generation))
 			return
 		}
 		plan.job.Observe(func(err error) {
 			if err != nil {
-				p.detail.stop(plan.generation)
+				p.installPendingDetail(p.detail.Stop(plan.generation))
 			}
 			if plan.external != nil && errors.Is(err, gitread.ErrReadHeadChanged) && a.detailReadCurrent(plan) {
 				p.retryChangedHead()
@@ -218,7 +218,7 @@ func (a *App) beginDetailRead(plan *detailReadPlan, parent *cmdexec.Task) {
 	}
 	if plan.MergeStats != nil && plan.job.Busy {
 		plan.job.Observe(func(err error) {
-			if err != nil && plan.job.Seq == plan.generation && p.Comparison == plan.Comparison && p.timeline.Selected().Revision() == plan.selection {
+			if err != nil && plan.job.Seq == plan.generation && p.Comparison() == plan.Comparison && p.timeline.Selected().Revision() == plan.selection {
 				p.installFilesState(p.files.WithStatisticsError(err.Error()))
 			}
 		})
@@ -233,11 +233,11 @@ func (a *App) detailReadCurrent(plan *detailReadPlan) bool {
 	// executor or scheduler callback. Task and snapshot ports still require the
 	// exact binding installed by their original completion.
 	direct := plan.Kind == detailShallow && !plan.snapshot && plan.task == nil
-	poseCurrent := fileBodyPoseKey(p) == plan.sourceKey && p.detail.next.mode == plan.pendingMode && p.detail.next.side == plan.pendingSide && p.fileBody.Full() == plan.Full
+	poseCurrent := fileBodyPoseKey(p) == plan.sourceKey && p.detail.Next().Mode == plan.pendingMode && p.detail.Next().Side == plan.pendingSide && p.fileBody.Full() == plan.Full
 	if plan.MergeStats != nil {
-		poseCurrent = plan.Mode == p.mode && p.detail.next.mode == nil && plan.execution != nil && selectsHistory(plan.execution) && plan.job == &p.statsJob
+		poseCurrent = plan.Mode == p.Mode() && p.detail.Next().Mode == nil && plan.execution != nil && selectsHistory(plan.execution) && plan.job == &p.statsJob
 	}
-	owned := plan.job != &p.detailJob || p.detail.owns(plan.generation)
+	owned := plan.job != &p.detailJob || p.detail.Owns(plan.generation)
 	return owned && a.externalPageReadCurrent(plan.external, plan.owner, p) && readtarget.SameComparison(p.repo, plan.repo, plan.Comparison, plan.Scope) && plan.guard.Matches(a.liveOpenPageGuard(plan.owner, p)) && plan.job.Seq == plan.generation && poseCurrent && p.timeline.Selected().Revision() == plan.selection && a.commands.active == plan.execution && a.commands.activeTask == plan.task && (direct || a.taskBinding == plan.resources.binding)
 }
 func (a *App) detailResultMatches(plan *detailReadPlan, result detailReadResult) bool {
@@ -273,10 +273,10 @@ func (a *App) publishCommandDetailResult(plan *detailReadPlan, result detailRead
 		fact = plan.Read.Effect(plan.repo, guard.Owner, readingValue(p), result.Result)
 	} else if selectedPage(e) == p {
 		before, after := a.selectionTargets(e)
-		before.Path = p.currentPath
+		before.Path = p.CurrentPath()
 		after.Path = result.SelectedFile.Path
 		if plan.MergeStats != nil {
-			after.Path = p.currentPath
+			after.Path = p.CurrentPath()
 			kind = "history.detail.statistics." + status
 			if plan.MergeStats.NeedsPaths() {
 				kind = "history.detail.paths." + status
@@ -351,7 +351,7 @@ func (a *App) installSnapshotDetailResult(plan *detailReadPlan, result detailRea
 		if v := plan.reading; v != nil && v.Reading != nil {
 			plan.page.installFilesState(plan.page.files.MovedTo(v.Reading.Files, v.Reading.FilesAnchor))
 		}
-		plan.page.dropReading()
+		plan.page.installPendingDetail(plan.page.detail.DropReading())
 	}
 	if plan.external == nil {
 		a.reconcileNavigationPage(plan.page, true)
@@ -361,13 +361,13 @@ func (a *App) installSnapshotDetailResult(plan *detailReadPlan, result detailRea
 func (a *App) installDetailResult(plan *detailReadPlan, result detailReadResult) {
 	plan.installed = true
 	p := plan.page
-	if p.commit.SummaryOnly {
-		if result.Complete.OID == p.commit.OID {
-			p.installPageState(p.withCommit(result.Complete))
+	if p.SummaryOnly() {
+		if result.Complete.OID == p.CommitID() {
+			p.installPageState(p.WithCommit(result.Complete))
 		}
 		for _, co := range result.endpoints {
-			if co.OID == p.commit.OID && !co.SummaryOnly {
-				p.installPageState(p.withCommit(co))
+			if co.OID == p.CommitID() && !co.SummaryOnly {
+				p.installPageState(p.WithCommit(co))
 			}
 		}
 	}
@@ -377,29 +377,29 @@ func (a *App) installDetailResult(plan *detailReadPlan, result detailReadResult)
 			return
 		}
 		if plan.MergeStats.NeedsPaths() {
-			if len(result.Files) > 0 && result.Files[0].Path == p.currentPath {
-				result.Files[0].Stats = p.file.Stats
+			if len(result.Files) > 0 && result.Files[0].Path == p.CurrentPath() {
+				result.Files[0].Stats = p.File().Stats
 			}
-			p.installFilesState(p.listedFiles().WithPartial(false).WithFiles(result.Files, p.mode == 1))
+			p.installFilesState(p.listedFiles().WithPartial(false).WithFiles(result.Files, p.Mode() == 1))
 			rememberDetail(p)
 			return
 		}
 		// Keep the active file, tree filter, reading pose and any later file selection.
-		list, stats := p.files.WithCounts(result.Files, p.currentPath)
+		list, stats := p.files.WithCounts(result.Files, p.CurrentPath())
 		p.installFilesState(list)
 		if stats != nil {
-			file := p.file
+			file := p.File()
 			file.Stats = stats
-			p.installPageState(p.withFile(file))
+			p.installPageState(p.WithFile(file))
 		}
 		rememberDetail(p)
 		return
 	}
 	if result.Failure != nil {
 		if plan.Kind == detailSide {
-			p.detail.next.side = nil
+			p.installPendingDetail(p.detail.ClearSide())
 		} else if plan.pendingMode != nil {
-			p.detail.clear()
+			p.installPendingDetail(p.detail.Clear())
 		} else if plan.Kind != detailSide {
 			list := p.files.WithPartial(false).Emptied()
 			if plan.Kind == detailTree {
@@ -409,10 +409,10 @@ func (a *App) installDetailResult(plan *detailReadPlan, result detailReadResult)
 			}
 			p.installFilesState(list)
 			p.detail.shown = nil
-			p.retargetDetail(false)
+			p.installPendingDetail(p.detail.Retarget(false))
 			setFileIdentity(p, gitread.File{})
 		}
-		p.detail.next.selected = false
+		p.installPendingDetail(p.detail.ExpectSelection(false))
 		return
 	}
 	if plan.Kind != detailSide {
@@ -422,11 +422,11 @@ func (a *App) installDetailResult(plan *detailReadPlan, result detailReadResult)
 		// Install the applied comparison and both projected identities in the
 		// same publication that installs the renamed file list and its body.
 		p.installTarget(base.Target)
-		p.installPageState(p.withCommit(base.Commit))
+		p.installPageState(p.WithCommit(base.Commit))
 	}
 	if plan.reading != nil {
-		p.detail.next.reading = plan.reading
-		defer p.dropReading()
+		p.installPendingDetail(p.detail.KeepReading(plan.reading))
+		defer func() { p.installPendingDetail(p.detail.DropReading()) }()
 	}
 	p.installComparisonEnds(result.endpoints)
 	installIdentity := setFileIdentity
@@ -438,17 +438,17 @@ func (a *App) installDetailResult(plan *detailReadPlan, result detailReadResult)
 			}
 		}
 	}
-	waiting := p.detail.next
+	waiting := p.detail.Next()
 	if plan.job == &p.detailJob {
-		p.detail.clear()
+		p.installPendingDetail(p.detail.Clear())
 		if plan.Kind == detailShallow || result.SelectedFile.Path != "" {
-			p.detail.next.reading = waiting.reading // Used once the file is shown.
+			p.installPendingDetail(p.detail.KeepReading(waiting.Reading)) // Used once the file is shown.
 		}
 	}
 	switch plan.Kind {
 	case detailShallow:
-		p.detail.next.path = waiting.path // No file was read; keep it for a later one.
-		p.installPageState(p.withMode(plan.Mode))
+		p.installPendingDetail(p.detail.KeepPath(waiting.Path)) // No file was read; keep it for a later one.
+		p.installPageState(p.WithMode(plan.Mode))
 		p.detailJob.ReportError("")
 		p.reportFileReadError("")
 		p.reportTreeReadError("")
@@ -456,7 +456,7 @@ func (a *App) installDetailResult(plan *detailReadPlan, result detailReadResult)
 		setFileIdentity(p, gitread.File{})
 		p.info = p.info.WithNotice(plan.Read.Notice(result.Result))
 	case detailChanges:
-		p.installPageState(p.withMode(plan.Mode))
+		p.installPageState(p.WithMode(plan.Mode))
 		p.info = p.info.WithCounts(result.WorkingCounts)
 		p.installFilesState(p.files.WithoutDirectory().WithStatisticsError(result.StatisticsError).Reset())
 		p.installReadingList(result.Files)
@@ -472,7 +472,7 @@ func (a *App) installDetailResult(plan *detailReadPlan, result detailReadResult)
 			p.info = p.info.WithNotice(text)
 		}
 	case detailTree:
-		p.installPageState(p.withMode(1).withSide(plan.Side))
+		p.installPageState(p.WithMode(1).WithSide(plan.Side))
 		list := p.listedFiles()
 		p.installFilesState(list.WithOptions(list.Options().WithWhole(plan.Whole)).WithDirectory(result.directory, true))
 		installIdentity(p, result.SelectedFile)
@@ -488,14 +488,14 @@ func (a *App) installDetailResult(plan *detailReadPlan, result detailReadResult)
 			p.reportFileReadError(result.ContentError.Error())
 		}
 	case detailSide:
-		p.installPageState(p.withSide(plan.Side))
-		p.detail.next.side = nil
+		p.installPageState(p.WithSide(plan.Side))
+		p.installPendingDetail(p.detail.ClearSide())
 		setFileIdentity(p, result.SelectedFile)
 		a.installFileContent(p, result.Content)
 		if plan.Preview == 1 && p.hasSource() {
 			p.installPreview(1)
 		}
-		if plan.Preview == 2 && renderedPreviewAvailable(p) {
+		if plan.Preview == 2 && p.fileBody.CanPreview(p.CurrentPath(), p.md != nil) {
 			p.installPreview(2)
 		}
 	}

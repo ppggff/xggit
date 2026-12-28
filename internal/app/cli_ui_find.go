@@ -29,7 +29,7 @@ func (a *App) cliUIFindView(instance string, s *session, p *page, g cli.Scope, r
 		return v
 	}
 	find := guard.input
-	return v.WithPosition(instance, p.id, find, p.notes.HasList(), guard.rows.mode != "", guard.locate.cliLocate(),
+	return v.WithPosition(instance, p.ID(), find, p.notes.HasList(), guard.rows.mode != "", guard.locate.cliLocate(),
 		func() (int, int) { return p.findInHistoryList(guard.rows, find).Position(find.Current) },
 		func() cli.FindHits {
 			todo := p.todoListValue()
@@ -57,7 +57,7 @@ func (a *App) cliUIFind(req automation.Request, r automation.UIRequest, g cli.Sc
 		return cli.Error("permission_denied")
 	}
 	guard := a.cliFindGuard(s, p, g, true)
-	site := cli.FindSite{Repository: func() string { return a.repositoryCommandKey(s) }, Page: p.id, Availability: guard.availability, Token: guard.token,
+	site := cli.FindSite{Repository: func() string { return a.repositoryCommandKey(s) }, Page: p.ID(), Availability: guard.availability, Token: guard.token,
 		History: hasHistory(p), Todo: p.notes.HasList(), Comparison: p.hasComparisonTable(), Enabled: guard.input.Enabled}
 	plan, failure := site.PlanFind(r, req.WaitMillis > 0, func() bool { return a.cliListSearchInputPending(s, p) },
 		func(find *automation.UIFindRequest) (string, cli.HistoryInput, error) {

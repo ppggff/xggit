@@ -103,11 +103,26 @@ func boundRoute(info *types.Info, expr ast.Expr, field string, defs localTargetV
 			return key == "UICommandRequest.Arguments"
 		}
 		if field == "Page" {
-			return key == "page.id"
+			return false
 		}
 		return key == "historyFrame.ownerKey" || key == "collaborationMount.repository"
 	case *ast.CallExpr:
 		fn := resolvedTargetFunc(info, n.Fun)
+		if field == "Page" {
+			method, ok := ast.Unparen(n.Fun).(*ast.SelectorExpr)
+			if !ok || len(n.Args) != 0 || fn == nil || fn.Pkg() == nil || fn.Name() != "ID" || fn.Pkg().Path() != "xggit/internal/feature/pages" || fn.Signature().Recv() == nil || typeName(fn.Signature().Recv().Type()) != "xggit/internal/feature/pages.State" {
+				return false
+			}
+			selection := info.Selections[method]
+			if selection == nil || selection.Kind() != types.MethodVal {
+				return false
+			}
+			recv := types.Unalias(selection.Recv())
+			if p, ok := recv.(*types.Pointer); ok {
+				recv = types.Unalias(p.Elem())
+			}
+			return typeName(recv) == "xggit/internal/app.page"
+		}
 		if field == "Arguments" {
 			if fn != nil && fn.Pkg() != nil && fn.Pkg().Path() == executionPackage && rosterFunction(fn) == "EncodeArgs" {
 				return true

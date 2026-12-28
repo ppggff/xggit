@@ -8,6 +8,7 @@ import (
 	"xggit/internal/connectionform"
 	"xggit/internal/feature"
 	"xggit/internal/feature/catalog"
+	"xggit/internal/feature/workspace"
 
 	"github.com/egoist/mygo/ui"
 )
@@ -127,16 +128,13 @@ func TestCatalogPanelSnapshotInstallsDetachedAliasesAndInputPositionWithoutRepla
 	a, entry, source := draftCatalogFixture(t)
 	oldKey, newKey := "catalog/"+entry+"/name", "catalog/"+source+"/name"
 	pos := inputPosition{Anchor: 2, Caret: 4, Focused: true}
-	a.resume.inputs = map[string]inputPosition{oldKey: pos}
-	a.resume.restoreInputs = map[string]inputPosition{oldKey: pos}
-	a.resume.focus = oldKey
-	a.resume.restoreFocus = oldKey
+	a.resume.input = workspace.RestoreInputs(map[string]inputPosition{oldKey: pos}, oldKey)
 	original := catalog.SavedWindow{Window: catalog.Window{Open: true, Selected: entry, Query: "raw search"}, Drafts: map[string]*catalog.Draft{entry: {Name: "raw draft", Port: "2e"}}, ProfileDrafts: map[string]*connectionform.Draft{"connection/new": {Host: "raw host", Port: "unfinished"}}}
 	roots := a.commands.Len()
 	catalog := a.catalog.Store().Snapshot()
 	token := a.catalogToken()
 	restoreCatalog(a, original)
-	if shownCatalog(a).Selected != source || shownCatalog(a).Drafts[source].Name != "raw draft" || a.resume.inputs[newKey] != pos || a.resume.restoreInputs[newKey] != pos || a.resume.focus != newKey || a.resume.restoreFocus != newKey || a.keyboard.Waiting().Key != "" || a.commands.Len() != roots || a.catalogToken() == token || !reflect.DeepEqual(a.catalog.Store().Snapshot(), catalog) {
+	if shownCatalog(a).Selected != source || shownCatalog(a).Drafts[source].Name != "raw draft" || a.resume.input.Positions()[newKey] != pos || a.resume.input.Pending()[newKey] != pos || a.resume.input.Focus() != newKey || a.resume.input.Restoring() != newKey || a.keyboard.Waiting().Key != "" || a.commands.Len() != roots || a.catalogToken() == token || !reflect.DeepEqual(a.catalog.Store().Snapshot(), catalog) {
 		t.Fatal("snapshot lost draft/input or submitted an action")
 	}
 	original.Drafts[entry].Name = "external mutation"
@@ -223,13 +221,10 @@ func TestCatalogPanelAliasRestoreDoesNotRetargetNestedRepositoryInput(t *testing
 	parent, child := "catalog/"+location+"/name", "catalog/"+location+"/nested/name"
 	pos := inputPosition{Anchor: 1, Caret: 3}
 	other := inputPosition{Anchor: 2, Caret: 5, Focused: true}
-	a.resume.inputs = map[string]inputPosition{parent: pos, child: other}
-	a.resume.restoreInputs = map[string]inputPosition{parent: pos, child: other}
-	a.resume.focus = child
-	a.resume.restoreFocus = child
+	a.resume.input = workspace.RestoreInputs(map[string]inputPosition{parent: pos, child: other}, child)
 	saved := catalog.SavedWindow{Window: catalog.Window{Open: true, Selected: location}, Drafts: map[string]*catalog.Draft{location: {Name: "parent raw"}}}
 	restoreCatalog(a, saved)
-	if a.resume.inputs["catalog/"+source+"/name"] != pos || a.resume.inputs[child] != other || a.resume.restoreInputs[child] != other || a.resume.focus != child || a.resume.restoreFocus != child {
+	if a.resume.input.Positions()["catalog/"+source+"/name"] != pos || a.resume.input.Positions()[child] != other || a.resume.input.Pending()[child] != other || a.resume.input.Focus() != child || a.resume.input.Restoring() != child {
 		t.Fatal("parent alias captured another repository component identity")
 	}
 }

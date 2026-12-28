@@ -481,7 +481,7 @@ func (r *behaviorRun) step(s recordedStep) {
 			r.requests++
 			args["requestId"] = fmt.Sprintf("recorded-%d", r.requests)
 		}
-		args["repository"], args["page"] = r.a.repositoryCommandKey(r.a.current()), r.a.current().current().id
+		args["repository"], args["page"] = r.a.repositoryCommandKey(r.a.current()), r.a.current().current().ID()
 		request.Arguments, _ = json.Marshal(args)
 	}
 	result := r.a.ExecuteUICommand(request)
@@ -587,7 +587,7 @@ func (r *behaviorRun) arguments(text string) string {
 			}
 			return strconv.Quote(strings.TrimSpace(string(out)))
 		case "draft":
-			return strconv.Quote(r.a.current().current().id + "/todo:new")
+			return strconv.Quote(r.a.current().current().ID() + "/todo:new")
 		case "last":
 			v = r.result.Data
 		case "state":
@@ -735,7 +735,7 @@ func TestRecordedOldWorkspace(t *testing.T) {
 		// Scroll every list and body, so that positions are restored too.
 		window := ui.NewTester(r.a.view, 1000, 420)
 		for i := range r.a.current().pages.Len() {
-			r.step(recordedStep{command: "page.activate", args: fmt.Sprintf(`{"page":%q}`, r.a.current().pages.At(i).id)})
+			r.step(recordedStep{command: "page.activate", args: fmt.Sprintf(`{"page":%q}`, r.a.current().pages.At(i).ID())})
 			for range 3 {
 				window.Frame()
 				r.settle()
@@ -749,7 +749,7 @@ func TestRecordedOldWorkspace(t *testing.T) {
 			r.settle()
 			window.Frame()
 		}
-		r.step(recordedStep{command: "page.activate", args: fmt.Sprintf(`{"page":%q}`, r.a.current().pages.At(0).id)})
+		r.step(recordedStep{command: "page.activate", args: fmt.Sprintf(`{"page":%q}`, r.a.current().pages.At(0).ID())})
 		r.stop()
 		for name, file := range files {
 			saved, err := os.ReadFile(file)

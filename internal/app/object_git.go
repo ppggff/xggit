@@ -30,7 +30,7 @@ func (a *App) finishObjectGit(req automation.Request, p *cli.GitPlan, data cli.D
 		Sources: a.cliSources(), Check: a.checkObjectView, UI: a.executeCLIUI, Submit: a.submitObject, Open: a.openObjectRef,
 		Current: func() (string, string, string) {
 			s := a.current()
-			return a.cliViewToken(s, s.current()), a.collaborationSpace(s), s.current().id
+			return a.cliViewToken(s, s.current()), a.collaborationSpace(s), s.current().ID()
 		},
 	})
 }

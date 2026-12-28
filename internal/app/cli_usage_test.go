@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 	"xggit/internal/feature/clipboard"
+	"xggit/internal/feature/workspace"
 
 	"xggit/internal/automation"
 	"xggit/internal/cmdexec"
@@ -27,7 +28,7 @@ func TestCLIUsageDraftSaveCopyAndDisable(t *testing.T) {
 	if a.automationState().UsageRecording || a.automation.server != nil {
 		t.Fatal("draft started recording")
 	}
-	a.resume = &workspaceRuntime{inputs: map[string]inputPosition{}}
+	a.resume = &workspaceRuntime{input: workspace.NewInputs(map[string]inputPosition{}, "", nil, "")}
 	raw, err := a.workspaceSnapshot()
 	if err != nil {
 		t.Fatal(err)

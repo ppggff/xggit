@@ -29,8 +29,8 @@ func (h blameHost) Page() blame.Page {
 	v.Reading = p.restorePending() || p.primaryJob.Busy
 	v.Unfinished = p.restoreUnfinished()
 	v.Elsewhere = s.pages.Len() > 0 && p.repo.Location() != s.pages.At(0).repo.Location()
-	if p.kind == pagekind.Blame {
-		v.Open, v.Revision, v.Path, v.Read = true, p.sourceRev, p.currentPath, p.primaryJob.Seq
+	if p.Kind() == pagekind.Blame {
+		v.Open, v.Revision, v.Path, v.Read = true, p.SourceRevision(), p.CurrentPath(), p.primaryJob.Seq
 		v.Lines, v.Selection = resultProjectionToken(p), resultSelectionToken(p)
 		v.State = p.blame.WithPosition(p.blameViewport())
 	}
@@ -51,7 +51,7 @@ func (h blameHost) StopOpening() {
 // this page shows.
 func opensFromBlame(e *cmdexec.Execution, p *page) bool {
 	v := locateOf(e)
-	return v != nil && v.from != nil && v.source == p && p.kind == pagekind.Blame && e.Kernel.Running()
+	return v != nil && v.from != nil && v.source == p && p.Kind() == pagekind.Blame && e.Kernel.Running()
 }
 
 func (p *page) blameComponentPose() (blameui.Report, bool) {
@@ -113,15 +113,15 @@ func (p *page) saveWaitingBlame(v *savedPage) {
 }
 
 func (a *App) blameColumnsState(p *page) *feature.ColumnsState {
-	if p.kind != pagekind.Blame {
+	if p.Kind() != pagekind.Blame {
 		return nil
 	}
-	return feature.NewColumnsState(tablecolumns.Columns(a.tabLayouts[p.kind].Primary))
+	return feature.NewColumnsState(tablecolumns.Columns(a.tabLayouts[p.Kind()].Primary))
 }
 
 // blameNavigationState is nil for other pages.
 func (a *App) blameNavigationState(p *page) *blame.Navigation {
-	if p.kind != pagekind.Blame {
+	if p.Kind() != pagekind.Blame {
 		return nil
 	}
 	v := p.blame.Navigation(resultProjectionToken(p), resultSelectionToken(p))

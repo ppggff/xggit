@@ -320,3 +320,8 @@ func (v *Opening) TaskGuard(generation uint64) cmdkernel.Guard {
 	return cmdkernel.Guard{Requests: []cmdkernel.RequestFence{{Lane: "auxiliary-job", Generation: generation}}}
 }
 func (v *Opening) Apply(h Host, e *cmdexec.Execution) error { return h.OpenMessage(e, *v) }
+
+// HistoryMessage addresses the selected result, including a background tab.
+func HistoryMessage(owner cmdexec.Address, row int, visible func(int) string) MessageRequest {
+	return MessageRequest{Address: Address{Repository: owner.Repository, Page: owner.Page}, Target: visible(row)}
+}

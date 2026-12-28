@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 	"xggit/internal/feature/navigator"
+	"xggit/internal/feature/pages"
 	"xggit/internal/feature/search"
 	"xggit/internal/operation"
 	"xggit/internal/pagekind"
@@ -32,16 +33,24 @@ func typedRecentFixture(t *testing.T, a *App, kind string) navVisit {
 	}
 	s := a.current()
 	p := newPage(s.repo, kind, "compare")
-	p.Comparison = gitread.Comparison{Old: s.current().commit.Parents[0], New: s.repo.Head}
+	p.installPageState(p.WithComparison(gitread.Comparison{Old: s.current().Commit().Parents[0], New: s.repo.Head}))
 	switch kind {
 	case "compare-empty":
-		p.Comparison.Old = p.Comparison.New
+		{
+			updatedComparison := p.Comparison()
+			updatedComparison.Old = p.Comparison().New
+			p.installPageState(p.WithComparison(updatedComparison))
+		}
 	case "source":
-		p.Comparison.Old = ""
-		p.currentPath = "other.txt"
-		p.mode = 1
+		{
+			updatedComparison := p.Comparison()
+			updatedComparison.Old = ""
+			p.installPageState(p.WithComparison(updatedComparison))
+		}
+		p.installPageState(p.WithPath("other.txt"))
+		p.installPageState(p.WithMode(1))
 	case "search", "search-none", "search-blank", "search-subset", "search-regexp":
-		p.kind, p.sourceRev = "search", s.repo.Head
+		p.installPageState(p.WithKind("search").WithRevision(s.repo.Head))
 		text, re := "new", false
 		switch kind {
 		case "search-none":
@@ -54,7 +63,7 @@ func typedRecentFixture(t *testing.T, a *App, kind string) navVisit {
 		case "search-regexp":
 			text, re = "^n.w$", true
 		}
-		hits, err := s.repo.Grep(context.Background(), p.sourceRev, text, gitread.SearchOptions{Regexp: re, WithRanges: true})
+		hits, err := s.repo.Grep(context.Background(), p.SourceRevision(), text, gitread.SearchOptions{Regexp: re, WithRanges: true})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -100,10 +109,10 @@ func TestRecentCompareSearchRebuildRealGit(t *testing.T) {
 					t.Fatal(got)
 				}
 				p := s.current()
-				if p == origin || p.kind != v.PageKind || navPageLocator(p) != v.Target || s.pages.Len() != 2 || origin.files.Options().Filter() != "origin draft" {
+				if p == origin || p.Kind() != v.PageKind || navPageLocator(p) != v.Target || s.pages.Len() != 2 || origin.files.Options().Filter() != "origin draft" {
 					t.Fatal("wrong reconstruction")
 				}
-				if p.kind == "search" {
+				if p.Kind() == "search" {
 					if p.timeline.Draft().Text() != v.PageTarget.Text || p.timeline.Draft().Regexp() != v.PageTarget.Regexp || !p.search.Shown() {
 						t.Fatal("submitted closed draft or no applied query")
 					}
@@ -118,10 +127,10 @@ func TestRecentCompareSearchRebuildRealGit(t *testing.T) {
 					if p.files.Len() != 0 || p.info.Notice() == "" {
 						t.Fatal("empty comparison failed")
 					}
-				} else if p.currentPath == "" || !p.hasSource() {
+				} else if p.CurrentPath() == "" || !p.hasSource() {
 					t.Fatal("no primary file content")
 				}
-				if kind == "source" && (p.currentPath != "other.txt" || p.preview != 1 || p.mode != 1) {
+				if kind == "source" && (p.CurrentPath() != "other.txt" || p.Preview() != 1 || p.Mode() != 1) {
 					t.Fatal("source identity or mode")
 				}
 				// Exact reuse is synchronous and retains live page state.
@@ -248,7 +257,7 @@ func TestRecentCompareSearchLatePublicationAndCancellation(t *testing.T) {
 					s.repo = &gitread.Repo{Common: "/changed/.git", Path: s.repo.Path}
 				case "switch-page":
 					s.pages.Append(newPage(s.repo, "other", "compare"))
-					a.invokeCommand("page.activate", "test", cmdexec.Address{Page: s.pages.At(1).id})
+					a.invokeCommand("page.activate", "test", cmdexec.Address{Page: s.pages.At(1).ID()})
 				case "replay-search":
 					record := search.Record{Mode: "code", Worktree: filepath.Join(t.TempDir(), "missing-worktree"), Revision: s.repo.Head, Query: gitread.Query{Text: "later"}}
 					record.ID = record.Identified().ID
@@ -343,13 +352,13 @@ func TestRecentCompareSearchWorkspaceRestoreDoesNotReplay(t *testing.T) {
 					t.Fatal("restore timeout")
 				}
 			}
-			if q.id != p.id || q.timeline.Draft().Text() != p.timeline.Draft().Text() || q.files.Options().Filter() != p.files.Options().Filter() || navPageLocator(q) != v.Target || b.commands.Len() != 0 || len(b.actions.Snapshot()) != 0 {
+			if q.ID() != p.ID() || q.timeline.Draft().Text() != p.timeline.Draft().Text() || q.files.Options().Filter() != p.files.Options().Filter() || navPageLocator(q) != v.Target || b.commands.Len() != 0 || len(b.actions.Snapshot()) != 0 {
 				t.Fatal("workspace lost reading/draft or replayed command", capturePage(q))
 			}
 			if kind == "search-subset" && (!reflect.DeepEqual(p.search.Subset(), q.search.Subset()) || q.search.Query().Text != v.PageTarget.Text || len(q.search.Matches()) != 1) {
 				t.Fatal("subset restore changed target")
 			}
-			if kind == "source" && (q.currentPath != "other.txt" || !q.hasSource() || q.mode != 1) {
+			if kind == "source" && (q.CurrentPath() != "other.txt" || !q.hasSource() || q.Mode() != 1) {
 				t.Fatal("source restore")
 			}
 			if kind == "tag" && (!q.tagContent.Loaded() || q.tagContent.Info().OID != v.PageTarget.Revision || q.tagContent.Info().Name != v.PageTarget.Name) {
@@ -363,7 +372,7 @@ func TestRecentCompareSearchEnglishLabels(t *testing.T) {
 	a := &App{prefs: defaults()}
 	a.prefs.Language = "en"
 	for _, tc := range []struct{ kind, label, want string }{{"compare", "比较 · abc → def", "Compare · abc → def"}, {"compare", "文件 · 路径.go", "File · 路径.go"}, {"search", "结果选集 · 搜索内容", "Result Selection · 搜索内容"}} {
-		p := &page{kind: pagekind.Kind(tc.kind), title: tc.label}
+		p := pageProjection(nil, pages.State{}.WithKind(pagekind.Kind(tc.kind)).WithTitle(tc.label))
 		want := tc.want
 		if got := a.pageTitle(p); got != want {
 			t.Fatal("untranslated generated prefix", got, want)

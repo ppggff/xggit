@@ -30,7 +30,7 @@ func TestDetailSnapshotRetainsOnlyDisplayState(t *testing.T) {
 	p.awaitList(&savedPage{})
 	rememberDetail(p)
 	d := p.detail.shown
-	if d.detailDisplayOwner != p || !d.loadingSnapshot || d.currentPath != p.currentPath || d.fileBody.Model() == p.fileBody.Model() || d.commit.OID != p.commit.OID {
+	if d.detailDisplayOwner != p || !d.loadingSnapshot || d.CurrentPath() != p.CurrentPath() || d.fileBody.Model() == p.fileBody.Model() || d.CommitID() != p.CommitID() {
 		t.Fatal("lost displayed document")
 	}
 	if d.timeline.Len() != 0 || d.timeline.Visible() != 0 || d.historyIndex != nil || d.timeline.Query().Exact != nil || d.listTarget() != nil || d.search.Matches() != nil || d.bodySource.owner != nil || d.detail.shown != nil {
@@ -83,10 +83,10 @@ func TestPageIsolationDetailTargetDuringReadAndRecovery(t *testing.T) {
 	state := a.UIState().Repositories[0].Pages[0]
 	if contentAvailable(p) || a.diffUIState(p) != nil || !state.ReadingPending || state.SelectedTarget == nil ||
 		state.SelectedTarget.Commit != target || state.DisplayedTarget == nil ||
-		state.DisplayedTarget.Commit != old.commit.OID || state.DisplayedTarget.File != old.currentPath {
+		state.DisplayedTarget.Commit != old.CommitID() || state.DisplayedTarget.File != old.CurrentPath() {
 		t.Fatal("query or commands expose old body as new target")
 	}
-	attempt := a.ExecuteUICommand(a.pageCommandRequest("file.select", string(cmdexec.EncodeArgs(tabExample{Page: p.id, Path: "other.txt"}))))
+	attempt := a.ExecuteUICommand(a.pageCommandRequest("file.select", string(cmdexec.EncodeArgs(tabExample{Page: p.ID(), Path: "other.txt"}))))
 	if attempt.Status != "rejected" {
 		t.Fatal("old displayed file could be selected during the new read", attempt)
 	}
@@ -99,11 +99,11 @@ func TestPageIsolationDetailTargetDuringReadAndRecovery(t *testing.T) {
 		bodyTextForTest(t, p, "new") == oldText || a.error != "" {
 		t.Fatal("file list and Diff did not switch together", a.error)
 	}
-	if p.commit.OID != target || a.UIState().Repositories[0].Pages[0].DisplayedTarget.Commit != target {
+	if p.CommitID() != target || a.UIState().Repositories[0].Pages[0].DisplayedTarget.Commit != target {
 		t.Fatal("displayed target differs from selection")
 	}
 	rememberDetail(p)
-	p.detail.next.selected = true
+	p.detail.PendingDetail = p.detail.ExpectSelection(true)
 	if detailTargetPending(p) || displayedDetailPage(p) != p.detail.shown {
 		t.Fatal("same-target refresh did not retain existing display")
 	}

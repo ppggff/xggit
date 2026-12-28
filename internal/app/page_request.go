@@ -10,6 +10,7 @@ import (
 	"xggit/internal/feature/detail"
 	"xggit/internal/feature/export"
 	"xggit/internal/feature/pages"
+	"xggit/internal/feature/search"
 	"xggit/internal/gitread"
 	"xggit/internal/pagekind"
 )
@@ -55,22 +56,11 @@ type openingSource struct {
 
 func (h openingSource) Conditions() pages.Conditions {
 	p := h.origin
-	searchPage := p.kind == pagekind.Search
-	historyPage := hasHistory(p)
-	marked := false
-	if searchPage {
-		marked = p.search.Marked().Len() > 0
-	} else if historyPage {
-		marked = hasSelectedHistory(p)
-	}
-	return pages.Conditions{
+	return p.OpeningConditions(pages.OpeningFacts{
 		RestoreUnfinished: p.restoreUnfinished(), RestorePending: p.restorePending(), Reading: p.primaryJob.Busy, Covered: h.a.workspaceModalOpen(),
-		DetailPending: detailTargetPending(p), Module: p.file.Mode == "160000" || p.fileBody.Module() != nil,
-		CurrentPath: p.currentPath, EmptyTree: p.repo.EmptyTree,
-		Search: searchPage, History: historyPage, HistoryRow: p.timeline.Row() >= 0 && p.timeline.Row() < p.timeline.Visible(),
-		Marked: marked, Pair: p.timeline.Selected().Len() == 2 && p.Comparison.New != "" && p.Comparison.Old != "",
-		Regexp: p.timeline.Draft().Regexp(),
-	}
+		DetailPending: detailTargetPending(p), ModuleBody: p.fileBody.Module() != nil, EmptyTree: p.repo.EmptyTree,
+		SearchMarks: p.search.Marked().Len(), Row: p.timeline.Row(), Visible: p.timeline.Visible(), Selected: p.timeline.Selected().Len(), Regexp: p.timeline.Draft().Regexp(),
+	}, func() bool { return hasSelectedHistory(p) })
 }
 
 func (h openingSource) WorkingTree() gitread.Capability {
@@ -85,33 +75,20 @@ func (h openingSource) RetryGuard() error {
 }
 func (h openingSource) Locations() pages.Locations { return openingLocations{h.owner, h.origin} }
 func (h openingSource) CaptureArtifact(target string) error {
-	value, err := export.NewArtifact(artifactOrigin(h.origin, target), target)
-	if err != nil {
-		return err
-	}
-	if h.v != nil {
-		h.v.artifact = value
-	}
-	return nil
+	return pages.Capture(h.v != nil, func() (*export.Artifact, error) {
+		return export.NewArtifact(artifactOrigin(h.origin, target), target)
+	}, func(v *export.Artifact) { h.v.artifact = v })
 }
 func (h openingSource) CaptureMessage() error {
 	p := h.origin
-	message, err := h.a.resolveMessageOpen(detail.MessageRequest{Address: detail.Address{Repository: h.a.repositoryCommandKey(h.owner), Page: p.id}, Target: p.timeline.VisibleID(p.timeline.Row())})
-	if err != nil {
-		return err
-	}
-	h.v.message = message
-	return nil
+	return pages.Capture(h.v != nil, func() (*auxiliaryIntent, error) {
+		return h.a.resolveMessageOpen(detail.HistoryMessage(h.a.pageCommandArguments(h.owner, p), p.timeline.Row(), p.timeline.VisibleID))
+	}, func(v *auxiliaryIntent) { h.v.message = v })
 }
 func (h openingSource) CaptureRecord(id string) error {
-	for _, v := range h.a.prefs.Searches[recordKey(h.origin.repo)] {
-		if v.ID == id {
-			v.Query = v.Query.Whole()
-			h.v.record = &v
-			return nil
-		}
-	}
-	return fmt.Errorf("页面目标已变化，请重新选择")
+	return pages.Capture(h.v != nil, func() (*search.Record, error) {
+		return search.ReplayRecord(h.a.prefs.Searches[recordKey(h.origin.repo)], id)
+	}, func(v *search.Record) { h.v.record = v })
 }
 
 type openingLocations struct {
@@ -144,7 +121,7 @@ func (l openingLocations) Match(path, line string) error {
 func (a *App) applyPageRequest(e *cmdexec.Execution) error {
 	v := lifecycleOf(e)
 	if v.message != nil {
-		if v.route != "search.open" || v.origin == nil || v.origin.kind == pagekind.Search {
+		if v.route != "search.open" || v.origin == nil || v.origin.Kind() == pagekind.Search {
 			return fmt.Errorf("消息准备目标无效")
 		}
 		if v.message.messageRead != nil {
@@ -159,15 +136,7 @@ func (a *App) applyPageRequest(e *cmdexec.Execution) error {
 	return v.pageAction.Apply(pageDestination{a, e, v})
 }
 
-func fileLocation(p *page, file gitread.File, side int) pages.FileLocation {
-	return pages.FileLocation{Repo: p.repo, Comparison: p.Comparison, File: file, Scope: p.Scope, Side: side, Current: p.currentPath, Source: p.sourceRev}
-}
-
-func fileNavigationSide(p *page) int {
-	return fileLocation(p, p.file, p.Side).NavigationSide(p.preview, p.hasDiff())
-}
-
 func (l openingLocations) File(history bool, revision, path string) (string, string) {
 	p := l.page
-	return fileLocation(p, p.file, fileNavigationSide(p)).Open(history, revision, path)
+	return p.NavigationFile(p.repo, p.hasDiff()).Open(history, revision, path)
 }

@@ -49,9 +49,9 @@ func (h filesHost) Page() files.Page {
 // filesPage describes the list of a page for the feature.
 func (a *App) filesPage(p *page) files.Page {
 	v := files.Page{
-		State: p.files, Mode: p.mode, Comparison: p.Comparison, HighlightedPath: p.currentPath, Counting: p.statsJob.Busy, Reads: p.treeJob.Busy,
-		Side: p.Side, Scope: p.Scope, Selection: p.timeline.Selected().Revision(), Lists: readingPage(p),
-		Waiting:   p.loadingSnapshot || p.detailJob.Busy || p.detail.next.selected || p.detail.next.mode != nil,
+		State: p.files, Mode: p.Mode(), Comparison: p.Comparison(), HighlightedPath: p.CurrentPath(), Counting: p.statsJob.Busy, Reads: p.treeJob.Busy,
+		Side: p.Side(), Scope: p.Scope(), Selection: p.timeline.Selected().Revision(), Lists: readingPage(p),
+		Waiting:   p.loadingSnapshot || p.detailJob.Busy || p.detail.Next().Selected || p.detail.Next().Mode != nil,
 		Restoring: p.restoreUnfinished(),
 		Window:    a.win != nil || a.uiPost != nil,
 	}
@@ -69,7 +69,7 @@ func (h filesHost) refused() error {
 		return errors.New("当前页面不支持此阅读操作")
 	case h.owner.unavailable.Present():
 		return errors.New("仓库暂不可用，请重试")
-	case p.loadingSnapshot || p.detailJob.Busy || p.detail.next.selected || p.detail.next.mode != nil || p.restoreUnfinished():
+	case p.loadingSnapshot || p.detailJob.Busy || p.detail.Next().Selected || p.detail.Next().Mode != nil || p.restoreUnfinished():
 		return errors.New("请等待读取完成")
 	}
 	return nil
@@ -89,7 +89,7 @@ func (h filesHost) Binding() (*gitread.Binding, error) {
 }
 
 func (h filesHost) Entries() files.Entries {
-	repo, revision := h.page.repo, h.page.Comparison.New
+	repo, revision := h.page.repo, h.page.Comparison().New
 	return files.Entries{
 		Location: repo.Location(),
 		All:      func(ctx context.Context) ([]gitread.File, error) { return repo.Tree(ctx, revision) },
@@ -111,13 +111,13 @@ func (h filesHost) SetFolderRead(v files.Reading) { h.page.files = h.page.files.
 func (h filesHost) ReleaseFileFocus() { h.a.cancelKeyboardTransfer() }
 
 func (h filesHost) Columns() tablecolumns.Columns {
-	return tablecolumns.Columns(h.a.tabLayouts[h.page.kind].Files)
+	return tablecolumns.Columns(h.a.tabLayouts[h.page.Kind()].Files)
 }
 
 func (h filesHost) SetColumns(v tablecolumns.Columns) {
-	layout := h.a.tabLayouts[h.page.kind]
+	layout := h.a.tabLayouts[h.page.Kind()]
 	layout.Files = ui.TableLayout(v)
-	h.a.setTabLayout(h.page.kind, layout)
+	h.a.setTabLayout(h.page.Kind(), layout)
 }
 
 // resolveFileFolders opens or closes folders of the page that a command names.

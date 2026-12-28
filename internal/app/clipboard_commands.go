@@ -199,7 +199,7 @@ func (a *App) clipboardChoices(repository, id string) (clipboard.PageChoices, bo
 		return clipboard.PageChoices{}, false
 	}
 	return clipboard.PageChoices{
-		Refs: s.refs, Worktrees: s.worktrees, Worktree: func() string { return p.repo.Path }, Path: p.currentPath, Commit: p.commit.OID,
+		Refs: s.refs, Worktrees: s.worktrees, Worktree: func() string { return p.repo.Path }, Path: p.CurrentPath(), Commit: p.CommitID(),
 		Paths:   func() []string { return p.files.Tree().Keys() },
 		Headers: func() []copyValue { return a.copyHeaderValues(p) },
 		Blocks: func(diagram bool) []filecontent.CodeBlock {
@@ -217,7 +217,7 @@ func (a *App) clipboardChoices(repository, id string) (clipboard.PageChoices, bo
 				add(c.Key)
 			}
 		},
-		Blame: p.kind == pagekind.Blame, Lines: func() iter.Seq[gitread.BlameLine] { return p.blame.All() },
+		Blame: p.Kind() == pagekind.Blame, Lines: func() iter.Seq[gitread.BlameLine] { return p.blame.All() },
 		History: p.timeline.Len(), ID: func(i int) string { return p.timeline.ID(i) },
 	}, true
 }

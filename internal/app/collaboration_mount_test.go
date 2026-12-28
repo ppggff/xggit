@@ -4,10 +4,11 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/egoist/mygo/ui"
 	"xggit/internal/cmdexec"
 	"xggit/internal/collaboration"
 	"xggit/internal/collaborationui"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func TestCollaborationMountRejectsDetachedEvents(t *testing.T) {
@@ -28,8 +29,8 @@ func TestCollaborationMountRejectsDetachedEvents(t *testing.T) {
 			p, away, target := todo, history, "todo:new"
 			if tc.surface != "todo" {
 				p, away = history, todo
-				readRun(t, a, wait, "page.activate", cmdexec.Address{Page: p.id})
-				target = "thread:commit:" + p.commit.OID
+				readRun(t, a, wait, "page.activate", cmdexec.Address{Page: p.ID()})
+				target = "thread:commit:" + p.CommitID()
 				if tc.surface == "inline" {
 					readRun(t, a, wait, "file.select", fileSelectionInput{Path: "other.txt"})
 					anchor, err := collaborationLineAnchor(p, "new", 1, 1)
@@ -58,16 +59,16 @@ func TestCollaborationMountRejectsDetachedEvents(t *testing.T) {
 			}
 			switch tc.transition {
 			case "page":
-				readRun(t, a, wait, "page.activate", cmdexec.Address{Page: away.id})
-				readRun(t, a, wait, "page.activate", cmdexec.Address{Page: p.id})
+				readRun(t, a, wait, "page.activate", cmdexec.Address{Page: away.ID()})
+				readRun(t, a, wait, "page.activate", cmdexec.Address{Page: p.ID()})
 			case "repository":
 				readRun(t, a, wait, "repo.activate", cmdexec.Address{Repository: other.repo.Identity()})
 				readRun(t, a, wait, "repo.activate", cmdexec.Address{Repository: p.repo.Identity()})
 			case "undo":
 				ensureUndoStorage(t, a)
-				readRun(t, a, wait, "page.close", cmdexec.Address{Page: p.id})
+				readRun(t, a, wait, "page.close", cmdexec.Address{Page: p.ID()})
 				readRun(t, a, wait, "history.undo", cmdexec.Empty{})
-				if s.current() == p || s.current().id != p.id {
+				if s.current() == p || s.current().ID() != p.ID() {
 					t.Fatal("undo failed to recreate the same public page")
 				}
 			case "editor":
@@ -98,7 +99,7 @@ func TestCollaborationMountRejectsDetachedEvents(t *testing.T) {
 			}
 			a.consumeCollaborationActions(fresh, []collaborationui.Action{{ID: "collaboration.draft", Input: value}})
 			d := a.collaboration.store.Snapshot().Drafts[fresh.draft.DraftID]
-			if d.Body != value.Body || d.Page != p.id {
+			if d.Body != value.Body || d.Page != p.ID() {
 				t.Fatal("fresh composer failed to save to its original owner", a.error, d)
 			}
 		})
@@ -178,7 +179,7 @@ func TestTodoMountedStatusSharedAcrossPages(t *testing.T) {
 			}
 		}
 		if !found {
-			t.Fatal("shared revision missing from page", p.id, a.error)
+			t.Fatal("shared revision missing from page", p.ID(), a.error)
 		}
 	}
 	if !reflect.DeepEqual(first.collaborationValue(), before) || s.current() != second {
@@ -190,7 +191,7 @@ func TestTodoMountedStatusSharedAcrossPages(t *testing.T) {
 // An in-flight native composition must survive that admission attempt.
 func TestCollaborationMountHandoffBeforePanelChange(t *testing.T) {
 	a, p, _ := collaborationFixture(t)
-	target := "thread:commit:" + p.commit.OID
+	target := "thread:commit:" + p.CommitID()
 	collabRun(t, a, p, "collaboration.view", collaboration.Request{Kind: "edit", Target: target})
 	tt := ui.NewTester(a.view, 1200, 900)
 	if err := tt.Click("讨论草稿"); err != nil {
@@ -198,7 +199,7 @@ func TestCollaborationMountHandoffBeforePanelChange(t *testing.T) {
 	}
 	tt.Compose("候选", 2)
 	b := a.collaborationInputMount
-	req := collaboration.Request{Repository: b.repository, Page: p.id, Kind: "expand", Target: b.panel, Status: "true"}
+	req := collaboration.Request{Repository: b.repository, Page: p.ID(), Kind: "expand", Target: b.panel, Status: "true"}
 	// The compact header may already be open; start from its actual per-panel flag.
 	if p.notes.Expanded(b.panel) {
 		req.Status = "false"

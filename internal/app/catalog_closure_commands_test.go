@@ -231,7 +231,7 @@ func TestCatalogClosurePublishesActualSuccessorActivation(t *testing.T) {
 	a.sessions.SelectAt(0)
 	r := catalogRun(t, a, "catalog.close", map[string]any{"repository": ref.SourceID})
 	facts := presentationFacts(r, "repository.activated")
-	if a.current() != other || len(facts) != 1 || feature.LifecycleFact.In(facts[0].After).Location != otherRepo.Location() || feature.LifecycleFact.In(facts[0].After).PageID != otherPage.id {
+	if a.current() != other || len(facts) != 1 || feature.LifecycleFact.In(facts[0].After).Location != otherRepo.Location() || feature.LifecycleFact.In(facts[0].After).PageID != otherPage.ID() {
 		t.Fatal("closure silently changed the foreground without an actual activation fact")
 	}
 	for _, kind := range []string{"repository.closed", "repository.activated"} {

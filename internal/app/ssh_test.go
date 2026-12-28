@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"xggit/internal/feature/workspace"
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/connectionform"
@@ -86,7 +87,7 @@ func TestSSHCommandsSeparateEndpointIdentityAndPreserveDrafts(t *testing.T) {
 			t.Fatal("page restore lost endpoint", s)
 		}
 	}
-	a.resume = &workspaceRuntime{inputs: map[string]inputPosition{}}
+	a.resume = &workspaceRuntime{input: workspace.NewInputs(map[string]inputPosition{}, "", nil, "")}
 	editSSH(a, func(f *connections.Form) {
 		*f = connections.Form{Open: true, Address: connectionform.Address{Host: "unsent-host", Path: "/unsent/path", Git: "/custom/git", Python: "python3"}}
 	})
@@ -171,10 +172,10 @@ func TestSSHRefreshFailurePreservesReadingAndRetry(t *testing.T) {
 	}
 	s := a.current()
 	p := s.current()
-	if p.commit.OID == "" || p.currentPath == "" {
+	if p.CommitID() == "" || p.CurrentPath() == "" {
 		t.Fatal("fixture not loaded")
 	}
-	selected, file := p.commit.OID, p.currentPath
+	selected, file := p.CommitID(), p.CurrentPath()
 	p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("unsubmitted draft"))
 	ssh, err := exec.LookPath("ssh")
 	if err != nil {
@@ -191,7 +192,7 @@ func TestSSHRefreshFailurePreservesReadingAndRetry(t *testing.T) {
 	if done := wait(failed.RequestID); done.Status != "failed" {
 		t.Fatal(done)
 	}
-	if p.commit.OID != selected || p.currentPath != file || p.timeline.Draft().Text() != "unsubmitted draft" || p.timeline.Len() != 1 || p.sourceJob.Err == "" {
+	if p.CommitID() != selected || p.CurrentPath() != file || p.timeline.Draft().Text() != "unsubmitted draft" || p.timeline.Len() != 1 || p.sourceJob.Err == "" {
 		t.Fatal("failure lost reading state")
 	}
 	if err = os.WriteFile(ssh, original, 0700); err != nil {
@@ -201,7 +202,7 @@ func TestSSHRefreshFailurePreservesReadingAndRetry(t *testing.T) {
 	if done := wait(retried.RequestID); done.Status != "completed" {
 		t.Fatal(done)
 	}
-	if s.current() != p || p.commit.OID != selected || p.currentPath != file || p.timeline.Draft().Text() != "unsubmitted draft" || a.sessions.Len() != 1 {
+	if s.current() != p || p.CommitID() != selected || p.CurrentPath() != file || p.timeline.Draft().Text() != "unsubmitted draft" || a.sessions.Len() != 1 {
 		t.Fatal("retry lost reading state or applied draft")
 	}
 }

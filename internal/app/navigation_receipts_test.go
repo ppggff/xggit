@@ -6,9 +6,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/egoist/mygo/ui"
 	"xggit/internal/cmdexec"
 	"xggit/internal/graph"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func navigationJSON(t *testing.T, a *App) []byte {
@@ -57,11 +58,15 @@ func TestNavigationReceiptDedupNoPaintInferenceAndTerminalRelease(t *testing.T) 
 	// An unrecorded model difference must not become a visit just because UI is
 	// drawn. Test the real workspace frame, not a copy of consumer conditionals.
 	count, index := s.navigation.Len(), s.navigation.Index()
-	p.commit.OID = "unrecorded-difference"
+	{
+		updatedCommit := p.Commit()
+		updatedCommit.OID = "unrecorded-difference"
+		p.installPageState(p.WithCommit(updatedCommit))
+	}
 	a.refreshTheme()
 	tt := ui.NewTester(func(c *ui.Context) { a.beginWorkspaceFrame(); a.workspace(c, s) }, 1100, 800)
 	tt.Frame()
-	if s.navigation.Len() != count || s.navigation.Index() != index || s.navigation.At(index).commit.OID == p.commit.OID {
+	if s.navigation.Len() != count || s.navigation.Index() != index || s.navigation.At(index).commit.OID == p.CommitID() {
 		t.Fatal("painting inferred a navigation effect")
 	}
 }
@@ -102,7 +107,7 @@ func TestNavigationReceiptFailedCanceledAndBackgroundReadsDoNotArrive(t *testing
 			if mode == "fail" {
 				path = "missing.go"
 			}
-			r := a.ExecuteUICommand(a.pageCommandRequest("file.blame", string(cmdexec.EncodeArgs(tabExample{Revision: p.commit.OID, Path: path}))))
+			r := a.ExecuteUICommand(a.pageCommandRequest("file.blame", string(cmdexec.EncodeArgs(tabExample{Revision: p.CommitID(), Path: path}))))
 			if r.Status != "accepted" {
 				t.Fatal(r)
 			}
@@ -118,7 +123,7 @@ func TestNavigationReceiptFailedCanceledAndBackgroundReadsDoNotArrive(t *testing
 				auxiliaryRun(t, a, "page.cancel", cmdexec.Empty{})
 			}
 			if mode == "background" {
-				activated := a.ExecuteUICommand(a.pageCommandRequest("page.activate", string(cmdexec.EncodeArgs(cmdexec.Address{Page: p.id}))))
+				activated := a.ExecuteUICommand(a.pageCommandRequest("page.activate", string(cmdexec.EncodeArgs(cmdexec.Address{Page: p.ID()}))))
 				if activated.Status != "completed" {
 					t.Fatalf("activate %s: %+v", activated.Status, activated.Error)
 				}
@@ -131,7 +136,7 @@ func TestNavigationReceiptFailedCanceledAndBackgroundReadsDoNotArrive(t *testing
 				}
 			}
 			if !reflect.DeepEqual(before, navigationJSON(t, a)) {
-				t.Fatal("unarrived body changed MRU/trail", mode, destination.id)
+				t.Fatal("unarrived body changed MRU/trail", mode, destination.ID())
 			}
 		})
 	}
@@ -169,7 +174,7 @@ func TestNavigationReceiptBackRefreshAndColdRecoveryKeepForwardTrail(t *testing.
 	// Explicit cold forward hydrates the existing entry without extending it.
 	fwd := a.ExecuteUICommand(a.pageCommandRequest("navigation.forward", `{}`))
 	finishHistorySelection(t, a, q, fwd)
-	if s.navigation.Len() != count || s.navigation.Can(1) || p.commit.OID != p.timeline.ID(0) {
+	if s.navigation.Len() != count || s.navigation.Can(1) || p.CommitID() != p.timeline.ID(0) {
 		t.Fatal("cold forward lost restored target")
 	}
 	final, _ := json.Marshal(a.prefs.NavigatorRecent)
@@ -183,7 +188,7 @@ func TestNavigationReceiptPrimaryHistoryKeepsSidebarRecent(t *testing.T) {
 	a.prefs.Recent[p.repo.Identity()] = nil
 	readRun(t, a, wait, "history.search", historyMenuInput{Kind: "message", Query: cmdexec.Text("First")})
 	rows := a.prefs.Recent[p.repo.Identity()]
-	if len(rows) != 1 || rows[0].Target != p.commit.OID || rows[0].Label != "First" {
+	if len(rows) != 1 || rows[0].Target != p.CommitID() || rows[0].Label != "First" {
 		t.Fatal("primary chosen commit was not consumed", rows)
 	}
 }
@@ -243,11 +248,11 @@ func TestNavigationReceiptColdPageActivationKeepsSavedDestination(t *testing.T) 
 	a, p, q := historyReadFixture(t)
 	s := a.current()
 	cold := newPage(p.repo, "cold blame", "blame")
-	saved := savedPage{PageID: cold.id, Kind: "blame", Path: p.repo.Location(), SourceRev: p.repo.Head, CurrentPath: "README.md"}
+	saved := savedPage{PageID: cold.ID(), Kind: "blame", Path: p.repo.Location(), SourceRev: p.repo.Head, CurrentPath: "README.md"}
 	applyPageInputs(cold, saved)
 	cold.awaitRestore(&saved)
 	s.pages.Append(cold)
-	r := auxiliaryRun(t, a, "page.activate", cmdexec.Address{Page: cold.id})
+	r := auxiliaryRun(t, a, "page.activate", cmdexec.Address{Page: cold.ID()})
 	n := &s.navigation
 	if n.At(n.Index()).page != cold || n.At(n.Index()).saved == nil || n.At(n.Index()).saved.SourceRev != p.repo.Head {
 		t.Fatal("cold activated destination not saved")
@@ -273,12 +278,12 @@ func TestNavigationReceiptColdIdentityKeepsSnapshotUntilHistoryBody(t *testing.T
 	s := a.current()
 	cold := newPage(p.repo, "cold revision", "revision")
 	saved := capturePage(p)
-	saved.PageID = cold.id
+	saved.PageID = cold.ID()
 	saved.Kind = "revision"
 	applyPageInputs(cold, saved)
 	cold.awaitRestore(&saved)
 	s.pages.Append(cold)
-	auxiliaryRun(t, a, "page.activate", cmdexec.Address{Page: cold.id})
+	auxiliaryRun(t, a, "page.activate", cmdexec.Address{Page: cold.ID()})
 	select {
 	case identity := <-q:
 		identity()

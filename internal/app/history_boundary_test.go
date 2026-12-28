@@ -50,10 +50,10 @@ func TestHistoryLocationUsesThePageRepositoryAndLiveSidebar(t *testing.T) {
 	old := s.repo
 	s.repo = other
 	defer func() { s.repo = old }()
-	if owner, found, err := a.historySelectionPage(cmdexec.Address{Page: p.id, Repository: old.Identity()}); err != nil || owner != s || found != p || s.repo != other {
+	if owner, found, err := a.historySelectionPage(cmdexec.Address{Page: p.ID(), Repository: old.Identity()}); err != nil || owner != s || found != p || s.repo != other {
 		t.Fatal("original page rejected or active owner overwritten", err)
 	}
-	if _, _, err := a.historySelectionPage(cmdexec.Address{Page: p.id, Repository: other.Identity()}); err == nil {
+	if _, _, err := a.historySelectionPage(cmdexec.Address{Page: p.ID(), Repository: other.Identity()}); err == nil {
 		t.Fatal("accepted the repository of the replacement source")
 	}
 	s.repo = old
@@ -65,10 +65,10 @@ func TestHistoryLocationUsesThePageRepositoryAndLiveSidebar(t *testing.T) {
 			break
 		}
 	}
-	if v, err := a.resolveSidebarLocation(sidebar.Navigate{Direction: "activate", Page: p.id, Target: key}); err != nil || v == nil || key == "" || v.sideKey != key {
+	if v, err := a.resolveSidebarLocation(sidebar.Navigate{Direction: "activate", Page: p.ID(), Target: key}); err != nil || v == nil || key == "" || v.sideKey != key {
 		t.Fatal("live sidebar selection rejected", key, v, err)
 	}
-	if _, err := a.resolveSidebarLocation(sidebar.Navigate{Direction: "activate", Page: p.id, ProjectionToken: "stale"}); err == nil || !strings.Contains(err.Error(), "侧栏视图已变化") {
+	if _, err := a.resolveSidebarLocation(sidebar.Navigate{Direction: "activate", Page: p.ID(), ProjectionToken: "stale"}); err == nil || !strings.Contains(err.Error(), "侧栏视图已变化") {
 		t.Fatal("sidebar admitted a stale location", err)
 	}
 	if _, err := a.resolveSidebarLocation(sidebar.Navigate{Direction: "activate", Page: "stale"}); err == nil || !strings.Contains(err.Error(), "侧栏仓库已变化") {

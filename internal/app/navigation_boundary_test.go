@@ -6,6 +6,7 @@ import (
 	"xggit/internal/bookmark"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
+	"xggit/internal/feature/workspace"
 	"xggit/internal/navigationcommand"
 	"xggit/internal/navigationui"
 	"xggit/internal/navigationview"
@@ -281,10 +282,10 @@ func TestNavigationSameReportSelectionPrefixStillActivatesOriginalTarget(t *test
 }
 func TestNavigationSnapshotInstallDoesNotRequestFocusOrReplay(t *testing.T) {
 	a := sidebarFixture(t)
-	a.resume = &workspaceRuntime{panels: &savedPanels{savedNavigator: savedNavigator{Palette: true, NavigatorQuery: "draft", NavigatorSelection: "missing", NavigatorCategory: ""}}, restoreFocus: "repo/retained/input"}
+	a.resume = &workspaceRuntime{panels: &savedPanels{savedNavigator: savedNavigator{Palette: true, NavigatorQuery: "draft", NavigatorSelection: "missing", NavigatorCategory: ""}}, input: workspace.NewInputs(nil, "", nil, "repo/retained/input")}
 	roots := a.commands.Len()
 	a.restorePanels()
-	if !a.navigator.Open() || a.navigator.Query() != "draft" || a.navigator.SelectedID() != "missing" || a.navigator.Category() != "全部" || a.navigator.Focus() || a.resume.restoreFocus != "repo/retained/input" || a.commands.Len() != roots {
+	if !a.navigator.Open() || a.navigator.Query() != "draft" || a.navigator.SelectedID() != "missing" || a.navigator.Category() != "全部" || a.navigator.Focus() || a.resume.input.Restoring() != "repo/retained/input" || a.commands.Len() != roots {
 		t.Fatal("snapshot replayed command or requested fresh focus")
 	}
 	_ = ui.NewTester(a.paletteView, 700, 600)

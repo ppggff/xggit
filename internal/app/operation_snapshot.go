@@ -41,10 +41,10 @@ func (a *App) operationState(s *session, target ...*page) []byte {
 		if p != nil {
 			state.Included = state.References(p.timeline.IncludedCount(), p.timeline.Included)
 			state.Hidden = state.References(p.timeline.HiddenCountRefs(), p.timeline.Hidden)
-			state.PageID = p.id
+			state.PageID = p.ID()
 			// Only active inputs and identities enter the record.
 			state.AppliedQuery = state.BoundedQuery(p.timeline.LimitedQuery)
-			v := savedPage{PageID: p.id, Title: p.title, Kind: p.kind, Path: p.repo.Location(), Query: state.AppliedQuery, Commit: p.commit.OID, Comparison: p.Comparison, CurrentPath: p.currentPath, SourceRev: p.sourceRev, Scope: p.Scope, Mode: p.mode, Preview: p.preview, Side: p.Side, Parent: p.info.Parent(), OnlyFile: p.onlyFile, FullContext: p.fileBody.Full(), SearchText: p.savedSearchText(), SearchKind: p.timeline.Draft().Kind(), SearchRegexp: p.timeline.Draft().Regexp(), ArtifactKind: p.fileBody.ArtifactKind()}
+			v := savedPage{PageID: p.ID(), Title: p.Title(), Kind: p.Kind(), Path: p.repo.Location(), Query: state.AppliedQuery, Commit: p.CommitID(), Comparison: p.Comparison(), CurrentPath: p.CurrentPath(), SourceRev: p.SourceRevision(), Scope: p.Scope(), Mode: p.Mode(), Preview: p.Preview(), Side: p.Side(), Parent: p.info.Parent(), OnlyFile: p.OnlyFile(), FullContext: p.fileBody.Full(), SearchText: p.savedSearchText(), SearchKind: p.timeline.Draft().Kind(), SearchRegexp: p.timeline.Draft().Regexp(), ArtifactKind: p.fileBody.ArtifactKind()}
 			v.Query.Text, v.Query.Kind, v.Query.Regexp = shownHistorySearch(p)
 			state.LimitText(&state.AppliedQuery.Text, &v.Query.Text, &v.SearchText)
 			v.InfoOpen = p.info.Info()
@@ -62,7 +62,7 @@ func (a *App) operationState(s *session, target ...*page) []byte {
 			if p.restorePending() {
 				v = pageSnapshot(p)
 			}
-			v.PageID = p.id
+			v.PageID = p.ID()
 			v.Query = state.BoundedQuery(v.Query.LimitLists)
 			state.LimitPage(&v.SearchSubset, &v.Selected, &v.OpenDirs, &v.Folds)
 			state.LimitText(&v.Query.Text, &v.SearchText, &v.Notice)

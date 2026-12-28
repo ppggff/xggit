@@ -54,7 +54,7 @@ func TestIdentityMenuIntentPublishesActualQueryAndKeepsSource(t *testing.T) {
 		if newTab {
 			mode = "new"
 		}
-		a.invokePageCommand("identity.search", "menu", s, p, focusExample{Kind: "author", Query: cmdexec.Text(searchterm.Identity(p.commit.Author, p.commit.Identity().Email)), Name: p.commit.Author, Mode: mode})
+		a.invokePageCommand("identity.search", "menu", s, p, focusExample{Kind: "author", Query: cmdexec.Text(searchterm.Identity(p.Commit().Author, p.Commit().Identity().Email)), Name: p.Commit().Author, Mode: mode})
 		if a.commands.Len() != before+1 {
 			t.Fatal("identity menu did not admit one formal intent")
 		}
@@ -120,7 +120,7 @@ func TestRecordedSearchReplaysFrozenQueryAndVersion(t *testing.T) {
 	p.timeline = p.timeline.WithQuery(gitread.Query{Tips: []string{"version"}, Exact: []string{"id"}, Text: "old", Kind: "作者", Regexp: true, Path: "src", Filters: []gitread.HistoryFilter{{Path: "docs", Since: "2026-01-01"}}})
 	v := makeSearchRecord(s, p, p.timeline.Query(), false)
 	q := prepareRecordedSearch(r, v)
-	if q.kind != "revision" || q.timeline.Draft().Text() != "old" || !q.timeline.Draft().Regexp() || !reflect.DeepEqual(q.timeline.Query().Filters, v.Query.Filters) || q.timeline.Query().Tips[0] != "version" {
+	if q.Kind() != "revision" || q.timeline.Draft().Text() != "old" || !q.timeline.Draft().Regexp() || !reflect.DeepEqual(q.timeline.Query().Filters, v.Query.Filters) || q.timeline.Query().Tips[0] != "version" {
 		t.Fatal(q)
 	}
 	changed := v
@@ -129,11 +129,11 @@ func TestRecordedSearchReplaysFrozenQueryAndVersion(t *testing.T) {
 	if changed.Identified().ID == v.ID {
 		t.Fatal("scope omitted from ID")
 	}
-	p.sourceRev = "WORKTREE"
+	p.installPageState(p.WithRevision("WORKTREE"))
 	p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("code").WithRegexp(true))
 	v = makeSearchRecord(s, p, gitread.Query{Text: "code", Regexp: true}, true)
 	q = prepareRecordedSearch(r, v)
-	if q.kind != "search" || q.sourceRev != "WORKTREE" || q.timeline.Draft().Text() != "code" || !q.timeline.Draft().Regexp() {
+	if q.Kind() != "search" || q.SourceRevision() != "WORKTREE" || q.timeline.Draft().Text() != "code" || !q.timeline.Draft().Regexp() {
 		t.Fatal(q)
 	}
 }

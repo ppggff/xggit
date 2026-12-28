@@ -31,7 +31,7 @@ func recentHistoryFixture(t *testing.T, a *App, kind string) navVisit {
 		q.Text = "no-such-history-message"
 	case "exact":
 		q.Kind, q.Text = "提交", ""
-		q.Exact = []string{s.current().commit.Parents[0]}
+		q.Exact = []string{s.current().Commit().Parents[0]}
 	case "follow":
 		q.Kind, q.Text, q.Path, q.Follow = "提交", "", "other.txt", true
 	case "legacy-path-date":
@@ -53,7 +53,7 @@ func recentHistoryFixture(t *testing.T, a *App, kind string) navVisit {
 		t.Fatal(err)
 	}
 	init(p)
-	p.title = "提交信息 · stored query"
+	p.installPageState(p.WithTitle("提交信息 · stored query"))
 	p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("unsubmitted closed draft").WithFilter(gitread.HistoryFilter{Path: "../unsubmitted"}))
 	// A located/paged window is not part of the target.
 	{
@@ -95,7 +95,7 @@ func TestRecentHistoryRebuildRealGit(t *testing.T) {
 					t.Fatal(got)
 				}
 				p := a.current().current()
-				if navPageLocator(p) != v.Target || !reflect.DeepEqual(navigator.CanonicalQuery(p.timeline.Query()), *v.PageTarget.Query) || p.timeline.Draft().Text() != v.PageTarget.Query.Text || p.timeline.Draft().Filter() != (gitread.HistoryFilter{}) || p.timeline.Start() != 0 || p.title != v.Label {
+				if navPageLocator(p) != v.Target || !reflect.DeepEqual(navigator.CanonicalQuery(p.timeline.Query()), *v.PageTarget.Query) || p.timeline.Draft().Text() != v.PageTarget.Query.Text || p.timeline.Draft().Filter() != (gitread.HistoryFilter{}) || p.timeline.Start() != 0 || p.Title() != v.Label {
 					t.Fatal("wrong applied query", p.timeline.Query(), p.timeline.Draft().Text())
 				}
 				want := 1
@@ -108,13 +108,13 @@ func TestRecentHistoryRebuildRealGit(t *testing.T) {
 				if p.timeline.Len() != want || p.historyIndex == nil || p.timeline.Visible() != want {
 					t.Fatal("wrong results", kind, p.timeline.Len(), want)
 				}
-				if want > 0 && (p.commit.OID != p.timeline.ID(0) || p.timeline.Selected().Len() != 1 || p.timeline.Row() != 0 || p.timeline.AppliedFilter() == nil) {
+				if want > 0 && (p.CommitID() != p.timeline.ID(0) || p.timeline.Selected().Len() != 1 || p.timeline.Row() != 0 || p.timeline.AppliedFilter() == nil) {
 					t.Fatal("initial selection missing")
 				}
-				if (kind == "exact" || kind == "path-condition") && p.commit.OID != origin.commit.Parents[0] {
+				if (kind == "exact" || kind == "path-condition") && p.CommitID() != origin.Commit().Parents[0] {
 					t.Fatal("wrong selected commit")
 				}
-				if kind == "empty" && (p.timeline.Row() != -1 || p.commit.OID != "" || p.timeline.Selected().Len() != 0) {
+				if kind == "empty" && (p.timeline.Row() != -1 || p.CommitID() != "" || p.timeline.Selected().Len() != 0) {
 					t.Fatal("empty query inherited selection")
 				}
 				p.files, p.timeline = p.files.WithOptions(p.files.Options().WithFilter("live filter")), p.timeline.WithDraft(p.timeline.Draft().WithText("live draft"))
@@ -135,7 +135,7 @@ func TestRecentHistoryUsesCurrentLoadPolicyAndFrozenTips(t *testing.T) {
 		t.Run(mode, func(t *testing.T) {
 			a, origin, wait := readingFixture(t)
 			v := recentHistoryFixture(t, a, "author")
-			recentTagGit(t, a, "update-ref", "refs/heads/"+origin.repo.Branch, origin.commit.Parents[0])
+			recentTagGit(t, a, "update-ref", "refs/heads/"+origin.repo.Branch, origin.Commit().Parents[0])
 			before := viewerFingerprint(t, origin.repo.Path)
 			a.prefs.HistoryBatch, a.prefs.AutoHistoryLimit = 1, 0
 			if mode == "all" {
@@ -150,7 +150,7 @@ func TestRecentHistoryUsesCurrentLoadPolicyAndFrozenTips(t *testing.T) {
 			if mode == "paged" {
 				want = 1
 			}
-			if p.timeline.Len() != want || p.timeline.More() != (mode == "paged") || p.timeline.ID(0) != origin.commit.OID || navPageLocator(p) != v.Target {
+			if p.timeline.Len() != want || p.timeline.More() != (mode == "paged") || p.timeline.ID(0) != origin.CommitID() || navPageLocator(p) != v.Target {
 				t.Fatal("policy or branch movement changed target", p.timeline.Query(), p.timeline.Commits())
 			}
 			if !reflect.DeepEqual(before, viewerFingerprint(t, origin.repo.Path)) {
@@ -228,14 +228,14 @@ func TestRecentHistoryOrdinaryEntriesRecordOnlySuccess(t *testing.T) {
 			a.uiPost = func(fn func()) { queue <- fn }
 			switch entry {
 			case "selection":
-				result := a.ExecuteUICommand(a.pageExportRequest("results.open", cmdexec.Address{Page: origin.id}))
+				result := a.ExecuteUICommand(a.pageExportRequest("results.open", cmdexec.Address{Page: origin.ID()}))
 				if result.Status != "accepted" {
 					t.Fatal("formal result tab failed", result.Status, result.Error)
 				}
 			case "identity":
-				a.invokePageCommand("identity.search", "menu", s, origin, focusExample{Kind: "author", Query: cmdexec.Text(searchterm.Identity(origin.commit.Author, origin.commit.Identity().Email)), Name: origin.commit.Author, Mode: "new"})
+				a.invokePageCommand("identity.search", "menu", s, origin, focusExample{Kind: "author", Query: cmdexec.Text(searchterm.Identity(origin.Commit().Author, origin.Commit().Identity().Email)), Name: origin.Commit().Author, Mode: "new"})
 			case "outside-filter":
-				a.invokeCommand("history.locate", "button", refExample{Repository: s.repo.Identity(), Page: s.pages.At(0).id, Worktree: s.repo.Path, Target: origin.commit.Parents[0]})
+				a.invokeCommand("history.locate", "button", refExample{Repository: s.repo.Identity(), Page: s.pages.At(0).ID(), Worktree: s.repo.Path, Target: origin.Commit().Parents[0]})
 			}
 			for _, v := range a.prefs.NavigatorRecent.All() {
 				if v.PageKind == "revision" {
@@ -252,7 +252,7 @@ func TestRecentHistoryOrdinaryEntriesRecordOnlySuccess(t *testing.T) {
 				}
 			}
 			p := s.current()
-			if p.kind != "revision" || a.prefs.NavigatorRecent.Len() == 0 || a.prefs.NavigatorRecent.At(0).PageKind != "revision" || a.prefs.NavigatorRecent.At(0).Target != navPageLocator(p) {
+			if p.Kind() != "revision" || a.prefs.NavigatorRecent.Len() == 0 || a.prefs.NavigatorRecent.At(0).PageKind != "revision" || a.prefs.NavigatorRecent.At(0).Target != navPageLocator(p) {
 				t.Fatal("ordinary entry not recorded")
 			}
 			saved, _ := json.Marshal(a.prefs.NavigatorRecent)

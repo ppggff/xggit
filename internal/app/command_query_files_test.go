@@ -5,11 +5,12 @@ import (
 	"testing"
 	"xggit/internal/feature/cli"
 
-	"github.com/egoist/mygo/ui"
 	"xggit/internal/address"
 	"xggit/internal/automation"
 	"xggit/internal/cmdexec"
 	"xggit/internal/filetreeview"
+
+	"github.com/egoist/mygo/ui"
 )
 
 const queryFilesURI = "xggit://ui/current/files"
@@ -210,7 +211,7 @@ func TestCommandQueryFileRowIdentity(t *testing.T) {
 	readRun(t, a, f.wait, "file.select", fileSelectionInput{Path: name})
 	change := row()
 	patch, err := address.Parse(change["address"].(string))
-	if err != nil || patch.Path != "diff/"+name || change["status"] != "M" || patch.Get("new") != p.repo.Head || patch.Get("old") != p.commit.Parents[0] {
+	if err != nil || patch.Path != "diff/"+name || change["status"] != "M" || patch.Get("new") != p.repo.Head || patch.Get("old") != p.ParentAt(0) {
 		t.Fatal("unexpected patch row", change)
 	}
 	readRun(t, a, f.wait, "file.view", displayExample{Mode: "source"})

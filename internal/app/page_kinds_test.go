@@ -24,14 +24,16 @@ func TestPageBehaviorTable(t *testing.T) {
 		pagekind.Search:   "ready=searchReady settled=primaryCompleted details=hasMatches target=searchTarget revive=reviveSearch reopen=reopenSearch top=searchTop view=matchesView refresh=refreshSearchPage restore=restoreSearchPage",
 		pagekind.Blame:    "ready=blameShown settled=blameShown locator=blameLocator top=blameTop view=blameView refresh=refreshBlamePage restore=restoreDetailPage",
 		pagekind.Tag:      "ready=tagShown settled=hasTag target=tagTarget revive=reviveTag reopen=reopenTag top=tagTop view=tagView refresh=refreshTagPage restore=restoreTagPage",
-		pagekind.Todo:     "settled=todoSettled details=todoHasDetails top=todoTop view=todoPageView refresh=refreshTodoPage restore=restoreTodoPage",
+		pagekind.Todo:     "settled=TodoSettled details=todoHasDetails top=todoTop view=todoPageView refresh=refreshTodoPage restore=restoreTodoPage",
 		pagekind.Commit:   "settled=detailSettled view=detailView refresh=refreshDetailPage restore=restoreDetailPage",
 		"later":           "settled=detailSettled view=detailView refresh=refreshDetailPage restore=restoreDetailPage",
 	} {
 		v, has := reflect.ValueOf(behaviorOf(kind)), []string{}
 		for i := range fields.NumField() {
 			if f := v.Field(i); !f.IsNil() {
-				name := runtime.FuncForPC(f.Pointer()).Name()
+				// Generic functions use the runtime suffix "[...]". The last dot
+				// in that suffix is not a package or method separator.
+				name := strings.TrimSuffix(runtime.FuncForPC(f.Pointer()).Name(), "[...]")
 				has = append(has, fields.Field(i).Name+"="+name[strings.LastIndex(name, ".")+1:])
 			}
 		}
@@ -71,7 +73,7 @@ func TestPaneSplitKeepsItsOwnBounds(t *testing.T) {
 		{pagekind.Todo, 79, 0}, {pagekind.Todo, 80, 80}, {pagekind.Todo, 4000, 4000}, {pagekind.Todo, 4001, 0},
 		{pagekind.History, 50, 0}, {pagekind.Blame, 50, 0}, {"later", 50, 0},
 	} {
-		if got := normalizeTabLayout(tc.kind, tabLayout{PaneSplit: tc.saved}, 1, 1).PaneSplit; got != tc.want {
+		if got := tabRules().Normalize(tc.kind, tabLayout{PaneSplit: tc.saved}, 1, 1).PaneSplit; got != tc.want {
 			t.Errorf("%q %v: %v, want %v", tc.kind, tc.saved, got, tc.want)
 		}
 	}

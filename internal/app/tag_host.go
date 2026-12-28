@@ -27,7 +27,7 @@ func (a *App) tagScene(s *session, p *page) string {
 	return a.pageMountScene("tag", s, p)
 }
 func tagDocumentIdentity(p *page) string {
-	return cmdkernel.Key([]any{p.sourceRev, p.tag.Name(), p.primaryJob.Seq})
+	return cmdkernel.Key([]any{p.SourceRevision(), p.tag.Name(), p.primaryJob.Seq})
 }
 func (a *App) tagFrameToken(s *session, p *page) string {
 	return cmdkernel.Key([]any{a.tagScene(s, p), tagDocumentIdentity(p), p.tag.Moved(), p.tagContent.Loaded(), p.tagContent.Info(), p.primaryJob.Busy, p.primaryJob.Err})
@@ -36,7 +36,7 @@ func (a *App) tagFrameToken(s *session, p *page) string {
 // tagReadingValue is where the text is scrolled to: what the component shows, or
 // what is recorded while it does not show this page.
 func (p *page) tagReadingValue() pageview.Reading {
-	if p != nil && p.kind == pagekind.Tag && p.tagSource.owner == p {
+	if p != nil && p.Kind() == pagekind.Tag && p.tagSource.owner == p {
 		pose, ok := p.tagSource.native.Read()
 		if ok && pose.Ready && pose.Version == p.tag.Moved() && pose.Scene == p.tagSource.scene && pose.DocumentID == p.tagSource.document && pose.DocumentID == tagDocumentIdentity(p) && viewstate.ValidCoordinate(float64(pose.X)) && viewstate.ValidCoordinate(float64(pose.Y)) {
 			return pageview.Reading{X: pose.X, Y: pose.Y}
@@ -56,7 +56,7 @@ func (a *App) projectTag(c *ui.Context, s *session, p *page) tagFrame {
 	f := tagFrame{owner: s, page: p, guard: a.historyOwnerGuard(s, p), scene: a.tagScene(s, p), document: tagDocumentIdentity(p), token: a.tagFrameToken(s, p), requests: map[string]UICommandRequest{}}
 	paint := a.paint(c)
 	model, actions := tag.View(p.shownTag(), p.tagContent, tag.Frame{
-		Repository: s.repo.Identity(), Page: p.id,
+		Repository: s.repo.Identity(), Page: p.ID(),
 		Values: pageview.TagValues{ReadingVersion: p.tag.Moved(), Scene: f.scene, Token: f.token, DocumentID: f.document, Error: jobErrorFor(c, p.primaryReadSlot()), Reading: p.tagReadingValue()},
 		Text:   func(text string) string { return tr(c, text) },
 		Style: func(icon string) pageview.Control {

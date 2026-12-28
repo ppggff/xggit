@@ -44,7 +44,7 @@ func cliHistorySearch(s *session, p *page, view cliUIFindView) cli.Data {
 }
 
 func (a *App) cliHistoryCommand(s *session, p *page, r *automation.UIFindRequest) (string, cli.HistoryInput, error) {
-	return cli.HistoryCommand(a.repositoryCommandKey(s), p.id, r, p.enrich.state.Progress().Generation,
+	return cli.HistoryCommand(a.repositoryCommandKey(s), p.ID(), r, p.enrich.state.Progress().Generation,
 		func() string { return p.historyFilter().action }, func() cli.HistoryInput {
 			job := a.cancelArguments(p.jobRefs(s)[pageHistorySlot])
 			return cli.HistoryInput{Job: job.Job, Generation: job.Generation, Repository: job.Repository, Page: job.Page}

@@ -33,24 +33,24 @@ func TestActivityJobsNameRepositoryPageAndFile(t *testing.T) {
 		t.Error("repository", j)
 	}
 	s.locateJob = cmdexec.Slot{}
-	p.currentPath = "deep/a.go"
+	p.installPageState(p.WithPath("deep/a.go"))
 	p.detailJob = cmdexec.Slot{Busy: true, Seq: 2}
-	if j := onlyJob(t, a); j.Owner != p.id || j.Context != "repo · 历史" {
+	if j := onlyJob(t, a); j.Owner != p.ID() || j.Context != "repo · 历史" {
 		t.Error("page", j)
 	}
 	p.detailJob, p.fileJob = cmdexec.Slot{}, cmdexec.Slot{Busy: true, Seq: 3}
 	if j := onlyJob(t, a); j.Context != "repo · 历史 · deep/a.go" {
 		t.Error("file", j)
 	}
-	p.title = "源码 · deep/a.go"
+	p.installPageState(p.WithTitle("源码 · deep/a.go"))
 	if j := onlyJob(t, a); j.Context != "repo · 源码 · deep/a.go" {
 		t.Error("file of the title", j)
 	}
-	p.title, p.currentPath = "历史", ""
+	p.installPageState(p.WithTitle("历史").WithPath(""))
 	if j := onlyJob(t, a); j.Context != "repo · 历史" {
 		t.Error("no file", j)
 	}
-	p.kind, p.Scope = pagekind.Working, "staged"
+	p.installPageState(p.WithKind(pagekind.Working).WithScope("staged"))
 	if j := onlyJob(t, a); j.Context != "repo · "+a.tr(discussion.ScopeLabel("staged")) {
 		t.Error("working tree", j)
 	}
@@ -64,8 +64,8 @@ func TestActivityJobNamesTheRequestedFile(t *testing.T) {
 	if r.Status != "accepted" {
 		t.Fatal(r.Status, r.Error)
 	}
-	if j := onlyJob(t, a); p.currentPath != "README.md" || j.Name != "file" || !strings.HasSuffix(j.Context, " · other.txt") {
-		t.Error(j, p.currentPath)
+	if j := onlyJob(t, a); p.CurrentPath() != "README.md" || j.Name != "file" || !strings.HasSuffix(j.Context, " · other.txt") {
+		t.Error(j, p.CurrentPath())
 	}
 	wait(r)
 }
@@ -74,7 +74,7 @@ func TestActivityListsDetailsOfTheShownHistory(t *testing.T) {
 	a, s, p := operationFixture(t)
 	p.enrich = historyEnrichment{state: history.Enrich(p.historyIndex, history.Background{Started: time.Now(), Done: 1, Total: 9, Generation: 4, Failure: "offline"}, history.Messages{})}
 	j := onlyJob(t, a)
-	if j.Name != "history-enrich" || j.Icon != "refresh" || j.Owner != p.id || j.Generation != 4 || j.Context != "repo · 历史 offline" || j.Title != "提交信息加载失败 1 / 9" || j.Action != "重试" || j.Cancel == nil || j.Cancel.ID != "history.background" {
+	if j.Name != "history-enrich" || j.Icon != "refresh" || j.Owner != p.ID() || j.Generation != 4 || j.Context != "repo · 历史 offline" || j.Title != "提交信息加载失败 1 / 9" || j.Action != "重试" || j.Cancel == nil || j.Cancel.ID != "history.background" {
 		t.Error(j)
 	}
 	for name, change := range map[string]func(){
@@ -151,8 +151,8 @@ func TestActivityButtonMeasuresAndReportsFailures(t *testing.T) {
 // A place that went away after it was drawn is refused as the navigator does.
 func TestActivityRecentKeepsItsCandidate(t *testing.T) {
 	a, p, wait := readingFixture(t)
-	readRun(t, a, wait, "file.blame", tabExample{Revision: p.commit.OID, Path: "README.md"})
-	readRun(t, a, wait, "page.activate", cmdexec.Address{Page: p.id})
+	readRun(t, a, wait, "file.blame", tabExample{Revision: p.CommitID(), Path: "README.md"})
+	readRun(t, a, wait, "page.activate", cmdexec.Address{Page: p.ID()})
 	showActivity(a, true)
 	var frame activityFrame
 	_ = ui.NewTester(func(c *ui.Context) { frame = a.activityFrame(c, a.activityJobs()) }, 420, 360)

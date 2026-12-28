@@ -66,3 +66,13 @@ func SideDefault(scope string) string {
 	}
 	return "old"
 }
+
+func (s State) LocationFor(repo *gitread.Repo, file gitread.File, side int) FileLocation {
+	return FileLocation{Repo: repo, Comparison: s.target.Comparison, File: file, Scope: s.target.Scope, Side: side, Current: s.currentPath, Source: s.sourceRev}
+}
+func (s State) FileNavigationSide(patch bool) int {
+	return (FileLocation{Scope: s.target.Scope, Side: s.target.Side}).NavigationSide(s.preview, patch)
+}
+func (s State) NavigationFile(repo *gitread.Repo, patch bool) FileLocation {
+	return s.LocationFor(repo, s.File(), s.FileNavigationSide(patch))
+}

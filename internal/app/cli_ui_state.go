@@ -36,9 +36,9 @@ func (a *App) cliViewToken(s *session, p *page) string {
 		},
 		func() string { return historyReadingRowsToken(p) })
 	return cli.ViewVersion{
-		Scene: a.fileBodyScene(s, p), Document: a.fileBodyDocumentIdentity(p), Preview: p.preview,
-		Side: p.displayedReading().side, Commit: p.commit.OID, Selection: p.timeline.Selected().Revision(), Row: p.timeline.Row(),
-		File: cli.VersionOf(p.fileJob.LoadStatus()), Detail: cli.VersionOf(p.detailJob.LoadStatus()), History: cli.VersionOf(p.primaryJob.LoadStatus()), Pending: p.detail.next.selected,
+		Scene: a.fileBodyScene(s, p), Document: a.fileBodyDocumentIdentity(p), Preview: p.Preview(),
+		Side: p.displayedReading().Side, Commit: p.CommitID(), Selection: p.timeline.Selected().Revision(), Row: p.timeline.Row(),
+		File: cli.VersionOf(p.fileJob.LoadStatus()), Detail: cli.VersionOf(p.detailJob.LoadStatus()), History: cli.VersionOf(p.primaryJob.LoadStatus()), Pending: p.detail.Next().Selected,
 		Generation: p.files.Generation(), Options: p.files.Options(), Todo: p.todoListValue().Selected, Steering: a.automation.ui.steering,
 		DetailsHidden: p.info.Hidden(), FilesHidden: p.files.Hidden(), Modal: a.workspaceModalOpen(),
 	}.Token(rows)
@@ -55,7 +55,7 @@ func (a *App) cliUIPage(g cli.Scope, id string) (*session, *page, string) {
 		},
 		Allowed: func(i int) bool { return a.cliUIRepository(g, a.collaborationSpace(a.sessions.At(i))) },
 		Count:   func(i int) int { return a.sessions.At(i).pages.Len() },
-		ID:      func(i, j int) string { return a.sessions.At(i).pages.At(j).id },
+		ID:      func(i, j int) string { return a.sessions.At(i).pages.At(j).ID() },
 	}
 	i, j, status := dir.ResolvePage(id)
 	if i < 0 {
@@ -81,11 +81,7 @@ func (a *App) cliUIState(req automation.Request, r automation.UIRequest, g cli.S
 }
 
 func cliDisplayedTarget(p *page) cli.ViewTarget {
-	return p.displayedReading().cliTarget()
-}
-
-func (d displayedTarget) cliTarget() cli.ViewTarget {
-	return cli.ViewTarget{Kind: d.kind, Commit: d.commit, Old: d.old, New: d.new, Scope: d.scope, Path: d.path, Version: d.version, Side: d.side}
+	return p.displayedReading().ViewTarget
 }
 
 func (a *App) cliUIFocus(s *session, p *page) string {
@@ -96,7 +92,7 @@ func (a *App) cliUIFocus(s *session, p *page) string {
 }
 
 func (a *App) cliUIRegions(instance, repo, view string, p *page) []cli.ViewTarget {
-	return cli.Regions(instance, repo, view, p.kind == pagekind.Todo, p.info.Hidden(), p.hasSource(), p.hasDiff())
+	return cli.Regions(instance, repo, view, p.Kind() == pagekind.Todo, p.info.Hidden(), p.hasSource(), p.hasDiff())
 }
 
 func (a *App) cliUISelection(instance, repo string, p *page) []cli.ViewTarget {
@@ -108,14 +104,14 @@ func (a *App) cliUISelection(instance, repo string, p *page) []cli.ViewTarget {
 	if err != nil || binding.Identity != p.repo.Identity() {
 		return []cli.ViewTarget{}
 	}
-	return a.automation.references.SelectedTargets(instance, repo, binding, p.preview, p.cliReading().Selections(native.Reading),
+	return a.automation.references.SelectedTargets(instance, repo, binding, p.Preview(), p.cliReading().Selections(native.Reading),
 		func() string { return a.fileBodyDocumentIdentity(p) }, func(span cli.Span) (sourceread.Reference, cli.ViewTarget, bool) {
 			return cliSelectionReference(p, span)
 		})
 }
 
 func cliSelectionReference(p *page, span cli.Span) (sourceread.Reference, cli.ViewTarget, bool) {
-	return p.cliReading().SelectionReference(span, p.readingOnSide(span.Side).cliTarget(), func() string { return p.repo.Location() },
+	return p.cliReading().SelectionReference(span, p.readingOnSide(span.Side).ViewTarget, func() string { return p.repo.Location() },
 		func() (collaboration.Anchor, error) {
 			return collaborationLineAnchor(p, span.Side, span.Start, span.End)
 		})
@@ -126,7 +122,7 @@ func cliViewIdentity(f *cliViewFrame) {
 	s := f.owner
 	p := f.page
 	v := f.out
-	v.Repository, v.Page, v.Kind = a.collaborationSpace(s), p.id, string(p.kind)
+	v.Repository, v.Page, v.Kind = a.collaborationSpace(s), p.ID(), string(p.Kind())
 	v.View = a.cliViewToken(s, p)
 }
 
@@ -135,21 +131,21 @@ func cliViewReading(f *cliViewFrame) {
 	display := renderedDetailPage(p)
 	f.out.ProjectReading(cli.ViewReading{
 		Pending: detailTargetPending(p), Loading: display.loadingSnapshot, Source: display.hasSource(), Diff: display.hasDiff(),
-		DisplayPath: display.currentPath, DisplayCommit: display.commit.OID, Hidden: p.info.Hidden(), Todo: p.kind == pagekind.Todo,
-		Commit: p.commit.OID, Old: p.Comparison.Old, New: p.Comparison.New, Scope: p.Scope,
+		DisplayPath: display.CurrentPath(), DisplayCommit: display.CommitID(), Hidden: p.info.Hidden(), Todo: p.Kind() == pagekind.Todo,
+		Commit: p.CommitID(), Old: p.Comparison().Old, New: p.Comparison().New, Scope: p.Scope(),
 	}, func() cli.ViewTarget { return cliDisplayedTarget(display) }, func() string { return f.a.displayedFiles(f.owner, p).HighlightedPath })
 }
 
 func cliViewDiscussion(f *cliViewFrame) {
-	if f.page.kind == pagekind.Todo && f.a.collaboration.store != nil {
+	if f.page.Kind() == pagekind.Todo && f.a.collaboration.store != nil {
 		f.out.ProjectDiscussion(f.page.todoListValue().Selected, f.a.collaboration.store.PublicNumber)
 	}
 }
 
 func cliViewStatus(f *cliViewFrame) {
 	p := f.page
-	f.out.ProjectStatus(f.owner.unavailable.Present(), p.detail.next.selected, p.primaryJob.LoadStatus(), p.detailJob.LoadStatus(), p.fileJob.LoadStatus(), func() bool { return p.sourceRefreshing() },
-		func() bool { return p.restoreUnfinished() || p.placePending() })
+	f.out.ProjectStatus(f.owner.unavailable.Present(), p.detail.Next().Selected, p.primaryJob.LoadStatus(), p.detailJob.LoadStatus(), p.fileJob.LoadStatus(), func() bool { return p.sourceRefreshing() },
+		func() bool { return p.restoreUnfinished() || p.detail.PlacePending() })
 }
 
 func cliViewSelection(f *cliViewFrame) {
@@ -161,7 +157,7 @@ func cliViewSelection(f *cliViewFrame) {
 
 func cliViewPanels(f *cliViewFrame) {
 	p := f.page
-	f.out.ProjectPanels(f.view.Include, p.files.Hidden(), p.info.Hidden(), p.kind == pagekind.Todo, p.notes.Open())
+	f.out.ProjectPanels(f.view.Include, p.files.Hidden(), p.info.Hidden(), p.Kind() == pagekind.Todo, p.notes.Open())
 }
 
 func cliViewFocus(f *cliViewFrame) {

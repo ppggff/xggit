@@ -13,7 +13,7 @@ import (
 
 func TestTreeStatisticsLoadThroughCommandAndDoNotChangeSourceIdentity(t *testing.T) {
 	a, p, wait := readingFixture(t)
-	before := p.Comparison
+	before := p.Comparison()
 	result := wait(a.ExecuteUICommand(a.pageCommandRequest("detail.mode", `{"mode":"tree"}`)))
 	if result.Status != "completed" {
 		t.Fatal(result)
@@ -34,7 +34,11 @@ func TestTreeStatisticsLoadThroughCommandAndDoNotChangeSourceIdentity(t *testing
 		t.Fatal("immutable comparison stats not reused", err)
 	}
 	// Even an otherwise matching directory cache cannot leak another comparison.
-	p.Comparison.Old = p.Comparison.New
+	{
+		updatedComparison := p.Comparison()
+		updatedComparison.Old = p.Comparison().New
+		p.installPageState(p.WithComparison(updatedComparison))
+	}
 	tt.Frame()
 	node, _ = model.Node("README.md")
 	if node.Stats.Known || node.Status != "" {
@@ -44,19 +48,19 @@ func TestTreeStatisticsLoadThroughCommandAndDoNotChangeSourceIdentity(t *testing
 	if err != nil || plan.TreeRequest.CachedChanges != nil {
 		t.Fatal("different comparison reused statistics", err)
 	}
-	p.Comparison = before
+	p.installPageState(p.WithComparison(before))
 }
 
 func TestTreeStatisticsFailureDoesNotBlockSourceBrowsing(t *testing.T) {
 	_, p, _ := readingFixture(t)
-	bad := gitread.Comparison{Old: "missing-parent", New: p.Comparison.New}
-	result, err := detailread.Tree(context.Background(), p.repo, detailread.TreeRequest{Revision: p.Comparison.New, Comparison: &bad})
+	bad := gitread.Comparison{Old: "missing-parent", New: p.Comparison().New}
+	result, err := detailread.Tree(context.Background(), p.repo, detailread.TreeRequest{Revision: p.Comparison().New, Comparison: &bad})
 	if err != nil || len(result.Dirs[""]) == 0 || result.StatisticsError == "" || result.Changes != nil {
 		t.Fatal("statistics failure hid tree or fabricated data", result, err)
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	if _, err := detailread.Tree(ctx, p.repo, detailread.TreeRequest{Revision: p.Comparison.New, Comparison: &bad}); err == nil {
+	if _, err := detailread.Tree(ctx, p.repo, detailread.TreeRequest{Revision: p.Comparison().New, Comparison: &bad}); err == nil {
 		t.Fatal("cancel ignored")
 	}
 }
@@ -65,7 +69,7 @@ func TestTreeStatisticsOnlyFileHistory(t *testing.T) {
 	a, p, wait := readingFixture(t)
 	{
 		nextQuery := p.timeline.Query()
-		p.kind, p.onlyFile, nextQuery.Path = "file", true, "README.md"
+		p.State, nextQuery.Path = p.WithKind("file").WithOnlyFile(true), "README.md"
 		p.timeline = p.timeline.WithQuery(nextQuery)
 	}
 	result := wait(a.ExecuteUICommand(a.pageCommandRequest("detail.mode", `{"mode":"tree"}`)))

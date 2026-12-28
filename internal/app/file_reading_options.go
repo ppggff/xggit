@@ -20,8 +20,8 @@ func validateFileReadingOptions(id string, args history.Plan, p *page) error {
 	return err
 }
 func fileOptions(p *page, args history.Plan) (feature.PresentationSummary, feature.PresentationSummary, error) {
-	c := history.Conditions{Restoring: p.restoreUnfinished(), Busy: p.primaryJob.Busy || p.detailJob.Busy || p.fileJob.Busy, File: p.kind == pagekind.File}
-	return (history.FileRequest{OnlyFile: args.OnlyFile, Follow: args.Follow}).FileOptions(c, p.commit.OID != "", p.onlyFile, p.timeline.Follow())
+	c := history.Conditions{Restoring: p.restoreUnfinished(), Busy: p.primaryJob.Busy || p.detailJob.Busy || p.fileJob.Busy, File: p.Kind() == pagekind.File}
+	return (history.FileRequest{OnlyFile: args.OnlyFile, Follow: args.Follow}).FileOptions(c, p.CommitID() != "", p.OnlyFile(), p.timeline.Follow())
 }
 func (a *App) applyFileReadingOptions(v *readLifecycleIntent) error {
 	p := v.origin
@@ -33,10 +33,10 @@ func (a *App) applyFileReadingOptions(v *readLifecycleIntent) error {
 		return nil
 	}
 	if !a.publishReadModel(a.commands.active, "reading.options.applied", cmdkernel.Target{Facts: cmdkernel.Facts{feature.PresentationFact.Of(&before)}}, cmdkernel.Target{Facts: cmdkernel.Facts{feature.PresentationFact.Of(&after)}}, func() {
-		p.installPageState(p.withOnlyFile(after.OnlyFile))
+		p.installPageState(p.WithOnlyFile(after.OnlyFile))
 		p.installTimeline(p.timeline.WithFollow(after.Follow))
-		p.reopenFile(p.currentPath)
-		p.dropReading()
+		p.installPendingDetail(p.detail.ReopenFile(p.CurrentPath()))
+		p.installPendingDetail(p.detail.DropReading())
 	}) {
 		return fmt.Errorf("阅读操作已失效")
 	}

@@ -3,11 +3,13 @@ package app
 import (
 	"bytes"
 	"encoding/json"
-	"github.com/egoist/mygo/ui"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"xggit/internal/feature/workspace"
+
+	"github.com/egoist/mygo/ui"
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/workspacenav"
@@ -17,8 +19,12 @@ func TestMessageNativePoseSnapshotAndOldPressCannotCloseReopenedPanel(t *testing
 	a, p, _ := readingFixture(t)
 	// The panel's contract is the accepted loaded commit snapshot, independent
 	// of later Git reads. A long snapshot exercises the actual native Scroll.
-	p.commit.Message = "Long message\n\n" + strings.Repeat("a long accepted message line\n", 200)
-	themeRun(t, a, "message.open", tabExample{Target: p.commit.OID})
+	{
+		updatedCommit := p.Commit()
+		updatedCommit.Message = "Long message\n\n" + strings.Repeat("a long accepted message line\n", 200)
+		p.installPageState(p.WithCommit(updatedCommit))
+	}
+	themeRun(t, a, "message.open", tabExample{Target: p.CommitID()})
 	tt := ui.NewTester(a.commitMessageView, 900, 600)
 	body, ok := tt.Find("提交信息正文")
 	if !ok {
@@ -37,7 +43,7 @@ func TestMessageNativePoseSnapshotAndOldPressCannotCloseReopenedPanel(t *testing
 	x, y := close.X+close.W/2, close.Y+close.H/2
 	tt.Press(x, y)
 	themeRun(t, a, "panel.close", panelExample{Panel: "message"})
-	themeRun(t, a, "message.open", tabExample{Target: p.commit.OID})
+	themeRun(t, a, "message.open", tabExample{Target: p.CommitID()})
 	roots := a.commands.Len()
 	tt.Frame()
 	tt.Release(x, y)
@@ -45,7 +51,7 @@ func TestMessageNativePoseSnapshotAndOldPressCannotCloseReopenedPanel(t *testing
 		t.Fatal("old press acquired reopened panel", a.error, a.messageReadingValue(), wanted)
 	}
 	if a.resume == nil {
-		a.resume = &workspaceRuntime{inputs: map[string]inputPosition{}}
+		a.resume = &workspaceRuntime{input: workspace.NewInputs(map[string]inputPosition{}, "", nil, "")}
 	}
 	raw, err := a.workspaceSnapshot()
 	if err != nil {
@@ -108,7 +114,7 @@ func TestPageHeaderTabsAndNarrowMenuUseStablePages(t *testing.T) {
 				if err := tt.Click(a.pageTitle(target)); err != nil {
 					t.Fatal(err)
 				}
-				readRun(t, a, wait, "page.activate", cmdexec.Address{Page: first.id})
+				readRun(t, a, wait, "page.activate", cmdexec.Address{Page: first.ID()})
 				tt.Frame()
 				roots := a.commands.Len()
 				if err := tt.ChooseMenuItem(a.pageTitle(target)); err != nil {
@@ -231,7 +237,7 @@ func TestTagNativeSaveFailureRetainsActualPoseAndOldDurableSnapshot(t *testing.T
 	}
 	found := false
 	for _, page := range saved.Sessions[0].Pages {
-		if page.PageID == p.id {
+		if page.PageID == p.ID() {
 			found = page.Reading != nil && page.Reading.TagY == latest
 		}
 	}
@@ -251,7 +257,7 @@ func TestPageHeaderOldClosePressCannotAcquireAnotherPage(t *testing.T) {
 	}
 	x, y := close.X+close.W/2, close.Y+close.H/2
 	tt.Press(x, y)
-	readRun(t, a, wait, "page.activate", cmdexec.Address{Page: s.pages.At(0).id})
+	readRun(t, a, wait, "page.activate", cmdexec.Address{Page: s.pages.At(0).ID()})
 	roots, pages := a.commands.Len(), s.pages.Len()
 	tt.Frame()
 	tt.Release(x, y)
@@ -266,7 +272,7 @@ func TestPageHeaderTabPressCannotAcquireRebuiltSameIDPage(t *testing.T) {
 	s := a.current()
 	target := s.current()
 	main := s.pages.At(0)
-	readRun(t, a, wait, "page.activate", cmdexec.Address{Page: main.id})
+	readRun(t, a, wait, "page.activate", cmdexec.Address{Page: main.ID()})
 	ensureUndoStorage(t, a)
 	tt := ui.NewTester(func(c *ui.Context) { a.pageHeaderView(c, s) }, 1100, 100)
 	tt.Frame()
@@ -279,11 +285,11 @@ func TestPageHeaderTabPressCannotAcquireRebuiltSameIDPage(t *testing.T) {
 	if s.current() != main {
 		t.Fatal("fixture tab activated before release")
 	}
-	readRun(t, a, wait, "page.close", cmdexec.Address{Page: target.id})
+	readRun(t, a, wait, "page.close", cmdexec.Address{Page: target.ID()})
 	readRun(t, a, wait, "history.undo", cmdexec.Empty{})
 	var rebuilt *page
 	for _, p := range s.pages.All() {
-		if p.id == target.id {
+		if p.ID() == target.ID() {
 			rebuilt = p
 		}
 	}
@@ -291,10 +297,10 @@ func TestPageHeaderTabPressCannotAcquireRebuiltSameIDPage(t *testing.T) {
 		t.Fatal("Undo did not restore target")
 	}
 	if s.current() != main {
-		readRun(t, a, wait, "page.activate", cmdexec.Address{Page: main.id})
+		readRun(t, a, wait, "page.activate", cmdexec.Address{Page: main.ID()})
 	}
-	if rebuilt == target || rebuilt.commandInstance == target.commandInstance || rebuilt.title != target.title {
-		t.Fatalf("replacement fixture samePointer=%v instance=%d/%d title=%q/%q", rebuilt == target, rebuilt.commandInstance, target.commandInstance, rebuilt.title, target.title)
+	if rebuilt == target || rebuilt.commandInstance == target.commandInstance || rebuilt.Title() != target.Title() {
+		t.Fatalf("replacement fixture samePointer=%v instance=%d/%d title=%q/%q", rebuilt == target, rebuilt.commandInstance, target.commandInstance, rebuilt.Title(), target.Title())
 	}
 	roots := a.commands.Len()
 	tt.Frame()

@@ -1,6 +1,9 @@
 package detailread
 
 import (
+	"context"
+	"errors"
+	"reflect"
 	"testing"
 	"xggit/internal/gitread"
 )
@@ -26,5 +29,38 @@ func TestConflictSides(t *testing.T) {
 		if got != want {
 			t.Fatalf("%d %s", i, got)
 		}
+	}
+}
+
+// Cancel at the return check after a cache hit, without a scheduler race or
+// a live repository. No partial directory result may escape on cancellation.
+type cancelAfterTreeAdmission struct {
+	context.Context
+	cancel context.CancelFunc
+}
+
+func (c *cancelAfterTreeAdmission) Err() error {
+	err := c.Context.Err()
+	c.cancel()
+	return err
+}
+func TestCanceledTreeCannotPublishCachedPathAndStatistics(t *testing.T) {
+	ctx, stop := context.WithCancel(t.Context())
+	defer stop()
+	file := gitread.File{Path: "cached"}
+	query := TreeRequest{
+		Revision: "head", Path: file.Path,
+		Dirs:  map[string][]gitread.File{"": {file}},
+		Whole: true, FullLoaded: true, Full: []gitread.File{file},
+		Comparison: &gitread.Comparison{}, CachedChanges: map[string]gitread.File{file.Path: file},
+	}
+	repo := &gitread.Repo{Head: "head"}
+	ok, err := Tree(t.Context(), repo, query)
+	if err != nil || ok.Chosen.Path != file.Path || len(ok.Changes) != 1 || !ok.FullLoaded {
+		t.Fatal("fixture missed cache", ok, err)
+	}
+	got, err := Tree(&cancelAfterTreeAdmission{ctx, stop}, repo, query)
+	if !errors.Is(err, context.Canceled) || !reflect.DeepEqual(got, TreeResult{}) {
+		t.Fatal("canceled read returned partial state", got, err)
 	}
 }

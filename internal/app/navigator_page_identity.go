@@ -31,7 +31,7 @@ func buildPageTarget(p *page) *navPageTarget {
 	if p == nil {
 		return nil
 	}
-	t := &navPageTarget{Kind: p.kind}
+	t := &navPageTarget{Kind: p.Kind()}
 	if describe := p.behavior().target; describe == nil || !describe(p, t) {
 		return nil
 	}
@@ -44,7 +44,7 @@ func queryTarget(p *page, t *navPageTarget) bool {
 	return true
 }
 func workingTarget(p *page, t *navPageTarget) bool {
-	t.Scope = p.Scope
+	t.Scope = p.Scope()
 	return true
 }
 func comparisonTarget(p *page, t *navPageTarget) bool {
@@ -62,15 +62,15 @@ func stashTarget(p *page, t *navPageTarget) bool {
 
 // targetCommit is the commit a page shows, or will show once it is restored.
 func targetCommit(p *page) string {
-	if p.commit.OID == "" {
+	if p.CommitID() == "" {
 		if v := pendingPageTarget(p); v != nil {
 			return v.Commit
 		}
 	}
-	return p.commit.OID
+	return p.CommitID()
 }
 func artifactTarget(p *page, t *navPageTarget) bool {
-	c := p.Comparison
+	c := p.Comparison()
 	t.Artifact, t.Comparison = p.fileBody.ArtifactKind(), &c
 	if t.Artifact == "mail-patch" {
 		t.Revision = targetCommit(p)
@@ -78,21 +78,21 @@ func artifactTarget(p *page, t *navPageTarget) bool {
 	return t.Artifact != ""
 }
 func tagTarget(p *page, t *navPageTarget) bool {
-	t.Name, t.Revision = p.tag.Name(), p.sourceRev
+	t.Name, t.Revision = p.tag.Name(), p.SourceRevision()
 	if oid := p.tagContent.Info().OID; oid != "" {
 		t.Revision = oid
 	}
 	return t.Name != "" && historyread.FixedRevision(t.Revision)
 }
 func searchTarget(p *page, t *navPageTarget) bool {
-	t.Revision = p.sourceRev
+	t.Revision = p.SourceRevision()
 	if query, shown := p.search.Query(), p.search.Shown(); shown {
 		t.Text, t.Regexp = query.Text, query.Regexp
 	} else if next, waiting := p.search.Waiting(); waiting {
 		t.Text, t.Regexp = next.Query.Text, next.Query.Regexp
-	} else if v := pendingPageTarget(p); v != nil && restoreCodeSearch(*v) {
+	} else if v := pendingPageTarget(p); v != nil && v.savedSearch.ShouldRestore(v.Inputs != nil) {
 		copy := *v
-		normalizeLegacySearch(&copy)
+		copy.savedSearch = copy.savedSearch.WithLegacySearch(copy.Kind, copy.Inputs != nil, copy.SearchText, copy.Query.Text)
 		t.Text, t.Regexp = copy.AppliedSearch, copy.AppliedSearchRegexp
 	} else if f := failedQuery(p); f != nil && f.Kind == "code" {
 		t.Text, t.Regexp = f.Query.Text, f.Query.Regexp
@@ -110,9 +110,9 @@ func fileLocator(p *page) (revision, path string) {
 	if p.timeline.TipCount() == 1 {
 		return p.timeline.Tip(0), p.timeline.Criteria().Path
 	}
-	return p.sourceRev, p.timeline.Criteria().Path
+	return p.SourceRevision(), p.timeline.Criteria().Path
 }
-func blameLocator(p *page) (revision, path string) { return p.sourceRev, p.currentPath }
+func blameLocator(p *page) (revision, path string) { return p.SourceRevision(), p.CurrentPath() }
 
 func pageIdentityFor(p *page) pageIdentity {
 	if p == nil {
@@ -129,8 +129,8 @@ func pageIdentityFor(p *page) pageIdentity {
 	key, _ := navigator.TargetKey(t)
 	return pageIdentity{key: key, path: t.Path, target: t, version: navigator.TargetVersion}
 }
-func recentPageIndex(s *session, visits navRecents) map[readingKey]*page {
-	out := map[readingKey]*page{}
+func recentPageIndex(s *session, visits navRecents) map[navigator.ReadingKey]*page {
+	out := map[navigator.ReadingKey]*page{}
 	kinds := map[pagekind.Kind]bool{}
 	for _, v := range visits.All() {
 		if v.Kind == "page" && v.Common == s.repo.Identity() && v.Worktree == s.repo.Path {
@@ -138,17 +138,17 @@ func recentPageIndex(s *session, visits navRecents) map[readingKey]*page {
 		}
 	}
 	for _, p := range s.pages.All() {
-		if p.repo == nil || !kinds[p.kind] || p.repo.Identity() != s.repo.Identity() || p.repo.Path != s.repo.Path {
+		if p.repo == nil || !kinds[p.Kind()] || p.repo.Identity() != s.repo.Identity() || p.repo.Path != s.repo.Path {
 			continue
 		}
 		key := p.readingKey()
-		if key.locator == "" {
+		if !key.Valid() {
 			continue
 		}
 		if saved := pendingPageTarget(p); saved != nil && saved.Path != "" && saved.Path != p.repo.Location() {
 			continue
 		}
-		if preferReader(s, out[key], p) {
+		if navigator.PreferReader(out[key], p, s.showsReader, readingPending) {
 			out[key] = p
 		}
 	}
@@ -166,7 +166,7 @@ func (a *App) recentPageOwnerReason(s *session, v navVisit) string {
 	}
 	return ""
 }
-func (a *App) recentPageStatus(s *session, v navVisit, index map[readingKey]*page) (*page, string) {
+func (a *App) recentPageStatus(s *session, v navVisit, index map[navigator.ReadingKey]*page) (*page, string) {
 	if reason := a.recentPageOwnerReason(s, v); reason != "" {
 		return nil, reason
 	}
@@ -178,7 +178,7 @@ func (a *App) recentPageStatus(s *session, v navVisit, index map[readingKey]*pag
 			return nil, err.Error()
 		}
 	}
-	if p := index[recentReadingKey(v)]; p != nil {
+	if p := index[v.ReadingKey()]; p != nil {
 		return p, ""
 	}
 	if v.PageKind.Traits().ByPath {

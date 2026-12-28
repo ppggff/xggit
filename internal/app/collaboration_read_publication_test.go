@@ -2,13 +2,14 @@ package app
 
 import (
 	"fmt"
-	"github.com/egoist/mygo/ui"
 	"os"
 	"path/filepath"
 	"testing"
 	"xggit/internal/cmdexec"
 	"xggit/internal/collaboration"
 	"xggit/internal/feature/navigator"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func TestCollaborationRemainingReadPublication(t *testing.T) {
@@ -19,23 +20,23 @@ func TestCollaborationRemainingReadPublication(t *testing.T) {
 				t.Run(fmt.Sprintf("%s/%s/inline=%v", route, mode, inline), func(t *testing.T) {
 					a, p, wait := collaborationFixture(t)
 					s := a.current()
-					args := actionExample{Page: p.id}
+					args := actionExample{Page: p.ID()}
 					command := route
 					if route == "recent-file" || route == "recent-blame" {
 						open := "file.history"
 						if route == "recent-blame" {
 							open = "file.blame"
 						}
-						readRun(t, a, wait, open, tabExample{Revision: p.commit.OID, Path: "other.txt"})
+						readRun(t, a, wait, open, tabExample{Revision: p.CommitID(), Path: "other.txt"})
 						visit := rememberRecentPage(t, a, s.current())
 						closePageForTest(t, a, s)
 						args = actionExample{Target: navigator.RecordID(visit)}
 						command = "navigation.recent.open"
 					} else if route == "history.locate" {
-						args.Target = p.commit.Parents[0]
+						args.Target = p.ParentAt(0)
 					}
 
-					target := "thread:commit:" + p.commit.OID
+					target := "thread:commit:" + p.CommitID()
 					if inline {
 						readRun(t, a, wait, "file.select", fileSelectionInput{Path: "other.txt"})
 						anchor, err := collaborationLineAnchor(p, "new", 1, 1)
@@ -58,7 +59,7 @@ func TestCollaborationRemainingReadPublication(t *testing.T) {
 						t.Fatal(err)
 					}
 					tt.Type("saved")
-					draftID := p.id + "/" + p.notes.Editing()
+					draftID := p.ID() + "/" + p.notes.Editing()
 					q := fileSelectionQueue(a)
 					result := a.ExecuteUICommand(a.pageCommandRequest(command, string(cmdexec.EncodeArgs(args))))
 					if result.Status != "accepted" {

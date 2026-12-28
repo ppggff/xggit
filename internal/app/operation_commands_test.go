@@ -9,6 +9,7 @@ import (
 	"reflect"
 	"testing"
 	"time"
+	"xggit/internal/feature/workspace"
 
 	"xggit/internal/bookmark"
 	"xggit/internal/buildinfo"
@@ -138,7 +139,7 @@ func TestOperationControlsRecoveryDoesNotExecuteAndExpiredRecordIsSafe(t *testin
 	installOperationsViewFixture(a)
 	auxiliaryRun(t, a, "operations.select", logExample{Target: id})
 	auxiliaryRun(t, a, "operations.filter", logExample{Query: cmdexec.Text("hidden draft"), Scope: "repository", Result: "abnormal"})
-	a.resume = &workspaceRuntime{inputs: map[string]inputPosition{}}
+	a.resume = &workspaceRuntime{input: workspace.NewInputs(map[string]inputPosition{}, "", nil, "")}
 	data, err := a.workspaceSnapshot()
 	if err != nil {
 		t.Fatal(err)

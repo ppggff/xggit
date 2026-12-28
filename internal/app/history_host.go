@@ -108,7 +108,7 @@ func (a *App) consumeHistoryReport(frame historyFrame, bridge *historyCommandBri
 	}
 	if report.HasColumns {
 		args := feature.ColumnArguments(report.Reading.Columns)
-		args.Repository, args.Page, args.ProjectionToken = frame.ownerKey, frame.page.id, meta.ColumnsToken
+		args.Repository, args.Page, args.ProjectionToken = frame.ownerKey, frame.page.ID(), meta.ColumnsToken
 		result := a.ExecuteUICommand(UICommandRequest{Version: UICommandSchema, ID: "history.columns", Arguments: cmdexec.EncodeArgs(args), Source: "button"})
 		if result.Error != nil {
 			return fmt.Errorf("%s", result.Error.Message)
@@ -124,7 +124,7 @@ func (a *App) consumeHistoryReport(frame historyFrame, bridge *historyCommandBri
 			return fmt.Errorf("未知历史事件来源")
 		}
 		id := ""
-		args := historyEventInput{Repository: frame.ownerKey, Page: frame.page.id}
+		args := historyEventInput{Repository: frame.ownerKey, Page: frame.page.ID()}
 		continued := false
 		switch action.Kind {
 		case historyview.Edit:
@@ -206,7 +206,7 @@ func (a *App) consumeHistoryReport(frame historyFrame, bridge *historyCommandBri
 				}
 				if ownFilterDraft && request.ID == "history.filter.add" {
 					draft := frame.page.timeline.Draft().Filter()
-					request.Arguments = cmdexec.EncodeArgs(historyEventInput{Repository: frame.ownerKey, Page: frame.page.id, Path: draft.Path, Since: draft.Since, Until: draft.Until})
+					request.Arguments = cmdexec.EncodeArgs(historyEventInput{Repository: frame.ownerKey, Page: frame.page.ID(), Path: draft.Path, Since: draft.Since, Until: draft.Until})
 				}
 				result := a.ExecuteUICommand(request)
 				if result.Error != nil {

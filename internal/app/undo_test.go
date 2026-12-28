@@ -5,6 +5,7 @@ import (
 	"testing"
 	"xggit/internal/bookmark"
 	"xggit/internal/feature/history"
+	undostack "xggit/internal/feature/undo"
 	"xggit/internal/gitread"
 	"xggit/internal/workspacenav"
 )
@@ -54,7 +55,7 @@ func TestUndoPreconditionsAndSessionIsolation(t *testing.T) {
 		t.Fatal("other session inherited stack")
 	}
 	for i := 0; i < undoCapacity+20; i++ {
-		s.pushUndo(undoCommand{kind: "favorite"})
+		s.pushUndo(undoCommand{Stored: savedUndo{Kind: "favorite"}})
 	}
 	if s.undo.Len(false) != undoCapacity {
 		t.Fatal(s.undo.Len(false))
@@ -75,7 +76,7 @@ func TestAppliedFilterBaselineAndDraftProtection(t *testing.T) {
 	before := *p.timeline.AppliedFilter()
 	next := installedFilterState(requested.Query, requested)
 	p.timeline = p.timeline.WithAppliedFilter(&next)
-	s.pushUndo(undoCommand{kind: "filter", pageID: p.id, worktree: p.repo.Path, before: before, after: next})
+	s.pushUndo(undoCommand{Stored: savedUndo{Kind: "filter", PageID: p.ID(), Worktree: p.repo.Path, Before: before, After: next}})
 	p.timeline = p.timeline.WithQuery(requested.Query)
 	if s.undo.Len(false) != 1 {
 		t.Fatal(s.undo)
@@ -130,19 +131,19 @@ func TestClosePageUndoDescriptorIsIndependent(t *testing.T) {
 		nextFolds["later"] = true
 		p.timeline = p.timeline.WithFolds(nextFolds)
 	}
-	if cmd.closed.Folds["later"] {
+	if cmd.Closed.Folds["later"] {
 		t.Fatal("closed descriptor aliased live page")
 	}
-	reopened := newPage(s.repo, p.title, p.kind)
-	reopened.id = p.id
-	reopened.awaitRestore(cmd.closed)
+	reopened := newPage(s.repo, p.Title(), p.Kind())
+	reopened.installPageState(reopened.WithID(p.ID()))
+	reopened.awaitRestore(cmd.Closed)
 	s.pages.Append(reopened)
 	s.pages.SelectAt(1)
-	s.undo = restoredUndoHistory(nil, s.undo.Entries(false))
+	s.undo = undostack.FromStacks[undoCommand](nil, s.undo.Entries(false))
 	if _, reason := a.undoReady(s, true); reason != "" {
 		t.Fatal(reason)
 	}
-	changed := *cmd.closed
+	changed := *cmd.Closed
 	changed.Commit = "different"
 	reopened.awaitRestore(&changed)
 	if _, reason := a.undoReady(s, true); reason == "" {
@@ -152,14 +153,14 @@ func TestClosePageUndoDescriptorIsIndependent(t *testing.T) {
 
 func TestUndoRefusesChangedRevisionScope(t *testing.T) {
 	a, s, p := operationFixture(t)
-	p.kind, p.timeline = "revision", p.timeline.WithReferenceMode("")
+	p.State, p.timeline = p.WithKind("revision"), p.timeline.WithReferenceMode("")
 	{
 		nextQuery := p.timeline.Query()
 		nextQuery.Tips = []string{"original"}
 		p.timeline = p.timeline.WithQuery(nextQuery)
 	}
 	state := currentFilter(s, p)
-	s.pushUndo(undoCommand{kind: "filter", pageID: p.id, worktree: p.repo.Path, before: state, after: state})
+	s.pushUndo(undoCommand{Stored: savedUndo{Kind: "filter", PageID: p.ID(), Worktree: p.repo.Path, Before: state, After: state}})
 	{
 		nextQuery := p.timeline.Query()
 		nextQuery.Tips = []string{"another-commit"}

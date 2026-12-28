@@ -58,7 +58,7 @@ func (a *App) consumeSidebarReport(frame sidebarFrame, report navigationui.Repor
 			return fmt.Errorf("未知侧栏事件来源")
 		}
 		id := ""
-		args := sidebarInput{Repository: a.repositoryCommandKey(owner), Page: frame.page.id}
+		args := sidebarInput{Repository: a.repositoryCommandKey(owner), Page: frame.page.ID()}
 		continued := false
 		switch action.Kind {
 		case navigationview.Preference:

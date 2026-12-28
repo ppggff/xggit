@@ -70,7 +70,7 @@ func (a *App) collaborationOwner(repository, pageID string) (*session, *page, er
 			if pageID != "" {
 				p = nil
 				for _, q := range s.pages.All() {
-					if q.id == pageID {
+					if q.ID() == pageID {
 						p = q
 						break
 					}
@@ -110,7 +110,7 @@ func (a *App) applyCollaboration(e *cmdexec.Execution) error {
 	if v.page == nil {
 		return a.applyPagelessCollaboration(e, v)
 	}
-	s, p, err := a.collaborationOwner(a.repositoryCommandKey(v.owner), v.page.id)
+	s, p, err := a.collaborationOwner(a.repositoryCommandKey(v.owner), v.page.ID())
 	if err != nil || s != v.owner || p != v.page {
 		return fmt.Errorf("协作页面已关闭")
 	}
@@ -171,10 +171,10 @@ func (a *App) applyCollaboration(e *cmdexec.Execution) error {
 	}
 	var applied discussion.Update
 	err = e.Kernel.CommitGuard(guard, live, []cmdkernel.Effect{effect}, func() cmdkernel.StateToken {
-		applied = v.change.Applied(p.id, p.kind, p.notes, a.collaboration.local)
+		applied = v.change.Applied(p.ID(), p.Kind(), p.notes, a.collaboration.local)
 		if applied.PreviousPage != "" {
 			for _, source := range s.pages.All() {
-				if source.id == applied.PreviousPage && source.notes.Editing() == applied.PreviousEditor {
+				if source.ID() == applied.PreviousPage && source.notes.Editing() == applied.PreviousEditor {
 					source.finishEditor("")
 				}
 			}
@@ -185,9 +185,9 @@ func (a *App) applyCollaboration(e *cmdexec.Execution) error {
 		}
 		a.todoFindSerial = max(a.todoFindSerial, applied.Reveal)
 		if applied.Split != 0 {
-			layout := a.tabLayouts[p.kind]
+			layout := a.tabLayouts[p.Kind()]
 			layout.PaneSplit = applied.Split
-			a.setTabLayout(p.kind, layout)
+			a.setTabLayout(p.Kind(), layout)
 		}
 		return a.uiStateToken()
 	})

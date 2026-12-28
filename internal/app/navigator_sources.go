@@ -84,14 +84,14 @@ func (a *App) collectNavigatorSources(mode navigatorCommitScope) navigatorSource
 		}
 		add(navCandidate{Kind: "repo", Title: repoName(s), Detail: s.repo.Path + a.tr(" · 已打开"), Target: s.repo.Location(), Owner: s, Default: true, Current: s == a.current(), Rank: 100})
 		for _, p := range s.pages.All() {
-			detail := repoName(s) + " · " + p.repo.Path + " · " + a.tr(p.kind.Traits().Name)
-			if p.currentPath != "" {
-				detail += " · " + p.currentPath
+			detail := repoName(s) + " · " + p.repo.Path + " · " + a.tr(p.Kind().Traits().Name)
+			if p.CurrentPath() != "" {
+				detail += " · " + p.CurrentPath()
 			}
-			if p.sourceRev != "" {
-				detail += " @ " + a.short(p.sourceRev)
-			} else if p.commit.OID != "" {
-				detail += " @ " + a.short(p.commit.OID)
+			if p.SourceRevision() != "" {
+				detail += " @ " + a.short(p.SourceRevision())
+			} else if p.CommitID() != "" {
+				detail += " @ " + a.short(p.CommitID())
 			}
 			add(navCandidate{Kind: "page", Title: a.pageTitle(p), Detail: detail, Owner: s, Page: p, Default: true, Current: s == a.current() && p == s.current(), Rank: 150})
 		}
@@ -382,7 +382,7 @@ func candidateID(v navCandidate) string {
 		v.Common, v.Worktree = v.Owner.repo.Identity(), v.Owner.repo.Path
 	}
 	if v.Page != nil {
-		return v.Key(v.Page.repo.Path, v.Page.id)
+		return v.Key(v.Page.repo.Path, v.Page.ID())
 	}
 	return v.Key("", "")
 }

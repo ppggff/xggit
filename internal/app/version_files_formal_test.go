@@ -44,10 +44,10 @@ func TestVersionFilesFormalFactsTargetsAndDetachedData(t *testing.T) {
 	p := a.current().current()
 	opened := presentationFacts(r, "page.rebuilt")
 	closed := presentationFacts(r, "version-files.activated")
-	if p == origin || p.sourceRev != origin.repo.Head || p.timeline.Query().Path != "other.txt" || versionWindow(a).Open || len(opened) != 1 || len(closed) != 1 || versions.WindowFact.In(closed[0].After).Open || feature.LifecycleFact.In(opened[0].After).PageID != p.id || len(opened[0].After.ObjectIDs) != 1 || opened[0].After.ObjectIDs[0] != p.commit.OID {
+	if p == origin || p.SourceRevision() != origin.repo.Head || p.timeline.Query().Path != "other.txt" || versionWindow(a).Open || len(opened) != 1 || len(closed) != 1 || versions.WindowFact.In(closed[0].After).Open || feature.LifecycleFact.In(opened[0].After).PageID != p.ID() || len(opened[0].After.ObjectIDs) != 1 || opened[0].After.ObjectIDs[0] != p.CommitID() {
 		t.Fatal("fixed navigation fact wrong", r)
 	}
-	if len(a.prefs.Recent[p.repo.Identity()]) == 0 || a.prefs.Recent[p.repo.Identity()][0].Target != p.commit.OID {
+	if len(a.prefs.Recent[p.repo.Identity()]) == 0 || a.prefs.Recent[p.repo.Identity()][0].Target != p.CommitID() {
 		t.Fatal("initial commit was not projected from actual fixed page")
 	}
 	for _, receipt := range r.Receipts {
@@ -80,7 +80,7 @@ func TestVersionFilesFormalEmptyBlameAndRetainedSuccessfulRefreshCache(t *testin
 	// failure; activation can reuse it without falsely claiming a new read.
 	p.primaryJob.Err = "owned refresh failure"
 	p.primaryJob.Completed = false
-	readRun(t, a, wait, "page.activate", cmdexec.Address{Page: origin.id})
+	readRun(t, a, wait, "page.activate", cmdexec.Address{Page: origin.ID()})
 	readRun(t, a, wait, "navigation.files.open", cmdexec.Empty{})
 	r := a.ExecuteUICommand(a.pageExportRequest("navigation.files.activate", tabExample{Path: "empty.txt", Kind: "blame"}))
 	if r.Status != "completed" || s.current() != p || len(r.Tasks) != 0 || versionWindow(a).Open || len(presentationFacts(r, "page.activated")) != 1 {
@@ -111,7 +111,7 @@ func TestVersionFilesFormalFailedOrLoadingEmptyCacheRequiresPrimaryRead(t *testi
 			cached := newPage(s.repo, "pending file", "file")
 			{
 				nextQuery := cached.timeline.Query()
-				cached.sourceRev, cached.currentPath, nextQuery.Path = s.repo.Head, "other.txt", "other.txt"
+				cached.State, nextQuery.Path = cached.WithRevision(s.repo.Head).WithPath("other.txt"), "other.txt"
 				cached.timeline = cached.timeline.WithQuery(nextQuery)
 			}
 			cached.timeline = cached.timeline.WithQuery(gitread.Query{Tips: []string{s.repo.Head}, Path: "other.txt", Kind: "提交", Limit: 200})
@@ -162,7 +162,7 @@ func TestFixedRecentCachedRestoreCannotOverrideLaterCommitSelection(t *testing.T
 		t.Fatal("fixture lacks actual recent file page")
 	}
 	readRun(t, a, wait, "page.close", cmdexec.Empty{})
-	placeholder := newPage(s.repo, opened.title, opened.kind)
+	placeholder := newPage(s.repo, opened.Title(), opened.Kind())
 	applyPageInputs(placeholder, saved)
 	placeholder.awaitRestore(&saved)
 	s.pages.Append(placeholder)
@@ -179,7 +179,7 @@ func TestFixedRecentCachedRestoreCannotOverrideLaterCommitSelection(t *testing.T
 		newer, _ = a.UICommandResult(newer.RequestID)
 	}
 	r, _ = a.UICommandResult(r.RequestID)
-	if r.Status != "canceled" || s.current() != origin || origin.commit.OID != selected || len(presentationFacts(r, "page.activated")) != 0 {
+	if r.Status != "canceled" || s.current() != origin || origin.CommitID() != selected || len(presentationFacts(r, "page.activated")) != 0 {
 		t.Fatal("cached restore stole later same-page intent", r.Status, newer.Status)
 	}
 	for _, ref := range a.commandJobRefs() {
@@ -281,7 +281,7 @@ func TestVersionFilesFormalCachedSnapshotRestoresBeforeActivation(t *testing.T) 
 				t.Fatal("fixture origin lost")
 			}
 			// Install an inactive saved placeholder directly, as startup does.
-			placeholder := newPage(s.repo, opened.title, opened.kind)
+			placeholder := newPage(s.repo, opened.Title(), opened.Kind())
 			applyPageInputs(placeholder, saved)
 			placeholder.awaitRestore(&saved)
 			s.pages.Append(placeholder)

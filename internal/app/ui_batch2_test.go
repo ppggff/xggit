@@ -164,7 +164,7 @@ func TestDiffQuickColumnsUseCommandAndDiffOnly(t *testing.T) {
 			t.Fatal("quick columns failed", r, a.effectiveReadingOptions(p).Layout)
 		}
 	}
-	p.preview = 1
+	p.installPageState(p.WithPreview(1))
 	tt.Frame()
 	settleKeyboard(tt)
 	if _, ok := tt.Find(a.tr("单栏 Diff")); ok {

@@ -7,6 +7,7 @@ import (
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature/settings"
+	"xggit/internal/feature/workspace"
 	"xggit/internal/settingsview"
 
 	"github.com/egoist/mygo/ui"
@@ -80,7 +81,7 @@ func TestSettingsCategoryCommandRestoreAndAtomicRejection(t *testing.T) {
 			t.Fatal("invalid switch published", r)
 		}
 	}
-	a.resume = &workspaceRuntime{inputs: map[string]inputPosition{}}
+	a.resume = &workspaceRuntime{input: workspace.NewInputs(map[string]inputPosition{}, "", nil, "")}
 	raw, err := a.workspaceSnapshot()
 	if err != nil {
 		t.Fatal(err)

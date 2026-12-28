@@ -1,6 +1,8 @@
 package commandaudit
 
 import (
+	"go/parser"
+	"go/token"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -38,6 +40,9 @@ func TestDocumentChangesRequireTheBodyCommand(t *testing.T) {
 		`func helper(p *page){publish:=p.installBodyState;publish(p.fileBody.Cleared())}`,
 		`func helper(p *page){p.installTimeline(p.timeline.WithRow(1))}`,
 		`func helper(p,q *page){p.installPageState(q.withMode(1))}`,
+		`func helper(p,q *page){p.installPageState(q.WithMode(1))}`,
+		`func helper(p *page){p.installPageState(p.WithMode(1))}`,
+		`func helper(p,q *page){p.pageState=q.pageState}`,
 		`func helper(h bodyHost){h.LoadMore(1)}`,
 		`func helper(h bodyHost){publish:=h.PublishBody;publish(v)}`,
 		`func helper(h bodyHost){h.InstallReader(r,v)}`,
@@ -52,6 +57,36 @@ func TestDocumentChangesRequireTheBodyCommand(t *testing.T) {
 		}
 		if !strings.Contains(strings.Join(r.Violations, "\n"), "Page part") {
 			t.Error(item, r.Violations)
+		}
+	}
+}
+
+func TestPageValuePublisherCannotChangeExtraFieldsOrBinding(t *testing.T) {
+	for _, v := range []struct {
+		file, body string
+		ok         bool
+	}{
+		{"query_failure.go", `func(p *page)installQueries(next history.Queries){p.queries=next}`, true},
+		{"query_failure.go", `func(p *page)installQueries(next history.Queries){p.queries=q.queries}`, false},
+		{"history_checkpoint.go", `func installRequestedHistory(){p.installQueries(history.RestoreQueries(v.FailedQuery,v.RequestedQuery))}`, true},
+		{"history_checkpoint.go", `func installRequestedHistory(){p.installQueries(history.RestoreQueries(v.RequestedQuery,v.FailedQuery))}`, false},
+		{"history_checkpoint.go", `func installRequestedHistory(){q.installQueries(history.RestoreQueries(v.FailedQuery,v.RequestedQuery))}`, false},
+		{"history_checkpoint.go", `func installRequestedHistory(){p.queries=history.RestoreQueries(v.FailedQuery,v.RequestedQuery)}`, false},
+
+		{"page_checkpoint.go", `func installPageIdentity(){p.installPageState(p.WithID("one"))}`, true},
+		{"page_checkpoint.go", `func installPageIdentity(){p.installPageState(q.WithID("other"))}`, false},
+		{"page_checkpoint.go", `func installPageIdentity(){p.installPageState(p.WithID("one").WithKind("other"))}`, false},
+		{"page_state.go", `func (p *page) installPageState(next pages.State){p.pageState=pageState{State:next,repo:q.repo}}`, false},
+		{"page_state.go", `func (p *page) bindPageRepository(repo *Repo){p.pageState=pageState{State:q.State,repo:repo}}`, false},
+	} {
+		file, err := parser.ParseFile(token.NewFileSet(), v.file, "package app\n"+v.body, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var report Report
+		pagePartSource(&report, "internal/app/"+v.file, file)
+		if (len(report.Violations) == 0) != v.ok {
+			t.Fatal(v.body, report.Violations)
 		}
 	}
 }

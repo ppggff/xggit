@@ -19,7 +19,7 @@ func (a *App) cliMarkMatches(group cli.MarkGroup, s *session, p *page) bool {
 	if !a.foregroundPage(s, p) {
 		return false
 	}
-	return group.Matches(p.id, p.preview, func() string { return a.fileBodyScene(s, p) }, func() string { return a.fileBodyDocumentIdentity(p) },
+	return group.Matches(p.ID(), p.Preview(), func() string { return a.fileBodyScene(s, p) }, func() string { return a.fileBodyDocumentIdentity(p) },
 		func() string { return a.collaborationSpace(s) }, a.workspaceModalOpen, func() bool { return contextPageReady(p) })
 }
 
@@ -44,7 +44,7 @@ func (a *App) cliMark(req automation.Request, r automation.UIRequest, g cli.Scop
 		Availability: func() string { return a.cliMarkSetAvailability(s, p, true) },
 		Matches:      func(existing cli.MarkGroup) bool { return a.cliMarkMatches(existing, s, p) },
 		Location: func() cli.MarkLocation {
-			return cli.MarkLocation{Page: p.id, Scene: a.fileBodyScene(s, p), Document: a.fileBodyDocumentIdentity(p), Pose: p.preview}
+			return cli.MarkLocation{Page: p.ID(), Scene: a.fileBodyScene(s, p), Document: a.fileBodyDocumentIdentity(p), Pose: p.Preview()}
 		},
 		Active: func() []cli.MarkGroup { return a.activeCLIMarks(s, p) },
 		Resolve: func(repo, ref string) (cli.ViewTarget, bool) {
@@ -74,10 +74,10 @@ func (a *App) submitCLIMark(plan cli.MarkPlan) automation.Response {
 func (a *App) cliMarkTarget(instance, repo, view string, p *page, ref string) (cli.ViewTarget, bool) {
 	return a.automation.references.MarkTarget(repo, ref, cli.MarkReading{
 		Regions: a.cliUIRegions(instance, repo, view, p), ContentRead: a.prefs.AutomationContentRead, Hidden: p.info.Hidden(),
-		Document: func() string { return a.fileBodyDocumentIdentity(p) }, Pose: p.preview,
+		Document: func() string { return a.fileBodyDocumentIdentity(p) }, Pose: p.Preview(),
 		Current:  func(repo string, binding cli.SourceBinding) bool { return a.cliSources().Current(repo, binding) },
-		Target:   func(side string) cli.ViewTarget { return p.readingOnSide(side).cliTarget() },
-		Revision: p.sourceRev, Path: p.sourcePath, Old: p.Comparison.Old, New: p.Comparison.New,
+		Target:   func(side string) cli.ViewTarget { return p.readingOnSide(side).ViewTarget },
+		Revision: p.SourceRevision(), Path: p.SourcePath(), Old: p.Comparison().Old, New: p.Comparison().New,
 		Text: func() string { return p.bodyDocumentValue().Values().Source },
 		SameLine: func(anchor collaboration.Anchor) bool {
 			fresh, err := collaborationLineAnchor(p, anchor.Side, anchor.Line, anchor.EndLine)

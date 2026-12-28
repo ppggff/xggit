@@ -4,7 +4,7 @@ package app
 // allowing navigation.
 
 import (
-	"xggit/internal/cmdkernel"
+	"xggit/internal/feature/pages"
 )
 
 // Capture before dispatch, not after the first read has already completed.
@@ -17,36 +17,29 @@ type readingFence struct {
 
 // An explicit in-page read can finish in the background. It still has to match
 // the same page and selection before publishing.
-type readingSelectionFence struct {
-	guard     cmdkernel.Guard
-	selection uint64
-	result    string
-}
+type readingSelectionFence = pages.SelectionFence
 
 func (a *App) captureReadingSelection(s *session, p *page) readingSelectionFence {
-	f := readingSelectionFence{guard: a.historyOwnerGuard(s, p), selection: p.timeline.Selected().Revision()}
-	if p.kind.Traits().ResultList() {
-		f.result = resultSelectionToken(p)
+	f := pages.SelectionFence{Guard: a.historyOwnerGuard(s, p), Revision: p.timeline.Selected().Revision()}
+	if p.Kind().Traits().ResultList() {
+		f.Result = resultSelectionToken(p)
 	}
 	return f
 }
-
-func (f readingSelectionFence) matchesSelection(p *page) bool {
-	return p.timeline.Selected().Revision() == f.selection && (f.result == "" || f.result == resultSelectionToken(p))
+func (s *session) focusJobs() pages.FocusJobs {
+	return pages.FocusJobs{Locate: s.locateJob.Seq, Work: s.workJob.Seq, Recent: s.recentJob.Seq}
 }
-
 func (a *App) readingFence(s *session, p *page) readingFence {
 	return readingFence{focus: a.navigationFocus(), readingSelectionFence: a.captureReadingSelection(s, p)}
 }
 
 func (f readingFence) current(a *App, s *session, p *page) bool {
 	return !a.closing && a.foregroundPage(s, p) && f.focus == a.navigationFocus() &&
-		f.guard.Matches(a.liveOpenPageGuard(s, p)) && f.matchesSelection(p)
+		f.Guard.Matches(a.liveOpenPageGuard(s, p)) && f.Matches(p.timeline.Selected().Revision(), func() string { return resultSelectionToken(p) })
 }
 
 func (a *App) canActivateDestination(v *readLifecycleIntent) bool {
-	s := v.owner
-	return v.activate && v.fence.current(a, s, v.focus) && s.locateJob.Seq == v.focusLocate && s.workJob.Seq == v.focusWork && s.recentJob.Seq == v.focusRecent
+	return v.focusJobs.MayActivate(v.activate, func() bool { return v.fence.current(a, v.owner, v.focus) }, func() pages.FocusJobs { return v.owner.focusJobs() })
 }
 
 // Authorization and picker lifetime are additional constraints. Neither may

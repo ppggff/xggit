@@ -12,6 +12,7 @@ import (
 	"xggit/internal/feature"
 	"xggit/internal/feature/blame"
 	"xggit/internal/feature/navigator"
+	"xggit/internal/feature/pages"
 	"xggit/internal/feature/versions"
 	"xggit/internal/gitread"
 	"xggit/internal/historyread"
@@ -64,7 +65,7 @@ func (a *App) beginCachedFixedFileRestore(e *cmdexec.Execution, cached *page) er
 	v.cachedPrimaryPublished = false
 	if cached.parkedReading() == nil {
 		saved := pageSnapshot(cached)
-		if v := cached.primary.next.saved; v != nil {
+		if v := cached.primary.Next().saved; v != nil {
 			saved = *v
 		}
 		cached.awaitRestore(&saved)
@@ -140,7 +141,7 @@ func (a *App) fixedFileFence(v *fixedFileNavigationIntent) bool {
 
 func (a *App) fixedFileReadGuard(v *fixedFileNavigationIntent, generation uint64) cmdkernel.Guard {
 	if !a.fixedFileFence(v) || v.owner.recentJob.Seq != generation {
-		return invalidLifecycleGuard()
+		return pages.InvalidGuard()
 	}
 	g := a.liveOpenPageGuard(v.owner, v.origin)
 	g.Requests = []cmdkernel.RequestFence{{Lane: "fixed-file-read", Generation: generation}}
@@ -201,7 +202,7 @@ func (a *App) applyFixedFileNavigation(e *cmdexec.Execution) error {
 			}
 			p := newPage(prepared.Repo, request.Kind+" · "+filepath.Base(request.Path), pagekind.Kind(request.Kind))
 			p.markPrimaryReady()
-			p.installPageState(p.withRevision(request.Revision).withPath(request.Path))
+			p.installPageState(p.WithRevision(request.Revision).WithPath(request.Path))
 			p.installTimeline(p.timeline.WithQuery(prepared.Query))
 			if request.Kind == "blame" {
 				p.showBlame(blame.Target{Location: prepared.Repo.Location(), Revision: request.Revision, Path: request.Path, Row: -1}, lines)
@@ -251,7 +252,7 @@ func (a *App) publishFixedFileNavigation(e *cmdexec.Execution, p *page, created 
 	if created {
 		bodyKind := "history"
 		count := p.timeline.Len()
-		if p.kind == pagekind.Blame {
+		if p.Kind() == pagekind.Blame {
 			bodyKind = "blame"
 			count = p.blame.Count()
 		}
@@ -267,7 +268,7 @@ func (a *App) publishFixedFileNavigation(e *cmdexec.Execution, p *page, created 
 	leave := func() {}
 	if v.chosen != nil {
 		var left cmdkernel.Effect
-		left, leave = a.versions.Leave(a.versionsHost(), v.chosen, live.Owner, p.kind == pagekind.Blame)
+		left, leave = a.versions.Leave(a.versionsHost(), v.chosen, live.Owner, p.Kind() == pagekind.Blame)
 		effects = append(effects, left)
 	}
 	if len(effects) == 0 {
@@ -351,7 +352,7 @@ func (a *App) coordinateFixedFileRestore(e *cmdexec.Execution) {
 	if !v.cachedPrimaryPublished && len(e.Kernel.Result.Receipts) > 0 {
 		last := e.Kernel.Result.Receipts[len(e.Kernel.Result.Receipts)-1]
 		for _, effect := range last.Effects {
-			if feature.LifecycleFact.In(effect.After) == nil || feature.LifecycleFact.In(effect.After).PageID != p.id || feature.BodyFact.In(effect.After) == nil {
+			if feature.LifecycleFact.In(effect.After) == nil || feature.LifecycleFact.In(effect.After).PageID != p.ID() || feature.BodyFact.In(effect.After) == nil {
 				continue
 			}
 			body := feature.BodyFact.In(effect.After)

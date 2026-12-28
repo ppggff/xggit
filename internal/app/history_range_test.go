@@ -32,7 +32,7 @@ func TestAppliedHistoryRangeNarrowBranch(t *testing.T) {
 		t.Run(tc.mode+"/"+tc.outcome, func(t *testing.T) {
 			f := narrowHistoryFixture(t)
 			a, p := f.app, f.page
-			first := p.commit.OID
+			first := p.CommitID()
 			target := ""
 			if tc.mode == "only" {
 				target = "refs/heads/" + p.repo.Branch
@@ -71,7 +71,7 @@ func TestAppliedHistoryRangeNarrowBranch(t *testing.T) {
 			check()
 			f.open(t, "xggit://ui/history/latest", f.state(t)["viewToken"].(string), "history.latest")
 			check()
-			saved := decodeAppSavedPage(encodeAppSavedPage(capturePage(p)))
+			saved := checkpoints.page.Decoded(checkpoints.page.Encoded(capturePage(p)))
 			cold := newPage(p.repo, saved.Title, saved.Kind)
 			applyPageInputs(cold, saved)
 			if q := restoreHistoryQuery(a.current(), cold, saved, 1); !slices.Equal(q.Tips, []string{first}) || pageReferenceScopeValue(cold).Key != scope.Input.Key {
@@ -94,13 +94,13 @@ func TestAppliedHistoryRangeNarrowBranch(t *testing.T) {
 func TestAppliedHistoryRangeFreshTipsAndPaging(t *testing.T) {
 	f := narrowHistoryFixture(t)
 	a, p := f.app, f.page
-	first, second := p.commit.OID, p.repo.Head
+	first, second := p.CommitID(), p.repo.Head
 	a.prefs.HistoryBatch, a.prefs.AutoHistoryLimit = 1, 0
 	creationGit(t, p.repo.Path, "branch", "-f", "first-only", "HEAD")
 	before := p.historyIndex
 	list := f.object(t, automation.ObjectRequest{Action: "read", URI: "xggit://git/commits"})
 	if rows := list["items"].([]any); len(rows) != 2 || rows[0].(map[string]any)["oid"] != second ||
-		p.historyIndex != before || p.commit.OID != first {
+		p.historyIndex != before || p.CommitID() != first {
 		t.Fatal("independent read used stale tips or changed the live page")
 	}
 	hasBadge := func(oid string) bool {
@@ -111,7 +111,7 @@ func TestAppliedHistoryRangeFreshTipsAndPaging(t *testing.T) {
 	}
 	f.open(t, "xggit://ui/history/latest", f.state(t)["viewToken"].(string), "history.latest")
 	index := p.historyIndex
-	if index == before || p.commit.OID != second || !p.timeline.More() || p.timeline.Len() != 1 || !slices.Equal(p.timeline.Query().Tips, []string{second}) {
+	if index == before || p.CommitID() != second || !p.timeline.More() || p.timeline.Len() != 1 || !slices.Equal(p.timeline.Query().Tips, []string{second}) {
 		t.Fatal("latest failed to install a fresh first page", p.timeline.Query().Tips)
 	}
 	if hasBadge(first) || !hasBadge(second) || !slices.Equal(p.appliedHistoryRange().resolve(a.current(), p.repo).Tips, p.timeline.Query().Tips) {
@@ -188,7 +188,7 @@ func TestAppliedHistoryRangeMetadataPublication(t *testing.T) {
 	creationGit(t, p.repo.Path, "commit", "--allow-empty", "-m", "New tip")
 	out := f.object(t, automation.ObjectRequest{Action: "read", URI: "xggit://ui/history/latest"})
 	next := out["items"].([]any)[0].(map[string]any)["oid"].(string)
-	if next == head || p.repo.Head != head || a.current().repo.Head != head || p.commit.OID != head {
+	if next == head || p.repo.Head != head || a.current().repo.Head != head || p.CommitID() != head {
 		t.Fatal("a read-only query must see the new tip without publishing it")
 	}
 	result := readRun(t, a, f.wait, "history.latest", cmdexec.Empty{})
@@ -196,7 +196,7 @@ func TestAppliedHistoryRangeMetadataPublication(t *testing.T) {
 	if len(facts) != 1 || feature.LifecycleFact.In(facts[0].Before) == nil || feature.LifecycleFact.In(facts[0].After) == nil ||
 		feature.LifecycleFact.In(facts[0].Before).Head != head || feature.LifecycleFact.In(facts[0].After).Head != next ||
 		feature.LifecycleFact.In(facts[0].After).Operation != "history.latest" || p.repo.Head != next ||
-		a.current().repo.Head != next || p.commit.OID != next || !p.historyIndex.Matches(p.repo, p.timeline.Query()) {
+		a.current().repo.Head != next || p.CommitID() != next || !p.historyIndex.Matches(p.repo, p.timeline.Query()) {
 		t.Fatal("the location receipt, repository and index must agree on HEAD")
 	}
 	// Re-reading identical metadata does not replace the repository descriptor.
@@ -241,7 +241,7 @@ func TestAppliedHistoryRangeFilterDoesNotSubmitBranchDraft(t *testing.T) {
 		t.Fatal("editing a filter widened the active branch selection")
 	}
 	readRun(t, a, f.wait, "history.filters.clear", cmdexec.Empty{})
-	if p.historyIndex.Len() != 1 || !p.timeline.AppliedFilter().Included[firstOnlyRef] || p.commit.Subject() != "First" {
+	if p.historyIndex.Len() != 1 || !p.timeline.AppliedFilter().Included[firstOnlyRef] || p.CommitSubject() != "First" {
 		t.Fatal("clearing the filter lost the applied branch")
 	}
 }
@@ -281,7 +281,7 @@ func TestAppliedHistoryRangeLateLocation(t *testing.T) {
 		t.Fatal(r.Status, r.Error)
 	}
 	deliver := receiveProfileCallback(t, f.queue)
-	readRun(t, a, f.wait, "history.scope", historyMenuInput{Page: p.id, Mode: "only", Target: firstOnlyRef})
+	readRun(t, a, f.wait, "history.scope", historyMenuInput{Page: p.ID(), Mode: "only", Target: firstOnlyRef})
 	index := p.historyIndex
 	deliver()
 	done := f.wait(mustUICommandResult(t, a, r.RequestID))
@@ -305,7 +305,7 @@ func TestAppliedHistoryRangeLateMetadata(t *testing.T) {
 	deliver()
 	done := f.wait(mustUICommandResult(t, a, req.RequestID))
 	if done.Status != "failed" || len(presentationFacts(done, "history.location.applied")) != 0 ||
-		p.historyIndex != index || p.commit.Subject() != "First" {
+		p.historyIndex != index || p.CommitSubject() != "First" {
 		t.Fatal("location crossed a newer reference observation", done.Status, done.Error)
 	}
 }
@@ -335,11 +335,11 @@ func TestAppliedHistoryRangeDetachedAndFixed(t *testing.T) {
 	if q := frozen.resolve(s, repo); !slices.Equal(q.Tips, []string{"new"}) || q.Filters[0].Path != "source" {
 		t.Fatal("background traversal borrowed mutable page fields", q)
 	}
-	p.kind = "file"
+	p.installPageState(p.WithKind("file"))
 	if q := p.appliedHistoryRange().resolve(s, repo); !slices.Equal(q.Tips, []string{"old"}) {
 		t.Fatal("file traversal lost its fixed tip", q.Tips)
 	}
-	p.kind, p.timeline = "history", p.timeline.WithReferenceMode("selected").WithAppliedFilter(nil)
+	p.State, p.timeline = p.WithKind("history"), p.timeline.WithReferenceMode("selected").WithAppliedFilter(nil)
 	{
 		nextIncluded := p.timeline.Included()
 		nextIncluded["kept"] = true

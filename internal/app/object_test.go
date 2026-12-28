@@ -3,7 +3,6 @@ package app
 import (
 	"encoding/json"
 	"fmt"
-	"github.com/egoist/mygo/ui"
 	"os"
 	"path/filepath"
 	"strings"
@@ -13,6 +12,8 @@ import (
 	"xggit/internal/cmdexec"
 	"xggit/internal/collaboration"
 	"xggit/internal/feature/cli"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func TestObjectHistoryLatest(t *testing.T) {
@@ -21,8 +22,8 @@ func TestObjectHistoryLatest(t *testing.T) {
 	readRun(t, a, wait, "todo.open", cmdexec.Empty{})
 	creationGit(t, p.repo.Path, "commit", "--allow-empty", "-m", "Fresh after opening")
 	readRun(t, a, wait, "history.latest", cmdexec.Empty{})
-	if a.current().current() != p || p.commit.Subject() != "Fresh after opening" || p.timeline.Selected().Len() != 1 || p.timeline.Row() != 0 {
-		t.Fatalf("wrong landing %s %s row %d", a.current().current().kind, p.commit.Subject(), p.timeline.Row())
+	if a.current().current() != p || p.CommitSubject() != "Fresh after opening" || p.timeline.Selected().Len() != 1 || p.timeline.Row() != 0 {
+		t.Fatalf("wrong landing %s %s row %d", a.current().current().Kind(), p.CommitSubject(), p.timeline.Row())
 	}
 }
 
@@ -92,9 +93,9 @@ func TestObjectHeadRefreshesStaleHistory(t *testing.T) {
 	creationGit(t, p.repo.Path, "commit", "--allow-empty", "-m", "New HEAD")
 	for range 2 {
 		origin := a.current().current()
-		result := wait(a.ExecuteUICommand(UICommandRequest{Version: UICommandSchema, Source: "automation", ID: "history.locate", Arguments: cmdexec.EncodeArgs(actionExample{Repository: a.repositoryCommandKey(a.current()), Page: origin.id, Target: "HEAD"})}))
-		if result.Error != nil || a.current().current() != p || p.commit.Subject() != "New HEAD" || a.current().pages.Len() != count {
-			t.Fatal("stale main index", result.Error, p.commit.Subject(), a.current().pages.Len())
+		result := wait(a.ExecuteUICommand(UICommandRequest{Version: UICommandSchema, Source: "automation", ID: "history.locate", Arguments: cmdexec.EncodeArgs(actionExample{Repository: a.repositoryCommandKey(a.current()), Page: origin.ID(), Target: "HEAD"})}))
+		if result.Error != nil || a.current().current() != p || p.CommitSubject() != "New HEAD" || a.current().pages.Len() != count {
+			t.Fatal("stale main index", result.Error, p.CommitSubject(), a.current().pages.Len())
 		}
 	}
 }
@@ -122,8 +123,8 @@ func TestObjectLatestKeepsFilterAndRestoresSelection(t *testing.T) {
 	count := a.current().pages.Len()
 	for range 2 {
 		readRun(t, a, wait, "history.latest", cmdexec.Empty{})
-		if a.current().current() != p || p.commit.Subject() != "First" || a.current().pages.Len() != count {
-			t.Fatal("filtered location changed scope", p.commit.Subject(), p.timeline.Query())
+		if a.current().current() != p || p.CommitSubject() != "First" || a.current().pages.Len() != count {
+			t.Fatal("filtered location changed scope", p.CommitSubject(), p.timeline.Query())
 		}
 	}
 }
@@ -160,7 +161,7 @@ func TestObjectFilePagingAndStaleView(t *testing.T) {
 	if got := query(r); got.Error == nil || got.Error.Code != "cursor_expired" {
 		t.Fatal(got.Error)
 	}
-	if a.current().current().kind != "todo" {
+	if a.current().current().Kind() != "todo" {
 		t.Fatal("read or stale action changed view")
 	}
 }

@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"xggit/internal/feature/workspace"
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/feature/keyboard"
@@ -22,7 +23,7 @@ import (
 
 func TestKeyboardPlaceDescribesWhatIsInFront(t *testing.T) {
 	a, s, p, _ := keyboardFixture(t)
-	want := keyboard.Place{Open: true, Repository: s.repo.Identity(), Page: p.id, Kind: pagekind.History, Commits: true, Readable: true, Text: keyboard.Diff}
+	want := keyboard.Place{Open: true, Repository: s.repo.Identity(), Page: p.ID(), Kind: pagekind.History, Commits: true, Readable: true, Text: keyboard.Diff}
 	if got := a.keyboardPlace(); got != want {
 		t.Fatalf("%+v", got)
 	}
@@ -39,9 +40,9 @@ func TestKeyboardPlaceDescribesWhatIsInFront(t *testing.T) {
 		"navigation":  {func() { a.navigator = a.navigator.WithOpen(true) }, func(v *keyboard.Place) { v.Covered = true }},
 		"form":        {func() { a.commandPanel.State = a.commandPanel.WithVisibility(true, a.commandPanel.Session()) }, func(v *keyboard.Place) { v.Palette = true }},
 		"unavailable": {func() { s.unavailable = savedPlaceholder(savedSession{}) }, func(v *keyboard.Place) { v.Unavailable = true }},
-		"source":      {func() { p.preview = 1 }, func(v *keyboard.Place) { v.Text = keyboard.Source }},
-		"rendered":    {func() { p.preview = 2 }, func(v *keyboard.Place) { v.Text = "" }},
-		"unchosen":    {func() { p.commit = gitread.Commit{} }, func(v *keyboard.Place) { v.Unchosen = true }},
+		"source":      {func() { p.installPageState(p.WithPreview(1)) }, func(v *keyboard.Place) { v.Text = keyboard.Source }},
+		"rendered":    {func() { p.installPageState(p.WithPreview(2)) }, func(v *keyboard.Place) { v.Text = "" }},
+		"unchosen":    {func() { p.installPageState(p.WithCommit(gitread.Commit{})) }, func(v *keyboard.Place) { v.Unchosen = true }},
 		"loading":     {func() { p.loadingSnapshot = true }, func(v *keyboard.Place) { v.Loading = true }},
 		"reading":     {func() { p.fileJob.Busy = true }, func(v *keyboard.Place) { v.Readable = false }},
 		"failed":      {func() { p.fileJob.Err = "x" }, func(v *keyboard.Place) { v.Readable = false }},
@@ -54,7 +55,7 @@ func TestKeyboardPlaceDescribesWhatIsInFront(t *testing.T) {
 		"no files": {func() { p.files = p.files.Emptied() }, func(v *keyboard.Place) { v.Readable = false }},
 	} {
 		app, session, state := a.settings.State.Open(), s.unavailable, p.pageState
-		preview, commit, loading, job, large, module, files := p.preview, p.commit, p.loadingSnapshot, p.fileJob, p.fileBody.Large(), p.fileBody.Module(), p.files
+		preview, commit, loading, job, large, module, files := p.Preview(), p.Commit(), p.loadingSnapshot, p.fileJob, p.fileBody.Large(), p.fileBody.Module(), p.files
 		tc.change()
 		expected := want
 		tc.place(&expected)
@@ -63,7 +64,7 @@ func TestKeyboardPlaceDescribesWhatIsInFront(t *testing.T) {
 		}
 		showSettings(a, app)
 		s.unavailable, p.pageState = session, state
-		p.preview, p.commit, p.loadingSnapshot, p.fileJob, p.files = preview, commit, loading, job, files
+		p.State, p.loadingSnapshot, p.fileJob, p.files = p.WithPreview(preview).WithCommit(commit), loading, job, files
 		p.fileBody = p.fileBody.WithNotice(module, large, p.fileBody.Size(), p.fileBody.DiffSize())
 		a.messagePanel, a.chooseJob.Busy, a.commandLibrary, a.navigator, a.commandPanel.State = a.messagePanel.WithOpen(false), false, a.commandLibrary.WithVisibility(false, a.commandLibrary.Session()), a.navigator.WithOpen(false), a.commandPanel.WithVisibility(false, a.commandPanel.Session())
 		a.versions.State = versions.State{}
@@ -83,7 +84,7 @@ func TestKeyboardPlaceDescribesWhatIsInFront(t *testing.T) {
 		"unreadable context": {func() { read(); p.searchJob.Err = "x" }, func(*keyboard.Place) {}},
 		"chosen results":     {func() { p.search = p.search.Within([]searchread.Target{{}}) }, func(v *keyboard.Place) { v.Subset = true }},
 	} {
-		p.kind, p.search, p.searchJob = pagekind.Search, search.New(), cmdexec.Slot{}
+		p.State, p.search, p.searchJob = p.WithKind(pagekind.Search), search.New(), cmdexec.Slot{}
 		tc.change()
 		expected := keyboard.Place{}
 		tc.place(&expected)
@@ -151,7 +152,7 @@ func TestShortcutsStopWhereTheyNoLongerBelong(t *testing.T) {
 	}
 	id := a.commands.LatestID()
 	r, _ := a.UICommandResult(id)
-	if r.Target == nil || r.Target.Owner.PageID != p.id {
+	if r.Target == nil || r.Target.Owner.PageID != p.ID() {
 		t.Fatalf("%+v", r)
 	}
 	records := a.actions.Snapshot()
@@ -194,14 +195,14 @@ func TestStepsFollowTheListInFront(t *testing.T) {
 		nextFind.Enabled = false
 		p.timeline = p.timeline.WithFind(nextFind)
 	}
-	p.kind = pagekind.Search
+	p.installPageState(p.WithKind(pagekind.Search))
 	query := search.Query{Text: "x"}
 	showMatches(p, query, gitread.Match{})
 	rows = w.Rows()
 	for name, change := range map[string]func(){
 		"read again": func() { p.primaryJob.Seq++ },
 		"instance":   func() { p.commandInstance++ },
-		"revision":   func() { p.sourceRev += "x" },
+		"revision":   func() { p.installPageState(p.WithRevision(p.SourceRevision() + "x")) },
 		"rows":       func() { showMatches(p, query, append([]gitread.Match{{}}, p.search.Matches()...)...) },
 		"other rows": func() { showMatches(p, query, slices.Clone(p.search.Matches())...) },
 		"text":       func() { query.Text += "x"; showMatches(p, query, p.search.Matches()...) },
@@ -253,7 +254,7 @@ func TestFocusUpdatesTheCurrentVisitOnly(t *testing.T) {
 	s.navigation = navigation{}
 	s.navigation = pushVisit(s.navigation, navigationSnapshot(p))
 	p.timeline = p.timeline.WithMore(!p.timeline.More())
-	r := a.invokeCommand("ui.focus", "test", panelExample{Page: p.id, Target: "content"})
+	r := a.invokeCommand("ui.focus", "test", panelExample{Page: p.ID(), Target: "content"})
 	if r.Status != "completed" || s.navigation.Len() != 1 || s.navigation.At(0).more != p.timeline.More() {
 		t.Fatal(r, s.navigation)
 	}
@@ -268,11 +269,11 @@ func TestPageThatWaitsForItsWorkingTree(t *testing.T) {
 	if h.Layout() != (keyboard.Layout{Sidebar: true, SidebarVisible: true, Details: true, Files: true}) {
 		t.Fatalf("%+v", h.Layout())
 	}
-	p.primary.next.unverified, p.primary.next.saved = true, &savedPage{Path: p.repo.Location()}
+	p.primary = p.primary.Replace(primaryTarget{unverified: true, saved: &savedPage{Path: p.repo.Location()}})
 	if v := h.Page(); v.Reopening || v.Location != p.repo.Location() {
 		t.Fatalf("%+v", v)
 	}
-	p.primary.next.saved.Path = "/elsewhere"
+	p.primary.Next().saved.Path = "/elsewhere"
 	if v := h.Page(); !v.Reopening || v.Location != "/elsewhere" {
 		t.Fatalf("%+v", v)
 	}
@@ -307,22 +308,22 @@ func TestFocusKeepsTheChoiceOfTheSidebarUnlessAsked(t *testing.T) {
 	a, _, p, tt := keyboardFixture(t)
 	a.prefs.SidebarHidden = true
 	p.info = p.info.WithFocused(true)
-	a.resume.restoreFocus = "page/" + p.id + "/diff"
-	r := a.invokeCommand("ui.focus", "test", panelExample{Page: p.id, Target: "history"})
-	if r.Status != "completed" || !a.prefs.SidebarHidden || p.info.Focused() || a.resume.restoreFocus != "" {
-		t.Fatal(r, a.prefs.SidebarHidden, p.info.Focused(), a.resume.restoreFocus)
+	a.resume.input = a.resume.input.WithRestoring("page/" + p.ID() + "/diff")
+	r := a.invokeCommand("ui.focus", "test", panelExample{Page: p.ID(), Target: "history"})
+	if r.Status != "completed" || !a.prefs.SidebarHidden || p.info.Focused() || a.resume.input.Restoring() != "" {
+		t.Fatal(r, a.prefs.SidebarHidden, p.info.Focused(), a.resume.input.Restoring())
 	}
 	settleKeyboard(tt)
 	if a.UIState().Focus.Region != "history" {
 		t.Fatal(a.UIState().Focus)
 	}
-	a.resume.restoreFocus = "page/" + p.id + "/query"
-	a.invokeCommand("ui.focus", "test", panelExample{Page: p.id, Target: "files"})
+	a.resume.input = a.resume.input.WithRestoring("page/" + p.ID() + "/query")
+	a.invokeCommand("ui.focus", "test", panelExample{Page: p.ID(), Target: "files"})
 	if a.keyboardSnapshot().RestoringKey != "" {
 		t.Fatal("a new request leaves the focus of the last run waiting")
 	}
-	a.resume.restoreFocus = "page/" + p.id + "/query"
-	if got := a.keyboardSnapshot(); got.RestoringKey != a.resume.restoreFocus || got.RequestedTarget != "files" {
+	a.resume.input = a.resume.input.WithRestoring("page/" + p.ID() + "/query")
+	if got := a.keyboardSnapshot(); got.RestoringKey != a.resume.input.Restoring() || got.RequestedTarget != "files" {
 		t.Fatalf("%+v", got)
 	}
 	a.cancelKeyboardTransfer()
@@ -353,20 +354,20 @@ func TestShortcutsWorkWithoutARepository(t *testing.T) {
 func TestFocusOfTheLastRunComesBackOnce(t *testing.T) {
 	a, _, p, tt := keyboardFixture(t)
 	query := pageFocusKey(p, "query")
-	a.resume.restoreFocus = query
+	a.resume.input = a.resume.input.WithRestoring(query)
 	a.commandPanel.State = a.commandPanel.WithVisibility(true, a.commandPanel.Session())
 	for _, key := range []string{query, keyboard.ListKey(a.current().repo.Identity())} {
-		a.resume.restoreFocus = key
+		a.resume.input = a.resume.input.WithRestoring(key)
 		settleKeyboard(tt)
-		if a.resume.restoreFocus != key {
+		if a.resume.input.Restoring() != key {
 			t.Fatal("restored behind the palette", key)
 		}
 	}
-	a.resume.restoreFocus, a.resume.focus = query, ""
+	a.resume.input = workspace.NewInputs(a.resume.input.Positions(), "", a.resume.input.Pending(), query)
 	a.commandPanel.State = a.commandPanel.WithVisibility(false, a.commandPanel.Session())
 	settleKeyboard(tt)
-	if a.resume.restoreFocus != "" || a.keyboardContext() != query || a.resume.focus == "" || a.keyboard.Serial() != 0 {
-		t.Fatal(a.resume.restoreFocus, a.keyboardContext(), a.resume.focus)
+	if a.resume.input.Restoring() != "" || a.keyboardContext() != query || a.resume.input.Focus() == "" || a.keyboard.Serial() != 0 {
+		t.Fatal(a.resume.input.Restoring(), a.keyboardContext(), a.resume.input.Focus())
 	}
 }
 
@@ -388,7 +389,7 @@ func TestFocusKeepsWhereTheTextWasScrolledTo(t *testing.T) {
 	if shown == 0 || p.fileBodyReadingValue().Diff.Y != shown {
 		t.Fatal("the text has not moved", shown)
 	}
-	r := a.invokeCommand("ui.focus", "test", panelExample{Page: p.id, Target: "history"})
+	r := a.invokeCommand("ui.focus", "test", panelExample{Page: p.ID(), Target: "history"})
 	if got := p.fileBody.Reading().Diff.Y; r.Status != "completed" || got != shown {
 		t.Fatal(r.Status, got, shown)
 	}

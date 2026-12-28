@@ -39,7 +39,7 @@ func (a *App) resolveSidebarLocation(args sidebar.Navigate) (*historyLocationInt
 		if !sidebarLocationRow(r) || r.Kind == "tag" && !refname.HasHistory(s.refs, r.Target) {
 			return nil, nil
 		}
-		v, err := a.resolveHistoryLocation(history.Plan{Repository: s.repo.Identity(), Page: s.current().id, Target: r.Target})
+		v, err := a.resolveHistoryLocation(history.Plan{Repository: s.repo.Identity(), Page: s.current().ID(), Target: r.Target})
 		if err == nil {
 			v.sideKey = key
 		}

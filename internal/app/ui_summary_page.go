@@ -16,9 +16,9 @@ func summarizePageWorkspace(f *pageSummary) {
 	s := f.target.owner
 	p := f.target.page
 	page := f.state
-	page.ID = p.id
-	page.Kind = string(p.kind)
-	page.Title = p.title
+	page.ID = p.ID()
+	page.Kind = string(p.Kind())
+	page.Title = p.Title()
 	page.Worktree = p.repo.Path
 	page.Active = p == s.current()
 	page.RefreshPending = p.refreshPending
@@ -64,7 +64,7 @@ func summarizePageHistory(f *pageSummary) {
 	page := f.state
 	page.Graph = historyGraphState(p)
 	page.HistoryColumns = a.historyColumnsState(p)
-	v := history.DescribePage(p.kind, p.timeline, p.historyIndex, p.onlyFile, p.commit.OID)
+	v := history.DescribePage(p.Kind(), p.timeline, p.historyIndex, p.OnlyFile(), p.CommitID())
 	page.HistoryWindow, page.HistorySearch = v.Window, historySearchState(s, p)
 	page.OnlyFile, page.Follow, page.Commit, page.LoadedCommits, page.More = v.OnlyFile, v.Follow, v.Commit, v.Loaded, v.More
 }
@@ -91,13 +91,13 @@ func summarizePageBody(f *pageSummary) {
 	a := f.frame.app
 	p := f.target.page
 	page := f.state
-	page.FileMode = body.FileMode(p.preview)
+	page.FileMode = body.FileMode(p.Preview())
 	page.Content, f.frame.readerContent = f.frame.readerContent.ForPage(p == f.frame.readerPage, func() *UIContentState { return a.contentUIState(p) })
 	page.ImageZoom = p.fileBody.Zoom()
 	page.ImageFit = p.fileBody.Fit()
 	page.Markdown = markdownUIState(p)
 	page.Diff = a.diffUIState(p)
-	page.File = p.currentPath
+	page.File = p.CurrentPath()
 }
 
 func summarizePageQueries(f *pageSummary) {
@@ -128,7 +128,7 @@ func summarizePageDetail(f *pageSummary) {
 	s := f.target.owner
 	p := f.target.page
 	page := f.state
-	v := detail.Describe(p.info, p.mode, p.detail.next.mode, s.unavailable.Present(), func() bool { return detailsPanelAvailable(p) })
+	v := detail.Describe(p.info, p.Mode(), p.detail.Next().Mode, s.unavailable.Present(), func() bool { return detailsPanelAvailable(p) })
 	page.InfoOpen, page.DetailFocused, page.DetailMode, page.PendingDetailMode = v.Info, v.Focused, v.Mode, v.Pending
 	page.ContentMessage, page.DetailsVisible, page.DetailsAvailable = v.Notice, v.Visible, v.Available
 }
@@ -136,8 +136,8 @@ func summarizePageDetail(f *pageSummary) {
 func summarizePageSelection(f *pageSummary) {
 	p := f.target.page
 	page := f.state
-	page.Comparison = p.Comparison
-	page.Scope = p.Scope
+	page.Comparison = p.Comparison()
+	page.Scope = p.Scope()
 	page.WorkingCounts = maps.Clone(p.visibleWorkingCounts())
 	page.Draft = captureInputs(p)
 }
@@ -166,7 +166,7 @@ func summarizePageFileRequest(f *pageSummary) {
 func summarizePageRevision(f *pageSummary) {
 	p := f.target.page
 	page := f.state
-	page.FileHistoryStart, page.BlameRevision = pages.Revisions(p.kind, p.sourceRev, p.timeline.TipCount(), p.timeline.Tip)
+	page.FileHistoryStart, page.BlameRevision = pages.Revisions(p.Kind(), p.SourceRevision(), p.timeline.TipCount(), p.timeline.Tip)
 }
 
 func summarizePageCompare(f *pageSummary) {
@@ -181,7 +181,7 @@ func summarizePageDirectories(f *pageSummary) {
 	page := f.state
 	page.DirectoryRead = a.folderReadState(p)
 
-	v := files.DescribeDirectories(p.files, p.kind, func() string { return fileTreeToken(p) })
+	v := files.DescribeDirectories(p.files, p.Kind(), func() string { return fileTreeToken(p) })
 	page.DirectoryReadPaused, page.FileDirectories, page.FileTreeToken = v.Paused, v.Folders, v.Token
 	page.FileDirectoryCount, page.FileDirectoriesOmitted = v.Count, v.Omitted
 }
@@ -196,7 +196,7 @@ func summarizePageCollections(f *pageSummary) {
 	p := f.target.page
 	page := f.state
 	queryKey, selectionKey := p.observationKeys()
-	f.collections = cli.PageCollections(p.kind, queryKey, selectionKey, func() { populateHistoryReadingState(page, p) })
+	f.collections = cli.PageCollections(p.Kind(), queryKey, selectionKey, func() { populateHistoryReadingState(page, p) })
 }
 
 func summarizePageComments(f *pageSummary) {
@@ -211,7 +211,7 @@ func summarizePageSplits(f *pageSummary) {
 	a := f.frame.app
 	p := f.target.page
 	page := f.state
-	v := a.paneSizes(p).Splits(p.kind, page.Collaboration.Split)
+	v := a.paneSizes(p).Splits(p.Kind(), page.Collaboration.Split)
 	page.SearchSplitPercent, page.Collaboration.Split = v.Search, v.Todo
 	page.DiffSplitPercent, page.CommitInfoHeight = v.Diff, v.Info
 }

@@ -40,7 +40,7 @@ func TestDiscussionSummaryExpansionAndDraftIsolation(t *testing.T) {
 		p.installCollaborationView(v)
 	}
 	for i := 0; i < 100; i++ {
-		r, _, err := discussion.DraftRequest(a.collaboration.store.Snapshot(), space, p.id, p.notes.Editing())
+		r, _, err := discussion.DraftRequest(a.collaboration.store.Snapshot(), space, p.ID(), p.notes.Editing())
 		if err != nil {
 			t.Fatal(err)
 		}

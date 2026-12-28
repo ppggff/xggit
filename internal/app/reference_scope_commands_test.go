@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 	"xggit/internal/cmdexec"
+	undostack "xggit/internal/feature/undo"
 	"xggit/internal/gitread"
 
 	"github.com/egoist/mygo/ui"
@@ -83,7 +84,7 @@ func TestReferenceScopePureRejectionStaleRemovalAndBoundedCopies(t *testing.T) {
 		{Mode: "only", Target: main, Enabled: cmdexec.Bool(false)}, {Mode: "all", Target: main}, {Mode: "include"},
 	} {
 		before, seq := a.UIState().Token, p.primaryJob.Seq
-		args.Page = a.current().current().id
+		args.Page = a.current().current().ID()
 		r := a.ExecuteUICommand(a.pageCommandRequest("history.scope", string(cmdexec.EncodeArgs(args))))
 		if r.Status != "rejected" || a.UIState().Token != before || p.primaryJob.Seq != seq {
 			t.Fatal(r)
@@ -135,15 +136,15 @@ func TestReferenceScopeUndoRedoPreservesDraftAndSurvivesSave(t *testing.T) {
 	draft := captureInputs(p)
 	runScope(t, a, wait, "only", topic, nil)
 	cmd, reason := a.undoReady(s, false)
-	if reason != "" || cmd.kind != "scope" || len(cmd.before.Included) != 0 || !cmd.after.Included[topic] {
+	if reason != "" || cmd.Kind != "scope" || len(cmd.Before.Included) != 0 || !cmd.After.Included[topic] {
 		t.Fatal(reason, cmd)
 	}
-	data, _ := json.Marshal(saveUndo(s.undo.Entries(false)))
+	data, _ := json.Marshal(undostack.SaveEntries(s.undo.Entries(false)))
 	var saved []savedUndo
 	if json.Unmarshal(data, &saved) != nil {
 		t.Fatal("saved undo")
 	}
-	s.undo = restoredUndoHistory(loadUndo(saved), s.undo.Entries(true))
+	s.undo = undostack.FromStacks[undoCommand](loadUndo(saved), s.undo.Entries(true))
 	readRun(t, a, wait, "history.undo", cmdexec.Empty{})
 	if len(s.current().timeline.Included()) != 0 || !reflect.DeepEqual(captureInputs(p), draft) {
 		t.Fatal("undo changed inputs")
@@ -179,7 +180,7 @@ func TestReferenceScopeInterruptsUndoFromRestoredPrestate(t *testing.T) {
 			if mode == "all" {
 				args.Target = ""
 			}
-			args.Page = a.current().current().id
+			args.Page = a.current().current().ID()
 			r := a.ExecuteUICommand(a.pageCommandRequest("history.scope", string(cmdexec.EncodeArgs(args))))
 			r = waitReadLifecycle(t, a, queue, r)
 			if r.Status != "completed" {
@@ -213,7 +214,7 @@ func TestReferenceScopeFailureAndCancelDoNotMoveUndo(t *testing.T) {
 	count := s.undo.Len(false)
 	git := a.prefs.GitExecutable
 	a.prefs.GitExecutable = "/nonexistent/k2m-git"
-	r := wait(a.ExecuteUICommand(a.pageCommandRequest("history.scope", string(cmdexec.EncodeArgs(historyMenuInput{Page: a.current().current().id, Mode: "only", Target: topic})))))
+	r := wait(a.ExecuteUICommand(a.pageCommandRequest("history.scope", string(cmdexec.EncodeArgs(historyMenuInput{Page: a.current().current().ID(), Mode: "only", Target: topic})))))
 	if r.Status != "failed" || s.undo.Len(false) != count || !s.current().timeline.Included()[topic] {
 		t.Fatal(r.Status, "failed input or undo")
 	}
@@ -225,7 +226,7 @@ func TestReferenceScopeFailureAndCancelDoNotMoveUndo(t *testing.T) {
 	runScope(t, a, wait, "all", "", nil)
 	queue := fileSelectionQueue(a)
 	r = a.ExecuteUICommand(a.pageCommandRequest("history.undo", `{}`))
-	before := cloneFlags(s.undo.At(false, s.undo.Len(false)-1).after.Included)
+	before := cloneFlags(s.undo.At(false, s.undo.Len(false)-1).After.Included)
 	readRun(t, a, waitReadQueue(a, queue, t), "page.cancel", cmdexec.Empty{})
 	r = waitReadLifecycle(t, a, queue, r)
 	if r.Status != "canceled" || s.undoRun.busy || !reflect.DeepEqual(s.current().timeline.Included(), before) {
@@ -248,7 +249,7 @@ func TestReferenceScopeConditionRemovalAndBackgroundSource(t *testing.T) {
 	a.sessions.Append(other)
 	t.Setenv("XGGIT_STATE_DIR", stateDir)
 	s.workJob.Busy, s.locateJob.Busy = true, true
-	r = readRun(t, a, wait, "history.scope", historyMenuInput{Repository: q.repo.Identity(), Page: q.id, Mode: "only", Target: otherMain})
+	r = readRun(t, a, wait, "history.scope", historyMenuInput{Repository: q.repo.Identity(), Page: q.ID(), Mode: "only", Target: otherMain})
 	if a.current() != s || !s.workJob.Busy || !s.locateJob.Busy || !other.current().timeline.Included()[otherMain] || r.Target.Owner.Worktree != q.repo.Path {
 		t.Fatal("background scope stole foreground")
 	}
@@ -257,11 +258,11 @@ func TestReferenceScopeConditionRemovalAndBackgroundSource(t *testing.T) {
 	// Restoration must finish before reference scope can replace its query.
 	p.awaitList(&savedPage{})
 	before := a.UIState().Token
-	r = a.ExecuteUICommand(a.pageCommandRequest("history.scope", string(cmdexec.EncodeArgs(historyMenuInput{Page: a.current().current().id, Mode: "all"}))))
+	r = a.ExecuteUICommand(a.pageCommandRequest("history.scope", string(cmdexec.EncodeArgs(historyMenuInput{Page: a.current().current().ID(), Mode: "all"}))))
 	if r.Status != "rejected" || a.UIState().Token != before {
 		t.Fatal("restore rejection mutated state")
 	}
-	p.primary.clear()
+	p.primary = p.primary.Clear()
 }
 
 func TestReferenceScopeDelayedBackgroundAndRetirement(t *testing.T) {
@@ -272,11 +273,11 @@ func TestReferenceScopeDelayedBackgroundAndRetirement(t *testing.T) {
 			other := newPage(p.repo, "other", "compare")
 			s.pages.Append(other)
 			queue := fileSelectionQueue(a)
-			r := a.ExecuteUICommand(a.pageCommandRequest("history.scope", string(cmdexec.EncodeArgs(historyMenuInput{Page: a.current().current().id, Mode: "only", Target: topic}))))
+			r := a.ExecuteUICommand(a.pageCommandRequest("history.scope", string(cmdexec.EncodeArgs(historyMenuInput{Page: a.current().current().ID(), Mode: "only", Target: topic}))))
 			if r.Status != "accepted" || len(r.Receipts) != 1 {
 				t.Fatal(r)
 			}
-			readRun(t, a, waitReadQueue(a, queue, t), "page.activate", cmdexec.Address{Page: other.id})
+			readRun(t, a, waitReadQueue(a, queue, t), "page.activate", cmdexec.Address{Page: other.ID()})
 			s.workJob.Busy, s.locateJob.Busy = true, true
 			if mode == "epoch" {
 				s.commandEpoch++
@@ -307,7 +308,7 @@ func TestReferenceScopeMixedConditionRemovalKeepsOneCommand(t *testing.T) {
 	if r.CommandID != "history.condition.remove" || a.commands.Len() != count+1 || r.Receipts[0].Effects[0].Kind != "history.scope.applied" || len(s.current().timeline.Included())+len(s.current().timeline.Hidden()) != 0 || len(p.timeline.Query().Filters) != 0 || p.timeline.Query().Text != "" {
 		t.Fatal(r)
 	}
-	if s.undo.At(false, s.undo.Len(false)-1).kind != "filter" {
+	if s.undo.At(false, s.undo.Len(false)-1).Kind != "filter" {
 		t.Fatal("mixed condition undo lost its query ownership")
 	}
 	readRun(t, a, wait, "history.undo", cmdexec.Empty{})

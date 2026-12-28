@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"strings"
 	"testing"
+	"xggit/internal/feature/workspace"
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
@@ -55,7 +56,7 @@ func TestTaskBindingSSHContinuationUsesCapturedProfile(t *testing.T) {
 	if !found || v.Token == before || a.UIState().Token != v.Token {
 		t.Fatal("binding query/token/ownership incorrect")
 	}
-	a.resume = &workspaceRuntime{inputs: map[string]inputPosition{}}
+	a.resume = &workspaceRuntime{input: workspace.NewInputs(map[string]inputPosition{}, "", nil, "")}
 	data, err := a.workspaceSnapshot()
 	if err != nil || strings.Contains(string(data), "configurationId") || strings.Contains(string(data), "executionBinding") {
 		t.Fatal("runtime binding persisted", err)

@@ -45,16 +45,16 @@ func TestBackgroundRangeReadKeepsNavigation(t *testing.T) {
 				s.refs = refs
 				readRun(t, a, wait, "todo.open", cmdexec.Empty{})
 				todo := s.current()
-				readRun(t, a, wait, "page.activate", cmdexec.Address{Page: p.id})
+				readRun(t, a, wait, "page.activate", cmdexec.Address{Page: p.ID()})
 				var peer *page
 				if route == "repo-return" {
 					peer = openOtherNavigationRepo(t, a, wait)
 					readRun(t, a, wait, "repo.activate", cmdexec.Address{Repository: p.repo.Identity()})
 				}
 				if route == "hidden-at-start" {
-					readRun(t, a, wait, "page.activate", cmdexec.Address{Page: todo.id})
+					readRun(t, a, wait, "page.activate", cmdexec.Address{Page: todo.ID()})
 				}
-				args := actionExample{Page: p.id, Mode: "only", Target: "refs/heads/scope-background"}
+				args := actionExample{Page: p.ID(), Mode: "only", Target: "refs/heads/scope-background"}
 				if command == "history.locate" {
 					args.Mode, args.Target = "", "HEAD~1" // resolves in Git even with a loaded window
 				}
@@ -64,19 +64,19 @@ func TestBackgroundRangeReadKeepsNavigation(t *testing.T) {
 				}
 				switch route {
 				case "hidden", "page-return":
-					readRun(t, a, wait, "page.activate", cmdexec.Address{Page: todo.id})
+					readRun(t, a, wait, "page.activate", cmdexec.Address{Page: todo.ID()})
 				case "repo-return":
 					readRun(t, a, wait, "repo.activate", cmdexec.Address{Repository: peer.repo.Identity()})
 				}
 				if route == "page-return" || route == "hidden-at-start" {
-					readRun(t, a, wait, "page.activate", cmdexec.Address{Page: p.id})
+					readRun(t, a, wait, "page.activate", cmdexec.Address{Page: p.ID()})
 				} else if route == "repo-return" {
 					readRun(t, a, wait, "repo.activate", cmdexec.Address{Repository: p.repo.Identity()})
 				}
 				before, focus, sibling := workspaceVisits(t, a), a.navigationFocus(), capturePage(todo)
 				done := waitReadLifecycle(t, a, q, r)
-				if done.Status != "completed" || p.commit.OID != target || command == "history.scope" && (p.timeline.Len() != 1 || !p.timeline.Included()[args.Target]) {
-					t.Fatal("original range not installed", done.Status, done.Error, p.commit.Subject(), p.timeline.Len())
+				if done.Status != "completed" || p.CommitID() != target || command == "history.scope" && (p.timeline.Len() != 1 || !p.timeline.Included()[args.Target]) {
+					t.Fatal("original range not installed", done.Status, done.Error, p.CommitSubject(), p.timeline.Len())
 				}
 				if a.navigationFocus() != focus || !reflect.DeepEqual(sibling, capturePage(todo)) || workspaceVisits(t, a) != before {
 					t.Fatal("range result changed focus, sibling, or recorded visits", s.navigation.Index(), trailPageIDs(s))
@@ -96,25 +96,25 @@ func TestHiddenRefreshInstallsOnlyOwner(t *testing.T) {
 			if err := os.WriteFile(filepath.Join(p.repo.Path, "other.txt"), []byte("before\n"), 0600); err != nil {
 				t.Fatal(err)
 			}
-			readRun(t, a, wait, "page.refresh", cmdexec.Address{Page: work.id})
-			readRun(t, a, wait, "file.select", fileSelectionInput{Page: work.id, Path: "other.txt"})
+			readRun(t, a, wait, "page.refresh", cmdexec.Address{Page: work.ID()})
+			readRun(t, a, wait, "file.select", fileSelectionInput{Page: work.ID(), Path: "other.txt"})
 			if string(work.fileBody.Raw()) != "before\n" {
-				t.Fatal("working page not loaded", work.currentPath)
+				t.Fatal("working page not loaded", work.CurrentPath())
 			}
 			var front *page
 			if route == "repository" {
 				front = openOtherNavigationRepo(t, a, wait)
 			} else {
-				readRun(t, a, wait, "page.activate", cmdexec.Address{Page: p.id})
+				readRun(t, a, wait, "page.activate", cmdexec.Address{Page: p.ID()})
 				front = p
 			}
 			if err := os.WriteFile(filepath.Join(p.repo.Path, "other.txt"), []byte("owner only\n"), 0600); err != nil {
 				t.Fatal(err)
 			}
 			before, focus, sibling, body := workspaceVisits(t, a), a.navigationFocus(), capturePage(front), front.fileBody.Model()
-			r := readRun(t, a, wait, "page.refresh", cmdexec.Address{Page: work.id})
+			r := readRun(t, a, wait, "page.refresh", cmdexec.Address{Page: work.ID()})
 			if len(presentationFacts(r, "repository.refreshed")) != 1 || string(work.fileBody.Raw()) != "owner only\n" {
-				t.Fatal("refresh missed owner", r.Status, work.currentPath, string(work.fileBody.Raw()))
+				t.Fatal("refresh missed owner", r.Status, work.CurrentPath(), string(work.fileBody.Raw()))
 			}
 			if a.navigationFocus() != focus || a.current().current() != front || !reflect.DeepEqual(sibling, capturePage(front)) || body != front.fileBody.Model() || workspaceVisits(t, a) != before {
 				t.Fatal("hidden refresh changed foreground or recorded visits")
@@ -137,7 +137,7 @@ func TestExternalDisplayExpiresAcrossRoundTrip(t *testing.T) {
 				}
 				readRun(t, a, wait, "todo.open", cmdexec.Empty{})
 				todo := s.current()
-				readRun(t, a, wait, "page.activate", cmdexec.Address{Page: p.id})
+				readRun(t, a, wait, "page.activate", cmdexec.Address{Page: p.ID()})
 				a.setExternalForeground(true)
 				if phase == "working" {
 					readRun(t, a, wait, "workspace.open", cmdexec.Empty{})
@@ -164,8 +164,8 @@ func TestExternalDisplayExpiresAcrossRoundTrip(t *testing.T) {
 				deliver := receiveProfileCallback(t, q)
 				switch route {
 				case "page":
-					readRun(t, a, wait, "page.activate", cmdexec.Address{Page: todo.id})
-					readRun(t, a, wait, "page.activate", cmdexec.Address{Page: p.id})
+					readRun(t, a, wait, "page.activate", cmdexec.Address{Page: todo.ID()})
+					readRun(t, a, wait, "page.activate", cmdexec.Address{Page: p.ID()})
 				case "repository":
 					readRun(t, a, wait, "repo.activate", cmdexec.Address{Repository: peer.repo.Identity()})
 					readRun(t, a, wait, "repo.activate", cmdexec.Address{Repository: p.repo.Identity()})
@@ -182,7 +182,7 @@ func TestExternalDisplayExpiresAcrossRoundTrip(t *testing.T) {
 				a.maintainExternalReads()
 				externalDrain(t, a, p, q)
 				if phase == "working" && p.fileBody.Text() != "observed working edit\n" || phase == "history" && (p.timeline.Len() != 3 || p.externalDirty) || phase == "observation" && s.external.Checked().IsZero() {
-					t.Fatal("current display did not receive fresh data", p.timeline.Len(), p.externalDirty, p.currentPath, s.external.Issue())
+					t.Fatal("current display did not receive fresh data", p.timeline.Len(), p.externalDirty, p.CurrentPath(), s.external.Issue())
 				}
 				if before != workspaceVisits(t, a) || focus != a.navigationFocus() {
 					t.Fatal("fresh external result changed visits or focus")
@@ -200,7 +200,7 @@ func TestDerivedDisplayReadsRestartAfterRoundTrip(t *testing.T) {
 				s := a.current()
 				readRun(t, a, wait, "todo.open", cmdexec.Empty{})
 				other := s.current()
-				readRun(t, a, wait, "page.activate", cmdexec.Address{Page: p.id})
+				readRun(t, a, wait, "page.activate", cmdexec.Address{Page: p.ID()})
 				maintain := a.maintainSidebarReferenceReads
 				switch kind {
 				case "references":
@@ -221,8 +221,8 @@ func TestDerivedDisplayReadsRestartAfterRoundTrip(t *testing.T) {
 				q := fileSelectionQueue(a)
 				maintain()
 				old := receiveProfileCallback(t, q)
-				readRun(t, a, wait, "page.activate", cmdexec.Address{Page: other.id})
-				readRun(t, a, wait, "page.activate", cmdexec.Address{Page: p.id})
+				readRun(t, a, wait, "page.activate", cmdexec.Address{Page: other.ID()})
+				readRun(t, a, wait, "page.activate", cmdexec.Address{Page: p.ID()})
 				before, model, focus := workspaceVisits(t, a), p.files.Directory(), a.navigationFocus()
 				old()
 				if p.membership.Key() != "" || p.membership.Visible() != nil || p.referenceJob.Err != "" || p.files.Directory() != model || p.treeJob.Err != "" || before != workspaceVisits(t, a) || focus != a.navigationFocus() {
@@ -255,7 +255,7 @@ func TestExternalWorkingCommentResultKeepsOriginalDisplay(t *testing.T) {
 	}
 	editor := anchorEditor(anchor)
 	collabRun(t, a, p, "collaboration.view", collaboration.Request{Kind: "edit", Target: editor})
-	draft, cmd, err := discussion.DraftRequest(a.collaboration.snapshot(), a.collaborationSpace(s), p.id, editor)
+	draft, cmd, err := discussion.DraftRequest(a.collaboration.snapshot(), a.collaborationSpace(s), p.ID(), editor)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -268,8 +268,8 @@ func TestExternalWorkingCommentResultKeepsOriginalDisplay(t *testing.T) {
 	q := fileSelectionQueue(a)
 	a.maintainWorkingCommentLocations(s, p)
 	late := receiveProfileCallback(t, q)
-	readRun(t, a, wait, "page.activate", cmdexec.Address{Page: history.id})
-	readRun(t, a, wait, "page.activate", cmdexec.Address{Page: p.id})
+	readRun(t, a, wait, "page.activate", cmdexec.Address{Page: history.ID()})
+	readRun(t, a, wait, "page.activate", cmdexec.Address{Page: p.ID()})
 	visits, generation, focus := workspaceVisits(t, a), p.workingCommentLocations.revision, a.navigationFocus()
 	late()
 	if p.workingCommentLocations.revision != generation || workspaceVisits(t, a) != visits {
@@ -293,7 +293,7 @@ func TestHiddenRefreshOfUnavailablePageKeepsForegroundRepository(t *testing.T) {
 			a.addUnavailable(saved, os.ErrNotExist, route != "hidden")
 			placeholder := a.sessions.At(a.sessions.Len() - 1)
 			q := fileSelectionQueue(a)
-			r := a.ExecuteUICommand(a.pageExportRequest("page.refresh", cmdexec.Address{Page: placeholder.current().id}))
+			r := a.ExecuteUICommand(a.pageExportRequest("page.refresh", cmdexec.Address{Page: placeholder.current().ID()}))
 			if r.Status != "accepted" {
 				t.Fatal(r)
 			}
@@ -307,7 +307,7 @@ func TestHiddenRefreshOfUnavailablePageKeepsForegroundRepository(t *testing.T) {
 			recents := append([]string(nil), a.prefs.RecentRepos...)
 			done := waitReadLifecycle(t, a, q, r)
 			restored := a.sessions.At(a.sessions.Len() - 1)
-			if done.Status != "completed" || restored.unavailable.Present() || restored.current().id != p.id {
+			if done.Status != "completed" || restored.unavailable.Present() || restored.current().ID() != p.ID() {
 				t.Fatal("placeholder did not recover", done.Status, done.Error)
 			}
 			switch route {
@@ -336,7 +336,7 @@ func TestFrozenVisitKeepsLoadedWorkingPageWarm(t *testing.T) {
 	readRun(t, a, wait, "workspace.open", cmdexec.Empty{})
 	s := a.current()
 	work := s.current()
-	readRun(t, a, wait, "page.refresh", cmdexec.Address{Page: work.id})
+	readRun(t, a, wait, "page.refresh", cmdexec.Address{Page: work.ID()})
 	body := work.fileBody.Model()
 	if string(work.fileBody.Raw()) != "still loaded\n" || body == nil {
 		t.Fatal("missing loaded working page")

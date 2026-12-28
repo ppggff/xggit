@@ -33,13 +33,8 @@ func (a *App) fileBodyDiffOptions(p *page) filereading.DiffOptions {
 	return filereading.DiffOptions{Layout: a.effectiveReadingOptions(p).Layout, ContextLines: n, ExpansionLines: diffreading.ExpansionLines, Dynamic: p.bodyDocumentValue().Values().FullPatch}
 }
 func (a *App) configurePageDiff(p *page) {
-	if p == nil {
-		return
-	}
-	if p.fileBody.Model() != nil {
-		reading := p.fileBody.Reading()
-		reading.Diff.ExpandUnchanged = a.pageDiffContext(p) == "full"
-		p.fileBody = p.fileBody.WithReading(reading)
+	if p != nil && p.fileBody.Model() != nil {
+		p.fileBody = p.fileBody.WithPageContext(a.effectiveReadingOptions(p).Context)
 	}
 }
 
@@ -47,18 +42,18 @@ type UIDiffSource = body.UIDiffSource
 type UIDiffState = body.UIDiffState
 
 func (p *page) diffSources() []UIDiffSource {
-	if p.repo == nil || p.Scope != "" || !historyread.FixedRevision(p.Comparison.Old) || !historyread.FixedRevision(p.Comparison.New) || p.currentPath == "" {
+	if p.repo == nil || p.Scope() != "" || !historyread.FixedRevision(p.Comparison().Old) || !historyread.FixedRevision(p.Comparison().New) || p.CurrentPath() == "" {
 		return nil
 	}
 	_, old := automationDiffSource(p, true)
 	_, next := automationDiffSource(p, false)
-	if strings.HasPrefix(p.file.Status, "A") || p.Comparison.Old == p.repo.EmptyTree {
+	if strings.HasPrefix(p.File().Status, "A") || p.Comparison().Old == p.repo.EmptyTree {
 		old = ""
 	}
-	if strings.HasPrefix(p.file.Status, "D") {
+	if strings.HasPrefix(p.File().Status, "D") {
 		next = ""
 	}
-	return []UIDiffSource{{Side: "old", Revision: p.Comparison.Old, Path: old}, {Side: "new", Revision: p.Comparison.New, Path: next}}
+	return []UIDiffSource{{Side: "old", Revision: p.Comparison().Old, Path: old}, {Side: "new", Revision: p.Comparison().New, Path: next}}
 }
 
 func (a *App) diffUIState(p *page) *UIDiffState {

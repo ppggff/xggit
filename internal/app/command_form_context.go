@@ -18,8 +18,8 @@ func (a *App) commandFormDefaults(id string) map[string]string {
 	if s := a.current(); s != nil {
 		c.HasRepository, c.Repository = true, s.repo.Identity()
 		if p := s.current(); p != nil {
-			c.HasPage, c.Page, c.Draft = true, p.id, p.timeline.Draft()
-			c.Path, c.Revision, c.Context = p.currentPath, codeSearchRevision(s, p), a.pageDiffContext(p)
+			c.HasPage, c.Page, c.Draft = true, p.ID(), p.timeline.Draft()
+			c.Path, c.Revision, c.Context = p.CurrentPath(), codeSearchRevision(s, p), a.pageDiffContext(p)
 		}
 	}
 	f := commandFormFor(id)

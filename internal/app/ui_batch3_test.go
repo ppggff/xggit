@@ -63,14 +63,14 @@ func TestGraphNodeSelectDoesNotFoldOrChangeScope(t *testing.T) {
 
 func TestCompactFileTreeDoesNotRewriteSavedColumns(t *testing.T) {
 	a, p, _ := readingFixture(t)
-	a.setTabLayout(p.kind, tabLayout{Files: ui.TableLayout{Order: []string{"name", "status", "stats"}, Widths: map[string]float32{"name": 190, "status": 30, "stats": 65}}})
-	before := ui.TableLayout{Order: slices.Clone(a.tabLayouts[p.kind].Files.Order), Widths: maps.Clone(a.tabLayouts[p.kind].Files.Widths)}
+	a.setTabLayout(p.Kind(), tabLayout{Files: ui.TableLayout{Order: []string{"name", "status", "stats"}, Widths: map[string]float32{"name": 190, "status": 30, "stats": 65}}})
+	before := ui.TableLayout{Order: slices.Clone(a.tabLayouts[p.Kind()].Files.Order), Widths: maps.Clone(a.tabLayouts[p.Kind()].Files.Widths)}
 	for _, width := range []int{260, 450, 260} {
 		tt := ui.NewTester(func(c *ui.Context) { a.filesView(c, p) }, width, 450)
 		tt.Frame()
 		tt.Frame()
-		if !reflect.DeepEqual(before, a.tabLayouts[p.kind].Files) {
-			t.Fatal("responsive width changed saved columns", a.tabLayouts[p.kind].Files)
+		if !reflect.DeepEqual(before, a.tabLayouts[p.Kind()].Files) {
+			t.Fatal("responsive width changed saved columns", a.tabLayouts[p.Kind()].Files)
 		}
 	}
 }
@@ -149,7 +149,7 @@ func TestDetailSingleRowAtWideAndNarrowWidths(t *testing.T) {
 		tt := ui.NewTester(func(c *ui.Context) { a.detailView(c, a.current(), p) }, width, 500)
 		tt.Frame()
 		tt.Frame()
-		title, ok := tt.Find(p.commit.Subject())
+		title, ok := tt.Find(p.CommitSubject())
 		if !ok {
 			t.Fatal("missing title", width)
 		}

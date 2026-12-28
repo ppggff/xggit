@@ -3,6 +3,7 @@ package app
 import (
 	"fmt"
 	"testing"
+	"xggit/internal/feature/pages"
 
 	"xggit/internal/feature/history"
 	"xggit/internal/gitread"
@@ -43,7 +44,7 @@ func BenchmarkDisplayedHistorySelection(b *testing.B) {
 	const rows = 78000
 	for _, n := range []int{2, rows} {
 		b.Run(fmt.Sprintf("selected=%d", n), func(b *testing.B) {
-			p := &page{pageState: pageState{kind: pagekind.History}}
+			p := &page{pageState: pageState{State: pages.State{}.WithKind(pagekind.History)}}
 			p.timeline = p.timeline.WithCommits(make([]gitread.Commit, rows))
 			{
 				nextCommits := p.timeline.Commits()
@@ -58,7 +59,7 @@ func BenchmarkDisplayedHistorySelection(b *testing.B) {
 			}
 
 			p.timeline = p.timeline.WithGraph(graph.BuildIndexed(p.timeline.Commits(), nil))
-			p.observation.fingerprints(p)
+			p.observationKeys()
 			p.displayedHistory()
 			b.ReportAllocs()
 			for b.Loop() {

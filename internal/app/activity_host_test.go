@@ -40,7 +40,7 @@ func TestActivityNativePendingCancelCannotCrossSameSavedIDPageRebuild(t *testing
 	old.fileJob = cmdexec.Slot{Busy: true, Seq: 4}
 	showActivity(a, true)
 	replacement := newPage(s.repo, "replacement", "history")
-	replacement.id = old.id
+	replacement.installPageState(replacement.WithID(old.ID()))
 	replacement.fileJob = cmdexec.Slot{Busy: true, Seq: 4}
 	replace := false
 	tt := ui.NewTester(func(c *ui.Context) {
@@ -65,8 +65,8 @@ func TestActivityNativePendingCancelCannotCrossSameSavedIDPageRebuild(t *testing
 }
 func TestActivityRecentUIUsesOneRootAndItsActualAuxiliaryClose(t *testing.T) {
 	a, p, wait := readingFixture(t)
-	readRun(t, a, wait, "file.blame", tabExample{Revision: p.commit.OID, Path: "README.md"})
-	readRun(t, a, wait, "page.activate", cmdexec.Address{Page: p.id})
+	readRun(t, a, wait, "file.blame", tabExample{Revision: p.CommitID(), Path: "README.md"})
+	readRun(t, a, wait, "page.activate", cmdexec.Address{Page: p.ID()})
 	showActivity(a, true)
 	var recent activityRecent
 	for _, row := range a.activityRecents() {
@@ -89,7 +89,7 @@ func TestActivityRecentUIUsesOneRootAndItsActualAuxiliaryClose(t *testing.T) {
 	id := a.commands.LatestID()
 	pending, _ := a.UICommandResult(id)
 	result := wait(pending)
-	if result.Status != "completed" || a.current().current().kind != "blame" || a.current().current().currentPath != "README.md" || a.activity.State.Open() {
+	if result.Status != "completed" || a.current().current().Kind() != "blame" || a.current().current().CurrentPath() != "README.md" || a.activity.State.Open() {
 		t.Fatal("recent UI lost target or success dismissal", result.Status, result.Error, a.activity.State.Open())
 	}
 	found := false

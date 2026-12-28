@@ -17,10 +17,6 @@ const undoCapacity = undo.Capacity
 
 type undoHistory = undo.State[undoCommand]
 
-func restoredUndoHistory(past, future []undoCommand) undoHistory {
-	return undo.Restore(undo.Saved[undoCommand]{Undo: past, Redo: future})
-}
-
 // Only the UI thread owns the in-flight execution. These fields never
 // participate in restoration or determine which records can be replayed.
 type undoRuntime struct {
@@ -35,8 +31,8 @@ func (s *session) pushUndo(cmd undoCommand) bool {
 	if s.undoRun.busy {
 		return false
 	}
-	if cmd.id == "" {
-		cmd.id = operation.Token()
+	if cmd.ID == "" {
+		cmd.ID = operation.Token()
 	}
 	var accepted bool
 	s.undo, accepted = s.undo.Push(cmd)
@@ -51,19 +47,15 @@ func (a *App) undoReady(s *session, redo bool) (undoCommand, string) {
 	if s == nil || s.repo == nil {
 		return undoCommand{}, "没有可撤销的操作"
 	}
-	cmd, reason := s.undo.Next(redo, s.undoRun.busy)
+	cmd, action, reason := undo.Ready(s.undo, redo, s.undoRun.busy, func(kind string) (inverseAction, bool) { return inverseRegistry.Lookup(kind) })
 	if reason != "" {
 		return cmd, reason
-	}
-	action, ok := inverseRegistry.Lookup(cmd.kind)
-	if !ok || !validInverse(action, cmd, true) {
-		return cmd, "逆向载荷无效或不支持"
 	}
 	return cmd, action.ready(a, s, cmd, redo)
 }
 func findUndoPage(s *session, id string) *page {
 	for _, p := range s.pages.All() {
-		if p.id == id {
+		if p.ID() == id {
 			return p
 		}
 	}

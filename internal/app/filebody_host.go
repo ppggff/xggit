@@ -117,18 +117,18 @@ func (a *App) consumeFileBodyReport(f fileBodyFrame, report filebodyui.Report) e
 			if err != nil {
 				return err
 			}
-			result = a.submitCollaboration("collaboration.view", collaboration.Request{Repository: a.repositoryCommandKey(f.owner), Page: f.page.id, Kind: "edit", Target: anchorEditor(anchor)})
+			result = a.submitCollaboration("collaboration.view", collaboration.Request{Repository: a.repositoryCommandKey(f.owner), Page: f.page.ID(), Kind: "edit", Target: anchorEditor(anchor)})
 		case "copy.hunk":
 			if values.Kind != "diff" || (action.Target != "header" && action.Target != "section") {
 				return fmt.Errorf("未知段落复制目标")
 			}
 			target := cmdkernel.Key([]string{f.document, action.Key})
-			result = a.invokeCommand("clipboard.copy", action.Source, bodyMenuInput{Repository: f.owner.repo.Identity(), Page: f.page.id, Kind: "hunk-" + action.Target, Target: target})
+			result = a.invokeCommand("clipboard.copy", action.Source, bodyMenuInput{Repository: f.owner.repo.Identity(), Page: f.page.ID(), Kind: "hunk-" + action.Target, Target: target})
 		case "diff.expand":
 			if !f.page.hasDiff() || values.Kind != "diff" {
 				return fmt.Errorf("缺少原 Diff 展开合同")
 			}
-			result = a.invokeCommand("diff.expand", action.Source, diffInput{Repository: f.owner.repo.Identity(), Page: f.page.id, ProjectionToken: a.diffReadingToken(f.page), Region: action.Region, Direction: action.Direction, Edge: action.Edge})
+			result = a.invokeCommand("diff.expand", action.Source, diffInput{Repository: f.owner.repo.Identity(), Page: f.page.ID(), ProjectionToken: a.diffReadingToken(f.page), Region: action.Region, Direction: action.Direction, Edge: action.Edge})
 		default:
 			plan, ok := f.readers[action.Target]
 			if !ok {

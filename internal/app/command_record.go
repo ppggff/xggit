@@ -7,7 +7,6 @@ import (
 	"encoding/json"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
-	"xggit/internal/feature"
 	"xggit/internal/feature/operations"
 	"xggit/internal/operation"
 )
@@ -132,19 +131,7 @@ func (a *App) retainCommandPublication(e *cmdexec.Execution, receipt cmdkernel.R
 // repository/page is not a substitute for an original background owner.
 func (a *App) commandPublicationState(e *cmdexec.Execution, receipt cmdkernel.Receipt) []byte {
 	owner := domainOwnerOf(e)
-	identity := e.Kernel.Guard.Owner
-	for _, effect := range receipt.Effects {
-		target := effect.After
-		if target.Owner.RepoIdentity != "" {
-			identity = target.Owner
-		}
-		if target.DestinationPageID != "" {
-			identity.PageID = target.DestinationPageID
-		}
-		if value := feature.LifecycleFact.In(target); value != nil && value.Repository != "" {
-			identity = cmdkernel.Owner{SourceID: value.SourceID, RepoIdentity: value.Repository, Worktree: value.Worktree, PageID: value.PageID}
-		}
-	}
+	identity := operations.ReceiptOwner(e.Kernel.Guard.Owner, receipt)
 	if owner != nil && identity.RepoIdentity != "" && (owner.repo.Identity() != identity.RepoIdentity || identity.Worktree != "" && owner.repo.Path != identity.Worktree) {
 		owner = nil
 	}
@@ -167,20 +154,20 @@ func (a *App) commandPublicationState(e *cmdexec.Execution, receipt cmdkernel.Re
 	if owner != nil && identity.PageID != "" {
 		var page *page
 		for _, candidate := range owner.pages.All() {
-			if candidate.id == identity.PageID {
+			if candidate.ID() == identity.PageID {
 				page = candidate
 				break
 			}
 		}
 		if page == nil {
 			for _, candidate := range owner.workPages {
-				if candidate != nil && candidate.id == identity.PageID {
+				if candidate != nil && candidate.ID() == identity.PageID {
 					page = candidate
 					break
 				}
 			}
 		}
-		if page == nil && workspaceOf(e) != nil && workspaceOf(e).page != nil && workspaceOf(e).page.id == identity.PageID {
+		if page == nil && workspaceOf(e) != nil && workspaceOf(e).page != nil && workspaceOf(e).page.ID() == identity.PageID {
 			page = workspaceOf(e).page
 		}
 		return a.operationState(owner, page)

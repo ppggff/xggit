@@ -539,3 +539,9 @@ func TestSearchSnapshotsDoNotExposeStoredRows(t *testing.T) {
 		t.Error("file shared", got)
 	}
 }
+
+func TestPendingSearchWithVisibleOldResultsIsNotReady(t *testing.T) {
+	if (State{}).PageReady() || !(State{shown: true}).PageReady() || (State{next: &Target{}, shown: true}).PageReady() {
+		t.Error("search page readiness")
+	}
+}

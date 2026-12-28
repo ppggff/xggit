@@ -36,7 +36,7 @@ func (a *App) bodyDescription(p *page) body.Page {
 	if p == nil {
 		return body.Page{}
 	}
-	return body.Page{State: p.fileBody, Path: p.currentPath, Revision: p.sourceRev, Preview: p.preview, Restoring: p.restoreUnfinished(), Busy: p.fileJob.Busy || p.detailJob.Busy, PrimaryBusy: p.primaryJob.Busy,
+	return body.Page{State: p.fileBody, Path: p.CurrentPath(), Revision: p.SourceRevision(), Preview: p.Preview(), Restoring: p.restoreUnfinished(), Busy: p.fileJob.Busy || p.detailJob.Busy, PrimaryBusy: p.primaryJob.Busy,
 		Markdown: p.md != nil, Focused: p.info.Focused(), Hidden: p.info.Hidden(), ViewBlocked: readingPageDisabled(p, "file.view"),
 		DiffID: a.diffReadingIdentity(p), DefaultContext: preferences.DiffContext(a.prefs.DiffContext), Options: a.fileBodyDiffOptions(p)}
 }
@@ -62,7 +62,7 @@ func (h bodyHost) PublishBody(e *cmdexec.Execution, kind string, before, after f
 		p.fileBody = u.State
 		if u.Show {
 			h.a.cancelKeyboardTransfer()
-			if u.Preview != p.preview {
+			if u.Preview != p.Preview() {
 				p.captureBodyComponentPose()
 				p.bodyReadingVersion++
 				p.bodyDelivery = filebodyview.Delivery{}
@@ -87,7 +87,7 @@ func (h bodyHost) PublishBody(e *cmdexec.Execution, kind string, before, after f
 	})
 }
 
-func (h bodyHost) LoadMore(limit int) { h.a.loadFileLimit(h.page, h.page.file, limit) }
+func (h bodyHost) LoadMore(limit int) { h.a.loadFileLimit(h.page, h.page.File(), limit) }
 
 func (p *page) installBodyState(next body.State) { p.fileBody = next }
 

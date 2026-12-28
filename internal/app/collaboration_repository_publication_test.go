@@ -2,7 +2,6 @@ package app
 
 import (
 	"fmt"
-	"github.com/egoist/mygo/ui"
 	"os"
 	"path/filepath"
 	"testing"
@@ -10,6 +9,8 @@ import (
 	"xggit/internal/cmdkernel"
 	"xggit/internal/collaboration"
 	"xggit/internal/gitread"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func TestCollaborationRepositoryPublication(t *testing.T) {
@@ -61,7 +62,7 @@ func TestCollaborationRepositoryPublication(t *testing.T) {
 					}
 					beforeCatalog := cmdkernel.Key(a.catalog.Store().Snapshot())
 
-					target := "thread:commit:" + p.commit.OID
+					target := "thread:commit:" + p.CommitID()
 					if inline {
 						readRun(t, a, wait, "file.select", fileSelectionInput{Path: "other.txt"})
 						anchor, err := collaborationLineAnchor(p, "new", 1, 1)
@@ -84,7 +85,7 @@ func TestCollaborationRepositoryPublication(t *testing.T) {
 						t.Fatal(err)
 					}
 					tt.Type("saved")
-					draftID := p.id + "/" + p.notes.Editing()
+					draftID := p.ID() + "/" + p.notes.Editing()
 					q := fileSelectionQueue(a)
 					result := a.ExecuteUICommand(a.pageCommandRequest(command, string(cmdexec.EncodeArgs(args))))
 					if result.Status != "accepted" {
@@ -189,7 +190,7 @@ func TestCollaborationFailedOpenKeepsForeground(t *testing.T) {
 	saved := captureSessionReading(a.current())
 	saved.Path = filepath.Join(t.TempDir(), "missing-repository")
 	a.startup = a.startup.WithSessions(append(a.startup.Sessions(), saved))
-	collabRun(t, a, p, "collaboration.view", collaboration.Request{Kind: "edit", Target: "thread:commit:" + p.commit.OID})
+	collabRun(t, a, p, "collaboration.view", collaboration.Request{Kind: "edit", Target: "thread:commit:" + p.CommitID()})
 	tt := ui.NewTester(a.view, 1200, 900)
 	if err := tt.Click("讨论草稿"); err != nil {
 		t.Fatal(err)
@@ -225,7 +226,7 @@ func TestCollaborationBackgroundRestoreMergeProtectsActualOwner(t *testing.T) {
 	if a.current() != original {
 		t.Fatal("fixture lost original owner")
 	}
-	collabRun(t, a, p, "collaboration.view", collaboration.Request{Kind: "edit", Target: "thread:commit:" + p.commit.OID})
+	collabRun(t, a, p, "collaboration.view", collaboration.Request{Kind: "edit", Target: "thread:commit:" + p.CommitID()})
 	tt := ui.NewTester(a.view, 1200, 900)
 	if err := tt.Click("讨论草稿"); err != nil {
 		t.Fatal(err)
@@ -273,7 +274,7 @@ func TestCollaborationInputFailureDoesNotMaskOtherTask(t *testing.T) {
 
 func TestCollaborationSameRepositoryOpenKeepsInput(t *testing.T) {
 	a, p, _ := collaborationFixture(t)
-	collabRun(t, a, p, "collaboration.view", collaboration.Request{Kind: "edit", Target: "thread:commit:" + p.commit.OID})
+	collabRun(t, a, p, "collaboration.view", collaboration.Request{Kind: "edit", Target: "thread:commit:" + p.CommitID()})
 	tt := ui.NewTester(a.view, 1200, 900)
 	if err := tt.Click("讨论草稿"); err != nil {
 		t.Fatal(err)

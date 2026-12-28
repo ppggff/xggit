@@ -130,7 +130,7 @@ func (a *App) prepareHistoryRead(s *session, p *page, execution *cmdexec.Executi
 	restoringQuery := saved != nil
 	recordQuery := execution != nil && execution.OperationKind != "refresh" && execution.OperationKind != "navigate-history" && execution.OperationKind != "undo" && execution.OperationKind != "redo"
 	enteredFile := p.takeReadingVisit()
-	recordPage := !more && !restoringQuery && !s.undoRun.busy && p.kind.Traits().RecordHistoryVisit(p.recordHistoryVisit || recordQuery, enteredFile)
+	recordPage := !more && !restoringQuery && !s.undoRun.busy && p.Kind().Traits().RecordHistoryVisit(p.recordHistoryVisit || recordQuery, enteredFile)
 	p.recordHistoryVisit = false
 	retry := p.retryHistory
 	p.retryHistory = nil
@@ -183,8 +183,8 @@ func (a *App) prepareHistoryRead(s *session, p *page, execution *cmdexec.Executi
 	if replaceWindow {
 		q.Skip = 0
 	}
-	selectedID := p.commit.OID
-	restoredCommit := p.commit
+	selectedID := p.CommitID()
+	restoredCommit := p.Commit()
 	folds := p.timeline.Folds()
 	if folds == nil {
 		folds = map[string]bool{}
@@ -211,7 +211,7 @@ func stopHistoryDetailReads(p *page) {
 	p.stopStatsRead()
 	p.stopFileRead()
 	p.stopTreeRead()
-	p.retargetDetail(p.detail.next.selected)
+	p.installPendingDetail(p.detail.Retarget(p.detail.Next().Selected))
 }
 func (a *App) readRestoredHistory(origin *pageRestoreRead) {
 	if origin == nil || !a.pageRestoreContinuationCurrent(origin) {
@@ -301,7 +301,7 @@ func (a *App) beginHistoryRead(plan *historyReadPlan, parent *cmdexec.Task) {
 				}
 				fill.saved = nil
 				fill.queryAttempt, fill.expansion = history.QueryAttempt{}, next
-				fill.selectedID, fill.expansionSelection = p.commit.OID, p.timeline.Selected().Revision()
+				fill.selectedID, fill.expansionSelection = p.CommitID(), p.timeline.Selected().Revision()
 				a.beginHistoryRead(&fill, plan.task)
 			}
 			if plan.queryAttempt != (history.QueryAttempt{}) && !plan.installed {
@@ -366,7 +366,7 @@ func (a *App) historyReadCurrent(plan *historyReadPlan) bool {
 		return false
 	}
 	p := plan.page
-	return a.externalPageReadCurrent(plan.external, plan.owner, p) && plan.sourceCurrent() && plan.guard.Matches(a.liveOpenPageGuard(plan.owner, p)) && p.primaryJob.Seq == plan.generation && p.primary.owns(plan.generation) && a.commands.active == plan.execution && a.commands.activeTask == plan.task && a.taskBinding == plan.resources.binding
+	return a.externalPageReadCurrent(plan.external, plan.owner, p) && plan.sourceCurrent() && plan.guard.Matches(a.liveOpenPageGuard(plan.owner, p)) && p.primaryJob.Seq == plan.generation && p.primary.Owns(plan.generation) && a.commands.active == plan.execution && a.commands.activeTask == plan.task && a.taskBinding == plan.resources.binding
 }
 func (a *App) prepareHistoryInstallation(plan *historyReadPlan, result historyReadResult) historyInstallation {
 	p := plan.page
@@ -437,7 +437,7 @@ func (a *App) publishCommandHistoryResult(plan *historyReadPlan, result historyR
 		}
 		applied := installedFilterState(plan.read.Query, plan.requestedFilter)
 		if !sameFilterState(plan.beforeFilter, applied) {
-			forward = &undoCommand{kind: plan.undoKind, pageID: p.id, worktree: p.repo.Path, before: plan.beforeFilter, after: applied}
+			forward = &undoCommand{Stored: savedUndo{Kind: plan.undoKind, PageID: p.ID(), Worktree: p.repo.Path, Before: plan.beforeFilter, After: applied}}
 		}
 	}
 	var inverse func()
@@ -553,8 +553,8 @@ func (a *App) installHistoryResult(plan *historyReadPlan, next historyInstallati
 		for i, visibleID := range p.timeline.VisibleIDs() {
 			if visibleID == plan.saved.Commit {
 				p.timeline = p.timeline.WithRow(i)
-				if !p.timeline.VisibleSummary(i) || p.commit.SummaryOnly || p.commit.OID != visibleID {
-					p.installPageState(p.withCommit(p.timeline.VisibleCommit(i)))
+				if !p.timeline.VisibleSummary(i) || p.SummaryOnly() || p.CommitID() != visibleID {
+					p.installPageState(p.WithCommit(p.timeline.VisibleCommit(i)))
 				}
 				break
 			}
@@ -569,10 +569,10 @@ func (a *App) installHistoryResult(plan *historyReadPlan, next historyInstallati
 			}
 			p.restoreHistoryPosition(position)
 		}
-		if restoredCommit.Shallow && !p.commit.Shallow && p.timeline.Selected().Len() == 1 && len(p.commit.Parents) > 0 && p.Comparison.Old == "" {
-			comparison := p.Comparison
-			comparison.Old = p.commit.Parents[0]
-			p.installPageState(p.withComparison(comparison))
+		if restoredCommit.Shallow && !p.CommitShallow() && p.timeline.Selected().Len() == 1 && p.ParentCount() > 0 && p.Comparison().Old == "" {
+			comparison := p.Comparison()
+			comparison.Old = p.ParentAt(0)
+			p.installPageState(p.WithComparison(comparison))
 			follow.needsFiles = true
 		}
 		return
@@ -588,7 +588,7 @@ func (a *App) installHistoryResult(plan *historyReadPlan, next historyInstallati
 			}
 		}
 		if plan.expansion != nil {
-			follow.needsFiles = p.commit.OID != "" && p.commit.OID == plan.selectedID && p.timeline.Selected().Revision() == plan.expansionSelection && !p.detailJob.Busy && !p.fileJob.Busy && !detailMatchesSnapshot(p)
+			follow.needsFiles = p.CommitID() != "" && p.CommitID() == plan.selectedID && p.timeline.Selected().Revision() == plan.expansionSelection && !p.detailJob.Busy && !p.fileJob.Busy && !detailMatchesSnapshot(p)
 			return
 		}
 	}
@@ -628,19 +628,19 @@ func (a *App) installHistoryResult(plan *historyReadPlan, next historyInstallati
 		// filter installed with the index: dynamic tips may have advanced
 		// since the checkpoint, while fixed revisions already kept theirs.
 		p.timeline = p.timeline.Selecting(saved.Selected)
-		p.installPageState(p.withComparison(saved.Comparison).withPath(saved.CurrentPath))
+		p.installPageState(p.WithComparison(saved.Comparison).WithPath(saved.CurrentPath))
 		p.reopenAt(saved)
 		if saved.CurrentPath == "" {
-			p.dropReading()
+			p.installPendingDetail(p.detail.DropReading())
 		}
 		if saved.Commit != "" {
-			p.installPageState(p.withCommit(restoredCommit))
+			p.installPageState(p.WithCommit(restoredCommit))
 			if len(saved.Selected) == 0 {
 				p.timeline = p.timeline.Adding(saved.Commit)
 			}
 			for i, visibleID := range p.timeline.VisibleIDs() {
 				if visibleID == saved.Commit {
-					p.installPageState(p.withCommit(p.timeline.VisibleCommit(i)))
+					p.installPageState(p.WithCommit(p.timeline.VisibleCommit(i)))
 					p.timeline = p.timeline.WithRow(i)
 					p.revealHistoryRow(i, ui.Center)
 					break
@@ -658,10 +658,10 @@ func (a *App) installHistoryResult(plan *historyReadPlan, next historyInstallati
 			return
 		}
 	}
-	if len(all) == 0 && p.commit.OID == "" {
+	if len(all) == 0 && p.CommitID() == "" {
 		p.clearCommitDetailsState("选择提交查看详情")
 	}
-	if len(all) > 0 && p.commit.OID == "" {
+	if len(all) > 0 && p.CommitID() == "" {
 		chosen := all[0]
 		for _, c := range all {
 			if c.OID == selectedID {
@@ -684,11 +684,11 @@ func (a *App) installHistoryResult(plan *historyReadPlan, next historyInstallati
 }
 
 func (a *App) installHistoryReading(p *page, next historyInstallation, refresh bool) historyFollowup {
-	chosen, selectedInWindow := p.timeline.Preferred(p.commit.OID)
-	sameTarget := chosen.OID == p.commit.OID && chosen.Shallow == p.commit.Shallow && slices.Equal(chosen.Parents, p.commit.Parents)
-	ready := detailMatchesSnapshot(p) && !p.detail.next.selected && !p.files.Partial() &&
-		(p.kind != pagekind.File || !p.timeline.Follow() || slices.Equal(p.timeline.Tips(), p.detail.shown.timeline.Tips()))
-	pair := refresh && chosen.OID == p.commit.OID && p.timeline.Selected().Len() == 2 && p.comparison().Explicit()
+	chosen, selectedInWindow := p.timeline.Preferred(p.CommitID())
+	sameTarget := chosen.OID == p.CommitID() && chosen.Shallow == p.CommitShallow() && p.SameParents(chosen.Parents)
+	ready := detailMatchesSnapshot(p) && !p.detail.Next().Selected && !p.files.Partial() &&
+		(p.Kind() != pagekind.File || !p.timeline.Follow() || slices.Equal(p.timeline.Tips(), p.detail.shown.timeline.Tips()))
+	pair := refresh && chosen.OID == p.CommitID() && p.timeline.Selected().Len() == 2 && p.comparison().Explicit()
 	if (sameTarget || pair) && p.timeline.Selected().Has(chosen.OID) && p.timeline.Selected().Len() <= 2 && selectedInWindow == p.timeline.Selected().Len() {
 		remapHistoryGraphCursor(p, next.cursor)
 		if historyGraphCursor(p) == "" {
@@ -696,15 +696,15 @@ func (a *App) installHistoryReading(p *page, next historyInstallation, refresh b
 		}
 		restoreHistoryReadingAnchor(p, next)
 		keepDetail := !refresh && (ready || p.detailJob.Busy || p.fileJob.Busy || p.statsJob.Busy)
-		if !keepDetail && p.detail.shown != nil && detailFileBelongsToSelection(p) && !p.detail.next.selected {
+		if !keepDetail && p.detail.shown != nil && detailFileBelongsToSelection(p) && !p.detail.Next().Selected {
 			saved := capturePage(p)
 			rememberDetail(p)
 			p.reopenAt(&saved)
 		}
 		// Freeze the last complete metadata before handing a summary to the
 		// next read. A refresh must also reload same-OID, body-only changes.
-		if refresh || !chosen.SummaryOnly || p.commit.SummaryOnly {
-			p.installPageState(p.withCommit(chosen))
+		if refresh || !chosen.SummaryOnly || p.SummaryOnly() {
+			p.installPageState(p.WithCommit(chosen))
 		}
 		if keepDetail {
 			return historyFollowup{}
@@ -714,7 +714,7 @@ func (a *App) installHistoryReading(p *page, next historyInstallation, refresh b
 		}
 		return historyFollowup{needsFiles: true}
 	}
-	if p.detail.shown != nil && detailFileBelongsToSelection(p) && !p.detail.next.selected {
+	if p.detail.shown != nil && detailFileBelongsToSelection(p) && !p.detail.Next().Selected {
 		// Include the last live file filter, open directories and reader pose in
 		// the frame that stays visible while the replacement selection is read.
 		rememberDetail(p)
@@ -728,7 +728,7 @@ func (a *App) installHistoryReading(p *page, next historyInstallation, refresh b
 		p.revealHistoryRow(p.timeline.Row(), ui.Center)
 	}
 	a.applySelectedCommitState(p, chosen)
-	p.retargetDetail(true)
+	p.installPendingDetail(p.detail.Retarget(true))
 	return historyFollowup{chosenRecent: &chosen, needsFiles: next.result.next == nil || chosen.SummaryOnly}
 }
 

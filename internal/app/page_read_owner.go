@@ -4,78 +4,61 @@ package app
 // with each read.
 
 import (
-	"fmt"
 	"xggit/internal/cmdexec"
-	"xggit/internal/cmdkernel"
-	"xggit/internal/feature"
+	"xggit/internal/feature/pages"
 )
 
 // bindReadOwner captures a live page and its foreground eligibility without
 // changing focus. Deferred reads and unavailable repositories are dealt with
 // only after the feature has checked its operation.
 func (a *App) bindReadOwner(v *readLifecycleIntent, owner cmdexec.Address) error {
-
 	s, p, err := a.commandOwnerPage(owner, func(p *page) bool { return p != nil })
 	if err != nil {
 		return err
 	}
 	focus := s.current()
-
-	visible := false
-	for _, candidate := range s.pages.All() {
-		visible = visible || candidate == p
+	facts := pages.ReadOwner{Member: s.pages.Contains(p), Unavailable: s.unavailable.Present(), Foreground: a.current() == s, Focused: focus == p}
+	activate, err := facts.Activate(v.id, owner)
+	if err != nil {
+		return err
 	}
-	if !visible {
-		return fmt.Errorf("目标仓库或页面已关闭，请重新选择")
-	}
-	if s.unavailable.Present() && v.id != "page.refresh" {
-		return fmt.Errorf("仓库暂不可用，请重试")
-	}
-
 	v.owner, v.origin, v.location = s, p, p.repo.Location()
-	v.focus = focus
-	v.activate = a.current() == s && (owner.Page == "" || focus == p)
+	v.focus, v.activate = focus, activate
 	return nil
 }
 func (a *App) guardPageRead(v *readLifecycleIntent, across bool) {
 	s, p := v.owner, v.origin
 	v.originGuard = a.historyOwnerGuard(s, p)
-	restore := p.restorePending()
-	if restore {
-		v.location = p.restoreLocation()
+	scope := pages.ReadScope{Restoring: p.restorePending(), Unavailable: s.unavailable.Present(), Across: across, Worktree: p.repo.Path}
+	if v.record != nil {
+		scope.Recorded, scope.RecordWorktree = true, v.record.Worktree
 	}
-	if s.unavailable.Present() || restore && p.restoreLocation() != p.repo.Location() {
-		// A saved cross-worktree page still has its placeholder repo until
-		// discovery succeeds. Coordinate that requested source explicitly.
-		v.application = true
-	} else {
-		v.guard = v.originGuard
-	}
-	if across || v.record != nil && v.record.Worktree != p.repo.Path {
-		v.application, v.guard = true, cmdkernel.Guard{}
-	}
-
+	prior := pages.ReadBinding{Location: v.location, Application: v.application, Guard: v.guard}
+	next := prior.ForRequest(scope, v.originGuard, p.restoreLocation, p.repo.Location)
+	v.location, v.application, v.guard = next.Location, next.Application, next.Guard
 }
 
 func (a *App) readyRead(v *readLifecycleIntent) (*readLifecycleIntent, error) {
-	id := v.id
-	if a.win == nil && a.uiPost == nil && id != "history.main" && v.presentation == nil && v.fold == nil {
-		return nil, fmt.Errorf("此命令需要应用窗口")
-	}
-	if source := lifecycleCommentHandoffPage(v); source != nil {
-		if err := a.handoffCollaborationInput(v.owner, source); err != nil {
-			return nil, err
+	window := pages.ReadWindow{Mounted: a.win != nil, Posted: a.uiPost != nil, Presentation: v.presentation != nil, Fold: v.fold != nil}
+	state, err := window.Request(v.id, v.location, func() error {
+		if source := lifecycleCommentHandoffPage(v); source != nil {
+			return a.handoffCollaborationInput(v.owner, source)
 		}
+		return nil
+	})
+	if err != nil {
+		return nil, err
 	}
-	v.state = feature.LifecycleSummary{Operation: id, Phase: "requested", Location: v.location}
+	v.state = state
 	return v, nil
 }
 
 func (a *App) readingOrigin(id string, owner cmdexec.Address) (*readLifecycleIntent, error) {
-	if a.closing {
-		return nil, fmt.Errorf("应用正在关闭")
+	start, err := pages.StartRead(id, a.closing, a.navigationFocus)
+	if err != nil {
+		return nil, err
 	}
-	v := &readLifecycleIntent{id: id, route: id, startFocus: a.navigationFocus()}
+	v := &readLifecycleIntent{id: start.Command, route: start.Route, startFocus: start.Focus}
 	if err := a.bindReadOwner(v, owner); err != nil {
 		return nil, err
 	}

@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"strings"
 	"testing"
+	"xggit/internal/feature/workspace"
 
 	"xggit/internal/automation"
 	"xggit/internal/cmdexec"
@@ -46,7 +47,7 @@ func TestCLIFeedbackSettingsAndLocalReport(t *testing.T) {
 			if a.prefs.CLIFeedback || a.automation.server != nil {
 				t.Fatal("draft applied")
 			}
-			a.resume = &workspaceRuntime{inputs: map[string]inputPosition{}}
+			a.resume = &workspaceRuntime{input: workspace.NewInputs(map[string]inputPosition{}, "", nil, "")}
 			data, err := a.workspaceSnapshot()
 			var saved workspaceState
 			if err != nil || json.Unmarshal(data, &saved) != nil {

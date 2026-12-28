@@ -14,8 +14,8 @@ import (
 
 func TestNavigationRetiresLargeLocalWindowsOnlyAcrossQueries(t *testing.T) {
 	a, s, p := selectionFixture(t, 2100, 40)
-	p.commit, p.timeline = p.timeline.Commits()[7], p.timeline.WithRow(7)
-	p.timeline = p.timeline.Adding(p.commit.OID)
+	p.State, p.timeline = p.WithCommit(p.timeline.Commits()[7]), p.timeline.WithRow(7)
+	p.timeline = p.timeline.Adding(p.CommitID())
 	p.restoreHistoryPosition(stdwidgets.ListPosition{Row: 5, Offset: 3})
 	n := &s.navigation
 	*n = pushVisit(*n, currentVisit(p))
@@ -51,10 +51,10 @@ func TestNavigationRetiresLargeLocalWindowsOnlyAcrossQueries(t *testing.T) {
 	p.timeline = p.timeline.WithCommits(nil)
 	*n = shareWindow(*n, currentVisit(p))
 	old := n.At(0)
-	if old.commits.Loaded() || !old.needsRestore || old.saved != first || old.commit.OID != p.commit.OID || old.commit.Message != "" {
+	if old.commits.Loaded() || !old.needsRestore || old.saved != first || old.commit.OID != p.CommitID() || old.commit.Message != "" {
 		t.Fatal("old query did not retain only its restore state")
 	}
-	if !reflect.DeepEqual(before, captureTrail(s)) || old.saved.TopCommit != p.timeline.VisibleID(5) || old.cursor != p.commit.OID {
+	if !reflect.DeepEqual(before, captureTrail(s)) || old.saved.TopCommit != p.timeline.VisibleID(5) || old.cursor != p.CommitID() {
 		t.Fatal("eviction changed saved navigation or its viewport")
 	}
 	if a.current() != s || n.Index() != 0 || n.Len() != 1 {
@@ -107,9 +107,9 @@ func TestNavigationLargeQueryBackForwardRestoresReading(t *testing.T) {
 	readRun(t, a, wait, "navigation.back", cmdexec.Empty{})
 	back := s.current()
 	saved := capturePage(back)
-	if back == p || back.timeline.Len() != 2100 || back.commit.OID != id || historyGraphCursor(back) != id || !back.timeline.Selected().Has(id) ||
-		back.currentPath != "b.txt" || saved.TopCommit != top || saved.Reading.History.Offset != 3 {
-		t.Fatalf("restored rows=%d commit=%s cursor=%s file=%s anchor=%s offset=%v", back.timeline.Len(), back.commit.OID, historyGraphCursor(back), back.currentPath, saved.TopCommit, saved.Reading.History.Offset)
+	if back == p || back.timeline.Len() != 2100 || back.CommitID() != id || historyGraphCursor(back) != id || !back.timeline.Selected().Has(id) ||
+		back.CurrentPath() != "b.txt" || saved.TopCommit != top || saved.Reading.History.Offset != 3 {
+		t.Fatalf("restored rows=%d commit=%s cursor=%s file=%s anchor=%s offset=%v", back.timeline.Len(), back.CommitID(), historyGraphCursor(back), back.CurrentPath(), saved.TopCommit, saved.Reading.History.Offset)
 	}
 	readRun(t, a, wait, "navigation.forward", cmdexec.Empty{})
 	if s.current() != p || p.timeline.Draft().Text() != "unsent" || p.timeline.Len() != 1 || n.Len() != count || n.Index() != start+1 {

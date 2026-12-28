@@ -18,14 +18,14 @@ func TestHistoryRestorePreservesAcceptedPageOptions(t *testing.T) {
 			a, original, wait := collaborationFixture(t)
 			s := a.current()
 			a.initializeSessionReadingOptions(s)
-			readRun(t, a, wait, "editor.configure", displayExample{Page: original.id, Scope: "page", Context: change.before})
+			readRun(t, a, wait, "editor.configure", displayExample{Page: original.ID(), Scope: "page", Context: change.before})
 			collabRun(t, a, original, "collaboration.view", collaboration.Request{Kind: "expand", Target: anchorEditor(collaborationAnchor(original)), Status: "true"})
 			saved := capturePage(original)
 			if saved.Reading.Diff == nil || saved.Reading.Diff.ExpandUnchanged != (change.before == "full") || !saved.Collaboration.Open {
 				t.Fatal("fixture needs the original diff and open discussion")
 			}
 			p := newPage(original.repo, "restored", "history")
-			saved.PageID = p.id
+			saved.PageID = p.ID()
 			p.awaitRestore(&saved)
 			s.pages.Append(p)
 			s.pages.SelectAt(s.pages.Len() - 1)
@@ -53,7 +53,7 @@ func TestHistoryRestorePreservesAcceptedPageOptions(t *testing.T) {
 			}
 			wrap := !a.effectiveReadingOptions(p).Wrap
 			full := change.after == "full"
-			readRun(t, a, wait, "editor.configure", displayExample{Page: p.id, Scope: "page", Wrap: cmdexec.Bool(wrap), Context: change.after})
+			readRun(t, a, wait, "editor.configure", displayExample{Page: p.ID(), Scope: "page", Wrap: cmdexec.Bool(wrap), Context: change.after})
 			check := func() {
 				t.Helper()
 				snapshot := pageSnapshot(p)
@@ -76,8 +76,8 @@ func TestHistoryRestorePreservesAcceptedPageOptions(t *testing.T) {
 			if !p.hasDiff() || p.fileBodyReadingValue().Diff.ExpandUnchanged != full {
 				t.Error("restored diff body disagrees with the accepted context")
 			}
-			if p.primaryJob.Err != "" || p.detailJob.Err != "" || p.fileJob.Err != "" || p.commit.OID != saved.Commit || p.currentPath != saved.CurrentPath || p.Comparison != saved.Comparison {
-				t.Fatal("restore lost the saved content target", p.commit.OID, p.currentPath, p.Comparison)
+			if p.primaryJob.Err != "" || p.detailJob.Err != "" || p.fileJob.Err != "" || p.CommitID() != saved.Commit || p.CurrentPath() != saved.CurrentPath || p.Comparison() != saved.Comparison {
+				t.Fatal("restore lost the saved content target", p.CommitID(), p.CurrentPath(), p.Comparison())
 			}
 		})
 	}
@@ -129,8 +129,8 @@ func TestRestoredPageReadHasIndependentFirstBindingAndDetachedSnapshot(t *testin
 			t.Fatal("reading completion failed to restore outer environment")
 		}
 	}
-	if q.commit.OID != p.commit.OID || q.currentPath != p.currentPath || q.timeline.Draft().Text() != originalText || q.timeline.Query().Text == saved.Query.Text || s.current() != p || a.commands.Len() != count || len(executionResult(ambient).Tasks) != 1 {
-		t.Fatal("snapshot restoration lost identity/draft or created an unrelated user root", q.commit.OID, q.currentPath, q.timeline.Draft().Text())
+	if q.CommitID() != p.CommitID() || q.CurrentPath() != p.CurrentPath() || q.timeline.Draft().Text() != originalText || q.timeline.Query().Text == saved.Query.Text || s.current() != p || a.commands.Len() != count || len(executionResult(ambient).Tasks) != 1 {
+		t.Fatal("snapshot restoration lost identity/draft or created an unrelated user root", q.CommitID(), q.CurrentPath(), q.timeline.Draft().Text())
 	}
 	s.stop()
 }
@@ -156,12 +156,12 @@ func TestRestoredPageReadRejectsClosedAndSameIDReplacement(t *testing.T) {
 			var other *page
 			if replacement {
 				other = newPage(p.repo, "replacement", "history")
-				other.id = q.id
+				other.installPageState(other.WithID(q.ID()))
 				other.timeline = other.timeline.WithDraft(other.timeline.Draft().WithText("keep replacement draft"))
 				s.pages.Append(other)
 			}
 			callback()
-			if !q.restoring() || q.commit.OID != "" || q.timeline.Len() != 0 || q.primaryJob.Result != "canceled" || other != nil && (other.timeline.Draft().Text() != "keep replacement draft" || other.restoring() || other.timeline.Len() != 0) {
+			if !q.restoring() || q.CommitID() != "" || q.timeline.Len() != 0 || q.primaryJob.Result != "canceled" || other != nil && (other.timeline.Draft().Text() != "keep replacement draft" || other.restoring() || other.timeline.Len() != 0) {
 				t.Fatal("late restoration wrote closed/replacement page")
 			}
 			s.stop()
@@ -174,22 +174,22 @@ func TestRestoredPageReadPortsRejectMissingOrForeignPayloadAndStaleGeneration(t 
 	s := a.current()
 	saved := capturePage(p)
 	binding := gitread.NewBinding(a.gitExecutor())
-	plan := &pageRestoreRead{owner: s, page: p, snapshot: &saved, generation: p.primaryJob.Seq + 1, guard: a.historyOwnerGuard(s, p), resources: taskResources{binding: binding}, request: historyread.RestoreRequest{Location: p.repo.Location(), Common: p.repo.Identity(), Kind: string(p.kind), Commit: p.commit.OID}}
+	plan := &pageRestoreRead{owner: s, page: p, snapshot: &saved, generation: p.primaryJob.Seq + 1, guard: a.historyOwnerGuard(s, p), resources: taskResources{binding: binding}, request: historyread.RestoreRequest{Location: p.repo.Location(), Common: p.repo.Identity(), Kind: string(p.Kind()), Commit: p.CommitID()}}
 	p.primaryJob.Seq = plan.generation
-	p.primary.begin(primaryTarget{saved: &saved, unverified: true}, plan.generation)
+	p.primary = p.primary.Begin(primaryTarget{saved: &saved, unverified: true}, plan.generation)
 	a.taskBinding = binding
 	defer func() { a.taskBinding = nil }()
-	before := p.commit
+	before := p.Commit()
 	for _, result := range []historyread.RestoreResult{{}, {Repo: p.repo, Request: plan.request, Commit: gitread.Commit{OID: "foreign"}}} {
-		if a.publishSnapshotPageRead(plan, result) || p.primary.next.saved != &saved || !reflect.DeepEqual(p.commit, before) || p.primaryJob.Result != "failed" {
+		if a.publishSnapshotPageRead(plan, result) || p.primary.Next().saved != &saved || !reflect.DeepEqual(p.Commit(), before) || p.primaryJob.Result != "failed" {
 			t.Fatal("missing/foreign result installed")
 		}
 	}
 	p.primaryJob.Seq++
 	p.primaryJob.Result = "running"
 	p.primaryJob.Completed = false
-	result := historyread.RestoreResult{Request: plan.request, Repo: p.repo, Commit: p.commit}
-	if a.publishSnapshotPageRead(plan, result) || p.primaryJob.Result != "running" || p.primaryJob.Completed || p.primary.next.saved != &saved {
+	result := historyread.RestoreResult{Request: plan.request, Repo: p.repo, Commit: p.Commit()}
+	if a.publishSnapshotPageRead(plan, result) || p.primaryJob.Result != "running" || p.primaryJob.Completed || p.primary.Next().saved != &saved {
 		t.Fatal("old generation relabeled replacement job")
 	}
 	if a.publishCommandPageRestore(plan, result) || p.primaryJob.Result != "running" {
@@ -201,7 +201,7 @@ func TestRestoredPageReadPortsRejectMissingOrForeignPayloadAndStaleGeneration(t 
 func TestRestoreDomainReadsActualIdentityAndRejectsWrongTargetWithoutPartialPayload(t *testing.T) {
 	a, p, _ := readingFixture(t)
 	defer a.current().stop()
-	request := historyread.RestoreRequest{Location: p.repo.Location(), Common: p.repo.Identity(), Kind: "blame", Commit: p.commit.OID, Revision: p.repo.Head, Path: p.currentPath}
+	request := historyread.RestoreRequest{Location: p.repo.Location(), Common: p.repo.Identity(), Kind: "blame", Commit: p.CommitID(), Revision: p.repo.Head, Path: p.CurrentPath()}
 	result, err := historyread.Restore(context.Background(), request)
 	if err != nil || result.Request != request || result.Repo.Identity() != request.Common || result.Commit.OID != request.Commit || len(result.Blame) == 0 {
 		t.Fatal("actual restore read missing", err)

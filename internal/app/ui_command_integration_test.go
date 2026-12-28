@@ -77,7 +77,7 @@ func TestUICommandsReadRealGitThroughUIQueueWithoutMouse(t *testing.T) {
 	if finished.Status != "completed" || len(finished.Tasks) < 2 || p.timeline.Len() != 1 || strings.TrimSpace(p.timeline.Commits()[0].Message) != "Second fixture" {
 		t.Fatal(finished, p.timeline.Len(), p.timeline.Commits())
 	}
-	if finished.CommittedToken == nil || finished.OriginContext.PageID != p.id {
+	if finished.CommittedToken == nil || finished.OriginContext.PageID != p.ID() {
 		t.Fatal("real Git chain lost phase token or origin", finished)
 	}
 	for _, task := range finished.Tasks {
@@ -98,7 +98,7 @@ func TestUICommandsReadRealGitThroughUIQueueWithoutMouse(t *testing.T) {
 	}
 	// Cancel before the UI queue applies a finished read. Its late callback must
 	// neither apply data nor change the canceled command back to completed.
-	before := p.commit.OID
+	before := p.CommitID()
 	canceled := a.ExecuteUICommand(a.pageCommandRequest("page.refresh", "{}"))
 	if canceled.Status != "accepted" {
 		t.Fatal(canceled)
@@ -113,7 +113,7 @@ func TestUICommandsReadRealGitThroughUIQueueWithoutMouse(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		t.Fatal("canceled job did not acknowledge")
 	}
-	if p.commit.OID != before {
+	if p.CommitID() != before {
 		t.Fatal("late canceled refresh changed selection")
 	}
 }

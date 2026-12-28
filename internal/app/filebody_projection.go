@@ -42,16 +42,16 @@ type fileBodyFrame struct {
 }
 
 func (a *App) fileBodyDocumentIdentity(p *page) string {
-	return cmdkernel.Key([]any{a.commandRun(), p.commandInstance, p.bodyDocumentVersion, p.currentPath, p.sourceRev, p.sourcePath, p.Comparison, p.mode, p.Side, p.Scope})
+	return cmdkernel.Key([]any{a.commandRun(), p.commandInstance, p.bodyDocumentVersion, p.CurrentPath(), p.SourceRevision(), p.SourcePath(), p.Comparison(), p.Mode(), p.Side(), p.Scope()})
 }
 func (a *App) fileBodyScene(owner *session, p *page) string {
 	return a.pageMountScene("file-body", owner, detailMountPage(p))
 }
 func (a *App) fileBodyFrameToken(owner *session, p *page) string {
-	return cmdkernel.Key([]any{a.fileBodyScene(owner, p), a.fileBodyDocumentIdentity(p), p.bodyReadingVersion, p.preview, p.fileBody.Zoom(), p.fileBody.Fit(), p.loadingSnapshot, p.fileJob.Seq, p.fileJob.Busy, p.detailJob.Seq, p.detailJob.Busy, p.primaryJob.Seq, p.primaryJob.Busy, a.readerFocus, a.prefs.Font, a.prefs.FontSize, a.prefs.Typefaces["diff"], a.prefs.Typefaces["source"], a.prefs.TabSize, a.effectiveReadingOptions(p), a.tabLayouts[p.kind].DiffSplit, a.prefs.DiffMarkerPosition, a.pageDiffContext(p)})
+	return cmdkernel.Key([]any{a.fileBodyScene(owner, p), a.fileBodyDocumentIdentity(p), p.bodyReadingVersion, p.Preview(), p.fileBody.Zoom(), p.fileBody.Fit(), p.loadingSnapshot, p.fileJob.Seq, p.fileJob.Busy, p.detailJob.Seq, p.detailJob.Busy, p.primaryJob.Seq, p.primaryJob.Busy, a.readerFocus, a.prefs.Font, a.prefs.FontSize, a.prefs.Typefaces["diff"], a.prefs.Typefaces["source"], a.prefs.TabSize, a.effectiveReadingOptions(p), a.tabLayouts[p.Kind()].DiffSplit, a.prefs.DiffMarkerPosition, a.pageDiffContext(p)})
 }
 func (a *App) fileBodyFrameValid(frame fileBodyFrame) bool {
-	return !a.closing && frame.owner != nil && frame.page != nil && a.current() == frame.owner && frame.owner.current() == frame.page && frame.preview == frame.page.preview && frame.scene == a.fileBodyScene(frame.owner, frame.page) && frame.guard.Matches(a.liveHistoryGuard(frame.owner, frame.page)) && frame.document == a.fileBodyDocumentIdentity(frame.page) && frame.token == a.fileBodyFrameToken(frame.owner, frame.page)
+	return !a.closing && frame.owner != nil && frame.page != nil && a.current() == frame.owner && frame.owner.current() == frame.page && frame.preview == frame.page.Preview() && frame.scene == a.fileBodyScene(frame.owner, frame.page) && frame.guard.Matches(a.liveHistoryGuard(frame.owner, frame.page)) && frame.document == a.fileBodyDocumentIdentity(frame.page) && frame.token == a.fileBodyFrameToken(frame.owner, frame.page)
 }
 func (a *App) projectFileBodyText(c *ui.Context, owner *session, p *page) (fileBodyFrame, error) {
 	frame := fileBodyFrame{owner: owner, page: p, readers: map[string]fileBodyReaderPlan{}}
@@ -64,22 +64,22 @@ func (a *App) projectFileBodyText(c *ui.Context, owner *session, p *page) (fileB
 		return frame, fmt.Errorf("文件正文缺少已校验的源码或 Git patch")
 	}
 	frame.repoLifetime, frame.pageLifetime = a.readingLifetimes(owner)
-	frame.preview = p.preview
+	frame.preview = p.Preview()
 	frame.guard = a.historyOwnerGuard(owner, p)
 	frame.scene = a.fileBodyScene(owner, p)
 	frame.document = a.fileBodyDocumentIdentity(p)
 	frame.token = a.fileBodyFrameToken(owner, p)
-	values := filebodyview.Values{Scene: frame.scene, Token: frame.token, DocumentID: frame.document, ReadingVersion: p.bodyReadingVersion, TextAvailable: p.hasSource(), Disabled: p.loadingSnapshot || !(contentAvailable(p) || p.kind == pagekind.Artifact && p.hasSource() && !p.fileJob.Busy)}
+	values := filebodyview.Values{Scene: frame.scene, Token: frame.token, DocumentID: frame.document, ReadingVersion: p.bodyReadingVersion, TextAvailable: p.hasSource(), Disabled: p.loadingSnapshot || !(contentAvailable(p) || p.Kind() == pagekind.Artifact && p.hasSource() && !p.fileJob.Busy)}
 	if p.bodyDelivery.Version == p.bodyReadingVersion {
 		values.Delivery = p.bodyDelivery
 	}
 	values.Kind = "source"
 	targets := []string{"source"}
-	if p.preview == 2 {
+	if p.Preview() == 2 {
 		values.Kind = "preview"
 		targets = nil
 	}
-	if p.preview == 0 && p.kind != pagekind.Artifact {
+	if p.Preview() == 0 && p.Kind() != pagekind.Artifact {
 		values.Kind = "diff"
 		targets = []string{"new"}
 		if a.effectiveReadingOptions(p).Layout == 0 {
@@ -122,7 +122,7 @@ func (a *App) projectFileBodyText(c *ui.Context, owner *session, p *page) (fileB
 	options.DiffLabels = filebodyview.DiffLabels{CommentSelection: tr(c, "评论选中行"), Up: tr(c, "展开上方 20 行"), Down: tr(c, "展开下方 20 行"), AllAbove: tr(c, "展开上方全部隐藏行"), AllBelow: tr(c, "展开下方全部隐藏行"), All: tr(c, "展开此段"), Omitted: tr(c, "省略 %d 行")}
 	options.ReaderLabels = filebodyview.ReaderLabels{InvalidPattern: tr(c, "正则无效"), MissingBracket: tr(c, "正则无效 · 缺少 ]"), NoMatches: tr(c, "没有匹配"), Position: tr(c, "当前 %d 行 · %d 列   共 %d 行"), InvalidPosition: tr(c, "请输入有效位置（1–%d 行）"), FindText: tr(c, "查找文本"), GoToText: tr(c, "跳转到行"), CloseFind: tr(c, "关闭文件内查找"), CloseGoTo: tr(c, "关闭文件跳行"), CaseSensitive: tr(c, "区分大小写"), WholeWord: tr(c, "全词匹配"), Regexp: tr(c, "正则表达式"), InSelection: tr(c, "仅选中范围"), Previous: tr(c, "上一个匹配"), Next: tr(c, "下一个匹配")}
 	for _, target := range targets {
-		args := readerInput{Scope: "page", Target: target, Repository: a.repositoryCommandKey(owner), Page: p.id}
+		args := readerInput{Scope: "page", Target: target, Repository: a.repositoryCommandKey(owner), Page: p.ID()}
 		if !values.Disabled && p.hasDiff() || !values.Disabled && p.hasSource() {
 			mount, err := a.readerMount(args)
 			if err != nil {
@@ -148,12 +148,12 @@ func (a *App) projectFileBodyText(c *ui.Context, owner *session, p *page) (fileB
 	}
 	reading := p.fileBodyReadingValue()
 	frame.model = filebodyview.New(values, options, reading, document).WithMarks(cli.BodyMarks(a.activeCLIMarks(owner, p), a.prefs.AutomationContentRead))
-	if values.Kind == "diff" && !p.loadingSnapshot && (!values.Disabled || detailMatchesSnapshot(p) && p.currentPath == p.detail.shown.currentPath) && a.collaboration.store != nil {
+	if values.Kind == "diff" && !p.loadingSnapshot && (!values.Disabled || detailMatchesSnapshot(p) && p.CurrentPath() == p.detail.shown.CurrentPath()) && a.collaboration.store != nil {
 		anchors := map[string]collaboration.Anchor{}
 		locations := map[string]workingcommentread.Location{}
 		published, _ := a.collaborationViewState(owner)
 		var workingRows map[string]workingcommentread.Location
-		if p.kind == pagekind.Working {
+		if p.Kind() == pagekind.Working {
 			workingRows = a.currentWorkingCommentRows(owner, p)
 		}
 		for id, anchor := range published.LineAnchors(a.collaborationSpace(owner)) {
@@ -162,7 +162,7 @@ func (a *App) projectFileBodyText(c *ui.Context, owner *session, p *page) (fileB
 				anchors[key], locations[key] = anchor, row
 				continue
 			}
-			if anchor.Path != p.currentPath {
+			if anchor.Path != p.CurrentPath() {
 				continue
 			}
 			fresh, err := collaborationLineAnchor(p, anchor.Side, anchor.Line, anchor.EndLine)
@@ -172,7 +172,7 @@ func (a *App) projectFileBodyText(c *ui.Context, owner *session, p *page) (fileB
 		}
 		if strings.HasPrefix(p.notes.Editing(), "anchor:") {
 			anchor, err := discussion.ParseAnchor(p.notes.Editing())
-			if err == nil && anchor.Kind == "line" && anchor.Path == p.currentPath {
+			if err == nil && anchor.Kind == "line" && anchor.Path == p.CurrentPath() {
 				fresh, err := collaborationLineAnchor(p, anchor.Side, anchor.Line, anchor.EndLine)
 				if err == nil && discussion.SameAnchor(anchor, fresh) || a.retainWorkingDraftAnchor(owner, p, anchor) {
 					anchors[anchorEditor(anchor)] = anchor

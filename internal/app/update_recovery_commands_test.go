@@ -11,6 +11,7 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+	"xggit/internal/feature/workspace"
 
 	"github.com/egoist/mygo/ui"
 
@@ -327,7 +328,7 @@ func TestUpdateRecoveryRejectsMissingContractsAndRestorationDoesNotReplay(t *tes
 	if err != nil {
 		t.Fatal(err)
 	}
-	b := &App{prefs: a.prefs, resume: &workspaceRuntime{inputs: saved.Inputs}, uiPost: func(func()) {}}
+	b := &App{prefs: a.prefs, resume: &workspaceRuntime{input: workspace.NewInputs(saved.Inputs, "", nil, "")}, uiPost: func(func()) {}}
 	setUpdateManager(b, m)
 	setUpdateBackend(b, *updatePart[*updates.Backend](a, "backend"))
 	setUpdateTransaction(b, tx)

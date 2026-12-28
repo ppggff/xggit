@@ -365,7 +365,7 @@ done
 	readRun(t, a, wait, "history.filters.clear", cmdexec.Empty{})
 	readRun(t, a, wait, "todo.open", cmdexec.Empty{})
 	other := a.current().current()
-	readRun(t, a, wait, "page.activate", cmdexec.Address{Page: p.id})
+	readRun(t, a, wait, "page.activate", cmdexec.Address{Page: p.ID()})
 	queue := make(chan func(), 32)
 	a.uiPost = func(fn func()) { queue <- fn }
 	t.Cleanup(a.stopHistoryWake)
@@ -411,8 +411,8 @@ done
 		t.Fatal("target callback did not arrive")
 	}
 	reveal, selection := p.historyRevealSerial, historySelectionToken(p)
-	readRun(t, a, wait, "page.activate", cmdexec.Address{Page: other.id})
-	readRun(t, a, wait, "page.activate", cmdexec.Address{Page: p.id})
+	readRun(t, a, wait, "page.activate", cmdexec.Address{Page: other.ID()})
+	readRun(t, a, wait, "page.activate", cmdexec.Address{Page: p.ID()})
 	deliver()
 	cliUICall(t, a, req, "find.result", automation.UIRequest{Operation: op}, "view_changed")
 	if p.historyLocate().status != "complete" || p.timeline.Find().Current != "" || p.scan.tracking.Pending() != "" || p.timeline.Len() != 1 ||
@@ -429,7 +429,7 @@ func TestCLIHistoryStepWaitsForFullList(t *testing.T) {
 	if !p.timeline.More() || p.timeline.Len() != 1 {
 		t.Fatal("need a partial history")
 	}
-	selected := p.commit.OID
+	selected := p.CommitID()
 	readRun(t, a, wait, "history.find", historyMenuInput{Mode: "set", Query: cmdexec.Text("Reading Fixture")})
 	req.Local, req.Grant, req.Author, req.Method, req.WaitMillis = true, "", "", "cli.ui.find", 5000
 	req.Arguments, _ = json.Marshal(automation.UIRequest{Find: &automation.UIFindRequest{Action: "previous"}})
@@ -451,7 +451,7 @@ func TestCLIHistoryStepWaitsForFullList(t *testing.T) {
 			t.Fatal("pending movement stalled")
 		case v := <-done:
 			var result cliUIFindView
-			if v.Error != nil || !v.Ready || json.Unmarshal(v.Data, &result) != nil || result.Index != 2 || result.Count != 2 || result.Target == nil || p.timeline.Len() != 2 || result.Target.Commit != p.timeline.ID(1) || p.commit.OID != selected || p.scan.tracking.Pending() != "" {
+			if v.Error != nil || !v.Ready || json.Unmarshal(v.Data, &result) != nil || result.Index != 2 || result.Count != 2 || result.Target == nil || p.timeline.Len() != 2 || result.Target.Commit != p.timeline.ID(1) || p.CommitID() != selected || p.scan.tracking.Pending() != "" {
 				t.Fatal(v.Error, string(v.Data), p.scan.tracking.Pending())
 			}
 			return

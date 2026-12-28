@@ -200,13 +200,13 @@ func TestExternalObservationMarksThePagesItConcerns(t *testing.T) {
 		s := a.current()
 		working := func(id string, repo *gitread.Repo) *page {
 			p := newPage(repo, id, "working")
-			p.Comparison = gitread.Comparison{New: "WORKTREE", Scope: "unstaged"}
+			p.installPageState(p.WithComparison(gitread.Comparison{New: "WORKTREE", Scope: "unstaged"}))
 			return p
 		}
 		elsewhere := *history.repo
 		elsewhere.Path += "-other-worktree"
 		f := fixture{a: a, s: s, history: history, shown: working("shown", history.repo), other: working("other", &elsewhere), retained: working("retained", history.repo)}
-		f.shown.currentPath = "README.md"
+		f.shown.installPageState(f.shown.WithPath("README.md"))
 		s.pages.Append(f.shown)
 		s.pages.Append(f.other)
 		s.pages.SelectAt(1)
@@ -268,7 +268,7 @@ func TestExternalObservationMarksThePagesItConcerns(t *testing.T) {
 		}
 	})
 	for name, late := range map[string]func(fixture){
-		"another file":        func(f fixture) { f.shown.currentPath = "other.txt" },
+		"another file":        func(f fixture) { f.shown.installPageState(f.shown.WithPath("other.txt")) },
 		"another command":     func(f fixture) { f.s.commandEpoch++ },
 		"another repository":  func(f fixture) { r := *f.s.repo; f.s.repo = &r },
 		"another check":       func(f fixture) { f.s.externalJob.Seq++ },

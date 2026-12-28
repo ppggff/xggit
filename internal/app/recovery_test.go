@@ -67,8 +67,8 @@ func TestRealConflictSourcesAbsentStagesAndRestore(t *testing.T) {
 	for _, f := range fs {
 		for side := 1; side <= 3; side++ {
 			p := newPage(r, "conflict", "working")
-			p.Scope = "conflicts"
-			p.Side = side
+			p.installPageState(p.WithScope("conflicts"))
+			p.installPageState(p.WithSide(side))
 			apply, err := readFile(context.Background(), r, gitread.Comparison{}, 0, side, "conflicts", f)
 			if err != nil {
 				t.Fatal(f.Path, side, err)
@@ -88,7 +88,7 @@ func TestRealConflictSourcesAbsentStagesAndRestore(t *testing.T) {
 			}
 			restored := newPage(r, "conflict", "working")
 			applyPageInputs(restored, capturePage(p))
-			if restored.Scope != "conflicts" || restored.Side != side || restored.detail.next.path != f.Path {
+			if restored.Scope() != "conflicts" || restored.Side() != side || restored.detail.Next().Path != f.Path {
 				t.Fatal("conflict identity lost")
 			}
 		}
@@ -103,10 +103,18 @@ func TestRealConflictSourcesAbsentStagesAndRestore(t *testing.T) {
 func TestShallowBoundaryDoesNotInventRootDiff(t *testing.T) {
 	a, p, wait := readingFixture(t)
 	p.repo.Shallow = true
-	p.commit.Shallow = true
-	p.Comparison.Old = ""
+	{
+		updatedCommit := p.Commit()
+		updatedCommit.Shallow = true
+		p.installPageState(p.WithCommit(updatedCommit))
+	}
+	{
+		updatedComparison := p.Comparison()
+		updatedComparison.Old = ""
+		p.installPageState(p.WithComparison(updatedComparison))
+	}
 	for i := range p.timeline.Commits() {
-		if p.timeline.ID(i) == p.commit.OID {
+		if p.timeline.ID(i) == p.CommitID() {
 			{
 				nextCommits := p.timeline.Commits()
 				nextCommits[i].Shallow = true
@@ -114,10 +122,10 @@ func TestShallowBoundaryDoesNotInventRootDiff(t *testing.T) {
 			}
 		}
 	}
-	p.files = p.files.WithFiles([]gitread.File{{Path: "stale"}}, p.mode == 1)
-	p.currentPath = "stale"
-	readRun(t, a, wait, "history.select", historyChoiceInput{Commits: []string{p.commit.OID}, Mode: "replace"})
-	if p.files.Len() != 0 || p.currentPath != "" || !strings.Contains(p.info.Notice(), "浅克隆边界") {
+	p.files = p.files.WithFiles([]gitread.File{{Path: "stale"}}, p.Mode() == 1)
+	p.installPageState(p.WithPath("stale"))
+	readRun(t, a, wait, "history.select", historyChoiceInput{Commits: []string{p.CommitID()}, Mode: "replace"})
+	if p.files.Len() != 0 || p.CurrentPath() != "" || !strings.Contains(p.info.Notice(), "浅克隆边界") {
 		t.Fatal("shallow boundary invented added-file diff")
 	}
 	if !strings.Contains(historyCountDetail(p), "浅克隆") {
@@ -127,16 +135,20 @@ func TestShallowBoundaryDoesNotInventRootDiff(t *testing.T) {
 
 func TestExplicitComparisonAtShallowBoundaryIsAllowed(t *testing.T) {
 	p := newPage(&gitread.Repo{}, "compare", "compare")
-	p.commit = gitread.Commit{OID: "boundary", Shallow: true}
-	p.Comparison = gitread.Comparison{Old: "another-local-commit", New: "boundary"}
+	p.installPageState(p.WithCommit(gitread.Commit{OID: "boundary", Shallow: true}))
+	p.installPageState(p.WithComparison(gitread.Comparison{Old: "another-local-commit", New: "boundary"}))
 	if p.timeline.Selected().Len() != 0 || missingShallowParent(p) {
 		t.Fatal("fixed comparison rejected despite explicit local endpoint")
 	}
-	p.Comparison.Old = ""
+	{
+		updatedComparison := p.Comparison()
+		updatedComparison.Old = ""
+		p.installPageState(p.WithComparison(updatedComparison))
+	}
 	if !missingShallowParent(p) {
 		t.Fatal("automatic shallow-parent comparison allowed")
 	}
-	p.mode = 1
+	p.installPageState(p.WithMode(1))
 	if missingShallowParent(p) {
 		t.Fatal("shallow tree browsing rejected")
 	}

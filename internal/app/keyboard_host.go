@@ -35,11 +35,8 @@ func (a *App) installWorkspaceInputReading() {
 	if w == nil {
 		return
 	}
-	positions := []keyboardview.InputPose{}
-	for key, pos := range w.restoreInputs {
-		positions = append(positions, keyboardview.InputPose{Key: key, Anchor: pos.Anchor, Caret: pos.Caret})
-	}
-	install := keyboardview.NewInputInstall(w.restoreFocus, !a.workspaceModalOpen() && !a.commandPanel.Open(), positions)
+	positions := w.input.PendingPoses()
+	install := keyboardview.NewInputInstall(w.input.Restoring(), !a.workspaceModalOpen() && !a.commandPanel.Open(), positions)
 	report := a.keyboardUI.InstallInputs(install)
 	w.acceptInputReport(report.Installed, report.Poses, report.Current, report.FocusInterrupted || report.FocusRestored)
 }
@@ -76,7 +73,7 @@ func (a *App) prepareNativeKeyboardComponents() {
 	if p == nil {
 		return
 	}
-	visible.PageTargets(p.id, p.kind, p.info.Focused(), func(key, component string) {
+	visible.PageTargets(p.ID(), p.Kind(), p.info.Focused(), func(key, component string) {
 		var scene string
 		switch component {
 		case "history":
@@ -99,7 +96,7 @@ func (a *App) observedFocus() keyboard.Focus {
 	}
 	var restoring string
 	if a.resume != nil {
-		restoring = a.resume.restoreFocus
+		restoring = a.resume.input.Restoring()
 	}
 	return keyboard.ObserveFocus(current, restoring)
 }
@@ -174,7 +171,7 @@ func (a *App) consumeShortcut(f shortcutFrame, key string) bool {
 			case "repository":
 				args.Repository = a.repositoryCommandKey(f.owner)
 			case "page":
-				args.Page = f.page.id
+				args.Page = f.page.ID()
 			}
 		}
 	}

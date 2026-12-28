@@ -99,9 +99,9 @@ func TestExternalHistoryRejectsLateDraftAndPanelChange(t *testing.T) {
 func TestExternalWorkingRepeatedEditAndFailedReadPreserveBody(t *testing.T) {
 	a, p, q := historyReadFixture(t)
 	s := a.current()
-	p.kind = "working"
-	p.Comparison = gitread.Comparison{New: "WORKTREE", Scope: "unstaged"}
-	p.Scope = "unstaged"
+	p.installPageState(p.WithKind("working"))
+	p.installPageState(p.WithComparison(gitread.Comparison{New: "WORKTREE", Scope: "unstaged"}))
+	p.installPageState(p.WithScope("unstaged"))
 	path := filepath.Join(p.repo.Path, "README.md")
 	for i, body := range []string{"first external edit\n", "second external edit\n"} {
 		var expected stdreader.DiffReadingState
@@ -219,8 +219,8 @@ func TestExternalDefersPendingFileSelection(t *testing.T) {
 	}
 	externalDrain(t, a, p, q)
 	done, _ := a.UICommandResult(r.RequestID)
-	if done.Status != "completed" || p.currentPath != "other.txt" || !p.externalDirty {
-		t.Fatal("automatic refresh overtook selection", done, p.currentPath)
+	if done.Status != "completed" || p.CurrentPath() != "other.txt" || !p.externalDirty {
+		t.Fatal("automatic refresh overtook selection", done, p.CurrentPath())
 	}
 }
 func TestExternalPresentationKeyStableForSelectionsAndDirectories(t *testing.T) {

@@ -24,10 +24,10 @@ func (v clipboardPage) Number(kind, target string) (uint64, bool) {
 }
 func (v clipboardPage) Commit(target string, parent bool) (gitread.Commit, bool) {
 	p := v.page
-	if p.kind == pagekind.Blame && target != "" {
+	if p.Kind() == pagekind.Blame && target != "" {
 		return clipboard.Blame(p.blame.All(), target), true
 	}
-	return clipboard.Commit(p.commit, p.timeline.All(), p.comparisonCommit, target, parent), false
+	return clipboard.Commit(p.Commit(), p.timeline.All(), p.comparisonCommit, target, parent), false
 }
 func (v clipboardPage) Short(oid string) string { return v.a.short(oid) }
 func (v clipboardPage) Markdown() (string, bool) {
@@ -36,7 +36,7 @@ func (v clipboardPage) Markdown() (string, bool) {
 	}
 	return v.page.fileBody.Text(), true
 }
-func (v clipboardPage) File() (string, string) { return v.page.currentPath, v.page.sourceRev }
+func (v clipboardPage) File() (string, string) { return v.page.CurrentPath(), v.page.SourceRevision() }
 func (v clipboardPage) Metadata(kind, target string) (string, error) {
 	return v.a.copyMetadata(v.owner, v.page, kind, target)
 }
@@ -46,10 +46,10 @@ func (v clipboardPage) Condition(target string) (string, error) {
 }
 func (v clipboardPage) Artifact() (string, string, bool) {
 	p := v.page
-	if p.kind != pagekind.Artifact || !p.hasSource() || p.fileJob.Busy {
+	if p.Kind() != pagekind.Artifact || !p.hasSource() || p.fileJob.Busy {
 		return "", "", false
 	}
-	return p.id, p.fileBody.Text(), true
+	return p.ID(), p.fileBody.Text(), true
 }
 func (v clipboardPage) Tag(object bool) (string, string, error) {
 	return tag.CopyID(v.page.tagContent, object)

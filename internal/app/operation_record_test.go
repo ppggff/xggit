@@ -89,12 +89,12 @@ func TestLegacyLazyPagesAcquireStableSavedPageIdentity(t *testing.T) {
 	_, _, p := operationFixture(t)
 	p.awaitRestore(&savedPage{Kind: "history", Title: "历史", Path: "/repo"})
 	captured := pageSnapshot(p)
-	if captured.PageID == "" || captured.PageID != p.id {
-		t.Fatal(captured.PageID, p.id)
+	if captured.PageID == "" || captured.PageID != p.ID() {
+		t.Fatal(captured.PageID, p.ID())
 	}
 	restored := newPage(p.repo, "历史", "history")
 	applyPageInputs(restored, captured)
-	if restored.id != p.id {
+	if restored.ID() != p.ID() {
 		t.Fatal("page identity not restored")
 	}
 }
@@ -187,7 +187,7 @@ func TestScopedRefMenuCapturesStateBeforeMutation(t *testing.T) {
 
 func TestLazyClosedPageKeepsItsSavedDescriptor(t *testing.T) {
 	a, s, p := operationFixture(t)
-	p.awaitRestore(&savedPage{PageID: p.id, Kind: "search", Title: "results", Path: s.repo.Path, Commit: "saved-commit", SourceRev: "saved-revision", SearchSubset: []searchread.Target{{Path: "file.go", Line: 3}}, Selected: []string{"saved-commit"}, DetailsHidden: true})
+	p.awaitRestore(&savedPage{PageID: p.ID(), Kind: "search", Title: "results", Path: s.repo.Path, Commit: "saved-commit", SourceRev: "saved-revision", SearchSubset: []searchread.Target{{Path: "file.go", Line: 3}}, Selected: []string{"saved-commit"}, DetailsHidden: true})
 	var state operations.Snapshot[savedPage]
 	_ = json.Unmarshal(a.operationState(s), &state)
 	if state.Page.Commit != "saved-commit" || len(state.Page.SearchSubset) != 1 || !state.Page.DetailsHidden {

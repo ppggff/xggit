@@ -5,8 +5,6 @@ package app
 
 import (
 	"xggit/internal/feature/tag"
-	"xggit/internal/pagekind"
-	"xggit/internal/workspacesnapshot"
 )
 
 func captureTagReading(p *page, v *pageReading) {
@@ -18,18 +16,6 @@ func installTagReading(p *page, v *pageReading) {
 	p.tag = p.tag.MovedTo(tag.Restore(v.savedTag).Reading())
 }
 
-func encodeTagReading(v *pageReading, out *workspacesnapshot.AppPageReading) {
-	out.TagX = v.TagX
-	out.TagY = v.TagY
-}
-
-func decodeTagReading(v *workspacesnapshot.AppPageReading, out *pageReading) {
-	out.TagX = v.TagX
-	out.TagY = v.TagY
-}
-
 func installLegacyTagName(p *page, v *savedPage) {
-	if p.kind == pagekind.Tag {
-		p.tag = p.tag.WithName(p.timeline.Draft().Text())
-	}
+	p.tag = p.tag.WithLegacyName(p.Kind(), p.timeline.Draft().Text())
 }

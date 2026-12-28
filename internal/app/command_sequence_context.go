@@ -16,14 +16,14 @@ func (a *App) sequenceLeafOwner(r *commandSequenceRun, def commandDefinition, va
 		Owner: r.owner, Page: r.page, Sources: r.sources, Pages: r.pages,
 		Original:          func(s *sequenceSource) *page { return s.page },
 		RepositoryMatches: a.catalogSessionMatches,
-		PageMatches:       func(s *session, p *page, id string) bool { return p.id == id && s.pages.Contains(p) },
+		PageMatches:       func(s *session, p *page, id string) bool { return p.ID() == id && s.pages.Contains(p) },
 		Available: func(s *session, src *sequenceSource) bool {
 			return src != nil && a.sessions.Contains(s) && src.epoch == s.commandEpoch && !s.unavailable.Present()
 		},
 		Present: func(s *session, p *page, instance uint64) bool {
 			return s.pages.Contains(p) && p.commandInstance == instance
 		},
-		RepositoryKey: a.repositoryCommandKey, PageKey: func(p *page) string { return p.id },
+		RepositoryKey: a.repositoryCommandKey, PageKey: func(p *page) string { return p.ID() },
 		Current: func(s *session, p *page) (bool, bool) { return s == a.current(), s.current() == p },
 	}
 	return owners.Resolve(sequence.Scope{Repository: def.repository, Inverse: r.inverse != nil, Parameters: def.Parameters,
@@ -55,7 +55,7 @@ func (a *App) captureSequenceContext(r *commandSequenceRun, receipt cmdkernel.Re
 				continue
 			}
 			for _, p := range owner.pages.All() {
-				if p.id != dest.Page {
+				if p.ID() != dest.Page {
 					continue
 				}
 				a.historyOwnerGuard(owner, p)

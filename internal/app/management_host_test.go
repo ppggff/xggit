@@ -79,7 +79,7 @@ func TestManagementRestoresClosedPageAndOriginalEditorRefills(t *testing.T) {
 	if m.Draft.Body != r.Body || m.Draft.Title != r.Title {
 		t.Fatal("original editor did not refill")
 	}
-	readRun(t, a, wait, "page.close", cmdexec.Address{Page: origin.id})
+	readRun(t, a, wait, "page.close", cmdexec.Address{Page: origin.ID()})
 	if s.current() != p || s.pages.Len() != 1 {
 		t.Fatal("fixture did not close origin")
 	}
@@ -95,7 +95,7 @@ func TestManagementRestoresClosedPageAndOriginalEditorRefills(t *testing.T) {
 	q := s.current()
 	m = a.collaborationModel(s, q, false, nil)
 	saved := a.collaboration.store.Snapshot()
-	if q == p || q == origin || q.kind != "todo" || a.managementDestination() != "" ||
+	if q == p || q == origin || q.Kind() != "todo" || a.managementDestination() != "" ||
 		m.Draft.Title != r.Title || m.Draft.Body != r.Body || len(saved.Drafts) != 1 || len(saved.Todos) != 0 {
 		t.Fatal("closed-page recovery lost the draft or published data", a.management.Problem(), m.Publish)
 	}
@@ -127,7 +127,7 @@ func TestTodoLegacyManagementPanelsStayClosedAfterRestore(t *testing.T) {
 		}
 	}
 	for _, target := range []string{"drafts", "grants"} {
-		r := a.submitCollaboration("collaboration.view", collaboration.Request{Repository: a.repositoryCommandKey(s), Page: p.id, Kind: "edit", Target: target})
+		r := a.submitCollaboration("collaboration.view", collaboration.Request{Repository: a.repositoryCommandKey(s), Page: p.ID(), Kind: "edit", Target: target})
 		if r.Error == nil {
 			t.Fatal("retired management target was accepted", target)
 		}

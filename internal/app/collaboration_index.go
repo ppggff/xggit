@@ -34,7 +34,7 @@ func (a *App) collaborationIndexKeyForProjection(s *session, p *page, projection
 // Materializes a derived Git-read cache. It never changes saved view intent or
 // history ranges; restore installs the intent and lifecycle maintenance reads it.
 func (a *App) maintainCollaborationIndex(s *session, p *page) {
-	if p == nil || p.kind != pagekind.Todo || p.notes.List().Branch == "" || a.collaboration.store == nil || p.sourceJob.Busy {
+	if p == nil || p.Kind() != pagekind.Todo || p.notes.List().Branch == "" || a.collaboration.store == nil || p.sourceJob.Busy {
 		return
 	}
 	_, projection := a.collaborationViewState(s)
@@ -173,7 +173,7 @@ func (a *App) openCollaborationLocation(v *readLifecycleIntent) error {
 				saved.Selected = []string{anchor.Old, anchor.New}
 			}
 			if fileLine {
-				q.installPageState(q.withMode(1))
+				q.installPageState(q.WithMode(1))
 				saved.Mode = 1
 				q.installDiscussionState(q.notes.WithLine(anchor.Line))
 			} else if anchor.Kind == "line" {
@@ -210,7 +210,7 @@ func (a *App) reuseCommentPage(v *readLifecycleIntent, location collaboration.An
 		// line context after loading, before exposing the discussion.
 		saved := pendingPageTarget(q)
 		if saved == nil {
-			saved = q.detail.next.reading
+			saved = q.detail.Next().Reading
 		}
 		if saved == nil || location.Worktree != "" {
 			return false
@@ -219,7 +219,7 @@ func (a *App) reuseCommentPage(v *readLifecycleIntent, location collaboration.An
 		case "commit":
 			return hasHistory(q) && saved.Commit == location.OID && len(saved.Selected) <= 1
 		case "comparison":
-			return (q.kind == pagekind.Compare || len(saved.Selected) == 2) && saved.Comparison.Old == location.Old && saved.Comparison.New == location.New
+			return (q.Kind() == pagekind.Compare || len(saved.Selected) == 2) && saved.Comparison.Old == location.Old && saved.Comparison.New == location.New
 		case "line":
 			if location.Old == location.New {
 				return saved.Mode == 1 && saved.CurrentPath == location.Path && saved.SourceRev == location.New
@@ -253,10 +253,10 @@ func matchesCommentContent(q *page, location collaboration.Anchor) bool {
 		return discussion.SameAnchor(collaborationAnchor(q), location)
 	}
 	if location.Worktree == "" && location.Old == location.New && historyread.FixedRevision(location.New) {
-		return q.preview == 1 && q.hasSource() && q.sourceRev == location.New && q.sourcePath == location.Path && location.Context != "" &&
+		return q.Preview() == 1 && q.hasSource() && q.SourceRevision() == location.New && q.SourcePath() == location.Path && location.Context != "" &&
 			cli.LineHash(q.bodyDocumentValue().Values().Source, location.Line, location.EndLine) == location.Context
 	}
-	if q.preview != 0 || !q.hasDiff() || q.currentPath != location.Path {
+	if q.Preview() != 0 || !q.hasDiff() || q.CurrentPath() != location.Path {
 		return false
 	}
 	fresh, err := collaborationLineAnchor(q, location.Side, location.Line, location.EndLine)

@@ -49,9 +49,9 @@ func TestMaximizeReadingKeepsManualLayoutAndFocus(t *testing.T) {
 			t.Fatal("window resize changed a manual choice")
 		}
 	}
-	themeRun(t, a, "layout.detail", panelExample{Page: p.id, Expanded: cmdexec.Bool(true)})
+	themeRun(t, a, "layout.detail", panelExample{Page: p.ID(), Expanded: cmdexec.Bool(true)})
 	settleKeyboard(tt)
-	themeRun(t, a, "ui.focus", panelExample{Page: p.id, Target: "sidebar"})
+	themeRun(t, a, "ui.focus", panelExample{Page: p.ID(), Target: "sidebar"})
 	settleKeyboard(tt)
 	if s.current() != p || p.info.Focused() || a.UIState().Focus.Region != "sidebar" {
 		t.Fatal("explicit sidebar focus failed", a.UIState().Focus)
@@ -65,7 +65,7 @@ func TestUITrialDetailIsLocalToPage(t *testing.T) {
 	if !a.UIState().Layout.SidebarVisible || !p.info.Focused() {
 		t.Fatal("new search page inherited the hidden sidebar")
 	}
-	readRun(t, a, wait, "page.activate", cmdexec.Address{Page: p.id})
+	readRun(t, a, wait, "page.activate", cmdexec.Address{Page: p.ID()})
 	if !p.info.Focused() || a.UIState().Layout.SidebarVisible {
 		t.Fatal("maximized history was not restored")
 	}

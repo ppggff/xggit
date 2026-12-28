@@ -83,9 +83,9 @@ func TestTagTypedObjectsFixedBindingAndDetachedFacts(t *testing.T) {
 				name, object := typedTagFixture(t, a, kind)
 				before := viewerFingerprint(t, origin.repo.Path)
 				q := fileSelectionQueue(a)
-				r := a.ExecuteUICommand(a.pageCommandRequest("tag.open", string(cmdexec.EncodeArgs(tabExample{Target: name, Revision: object, Page: origin.id}))))
+				r := a.ExecuteUICommand(a.pageCommandRequest("tag.open", string(cmdexec.EncodeArgs(tabExample{Target: name, Revision: object, Page: origin.ID()}))))
 				s, p := a.current(), a.current().current()
-				if r.Status != "accepted" || r.Target.Revision != object || r.Target.DestinationPageID != p.id || len(r.Receipts) != 1 || r.Receipts[0].Effects[0].Kind != "tag.page.created" || p.tagContent.Loaded() || p.kind != "tag" {
+				if r.Status != "accepted" || r.Target.Revision != object || r.Target.DestinationPageID != p.ID() || len(r.Receipts) != 1 || r.Receipts[0].Effects[0].Kind != "tag.page.created" || p.tagContent.Loaded() || p.Kind() != "tag" {
 					t.Fatal(r)
 				}
 				v := tagUIState(p)
@@ -105,7 +105,7 @@ func TestTagTypedObjectsFixedBindingAndDetachedFacts(t *testing.T) {
 					t.Fatal(done)
 				}
 				fact := done.Receipts[1].Effects[0]
-				if fact.Kind != "tag.loaded" || fact.Before.Owner.PageID != p.id || fact.After.Owner.PageID != p.id || tag.ObjectFact.In(fact.Before) != nil || tag.ObjectFact.In(fact.After).OID != object || tag.ObjectFact.In(fact.After).Target != p.tagContent.Info().Target {
+				if fact.Kind != "tag.loaded" || fact.Before.Owner.PageID != p.ID() || fact.After.Owner.PageID != p.ID() || tag.ObjectFact.In(fact.Before) != nil || tag.ObjectFact.In(fact.After).OID != object || tag.ObjectFact.In(fact.After).Target != p.tagContent.Info().Target {
 					t.Fatal(fact)
 				}
 				if v := tagUIState(p); !v.Loaded || v.RequestID != "" || v.Object.TargetType != p.tagContent.Info().TargetType {
@@ -132,7 +132,7 @@ func TestTagCancellationInvalidationAndIndependentOrigin(t *testing.T) {
 		t.Run(mode, func(t *testing.T) {
 			a, origin, _ := readingFixture(t)
 			name, object := typedTagFixture(t, a, "annotated")
-			oldCode, oldPath := origin.fileBody.Model(), origin.currentPath
+			oldCode, oldPath := origin.fileBody.Model(), origin.CurrentPath()
 			q := fileSelectionQueue(a)
 			if mode == "failure" {
 				if err := os.Remove(filepath.Join(origin.repo.Common, "objects", object[:2], object[2:])); err != nil {
@@ -145,7 +145,7 @@ func TestTagCancellationInvalidationAndIndependentOrigin(t *testing.T) {
 				a.sessions.Append(&session{repo: origin.repo, pages: workspacenav.Of(other)})
 				a.sessions.SelectAt(1)
 			}
-			r := a.ExecuteUICommand(a.pageCommandRequest("tag.open", string(cmdexec.EncodeArgs(tabExample{Target: name, Repository: s.repo.Identity(), Page: origin.id}))))
+			r := a.ExecuteUICommand(a.pageCommandRequest("tag.open", string(cmdexec.EncodeArgs(tabExample{Target: name, Repository: s.repo.Identity(), Page: origin.ID()}))))
 			p := s.pages.At(s.pages.Len() - 1)
 			if r.Status != "accepted" {
 				t.Fatal(r)
@@ -161,7 +161,7 @@ func TestTagCancellationInvalidationAndIndependentOrigin(t *testing.T) {
 			case "name":
 				p.nameTag("other name")
 			case "object":
-				p.sourceRev = p.repo.EmptyTree
+				p.installPageState(p.WithRevision(p.repo.EmptyTree))
 			case "worktree":
 				next := *s.repo
 				next.Path += "-other-worktree"
@@ -193,7 +193,7 @@ func TestTagCancellationInvalidationAndIndependentOrigin(t *testing.T) {
 			if mode == "origin-closed" || mode == "foreground-switch" || mode == "background" || mode == "worktree" {
 				want = "completed"
 			}
-			if done.Status != want || origin.fileBody.Model() != oldCode || origin.currentPath != oldPath || len(done.Receipts) != map[bool]int{true: 2, false: 1}[want == "completed" || want == "failed"] {
+			if done.Status != want || origin.fileBody.Model() != oldCode || origin.CurrentPath() != oldPath || len(done.Receipts) != map[bool]int{true: 2, false: 1}[want == "completed" || want == "failed"] {
 				t.Fatal("tag outcome/receipt/origin", done)
 			}
 			if want == "failed" && (len(presentationFacts(done, "page.body.failed")) != 1 || len(presentationFacts(done, "tag.loaded")) != 0) {
@@ -232,7 +232,7 @@ func TestTagSidebarPaletteAndMenuUseOneTypedExecution(t *testing.T) {
 	s.current().sidebarRows = a.sideRows(s)
 	s.current().sideReading = s.current().sideReading.Showing(sidebarCursorIndex(s.current().sidebarRows, s.current().sidebar.Cursor()))
 	count := a.commands.Len()
-	r := a.invokeCommand("sidebar.navigate", "shortcut", sidebarInput{Page: origin.id, Direction: "activate", Target: key})
+	r := a.invokeCommand("sidebar.navigate", "shortcut", sidebarInput{Page: origin.ID(), Direction: "activate", Target: key})
 	if r.Status != "accepted" || r.CommandID != "sidebar.navigate" || origin.sidebar.Cursor() != key || a.commands.Len() != count+1 || len(r.Receipts[0].Effects) != 2 {
 		t.Fatal("sidebar nested/bypassed tag command", r)
 	}
@@ -248,9 +248,9 @@ func TestTagSidebarPaletteAndMenuUseOneTypedExecution(t *testing.T) {
 	if p.sidebar.Cursor() != "" {
 		t.Fatal("new tag page inherited source sidebar cursor")
 	}
-	a.invokeCommand("page.activate", "test", cmdexec.Address{Page: origin.id})
+	a.invokeCommand("page.activate", "test", cmdexec.Address{Page: origin.ID()})
 	want := sidebarRowKey(s.current().sidebarRows[max(0, s.current().sideReading.Cursor()-1)])
-	moved := a.invokeCommand("sidebar.navigate", "shortcut", sidebarInput{Page: origin.id, Direction: "previous"})
+	moved := a.invokeCommand("sidebar.navigate", "shortcut", sidebarInput{Page: origin.ID(), Direction: "previous"})
 	if moved.Status != "completed" || s.current().sidebar.Cursor() != want {
 		t.Fatal("keyboard moved from old cursor", moved)
 	}
@@ -348,7 +348,7 @@ func TestTagPendingAndLoadedRestoreFrozenObjectWithoutReplay(t *testing.T) {
 	}
 }
 
-func (p *page) nameTag(name string) { p.showTag(tag.Target{Name: name, Object: p.sourceRev}) }
+func (p *page) nameTag(name string) { p.showTag(tag.Target{Name: name, Object: p.SourceRevision()}) }
 
 func TestTagPageBelongsToItsWorktree(t *testing.T) {
 	a, origin, _ := readingFixture(t)
@@ -357,14 +357,14 @@ func TestTagPageBelongsToItsWorktree(t *testing.T) {
 	elsewhere := *origin.repo
 	elsewhere.Path += "-other-worktree"
 	p := newPage(&elsewhere, "Tag", "tag")
-	p.sourceRev = object
+	p.installPageState(p.WithRevision(object))
 	p.nameTag(name)
 	s.pages.Append(p)
 	target := tag.Target{Name: name, Object: object}
 	if found, ok := newTagHost(availabilityContext{App: a, owner: s, page: origin}).Find(target); ok {
 		t.Fatal("reused the page of another worktree", found.ID())
 	}
-	if found, ok := newTagHost(availabilityContext{App: a, owner: s, page: p}).Find(target); !ok || found.ID() != p.id {
+	if found, ok := newTagHost(availabilityContext{App: a, owner: s, page: p}).Find(target); !ok || found.ID() != p.ID() {
 		t.Fatal("did not find the page of its own worktree")
 	}
 }
@@ -399,7 +399,7 @@ func TestTagReadForAnotherObjectIsDropped(t *testing.T) {
 		}
 		p.tagContent = tag.Content{}
 		if change {
-			p.pageState = p.withRevision(p.repo.Head)
+			p.installPageState(p.WithRevision(p.repo.Head))
 		}
 		for r.Status == "accepted" {
 			fileSelectionApply(t, q)
@@ -427,9 +427,9 @@ func TestOpeningATagStopsOnlyWorkOfThePageOnScreen(t *testing.T) {
 		slot := func(name string) cmdexec.Slot {
 			return cmdexec.Slot{Busy: true, Cancel: func() { stopped[name]++ }}
 		}
-		a.invokeCommand("ui.focus", "test", panelExample{Page: s.current().id, Target: "sidebar"})
+		a.invokeCommand("ui.focus", "test", panelExample{Page: s.current().ID(), Target: "sidebar"})
 		s.workJob, s.locateJob = slot("work"), slot("locate")
-		r := a.ExecuteUICommand(a.pageCommandRequest("tag.open", string(cmdexec.EncodeArgs(tabExample{Repository: s.repo.Identity(), Page: origin.id, Target: name}))))
+		r := a.ExecuteUICommand(a.pageCommandRequest("tag.open", string(cmdexec.EncodeArgs(tabExample{Repository: s.repo.Identity(), Page: origin.ID(), Target: name}))))
 		if r.Status == "rejected" {
 			t.Fatal(r)
 		}

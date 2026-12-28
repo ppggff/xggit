@@ -34,8 +34,8 @@ func (a *App) prepareFileBodyRead(p *page, kind string, f gitread.File, limit in
 		return nil, fmt.Errorf("未知正文读取类型")
 	}
 	plan := &fileBodyRead{pageRead: a.newPageRead(s, p, &p.fileJob, nil), sourceKey: fileBodyPoseKey(p),
-		input: body.Read{Kind: kind, ArtifactKind: p.fileBody.ArtifactKind(), Commit: p.commit.OID, FileRequest: detailread.FileRequest{
-			Comparison: p.Comparison, Mode: p.mode, Side: p.Side, Limit: limit, Scope: p.Scope, File: f}}}
+		input: body.Read{Kind: kind, ArtifactKind: p.fileBody.ArtifactKind(), Commit: p.CommitID(), FileRequest: detailread.FileRequest{
+			Comparison: p.Comparison(), Mode: p.Mode(), Side: p.Side(), Limit: limit, Scope: p.Scope(), File: f}}}
 	if p.fileBody.ArtifactKind() == "comment-snapshot" {
 		patch, err := a.commentSnapshotPatch(s, p)
 		if err != nil {
@@ -98,7 +98,7 @@ func (a *App) installFileBodyResult(plan *fileBodyRead, result body.Result) {
 		setFileIdentity(p, plan.input.File)
 		a.installFileContent(p, result.Content)
 		rememberDetail(p)
-		p.settleFile()
+		p.installPendingDetail(p.detail.SettleFile())
 	} else {
 		p.fileBody = p.fileBody.WithRaw(result.Artifact).WithModel(result.Model)
 		p.bodyDocumentVersion++

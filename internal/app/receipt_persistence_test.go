@@ -7,6 +7,7 @@ import (
 	"reflect"
 	"testing"
 	"time"
+	"xggit/internal/feature/workspace"
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/feature/operations"
@@ -135,7 +136,7 @@ func TestReceiptPersistenceDisabledAndPanelRecoveryDoNotReplay(t *testing.T) {
 	r = auxiliaryRun(t, a, "panel.close", panelExample{Panel: "message"})
 	installOperationsViewFixture(a)
 	setHistory(a, func(v *operations.SavedHistory) { v.ActionExpanded = r.ActionID })
-	a.resume = &workspaceRuntime{inputs: map[string]inputPosition{}}
+	a.resume = &workspaceRuntime{input: workspace.NewInputs(map[string]inputPosition{}, "", nil, "")}
 	a.commandPanel.State = a.commandPanel.WithVisibility(true, a.commandPanel.Session()).WithForm("operations.receipts", a.commandPanel.Values())
 	a.commandPanel.State = a.commandPanel.WithForm(a.commandPanel.ID(), map[string]string{"target": r.ActionID})
 	data, err := a.workspaceSnapshot()

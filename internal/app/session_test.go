@@ -55,10 +55,10 @@ func TestSavedPagesRetainVersionsAndWorktree(t *testing.T) {
 	main := newPage(r, "history", "history")
 	other := &gitread.Repo{Path: "/other", Common: r.Common}
 	p := newPage(other, "comparison", "compare")
-	p.Comparison = gitread.Comparison{Old: "old", New: "new"}
-	p.currentPath = "src/renamed.go"
-	p.Side = 1
-	p.mode = 1
+	p.installPageState(p.WithComparison(gitread.Comparison{Old: "old", New: "new"}))
+	p.installPageState(p.WithPath("src/renamed.go"))
+	p.installPageState(p.WithSide(1))
+	p.installPageState(p.WithMode(1))
 	s := &session{repo: r, pages: workspacenav.Restore([]*page{main, p}, 1)}
 	a := &App{sessions: workspacenav.Of(s), prefs: defaults()}
 	a.captureSessions()
@@ -94,15 +94,19 @@ func TestRestoreSelectionAndExpandedDirectories(t *testing.T) {
 	p.timeline = p.timeline.Adding("new")
 	p.files = p.files.Opening("src")
 	p.files = p.files.Opening("src/internal")
-	p.Comparison = gitread.Comparison{Old: "old", New: "new"}
-	p.commit.OID = "new"
+	p.installPageState(p.WithComparison(gitread.Comparison{Old: "old", New: "new"}))
+	{
+		updatedCommit := p.Commit()
+		updatedCommit.OID = "new"
+		p.installPageState(p.WithCommit(updatedCommit))
+	}
 	saved := capturePage(p)
-	fresh := newPage(p.repo, p.title, p.kind)
+	fresh := newPage(p.repo, p.Title(), p.Kind())
 	applyPageInputs(fresh, saved)
 	if fresh.timeline.Selected().Len() != 2 || !fresh.timeline.Selected().Has("old") || !fresh.timeline.Selected().Has("new") {
 		t.Fatal("comparison selection lost")
 	}
-	if !fresh.files.Opened("src/internal") || fresh.Comparison.Old != "old" {
+	if !fresh.files.Opened("src/internal") || fresh.Comparison().Old != "old" {
 		t.Fatal("directory/comparison lost")
 	}
 }

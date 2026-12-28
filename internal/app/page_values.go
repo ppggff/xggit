@@ -5,43 +5,28 @@ package app
 
 import (
 	"xggit/internal/feature/detail"
-	"xggit/internal/preferences"
 
 	"xggit/internal/historyread"
 	"xggit/internal/pagekind"
 )
 
-func (a *App) parentShort(id string, parents []string) string {
-	return detail.ParentID(id, parents, preferences.HashLength(a.prefs.HashLength))
-}
-
 func comparisonLabel(a *App, p *page) string {
-	explicit := p.timeline.Selected().Len() == 2 || p.kind.Traits().Comparison && !p.compare.Visiting() || p.kind == pagekind.Stash
-	return detail.ComparisonLabel(p.Comparison, p.commit, p.info.Parent(), explicit, a.short)
+	return (detail.PageLabel{Kind: p.Kind(), Selected: p.timeline.Selected().Len(), Visiting: p.compare.Visiting(), CommitID: p.CommitID(), Parents: p.ParentCount(), Parent: p.info.Parent()}).Text(p.Comparison(), a.short)
 }
 
 func codeSearchRevision(s *session, source *page) string {
-	rev := source.Comparison.New
-	if rev == "" {
-		rev = source.sourceRev
-	}
-	if rev == "" {
+	return source.SearchRevision(func() string {
 		if source.repo != nil {
-			rev = source.repo.Head
-		} else {
-			rev = s.repo.Head
+			return source.repo.Head
 		}
-	}
-	if source.kind == pagekind.Working {
-		rev = "WORKTREE"
-	}
-	return rev
+		return s.repo.Head
+	})
 }
 
 // Dynamic references retain names, rather than the OIDs they resolved to during
 // the last read. Fixed revisions/exact sets keep their own domain query.
 func (p *page) dynamicReferences() bool {
-	return p != nil && p.timeline.DynamicReferences(p.kind == pagekind.File)
+	return p != nil && p.timeline.PageReferences(p.Kind())
 }
 
 // A manual refresh discovers repository metadata before it starts the list
@@ -58,7 +43,7 @@ func cancelResultOpen(s *session) {
 		s.stopRecentRead()
 		s.reportRecentReadError("")
 	}
-	if s != nil && s.current() != nil && s.current().kind == pagekind.Search && s.current().fileJob.Busy {
+	if s != nil && s.current() != nil && s.current().Kind() == pagekind.Search && s.current().fileJob.Busy {
 		s.current().stopFileRead()
 	}
 }
@@ -75,9 +60,9 @@ func (s *session) installPageMetadata(p *page, fresh historyread.Repository) {
 	for _, page := range s.pages.All() {
 		page.invalidateMembership()
 	}
-	p.pageState = p.withRepo(fresh.Repo)
+	p.bindPageRepository(fresh.Repo)
 }
 
 func hasHistory(p *page) bool {
-	return p.kind.Traits().List == pagekind.Commits
+	return p.Kind().Traits().List == pagekind.Commits
 }

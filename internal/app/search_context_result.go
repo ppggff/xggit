@@ -5,6 +5,7 @@ package app
 
 import (
 	"context"
+	"xggit/internal/feature/pages"
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
@@ -34,26 +35,26 @@ func (a *App) searchContext(p *page) {
 		a.reportError("搜索上下文缺少正式执行合同")
 		return
 	}
-	if _, wanted := p.search.Unread(p.sourceRev); wanted {
+	if _, wanted := p.search.Unread(p.SourceRevision()); wanted {
 		a.readNearby(p, e, a.repositoryTaskResources(e, &p.searchJob, p.repo))
 	}
 }
 
 func (a *App) readNearby(p *page, e *cmdexec.Execution, resources taskResources) {
 	s := a.sessionForPage(p)
-	if s == nil || p.repo == nil || p.kind != pagekind.Search {
+	if s == nil || p.repo == nil || p.Kind() != pagekind.Search {
 		a.reportError("搜索上下文缺少原页面")
 		if e != nil {
 			e.Fail("missing_context_contract", a.error)
 		}
 		return
 	}
-	wanted, ok := p.search.Unread(p.sourceRev)
+	wanted, ok := p.search.Unread(p.SourceRevision())
 	if !ok {
 		return
 	}
 	p.captureSearchComponentPose()
-	plan := &nearbyRead{pageRead: a.newPageRead(s, p, &p.searchJob, e), projection: resultProjectionToken(p), revision: p.sourceRev, wanted: wanted}
+	plan := &nearbyRead{pageRead: a.newPageRead(s, p, &p.searchJob, e), projection: resultProjectionToken(p), revision: p.SourceRevision(), wanted: wanted}
 	plan.resources = resources
 	ask := func() {
 		p.searchJob.Stop()
@@ -98,7 +99,7 @@ func (a *App) publishNearbyTarget(plan *nearbyRead, ask func()) bool {
 
 func (a *App) nearbyCurrent(plan *nearbyRead) bool {
 	p := plan.page
-	return plan.current(a) && readtarget.SameRepository(p.repo, plan.repo) && p.sourceRev == plan.revision && resultProjectionToken(p) == plan.projection && p.search.Asks(plan.wanted)
+	return plan.current(a) && readtarget.SameRepository(p.repo, plan.repo) && p.SourceRevision() == plan.revision && resultProjectionToken(p) == plan.projection && p.search.Asks(plan.wanted)
 }
 
 func (a *App) publishNearby(plan *nearbyRead, result nearbyResult) bool {
@@ -107,7 +108,7 @@ func (a *App) publishNearby(plan *nearbyRead, result nearbyResult) bool {
 		return false
 	}
 	p := plan.page
-	body := bodySummary{Kind: "search-context", Status: pageReadStatus(result.failure), Revision: plan.revision, Path: plan.wanted.Hit.Path}
+	body := bodySummary{Kind: "search-context", Status: pages.ReadStatus(result.failure), Revision: plan.revision, Path: plan.wanted.Hit.Path}
 	if result.failure == nil {
 		body.Count = len(result.lines)
 	}

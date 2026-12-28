@@ -8,19 +8,20 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/egoist/mygo/ui"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/collaborationui"
 	"xggit/internal/filebodyui"
 	"xggit/internal/filebodyview"
 	"xggit/internal/gitread"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func TestFileBodySubmittedDraftAndSelectAllAreOneActualExecution(t *testing.T) {
 	a, _, p, _ := keyboardFixture(t)
 	body := "old new old new\n"
-	p.preview = 1
+	p.installPageState(p.WithPreview(1))
 	setBodySourceFixture(p, textCode("fixture.txt", []byte(body)))
 	installFileBodyFixture(p)
 	themeRun(t, a, "content.find", textExample{Target: "source", Query: cmdexec.Text("old")})
@@ -82,7 +83,7 @@ func TestFileBodySurfaceRequestsUseRegisteredParameterContracts(t *testing.T) {
 				p.fileBody = p.fileBody.WithNotice(p.fileBody.Module(), true, p.fileBody.Size(), p.fileBody.DiffSize())
 				p.fileBody = p.fileBody.WithNotice(p.fileBody.Module(), p.fileBody.Large(), 1<<24, p.fileBody.DiffSize())
 			case "artifact":
-				p.kind = "artifact"
+				p.installPageState(p.WithKind("artifact"))
 				p.fileBody = p.fileBody.WithArtifact("diff", p.fileBody.ArtifactName())
 			}
 			ui.NewTester(func(c *ui.Context) {
@@ -105,7 +106,7 @@ func TestFileBodySurfaceRequestsUseRegisteredParameterContracts(t *testing.T) {
 }
 func TestFileBodyRemountDoesNotReplayConsumedFocusOrNavigation(t *testing.T) {
 	a, _, p, _ := keyboardFixture(t)
-	p.preview = 1
+	p.installPageState(p.WithPreview(1))
 	setBodySourceFixture(p, textCode("fixture.txt", []byte(strings.Repeat("row contents\n", 160))))
 	installFileBodyFixture(p)
 	shown := true
@@ -159,7 +160,7 @@ func TestFileBodyRemountDoesNotReplayConsumedFocusOrNavigation(t *testing.T) {
 	}
 	q := newPage(p.repo, "restored", "history")
 	applyPageInputs(q, saved)
-	q.files, q.file, q.commit = p.files, p.file, p.commit
+	q.files, q.State = p.files, q.WithFile(p.File()).WithCommit(p.Commit())
 	setBodySourceFixture(q, textCode("fixture.txt", []byte(p.bodyDocumentValue().Values().Source)))
 	installFileBodyFixture(q)
 	restoreReadingPreview(q)
@@ -169,7 +170,7 @@ func TestFileBodyRemountDoesNotReplayConsumedFocusOrNavigation(t *testing.T) {
 }
 func TestFileBodyLateReportCannotWriteReplacedDocumentOrBusinessPreferences(t *testing.T) {
 	a, _, p, _ := keyboardFixture(t)
-	p.preview = 1
+	p.installPageState(p.WithPreview(1))
 	var frame fileBodyFrame
 	var report filebodyui.Report
 	ui.NewTester(func(c *ui.Context) {
@@ -206,7 +207,7 @@ func TestFileBodyLateReportCannotWriteReplacedDocumentOrBusinessPreferences(t *t
 
 func TestFileBodyCoalescedDraftPublishesActualPrefix(t *testing.T) {
 	a, _, p, _ := keyboardFixture(t)
-	p.preview = 1
+	p.installPageState(p.WithPreview(1))
 	setBodySourceFixture(p, textCode("fixture.txt", []byte("old new old new\n")))
 	installFileBodyFixture(p)
 	themeRun(t, a, "content.find", textExample{Target: "source", Query: cmdexec.Text("old")})
@@ -231,7 +232,7 @@ func TestFileBodyCoalescedDraftPublishesActualPrefix(t *testing.T) {
 
 func TestFileBodyNavigationDiscardsOnlyPassiveOldReport(t *testing.T) {
 	a, p, wait := collaborationFixture(t)
-	p.preview = 1
+	p.installPageState(p.WithPreview(1))
 	setBodySourceFixture(p, textCode("fixture.txt", []byte("source\n")))
 	installFileBodyFixture(p)
 	var frame fileBodyFrame
@@ -281,7 +282,7 @@ func TestFileBodyNavigationDiscardsOnlyPassiveOldReport(t *testing.T) {
 func TestFileBodyCurrentLoadingSnapshotKeepsPreviousContract(t *testing.T) {
 	a, p, _ := readingFixture(t)
 	rememberDetail(p)
-	p.detail.next.selected = true
+	p.detail.PendingDetail = p.detail.ExpectSelection(true)
 	d := displayedDetailPage(p)
 	if d == p || !d.loadingSnapshot {
 		t.Fatal("no displayed snapshot")
@@ -322,7 +323,7 @@ func TestFileBodyCompareWorkingMountLifetime(t *testing.T) {
 			working := a.current().current()
 			readRun(t, a, wait, "file.select", fileSelectionInput{Path: "other.txt"})
 			readRun(t, a, wait, "file.view", displayExample{Mode: view})
-			if compare.kind != "compare" || working.kind != "working" || string(compare.fileBody.Raw()) == string(working.fileBody.Raw()) {
+			if compare.Kind() != "compare" || working.Kind() != "working" || string(compare.fileBody.Raw()) == string(working.fileBody.Raw()) {
 				t.Fatal("fixture must show independent bodies")
 			}
 			otherRepoPage := openOtherNavigationRepo(t, a, wait)
@@ -350,11 +351,11 @@ func TestFileBodyCompareWorkingMountLifetime(t *testing.T) {
 				t.Fatal("lost current renderer error", err)
 			}
 			staleFrame, stale, oldSource := frame, report, working.bodySource.native
-			readRun(t, a, wait, "page.activate", cmdexec.Address{Page: compare.id})
+			readRun(t, a, wait, "page.activate", cmdexec.Address{Page: compare.ID()})
 			if _, ok := working.fileBodyComponentPose(); ok {
 				t.Fatal("background page still reads previous mount")
 			}
-			readRun(t, a, wait, "page.activate", cmdexec.Address{Page: working.id})
+			readRun(t, a, wait, "page.activate", cmdexec.Address{Page: working.ID()})
 			if _, ok := working.fileBodyComponentPose(); ok {
 				t.Fatal("A-B-A revived old pose before render")
 			}
@@ -422,7 +423,7 @@ func TestFileBodyCompareWorkingMountLifetime(t *testing.T) {
 			oldViewAction.Key = "copy-path"
 			report.Actions = []filebodyui.ReaderAction{switchView, oldViewAction}
 			before := a.commands.Len()
-			if err := a.consumeFileBodyReport(frame, report); err == nil || a.commands.Len() != before+1 || working.preview == frame.preview {
+			if err := a.consumeFileBodyReport(frame, report); err == nil || a.commands.Len() != before+1 || working.Preview() == frame.preview {
 				t.Fatal("remaining action survived its view switch", err)
 			}
 			tester.Frame()
@@ -447,7 +448,7 @@ func TestFileBodyCompareWorkingMountLifetime(t *testing.T) {
 
 func TestCurrentRendererFailureDelivery(t *testing.T) {
 	a, p, wait := readingFixture(t)
-	p.preview = 1
+	p.installPageState(p.WithPreview(1))
 	p.bodyReadingVersion = 7
 	a.fileBodyUI = filebodyui.New()
 	var got filebodyui.Report
@@ -477,7 +478,7 @@ func TestCurrentRendererFailureDelivery(t *testing.T) {
 	if accepted == nil || accepted.Error() != got.Error {
 		t.Fatalf("swallowed current renderer error %q, report version=%d page version=%d", got.Error, got.ReadingVersion, p.bodyReadingVersion)
 	}
-	readRun(t, a, wait, "todo.open", cmdexec.Address{Page: p.id})
+	readRun(t, a, wait, "todo.open", cmdexec.Address{Page: p.ID()})
 	if err := a.consumeFileBodyReport(frame, got); err != nil {
 		t.Fatalf("retired renderer reported its error on Todo: %v", err)
 	}
@@ -516,7 +517,7 @@ func TestWrapMenuTargetsOnlyItsReaderOnTheSameGitFile(t *testing.T) {
 		if view == "source" {
 			got = f.model.Options().SourceWrap
 		}
-		if f.model.Values().Kind != view || got != want || p.currentPath != "other.txt" {
+		if f.model.Values().Kind != view || got != want || p.CurrentPath() != "other.txt" {
 			t.Fatalf("wrong %s wrap %v", view, got)
 		}
 	}
@@ -529,4 +530,92 @@ func TestWrapMenuTargetsOnlyItsReaderOnTheSameGitFile(t *testing.T) {
 	toggle("源码自动换行")
 	check("source", false)
 	check("diff", true)
+}
+
+func TestFileBodyReportKeepsPageAndReaderBoundTogether(t *testing.T) {
+	a, s, p, _ := keyboardFixture(t)
+	p.installPageState(p.WithPreview(1))
+	setBodySourceFixture(p, textCode("source.txt", []byte("cat Cat\nfunc f() {\n work()\n}\nlast\n")))
+	installFileBodyFixture(p)
+	themeRun(t, a, "content.find", textExample{Target: "source", Query: cmdexec.Text("cat")})
+	a.fileBodyUI = filebodyui.New()
+	var f fileBodyFrame
+	var original filebodyui.Report
+	_ = ui.NewTester(func(c *ui.Context) {
+		var err error
+		f, err = a.projectFileBodySurface(c, s, p)
+		if err != nil {
+			t.Fatal(err)
+		}
+		original = a.fileBodyUI.Render(c, f.model)
+		a.bindFileBodySource(f)
+	}, 800, 450)
+	if err := a.consumeFileBodyReport(f, original); err != nil {
+		t.Fatal(err)
+	}
+	before := p.fileBodyReadingValue()
+	count := a.commands.Len()
+	check := func(name string, r filebodyui.Report) {
+		t.Helper()
+		if err := a.consumeFileBodyReport(f, r); err == nil || a.commands.Len() != count || !reflect.DeepEqual(p.fileBodyReadingValue(), before) {
+			t.Fatalf("%s escaped the source frame, err=%v", name, err)
+		}
+	}
+	r := original
+	r.Inputs = []filebodyui.Input{{Key: "other-page"}}
+	check("input", r)
+	r = original
+	r.Overlays = []filebodyui.Input{{Key: "other-reader"}}
+	check("overlay", r)
+	r = original
+	r.Comments = []filebodyui.CommentReport{{Scene: "closed"}}
+	check("comment", r)
+	r = original
+	r.DiffSplitPercent = 45
+	check("split on source", r)
+	r = original
+	r.Kind = "diff"
+	check("kind", r)
+	for name, action := range map[string]filebodyui.ReaderAction{
+		"previous document": {DocumentID: "old", Mode: "find.open", Target: "source"},
+		"invalid source":    {Source: "restore", Mode: "find.open", Target: "source"},
+		"stale toolbar":     {Mode: "control", Key: "closed"},
+		"bad start":         {Mode: "comment.new", Line: "?", Direction: "1"},
+		"bad end":           {Mode: "comment.new", Line: "1", Direction: "?"},
+		"invalid range":     {Mode: "comment.new", Line: "2", Direction: "1", Target: "new"},
+		"hunk":              {Mode: "copy.hunk", Target: "header"},
+		"expand":            {Mode: "diff.expand"},
+		"wrong side":        {Mode: "find.open", Target: "old"},
+		"unknown option":    {Mode: "find.edit", Target: "source", Option: "other"},
+	} {
+		r = original
+		action.Scene, action.Token = f.scene, f.token
+		if action.DocumentID == "" {
+			action.DocumentID = f.document
+		}
+		if action.Source == "" {
+			action.Source = "button"
+		}
+		r.Actions = []filebodyui.ReaderAction{action}
+		check(name, r)
+	}
+	// A valid sequence from the very same mount must still publish. Each
+	// step refers to the original scene, even after an earlier option changed.
+	r = original
+	r.Reading.Code.Folds = [][2]int{{1, 3}}
+	noReader := f
+	noReader.readers = nil
+	if err := a.consumeFileBodyReport(noReader, r); err == nil || a.commands.Len() != count || len(p.fileBodyReadingValue().Code.Folds) != 0 {
+		t.Fatal("fold installed without the original reader", err)
+	}
+	for _, name := range []string{"caseSensitive", "wholeWord", "regexp", "inSelection"} {
+		r.Actions = append(r.Actions, filebodyui.ReaderAction{Scene: f.scene, Token: f.token, DocumentID: f.document, Source: "button", Mode: "find.edit", Target: "source", Option: name, Enabled: name != "inSelection"})
+	}
+	if err := a.consumeFileBodyReport(f, r); err != nil {
+		t.Fatal(err)
+	}
+	got := p.fileBodyReadingValue().Code
+	if !got.CaseSensitive || !got.WholeWord || !got.Regex || got.InSelection || got.Find != "cat" || !reflect.DeepEqual(got.Folds, r.Reading.Code.Folds) {
+		t.Fatal("wrong reader options", got)
+	}
 }

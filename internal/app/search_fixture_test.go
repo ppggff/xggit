@@ -20,7 +20,7 @@ func selectRows(p *page, row int, rows ...int) { p.search = p.search.WithSelecti
 
 // showNearby gives a page the file around the match under its cursor.
 func showNearby(p *page, lines ...string) {
-	if v, ok := p.search.Unread(p.sourceRev); ok {
+	if v, ok := p.search.Unread(p.SourceRevision()); ok {
 		p.search = p.search.Asking(v).WithNearby(v, lines)
 	}
 }

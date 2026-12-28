@@ -44,7 +44,7 @@ func stateScaleFixture(kind string, n int) *App {
 		}
 
 	case "search":
-		p.kind = "search"
+		p.installPageState(p.WithKind("search"))
 		hits := make([]gitread.Match, n)
 		for i := range hits {
 			hits[i] = gitread.Match{Path: fmt.Sprintf("src/file%d.go", i), Line: i + 1, Text: strings.Repeat("match body ", 20)}
@@ -175,10 +175,10 @@ func BenchmarkOpenPageFindState(b *testing.B) {
 				var pages []*page
 				for range count {
 					p := newPage(s.repo, "history", "history")
-					p.currentPath, p.sourcePath, p.preview = "file.txt", "file.txt", 1
+					p.installPageState(p.WithPath("file.txt").WithSource(p.SourceRevision(), "file.txt").WithPreview(1))
 					var pose filebodyview.Reading
 					pose.Code.FindOpen, pose.Code.Find = open, "needle"
-					doc := filebodyview.NewDocument(filebodyview.DocumentValues{Source: text, SourcePath: p.sourcePath}, editor.FilePatch{}, nil)
+					doc := filebodyview.NewDocument(filebodyview.DocumentValues{Source: text, SourcePath: p.SourcePath()}, editor.FilePatch{}, nil)
 					installBodyFixtureDocument(p, doc, true, pose)
 					pages = append(pages, p)
 				}

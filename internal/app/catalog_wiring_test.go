@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"testing"
+	"xggit/internal/feature/workspace"
 
 	"github.com/egoist/mygo/ui"
 
@@ -180,9 +181,9 @@ func TestAReadingWithoutASourceIsFoundByItsPlace(t *testing.T) {
 
 func TestInputsMoveToTheirNewNames(t *testing.T) {
 	a, entry, source := draftCatalogFixture(t)
-	a.resume.inputs = map[string]inputPosition{"catalog/" + entry + "/name": {Caret: 1}, "other": {Caret: 2}}
+	a.resume.input = workspace.NewInputs(map[string]inputPosition{"catalog/" + entry + "/name": {Caret: 1}, "other": {Caret: 2}}, a.resume.input.Focus(), a.resume.input.Pending(), a.resume.input.Restoring())
 	restoreCatalog(a, catalog.SavedWindow{Window: catalog.Window{Open: true, Selected: entry}, Drafts: map[string]*catalog.Draft{entry: {Name: "typed"}}})
-	if in := a.resume.inputs; len(in) != 2 || in["catalog/"+source+"/name"].Caret != 1 || in["other"].Caret != 2 {
+	if in := a.resume.input.Positions(); len(in) != 2 || in["catalog/"+source+"/name"].Caret != 1 || in["other"].Caret != 2 {
 		t.Error(in)
 	}
 }

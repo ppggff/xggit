@@ -16,7 +16,7 @@ func TestHistoryGraphCustomSpacingInput(t *testing.T) {
 	tt := ui.NewTester(func(c *ui.Context) { a.historyView(c, s, p) }, 1100, 650)
 	open := func() {
 		t.Helper()
-		if err := tt.RightClick("提交 · " + a.short(p.commit.OID)); err != nil {
+		if err := tt.RightClick("提交 · " + a.short(p.CommitID())); err != nil {
 			t.Fatal(err)
 		}
 		if err := tt.ChooseMenuItem("分支图间距", "自定义间距…"); err != nil {
@@ -83,7 +83,7 @@ func TestHistoryGraphMenuEnablesColumnDragging(t *testing.T) {
 	s := a.current()
 	ensureUndoStorage(t, a)
 	tt := ui.NewTester(func(c *ui.Context) { a.historyView(c, s, p) }, 1100, 650)
-	if err := tt.RightClick("提交 · " + a.short(p.commit.OID)); err != nil {
+	if err := tt.RightClick("提交 · " + a.short(p.CommitID())); err != nil {
 		t.Fatal(err)
 	}
 	roots := a.commands.Len()
@@ -100,12 +100,12 @@ func TestHistoryGraphMenuEnablesColumnDragging(t *testing.T) {
 	x, y := next.X-12, graph.Y+graph.H/2
 	tt.Press(x, y)
 	tt.Move(x+30, y)
-	if a.commands.Len() != roots || a.tabLayouts[p.kind].Primary.Widths["graph"] != 0 {
+	if a.commands.Len() != roots || a.tabLayouts[p.Kind()].Primary.Widths["graph"] != 0 {
 		t.Fatal("column drag persisted its preview before mouse-up")
 	}
 	tt.Release(x+30, y)
-	if a.commands.Len() != roots+1 || a.tabLayouts[p.kind].Primary.Widths["graph"] != width+30 {
-		t.Fatal("the graph header did not publish one width change on mouse-up", a.tabLayouts[p.kind].Primary, a.error)
+	if a.commands.Len() != roots+1 || a.tabLayouts[p.Kind()].Primary.Widths["graph"] != width+30 {
+		t.Fatal("the graph header did not publish one width change on mouse-up", a.tabLayouts[p.Kind()].Primary, a.error)
 	}
 	r := mustUICommandResult(t, a, a.commands.LatestID())
 	if r.CommandID != "history.columns" || r.Status != "completed" || len(presentationFacts(r, "history.columns.saved")) != 1 {
@@ -133,15 +133,15 @@ func TestHistoryGraphOptionDragsColumnWithoutHeader(t *testing.T) {
 	tt.Press(x, y)
 	tt.Move(x+30, y)
 	tt.Frame()
-	if a.tabLayouts[p.kind].Primary.Widths["graph"] != 0 || a.commands.Len() != roots {
+	if a.tabLayouts[p.Kind()].Primary.Widths["graph"] != 0 || a.commands.Len() != roots {
 		t.Fatal("graph drag published while held")
 	}
 	tt.HoldModifiers(0)
 	tt.Release(x+30, y)
 	tt.Frame()
 	width := min(float32(160), max(float32(60), historyview.GraphCanvasWidth(p.timeline.Lanes(), a.prefs.GraphLaneSpacing)))
-	if a.tabLayouts[p.kind].Primary.Widths["graph"] != width+30 || a.commands.Len() != roots+1 {
-		t.Fatal("graph edge did not commit one resize", a.tabLayouts[p.kind].Primary, a.error)
+	if a.tabLayouts[p.Kind()].Primary.Widths["graph"] != width+30 || a.commands.Len() != roots+1 {
+		t.Fatal("graph edge did not commit one resize", a.tabLayouts[p.Kind()].Primary, a.error)
 	}
 	if r := mustUICommandResult(t, a, a.commands.RequestID(roots)); r.CommandID != "history.columns" || r.Status != "completed" {
 		t.Fatal(r)
@@ -174,7 +174,7 @@ func TestHistoryOptionResizesOtherVisibleColumns(t *testing.T) {
 				t.Fatal("Option did not expose the column edge", tc.label)
 			}
 			x, y := edge.X+edge.W/2, edge.Y+edge.H/2
-			roots, selected := a.commands.Len(), p.commit.OID
+			roots, selected := a.commands.Len(), p.CommitID()
 			tt.Press(x, y)
 			tt.Move(x+tc.delta, y)
 			tt.Frame()
@@ -193,9 +193,9 @@ func TestHistoryOptionResizesOtherVisibleColumns(t *testing.T) {
 			tt.HoldModifiers(0)
 			tt.Release(x+tc.delta, y)
 			tt.Frame()
-			applied := a.tabLayouts[p.kind].Primary.Widths[tc.id]
-			if applied <= 0 || a.commands.Len() != roots+1 || p.commit.OID != selected {
-				t.Fatal("release did not apply one column resize", a.tabLayouts[p.kind].Primary, a.error)
+			applied := a.tabLayouts[p.Kind()].Primary.Widths[tc.id]
+			if applied <= 0 || a.commands.Len() != roots+1 || p.CommitID() != selected {
+				t.Fatal("release did not apply one column resize", a.tabLayouts[p.Kind()].Primary, a.error)
 			}
 			if r := mustUICommandResult(t, a, a.commands.RequestID(roots)); r.CommandID != "history.columns" || r.Status != "completed" {
 				t.Fatal(r)
@@ -204,7 +204,7 @@ func TestHistoryOptionResizesOtherVisibleColumns(t *testing.T) {
 			restarted := &App{}
 			restarted.load()
 			ensureUndoStorage(t, restarted)
-			if got := restarted.tabLayouts[p.kind].Primary.Widths[tc.id]; got != applied {
+			if got := restarted.tabLayouts[p.Kind()].Primary.Widths[tc.id]; got != applied {
 				t.Fatal("restart did not restore the column width", got, applied)
 			}
 		})
@@ -214,7 +214,7 @@ func TestHistoryOptionResizesOtherVisibleColumns(t *testing.T) {
 func TestHistoryGraphSpacingFromNativeMenu(t *testing.T) {
 	a, p, _, _, _ := historyGraphFixture(t)
 	s := a.current()
-	selected, detail, projection := p.commit.OID, p.detailJob.Seq, historyProjectionToken(p)
+	selected, detail, projection := p.CommitID(), p.detailJob.Seq, historyProjectionToken(p)
 	tt := ui.NewTester(func(c *ui.Context) { a.historyView(c, s, p) }, 1100, 650)
 	for _, step := range []struct {
 		menu  string
@@ -231,7 +231,7 @@ func TestHistoryGraphSpacingFromNativeMenu(t *testing.T) {
 			last.CommandID != "history.graph.spacing" || last.Status != "completed" {
 			t.Fatal("native menu did not save spacing through the command", last.Status, last.Error, a.error)
 		}
-		if p.commit.OID != selected || p.detailJob.Seq != detail || historyProjectionToken(p) != projection {
+		if p.CommitID() != selected || p.detailJob.Seq != detail || historyProjectionToken(p) != projection {
 			t.Fatal("spacing menu replaced history selection, details or layout data")
 		}
 	}

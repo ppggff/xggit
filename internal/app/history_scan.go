@@ -283,7 +283,7 @@ func (a *App) readFindTarget(p *page, id string) {
 			v.tracking = v.tracking.WithIndex(full)
 			positions := historyProjection(p).index
 			p.timeline = p.timeline.WithRow(-1)
-			if i, ok := positions.Lookup(p.commit.OID); ok {
+			if i, ok := positions.Lookup(p.CommitID()); ok {
 				p.timeline = p.timeline.WithRow(i)
 				p.timeline = p.timeline.WithHiddenCursor("")
 			}

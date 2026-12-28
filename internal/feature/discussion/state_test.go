@@ -3,6 +3,7 @@ package discussion
 import (
 	"encoding/json"
 	"reflect"
+	"slices"
 	"testing"
 	"xggit/internal/collaboration"
 	"xggit/internal/pagekind"
@@ -182,5 +183,44 @@ func TestAppliedOnlyFinishesTheMatchingLocalEditor(t *testing.T) {
 	v := Change{id: "thread.delete", request: collaboration.Request{Target: "older"}}
 	if s := v.Applied("p", pagekind.Working, p, Local{}).State; s.HistoryThread() != "" || s.HistoryConfirm() != "" || s.HistoryConfirmRevision() != 0 || !s.HistoryOpen() {
 		t.Fatal("deletion kept confirmation")
+	}
+}
+
+func TestLocalTodoDetailsAndListMoveKeepTheCurrentEditor(t *testing.T) {
+	v := sampleView()
+	s := Todo().WithView(v)
+	if !TodoSettled(0) || s.TodoHasDetails(false) || !s.TodoHasDetails(true) || !Todo().TodoHasDetails(false) {
+		t.Error("page policy")
+	}
+	p := s.List().Position()
+	if p.Field != "todo" || p.Serial != 9 || p.Size != 8 {
+		t.Fatal(p)
+	}
+	got := v.ListAtTop()
+	if v.ListScroll != 8 || v.FindReveal != 9 {
+		t.Fatal("changed initial position")
+	}
+	v.ListScroll, v.FindReveal = 0, 0
+	if !reflect.DeepEqual(got, v) {
+		t.Error("changed other fields", got)
+	}
+}
+
+func TestTodoOpeningHonorsTheAddressedListAndKeepsAnUntargetedEditor(t *testing.T) {
+	rows := slices.All([]int{1, 2, 3})
+	list := func(n int) bool { return n > 1 }
+	if TodoDestination(3, rows, list) != 3 || TodoDestination(1, rows, list) != 2 || TodoDestination(1, rows, func(int) bool { return false }) != 0 {
+		t.Fatal("list owner")
+	}
+	s := Todo().WithView(sampleView())
+	if got := s.OpenedTodo(TodoTarget{Comment: "skip"}, false); !reflect.DeepEqual(got, s) {
+		t.Fatal("untargeted reuse")
+	}
+	got := s.OpenedTodo(TodoTarget{Entry: "item", Comment: "note"}, false).View()
+	if got.Selected != "item" || got.Editing != "" || !got.Expanded["todo:item"] || got.DiscussionReading["todo:item"].RowKey != "comment/note" || s.View().Expanded["todo:item"] {
+		t.Fatal(got)
+	}
+	if fresh := s.OpenedTodo(TodoTarget{}, true); fresh.List().Selected != "" || fresh.Editing() != "" {
+		t.Fatal(fresh.View())
 	}
 }

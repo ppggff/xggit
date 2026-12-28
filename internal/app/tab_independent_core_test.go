@@ -34,9 +34,9 @@ func openOtherNavigationRepo(t *testing.T, a *App, wait func(cmdexec.Result) cmd
 	s := a.current()
 	t.Cleanup(s.stop)
 	p := s.current()
-	readRun(t, a, wait, "file.select", fileSelectionInput{Page: p.id, Path: "other.txt"})
+	readRun(t, a, wait, "file.select", fileSelectionInput{Page: p.ID(), Path: "other.txt"})
 	if p.fileBody.Text() != "repository B\n" {
-		t.Fatal("second repository did not display its own file", p.currentPath, p.fileBody.Text())
+		t.Fatal("second repository did not display its own file", p.CurrentPath(), p.fileBody.Text())
 	}
 	return p
 }
@@ -90,10 +90,10 @@ func TestTabBoundaryWarmNavigation(t *testing.T) {
 		args      cmdexec.Address
 		from, to  *page
 	}{
-		{"page.activate", "page.activated", cmdexec.Address{Page: p.id}, todo, p},
+		{"page.activate", "page.activated", cmdexec.Address{Page: p.ID()}, todo, p},
 		{"repo.activate", "repository.activated", cmdexec.Address{Repository: other.repo.Identity()}, p, other},
 		{"repo.activate", "repository.activated", cmdexec.Address{Repository: p.repo.Identity()}, other, p},
-		{"page.activate", "page.activated", cmdexec.Address{Page: todo.id}, p, todo},
+		{"page.activate", "page.activated", cmdexec.Address{Page: todo.ID()}, p, todo},
 	} {
 		result := readRun(t, a, wait, step.cmd, step.args)
 		if len(result.Tasks) != 0 || len(result.Receipts) != 1 || len(result.Receipts[0].Effects) != 1 {
@@ -101,7 +101,7 @@ func TestTabBoundaryWarmNavigation(t *testing.T) {
 		}
 		effect := result.Receipts[0].Effects[0]
 		from, to := workspace.WorkspaceFact.In(effect.Before), workspace.WorkspaceFact.In(effect.After)
-		if effect.Kind != step.kind || from == nil || to == nil || from.ActivePage != step.from.id || to.ActivePage != step.to.id ||
+		if effect.Kind != step.kind || from == nil || to == nil || from.ActivePage != step.from.ID() || to.ActivePage != step.to.ID() ||
 			from.ActiveRepository != step.from.repo.Identity() || to.ActiveRepository != step.to.repo.Identity() || a.current().current() != step.to {
 			t.Fatalf("%s navigation: %+v", step.cmd, effect)
 		}
@@ -116,16 +116,16 @@ func TestTabBoundaryExplicitFile(t *testing.T) {
 	a, p, wait := readingFixture(t)
 	other := openOtherNavigationRepo(t, a, wait)
 	path := "other.txt"
-	comp := p.Comparison
+	comp := p.Comparison()
 	f, ok := p.files.Known(path)
 	if !ok || comp.New != p.repo.Head || comp.Old == "" {
 		t.Fatal("missing fixed comparison", comp, f)
 	}
-	target := tabExample{Repository: p.repo.Identity(), Page: p.id, Path: path}
+	target := tabExample{Repository: p.repo.Identity(), Page: p.ID(), Path: path}
 	req := commandRequest("file.select", string(cmdexec.EncodeArgs(target)))
 	owner := a.historyOwnerGuard(a.sessionForPage(p), p).Owner
 	// Read the exact same repository, comparison, side and file with no App.
-	payload, err := detailread.ReadFile(t.Context(), p.repo, detailread.FileRequest{Comparison: comp, Mode: p.mode, Side: p.Side, Scope: p.Scope, File: f, Limit: gitread.MaxBlob, Strict: true})
+	payload, err := detailread.ReadFile(t.Context(), p.repo, detailread.FileRequest{Comparison: comp, Mode: p.Mode(), Side: p.Side(), Scope: p.Scope(), File: f, Limit: gitread.MaxBlob, Strict: true})
 	if err != nil || payload.BlobError != nil || payload.Path != path || payload.Revision != comp.New || string(payload.Raw) != "new\n" {
 		t.Fatalf("headless fixed file: %v / %v, %s %s %q", err, payload.BlobError, payload.Path, payload.Revision, payload.Raw)
 	}
@@ -136,7 +136,7 @@ func TestTabBoundaryExplicitFile(t *testing.T) {
 	for _, scene := range []string{"foreground", "background", "delivery-after-switch", "headless"} {
 		t.Run(scene, func(t *testing.T) {
 			readRun(t, a, drain, "repo.activate", cmdexec.Address{Repository: p.repo.Identity()})
-			readRun(t, a, drain, "file.select", fileSelectionInput{Page: p.id, Path: "README.md"})
+			readRun(t, a, drain, "file.select", fileSelectionInput{Page: p.ID(), Path: "README.md"})
 			foreground := p
 			activateB := func() {
 				readRun(t, a, drain, "repo.activate", cmdexec.Address{Repository: other.repo.Identity()})
@@ -176,9 +176,9 @@ func TestTabBoundaryExplicitFile(t *testing.T) {
 			}
 			fact := r.Receipts[0].Effects[0]
 			if fact.Kind != "file.selected" || fact.After.Owner != owner || !slices.Equal(fact.After.ObjectIDs, []string{comp.Old, comp.New}) ||
-				fact.After.Path != path || p.currentPath != payload.Path || p.sourceRev != payload.Revision || !slices.Equal(p.fileBody.Raw(), payload.Raw) ||
-				a.current().current() != foreground || other.bodyDocumentVersion != bDocument || !reflect.DeepEqual(bReading, captureReading(other)) || other.currentPath != path || string(other.fileBody.Raw()) != "repository B\n" {
-				t.Fatalf("wrong owner or content: %+v A=%s/%q B=%s/%q", fact, p.currentPath, p.fileBody.Raw(), other.currentPath, other.fileBody.Raw())
+				fact.After.Path != path || p.CurrentPath() != payload.Path || p.SourceRevision() != payload.Revision || !slices.Equal(p.fileBody.Raw(), payload.Raw) ||
+				a.current().current() != foreground || other.bodyDocumentVersion != bDocument || !reflect.DeepEqual(bReading, captureReading(other)) || other.CurrentPath() != path || string(other.fileBody.Raw()) != "repository B\n" {
+				t.Fatalf("wrong owner or content: %+v A=%s/%q B=%s/%q", fact, p.CurrentPath(), p.fileBody.Raw(), other.CurrentPath(), other.fileBody.Raw())
 			}
 		})
 	}
@@ -204,7 +204,7 @@ func TestTabBoundaryExplicitTodo(t *testing.T) {
 	if target.ID == "" || sibling.ID == "" || len(seed.Todos) != 2 {
 		t.Fatal("expected two isolated collaboration spaces")
 	}
-	request := collaboration.Request{Repository: space, Page: p.id, Target: target.ID, ExpectedRevision: target.Revision, Title: "revised", Body: "updated body", RequestID: "tab-boundary-update"}
+	request := collaboration.Request{Repository: space, Page: p.ID(), Target: target.ID, ExpectedRevision: target.Revision, Title: "revised", Body: "updated body", RequestID: "tab-boundary-update"}
 	for _, scene := range []string{"foreground", "background", "foreground-no-page", "background-no-page", "headless", "store"} {
 		t.Run(scene, func(t *testing.T) {
 			dir := t.TempDir()
@@ -253,7 +253,7 @@ func TestTabBoundaryExplicitTodo(t *testing.T) {
 					case "other-space":
 						bad.Repository = sibling.Space
 					case "closed-page":
-						bad.Page = p.id
+						bad.Page = p.ID()
 					case "detached-draft":
 						bad.DraftID = "closed/todo:new"
 					case "unknown-source":

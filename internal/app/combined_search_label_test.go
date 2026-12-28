@@ -38,14 +38,14 @@ func TestCombinedConditionsAreShownAsText(t *testing.T) {
 	}
 	p.timeline = p.timeline.WithDraft(draft)
 
-	state, _ := json.Marshal(operations.Snapshot[savedPage]{Page: &savedPage{Title: page.title, Kind: page.kind, Query: q}})
+	state, _ := json.Marshal(operations.Snapshot[savedPage]{Page: &savedPage{Title: page.Title(), Kind: page.Kind(), Query: q}})
 	if got := operations.Describe(state, wordsIn("en")); !strings.Contains(got, "\nCombined: "+q.SearchLabel()) || strings.Contains(got, "{") {
 		t.Error("operation summary", got)
 	} else if strings.Contains(got, "组合") {
 		t.Error("untranslated title", got)
 	}
 	q.Text = q.Text[:len(q.Text)-1]
-	state, _ = json.Marshal(operations.Snapshot[savedPage]{Page: &savedPage{Title: "x", Kind: page.kind, Query: q}})
+	state, _ = json.Marshal(operations.Snapshot[savedPage]{Page: &savedPage{Title: "x", Kind: page.Kind(), Query: q}})
 	if got := operations.Describe(state, wordsIn("en")); !strings.Contains(got, "\nCombined: …") {
 		t.Error("summary of a condition cut short", got)
 	}
@@ -70,7 +70,7 @@ func TestCombinedConditionsAreShownAsText(t *testing.T) {
 
 func historyPageWithRecords(a *App) *page {
 	for _, p := range a.current().pages.All() {
-		if p.kind == "history" {
+		if p.Kind() == "history" {
 			p.searchPanel = p.searchPanel.Showing(true)
 			return p
 		}

@@ -8,6 +8,7 @@ import (
 	"testing"
 	"xggit/internal/cmdexec"
 	"xggit/internal/colors"
+	"xggit/internal/feature/workspace"
 	"xggit/internal/preferences"
 	"xggit/internal/themeedit"
 
@@ -45,7 +46,7 @@ func TestCustomThemePreviewCancelSaveAndRestore(t *testing.T) {
 	if a.colors.Theme().Background != colors.Theme(original).Background {
 		t.Fatal("preview off did not restore")
 	}
-	a.resume = &workspaceRuntime{inputs: map[string]inputPosition{}}
+	a.resume = &workspaceRuntime{input: workspace.NewInputs(map[string]inputPosition{}, "", nil, "")}
 	data, err := a.workspaceSnapshot()
 	if err != nil {
 		t.Fatal(err)

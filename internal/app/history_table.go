@@ -32,7 +32,7 @@ func (p *page) displayedHistory() historyTable {
 		t.cursor = ""
 	}
 	if p.compare.Visiting() {
-		t.cursor = p.commit.OID
+		t.cursor = p.CommitID()
 	}
 	// A comparison may hide one or both endpoints. Only visible rows
 	// participate in selection and relative navigation, even during inspection.

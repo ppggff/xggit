@@ -7,6 +7,8 @@ import (
 	"context"
 	"fmt"
 	"xggit/internal/feature/catalog"
+	"xggit/internal/feature/pages"
+	"xggit/internal/feature/workspace"
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
@@ -28,7 +30,7 @@ func (h catalogHost) RebindCatalogSource(change *catalog.Rebinding) (feature.Int
 
 func (a *App) catalogSourceTaskGuard(v *catalogSourceIntent, j *cmdexec.Slot, generation uint64) cmdkernel.Guard {
 	if a.catalogSourceValid(v) != nil || j != a.catalog.Slot() || generation != v.firstGeneration {
-		return invalidLifecycleGuard()
+		return pages.InvalidGuard()
 	}
 	return v.change.Guard(generation)
 }
@@ -149,10 +151,8 @@ func (a *App) prepareCatalogSourcePanel(v *catalogSourceIntent, p *catalogSource
 	if p.target == nil {
 		return nil
 	}
-	for _, rename := range p.window.Save(&p.state.Panels.Catalog) {
-		renameInputs(rename, p.state.Inputs)
-		p.state.Focus = rename.Apply(p.state.Focus)
-	}
+	renames := p.window.Save(&p.state.Panels.Catalog)
+	p.state.Focus = workspace.RenameRecord(p.state.Inputs, p.state.Focus, renames)
 	var err error
 	p.data, err = p.state.marshalSnapshot(len(p.data))
 	return err
@@ -216,14 +216,14 @@ func (a *App) installCatalogSource(e *cmdexec.Execution, p *catalogSourceInstall
 			a.sourceReadings = p.state.SourceReadings
 			a.installOpenReadings(p.state.Sessions, p.state.ActiveRepo)
 			if p.page.repo.Location() == p.runtime.repo.Location() {
-				p.page.installPageState(p.page.withRepo(p.runtime.repo))
+				p.page.bindPageRepository(p.runtime.repo)
 			}
 			p.page.awaitRestore(&p.reading)
-			p.page.expectDetailSelection(false)
+			p.page.installPendingDetail(p.page.detail.ExpectSelection(false))
 			v.owner, v.page, v.installed = p.target, p.page, true
 			v.navigation = kind != "repository.reloaded"
 			v.result.Installed, v.result.ReusedSession, v.result.Retired = true, p.reused, len(p.retired)
-			reading := &catalogReloadTarget{owner: p.target, page: p.page, guard: a.historyOwnerGuard(p.target, p.page), prepared: true, emptySearch: p.page.kind == pagekind.Search && !restoreCodeSearch(p.reading)}
+			reading := &catalogReloadTarget{owner: p.target, page: p.page, guard: a.historyOwnerGuard(p.target, p.page), prepared: true, emptySearch: p.page.Kind() == pagekind.Search && !p.reading.savedSearch.ShouldRestore(p.reading.Inputs != nil)}
 			lifecycleOf(e).catalogReload = &catalogReloadIntent{route: route, targets: []*catalogReloadTarget{reading}}
 			a.clearFileCache()
 			a.invalidateNavigator()

@@ -50,7 +50,7 @@ func recentTagFixture(t *testing.T, a *App, kind string) navVisit {
 	}
 	info.Name = "refs/tags/" + name
 	p := newPage(a.current().repo, "Tag · "+name, "tag")
-	p.sourceRev, p.tagContent = object, tag.ContentOf(info, info.Name)
+	p.State, p.tagContent = p.WithRevision(object), tag.ContentOf(info, info.Name)
 	p.nameTag(info.Name)
 	a.current().pages.Append(p)
 	v := rememberRecentPage(t, a, p)
@@ -92,7 +92,7 @@ func TestRecentTagRebuildFrozenObjectsRealGit(t *testing.T) {
 					t.Fatal(done)
 				}
 				p := a.current().current()
-				if p.kind != "tag" || !p.tagContent.Loaded() || p.tagContent.Info().OID != v.PageTarget.Revision || p.tagContent.Info().Name != v.PageTarget.Name || navPageLocator(p) != v.Target {
+				if p.Kind() != "tag" || !p.tagContent.Loaded() || p.tagContent.Info().OID != v.PageTarget.Revision || p.tagContent.Info().Name != v.PageTarget.Name || navPageLocator(p) != v.Target {
 					t.Fatal("changed frozen tag", p.tagContent)
 				}
 				if kind == "blob" && p.tagContent.Info().TargetType != "blob" || kind == "tree" && p.tagContent.Info().TargetType != "tree" {
@@ -187,7 +187,7 @@ func TestRecentTagExplicitReadRecordsButRestoreReadDoesNot(t *testing.T) {
 		t.Fatal("normal UI open did not record frozen page")
 	}
 	saved, _ := json.Marshal(a.prefs.NavigatorRecent)
-	r = a.ExecuteUICommand(a.pageExportRequest("page.refresh", cmdexec.Address{Page: p.id}))
+	r = a.ExecuteUICommand(a.pageExportRequest("page.refresh", cmdexec.Address{Page: p.ID()}))
 	r = waitReadLifecycle(t, a, queue, r)
 	if r.Status != "completed" {
 		t.Fatal("formal refresh failed", r.Status, r.Error)
@@ -231,7 +231,7 @@ func TestRecentTagExplicitReuseSupersedesPendingRecentOpen(t *testing.T) {
 	}
 	s.refs = refs
 	p := newPage(s.repo, "comparison", "compare")
-	p.Comparison = gitread.Comparison{Old: history.commit.Parents[0], New: s.repo.Head}
+	p.installPageState(p.WithComparison(gitread.Comparison{Old: history.Commit().Parents[0], New: s.repo.Head}))
 	s.pages.Append(p)
 	compare := rememberRecentPage(t, a, p)
 	closePageForTest(t, a, s)

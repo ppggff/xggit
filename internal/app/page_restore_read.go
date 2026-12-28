@@ -8,6 +8,7 @@ import (
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature"
+	"xggit/internal/feature/pages"
 	"xggit/internal/gitread"
 	"xggit/internal/historyread"
 	"xggit/internal/pagekind"
@@ -59,7 +60,7 @@ func (a *App) maintainPageRestores() {
 // Direct snapshot installation has already retained the page's saved values.
 // Its content rebuild is an independent read, even inside a workspace command.
 func (a *App) readRestoredPage(s *session, p *page) {
-	if a.closing || p == nil || !p.restoreParked() {
+	if !pages.MayRestoreSnapshot(a.closing, p != nil, p.restoreParked) {
 		return
 	}
 	if err := a.beginPageRestore(nil, nil, s, p, a.snapshotReadResources(p.restoreLocation())); err != nil {
@@ -68,29 +69,32 @@ func (a *App) readRestoredPage(s *session, p *page) {
 }
 
 func (a *App) restoreCommandPage(e *cmdexec.Execution, parent *cmdexec.Task, s *session, p *page) {
-	if e == nil || e.Kernel == nil || lifecycleOf(e) == nil && undoOf(e) == nil {
-		a.reportError("恢复读取缺少原执行合同")
-		if e != nil && e.Kernel != nil {
-			e.Fail("missing_restore_contract", a.error)
+	contract := pages.RestoreContract{Execution: e != nil && e.Kernel != nil}
+	if contract.Execution {
+		contract.Reading, contract.Undo = lifecycleOf(e) != nil, undoOf(e) != nil
+	}
+	check := contract.Admit(func() bool { return a.taskOwnerAllowed(e, parent) && !a.closing }, func() bool { return s != nil && p != nil && p.restorePending() })
+	if !check.Proceed {
+		reason := check.Reason
+		if check.Report {
+			a.reportError(reason)
+			reason = a.error
+		}
+		if check.Fail {
+			e.Fail(pages.MissingRestore, reason)
 		}
 		return
 	}
-	if !a.taskOwnerAllowed(e, parent) || a.closing {
-		return
-	}
-	if s == nil || p == nil || !p.restorePending() {
-		e.Fail("missing_restore_contract", "缺少恢复页面快照")
-		return
-	}
 	resources := taskResources{}
-	if undoOf(e) != nil && undoOf(e).binding != nil {
+	switch pages.RestoreSource(contract.Undo && undoOf(e).binding != nil, contract.Reading && lifecycleOf(e).binding != nil) {
+	case pages.UseUndoBinding:
 		resources.binding, resources.sourceID = undoOf(e).binding, undoOf(e).guard.Owner.SourceID
-	} else if lifecycleOf(e) != nil && lifecycleOf(e).binding != nil {
+	case pages.UseReadingBinding:
 		resources.binding = lifecycleOf(e).binding
 		if ref, ok := a.catalogLookup(p.restoreLocation()); ok {
 			resources.sourceID = ref.SourceID
 		}
-	} else {
+	case pages.NewRestoreBinding:
 		resources = a.snapshotReadResources(p.restoreLocation())
 		if resources.err == nil && lifecycleOf(e) != nil {
 			lifecycleOf(e).binding = resources.binding
@@ -106,31 +110,28 @@ func (a *App) restoreCommandPage(e *cmdexec.Execution, parent *cmdexec.Task, s *
 
 func (a *App) beginPageRestore(e *cmdexec.Execution, parent *cmdexec.Task, s *session, p *page, resources taskResources) error {
 	if s == nil || s.repo == nil || p == nil {
-		return fmt.Errorf("缺少恢复页面快照")
+		return fmt.Errorf("%s", pages.MissingSnapshot)
 	}
-	if next, waiting := p.blame.Restoring(); waiting {
+	next, waiting := p.blame.Restoring()
+	switch pages.ReaderForRestore(waiting, p.primary.Next().unverified) {
+	case pages.ReadSavedBlame:
 		a.beginBlameRead(e, parent, s, p, next, resources)
 		return nil
+	case pages.MissingReader:
+		return fmt.Errorf("%s", pages.MissingSnapshot)
 	}
-	if !p.primary.next.unverified {
-		return fmt.Errorf("缺少恢复页面快照")
-	}
-	saved, err := cloneCatalogPageReading(*p.primary.next.saved)
+	saved, err := cloneCatalogPageReading(*p.primary.Next().saved)
 	if err != nil {
 		return fmt.Errorf("恢复页面快照无效：%w", err)
 	}
 	if !p.inputsRestored {
 		applyPageInputs(p, saved)
 	}
-	if saved.Kind == pagekind.Commit && saved.Commit != "" {
-		saved.Kind = pagekind.Revision
-		saved.Query = gitread.Query{Tips: []string{saved.Commit}, Limit: 200}
-		saved.Notice = "此页显示目标提交及其祖先；原历史筛选条件已保留。"
-		p.installPageState(p.withKind(saved.Kind))
-	}
-	request := historyread.RestoreRequest{Location: saved.Path, Common: s.repo.Identity(), Kind: string(saved.Kind), Commit: saved.Commit, Revision: saved.SourceRev, Path: saved.CurrentPath}
-	if _, live := saved.target().HeadScopedTarget(); live {
-		request.Commit = "" // The previously displayed HEAD need not still exist.
+	target := pages.RestoreTarget{Location: saved.Path, Commit: saved.Commit, Kind: saved.Kind, Source: saved.SourceRev, Path: saved.CurrentPath, Reading: saved.target()}
+	request, legacy := target.Request(s.repo.Identity())
+	if legacy != nil {
+		saved.Kind, saved.Query, saved.Notice = legacy.Kind, legacy.Query, legacy.Notice
+		p.installPageState(p.WithKind(saved.Kind))
 	}
 	plan := &pageRestoreRead{owner: s, page: p, snapshot: &saved, guard: a.historyOwnerGuard(s, p), resources: resources, execution: e, request: request}
 	previous := p.primaryJob.Seq
@@ -161,7 +162,7 @@ func (a *App) beginPageRestore(e *cmdexec.Execution, parent *cmdexec.Task, s *se
 }
 
 func (a *App) pageRestoreReadCurrent(plan *pageRestoreRead) bool {
-	return a.pageRestoreContextCurrent(plan) && plan.page.primary.reading(plan.generation)
+	return a.pageRestoreContextCurrent(plan) && plan.page.primary.Reading(plan.generation)
 }
 
 func (a *App) pageRestoreContextCurrent(plan *pageRestoreRead) bool {
@@ -172,16 +173,29 @@ func (a *App) pageRestoreContextCurrent(plan *pageRestoreRead) bool {
 	return p.primaryJob.Seq == plan.generation && plan.guard.Matches(a.liveOpenPageGuard(plan.owner, p)) && a.commands.active == plan.execution && a.commands.activeTask == plan.task && a.taskBinding == plan.resources.binding
 }
 
-func (a *App) pageRestoreContinuationCurrent(plan *pageRestoreRead) bool {
+func (a *App) restoredPageKind(plan *pageRestoreRead) (pagekind.Kind, bool) {
 	if !a.pageRestoreContextCurrent(plan) || plan.installedRepo == nil {
-		return false
+		var zero pagekind.Kind
+		return zero, false
 	}
 	p, saved := plan.page, plan.snapshot
-	return !p.restorePending() && readtarget.SameComparison(p.repo, plan.installedRepo, saved.Comparison, saved.Scope) && p.kind == saved.Kind && p.Comparison == saved.Comparison && p.currentPath == saved.CurrentPath && p.sourceRev == saved.SourceRev && p.mode == saved.Mode && p.Side == saved.Side && p.Scope == saved.Scope && p.fileBody.ArtifactKind() == saved.ArtifactKind
+	if p.restorePending() || !readtarget.SameComparison(p.repo, plan.installedRepo, saved.Comparison, saved.Scope) {
+		var zero pagekind.Kind
+		return zero, false
+	}
+	return p.RestoredKind(pages.RestoreIdentity{
+		Kind: saved.Kind, Comparison: saved.Comparison, Path: saved.CurrentPath, Source: saved.SourceRev,
+		Mode: saved.Mode, Side: saved.Side, Scope: saved.Scope, Artifact: saved.ArtifactKind,
+	}, p.fileBody.ArtifactKind())
+}
+
+func (a *App) pageRestoreContinuationCurrent(plan *pageRestoreRead) bool {
+	_, current := a.restoredPageKind(plan)
+	return current
 }
 
 func pageRestoreResultMatches(plan *pageRestoreRead, result historyread.RestoreResult) bool {
-	return plan != nil && result.Repo != nil && result.Request == plan.request && result.Repo.Identity() == plan.request.Common && (plan.request.Commit == "" || result.Commit.OID == plan.request.Commit)
+	return plan != nil && pages.RestoreMatches(plan.request, result)
 }
 
 func discardPageRestoreRead(plan *pageRestoreRead) {
@@ -193,10 +207,10 @@ func discardPageRestoreRead(plan *pageRestoreRead) {
 func (a *App) installRestoredPageRead(plan *pageRestoreRead, result historyread.RestoreResult) {
 	p, v := plan.page, plan.snapshot
 	p.clearPrimaryTarget()
-	p.installPageState(p.withRepo(result.Repo))
+	p.bindPageRepository(result.Repo)
 	plan.installedRepo = result.Repo
 	applyRestoredPageInputs(p, *v)
-	p.installPageState(p.withCommit(result.Commit))
+	p.installPageState(p.WithCommit(result.Commit))
 	p.installDetailState(p.info.WithParts(result.StashParts))
 	// A validated identity result may move the page to a linked worktree.
 	// Advance only this consumed read plan, never the execution/task kernel.
@@ -252,12 +266,13 @@ func (a *App) publishCommandPageRestore(plan *pageRestoreRead, result historyrea
 }
 
 func (a *App) continueRestoredPageRead(plan *pageRestoreRead) {
-	if !a.pageRestoreContinuationCurrent(plan) {
+	kind, current := a.restoredPageKind(plan)
+	if !current {
 		discardPageRestoreRead(plan)
 		return
 	}
 	defer func() { plan.installedRepo = nil }()
-	behaviorOf(plan.snapshot.Kind).restore(a, plan)
+	behaviorOf(kind).restore(a, plan)
 }
 
 func (a *App) restoreHistoryPage(plan *pageRestoreRead) { a.readRestoredHistory(plan) }
@@ -275,17 +290,17 @@ func (a *App) restoreArtifactPage(plan *pageRestoreRead) {
 	}
 }
 func (a *App) restoreSearchPage(plan *pageRestoreRead) {
-	if restoreCodeSearch(*plan.snapshot) {
+	if plan.snapshot.savedSearch.ShouldRestore(plan.snapshot.Inputs != nil) {
 		a.readRestoredSearch(plan)
 	}
 }
 func (a *App) restoreDetailPage(plan *pageRestoreRead) {
 	p, v := plan.page, plan.snapshot
-	if v.Kind != pagekind.Compare || !p.ReadingTarget.StandaloneWorktreeFile(v.CurrentPath) {
+	if v.Kind != pagekind.Compare || !p.ReadingTarget().StandaloneWorktreeFile(v.CurrentPath) {
 		a.readRestoredDetail(plan)
 		return
 	}
-	p.installFilesState(p.listedFiles().WithFiles([]gitread.File{{Path: v.CurrentPath}}, p.mode == 1))
+	p.installFilesState(p.listedFiles().WithFiles([]gitread.File{{Path: v.CurrentPath}}, p.Mode() == 1))
 	if plan.execution == nil {
 		a.readSnapshotFileBody(plan, "file", p.files.First())
 	} else {

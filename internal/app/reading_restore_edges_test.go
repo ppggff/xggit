@@ -20,8 +20,8 @@ func TestRenamedComparisonTreeKeepsOldSource(t *testing.T) {
 	checkComparisonEndpoints(t, q)
 	for _, step := range []struct{ id, mode string }{{"detail.mode", "tree"}, {"page.refresh", ""}, {"detail.mode", "changes"}} {
 		readRun(t, a, wait, step.id, displayExample{Mode: step.mode})
-		if !q.hasSource() || q.sourcePath != "other.txt" || q.file.OldPath != "other.txt" {
-			t.Fatalf("%s lost old source: %q %s", step.id, q.sourcePath, q.info.Notice())
+		if !q.hasSource() || q.SourcePath() != "other.txt" || q.File().OldPath != "other.txt" {
+			t.Fatalf("%s lost old source: %q %s", step.id, q.SourcePath(), q.info.Notice())
 		}
 	}
 }
@@ -29,10 +29,14 @@ func TestRenamedComparisonTreeKeepsOldSource(t *testing.T) {
 func TestComparisonRowsRefreshAfterEndpointLoad(t *testing.T) {
 	_, p, _, _, _ := cliUIFixture(t)
 	q := newPage(p.repo, "test", "compare")
-	q.Comparison.Old, q.Comparison.New = p.commit.Parents[0], p.commit.OID
-	q.commit = p.commit
+	{
+		updatedComparison := q.Comparison()
+		updatedComparison.Old, updatedComparison.New = p.ParentAt(0), p.CommitID()
+		q.installPageState(q.WithComparison(updatedComparison))
+	}
+	q.installPageState(q.WithCommit(p.Commit()))
 	before := q.historyListProjection()
-	old, err := p.repo.Commit(t.Context(), q.Comparison.Old)
+	old, err := p.repo.Commit(t.Context(), q.Comparison().Old)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -49,19 +53,19 @@ func TestComparisonRowsRefreshAfterEndpointLoad(t *testing.T) {
 func TestExplicitComparisonAfterInspect(t *testing.T) {
 	a, p, wait, req, _ := cliUIFixture(t)
 	readRun(t, a, wait, "history.filters.clear", cmdexec.Empty{})
-	old, next := p.commit.Parents[0], p.commit.OID
+	old, next := p.ParentAt(0), p.CommitID()
 	sel := wait(selectHistory(t, a, p, historyChoiceInput{Mode: "replace", Commits: []string{old, next}}))
 	if sel.Error != nil {
 		t.Fatal(sel.Error)
 	}
 	readRun(t, a, wait, "comparison.pin", cmdexec.Empty{})
 	q := a.current().current()
-	pair := q.Comparison
+	pair := q.Comparison()
 	readRun(t, a, wait, "comparison.inspect", compareExample{Target: old})
-	readRun(t, a, wait, "page.activate", cmdexec.Address{Page: p.id})
+	readRun(t, a, wait, "page.activate", cmdexec.Address{Page: p.ID()})
 	reopen := showFile(t, a, req, wait)(automation.GitRequest{Old: pair.Old, New: pair.New})
 	checkComparisonEndpoints(t, reopen)
-	if reopen == q || !q.compare.Visiting() || reopen.Comparison != pair {
+	if reopen == q || !q.compare.Visiting() || reopen.Comparison() != pair {
 		t.Fatal("whole comparison must preserve the inspection and show the requested pair")
 	}
 }
@@ -72,8 +76,8 @@ func TestSearchSelectionDuringReadingRestore(t *testing.T) {
 			a, p, wait, req, _ := cliUIFixture(t)
 			s := a.current()
 			q := showFile(t, a, req, wait)(automation.GitRequest{Old: p.repo.Head, New: p.repo.Head, Path: "README.md"})
-			saved := decodeAppSavedPage(encodeAppSavedPage(capturePage(q)))
-			readRun(t, a, wait, "page.activate", cmdexec.Address{Page: p.id})
+			saved := checkpoints.page.Decoded(checkpoints.page.Encoded(capturePage(q)))
+			readRun(t, a, wait, "page.activate", cmdexec.Address{Page: p.ID()})
 			readRun(t, a, wait, "code.search", historyExample{Query: cmdexec.Text("e")})
 			origin := s.current()
 			readRun(t, a, wait, "search.select", searchExample{Path: "README.md", Line: "3"})
@@ -82,22 +86,22 @@ func TestSearchSelectionDuringReadingRestore(t *testing.T) {
 			cold.awaitRestore(&saved)
 			s.pages.Replace(s.pages.IndexOf(q), cold)
 			queue := fileSelectionQueue(a)
-			opening := a.ExecuteUICommand(a.pageExportRequest("search.open", cmdexec.Address{Page: origin.id}))
+			opening := a.ExecuteUICommand(a.pageExportRequest("search.open", cmdexec.Address{Page: origin.ID()}))
 			if opening.Status != "accepted" {
 				t.Fatal("preparation", opening.Status, opening.Error)
 			}
 			fileSelectionApply(t, queue)
 			if !origin.sourceJob.Busy || !cold.primaryJob.Busy || s.current() != origin {
-				t.Fatalf("not waiting for dormant page: %v %v %s", origin.sourceJob.Busy, cold.primaryJob.Busy, s.current().kind)
+				t.Fatalf("not waiting for dormant page: %v %v %s", origin.sourceJob.Busy, cold.primaryJob.Busy, s.current().Kind())
 			}
 			var selection cmdexec.Result
 			if action != "keep" {
-				selection = a.ExecuteUICommand(a.pageExportRequest("search.select", searchExample{Page: origin.id, Path: "other.txt", Line: "1"}))
+				selection = a.ExecuteUICommand(a.pageExportRequest("search.select", searchExample{Page: origin.ID(), Path: "other.txt", Line: "1"}))
 				if selection.Error != nil {
 					t.Fatal(selection.Error)
 				}
 				if action == "change-and-back" {
-					selection = a.ExecuteUICommand(a.pageExportRequest("search.select", searchExample{Page: origin.id, Path: "README.md", Line: "3"}))
+					selection = a.ExecuteUICommand(a.pageExportRequest("search.select", searchExample{Page: origin.ID(), Path: "README.md", Line: "3"}))
 				}
 			}
 			got := waitReadLifecycle(t, a, queue, opening)
@@ -124,7 +128,7 @@ func TestSearchSelectionDuringReadingRestore(t *testing.T) {
 func checkComparisonEndpoints(t *testing.T, p *page) {
 	t.Helper()
 	for i, c := range p.comparison().Commits() {
-		id := [2]string{p.Comparison.Old, p.Comparison.New}[i]
+		id := [2]string{p.Comparison().Old, p.Comparison().New}[i]
 		want, err := p.repo.Commit(t.Context(), id)
 		if err != nil {
 			t.Fatal(err)

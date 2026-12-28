@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"xggit/internal/feature/workspace"
 
 	"xggit/internal/buildinfo"
 	"xggit/internal/preferences"
@@ -115,7 +116,7 @@ func TestUpdateHealthWaitsForStartupOwnersAndSnapshotInstallation(t *testing.T) 
 	openUpdates(a, false)
 	editForm(a, func(f *preferences.Form) { f.GitExecutable = "" })
 	a.resume.panels = &saved.Panels
-	a.resume.inputs = saved.Inputs
+	a.resume.input = workspace.NewInputs(saved.Inputs, a.resume.input.Focus(), a.resume.input.Pending(), a.resume.input.Restoring())
 	original := a.updates.State.Transaction()
 	roots := a.commands.Count()
 	// Direct snapshot installation remains separate from startup confirmation.
@@ -201,7 +202,7 @@ func TestUpdateHealthActualSaveFailureVisibleWithoutChangingOriginalJournal(t *t
 	if err := json.Unmarshal(bytes, &saved); err != nil {
 		t.Fatal(err)
 	}
-	b := &App{prefs: a.prefs, resume: &workspaceRuntime{inputs: saved.Inputs}, uiPost: func(func()) {}}
+	b := &App{prefs: a.prefs, resume: &workspaceRuntime{input: workspace.NewInputs(saved.Inputs, "", nil, "")}, uiPost: func(func()) {}}
 	setUpdateManager(b, m)
 	setUpdateTransaction(b, original)
 	b.resume.panels = &saved.Panels

@@ -2,12 +2,14 @@ package app
 
 import (
 	"encoding/json"
-	"github.com/egoist/mygo/ui"
 	"os"
 	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
+	"xggit/internal/feature/workspace"
+
+	"github.com/egoist/mygo/ui"
 
 	"xggit/internal/commandui"
 	"xggit/internal/commandview"
@@ -98,7 +100,7 @@ func TestCommandUISaveFailureRetainsActualSourceAndReading(t *testing.T) {
 	if result.Status != "failed" || len(presentationFacts(result, "definition.saved")) != 0 {
 		t.Fatal("failed save invented success", result.Status, result.Error)
 	}
-	a.resume = &workspaceRuntime{inputs: map[string]inputPosition{}}
+	a.resume = &workspaceRuntime{input: workspace.NewInputs(map[string]inputPosition{}, "", nil, "")}
 	data, err := a.workspaceSnapshot()
 	if err != nil {
 		t.Fatal(err)
@@ -107,7 +109,7 @@ func TestCommandUISaveFailureRetainsActualSourceAndReading(t *testing.T) {
 	if err := json.Unmarshal(data, &saved); err != nil {
 		t.Fatal(err)
 	}
-	b := &App{prefs: defaults(), resume: &workspaceRuntime{panels: &saved.Panels, inputs: saved.Inputs}}
+	b := &App{prefs: defaults(), resume: &workspaceRuntime{panels: &saved.Panels, input: workspace.NewInputs(saved.Inputs, "", nil, "")}}
 	b.restorePanels()
 	restored := b.commandBook.Draft(d.ID)
 	if restored == nil || palette.Source(restored) != source || b.commands.Len() != 0 || !reflect.DeepEqual(restored.Reading, before.Drafts[d.ID].Reading) {

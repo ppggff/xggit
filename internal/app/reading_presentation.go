@@ -63,7 +63,7 @@ func (a *App) applyReadingPresentation(e *cmdexec.Execution) error {
 }
 
 func (a *App) invokeReadingPresentation(p *page, id, source string, input cmdexec.Scoped) cmdexec.Result {
-	owner := cmdexec.Address{Page: p.id}
+	owner := cmdexec.Address{Page: p.ID()}
 	if s := a.sessionForPage(p); s != nil {
 		owner.Repository = a.repositoryCommandKey(s)
 	}

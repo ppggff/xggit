@@ -28,7 +28,7 @@ func sidebarFixture(t *testing.T) *App {
 func sidebarRun(t *testing.T, a *App, id string, args sidebarInput) cmdexec.Result {
 	t.Helper()
 	if args.Page == "" {
-		args.Page = a.current().current().id
+		args.Page = a.current().current().ID()
 	}
 	result := a.ExecuteUICommand(a.pageExportRequest(id, args))
 	if result.Status != "completed" {
@@ -71,11 +71,11 @@ func TestSidebarFormalFactsAndSavedValuesUseOriginalRepository(t *testing.T) {
 	s.current().timeline = s.current().timeline.WithHidden(map[string]bool{})
 	before := a.UIState().Repositories[0].SidebarToken
 	r := sidebarRun(t, a, "tree.expand", sidebarInput{Tree: "sidebar", Expanded: cmdexec.Bool(true), ProjectionToken: before})
-	if len(presentationFacts(r, "sidebar.expansion.applied")) != 1 || len(r.Tasks) != 0 || a.bindingFactory != nil || r.Target.Owner.PageID != s.current().id || r.Target.Owner.RepoIdentity != s.repo.Identity() {
+	if len(presentationFacts(r, "sidebar.expansion.applied")) != 1 || len(r.Tasks) != 0 || a.bindingFactory != nil || r.Target.Owner.PageID != s.current().ID() || r.Target.Owner.RepoIdentity != s.repo.Identity() {
 		t.Fatal("expansion did not use a formal repository-only publication", r.Status)
 	}
 	token := a.UIState().Repositories[0].SidebarToken
-	stale := a.ExecuteUICommand(a.pageExportRequest("tree.expand", treeExample{Page: s.current().id, Tree: "sidebar", Expanded: cmdexec.Bool(false), ProjectionToken: before}))
+	stale := a.ExecuteUICommand(a.pageExportRequest("tree.expand", treeExample{Page: s.current().ID(), Tree: "sidebar", Expanded: cmdexec.Bool(false), ProjectionToken: before}))
 	if stale.Status != "rejected" || a.UIState().Repositories[0].SidebarToken != token {
 		t.Fatal("stale sidebar projection admitted")
 	}
@@ -118,7 +118,7 @@ func TestSidebarSaveFailureRetainsActualPrefixAndOldSnapshot(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { os.Chmod(workspacePath(), 0700) })
-	r := a.ExecuteUICommand(a.pageExportRequest("tree.expand", treeExample{Page: s.current().id, Tree: "sidebar", Expanded: cmdexec.Bool(true)}))
+	r := a.ExecuteUICommand(a.pageExportRequest("tree.expand", treeExample{Page: s.current().ID(), Tree: "sidebar", Expanded: cmdexec.Bool(true)}))
 	if r.Status != "failed" || r.Error == nil || r.Error.Code != "sidebar_save_failed" || len(presentationFacts(r, "sidebar.expansion.applied")) != 1 || s.current().sidebar.Closed("BRANCHES") {
 		t.Fatal("save failure lost actual prefix or hid failure", r.Status, r.Error)
 	}

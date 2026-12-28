@@ -31,13 +31,13 @@ func (h pageHost) Place() (string, cmdkernel.Guard) {
 }
 
 func (h pageHost) Columns() tablecolumns.Columns {
-	return tablecolumns.Columns(h.a.tabLayouts[h.page.kind].Primary)
+	return tablecolumns.Columns(h.a.tabLayouts[h.page.Kind()].Primary)
 }
 
 func (h pageHost) SetColumns(v tablecolumns.Columns) {
-	layout := h.a.tabLayouts[h.page.kind]
+	layout := h.a.tabLayouts[h.page.Kind()]
 	layout.Primary = ui.TableLayout(v)
-	h.a.setTabLayout(h.page.kind, layout)
+	h.a.setTabLayout(h.page.Kind(), layout)
 }
 
 func (h pageHost) SaveColumns(e *cmdexec.Execution) (bool, error) { return h.a.saveColumns(e) }

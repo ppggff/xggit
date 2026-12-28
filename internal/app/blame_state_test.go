@@ -19,7 +19,7 @@ import (
 )
 
 func showBlameLines(p *page, lines []gitread.BlameLine) {
-	p.showBlame(blame.Target{Revision: p.sourceRev, Path: p.currentPath, Row: p.blame.Row()}, blame.ContentOf("", lines))
+	p.showBlame(blame.Target{Revision: p.SourceRevision(), Path: p.CurrentPath(), Row: p.blame.Row()}, blame.ContentOf("", lines))
 }
 
 func shownBlame(p *page) blameview.Document {
@@ -42,7 +42,7 @@ var blameReadStarts = map[string]func(*testing.T, *App, *page) (*page, bool){
 		return p, true
 	},
 	"open": func(t *testing.T, a *App, p *page) (*page, bool) {
-		r := a.ExecuteUICommand(a.pageCommandRequest("file.blame", string(cmdexec.EncodeArgs(tabExample{Path: "other.txt", Revision: p.sourceRev}))))
+		r := a.ExecuteUICommand(a.pageCommandRequest("file.blame", string(cmdexec.EncodeArgs(tabExample{Path: "other.txt", Revision: p.SourceRevision()}))))
 		if r.Status != "accepted" {
 			t.Fatal(r)
 		}
@@ -70,7 +70,7 @@ func waitingBlameCopy(a *App, p *page) *page {
 	saved := capturePage(p)
 	saved.BlameLine, saved.Inputs.Text = 1, "draft"
 	dest := newPage(p.repo, saved.Title, "blame")
-	saved.PageID = dest.id
+	saved.PageID = dest.ID()
 	dest.awaitRestore(&saved)
 	s := a.current()
 	s.pages.Append(dest)
@@ -82,8 +82,8 @@ func waitingBlameCopy(a *App, p *page) *page {
 // the read was started.
 func TestBlameLateResultNeverReplacesAChangedTarget(t *testing.T) {
 	changes := map[string]func(*testing.T, *App, *page){
-		"path":     func(t *testing.T, a *App, p *page) { p.currentPath = "moved.txt" },
-		"revision": func(t *testing.T, a *App, p *page) { p.sourceRev = "moved" },
+		"path":     func(t *testing.T, a *App, p *page) { p.installPageState(p.WithPath("moved.txt")) },
+		"revision": func(t *testing.T, a *App, p *page) { p.installPageState(p.WithRevision("moved")) },
 		"repository": func(t *testing.T, a *App, p *page) {
 			p.repo = gitread.Placeholder(p.repo.Location() + "-moved")
 		},
@@ -154,9 +154,9 @@ func TestBlameResultStaysOnItsPageAfterSwitching(t *testing.T) {
 			s := a.current()
 			front := s.pages.At(0)
 			s.pages.Select(front)
-			path, body := front.currentPath, front.fileBody.Model()
+			path, body := front.CurrentPath(), front.fileBody.Model()
 			late()
-			if s.current() != front || front.currentPath != path || front.fileBody.Model() != body || front.blame.Shown() || len(front.blame.Lines()) != 0 {
+			if s.current() != front || front.CurrentPath() != path || front.fileBody.Model() != body || front.blame.Shown() || len(front.blame.Lines()) != 0 {
 				t.Fatal("result reached the page in front")
 			}
 			if !p.blame.Shown() || len(p.blame.Lines()) == 0 || p.blame.Phase() != readwait.Idle {
@@ -190,7 +190,7 @@ func TestBlameNewerReadWinsOverLateOne(t *testing.T) {
 func renameWaitingBlame(p *page, path string) {
 	next, _ := p.blame.Restoring()
 	stopped := p.blame.Phase() == readwait.Stopped
-	p.currentPath, next.Path = path, path
+	p.State, next.Path = p.WithPath(path), path
 	p.blame = p.blame.Awaiting(next)
 	if stopped {
 		p.blame = p.blame.WithRead(next, p.primaryJob.Seq)
@@ -207,7 +207,7 @@ func TestBlameStoppedRestoreKeepsSavedPageAndRetries(t *testing.T) {
 			ensureUndoStorage(t, a)
 			q := fileSelectionQueue(a)
 			p := waitingBlameCopy(a, source)
-			path, want := p.currentPath, pageSnapshot(p)
+			path, want := p.CurrentPath(), pageSnapshot(p)
 			if want.BlameLine != 1 || want.Path != source.repo.Location() || want.Inputs.Text != "draft" {
 				t.Fatal("waiting page is not saved as it was", want.BlameLine, want.Path, want.Inputs.Text)
 			}
@@ -302,8 +302,8 @@ func TestBlameAsFirstSavedPageIsNotReadAsHistory(t *testing.T) {
 		fileSelectionApply(t, q)
 	}
 	p := a.current().pages.At(0)
-	if p.kind != "blame" || p.primaryJob.Err != "" || p.primaryJob.Busy || a.error != "" {
-		t.Fatal("saved Blame page was read as history", p.kind, p.primaryJob.Err, a.error)
+	if p.Kind() != "blame" || p.primaryJob.Err != "" || p.primaryJob.Busy || a.error != "" {
+		t.Fatal("saved Blame page was read as history", p.Kind(), p.primaryJob.Err, a.error)
 	}
 	a.current().stop()
 }
@@ -315,7 +315,7 @@ func TestBlameRestoreKeepsPageChangesMadeWhileReading(t *testing.T) {
 	p := waitingBlameCopy(a, source)
 	a.maintainPageRestores()
 	late := finishBlameRead(t, a, q, p)
-	preferenceRun(t, a, "sidebar.configure", preferenceExample{Page: p.id, Query: cmdexec.Text("typed meanwhile")})
+	preferenceRun(t, a, "sidebar.configure", preferenceExample{Page: p.ID(), Query: cmdexec.Text("typed meanwhile")})
 	want := pageSnapshot(p).Sidebar
 	late()
 	if got := pageSnapshot(p).Sidebar; !p.blame.Shown() || got == nil || got.Filter != "typed meanwhile" || !reflect.DeepEqual(got, want) {
@@ -368,8 +368,8 @@ func TestBlameHeaderNamesTheFileBeforeItIsShown(t *testing.T) {
 			}, 800, 400)
 			for _, state := range []string{"reading", "canceled"} {
 				tt.Frame()
-				title := "Blame · " + f.model.Text("basename") + " @ " + p.sourceRev[:8]
-				if v := f.model.Document().Values(); v.Path != p.currentPath || v.Revision != p.sourceRev || !strings.Contains(strings.Join(tt.Texts(), "\n"), title) {
+				title := "Blame · " + f.model.Text("basename") + " @ " + p.SourceRevision()[:8]
+				if v := f.model.Document().Values(); v.Path != p.CurrentPath() || v.Revision != p.SourceRevision() || !strings.Contains(strings.Join(tt.Texts(), "\n"), title) {
 					t.Fatal("header lost the file while "+state, v.Path, v.Revision)
 				}
 				p.primaryJob.Stop()
@@ -410,7 +410,7 @@ func TestBlameReadReportsWhatItInstalled(t *testing.T) {
 		for _, effect := range receipt.Effects {
 			if body := feature.BodyFact.In(effect.After); body != nil && body.Kind == "blame" {
 				bodies++
-				if body.Count != len(source.blame.Lines()) || body.Count == 0 || body.Path != source.currentPath {
+				if body.Count != len(source.blame.Lines()) || body.Count == 0 || body.Path != source.CurrentPath() {
 					t.Error(*body)
 				}
 			}

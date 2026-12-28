@@ -7,10 +7,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/egoist/mygo/ui"
 	"xggit/internal/cmdexec"
 	"xggit/internal/collaboration"
 	"xggit/internal/workspacesnapshot"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func TestTodoListScrollFollowsCommandAndWheel(t *testing.T) {
@@ -56,9 +57,9 @@ func TestTodoListScrollFollowsCommandAndWheel(t *testing.T) {
 	if afterWheel <= 240 {
 		t.Fatalf("wheel did not advance list: %g", afterWheel)
 	}
-	readRun(t, a, wait, "page.activate", cmdexec.Address{Page: history.id})
+	readRun(t, a, wait, "page.activate", cmdexec.Address{Page: history.ID()})
 	tt.Frame()
-	readRun(t, a, wait, "page.activate", cmdexec.Address{Page: p.id})
+	readRun(t, a, wait, "page.activate", cmdexec.Address{Page: p.ID()})
 	tt.Frame()
 	if got := pageSnapshot(p).Collaboration.ListScroll; got != afterWheel {
 		t.Fatalf("remount changed saved wheel position: got %g want %g", got, afterWheel)
@@ -90,7 +91,7 @@ func TestCollaborationDiscussionReadingCommandAndWorkspace(t *testing.T) {
 			t.Fatal("reading anchor changed during workspace encoding", err, saved)
 		}
 		r.Repository = a.repositoryCommandKey(s)
-		r.Page = fixture.page.id
+		r.Page = fixture.page.ID()
 		r.Source += "/outdated-frame"
 		result := a.submitCollaboration("collaboration.view", r)
 		if result.Error == nil || collaboration.DiscussionPosition(fixture.page.notes.Reading(fixture.key)) != position {

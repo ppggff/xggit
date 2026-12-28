@@ -50,21 +50,21 @@ func historyScope(s *session, locale ...string) (string, string) {
 	t := localeText(locale)
 	p := s.current()
 	if p != nil && !p.dynamicReferences() {
-		label := t(p.kind.Traits().Fixed)
+		label := t(p.Kind().Traits().Fixed)
 		switch {
 		case p.timeline.ExactCount() > 0:
 			label = fmt.Sprintf(t("精确提交集 · %d"), p.timeline.ExactCount())
-		case p.kind == pagekind.Working:
-			label = t("未提交") + " · " + t(discussion.ScopeLabel(p.Scope))
-		case p.kind == pagekind.Tag && p.tagContent.Raw():
+		case p.Kind() == pagekind.Working:
+			label = t("未提交") + " · " + t(discussion.ScopeLabel(p.Scope()))
+		case p.Kind() == pagekind.Tag && p.tagContent.Raw():
 			label = t(p.tagContent.Label())
 		}
-		target := p.sourceRev
-		if (p.kind == pagekind.File || target == "") && p.timeline.TipCount() == 1 {
+		target := p.SourceRevision()
+		if (p.Kind() == pagekind.File || target == "") && p.timeline.TipCount() == 1 {
 			target = p.timeline.Tip(0)
 		}
 		if target == "" {
-			target = p.Comparison.New
+			target = p.Comparison().New
 		}
 		return label, strings.Join([]string{p.repo.Path, target, p.timeline.Criteria().Path, t("此页使用固定目标，不改变历史分支范围")}, "\n")
 	}
@@ -93,10 +93,10 @@ func historyScope(s *session, locale ...string) (string, string) {
 }
 
 func comparisonIdentity(p *page) string {
-	if p.Comparison.Old == "" {
-		return p.Comparison.New
+	if p.Comparison().Old == "" {
+		return p.Comparison().New
 	}
-	return p.Comparison.Old + " → " + p.Comparison.New
+	return p.Comparison().Old + " → " + p.Comparison().New
 }
 
 func jobErrorFor(c *ui.Context, j *cmdexec.Slot) string {

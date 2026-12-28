@@ -85,7 +85,7 @@ func (a *App) managementDraftRows(drafts map[string]collaboration.Draft, catalog
 	for _, s := range a.sessions.All() {
 		space := a.collaborationSpace(s)
 		for _, p := range s.pages.All() {
-			origins[space+"\x00"+p.id] = p.title
+			origins[space+"\x00"+p.ID()] = p.Title()
 		}
 	}
 	rows := make([]managementui.DraftRow, 0, len(items))
@@ -184,18 +184,18 @@ func (a *App) restoreManagementDraft(s *session, d collaboration.Draft) error {
 	if err != nil {
 		return err
 	}
-	onOriginal := p.id == d.Page && discussion.SameAnchor(anchor, collaborationAnchor(p))
-	if !onOriginal && p.kind != pagekind.Todo {
+	onOriginal := p.ID() == d.Page && discussion.SameAnchor(anchor, collaborationAnchor(p))
+	if !onOriginal && p.Kind() != pagekind.Todo {
 		result := a.invokeCommand("todo.open", "button", a.pageCommandArguments(s, p))
 		if result.Error != nil {
 			return fmt.Errorf("%s", result.Error.Message)
 		}
 		p = s.current()
-		if p == nil || p.kind != pagekind.Todo {
+		if p == nil || p.Kind() != pagekind.Todo {
 			return fmt.Errorf("未能打开草稿恢复页面")
 		}
 	}
-	result := a.submitCollaboration("collaboration.view", collaboration.Request{Repository: a.repositoryCommandKey(s), Page: p.id, Kind: "resume", Target: d.ID})
+	result := a.submitCollaboration("collaboration.view", collaboration.Request{Repository: a.repositoryCommandKey(s), Page: p.ID(), Kind: "resume", Target: d.ID})
 	if result.Error != nil {
 		return fmt.Errorf("%s", result.Error.Message)
 	}

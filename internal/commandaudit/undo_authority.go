@@ -38,6 +38,7 @@ func undoAuthorityOwner(rel, name string) bool {
 func undoSource(r *Report, rel string, file *ast.File) {
 	inverseRegistrySource(r, rel, file)
 	pairedPreferenceSource(r, rel, file)
+	pairedStorageSource(r, rel, file)
 	preparedInstallSource(r, rel, file)
 	undoStagingSource(r, rel, file)
 	if strings.HasPrefix(rel, "internal/sessionstate/") {
@@ -141,7 +142,9 @@ func undoSource(r *Report, rel string, file *ast.File) {
 			if sel, ok := n.(*ast.SelectorExpr); ok {
 
 				if slices.Contains([]string{"PreparePairedSnapshot", "RecoverPairedSnapshot", "ClearPairedSnapshot", "HasPairedSnapshot", "writePreferenceData"}, sel.Sel.Name) {
-					allowed := rel == "internal/app/paired_preferences.go" && (name == "preparePairedPreferenceSnapshot" && sel.Sel.Name == "HasPairedSnapshot" || name == "writePairedPreferenceSnapshot" && slices.Contains([]string{"PreparePairedSnapshot", "ClearPairedSnapshot", "writePreferenceData"}, sel.Sel.Name)) || rel == "internal/app/workspace_state.go" && name == "loadWorkspace" && slices.Contains([]string{"HasPairedSnapshot", "RecoverPairedSnapshot", "ClearPairedSnapshot"}, sel.Sel.Name) || rel == "internal/app/workspace_state.go" && name == "checkpoint" && sel.Sel.Name == "ClearPairedSnapshot" || rel == "internal/app/app.go" && name == "persistPrefs" && slices.Contains([]string{"HasPairedSnapshot", "writePreferenceData"}, sel.Sel.Name)
+					// pairedStorageSource also checks the exact calls, order and branches.
+					allowed := rel == "internal/feature/workspace/persistence.go" && (name == "Recover" && slices.Contains([]string{"HasPairedSnapshot", "RecoverPairedSnapshot", "ClearPairedSnapshot"}, sel.Sel.Name) || name == "SaveNow" && sel.Sel.Name == "ClearPairedSnapshot") ||
+						rel == "internal/app/paired_preferences.go" && (name == "preparePairedPreferenceSnapshot" && sel.Sel.Name == "HasPairedSnapshot" || name == "writePairedPreferenceSnapshot" && slices.Contains([]string{"PreparePairedSnapshot", "ClearPairedSnapshot", "writePreferenceData"}, sel.Sel.Name)) || rel == "internal/app/app.go" && name == "persistPrefs" && slices.Contains([]string{"HasPairedSnapshot", "writePreferenceData"}, sel.Sel.Name)
 					if !allowed || ui {
 						r.Violations = append(r.Violations, "UI/helper/restore captures paired snapshot writer: "+key)
 					}
@@ -208,7 +211,7 @@ func undoStagingSource(r *Report, rel string, file *ast.File) {
 			if name == "capturePendingUndo" {
 				// A local alias of the real session would silently publish before
 				// the paired write, even if the method were called in the right place.
-				const detached = "{ candidate := &session{undo: restoredUndoHistory(loadUndo(next.Undo), loadUndo(next.Redo)), undoRun: undoRuntime{busy: s.undoRun.busy}} candidate.pushUndo(cmd) stacks := candidate.undo.Save() next.Undo, next.Redo = saveUndo(stacks.Undo), saveUndo(stacks.Redo) }"
+				const detached = "{ candidate := &session{undo: undo.FromStacks[undoCommand](loadUndo(next.Undo), loadUndo(next.Redo)), undoRun: undoRuntime{busy: s.undoRun.busy}} candidate.pushUndo(cmd) stacks := candidate.undo.Save() next.Undo, next.Redo = undo.SaveEntries(stacks.Undo), undo.SaveEntries(stacks.Redo) }"
 				if rel != "internal/app/undo_checkpoint.go" || strings.Join(strings.Fields(nodePublicationText(f.Body)), " ") != detached {
 					r.Violations = append(r.Violations, "inverse stack insert bypasses detached candidate: "+rel+":"+name)
 				}
@@ -527,7 +530,7 @@ func inverseRegistrySource(r *Report, rel string, file *ast.File) {
 							if sel.Sel.Name == "Policy" {
 								return true
 							}
-						case "undo.go:undoReady", "undo_commands.go:resolveUndoReplay", "undo_receipts.go:undoOriginKind", "undo_receipts.go:undoOriginEffect", "workspace_undo_codec.go:loadUndo":
+						case "undo.go:undoReady", "undo_commands.go:resolveUndoReplay", "undo_receipts.go:consumeUndoReceipt", "workspace_undo_codec.go:loadUndo":
 							if sel.Sel.Name == "Lookup" {
 								return true
 							}
@@ -540,5 +543,79 @@ func inverseRegistrySource(r *Report, rel string, file *ast.File) {
 			r.Violations = append(r.Violations, "inverse registry used outside its binding: "+where)
 			return true
 		})
+	}
+}
+
+// A feature may complete a paired snapshot only in the two synchronous
+// storage paths. Forbid exporting a method value or moving the clear out
+// of the successful save branch.
+func pairedStorageSource(r *Report, rel string, file *ast.File) {
+	if !strings.HasPrefix(rel, "internal/feature/") {
+		return
+	}
+	for _, d := range file.Decls {
+		fn, ok := d.(*ast.FuncDecl)
+		var want []string
+		if ok && fn.Recv == nil && rel == "internal/feature/workspace/persistence.go" {
+			switch fn.Name.Name {
+			case "Recover":
+				want = []string{"st.HasPairedSnapshot()", "st.RecoverPairedSnapshot(data, settings)", "st.Save(data)", "st.ClearPairedSnapshot()"}
+			case "SaveNow":
+				want = []string{"st.Save(data)", "st.ClearPairedSnapshot()"}
+			}
+		}
+		var got []string
+		var saved *ast.IfStmt
+		deny := func() { r.Violations = append(r.Violations, "unowned or unordered paired storage: "+rel) }
+		ast.PreorderStack(d, nil, func(n ast.Node, parents []ast.Node) bool {
+			sel, ok := n.(*ast.SelectorExpr)
+			if !ok || !(slices.Contains([]string{"HasPairedSnapshot", "RecoverPairedSnapshot", "ClearPairedSnapshot", "PreparePairedSnapshot"}, sel.Sel.Name) || want != nil && sel.Sel.Name == "Save") {
+				return true
+			}
+			call, direct := parents[len(parents)-1].(*ast.CallExpr)
+			if !direct || call.Fun != sel || slices.ContainsFunc(parents, func(n ast.Node) bool {
+				switch n.(type) {
+				case *ast.FuncLit, *ast.GoStmt, *ast.DeferStmt:
+					return true
+				}
+				return false
+			}) {
+				deny()
+				return true
+			}
+			got = append(got, nodePublicationText(call))
+			if want == nil {
+				return true
+			}
+			switch sel.Sel.Name {
+			case "Save":
+				if len(parents) >= 3 {
+					saved, _ = parents[len(parents)-3].(*ast.IfStmt)
+				}
+				if saved == nil || saved.Init != parents[len(parents)-2] || nodePublicationText(saved.Cond) != "err != nil" {
+					deny()
+				}
+			case "ClearPairedSnapshot":
+				if saved == nil {
+					deny()
+					return true
+				}
+				if fn.Name.Name == "Recover" {
+					branch, ok := saved.Else.(*ast.IfStmt)
+					if !ok || len(parents) < 3 || branch != parents[len(parents)-3] || branch.Init != parents[len(parents)-2] {
+						deny()
+					}
+				} else {
+					body := fn.Body.List
+					if len(body) != 2 || body[0] != saved || len(saved.Body.List) != 1 || nodePublicationText(saved.Body.List[0]) != "return false, err" || nodePublicationText(body[1]) != "return true, st.ClearPairedSnapshot()" {
+						deny()
+					}
+				}
+			}
+			return true
+		})
+		if !slices.Equal(got, want) {
+			deny()
+		}
 	}
 }

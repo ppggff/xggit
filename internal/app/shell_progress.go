@@ -34,7 +34,7 @@ func (a *App) shellProgress(now time.Time) (shellProgressTask, time.Duration) {
 	}
 	if s := a.current(); s != nil && s.repo != nil {
 		if p := s.current(); p != nil {
-			history := p.kind.Traits().Loading
+			history := p.Kind().Traits().Loading
 			if p.restoring() {
 				history = "恢复页面"
 			}
@@ -88,7 +88,7 @@ func (a *App) shellProgressUIState(now time.Time) *activity.Job {
 	}
 	owner := ""
 	if ref.page != nil {
-		owner = ref.page.id
+		owner = ref.page.ID()
 	} else if ref.owner != nil {
 		owner = ref.owner.repo.Identity()
 	}

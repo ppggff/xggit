@@ -38,7 +38,7 @@ func (a *App) navigatorVisit(v navCandidate) (navVisit, bool) {
 		if id.key == "" {
 			return navVisit{}, false
 		}
-		b.PageKind = v.Page.kind
+		b.PageKind = v.Page.Kind()
 		b.Target, b.Path, b.TargetVersion = id.key, id.path, id.version
 		b.PageTarget = navigator.CaptureTarget(id.target)
 		b.Worktree = v.Page.repo.Path
@@ -155,7 +155,7 @@ func (a *App) executeNavigator(v navCandidate) {
 			owner = a.current()
 		}
 		if owner != nil && owner.current() != nil {
-			args.Page = owner.current().id
+			args.Page = owner.current().ID()
 		}
 	}
 	var candidate *navCandidate
@@ -206,22 +206,22 @@ func (a *App) rememberLoadedReadingPage(p *page) {
 		if p.primaryJob.Busy || p.detailJob.Busy || p.primaryJob.Err != "" || p.detailJob.Err != "" {
 			return
 		}
-		if p.kind == pagekind.Tag && !p.tagContent.Loaded() {
+		if p.Kind() == pagekind.Tag && !p.tagContent.Loaded() {
 			return
 		}
-		if p.kind.Traits().ScopedHistory && p.timeline.Len() == 0 && !p.primaryJob.Completed {
+		if p.Kind().Traits().ScopedHistory && p.timeline.Len() == 0 && !p.primaryJob.Completed {
 			return
 		}
-		if p.kind == pagekind.Blame && !p.blame.Shown() {
+		if p.Kind() == pagekind.Blame && !p.blame.Shown() {
 			return
 		}
-		if p.kind == pagekind.History {
-			if historyread.FixedRevision(p.commit.OID) {
-				a.rememberNavigator(navCandidate{Kind: "commit", Target: p.commit.OID, Title: p.commit.Subject(), Owner: s, Common: p.repo.Identity(), Worktree: p.repo.Path})
+		if p.Kind() == pagekind.History {
+			if historyread.FixedRevision(p.CommitID()) {
+				a.rememberNavigator(navCandidate{Kind: "commit", Target: p.CommitID(), Title: p.CommitSubject(), Owner: s, Common: p.repo.Identity(), Worktree: p.repo.Path})
 			}
 			return
 		}
-		a.rememberNavigator(navCandidate{Kind: "page", Owner: s, Page: p, Common: p.repo.Identity(), Worktree: p.repo.Path, Title: p.title})
+		a.rememberNavigator(navCandidate{Kind: "page", Owner: s, Page: p, Common: p.repo.Identity(), Worktree: p.repo.Path, Title: p.Title()})
 		return
 	}
 }
@@ -261,7 +261,7 @@ func navigatorCommand(v navCandidate) (string, feature.Destination) {
 			return "navigation.recent.open", args
 		}
 		if v.Page != nil {
-			args.Page = v.Page.id
+			args.Page = v.Page.ID()
 		}
 		return "page.activate", args
 	case "worktree":
@@ -273,7 +273,7 @@ func navigatorCommand(v navCandidate) (string, feature.Destination) {
 	case "branch", "remote", "tag", "commit":
 		args.Target = v.Target
 		if v.Owner != nil && v.Owner.current() != nil {
-			args.Page = v.Owner.current().id
+			args.Page = v.Owner.current().ID()
 		}
 		if v.Kind == "tag" && v.Owner != nil && !refname.HasHistory(v.Owner.refs, v.Target) {
 			args.Repository, args.Worktree = v.Owner.repo.Identity(), v.Worktree
@@ -287,7 +287,7 @@ func navigatorCommand(v navCandidate) (string, feature.Destination) {
 		}
 		if v.Owner != nil && v.Owner.current() != nil {
 			args.Repository = v.Owner.repo.Identity()
-			args.Page = v.Owner.current().id
+			args.Page = v.Owner.current().ID()
 			args.Worktree = v.Worktree
 			for _, r := range v.Owner.refs {
 				if r.Name == v.Target && r.IsCommit() {

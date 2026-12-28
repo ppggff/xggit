@@ -86,7 +86,7 @@ func buildCommandAvailabilityProfiles(features []registeredFeature) map[feature.
 		if a.workspaceModalOpen() {
 			return "请先关闭当前面板"
 		}
-		if a.page.kind == pagekind.Search {
+		if a.page.Kind() == pagekind.Search {
 			return a.searchHost().Page().Blocked()
 		}
 		return historyResultsDisabled(a.page, d.ID)

@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 	"unicode/utf8"
+	"xggit/internal/feature/history"
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
@@ -38,9 +39,9 @@ func restoreQueryFixture(t *testing.T, a *App, p *page, wait func(cmdexec.Result
 	if err = json.Unmarshal(data, &saved); err != nil {
 		t.Fatal(err)
 	}
-	q := newPage(p.repo, p.title, p.kind)
+	q := newPage(p.repo, p.Title(), p.Kind())
 	applyPageInputs(q, saved)
-	q.primary.begin(primaryTarget{saved: &saved, unverified: true}, q.primaryJob.Seq)
+	q.primary = q.primary.Begin(primaryTarget{saved: &saved, unverified: true}, q.primaryJob.Seq)
 	a.current().pages.Replace(a.current().pages.Index(), q)
 	readRun(t, a, wait, "page.refresh", cmdexec.Empty{})
 	return q
@@ -60,7 +61,7 @@ func TestFailedQueriesRestoreRefreshAndRetryWithoutSubmittingDraft(t *testing.T)
 				readRun(t, a, wait, "code.search", historyExample{Query: cmdexec.Text("new")})
 				p = a.current().current()
 				q := newPage(p.repo, "代码搜索测试", "search")
-				q.sourceRev = p.sourceRev
+				q.installPageState(q.WithRevision(p.SourceRevision()))
 				a.current().pages.Replace(a.current().pages.Index(), q)
 				p = q
 				submitRecoveryCodeUI(t, a, p, "[", true)
@@ -146,7 +147,7 @@ func TestFailedCodeQueryKeepsPreviousSuccessAcrossRestore(t *testing.T) {
 	p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("C draft 未提交").WithRegexp(false))
 	p = restoreQueryFixture(t, a, p, wait)
 	applied := appliedCodeQueryState(p)
-	if applied == nil || applied.Text != "new" || applied.Regexp || applied.Revision != p.sourceRev {
+	if applied == nil || applied.Text != "new" || applied.Regexp || applied.Revision != p.SourceRevision() {
 		t.Fatal("applied code query not exposed independently", applied)
 	}
 	if p.search.Query().Text != "new" || len(p.search.Matches()) == 0 || p.timeline.Draft().Text() != "C draft 未提交" || failedQuery(p) == nil {
@@ -160,7 +161,7 @@ func TestFailedCodeQueryKeepsPreviousSuccessAcrossRestore(t *testing.T) {
 func TestHistoryEmptySuccessRefreshKeepsAppliedQuery(t *testing.T) {
 	a, p, wait := readingFixture(t)
 	readRun(t, a, wait, "history.search", historyMenuInput{Query: cmdexec.Text("NO_SUCH_COMMIT_MESSAGE"), Kind: "message"})
-	if p.timeline.Len() != 0 || p.commit.OID != "" {
+	if p.timeline.Len() != 0 || p.CommitID() != "" {
 		t.Fatal("fixture not empty")
 	}
 	p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("Second"))
@@ -171,7 +172,7 @@ func TestHistoryEmptySuccessRefreshKeepsAppliedQuery(t *testing.T) {
 }
 func TestQueryFailureDetachedStateTokenAndUI(t *testing.T) {
 	a, _, p, tt := keyboardFixture(t)
-	p.restoreQueryStatus(&QueryFailure{Kind: "history", Query: gitread.Query{Text: "[", Kind: "提交信息", Regexp: true, Tips: []string{"a"}}, Error: "invalid expression"}, nil)
+	p.queries = history.RestoreQueries(&QueryFailure{Kind: "history", Query: gitread.Query{Text: "[", Kind: "提交信息", Regexp: true, Tips: []string{"a"}}, Error: "invalid expression"}, nil)
 	one := a.UIState()
 	two := a.UIState()
 	if one.Token != two.Token {
@@ -193,10 +194,10 @@ func TestQueryFailureDetachedStateTokenAndUI(t *testing.T) {
 	p.primaryJob.Busy = true
 	p.primaryJob.Result = "running"
 	generation := p.primaryJob.Seq
-	commit := p.commit.OID
+	commit := p.CommitID()
 	draft := p.timeline.Draft().Text()
 	themeRun(t, a, "page.cancel", cmdexec.Empty{})
-	if p.primaryJob.Busy || p.commit.OID != commit {
+	if p.primaryJob.Busy || p.CommitID() != commit {
 		t.Fatal("history query cancellation lost reading state")
 	}
 	a.completeTask(&p.primaryJob, generation, func() { p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("late result")) }, errors.New("late error"), cmdkernel.DiscardCanceledRead)
@@ -275,12 +276,12 @@ func TestFailedQueryTerminalStateSurvivesNavigation(t *testing.T) {
 	a, p, wait := readingFixture(t)
 	failQueryCommand(t, a, wait, "history.search", historyMenuInput{Query: cmdexec.Text("["), Kind: "message", Regexp: cmdexec.Bool(true)})
 	p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("later draft").WithRegexp(false))
-	readRun(t, a, wait, "history.locate", historyMenuInput{Target: p.commit.OID})
+	readRun(t, a, wait, "history.locate", historyMenuInput{Target: p.CommitID()})
 	if failedQuery(p) == nil {
 		t.Fatal("location discarded completed failure")
 	}
 	readRun(t, a, wait, "history.search", historyMenuInput{Query: cmdexec.Text("Second"), Kind: "message", Regexp: cmdexec.Bool(false)})
-	readRun(t, a, wait, "history.locate", historyMenuInput{Target: p.commit.OID})
+	readRun(t, a, wait, "history.locate", historyMenuInput{Target: p.CommitID()})
 	p.primaryJob.Stop()
 	if failedQuery(p) != nil || capturePage(p).FailedQuery != nil {
 		t.Fatal("navigation resurrected old failure")
@@ -296,7 +297,7 @@ func TestFailedSearchCloseUndoAndFreshAppRestore(t *testing.T) {
 	closePageForTest(t, a, a.current())
 	readRun(t, a, wait, "history.undo", cmdexec.Empty{})
 	p = a.current().current()
-	if p.kind != "search" || p.timeline.Draft().Text() != "C draft 未提交" || failedQuery(p) == nil || p.search.Query().Text != "new" {
+	if p.Kind() != "search" || p.timeline.Draft().Text() != "C draft 未提交" || failedQuery(p) == nil || p.search.Query().Text != "new" {
 		t.Fatal("close undo lost query states", capturePage(p))
 	}
 	a.captureSessions()

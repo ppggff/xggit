@@ -170,7 +170,7 @@ func TestReadFilePreservesGitFunctionHeaders(t *testing.T) {
 	}
 	s.repo = r
 	s.pages = workspacenav.Of(p)
-	p.file, p.currentPath = f, f.Path
+	p.installPageState(p.WithFile(f).WithPath(f.Path))
 	queue := make(chan func(), 4)
 	a.uiPost = func(fn func()) { queue <- fn }
 	for _, layout := range []editor.DiffLayout{editor.DiffSplit, editor.DiffUnified} {

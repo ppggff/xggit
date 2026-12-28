@@ -268,10 +268,10 @@ func TestValuesAreReplacedNotChanged(t *testing.T) {
 		}
 	}
 	write("go.mod", "module xggit\n\ngo 1.27\n")
-	write("internal/target/target.go", "package target\ntype Target struct { Path string; Names []string }\nfunc (t *Target) Clear() { t.Path = \"\" }\ntype Repo struct { Head string }\nfunc (r *Repo) Read() {}\n")
+	write("internal/target/target.go", "package target\ntype State struct { index int }\ntype Target struct { Path string; Names []string }\nfunc (t *Target) Clear() { t.Path = \"\" }\ntype Repo struct { Head string }\nfunc (r *Repo) Read() {}\n")
 	write("internal/app/state.go", `package app
 import "xggit/internal/target"
-type pageState struct { mode int; repo *target.Repo; target.Target }
+type pageState struct { mode int; repo *target.Repo; target.Target;target.State }
 type page struct { pageState; row int }
 func (s pageState) withMode(mode int) pageState { s.mode = mode; return s }
 func (s pageState) withPath(path string) pageState { s.Target.Path, s.Names = path, append([]string(nil), s.Names...); s.Clear(); return s }
@@ -280,7 +280,11 @@ func (s pageState) withPath(path string) pageState { s.Target.Path, s.Names = pa
 		`func f(p *page) { p.pageState = p.withMode(1); p.row++; p.repo.Read() }`:       "",
 		`func f(p, q *page) { q.pageState, q.row = p.pageState.withMode(1), p.mode }`:   "",
 		`func f(p *page) *page { return &page{pageState: pageState{mode: p.mode}} }`:    "",
+		`func f(p,q *page){p.State=q.State}`:                                            "app.go:2 writes pageState.State in place",
+		`func f(p *page){_= &p.State}`:                                                  "app.go:2 writes pageState.State in place",
+		`func f(p *page){_= p.State}`:                                                   "",
 		`func f(p *page) { p.mode = 1 }`:                                                "app.go:2 writes pageState.mode in place",
+		`func f(p, q *page) { *(p.repo) = *q.repo }`:                                    "app.go:2 writes pageState.repo in place",
 		`func f(p *page) { p.pageState.mode++ }`:                                        "app.go:2 writes pageState.mode in place",
 		`func f(p *page) { p.Path = "" }`:                                               "app.go:2 writes pageState.Target in place",
 		`func f(p *page) { p.Target.Path = "" }`:                                        "app.go:2 writes pageState.Target in place",

@@ -59,7 +59,7 @@ func TestFileListPendingSelectionAndCursor(t *testing.T) {
 			}
 			oldPage.Cursor = during["nextCursor"].(string)
 			f.call(t, "cli.object", oldPage, 0, "cursor_expired")
-			if f.selectedFileRow(t)["path"] != installed || p.displayedReading() != original || p.currentPath != installed {
+			if f.selectedFileRow(t)["path"] != installed || p.displayedReading() != original || p.CurrentPath() != installed {
 				t.Fatal("late delivery replaced the installed file")
 			}
 		})
@@ -112,7 +112,7 @@ func TestFileListTreeStatusDoesNotChangeSource(t *testing.T) {
 		}
 	}
 	check("M")
-	request := a.ExecuteUICommand(a.pageExportRequest("comparison.configure", compareExample{IgnoreSpace: cmdexec.Bool(!p.Comparison.IgnoreSpace)}))
+	request := a.ExecuteUICommand(a.pageExportRequest("comparison.configure", compareExample{IgnoreSpace: cmdexec.Bool(!p.Comparison().IgnoreSpace)}))
 	if request.Status != "accepted" {
 		t.Fatal(request.Status, request.Error)
 	}
@@ -129,10 +129,10 @@ func TestFileListRenameAndSourceOnlyTargets(t *testing.T) {
 	f := newQueryFixture(t)
 	p := f.page
 	row := gitread.File{Path: "new name", OldPath: "old name", Status: "R100"}
-	p.Side, p.preview, p.SinglePath = 1, 1, row.Path
+	p.installPageState(p.WithSide(1).WithPreview(1).WithSinglePath(row.Path))
 	check := func(path, rev string) {
 		t.Helper()
-		loc, ok := p.listedTarget(row).fixedAddress(objectRepo{}, p.repo.EmptyTree)
+		loc, ok := p.listedTarget(row).FixedAddress(objectRepo{}.Repository, p.repo.EmptyTree)
 		if !ok || loc.Path != path || loc.Get("rev") != rev {
 			t.Fatal("wrong file row identity", loc, path, rev)
 		}
@@ -141,8 +141,8 @@ func TestFileListRenameAndSourceOnlyTargets(t *testing.T) {
 		}
 	}
 	check("diff/"+row.Path, "")
-	p.mode = 1
-	check("blob/"+row.OldPath, p.Comparison.Old)
+	p.installPageState(p.WithMode(1))
+	check("blob/"+row.OldPath, p.Comparison().Old)
 	p.files = p.files.WithDirectory(files.NewDirectory(files.Read{Key: "fixture"}), true)
-	check("blob/"+row.Path, p.Comparison.New)
+	check("blob/"+row.Path, p.Comparison().New)
 }

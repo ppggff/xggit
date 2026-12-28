@@ -22,15 +22,15 @@ func recordKey(r *gitread.Repo) string {
 	return r.Location()
 }
 func makeSearchRecord(s *session, p *page, q gitread.Query, code bool) search.Record {
-	v := search.Record{Worktree: p.repo.Path, Query: q.Whole(), Mode: search.ModeHistory, FileHistory: p.kind == pagekind.File}
+	v := search.Record{Worktree: p.repo.Path, Query: q.Whole(), Mode: search.ModeHistory, FileHistory: p.Kind() == pagekind.File}
 	if code {
 		v.Mode = search.ModeCode
-		v.Revision = p.sourceRev
+		v.Revision = p.SourceRevision()
 		v.Query = gitread.Query{Kind: "版本代码", Text: q.Text, Regexp: q.Regexp}
 		v.Scope = gitread.Short(v.Revision)
 	} else {
 		if v.FileHistory {
-			v.Revision = p.sourceRev
+			v.Revision = p.SourceRevision()
 		}
 		var names []string
 		for _, id := range q.Tips {
@@ -72,9 +72,9 @@ func prepareRecordedSearch(r *gitread.Repo, v search.Record) *page {
 	p := newPage(r, v.Query.Kind+" · "+v.Query.SearchLabel(), kind)
 	p.installTimeline(p.timeline.WithQuery(v.Query.Whole()))
 	p.installTimeline(p.timeline.WithDraft(p.timeline.Draft().Show(p.timeline.Query())).WithFollow(p.timeline.Criteria().Follow))
-	p.installPageState(p.withRevision(v.Revision))
+	p.installPageState(p.WithRevision(v.Revision))
 	if v.FileHistory {
-		p.installPageState(p.withPath(v.Query.Path))
+		p.installPageState(p.WithPath(v.Query.Path))
 	}
 	p.requestSearchRecord()
 	return p

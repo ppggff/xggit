@@ -13,13 +13,11 @@ func (a *App) captureExecutionReceipts(e *cmdexec.Execution) {
 	a.prepareNavigationProjection(e)
 	a.prepareUndoProjection(e)
 	e.Kernel.OnReceipt = func(r cmdkernel.Receipt) {
-		snapshot := a.commandPublicationState(e, r)
-		a.retainCommandPublication(e, r, snapshot)
-		a.consumeUndoReceipt(e, r)
-		a.consumeNavigationReceipt(e, r)
-		a.observeCatalogActivationSteering(e, r)
-		if sequenceOwnerOf(e) != nil {
-			a.captureSequenceContext(sequenceOwnerOf(e), r, e.Result)
-		}
+		cmdexec.Deliver(e, r, a.commandPublicationState, a.retainCommandPublication,
+			a.consumeUndoReceipt, a.consumeNavigationReceipt, a.observeCatalogActivationSteering, func() {
+				if owner := sequenceOwnerOf(e); owner != nil {
+					a.captureSequenceContext(owner, r, e.Result)
+				}
+			})
 	}
 }

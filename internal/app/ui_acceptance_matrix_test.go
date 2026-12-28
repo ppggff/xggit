@@ -98,7 +98,7 @@ func TestUIAcceptanceMatrix(t *testing.T) {
 		}
 		readRun(t, a, wait, "workspace.open", cmdexec.Empty{})
 		capture(t, "workspace", a, a.view, "通知记录")
-		readRun(t, a, wait, "page.activate", cmdexec.Address{Page: p.id})
+		readRun(t, a, wait, "page.activate", cmdexec.Address{Page: p.ID()})
 		readRun(t, a, wait, "code.search", historyExample{Query: cmdexec.Text("hello")})
 		capture(t, "search", a, a.view, "通知记录")
 	})
@@ -119,9 +119,9 @@ func TestUIAcceptanceMatrix(t *testing.T) {
 	})
 	t.Run("collaboration", func(t *testing.T) {
 		a, p, wait := collaborationFixture(t)
-		key := "thread:commit:" + p.commit.OID
+		key := "thread:commit:" + p.CommitID()
 		collabRun(t, a, p, "collaboration.view", collaboration.Request{Kind: "edit", Target: key})
-		draft, _, err := discussion.DraftRequest(a.collaboration.store.Snapshot(), a.collaborationSpace(a.current()), p.id, key)
+		draft, _, err := discussion.DraftRequest(a.collaboration.store.Snapshot(), a.collaborationSpace(a.current()), p.ID(), key)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -133,7 +133,7 @@ func TestUIAcceptanceMatrix(t *testing.T) {
 		collabRun(t, a, p, "todo.create", collaboration.Request{Title: "核对文件预览与提交历史"})
 		editor := "todo:new-composite"
 		collabRun(t, a, p, "collaboration.view", collaboration.Request{Kind: "edit", Target: editor})
-		req, cmd, err := discussion.DraftRequest(a.collaboration.store.Snapshot(), a.collaborationSpace(a.current()), p.id, editor)
+		req, cmd, err := discussion.DraftRequest(a.collaboration.store.Snapshot(), a.collaborationSpace(a.current()), p.ID(), editor)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -220,7 +220,7 @@ func TestUIAcceptanceMatrix(t *testing.T) {
 func TestCommentDraftKeepsDiffNavigationClear(t *testing.T) {
 	a, p, _ := collaborationFixture(t)
 	height := a.prefs.History
-	key := "thread:commit:" + p.commit.OID
+	key := "thread:commit:" + p.CommitID()
 	collabRun(t, a, p, "collaboration.view", collaboration.Request{Kind: "edit", Target: key})
 	tt := ui.NewTester(a.view, 1280, 800)
 	for _, v := range []struct{ w, h, zoom int }{{760, 510, 100}, {1080, 690, 150}, {1280, 800, 100}} {

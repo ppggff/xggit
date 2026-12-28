@@ -118,7 +118,7 @@ func TestCatalogSourcePreparationFencesRuntimeReplacementAndKeepsBusyUndo(t *tes
 	}
 	p.timeline = p.timeline.WithSelected(kept)
 	replacement := newPage(p.repo, "replacement with same public ID", "history")
-	replacement.id = p.id
+	replacement.installPageState(replacement.WithID(p.ID()))
 	s.pages.Replace(0, replacement)
 	if a.catalogSourceOwnersValid(v) {
 		t.Fatal("replacement page reused the original source lease")

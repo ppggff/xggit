@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 	"xggit/internal/feature"
+	"xggit/internal/feature/navigator"
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/feature/search"
@@ -134,9 +135,9 @@ func TestSelectingMatchesElsewhereKeepsWhatIsOpening(t *testing.T) {
 		s := a.current()
 		args := func(row int) cmdexec.Payload {
 			hit := p.search.Matches()[row]
-			v := searchExample{Page: p.id, Repository: s.repo.Identity(), Path: hit.Path, Line: strconv.Itoa(hit.Line)}
+			v := searchExample{Page: p.ID(), Repository: s.repo.Identity(), Path: hit.Path, Line: strconv.Itoa(hit.Line)}
 			if command == "search.navigate" {
-				v = searchExample{Page: p.id, Repository: s.repo.Identity(), Direction: "next"}
+				v = searchExample{Page: p.ID(), Repository: s.repo.Identity(), Direction: "next"}
 			}
 			return v
 		}
@@ -201,13 +202,13 @@ func TestSearchPageLetsGo(t *testing.T) {
 func TestWhichCodeSearchesAreRecorded(t *testing.T) {
 	a, p, wait := resultSearchFixture(t)
 	records := func() []search.Record { return a.prefs.Searches[recordKey(p.repo)] }
-	if got := records(); len(got) == 0 || !got[0].Code() || got[0].Query.Text != "e" || got[0].Revision != p.sourceRev {
+	if got := records(); len(got) == 0 || !got[0].Code() || got[0].Query.Text != "e" || got[0].Revision != p.SourceRevision() {
 		t.Fatal("the search was not recorded", got)
 	}
 	ran := func(command string, args searchExample, status, body string, count, kept int) {
 		t.Helper()
 		delete(a.prefs.Searches, recordKey(p.repo))
-		args.Page, args.Repository = p.id, p.repo.Identity()
+		args.Page, args.Repository = p.ID(), p.repo.Identity()
 		p.fileJob.Busy = true
 		r := wait(a.ExecuteUICommand(a.pageCommandRequest(command, string(cmdexec.EncodeArgs(args)))))
 		var got *bodySummary
@@ -240,15 +241,15 @@ func TestWaitingSearchPageIsNotTakenForAReadOne(t *testing.T) {
 	a, p, _ := resultSearchFixture(t)
 	s := a.current()
 	p.searchJob.Stop()
-	waiting := newPage(p.repo, p.title, p.kind)
+	waiting := newPage(p.repo, p.Title(), p.Kind())
 	waiting.search = waiting.search.Awaiting(search.Target{Query: p.search.Query()})
 	if readingPending(p) || !readingPending(waiting) {
 		t.Fatal("which page is still to be read", readingPending(p), readingPending(waiting))
 	}
-	other := newPage(p.repo, "other", p.kind)
+	other := newPage(p.repo, "other", p.Kind())
 	s.pages.Append(other)
 	s.pages.Select(other)
-	if !preferReader(s, waiting, p) || preferReader(s, p, waiting) {
+	if !navigator.PreferReader(waiting, p, s.showsReader, readingPending) || navigator.PreferReader(p, waiting, s.showsReader, readingPending) {
 		t.Error("the page without results is preferred")
 	}
 

@@ -12,7 +12,7 @@ import (
 	"xggit/internal/pagekind"
 )
 
-func pageFocusKey(p *page, name string) string { return keyboard.PageKey(p.id, name) }
+func pageFocusKey(p *page, name string) string { return keyboard.PageKey(p.ID(), name) }
 
 func (a *App) keyboardPlace() keyboard.Place {
 	v := keyboard.Place{Covered: a.workspaceModalOpen(), Palette: a.commandPanel.Open()}
@@ -26,11 +26,11 @@ func (a *App) keyboardPlace() keyboard.Place {
 		return v
 	}
 	return v.WithPage(keyboard.PageFacts{
-		ID: p.id, Kind: p.kind, Restoring: p.restorePending(),
-		Commits: p.hasCommitTable(), HasChoice: p.commit.OID != "", Loading: p.loadingSnapshot,
+		ID: p.ID(), Kind: p.Kind(), Restoring: p.restorePending(),
+		Commits: p.hasCommitTable(), HasChoice: p.CommitID() != "", Loading: p.loadingSnapshot,
 		Subset: p.search.HasSubset(), ContextReady: p.search.Ready(), SearchBusy: p.searchJob.Busy, SearchFailed: p.searchJob.Err != "",
 		FileBusy: p.fileJob.Busy, Large: p.fileBody.Large(), Module: p.fileBody.HasModule(), HasFiles: p.files.Len() > 0, FileFailed: p.fileJob.Err != "",
-		Preview: p.preview,
+		Preview: p.Preview(),
 	}, p.hasDiff, p.hasSource)
 }
 
@@ -44,12 +44,12 @@ func (a *App) workspaceFocusIdentity(target, key string) string {
 	p := s.current()
 	site := keyboard.FocusSite{Source: s.repo.Identity(), Epoch: s.commandEpoch, HasPage: p != nil}
 	if p != nil {
-		site.Page, site.Incarnation = p.id, p.commandInstance
+		site.Page, site.Incarnation = p.ID(), p.commandInstance
 	}
 	return site.Identity(target, key, func() keyboard.Content {
-		return keyboard.Content{Document: a.fileBodyDocumentIdentity(p), File: p.fileJob.Seq, Detail: p.detailJob.Seq, Preview: p.preview}
+		return keyboard.Content{Document: a.fileBodyDocumentIdentity(p), File: p.fileJob.Seq, Detail: p.detailJob.Seq, Preview: p.Preview()}
 	}, func() keyboard.SearchContext {
-		return keyboard.SearchContext{Row: fmt.Sprint(p.search.Row()), File: p.currentPath, Seq: p.searchJob.Seq}
+		return keyboard.SearchContext{Row: fmt.Sprint(p.search.Row()), File: p.CurrentPath(), Seq: p.searchJob.Seq}
 	})
 }
 
@@ -166,11 +166,11 @@ func (w keyboardWindow) Rows() string {
 	if p != nil && p.hasCommitTable() && (p.hasComparisonTable() || p.timeline.Find().Enabled) {
 		return cmdkernel.Key([]any{p.historyListProjection().key, p.activeHistoryFind()})
 	}
-	if p == nil || p.kind != pagekind.Search {
+	if p == nil || p.Kind() != pagekind.Search {
 		return ""
 	}
 	first := p.search.ListKey()
-	return cmdkernel.Key([]any{p.commandInstance, p.primaryJob.Seq, p.sourceRev, first, p.search.Count(), p.search.Query().Text, p.search.Query().Regexp})
+	return cmdkernel.Key([]any{p.commandInstance, p.primaryJob.Seq, p.SourceRevision(), first, p.search.Count(), p.search.Query().Text, p.search.Query().Regexp})
 }
 
 func (a *App) workspaceModalOpen() bool {

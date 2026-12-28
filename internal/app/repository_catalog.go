@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"xggit/internal/feature/workspace"
 
 	"xggit/internal/feature/catalog"
 	"xggit/internal/feature/connections"
@@ -46,7 +47,7 @@ func (a *App) loadCatalog() {
 // They are not logged or exposed by UI state.
 func catalogLegacyFiles() (map[string][]byte, error) {
 	files := map[string][]byte{}
-	for name, source := range map[string]string{"settings.json": prefPath(), "session.json": filepath.Join(workspacePath(), "session.json")} {
+	for name, source := range map[string]string{"settings.json": prefPath(), "session.json": filepath.Join(workspace.Directory(prefPath()), "session.json")} {
 		f, err := os.Open(source)
 		if errors.Is(err, os.ErrNotExist) {
 			continue

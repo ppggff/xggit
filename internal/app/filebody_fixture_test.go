@@ -36,7 +36,7 @@ func setBodySourceFixture(p *page, state *stdreader.State) {
 		reading.Code = state.SnapshotReading()
 	}
 	if values.SourcePath == "" {
-		values.SourcePath = p.currentPath
+		values.SourcePath = p.CurrentPath()
 	}
 	if values.SourcePath == "" {
 		values.SourcePath = "fixture.txt"
@@ -69,19 +69,19 @@ func setBodyDiffFixture(p *page, state *stdreader.DiffState) {
 
 // Original Git patch fixtures remain explicit, including compact metadata.
 func installFileBodyFixture(p *page, original ...editor.FilePatch) {
-	if p.currentPath == "" {
-		p.currentPath = "fixture.txt"
+	if p.CurrentPath() == "" {
+		p.installPageState(p.WithPath("fixture.txt"))
 	}
 	if p.files.Len() == 0 {
-		p.files = p.files.WithFiles([]gitread.File{{Path: p.currentPath, Status: "M"}}, p.mode == 1)
-		p.file = p.files.Files()[0]
+		p.files = p.files.WithFiles([]gitread.File{{Path: p.CurrentPath(), Status: "M"}}, p.Mode() == 1)
+		p.installPageState(p.WithFile(p.files.Files()[0]))
 	}
 	document := p.bodyDocumentValue()
 	values := document.Values()
 	patch, _ := document.Patch()
 	headers := document.Headers()
 	if values.SourcePath == "" {
-		values.SourcePath = p.currentPath
+		values.SourcePath = p.CurrentPath()
 	}
 	if len(original) > 0 {
 		patch = original[0]

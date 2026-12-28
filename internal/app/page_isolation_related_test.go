@@ -18,29 +18,29 @@ func TestPageIsolationRelatedReferencesCreatesIndependentHistory(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	readRun(t, a, wait, "history.scope", historyMenuInput{Page: p.id, Mode: "only", Target: main})
+	readRun(t, a, wait, "history.scope", historyMenuInput{Page: p.ID(), Mode: "only", Target: main})
 	p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("unsubmitted draft"))
 	p.sidebar = p.sidebar.WithFilter("original")
 	before := capturePage(p)
-	result := wait(a.ExecuteUICommand(commandRequest("history.related.open", string(cmdexec.EncodeArgs(tabExample{Page: p.id, Target: root})))))
+	result := wait(a.ExecuteUICommand(commandRequest("history.related.open", string(cmdexec.EncodeArgs(tabExample{Page: p.ID(), Target: root})))))
 	q := s.current()
 	if result.Status != "completed" {
-		t.Fatalf("%s: error=%+v detail=%s comparison=%+v commit=%+v", result.Status, result.Error, q.detailJob.Err, q.Comparison, q.commit)
+		t.Fatalf("%s: error=%+v detail=%s comparison=%+v commit=%+v", result.Status, result.Error, q.detailJob.Err, q.Comparison(), q.Commit())
 	}
-	if q == p || q.kind != "history" || q.timeline.ReferenceMode() != "selected" || !q.timeline.Included()[main] || !q.timeline.Included()[topic] || len(q.timeline.Included()) != 2 || q.relatedOrigin != root || q.sidebar.Filter() != "" || q.sidebar.Mode() != "选定引用" || q.timeline.Draft().Text() != "" || q.commit.OID != root {
-		t.Fatalf("wrong new page: kind=%s included=%v selected=%s result=%s", q.kind, q.timeline.Included(), q.commit.OID, result.Status)
+	if q == p || q.Kind() != "history" || q.timeline.ReferenceMode() != "selected" || !q.timeline.Included()[main] || !q.timeline.Included()[topic] || len(q.timeline.Included()) != 2 || q.relatedOrigin != root || q.sidebar.Filter() != "" || q.sidebar.Mode() != "选定引用" || q.timeline.Draft().Text() != "" || q.CommitID() != root {
+		t.Fatalf("wrong new page: kind=%s included=%v selected=%s result=%s", q.Kind(), q.timeline.Included(), q.CommitID(), result.Status)
 	}
 	if !reflect.DeepEqual(before, capturePage(p)) {
 		t.Fatal("new page changed source")
 	}
-	saved := decodeAppSavedPage(encodeAppSavedPage(capturePage(q)))
+	saved := checkpoints.page.Decoded(checkpoints.page.Encoded(capturePage(q)))
 	restored := newPage(q.repo, "restore", "history")
 	applyPageInputs(restored, saved)
 	if restored.relatedOrigin != root || restored.sidebar.Mode() != "选定引用" || !reflect.DeepEqual(restored.timeline.Included(), q.timeline.Included()) {
 		t.Fatal("related context not durable")
 	}
 	creationGit(t, p.repo.Path, "branch", "added-later", root)
-	readRun(t, a, wait, "page.refresh", cmdexec.Address{Page: q.id})
+	readRun(t, a, wait, "page.refresh", cmdexec.Address{Page: q.ID()})
 	if len(q.timeline.Included()) != 2 || q.timeline.Included()["refs/heads/added-later"] {
 		t.Fatal("refresh recomputed related set")
 	}
@@ -65,12 +65,12 @@ func TestPageIsolationRelatedReferencesBackgroundAndCancellation(t *testing.T) {
 			s.pages.SelectAt(1)
 			p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("source draft"))
 			before := capturePage(p)
-			result := a.ExecuteUICommand(commandRequest("history.related.open", string(cmdexec.EncodeArgs(tabExample{Page: p.id, Target: p.repo.Head}))))
+			result := a.ExecuteUICommand(commandRequest("history.related.open", string(cmdexec.EncodeArgs(tabExample{Page: p.ID(), Target: p.repo.Head}))))
 			if result.Status != "accepted" {
 				t.Fatalf("start: %s %+v", result.Status, result.Error)
 			}
 			if cancel {
-				stopped := a.ExecuteUICommand(commandRequest("page.cancel", string(cmdexec.EncodeArgs(cmdexec.Address{Page: p.id}))))
+				stopped := a.ExecuteUICommand(commandRequest("page.cancel", string(cmdexec.EncodeArgs(cmdexec.Address{Page: p.ID()}))))
 				if stopped.Status != "completed" {
 					t.Fatalf("cancel: %s %+v", stopped.Status, stopped.Error)
 				}
@@ -106,7 +106,7 @@ func TestPageIsolationRelatedReferencesEmptyAndFailureKeepSource(t *testing.T) {
 				}
 				target = strings.TrimSpace(string(out))
 			}
-			result := wait(a.ExecuteUICommand(commandRequest("history.related.open", string(cmdexec.EncodeArgs(tabExample{Page: p.id, Target: target})))))
+			result := wait(a.ExecuteUICommand(commandRequest("history.related.open", string(cmdexec.EncodeArgs(tabExample{Page: p.ID(), Target: target})))))
 			if s.pages.Len() != 1 || s.current() != p || !reflect.DeepEqual(before, capturePage(p)) {
 				t.Fatal("empty/failed lookup changed source")
 			}

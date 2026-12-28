@@ -5,6 +5,7 @@ import (
 	"maps"
 	"reflect"
 	"xggit/internal/cmdkernel"
+	"xggit/internal/gitread"
 	"xggit/internal/workspacesnapshot"
 )
 
@@ -52,4 +53,27 @@ func ClosedSnapshot[T any](v T) *T {
 		return nil
 	}
 	return &copy
+}
+
+// ValidClosed checks the detached record before reading its page ID.
+func ValidClosed[S any](id string, s *S, index int, execute bool, pageID func(*S) string) bool {
+	return s != nil && (ClosedPage{}).Valid(id, pageID(s), index, execute)
+}
+
+// Reopening clones only an actual reopen. Redo is bound to an existing
+// live page, never to a copy of the saved page.
+func Reopening[S any](redo bool, closed *S, clone func(S) (S, error)) (*S, error) {
+	if redo {
+		return nil, nil
+	}
+	saved, err := clone(*closed)
+	if err != nil {
+		return nil, err
+	}
+	return &saved, nil
+}
+func PageRepository(path string, owner *gitread.Repo) *gitread.Repo {
+	repo := gitread.Placeholder(path)
+	repo.Common, repo.Endpoint = owner.Common, owner.Endpoint
+	return repo
 }

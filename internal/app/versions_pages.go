@@ -77,8 +77,8 @@ func (r versionsRepository) Source() versions.Source {
 
 func (r versionsRepository) Shown() string {
 	if p := r.s.current(); p != nil {
-		if historyread.FixedRevision(p.commit.OID) {
-			return p.commit.OID
+		if historyread.FixedRevision(p.CommitID()) {
+			return p.CommitID()
 		}
 		if rev := codeSearchRevision(r.s, p); historyread.FixedRevision(rev) {
 			return rev

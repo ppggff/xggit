@@ -55,7 +55,11 @@ func TestNavigationLoadingAndLimit(t *testing.T) {
 
 func TestNavigationKeepsDistinctReadingTargetsOnSamePage(t *testing.T) {
 	p := newPage(&gitread.Repo{Path: "/repo"}, "comparison", "compare")
-	p.commit.OID = "new"
+	{
+		updatedCommit := p.Commit()
+		updatedCommit.OID = "new"
+		p.installPageState(p.WithCommit(updatedCommit))
+	}
 	base := readtarget.ReadingTarget{Comparison: gitread.Comparison{Old: "old", New: "new"}, SinglePath: "a.txt"}
 	p.installTarget(base)
 	trail := navigation{}
@@ -177,8 +181,8 @@ func TestNavigationReleasesDiscardedWindows(t *testing.T) {
 func TestNavigationReconcileSharesCompletedWindows(t *testing.T) {
 	a, s, p := selectionFixture(t, 3, 40)
 	p.timeline = p.timeline.WithRow(0)
-	p.commit = p.timeline.Commits()[0]
-	p.currentPath = "original.txt"
+	p.installPageState(p.WithCommit(p.timeline.Commits()[0]))
+	p.installPageState(p.WithPath("original.txt"))
 	n := &s.navigation
 	*n = pushVisit(*n, currentVisit(p))
 	first := n.At(0).saved
@@ -191,7 +195,7 @@ func TestNavigationReconcileSharesCompletedWindows(t *testing.T) {
 		p.timeline = p.timeline.WithQuery(nextQuery)
 	}
 	p.timeline = p.timeline.WithCommits(p.timeline.Commits()[:1:1])
-	p.currentPath = "new.txt"
+	p.installPageState(p.WithPath("new.txt"))
 	*n = pushVisit(*n, currentVisit(p))
 	p.timeline = p.timeline.WithSeries(history.PublishedSeries(data))
 	a.reconcileNavigationPage(p, true)
@@ -237,14 +241,14 @@ func TestNavigationComparisonAndClosedForwardPage(t *testing.T) {
 
 func TestEmptyHistoryDropsPreviousVersionIdentity(t *testing.T) {
 	p := newPage(&gitread.Repo{Path: "/repo"}, "history", "history")
-	p.commit = gitread.Commit{OID: "tip"}
-	p.Comparison = gitread.Comparison{Old: "base", New: "tip"}
-	p.currentPath = "stale.go"
-	p.file = gitread.File{Path: "stale.go"}
-	p.files = p.files.WithFiles([]gitread.File{p.file}, p.mode == 1)
+	p.installPageState(p.WithCommit(gitread.Commit{OID: "tip"}))
+	p.installPageState(p.WithComparison(gitread.Comparison{Old: "base", New: "tip"}))
+	p.installPageState(p.WithPath("stale.go"))
+	p.installPageState(p.WithFile(gitread.File{Path: "stale.go"}))
+	p.files = p.files.WithFiles([]gitread.File{p.File()}, p.Mode() == 1)
 	p.clearCommitDetails("empty")
 	v := capturePage(p)
-	if v.Commit != "" || v.Comparison.New != "" || v.CurrentPath != "" || p.file.Path != "" || p.files.Len() != 0 {
+	if v.Commit != "" || v.Comparison.New != "" || v.CurrentPath != "" || p.File().Path != "" || p.files.Len() != 0 {
 		t.Fatal("empty history retained previous version identity")
 	}
 }

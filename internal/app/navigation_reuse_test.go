@@ -54,7 +54,7 @@ func TestLocationFromRestoredReader(t *testing.T) {
 			case "outside", "switch", "cancel":
 				arg = "HEAD"
 			}
-			pending := a.ExecuteUICommand(UICommandRequest{Version: UICommandSchema, Source: "automation", ID: command, Arguments: cmdexec.EncodeArgs(tabExample{Repository: a.repositoryCommandKey(s), Page: reader.id, Target: arg})})
+			pending := a.ExecuteUICommand(UICommandRequest{Version: UICommandSchema, Source: "automation", ID: command, Arguments: cmdexec.EncodeArgs(tabExample{Repository: a.repositoryCommandKey(s), Page: reader.ID(), Target: arg})})
 			if pending.Status != "accepted" {
 				t.Fatal(pending.Status, pending.Error)
 			}
@@ -86,8 +86,8 @@ func TestLocationFromRestoredReader(t *testing.T) {
 				t.Fatal(got.Error)
 			}
 			if target == "outside" {
-				if s.current().kind != "revision" || s.current().commit.Subject() != "Second" || main.parkedReading() != snapshot || main.timeline.Query().Text != "First" {
-					t.Fatal("outside location lost saved scope", s.current().kind, main.timeline.Query())
+				if s.current().Kind() != "revision" || s.current().CommitSubject() != "Second" || main.parkedReading() != snapshot || main.timeline.Query().Text != "First" {
+					t.Fatal("outside location lost saved scope", s.current().Kind(), main.timeline.Query())
 				}
 				return
 			}
@@ -95,14 +95,14 @@ func TestLocationFromRestoredReader(t *testing.T) {
 			if target == "HEAD" {
 				want = "Second"
 			}
-			if s.current() != main || !main.primaryReady || main.parkedReading() != nil || main.detail.next.reading != nil || main.commit.Subject() != want || main.timeline.Selected().Len() != 1 || s.pages.Len() != 2 {
-				t.Fatalf("wrong restored selection: %s, ready %v, %s", s.current().kind, main.primaryReady, main.commit.Subject())
+			if s.current() != main || !main.primaryReady || main.parkedReading() != nil || main.detail.Next().Reading != nil || main.CommitSubject() != want || main.timeline.Selected().Len() != 1 || s.pages.Len() != 2 {
+				t.Fatalf("wrong restored selection: %s, ready %v, %s", s.current().Kind(), main.primaryReady, main.CommitSubject())
 			}
 			if target == "latest" && main.timeline.Query().Text != "First" {
 				t.Fatal("lost saved filter", main.timeline.Query())
 			}
 			a.maintainPageRestores()
-			if main.primaryJob.Busy || pageSnapshot(main).Commit != main.commit.OID {
+			if main.primaryJob.Busy || pageSnapshot(main).Commit != main.CommitID() {
 				t.Fatal("replayed old selection")
 			}
 		})
@@ -114,7 +114,7 @@ func TestCLIShowReusesExactReadingTarget(t *testing.T) {
 	s := a.current()
 	open := showFile(t, a, req, wait)
 	head := p.repo.Head
-	parent := p.commit.Parents[0]
+	parent := p.ParentAt(0)
 	file := automation.GitRequest{Version: "head", Path: "README.md"}
 	source := open(file)
 	count := s.pages.Len()
@@ -127,11 +127,11 @@ func TestCLIShowReusesExactReadingTarget(t *testing.T) {
 		t.Fatal("missing reveal")
 	}
 	file = automation.GitRequest{Old: head, New: head, Path: file.Path}
-	readRun(t, a, wait, "page.activate", cmdexec.Address{Page: p.id})
+	readRun(t, a, wait, "page.activate", cmdexec.Address{Page: p.ID()})
 	if open(file) != source || source.bodyReadingVersion != pos || s.pages.Len() != count {
 		t.Fatal("reopen reset reading")
 	}
-	readRun(t, a, wait, "page.activate", cmdexec.Address{Page: p.id})
+	readRun(t, a, wait, "page.activate", cmdexec.Address{Page: p.ID()})
 	readRun(t, a, wait, "code.search", historyExample{Query: cmdexec.Text("e")})
 	readRun(t, a, wait, "search.select", searchExample{Path: "README.md", Line: "1"})
 	readRun(t, a, wait, "search.open", cmdexec.Empty{})
@@ -195,11 +195,11 @@ func TestRestoredBlameReportsReadyBeforeLocation(t *testing.T) {
 		fileSelectionApply(t, queue)
 	}
 	v := cliUIViewFor(t, a, req)
-	if v.Readiness != "ready" || reader.blame.SelectedLine() != 3 || main.parkedReading() == nil || reader.detail.next.reading != nil {
+	if v.Readiness != "ready" || reader.blame.SelectedLine() != 3 || main.parkedReading() == nil || reader.detail.Next().Reading != nil {
 		t.Fatal(v.Readiness, v.Reason, reader.blame.SelectedLine(), reader.primaryJob.Err)
 	}
 	readRun(t, a, waitReadQueue(a, queue, t), "history.latest", cmdexec.Empty{})
-	if s.current() != main || main.commit.Subject() != "Second" {
+	if s.current() != main || main.CommitSubject() != "Second" {
 		t.Fatal("could not navigate from restored blame")
 	}
 }
@@ -224,7 +224,7 @@ func showFile(t *testing.T, a *App, req automation.Request, wait func(cmdexec.Re
 			t.Fatal(g, r.Error)
 		}
 		var out cli.ShowProjection
-		if err := json.Unmarshal(cliUICall(t, a, req, "result", automation.UIRequest{Operation: id}, ""), &out); err != nil || out.Status != "arrived" || out.Page != s.current().id {
+		if err := json.Unmarshal(cliUICall(t, a, req, "result", automation.UIRequest{Operation: id}, ""), &out); err != nil || out.Status != "arrived" || out.Page != s.current().ID() {
 			t.Fatalf("wrong arrival: %+v, %v", out, err)
 		}
 		return s.current()
@@ -237,12 +237,12 @@ func showFile(t *testing.T, a *App, req automation.Request, wait func(cmdexec.Re
 func dormantReader(t *testing.T, a *App, origin, reader *page) *page {
 	t.Helper()
 	s := a.current()
-	saved := decodeAppSavedPage(encodeAppSavedPage(capturePage(reader)))
+	saved := checkpoints.page.Decoded(checkpoints.page.Encoded(capturePage(reader)))
 	p := newPage(s.repo, saved.Title, saved.Kind)
 	applyPageInputs(p, saved)
 	p.awaitRestore(&saved)
 	s.installSourcePages([]*page{origin, p}, 0, map[string]*page{})
-	if p.fileBody.Model() != nil || p.id != reader.id {
+	if p.fileBody.Model() != nil || p.ID() != reader.ID() {
 		t.Fatal("invalid dormant fixture")
 	}
 	return p
@@ -252,25 +252,25 @@ func TestReadingTargetRestoresInPlace(t *testing.T) {
 	a, p, wait, req, _ := cliUIFixture(t)
 	s := a.current()
 	open := showFile(t, a, req, wait)
-	head, old := p.repo.Head, p.commit.Parents[0]
+	head, old := p.repo.Head, p.ParentAt(0)
 	for _, g := range []automation.GitRequest{
 		{Path: "README.md", New: head, Old: head, Start: 3, End: 3},
 		{Path: "README.md", New: head, Old: old, Side: "old"},
 		{Path: "README.md", New: head, Old: old, Side: "new"},
 		{Old: old, New: head},
 	} {
-		readRun(t, a, wait, "page.activate", cmdexec.Address{Page: p.id})
+		readRun(t, a, wait, "page.activate", cmdexec.Address{Page: p.ID()})
 		source := open(g)
 		n := source.files.Len()
 		orig := dormantReader(t, a, p, source)
 		g.Start, g.End = 0, 0
 		if next := open(g); next != orig || s.pages.Len() != 2 || next.files.Len() != n || readingPending(next) {
-			t.Fatalf("not ready in place: %+v id=%s original=%s pages=%d files=%d want=%d pending=%v", g, next.id, orig.id, s.pages.Len(), next.files.Len(), n, readingPending(next))
+			t.Fatalf("not ready in place: %+v id=%s original=%s pages=%d files=%d want=%d pending=%v", g, next.ID(), orig.ID(), s.pages.Len(), next.files.Len(), n, readingPending(next))
 		}
 		if g.Old == g.New && bodyReaderViewForTest(t, orig, "source").Cursor.Line != 2 {
 			t.Fatal("saved position lost")
 		}
-		if g.Path != "" && (orig.currentPath != g.Path || orig.files.Len() != 1 || orig.SinglePath != g.Path) {
+		if g.Path != "" && (orig.CurrentPath() != g.Path || orig.files.Len() != 1 || orig.SinglePath() != g.Path) {
 			t.Fatal("single-file scope lost")
 		}
 		if g.Side != "" && cliDisplayedTarget(orig).Side != g.Side {
@@ -281,7 +281,7 @@ func TestReadingTargetRestoresInPlace(t *testing.T) {
 			if g.Side != "" && cliDisplayedTarget(orig).Side != g.Side {
 				t.Fatal("refresh side", cliDisplayedTarget(orig).Side, g.Side)
 			}
-			if orig.files.Len() != 1 || orig.currentPath != g.Path {
+			if orig.files.Len() != 1 || orig.CurrentPath() != g.Path {
 				t.Fatal("refresh widened scope")
 			}
 		}
@@ -357,11 +357,11 @@ func TestCLIShowPureRename(t *testing.T) {
 		if side == "old" {
 			want = "other.txt"
 		}
-		if reader.sourcePath != want || reader.hasDiff() || !reader.hasSource() || reader.file.OldPath != "other.txt" || reader.preview != 1 || open(g) != reader {
-			t.Fatal("wrong rename preview", reader.file, reader.sourcePath)
+		if reader.SourcePath() != want || reader.hasDiff() || !reader.hasSource() || reader.File().OldPath != "other.txt" || reader.Preview() != 1 || open(g) != reader {
+			t.Fatal("wrong rename preview", reader.File(), reader.SourcePath())
 		}
 		cold := dormantReader(t, a, p, reader)
-		if open(g) != cold || cold.sourcePath != want || cold.files.Len() != 1 {
+		if open(g) != cold || cold.SourcePath() != want || cold.files.Len() != 1 {
 			t.Fatal("rename target lost")
 		}
 	}
@@ -370,7 +370,7 @@ func TestCLIShowPureRename(t *testing.T) {
 func TestReadingTargetSeparateScopes(t *testing.T) {
 	a, p, wait, req, _ := cliUIFixture(t)
 	open := showFile(t, a, req, wait)
-	full := automation.GitRequest{Old: p.commit.Parents[0], New: p.repo.Head}
+	full := automation.GitRequest{Old: p.ParentAt(0), New: p.repo.Head}
 	list := open(full)
 	readRun(t, a, wait, "file.select", fileSelectionInput{Path: "README.md"})
 	single := full
@@ -405,19 +405,19 @@ func TestReadingTargetRestoresComment(t *testing.T) {
 func TestReadingTargetRecentRebuild(t *testing.T) {
 	a, p, wait, req, _ := cliUIFixture(t)
 	s := a.current()
-	g := automation.GitRequest{Old: p.commit.Parents[0], New: p.repo.Head, Path: "other.txt", Side: "old"}
+	g := automation.GitRequest{Old: p.ParentAt(0), New: p.repo.Head, Path: "other.txt", Side: "old"}
 	reader := showFile(t, a, req, wait)(g)
 	visit := rememberRecentPage(t, a, reader)
 	cold := dormantReader(t, a, p, reader)
 	args := navigatorInput{Target: navigator.RecordID(visit)}
 	readRun(t, a, wait, "navigation.recent.open", args)
-	if s.current() != cold || cold.files.Len() != 1 || cold.sourceRev != g.Old {
+	if s.current() != cold || cold.files.Len() != 1 || cold.SourceRevision() != g.Old {
 		t.Fatal("lost saved recent target")
 	}
 	closePageForTest(t, a, s)
 	readRun(t, a, wait, "navigation.recent.open", args)
-	if q := s.current(); q == cold || q.SinglePath != g.Path || q.currentPath != g.Path || q.Side != 1 || cliDisplayedTarget(q).Side != "old" || q.sourceRev != g.Old || q.files.Len() != 1 {
-		t.Fatal("lost side/path when rebuilding recent target", q.SinglePath, q.sourceRev, cliDisplayedTarget(q).Side)
+	if q := s.current(); q == cold || q.SinglePath() != g.Path || q.CurrentPath() != g.Path || q.Side() != 1 || cliDisplayedTarget(q).Side != "old" || q.SourceRevision() != g.Old || q.files.Len() != 1 {
+		t.Fatal("lost side/path when rebuilding recent target", q.SinglePath(), q.SourceRevision(), cliDisplayedTarget(q).Side)
 	}
 }
 

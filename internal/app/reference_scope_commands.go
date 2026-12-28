@@ -34,7 +34,7 @@ func pageReferenceScopeState(p *page) *UIReferenceScopeState {
 	if p == nil || !p.dynamicReferences() {
 		return nil
 	}
-	v := &UIReferenceScopeState{Input: pageReferenceScopeValue(p), HistoryPageID: p.id, Loading: p.primaryJob.Busy, Error: p.primaryJob.Err}
+	v := &UIReferenceScopeState{Input: pageReferenceScopeValue(p), HistoryPageID: p.ID(), Loading: p.primaryJob.Busy, Error: p.primaryJob.Err}
 	v.Applied = p.timeline.AppliedScope()
 	return v
 }
@@ -49,7 +49,7 @@ func prepareReferenceScope(id string, args history.Plan, s *session, p *page) (*
 			keys = append(keys, condition.Key)
 		}
 	}
-	return p.timeline.PrepareScope(id, history.ScopeRequest{Mode: args.Mode, Enabled: args.Enabled, Target: args.Target}, historyConditionsFor(p), p.kind == pagekind.History, keys, s.refs)
+	return p.timeline.PrepareScope(id, history.ScopeRequest{Mode: args.Mode, Enabled: args.Enabled, Target: args.Target}, historyConditionsFor(p), p.Kind() == pagekind.History, keys, s.refs)
 }
 func (a *App) applyReferenceScope(v *readLifecycleIntent) error {
 	s, p := v.owner, v.origin

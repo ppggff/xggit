@@ -20,15 +20,15 @@ import (
 
 func contextFixture(t *testing.T) (*App, *page, automation.Request) {
 	a, s, p := operationFixture(t)
-	p.currentPath = "source.go"
-	p.sourcePath = "old.go"
-	p.sourceRev = "fixed"
-	p.commit = gitread.Commit{OID: strings.Repeat("a", 40), Message: "subject\n\nbody\nend", Author: "A"}
-	p.file = gitread.File{Path: p.currentPath, OldPath: p.sourcePath}
-	p.Comparison = gitread.Comparison{Old: "before", New: "after"}
-	setBodySourceFixture(p, textCode(p.currentPath, []byte("new one\nnew two\nnew three\n")))
+	p.installPageState(p.WithPath("source.go"))
+	p.installPageState(p.WithSource(p.SourceRevision(), "old.go"))
+	p.installPageState(p.WithRevision("fixed"))
+	p.installPageState(p.WithCommit(gitread.Commit{OID: strings.Repeat("a", 40), Message: "subject\n\nbody\nend", Author: "A"}))
+	p.installPageState(p.WithFile(gitread.File{Path: p.CurrentPath(), OldPath: p.SourcePath()}))
+	p.installPageState(p.WithComparison(gitread.Comparison{Old: "before", New: "after"}))
+	setBodySourceFixture(p, textCode(p.CurrentPath(), []byte("new one\nnew two\nnew three\n")))
 	setBodyDiffFixture(p, &stdreader.DiffState{DiffState: editor.DiffState{Old: editor.NewBuffer("old one\nold two\n"), New: editor.NewBuffer("new one\nnew two\nnew three\n")}})
-	return a, p, automation.Request{Method: "context", Run: a.commandRun(), Repository: s.repo.Identity(), Page: p.id, Kind: "summary"}
+	return a, p, automation.Request{Method: "context", Run: a.commandRun(), Repository: s.repo.Identity(), Page: p.ID(), Kind: "summary"}
 }
 func contextData(t *testing.T, r automation.Response) map[string]any {
 	t.Helper()
@@ -68,7 +68,7 @@ func TestAutomationContextPermissionIdentityAndPurity(t *testing.T) {
 			t.Fatal(kind, d)
 		}
 	}
-	for kind, want := range map[string][2]string{"file": {"fixed", "old.go"}, "diff-old": {"before", "old.go"}, "diff-new": {"after", "source.go"}, "commit": {p.commit.OID, ""}} {
+	for kind, want := range map[string][2]string{"file": {"fixed", "old.go"}, "diff-old": {"before", "old.go"}, "diff-new": {"after", "source.go"}, "commit": {p.CommitID(), ""}} {
 		q := req
 		q.Kind = kind
 		d := contextData(t, a.readAutomation(q))
@@ -99,11 +99,11 @@ func TestAutomationContextPermissionIdentityAndPurity(t *testing.T) {
 		t.Fatal("failed payload served")
 	}
 	p.fileJob.Err = ""
-	setBodySourceFixture(p, textCode(p.currentPath, []byte("replacement")))
+	setBodySourceFixture(p, textCode(p.CurrentPath(), []byte("replacement")))
 	if r := a.readAutomation(req); r.Error == nil || r.Error.Code != "stale_context" {
 		t.Fatal("replacement buffer reused old key", r)
 	}
-	setBodySourceFixture(p, textCode(p.currentPath, []byte("new one\nnew two\nnew three\n")))
+	setBodySourceFixture(p, textCode(p.CurrentPath(), []byte("new one\nnew two\nnew three\n")))
 	a.prefs.AutomationContentRead = false
 	if records != len(a.actions.Snapshot()) || a.commands.Len() != 0 || p.timeline.Draft().Text() != "PRIVATE DRAFT" {
 		t.Fatal("query changed state")
@@ -119,7 +119,11 @@ func TestAutomationContextWindowsAndStableQuery(t *testing.T) {
 	if d := contextData(t, a.readAutomation(q)); d["text"] != "body\nend" || d["endLine"] != float64(4) || d["hasMore"] != false {
 		t.Fatal(d)
 	}
-	p.commit.Message = strings.Repeat("a", cli.ContextBytes+100)
+	{
+		updatedCommit := p.Commit()
+		updatedCommit.Message = strings.Repeat("a", cli.ContextBytes+100)
+		p.installPageState(p.WithCommit(updatedCommit))
+	}
 	setBodySourceFixture(p, textCode("huge", []byte(strings.Repeat("中", cli.ContextBytes)+"\nnext")))
 	q.Kind = "summary"
 	q.Revision = ""
@@ -193,8 +197,16 @@ func TestAutomationDiffContextSourcesIncludeRenameDeletionAndWorkingSnapshots(t 
 	a, p, q := contextFixture(t)
 	a.prefs.AutomationContentRead = true
 	for _, tc := range []struct{ scope, status, oldRev, newRev string }{{"", "D", "before", "after"}, {"", "A", "before", "after"}, {"unstaged", "M", "INDEX", "WORKTREE"}, {"staged", "M", "HEAD", "INDEX"}, {"all", "M", "HEAD", "WORKTREE"}} {
-		p.Comparison.Scope = tc.scope
-		p.file.Status = tc.status
+		{
+			updatedComparison := p.Comparison()
+			updatedComparison.Scope = tc.scope
+			p.installPageState(p.WithComparison(updatedComparison))
+		}
+		{
+			updatedFile := p.File()
+			updatedFile.Status = tc.status
+			p.installPageState(p.WithFile(updatedFile))
+		}
 		q.Kind = "summary"
 		q.Revision = ""
 		key := contextData(t, a.readAutomation(q))["revision"].(string)

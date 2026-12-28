@@ -21,5 +21,5 @@ func revealCommit(p *page, id string) bool {
 func clearRestoreForLocatedCommit(p *page) {
 	p.stopPrimaryRead()
 	p.clearPrimaryTarget()
-	p.reopenFile("")
+	p.installPendingDetail(p.detail.ReopenFile(""))
 }

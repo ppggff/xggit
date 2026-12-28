@@ -1,10 +1,11 @@
 package app
 
 import (
-	"github.com/egoist/mygo/ui"
 	"testing"
 	"xggit/internal/cmdexec"
 	"xggit/internal/collaboration"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func TestCollaborationNavigationAdmission(t *testing.T) {
@@ -34,7 +35,7 @@ func TestCollaborationNavigationAdmission(t *testing.T) {
 			if tc.id == "history.undo" {
 				other := newPage(p.repo, "background", "todo")
 				a.current().pages.Append(other)
-				readRun(t, a, wait, "page.close", cmdexec.Address{Page: other.id})
+				readRun(t, a, wait, "page.close", cmdexec.Address{Page: other.ID()})
 			}
 			anchor, err := collaborationLineAnchor(p, "new", 1, 1)
 			if err != nil {
@@ -68,7 +69,7 @@ func TestCollaborationNavigationAdmission(t *testing.T) {
 				args.Repository = a.repositoryCommandKey(a.current())
 			case "navigation.back", "navigation.forward", "history.main", "history.undo":
 			default:
-				args.Page = p.id
+				args.Page = p.ID()
 			}
 			result := a.ExecuteUICommand(a.pageCommandRequest(tc.id, string(cmdexec.EncodeArgs(args))))
 			if tc.allowed {
@@ -80,7 +81,7 @@ func TestCollaborationNavigationAdmission(t *testing.T) {
 				if result.Status != "rejected" || result.Error == nil || result.Error.Code != "input_in_progress" || cancelled {
 					t.Fatalf("navigation not blocked before steering: status=%s error=%+v cancelled=%v", result.Status, result.Error, cancelled)
 				}
-				if a.current().current() != p || p.currentPath != "other.txt" || a.collaboration.store.Snapshot().Revision != before {
+				if a.current().current() != p || p.CurrentPath() != "other.txt" || a.collaboration.store.Snapshot().Revision != before {
 					t.Fatal("rejected command changed state")
 				}
 			}
@@ -113,10 +114,10 @@ func TestCollaborationNavigationUnframedConfirmedText(t *testing.T) {
 				t.Fatal(err)
 			}
 			tt.Type("saved")
-			draftID := p.id + "/" + p.notes.Editing()
+			draftID := p.ID() + "/" + p.notes.Editing()
 			var result cmdexec.Result
 			hook = func() {
-				args := tabExample{Page: p.id}
+				args := tabExample{Page: p.ID()}
 				switch id {
 				case "todo.open":
 					args.Mode = "new"
@@ -149,20 +150,20 @@ func TestCollaborationTodoReuseGuardsActualForeground(t *testing.T) {
 	a, p, wait := collaborationFixture(t)
 	readRun(t, a, wait, "todo.open", actionExample{Mode: "new"})
 	todo := a.current().current()
-	readRun(t, a, wait, "page.activate", cmdexec.Address{Page: p.id})
-	collabRun(t, a, p, "collaboration.view", collaboration.Request{Kind: "edit", Target: "thread:commit:" + p.commit.OID})
+	readRun(t, a, wait, "page.activate", cmdexec.Address{Page: p.ID()})
+	collabRun(t, a, p, "collaboration.view", collaboration.Request{Kind: "edit", Target: "thread:commit:" + p.CommitID()})
 	tt := ui.NewTester(a.view, 1200, 900)
 	if err := tt.Click("讨论草稿"); err != nil {
 		t.Fatal(err)
 	}
 	tt.Type("saved")
 	tt.Compose("候选", 2)
-	result := a.ExecuteUICommand(a.pageCommandRequest("todo.open", string(cmdexec.EncodeArgs(cmdexec.Address{Page: todo.id}))))
+	result := a.ExecuteUICommand(a.pageCommandRequest("todo.open", string(cmdexec.EncodeArgs(cmdexec.Address{Page: todo.ID()}))))
 	if result.Error == nil || result.Error.Code != "input_in_progress" || a.current().current() != p {
 		t.Fatal("background origin bypassed foreground guard", result.Error)
 	}
 	// New background Todo does not activate and must not be blocked.
-	result = a.ExecuteUICommand(a.pageCommandRequest("todo.open", string(cmdexec.EncodeArgs(actionExample{Page: todo.id, Mode: "new"}))))
+	result = a.ExecuteUICommand(a.pageCommandRequest("todo.open", string(cmdexec.EncodeArgs(actionExample{Page: todo.ID(), Mode: "new"}))))
 	if result.Error != nil {
 		t.Fatal(result.Error)
 	}
@@ -192,7 +193,7 @@ func TestTodoOpenTargetSwitchesDetailAndRetainsDraft(t *testing.T) {
 	}
 	tt.Key(ui.Cmd, ui.KeyA)
 	tt.Type("Pending first edit")
-	readRun(t, a, wait, "page.activate", cmdexec.Address{Page: history.id})
+	readRun(t, a, wait, "page.activate", cmdexec.Address{Page: history.ID()})
 	tt.Frame()
 	readRun(t, a, wait, "todo.open", cmdexec.Empty{})
 	tt.Frame()
@@ -204,12 +205,12 @@ func TestTodoOpenTargetSwitchesDetailAndRetainsDraft(t *testing.T) {
 	}
 	tt.Key(ui.Cmd, ui.KeyA)
 	tt.Compose("候选", 2)
-	result := a.ExecuteUICommand(a.pageCommandRequest("todo.open", string(cmdexec.EncodeArgs(actionExample{Page: p.id, Target: first}))))
+	result := a.ExecuteUICommand(a.pageCommandRequest("todo.open", string(cmdexec.EncodeArgs(actionExample{Page: p.ID(), Target: first}))))
 	if result.Error == nil || result.Error.Code != "input_in_progress" || p.notes.Editing() != "todo:"+first {
 		t.Fatal("targeted open dismissed an active composition", result.Error)
 	}
 	tt.Type("Confirmed first edit")
-	readRun(t, a, wait, "page.activate", cmdexec.Address{Page: history.id})
+	readRun(t, a, wait, "page.activate", cmdexec.Address{Page: history.ID()})
 	tt.Frame()
 	readRun(t, a, wait, "todo.open", actionExample{Target: second})
 	tt.Frame()
@@ -217,14 +218,14 @@ func TestTodoOpenTargetSwitchesDetailAndRetainsDraft(t *testing.T) {
 		t.Fatalf("targeted open did not show the second task in reading mode: %+v", p.notes.Panel())
 	}
 	state := a.collaboration.store.Snapshot()
-	if state.Drafts[p.id+"/todo:"+first].Body != "Confirmed first edit" || state.Todos[first].Body != "First task body" {
+	if state.Drafts[p.ID()+"/todo:"+first].Body != "Confirmed first edit" || state.Todos[first].Body != "First task body" {
 		t.Fatal("switching targets lost or published the first draft")
 	}
 }
 
 func TestCollaborationInvalidTodoTargetDoesNotSaveInput(t *testing.T) {
 	a, p, _ := collaborationFixture(t)
-	collabRun(t, a, p, "collaboration.view", collaboration.Request{Kind: "edit", Target: "thread:commit:" + p.commit.OID})
+	collabRun(t, a, p, "collaboration.view", collaboration.Request{Kind: "edit", Target: "thread:commit:" + p.CommitID()})
 	var hook func()
 	tt := ui.NewTester(func(c *ui.Context) {
 		if hook != nil {
@@ -240,7 +241,7 @@ func TestCollaborationInvalidTodoTargetDoesNotSaveInput(t *testing.T) {
 	tt.Type("saved")
 	hook = func() {
 		before, _, _, _ := a.collaboration.store.Summary()
-		result := a.ExecuteUICommand(a.pageCommandRequest("todo.open", string(cmdexec.EncodeArgs(actionExample{Page: p.id, Target: "missing"}))))
+		result := a.ExecuteUICommand(a.pageCommandRequest("todo.open", string(cmdexec.EncodeArgs(actionExample{Page: p.ID(), Target: "missing"}))))
 		after, _, _, _ := a.collaboration.store.Summary()
 		if result.Error == nil || before != after || a.current().current() != p {
 			t.Fatal("invalid target saved or navigated", result.Error)

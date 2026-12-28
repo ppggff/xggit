@@ -83,7 +83,7 @@ func TestCollaborationProjectionDraftAndPageIsolation(t *testing.T) {
 	builds := s.collaborationProjection.Builds()
 	listBuilds := p.collaborationList.Builds()
 	for i := 0; i < 100; i++ {
-		collabRun(t, a, p, "collaboration.draft", collaboration.Request{DraftID: p.id + "/todo:new", Kind: "todo:new", Title: fmt.Sprint(i)})
+		collabRun(t, a, p, "collaboration.draft", collaboration.Request{DraftID: p.ID() + "/todo:new", Kind: "todo:new", Title: fmt.Sprint(i)})
 		got := a.collaborationModel(s, p, false, nil)
 		if got.Draft.Title != fmt.Sprint(i) {
 			t.Fatal("stale draft")
@@ -117,7 +117,7 @@ func TestCollaborationProjectionDraftAndPageIsolation(t *testing.T) {
 		t.Fatal("UI mutated cached rows")
 	}
 	// Pending overrides current draft even with unchanged Store generation.
-	a.collaboration.local = a.collaboration.local.WithPending(collaboration.Draft{ID: p.id + "/todo:new", Space: a.collaborationSpace(s), Page: p.id, Kind: "todo:new", Title: "unsaved"})
+	a.collaboration.local = a.collaboration.local.WithPending(collaboration.Draft{ID: p.ID() + "/todo:new", Space: a.collaborationSpace(s), Page: p.ID(), Kind: "todo:new", Title: "unsaved"})
 	got = a.collaborationModel(s, p, false, nil)
 	if !got.Unsaved || got.Draft.Title != "unsaved" {
 		t.Fatal("pending lost")

@@ -17,10 +17,10 @@ func TestSidebarFrameRowsRefreshAndRelease(t *testing.T) {
 	a, s := sidebarScaleFixture(2)
 	a.refreshTheme()
 	p := s.current()
-	p.id = "main"
+	p.installPageState(p.WithID("main"))
 	p.sidebar = p.sidebar.WithCollapsed(map[string]bool{"REMOTE / origin": false})
 	other := s.pages.At(1)
-	other.id = "other"
+	other.installPageState(other.WithID("other"))
 	s.refs = s.refs[:20]
 	s.worktrees = []gitread.Worktree{{Path: s.repo.Path, Head: s.repo.Head, Branch: s.refs[0].Name}}
 	var v navigationview.Sidebar
@@ -108,7 +108,7 @@ func BenchmarkSidebarChanges(b *testing.B) {
 				a.prefs.OperationsDisabled = true
 				a.refreshTheme()
 				p := s.current()
-				p.id = "primary"
+				p.installPageState(p.WithID("primary"))
 				keys := make([]string, 0)
 				for _, r := range a.sideRows(s) {
 					keys = append(keys, sidebarRowKey(r))

@@ -18,7 +18,7 @@ func diffReadingState(p *page) diffreading.State {
 }
 
 func (a *App) diffReadingIdentity(p *page) string {
-	return cmdkernel.Key([]any{a.commandRun(), p.id, p.currentPath, p.sourceRev, p.Comparison, p.bodyDocumentVersion, fmt.Sprintf("%p", p.fileBody.Model()), p.fileJob.Seq, p.detailJob.Seq, p.mode, p.Side})
+	return cmdkernel.Key([]any{a.commandRun(), p.ID(), p.CurrentPath(), p.SourceRevision(), p.Comparison(), p.bodyDocumentVersion, fmt.Sprintf("%p", p.fileBody.Model()), p.fileJob.Seq, p.detailJob.Seq, p.Mode(), p.Side()})
 }
 
 func (a *App) diffReadingPresentation(p *page, state diffreading.State) feature.PresentationSummary {

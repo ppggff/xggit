@@ -170,7 +170,7 @@ func TestThemeEditorKeepsWhatSurroundsIt(t *testing.T) {
 	if target := a.commandFormDefaults("theme.export")["target"]; target != own {
 		t.Error("the form does not name the theme that is edited", target, own)
 	}
-	saved := workspaceState{Panels: savedPanels{ThemeEditor: themeShown(a), ThemeEditorX: 2, ThemeEditorY: 5}}
+	saved := workspaceState{Panels: savedPanels{savedTheme: savedTheme{ThemeEditor: themeShown(a), ThemeEditorX: 2, ThemeEditorY: 5}}}
 	b := &App{prefs: a.prefs, resume: &workspaceRuntime{panels: &saved.Panels}}
 	b.restorePanels()
 	if v := b.themes.Saved(b.themeHost()); v.X != 2 || v.Y != 5 {

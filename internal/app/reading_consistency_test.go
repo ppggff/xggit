@@ -23,8 +23,8 @@ func TestConsistencyLocateRestoresInstalledHistoryRange(t *testing.T) {
 	a, p, wait := readingFixture(t)
 	readRun(t, a, wait, "history.find", historyMenuInput{Mode: "expression", Query: cmdexec.Text("/message Second")})
 	a.stopHistoryWake()
-	saved := encodeAppSavedPage(capturePage(p))
-	old := p.commit.OID
+	saved := checkpoints.page.Encoded(capturePage(p))
+	old := p.CommitID()
 	creationGit(t, p.repo.Path, "commit", "--allow-empty", "-m", "Second after restart")
 	refreshHistoryLoadFixture(t, a, p)
 	for _, fixed := range []bool{false, true} {
@@ -33,7 +33,7 @@ func TestConsistencyLocateRestoresInstalledHistoryRange(t *testing.T) {
 			name = "fixed revision"
 		}
 		t.Run(name, func(t *testing.T) {
-			v := decodeAppSavedPage(saved)
+			v := checkpoints.page.Decoded(saved)
 			want := []string{p.repo.Head, old}
 			if fixed {
 				v.Kind, v.ReferenceMode = "revision", "fixed"
@@ -56,8 +56,8 @@ func TestConsistencyLocateRestoresInstalledHistoryRange(t *testing.T) {
 			for cold.primaryJob.Busy || cold.detailJob.Busy || cold.fileJob.Busy || cold.treeJob.Busy || cold.historyLocate().status == "running" {
 				fileSelectionApply(t, q)
 			}
-			if !slices.Equal(cold.historyIndex.IDs(), want) || cold.commit.OID != old || cold.currentPath != v.CurrentPath {
-				t.Fatal("wrong window or restored detail", cold.historyIndex.IDs(), cold.commit.OID, cold.currentPath)
+			if !slices.Equal(cold.historyIndex.IDs(), want) || cold.CommitID() != old || cold.CurrentPath() != v.CurrentPath {
+				t.Fatal("wrong window or restored detail", cold.historyIndex.IDs(), cold.CommitID(), cold.CurrentPath())
 			}
 			hits := cold.scan.tracking.Result().IDs()
 			if cold.historyLocate().status != "complete" || !slices.Equal(hits, want) || !cold.historyIndex.Matches(cold.repo, cold.timeline.Query()) {
@@ -267,13 +267,13 @@ func TestConsistencyViewRejectsChangedFileOrder(t *testing.T) {
 	after := readConsistencyObject(t, a, files)["viewToken"].(string)
 	op := automation.ObjectRequest{Action: "open", URI: files + "/next", View: before}
 	consistencyObject(t, a, op, "view_changed")
-	if p.currentPath != "README.md" || before == after {
+	if p.CurrentPath() != "README.md" || before == after {
 		t.Fatal("stale navigation changed the original selection")
 	}
 	op.View = after
 	consistencyObject(t, a, op, "")
-	if p.currentPath != next {
-		t.Fatalf("fresh navigation reached %q", p.currentPath)
+	if p.CurrentPath() != next {
+		t.Fatalf("fresh navigation reached %q", p.CurrentPath())
 	}
 }
 
@@ -283,19 +283,19 @@ func TestConsistencyViewRejectsChangedDiffSide(t *testing.T) {
 	const current = "xggit://ui/current"
 	before := readConsistencyObject(t, a, current)
 	link := before["relations"].(map[string]any)["displayed"].(string)
-	readRun(t, a, wait, "reader.control", readerInput{Scope: "page", Page: p.id, Target: "old", Mode: "find.open"})
+	readRun(t, a, wait, "reader.control", readerInput{Scope: "page", Page: p.ID(), Target: "old", Mode: "find.open"})
 	after := readConsistencyObject(t, a, current)
-	if p.displayedReading().side != "old" || after["relations"].(map[string]any)["displayed"] == link {
+	if p.displayedReading().Side != "old" || after["relations"].(map[string]any)["displayed"] == link {
 		t.Fatal("expected the same file with a different active side")
 	}
 	op := automation.ObjectRequest{Action: "open", URI: link, View: before["viewToken"].(string)}
 	consistencyObject(t, a, op, "view_changed")
-	if a.current().current() != p || p.displayedReading().side != "old" {
+	if a.current().current() != p || p.displayedReading().Side != "old" {
 		t.Fatal("stale open took over the current reader")
 	}
 	op.View = after["viewToken"].(string)
 	consistencyObject(t, a, op, "")
-	if a.current().current().displayedReading().side != "new" {
+	if a.current().current().displayedReading().Side != "new" {
 		t.Fatal("fresh open did not use the explicit new side")
 	}
 }
@@ -312,7 +312,7 @@ func TestConsistencyTreeFileAddresses(t *testing.T) {
 			path := item["path"].(string)
 			link, _ := item["address"].(string)
 			loc, err := address.Parse(link)
-			if err != nil || loc.Path != "blob/"+path || loc.Get("rev") != p.Comparison.New {
+			if err != nil || loc.Path != "blob/"+path || loc.Get("rev") != p.Comparison().New {
 				t.Fatalf("file %q has no fixed tree address: %q", path, link)
 			}
 			// A symlink is a Git blob, but the text reader must not follow it.
@@ -321,7 +321,7 @@ func TestConsistencyTreeFileAddresses(t *testing.T) {
 				wantErr = "capability_unavailable"
 			}
 			data := consistencyObject(t, a, automation.ObjectRequest{Action: "read", URI: link}, wantErr)
-			if wantErr == "" && (data["kind"] != "blob" || data["oid"] != p.Comparison.New) {
+			if wantErr == "" && (data["kind"] != "blob" || data["oid"] != p.Comparison().New) {
 				t.Fatal("address did not read the listed version", path)
 			}
 			links[path] = link
@@ -401,7 +401,7 @@ func checkHistoryTable(t *testing.T, a *App, want []string, cursor string, selec
 
 func TestConsistencyComparisonList(t *testing.T) {
 	a, p, wait, req, _ := cliUIFixture(t)
-	old, next := p.commit.Parents[0], p.repo.Head
+	old, next := p.ParentAt(0), p.repo.Head
 	cmp := showFile(t, a, req, wait)(automation.GitRequest{Old: old, New: next})
 	pair := cmp.persistentTarget()
 	order := []string{next, old}
@@ -437,7 +437,7 @@ func TestConsistencyComparisonList(t *testing.T) {
 	// A snapshot stores the pair, not the temporary cursor. Restoring it must
 	// not issue an inspection or an implicit relative movement.
 	cold := dormantReader(t, a, p, cmp)
-	readRun(t, a, wait, "page.activate", cmdexec.Address{Page: cold.id})
+	readRun(t, a, wait, "page.activate", cmdexec.Address{Page: cold.ID()})
 	checkHistoryTable(t, a, order, "", old, next)
 	if cold.compare.Visiting() || cold.persistentTarget() != pair {
 		t.Fatal("inspection replayed during restore")
@@ -472,7 +472,7 @@ func TestConsistencyHistoryComparisonOnly(t *testing.T) {
 
 func TestConsistencyComparisonGap(t *testing.T) {
 	a, p, wait, req, _ := cliUIFixture(t)
-	first, old := p.commit.Parents[0], p.repo.Head
+	first, old := p.ParentAt(0), p.repo.Head
 	creationGit(t, p.repo.Path, "commit", "--allow-empty", "-m", "Third")
 	next := recentTagGit(t, a, "rev-parse", "HEAD")
 	cmp := showFile(t, a, req, wait)(automation.GitRequest{Old: old, New: next})
@@ -506,9 +506,9 @@ func TestConsistencyDisplayedAddress(t *testing.T) {
 	for _, side := range []string{"old", "new"} {
 		t.Run(side, func(t *testing.T) {
 			a, p, wait, req, _ := cliUIFixture(t)
-			cmp := showFile(t, a, req, wait)(automation.GitRequest{Old: p.commit.Parents[0], New: p.repo.Head, Path: "other.txt", Side: side})
+			cmp := showFile(t, a, req, wait)(automation.GitRequest{Old: p.ParentAt(0), New: p.repo.Head, Path: "other.txt", Side: side})
 			before := cmp.displayedReading()
-			if before.kind != "diff" || before.side != side {
+			if before.Kind != "diff" || before.Side != side {
 				t.Fatalf("initial target %+v", before)
 			}
 			checkDisplayedLink(t, a, cmp)
@@ -522,18 +522,18 @@ func checkDisplayedLink(t *testing.T, a *App, p *page) {
 	files := readConsistencyObject(t, a, "xggit://ui/current/files")
 	row := files["items"].([]any)[0].(map[string]any)
 	change, err := address.Parse(row["address"].(string))
-	if err != nil || change.Get("side") != "" || change.Path != "diff/"+p.currentPath {
+	if err != nil || change.Get("side") != "" || change.Path != "diff/"+p.CurrentPath() {
 		t.Fatalf("expected a whole change in the file list: %v", row)
 	}
 	v := readConsistencyObject(t, a, "xggit://ui/current")
 	loc, _ := v["relations"].(map[string]any)["displayed"].(string)
 	link, err := address.Parse(loc)
-	if err != nil || link.Get("side") != before.side || link.Path != "diff/"+p.currentPath {
+	if err != nil || link.Get("side") != before.Side || link.Path != "diff/"+p.CurrentPath() {
 		t.Fatalf("displayed address %q for %+v", loc, before)
 	}
 	data := consistencyObject(t, a, automation.ObjectRequest{Action: "read", URI: loc}, "")
 	src := data["source"].(map[string]any)
-	if src["version"] != before.version || src["path"] != before.path || src["side"] != before.side {
+	if src["version"] != before.Version || src["path"] != before.Path || src["side"] != before.Side {
 		t.Fatalf("address read wrong side %v", src)
 	}
 	consistencyObject(t, a, automation.ObjectRequest{Action: "open", URI: loc}, "")
@@ -562,17 +562,17 @@ func TestConsistencyRenamedDiffAddress(t *testing.T) {
 	creationGit(t, dir, "commit", "-am", "after")
 	newID := recentTagGit(t, a, "rev-parse", "HEAD")
 	cmp := showFile(t, a, req, wait)(automation.GitRequest{Old: old, New: newID, Path: next, Side: "old"})
-	if d := cmp.displayedReading(); d.path != prev || d.version != old {
+	if d := cmp.displayedReading(); d.Path != prev || d.Version != old {
 		t.Fatal(d)
 	}
 	checkDisplayedLink(t, a, cmp)
 	v := readConsistencyObject(t, a, "xggit://ui/current/viewer/lines?side=new#L41")
 	line := v["lines"].([]any)[0].(map[string]any)
-	if line["text"] != "new line" || line["path"] != next || line["version"] != newID || cmp.displayedReading().side != "old" {
+	if line["text"] != "new line" || line["path"] != next || line["version"] != newID || cmp.displayedReading().Side != "old" {
 		t.Fatal(line)
 	}
 	readRun(t, a, wait, "comparison.swap", cmdexec.Empty{})
-	if d := cmp.displayedReading(); d.listPath != prev || d.path != next || d.version != newID {
+	if d := cmp.displayedReading(); d.ListPath != prev || d.Path != next || d.Version != newID {
 		t.Fatal(d)
 	}
 	checkDisplayedLink(t, a, cmp)
@@ -580,7 +580,7 @@ func TestConsistencyRenamedDiffAddress(t *testing.T) {
 
 func TestConsistencyRootAndDeletion(t *testing.T) {
 	a, p, wait, req, _ := cliUIFixture(t)
-	root := p.commit.Parents[0]
+	root := p.ParentAt(0)
 	open := showFile(t, a, req, wait)
 	created := open(automation.GitRequest{Commit: root, Path: "other.txt", Side: "new"})
 	checkDisplayedLink(t, a, created)

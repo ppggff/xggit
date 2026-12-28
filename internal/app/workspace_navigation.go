@@ -4,50 +4,41 @@ package app
 
 import (
 	"fmt"
-	"slices"
+	"xggit/internal/feature/navigator"
+	"xggit/internal/feature/workspace"
 )
 
-type savedTrail struct {
-	Visits []savedPage
-	Index  int
+type savedTrail = navigator.SavedTrail[savedPage]
+
+const largeVisitTips = workspace.LargeVisitTips
+
+func (p *savedPage) visitTips() workspace.VisitTips {
+	tips := workspace.VisitTips{Applied: p.Query.Tips}
+	if p.RequestedQuery != nil {
+		tips.Requested = p.RequestedQuery.Query.Tips
+	}
+	if p.FailedQuery != nil {
+		tips.Failed = p.FailedQuery.Query.Tips
+	}
+	return tips
 }
-
-// A branch traversal can carry thousands of ordered starting IDs in
-// its applied query, its request and each stop on the same page. Only
-// detached, immutable navigation snapshots may use the same backing array.
-const largeVisitTips = 128
-
+func (p *savedPage) installVisitTips(v workspace.VisitTips) {
+	p.Query.Tips = v.Applied
+	if p.RequestedQuery != nil {
+		p.RequestedQuery.Query.Tips = v.Requested
+	}
+	if p.FailedQuery != nil {
+		p.FailedQuery.Query.Tips = v.Failed
+	}
+}
 func (p *savedPage) shareFrozenTips(previous []string) {
-	if len(p.Query.Tips) < largeVisitTips {
-		return
-	}
-	if slices.Equal(p.Query.Tips, previous) {
-		p.Query.Tips = previous
-	}
-	p.Query.Tips = slices.Clip(p.Query.Tips)
-	for _, request := range []*QueryFailure{p.RequestedQuery, p.FailedQuery} {
-		if request != nil && slices.Equal(request.Query.Tips, p.Query.Tips) {
-			request.Query.Tips = p.Query.Tips
-		}
-	}
+	p.installVisitTips(p.visitTips().Shared(previous))
 }
-
-// Apply only to newly decoded, privately owned trails. Keep at most
-// one candidate per page during the pass. The wire schema stays unchanged.
-func (t *savedTrail) shareDecodedTips() {
-	type owner struct{ page, path string }
-	var last map[owner][]string
+func shareDecodedTips(t *savedTrail) {
+	var pool workspace.TipPool
 	for i := range t.Visits {
 		p := &t.Visits[i]
-		if len(p.Query.Tips) < largeVisitTips || p.PageID == "" {
-			continue
-		}
-		if last == nil {
-			last = make(map[owner][]string)
-		}
-		key := owner{p.PageID, p.Path}
-		p.shareFrozenTips(last[key])
-		last[key] = p.Query.Tips
+		p.installVisitTips(pool.Share(p.PageID, p.Path, p.visitTips()))
 	}
 }
 

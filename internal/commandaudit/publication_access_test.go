@@ -1,6 +1,9 @@
 package commandaudit
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestRepositoryPublicationRequiresTheOwningOperation(t *testing.T) {
 	judgeControllers(t, "internal/app/shortcut.go", `package app
@@ -19,4 +22,50 @@ func TestRepositoryPublicationRequiresTheOwningOperation(t *testing.T) {
 		"p:=new(page); p.invalidateMembership()",
 		"p:=new(page); p.installOpeningOptions()",
 	}, nil)
+}
+
+func TestPageRepositoryAndStateHaveSpecificPublishers(t *testing.T) {
+	judgeControllers(t, "internal/app/helper.go", `package app
+ type App struct{}
+ type page struct{}
+ func(*page)bindPageRepository(int){}
+ func(*page)installPageState(int){}
+ `, []string{"p:=new(page); p.bindPageRepository(1)", "p:=new(page); f:=p.installPageState; f(1)", "p:=new(page); p.installPageState(1)"}, nil)
+}
+
+func TestPageControllerRejectsPromotedStateAndPointerWrites(t *testing.T) {
+	pkgs := loadOwnedSamples(t, map[string]string{
+		"internal/feature/pages/state.go": `package pages
+ type State struct{kind int}
+ func(s State) WithKind(k int)State{s.kind=k;return s}
+ `,
+		"internal/app/page_state.go": `package app
+ import "xggit/internal/feature/pages"
+ type pageState struct{pages.State;repo int}
+ type page struct{pageState}
+ func(p *page)installPageState(next pages.State){p.pageState=pageState{State:next,repo:p.repo}}
+ func(p *page)bindPageRepository(repo int){p.pageState=pageState{State:p.State,repo:repo}}
+ `,
+		"internal/app/helper.go": `package app
+ import "xggit/internal/feature/pages"
+ type copyState=pages.State
+ func direct(p,q *page){p.State=q.State}
+ func promoted(p *page){p.State=p.WithKind(1)}
+ func embedded(p *page){p.pageState.State=p.WithKind(1)}
+ func shared(p *page){_= &p.State}
+ func alias(s *copyState,p *page){*s=p.State}
+ func overwrite(p *page,s pageState){x:=&p.pageState;*x=s}
+ func clean(p *page)pageState{return pageState{State:p.WithKind(1),repo:p.repo}}
+ `})
+	var report Report
+	checkFeatureControllers(&report, pkgs)
+	got := strings.Join(report.Violations, "\n")
+	for _, fn := range []string{"direct", "promoted", "embedded", "shared", "alias", "overwrite"} {
+		if !strings.Contains(got, "app/helper.go:"+fn) {
+			t.Errorf("accepted %s: %s", fn, got)
+		}
+	}
+	if strings.Contains(got, "helper.go:clean") || strings.Contains(got, "page_state.go:") {
+		t.Fatal(got)
+	}
 }

@@ -16,11 +16,11 @@ func TestContentCommandsTargetsScopeAndRestore(t *testing.T) {
 		t.Run(mode, func(t *testing.T) {
 			a, _, p, tt := keyboardFixture(t)
 			const body = "你好 cat cat\nCAT cat\nend\n"
-			setBodySourceFixture(p, textCode(p.currentPath, []byte(body)))
+			setBodySourceFixture(p, textCode(p.CurrentPath(), []byte(body)))
 			setBodyDiffFixture(p, &stdreader.DiffState{DiffState: editor.DiffState{Old: editor.NewBuffer(body), New: editor.NewBuffer(body), Layout: editor.DiffSplit}})
-			p.preview = 0
+			p.installPageState(p.WithPreview(0))
 			if mode == "source" {
-				p.preview = 1
+				p.installPageState(p.WithPreview(1))
 			}
 			if mode == "unified" {
 				a.prefs.Layout = int(editor.DiffUnified)
@@ -96,7 +96,7 @@ func TestContentCommandsTargetsScopeAndRestore(t *testing.T) {
 				}
 				q := newPage(p.repo, "history", "history")
 				applyPageInputs(q, saved)
-				setBodySourceFixture(q, textCode(q.currentPath, []byte(body)))
+				setBodySourceFixture(q, textCode(q.CurrentPath(), []byte(body)))
 				setBodyDiffFixture(q, &stdreader.DiffState{DiffState: editor.DiffState{Old: editor.NewBuffer(body), New: editor.NewBuffer(body), Layout: editor.DiffLayout(a.prefs.Layout)}})
 				restoreReadingPreview(q)
 				after := bodyReaderViewForTest(t, q, target).Reading
@@ -118,7 +118,7 @@ func TestContentCommandsTargetsScopeAndRestore(t *testing.T) {
 }
 func TestContentCommandsGuardAndUIPath(t *testing.T) {
 	a, _, p, tt := keyboardFixture(t)
-	p.preview = 1
+	p.installPageState(p.WithPreview(1))
 	themeRun(t, a, "content.find", textExample{Target: "source", Query: cmdexec.Text("package")})
 	settleKeyboard(tt)
 	if err := tt.Click(a.tr("关闭文件内查找")); err != nil {
@@ -157,21 +157,21 @@ func TestContentCommandsGuardAndUIPath(t *testing.T) {
 		t.Fatal("invalid draft applied")
 	}
 	for _, reason := range []string{"loading", "preview", "restore", "modal", "unified-old"} {
-		p.preview = 1
+		p.installPageState(p.WithPreview(1))
 		p.fileJob.Busy = false
-		p.detail.clear()
+		p.detail.PendingDetail = p.detail.Clear()
 		showSettings(a, false)
 		switch reason {
 		case "loading":
 			p.fileJob.Busy = true
 		case "preview":
-			p.preview = 2
+			p.installPageState(p.WithPreview(2))
 		case "restore":
 			p.reopenAt(&savedPage{})
 		case "modal":
 			showSettings(a, true)
 		case "unified-old":
-			p.preview = 0
+			p.installPageState(p.WithPreview(0))
 			a.prefs.Layout = int(editor.DiffUnified)
 		}
 		target := "source"
@@ -211,7 +211,7 @@ func TestContentCommandsRealGitNoWrite(t *testing.T) {
 
 func TestContentCommandPanelFocusAndUnsubmittedDraftRestore(t *testing.T) {
 	a, _, p, tt := keyboardFixture(t)
-	p.preview = 1
+	p.installPageState(p.WithPreview(1))
 	openTestPanel(t, a, "commands.open", formExample{Target: "content.goto"})
 	settleKeyboard(tt)
 	label := a.tr("行[:列]或相对行，留空不跳转")

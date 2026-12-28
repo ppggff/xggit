@@ -20,13 +20,13 @@ var pageReads = map[string]struct {
 	target                                           []string
 }{
 	tagReadFile: {"prepareTagRead", "beginTagRead", "tagReadCurrent", "publishTagResult", "", "tagContent",
-		[]string{"readtarget.SameRepository(p.repo, plan.repo)", "p.kind == pagekind.Tag", "p.shownTag() == plan.target"}},
+		[]string{"readtarget.SameRepository(p.repo, plan.repo)", "p.Kind() == pagekind.Tag", "p.shownTag() == plan.target"}},
 	"internal/app/blame_read_result.go": {"beginBlameRead", "beginBlameRead", "blameReadCurrent", "publishBlameResult", "showBlame", "",
-		[]string{"(plan.execution != nil || plan.next.Unverified)", "p.kind == pagekind.Blame", "readtarget.SameRepository(p.repo, plan.repo)", "p.sourceRev == plan.next.Revision", "p.currentPath == plan.next.Path"}},
+		[]string{"(plan.execution != nil || plan.next.Unverified)", "p.Kind() == pagekind.Blame", "readtarget.SameRepository(p.repo, plan.repo)", "p.SourceRevision() == plan.next.Revision", "p.CurrentPath() == plan.next.Path"}},
 	"internal/app/search_read_result.go": {"newSearchRead", "beginSearchRead", "searchReadCurrent", "publishSearchResult", "showResults", "",
-		[]string{"(plan.execution != nil || plan.next.Saved)", "p.search.Owns(plan.generation)", "readtarget.SameRepository(p.repo, plan.repo)", "p.kind == pagekind.Search", "p.sourceRev == plan.revision"}},
+		[]string{"(plan.execution != nil || plan.next.Saved)", "p.search.Owns(plan.generation)", "readtarget.SameRepository(p.repo, plan.repo)", "p.Kind() == pagekind.Search", "p.SourceRevision() == plan.revision"}},
 	"internal/app/search_context_result.go": {"readNearby", "beginNearbyRead", "nearbyCurrent", "publishNearby", "WithNearby", "",
-		[]string{"readtarget.SameRepository(p.repo, plan.repo)", "p.sourceRev == plan.revision", "resultProjectionToken(p) == plan.projection", "p.search.Asks(plan.wanted)"}},
+		[]string{"readtarget.SameRepository(p.repo, plan.repo)", "p.SourceRevision() == plan.revision", "resultProjectionToken(p) == plan.projection", "p.search.Asks(plan.wanted)"}},
 	"internal/app/filebody_result.go": {"prepareFileBodyRead", "beginFileBodyRead", "fileBodyReadCurrent", "publishFileBody", "installFileBodyResult", "",
 		[]string{"readtarget.SameComparison(p.repo, plan.repo, plan.input.Comparison, plan.input.Scope)", "fileBodyPoseKey(p) == plan.sourceKey"}},
 }

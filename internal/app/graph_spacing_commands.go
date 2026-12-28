@@ -51,7 +51,7 @@ func historyGraphSpacingMenu(f *historyFrame, current int) historyview.MenuItem 
 	item := func(label string, spacing int, disabled, checked bool) navigationview.MenuItem {
 		args := spacingInput{Value: strconv.Itoa(spacing)}
 		if f.plan.needsMenuPage("history.graph.spacing", "", commandInput{}) {
-			args.Page = f.plan.page.id
+			args.Page = f.plan.page.ID()
 		}
 		return recordMenuItem(f.plan, label, "history.graph.spacing", args, disabled, checked)
 	}

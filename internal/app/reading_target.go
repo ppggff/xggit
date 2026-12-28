@@ -4,6 +4,7 @@ package app
 // and any comment together.
 
 import (
+	"xggit/internal/feature/pages"
 	"xggit/internal/filecontent"
 	"xggit/internal/filereading"
 )
@@ -13,34 +14,35 @@ import (
 func (a *App) openPreparedReading(v *readLifecycleIntent, candidate *page, content *filecontent.Content, side string, line int) {
 	if dest := a.matchingReadingPage(v.owner, candidate, content); dest != nil {
 		a.whenReadingReady(v, dest, func() {
-			if !sameReadingTarget(dest, candidate, content) || content != nil && !matchesReadingContent(dest, candidate, content) {
+			if !pages.VerifyReader(sameReadingTarget(dest, candidate, content), content, func() bool { return matchesReadingContent(dest, candidate, content) }) {
 				a.commands.active.Fail("source_changed", a.tr("原代码版本已变化"))
 				return
 			}
 			if a.activateReadingTarget(v, dest, side, line) && v.cliShow != nil {
-				v.cliShow = v.cliShow.Arrived(dest.id)
+				v.cliShow = v.cliShow.Arrived(dest.ID())
 			}
 		})
 		return
 	}
-	if content != nil {
+	arrival := pages.Arrival{Side: side, Line: line}
+	prepared := arrival.PrepareNew(content != nil, func(source bool) {
 		a.installFileContent(candidate, content)
-		if side == "source" {
+		if source {
 			candidate.installPreview(1)
 		}
+	}, func() bool {
 		position, ok := a.planReadingPosition(candidate, side, line)
-		if !ok {
-			stopPreviewResources(candidate)
-			return
+		if ok {
+			candidate.installReadingPosition(position)
 		}
-		candidate.installReadingPosition(position)
-	}
-	if !a.addPage(v.owner, candidate) {
+		return ok
+	})
+	if !prepared || !a.addPage(v.owner, candidate) {
 		stopPreviewResources(candidate)
 		return
 	}
 	if v.cliShow != nil && a.foregroundPage(v.owner, candidate) {
-		v.cliShow = v.cliShow.Arrived(candidate.id)
+		v.cliShow = v.cliShow.Arrived(candidate.ID())
 	}
 }
 
@@ -58,19 +60,13 @@ func (a *App) activateReadingTarget(v *readLifecycleIntent, dest *page, side str
 		return false
 	}
 	before := a.lifecycleValue(s, v.origin, v.origin.repo, "reading")
-	after := a.lifecycleValue(s, dest, dest.repo, "activated")
-	if dest == v.origin && line > 0 {
-		after.Phase = "positioned"
-	}
+	reveal := (pages.Arrival{Side: side, Line: line}).Reveal(dest == v.origin, dest.hasDiff())
+	after := a.lifecycleValue(s, dest, dest.repo, reveal.Phase)
 	return a.publishReadLifecycle(a.commands.active, "page.activated", before, after, func() {
 		plan.install()
-		if side != "" {
+		if reveal.ShowDetails {
 			dest.installDetailState(dest.info.WithHidden(false))
-			if side == "source" || !dest.hasDiff() {
-				dest.installPreview(1)
-			} else {
-				dest.installPreview(0)
-			}
+			dest.installPreview(reveal.Preview)
 		}
 		dest.installReadingPosition(position)
 		if v.commentLocation != nil {
@@ -80,11 +76,14 @@ func (a *App) activateReadingTarget(v *readLifecycleIntent, dest *page, side str
 }
 
 func (a *App) planReadingPosition(dest *page, side string, line int) (filereading.Position, bool) {
-	position, err := dest.fileBody.Model().PlanPosition(side, line, dest.fileBodyReadingValue(), a.fileBodyDiffOptions(dest))
-	if position.Missing {
-		a.commands.active.Fail("target_changed", a.tr("当前正文没有该行"))
-	} else if err != nil {
-		a.commandContentFailure(err)
+	v := dest.fileBody.Placement(side, line, dest.fileBodyReadingValue(), a.fileBodyDiffOptions(dest))
+	if v.Missing != "" {
+		a.commands.active.Fail("target_changed", a.tr(v.Missing))
+		return v.Position, false
 	}
-	return position, !position.Missing && err == nil
+	if v.Failure != nil {
+		a.commandContentFailure(v.Failure)
+		return v.Position, false
+	}
+	return v.Position, true
 }

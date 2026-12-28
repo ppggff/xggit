@@ -20,7 +20,7 @@ func TestCopyMetadataCommandsPreservePageAndRejectUnavailable(t *testing.T) {
 	s := a.current()
 	name := "src/中文 space.go"
 	p.files = p.files.WithFiles(append(slices.Clone(p.files.Files()), gitread.File{Path: name, OldPath: "old name.go", Status: "R"}), false)
-	s.refs = append(s.refs, gitread.Ref{Name: "refs/heads/feature/中文", Kind: "branch", OID: p.commit.OID})
+	s.refs = append(s.refs, gitread.Ref{Name: "refs/heads/feature/中文", Kind: "branch", OID: p.CommitID()})
 	before := capturePage(p)
 	for _, test := range []struct{ kind, target, want string }{
 		{"file-name", name, "中文 space.go"}, {"file-path", name, name}, {"file-old-path", name, "old name.go"},
@@ -65,8 +65,8 @@ func TestCopyMetadataCommandsPreservePageAndRejectUnavailable(t *testing.T) {
 
 func TestCopyFileTreeMenusTargetRowAndKeepOriginalNavigation(t *testing.T) {
 	a, p, _ := clipboardFixture(t)
-	p.files = p.files.WithFiles(append(p.files.Files(), gitread.File{Path: "sub/other.go", Status: "A"}), p.mode == 1)
-	p.files = p.files.Arranged(p.mode == 1, true)
+	p.files = p.files.WithFiles(append(p.files.Files(), gitread.File{Path: "sub/other.go", Status: "A"}), p.Mode() == 1)
+	p.files = p.files.Arranged(p.Mode() == 1, true)
 	p.files = p.files.Opening("sub")
 	tt := ui.NewTester(func(c *ui.Context) { a.bindClipboard(c); a.filesView(c, p) }, 650, 450)
 	before := capturePage(p)
@@ -79,8 +79,8 @@ func TestCopyFileTreeMenusTargetRowAndKeepOriginalNavigation(t *testing.T) {
 	if err := tt.ChooseMenuItem("复制文件名"); err != nil {
 		t.Fatal(err)
 	}
-	if tt.Clipboard() != "other.go" || p.currentPath != before.CurrentPath || p.fileJob.Busy {
-		t.Fatal("copy navigated", tt.Clipboard(), p.currentPath)
+	if tt.Clipboard() != "other.go" || p.CurrentPath() != before.CurrentPath || p.fileJob.Busy {
+		t.Fatal("copy navigated", tt.Clipboard(), p.CurrentPath())
 	}
 	if err := tt.RightClick("sub"); err != nil {
 		t.Fatal(err)
@@ -150,21 +150,21 @@ func TestCopyHunkCommandsSelectionAndExpansionBothLayouts(t *testing.T) {
 func TestCopyPathNativeSelectionPreservesMenusAndDocumentIdentity(t *testing.T) {
 	a, p, _ := clipboardFixture(t)
 	tt := ui.NewTester(func(c *ui.Context) { a.fileView(c, a.current(), p) }, 1000, 500)
-	if err := tt.Click(p.currentPath); err != nil {
+	if err := tt.Click(p.CurrentPath()); err != nil {
 		t.Fatal(err, tt.Texts())
 	}
 	tt.Key(ui.Cmd, ui.KeyA)
 	tt.Key(ui.Cmd, ui.KeyC)
-	if tt.Clipboard() != p.currentPath {
-		t.Fatal(tt.Clipboard(), p.currentPath)
+	if tt.Clipboard() != p.CurrentPath() {
+		t.Fatal(tt.Clipboard(), p.CurrentPath())
 	}
-	if err := tt.RightClick(p.currentPath); err != nil {
+	if err := tt.RightClick(p.CurrentPath()); err != nil {
 		t.Fatal(err)
 	}
 	if err := tt.ChooseMenuItem("复制文件名"); err != nil {
 		t.Fatal(err, tt.Menu())
 	}
-	if tt.Clipboard() != filepath.Base(p.currentPath) {
+	if tt.Clipboard() != filepath.Base(p.CurrentPath()) {
 		t.Fatal(tt.Clipboard())
 	}
 	for _, target := range a.copyTargets(p) {
@@ -218,7 +218,7 @@ func TestCopyTargetsDiscoveryDoesNotChangeUIModelToken(t *testing.T) {
 	found := false
 	for _, repo := range full.Repositories {
 		for _, page := range repo.Pages {
-			if page.ID == p.id && len(page.CopyTargets) > 0 {
+			if page.ID == p.ID() && len(page.CopyTargets) > 0 {
 				found = true
 			}
 		}

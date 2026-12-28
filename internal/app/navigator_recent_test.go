@@ -13,8 +13,8 @@ import (
 
 func rememberRecentPage(t *testing.T, a *App, p *page) navVisit {
 	t.Helper()
-	a.executeNavigator(navCandidate{Kind: "page", Owner: a.current(), Page: p, Common: p.repo.Identity(), Worktree: p.repo.Path, Title: p.title})
-	if a.prefs.NavigatorRecent.Len() == 0 || a.prefs.NavigatorRecent.At(0).PageKind != p.kind {
+	a.executeNavigator(navCandidate{Kind: "page", Owner: a.current(), Page: p, Common: p.repo.Identity(), Worktree: p.repo.Path, Title: p.Title()})
+	if a.prefs.NavigatorRecent.Len() == 0 || a.prefs.NavigatorRecent.At(0).PageKind != p.Kind() {
 		t.Fatal("page activation did not remember its target")
 	}
 	return a.prefs.NavigatorRecent.At(0)
@@ -25,7 +25,7 @@ func TestRecentPagesRealGitReopenReuseAndPersistence(t *testing.T) {
 		for _, kind := range []string{"file", "blame"} {
 			t.Run(format+"/"+kind, func(t *testing.T) {
 				a, origin, wait := readingFixture(t, format)
-				rev := origin.commit.OID
+				rev := origin.CommitID()
 				command := "file.history"
 				if kind == "blame" {
 					command = "file.blame"
@@ -72,8 +72,8 @@ func TestRecentPagesRealGitReopenReuseAndPersistence(t *testing.T) {
 					t.Fatal(got)
 				}
 				p = s.current()
-				if string(p.kind) != kind || navPageLocator(p) != rev || p.timeline.Query().Path != "other.txt" || s.pages.Len() != before+1 {
-					t.Fatal("reopened another target", p.kind, navPageLocator(p), p.timeline.Query().Path)
+				if string(p.Kind()) != kind || navPageLocator(p) != rev || p.timeline.Query().Path != "other.txt" || s.pages.Len() != before+1 {
+					t.Fatal("reopened another target", p.Kind(), navPageLocator(p), p.timeline.Query().Path)
 				}
 				if kind == "blame" && (len(p.blame.Lines()) != 1 || p.blame.Lines()[0].OID != rev) || kind == "file" && (p.timeline.Len() != 2 || !p.hasDiff()) {
 					t.Fatal("primary reading data missing")
@@ -116,7 +116,7 @@ func TestRecentPagesKindsAnchorAndInvalidSource(t *testing.T) {
 	p := newPage(s.repo, "file", "file")
 	{
 		nextQuery := p.timeline.Query()
-		nextQuery.Tips, p.sourceRev, nextQuery.Path = []string{id}, strings.Repeat("b", 40), file.Path
+		nextQuery.Tips, p.State, nextQuery.Path = []string{id}, p.WithRevision(strings.Repeat("b", 40)), file.Path
 		p.timeline = p.timeline.WithQuery(nextQuery)
 	}
 	s.pages.Append(p)
@@ -173,7 +173,7 @@ func TestRecentPagesFailureAndLateCompletionKeepOrigin(t *testing.T) {
 				after := currentFilter(s, origin)
 				before := after
 				before.Query.Text = ""
-				s.pushUndo(undoCommand{kind: "filter", pageID: origin.id, worktree: s.repo.Path, before: before, after: after})
+				s.pushUndo(undoCommand{Stored: savedUndo{Kind: "filter", PageID: origin.ID(), Worktree: s.repo.Path, Before: before, After: after}})
 				if mode == "redo" {
 					readRun(t, a, wait, "history.undo", cmdexec.Empty{})
 				}
@@ -203,8 +203,8 @@ func TestRecentPagesFailureAndLateCompletionKeepOrigin(t *testing.T) {
 			case "switch-away-back":
 				other := newPage(s.repo, "other", "compare")
 				s.pages.Append(other)
-				a.invokeCommand("page.activate", "test", cmdexec.Address{Page: s.pages.At(1).id})
-				a.invokeCommand("page.activate", "test", cmdexec.Address{Page: s.pages.At(0).id})
+				a.invokeCommand("page.activate", "test", cmdexec.Address{Page: s.pages.At(1).ID()})
+				a.invokeCommand("page.activate", "test", cmdexec.Address{Page: s.pages.At(0).ID()})
 			case "reuse-current":
 				// Another successful navigation, even to the current page,
 				// supersedes the pending opening.
@@ -230,14 +230,14 @@ func TestRecentPagesFailureAndLateCompletionKeepOrigin(t *testing.T) {
 				}
 			case "background-origin":
 				// An automatic origin load is not an explicit navigation.
-				origin.currentPath = "README.md"
-				origin.commit = gitread.Commit{OID: strings.Repeat("b", 40)}
+				origin.installPageState(origin.WithPath("README.md"))
+				origin.installPageState(origin.WithCommit(gitread.Commit{OID: strings.Repeat("b", 40)}))
 			}
 			before := s.pages.Len()
 			callback()
 			got, _ := a.UICommandResult(r.RequestID)
 			if mode == "background-origin" {
-				if got.Status != "completed" || s.current().kind != "blame" || s.pages.Len() != before+1 {
+				if got.Status != "completed" || s.current().Kind() != "blame" || s.pages.Len() != before+1 {
 					t.Fatal("background loading vetoed navigation", got)
 				}
 			} else if got.Status != "canceled" || s.current() != origin || s.pages.Len() != before {

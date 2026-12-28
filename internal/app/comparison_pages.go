@@ -23,11 +23,11 @@ func (t availabilityContext) comparisonHost() comparisonHost { return comparison
 // comparison is the page with what it compares, as far as drawing needs it.
 func (p *page) comparison() compare.Page {
 	v := compare.Page{
-		Fixed: p.kind == pagekind.Compare, Lists: hasHistory(p), Pair: p.timeline.Selected().Len() == 2,
-		Commit: p.commit, Path: p.currentPath, OldPath: p.file.OldPath, State: p.compare,
+		Fixed: p.Kind() == pagekind.Compare, Lists: hasHistory(p), Pair: p.timeline.Selected().Len() == 2,
+		Commit: p.Commit(), Path: p.CurrentPath(), OldPath: p.File().OldPath, State: p.compare,
 	}
 	if p.repo != nil {
-		v.Target, v.EmptyTree = p.Comparison, p.repo.EmptyTree
+		v.Target, v.EmptyTree = p.Comparison(), p.repo.EmptyTree
 	}
 	return v
 }
@@ -36,11 +36,11 @@ func (p *page) comparison() compare.Page {
 func (p *page) comparisonReading() compare.Page {
 	v := p.comparison()
 	v.Restoring, v.Pending, v.Failed = p.restoreUnfinished(), detailTargetPending(p), p.detailJob.Err != ""
-	if !p.detail.next.selected && detailFileBelongsToSelection(p) {
-		v.Kept = p.currentPath
+	if !p.detail.Next().Selected && detailFileBelongsToSelection(p) {
+		v.Kept = p.CurrentPath()
 	}
-	v.Reading, v.Configured, v.Parts = p.ReadingTarget, readingConfiguration(p), p.info.Parts()
-	v.Working, v.Stash, v.Described = p.kind == pagekind.Working, p.kind == pagekind.Stash, p.info.Info()
+	v.Reading, v.Configured, v.Parts = p.ReadingTarget(), readingConfiguration(p), p.info.Parts()
+	v.Working, v.Stash, v.Described = p.Kind() == pagekind.Working, p.Kind() == pagekind.Stash, p.info.Info()
 	v.Blocked = readingPageDisabled(p, "comparison.configure")
 	return v
 }
@@ -53,7 +53,7 @@ func comparisonOptions(p *page) *compare.Options {
 }
 
 func readingConfiguration(p *page) feature.ConfigurationSummary {
-	return feature.ConfigurationSummary{Comparison: p.Comparison, Scope: p.Scope, Part: p.info.Part(), Parent: p.info.Parent() + 1, Order: p.timeline.Criteria().Order}
+	return feature.ConfigurationSummary{Comparison: p.Comparison(), Scope: p.Scope(), Part: p.info.Part(), Parent: p.info.Parent() + 1, Order: p.timeline.Criteria().Order}
 }
 
 func (h comparisonHost) Page() compare.Page {
@@ -118,7 +118,7 @@ func (h comparisonHost) ShowCommit(commit gitread.Commit, visit compare.Visit) {
 		p.installTimeline(p.timeline.Selecting([]string{commit.OID}))
 		p.compare = p.compare.WithVisit(visit)
 		p.unlimitTarget()
-		return detailTarget{selected: true}
+		return detailTarget{Selected: true}
 	})
 }
 
@@ -134,14 +134,14 @@ func (h comparisonHost) ShowCompared() {
 		p.compare = p.compare.WithEnds(visit.Ends)
 		p.installTimeline(p.timeline.Selecting(saved.Selected))
 		p.installTarget(visit.Target)
-		p.installPageState(p.withCommit(visit.Commit).withMode(saved.Mode))
+		p.installPageState(p.WithCommit(visit.Commit).WithMode(saved.Mode))
 		p.installDetailState(p.info.WithParent(saved.Parent))
 		p.installDetailState(p.info.WithInfo(saved.InfoOpen))
 		p.installBodyState(p.fileBody.WithContext(saved.DiffContext, saved.FullContext))
-		p.installFilesState(p.files.Viewed(saved.savedFiles(), saved.Comparison))
-		next := detailTarget{selected: true, path: visit.Path}
-		if next.path != "" {
-			next.reading = saved
+		p.installFilesState(p.files.Viewed(readPageFilesFields(saved), saved.Comparison))
+		next := detailTarget{Selected: true, Path: visit.Path}
+		if next.Path != "" {
+			next.Reading = saved
 		}
 		return next
 	})
@@ -155,17 +155,17 @@ func (p *page) endVisit() { p.compare, p.compared = p.compare.WithoutVisit(), ni
 func (p *page) showDetails(change func() detailTarget) {
 	p.installDetailState(p.info.WithHidden(false))
 	p.installFilesState(p.files.Fresh())
-	p.parkDetail(change())
+	p.installPendingDetail(p.detail.Park(change()))
 }
 
 func (h comparisonHost) ShowConfigured(next feature.ConfigurationSummary, swapped bool) {
 	p := h.page
-	if swapped && p.comparison().Explicit() || p.kind == pagekind.Working && p.Scope != next.Scope {
-		p.expectDetailSelection(true)
+	if swapped && p.comparison().Explicit() || p.Kind() == pagekind.Working && p.Scope() != next.Scope {
+		p.installPendingDetail(p.detail.ExpectSelection(true))
 	}
 	p.configureReading(next, swapped)
 	p.installDetailState(p.info.WithPart(next.Part).WithParent(next.Parent - 1))
-	p.parkDetail(detailTarget{selected: p.detail.next.selected, path: p.currentPath})
+	p.installPendingDetail(p.detail.Park(detailTarget{Selected: p.detail.Next().Selected, Path: p.CurrentPath()}))
 }
 
 func (p *page) installComparisonEnds(pair [2]gitread.Commit) {
@@ -173,8 +173,8 @@ func (p *page) installComparisonEnds(pair [2]gitread.Commit) {
 		return
 	}
 	p.compare = p.compare.WithEnds(pair)
-	if p.kind == pagekind.Compare && !p.compare.Visiting() && pair[1].OID != "" && pair[1].OID == p.Comparison.New {
-		p.installPageState(p.withCommit(pair[1]))
+	if p.Kind() == pagekind.Compare && !p.compare.Visiting() && pair[1].OID != "" && pair[1].OID == p.Comparison().New {
+		p.installPageState(p.WithCommit(pair[1]))
 	}
 }
 

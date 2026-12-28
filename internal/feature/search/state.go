@@ -298,3 +298,5 @@ func (s State) Title() string {
 		return "搜索 · " + text
 	}
 }
+
+func (s State) PageReady() bool { return !s.Pending() && s.Shown() }

@@ -5,6 +5,7 @@ package app
 
 import (
 	"xggit/internal/feature"
+	"xggit/internal/feature/pages"
 	"xggit/internal/feature/presentation"
 	"xggit/internal/preferences"
 )
@@ -37,7 +38,7 @@ func (a *App) editorPlan(p *page, args presentation.EditorRequest) (before, afte
 			a.installPreferences(candidate)
 		}
 	} else {
-		value := readingOptionsFromPrefs(candidate)
+		value := pages.DefaultReading(candidate.Values)
 		swap = func() {
 			a.installEditorOverride(p, value, args.Context)
 		}

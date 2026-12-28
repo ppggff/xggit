@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"testing"
+	undostack "xggit/internal/feature/undo"
 
 	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
@@ -35,7 +36,7 @@ func TestCatalogSourceReadingWorktreeChoiceKeepsOtherPagesRawAndInversePayloads(
 	if err != nil {
 		t.Fatal(err)
 	}
-	if v.Path != newRepo.Location() || v.Active != 0 || len(v.Pages) != 2 || v.Pages[0].PageID != cached.id || v.Pages[0].Inputs.Text != "cached worktree raw input" || v.Pages[1].PageID != secondary.id || v.Pages[1].Inputs.Text != "keep raw secondary query" || len(v.WorkPages) != 1 || v.WorkPages[0].Path != oldPath || v.WorkPages[0].Inputs.Text != "latest original main input" || !reflect.DeepEqual(v.Undo, saved.Undo) {
+	if v.Path != newRepo.Location() || v.Active != 0 || len(v.Pages) != 2 || v.Pages[0].PageID != cached.ID() || v.Pages[0].Inputs.Text != "cached worktree raw input" || v.Pages[1].PageID != secondary.ID() || v.Pages[1].Inputs.Text != "keep raw secondary query" || len(v.WorkPages) != 1 || v.WorkPages[0].Path != oldPath || v.WorkPages[0].Inputs.Text != "latest original main input" || !reflect.DeepEqual(v.Undo, saved.Undo) {
 		t.Fatal("worktree source plan discarded or mixed existing reading/inverse state")
 	}
 	v.WorkPages[0].Inputs.Text = "mutate detached result"
@@ -53,7 +54,7 @@ func TestCatalogSourceReadingNewWorktreeKeepsOldMainAndCanonicalPages(t *testing
 	if err != nil {
 		t.Fatal(err)
 	}
-	if v.Pages[0].Path != r.Location() || v.Pages[0].PageID == p.id || len(v.WorkPages) != 1 || v.WorkPages[0].PageID != p.id || v.WorkPages[0].Commit != p.commit.OID || v.WorkPages[0].Inputs.Text != p.timeline.Draft().Text() {
+	if v.Pages[0].Path != r.Location() || v.Pages[0].PageID == p.ID() || len(v.WorkPages) != 1 || v.WorkPages[0].PageID != p.ID() || v.WorkPages[0].Commit != p.CommitID() || v.WorkPages[0].Inputs.Text != p.timeline.Draft().Text() {
 		t.Fatal("new worktree source plan lost old page")
 	}
 }
@@ -105,11 +106,11 @@ func TestCatalogSourceInstallationProposalKeepsLiveIdentityOrSeparateSourceReadi
 			}
 			if kind == "different-source" {
 				reading, ok := plan.state.SourceReadings[catalogSessionKey(base)]
-				if plan.reused || plan.target == s || len(plan.retired) != 1 || !ok || reading.Pages[0].Inputs.Text != p.timeline.Draft().Text() || !reflect.DeepEqual(reading.Undo, saveUndo(s.undo.Entries(false))) || plan.target.current().timeline.Draft().Text() == p.timeline.Draft().Text() {
+				if plan.reused || plan.target == s || len(plan.retired) != 1 || !ok || reading.Pages[0].Inputs.Text != p.timeline.Draft().Text() || !reflect.DeepEqual(reading.Undo, undostack.SaveEntries(s.undo.Entries(false))) || plan.target.current().timeline.Draft().Text() == p.timeline.Draft().Text() {
 					t.Fatal("separate source inherited or discarded original reading")
 				}
 			} else {
-				if !plan.reused || plan.target != s || len(plan.retired) != 0 || !reflect.DeepEqual(plan.state.Sessions[0].Undo, saveUndo(s.undo.Entries(false))) {
+				if !plan.reused || plan.target != s || len(plan.retired) != 0 || !reflect.DeepEqual(plan.state.Sessions[0].Undo, undostack.SaveEntries(s.undo.Entries(false))) {
 					t.Fatal("same canonical source proposed replacing live/inverse identity")
 				}
 				if kind == "program" && plan.page != p {

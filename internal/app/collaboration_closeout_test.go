@@ -23,7 +23,7 @@ func TestCollaborationLegacySnapshotDraftRecoveryPreservesBody(t *testing.T) {
 		t.Fatal(v.Error)
 	}
 	anchor := collaborationAnchor(w)
-	patch, err := w.repo.PatchContext(t.Context(), w.Comparison, w.files.Files()[0], true)
+	patch, err := w.repo.PatchContext(t.Context(), w.Comparison(), w.files.Files()[0], true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -34,7 +34,7 @@ func TestCollaborationLegacySnapshotDraftRecoveryPreservesBody(t *testing.T) {
 	}
 	state := a.collaboration.store.Snapshot()
 	key := anchorEditor(anchor)
-	r := collaboration.Draft{ID: w.id + "/" + key, Page: w.id, Kind: key, Space: a.collaborationSpace(a.current()), Anchor: anchor, Body: "preserved frozen draft"}
+	r := collaboration.Draft{ID: w.ID() + "/" + key, Page: w.ID(), Kind: key, Space: a.collaborationSpace(a.current()), Anchor: anchor, Body: "preserved frozen draft"}
 	state.Drafts[r.ID] = r
 	if err := a.collaboration.store.Commit(state.Revision, state); err != nil {
 		t.Fatal(err)
@@ -72,7 +72,7 @@ func TestCollaborationRejectsForgedAnchorDraft(t *testing.T) {
 	a, p, _ := collaborationFixture(t)
 	anchor := collaborationAnchor(p)
 	anchor.OID = strings.Repeat("f", 40)
-	r := collaboration.Request{Repository: a.repositoryCommandKey(a.current()), Page: p.id, Kind: "edit", Target: anchorEditor(anchor)}
+	r := collaboration.Request{Repository: a.repositoryCommandKey(a.current()), Page: p.ID(), Kind: "edit", Target: anchorEditor(anchor)}
 	before := a.collaboration.snapshot().Revision
 	v := a.submitCollaboration("collaboration.view", r)
 	if v.Status != "rejected" || a.collaboration.snapshot().Revision != before {
@@ -121,7 +121,7 @@ func TestCollaborationDirectDraftRejectsUnverifiedAnchor(t *testing.T) {
 	anchor := collaborationAnchor(p)
 	anchor.OID = strings.Repeat("f", 40)
 	key := anchorEditor(anchor)
-	r, _, _ := discussion.DraftRequest(a.collaboration.snapshot(), a.collaborationSpace(a.current()), p.id, key)
+	r, _, _ := discussion.DraftRequest(a.collaboration.snapshot(), a.collaborationSpace(a.current()), p.ID(), key)
 	r.Repository = a.repositoryCommandKey(a.current())
 	r.Body = "forged"
 	v := a.submitCollaboration("collaboration.draft", r)
@@ -180,11 +180,11 @@ func TestCollaborationResumeLineOpensOnlyItsPanel(t *testing.T) {
 func TestCollaborationLegacyNewDraftRequiresVerifiedCommit(t *testing.T) {
 	a, p, _ := collaborationFixture(t)
 	key := "thread:commit:" + strings.Repeat("f", 40)
-	r := collaboration.Request{Repository: a.repositoryCommandKey(a.current()), Page: p.id, Kind: "edit", Target: key}
+	r := collaboration.Request{Repository: a.repositoryCommandKey(a.current()), Page: p.ID(), Kind: "edit", Target: key}
 	if v := a.submitCollaboration("collaboration.view", r); v.Status != "rejected" {
 		t.Fatal("legacy edit accepted unverified commit", v.Status)
 	}
-	r, _, _ = discussion.DraftRequest(a.collaboration.snapshot(), a.collaborationSpace(a.current()), p.id, key)
+	r, _, _ = discussion.DraftRequest(a.collaboration.snapshot(), a.collaborationSpace(a.current()), p.ID(), key)
 	r.Repository = a.repositoryCommandKey(a.current())
 	r.Body = "forged legacy"
 	if v := a.submitCollaboration("collaboration.draft", r); v.Status != "rejected" {
@@ -194,14 +194,14 @@ func TestCollaborationLegacyNewDraftRequiresVerifiedCommit(t *testing.T) {
 
 func TestCollaborationRecoveredEditShowsCurrentBodyAndKeepsBaseline(t *testing.T) {
 	a, p, wait := collaborationFixture(t)
-	collabRun(t, a, p, "thread.create", collaboration.Request{Kind: "commit", OID: p.commit.OID, Body: "original body"})
+	collabRun(t, a, p, "thread.create", collaboration.Request{Kind: "commit", OID: p.CommitID(), Body: "original body"})
 	state := a.collaboration.snapshot()
 	id := ""
 	for key := range state.Comments {
 		id = key
 	}
 	collabRun(t, a, p, "collaboration.view", collaboration.Request{Kind: "edit", Target: "comment:" + id})
-	r, _, _ := discussion.DraftRequest(a.collaboration.snapshot(), a.collaborationSpace(a.current()), p.id, p.notes.Editing())
+	r, _, _ := discussion.DraftRequest(a.collaboration.snapshot(), a.collaborationSpace(a.current()), p.ID(), p.notes.Editing())
 	r.Body = "my preserved edit"
 	collabRun(t, a, p, "collaboration.draft", r)
 	collabRun(t, a, p, "comment.edit", collaboration.Request{Target: id, ExpectedRevision: state.Comments[id].Revision, Body: "newer body"})

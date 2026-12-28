@@ -26,7 +26,7 @@ func TestRefusedPageReadLeavesTheSlotToItsOwner(t *testing.T) {
 	}
 	pageOf := func(kind string) *page {
 		p := newPage(s.repo, kind, pagekind.Kind(kind))
-		p.sourceRev = s.repo.Head
+		p.installPageState(p.WithRevision(s.repo.Head))
 		s.pages.Append(p)
 		return p
 	}
@@ -49,7 +49,7 @@ func TestRefusedPageReadLeavesTheSlotToItsOwner(t *testing.T) {
 		"search context": func() *pageRead {
 			p := pageOf("search")
 			showMatches(p, search.Query{Text: "text"}, gitread.Match{Path: "README.md", Line: 1})
-			wanted, _ := p.search.Unread(p.sourceRev)
+			wanted, _ := p.search.Unread(p.SourceRevision())
 			plan := &nearbyRead{pageRead: a.newPageRead(s, p, &p.searchJob, closed), wanted: wanted}
 			plan.resources = resources(plan.slot, p)
 			return own(t, &plan.pageRead, func() { a.beginNearbyRead(plan, a.commands.activeTask) })
@@ -64,10 +64,10 @@ func TestRefusedPageReadLeavesTheSlotToItsOwner(t *testing.T) {
 		},
 		"blame": func() *pageRead {
 			p := pageOf("blame")
-			p.currentPath = "README.md"
+			p.installPageState(p.WithPath("README.md"))
 			read := a.newPageRead(s, p, &p.primaryJob, closed)
 			return own(t, &read, func() {
-				a.beginBlameRead(closed, nil, s, p, blame.Target{Location: p.repo.Location(), Revision: p.sourceRev, Path: p.currentPath}, resources(&p.primaryJob, p))
+				a.beginBlameRead(closed, nil, s, p, blame.Target{Location: p.repo.Location(), Revision: p.SourceRevision(), Path: p.CurrentPath()}, resources(&p.primaryJob, p))
 			})
 		},
 	} {
@@ -77,7 +77,7 @@ func TestRefusedPageReadLeavesTheSlotToItsOwner(t *testing.T) {
 			if read.generation != 0 || read.task != nil || read.current(a) {
 				t.Fatal("refused read took over the running one", read.generation)
 			}
-			if p.blame.Phase() != readwait.Idle || p.primary.phase() != readwait.Idle {
+			if p.blame.Phase() != readwait.Idle || p.primary.Phase() != readwait.Idle {
 				t.Fatal("page waits for a read that never started")
 			}
 			if read.discard() || read.slot.Result != "running" {
@@ -105,12 +105,12 @@ func TestPageReadIsCurrentOnlyWhileNothingItStartedWithChanged(t *testing.T) {
 	if !read.current(a) {
 		t.Fatal("a read that nothing changed is late")
 	}
-	id := p.id
+	id := p.ID()
 	for name, change := range map[string][2]func(){
 		"quitting":        {func() { a.closing = true }, func() { a.closing = false }},
 		"newer read":      {func() { slot.Seq = 4 }, func() { slot.Seq = 3 }},
 		"never admitted":  {func() { slot.Seq, read.generation = 0, 0 }, func() { slot.Seq, read.generation = 3, 3 }},
-		"page replaced":   {func() { p.id = "other" }, func() { p.id = id }},
+		"page replaced":   {func() { p.installPageState(p.WithID("other")) }, func() { p.installPageState(p.WithID(id)) }},
 		"other execution": {func() { a.commands.active = &cmdexec.Execution{} }, func() { a.commands.active = nil }},
 		"other task":      {func() { a.commands.activeTask = &cmdexec.Task{} }, func() { a.commands.activeTask = nil }},
 		"task alone":      {func() { read.task = &cmdexec.Task{}; a.commands.activeTask = read.task }, func() { read.task, a.commands.activeTask = nil, nil }},
@@ -137,7 +137,7 @@ func TestEveryPageReadComparesItsTarget(t *testing.T) {
 	other.Path, other.Common = t.TempDir(), "other"
 	pageOf := func(kind string) *page {
 		p := newPage(s.repo, kind, pagekind.Kind(kind))
-		p.sourceRev = s.repo.Head
+		p.installPageState(p.WithRevision(s.repo.Head))
 		s.pages.Append(p)
 		return p
 	}
@@ -177,16 +177,16 @@ func TestEveryPageReadComparesItsTarget(t *testing.T) {
 	tag, err := a.prepareTagRead(p, nil)
 	prepared(&tag.pageRead, err)
 	wantTag := *tag
-	check("tag", &tag.pageRead, func() bool { return a.tagReadCurrent(tag) }, func() { *tag = wantTag; p.kind = "tag" },
-		change{"object", func() { tag.target.Object = "other" }}, change{"name", func() { tag.target.Name = "other" }}, change{"kind of page", func() { p.kind = "commit" }})
+	check("tag", &tag.pageRead, func() bool { return a.tagReadCurrent(tag) }, func() { *tag = wantTag; p.installPageState(p.WithKind("tag")) },
+		change{"object", func() { tag.target.Object = "other" }}, change{"name", func() { tag.target.Name = "other" }}, change{"kind of page", func() { p.installPageState(p.WithKind("commit")) }})
 
 	p = pageOf("blame")
-	p.currentPath = "README.md"
-	blame := &blameRead{pageRead: a.newPageRead(s, p, &p.primaryJob, nil), next: blame.Target{Revision: p.sourceRev, Path: p.currentPath, Unverified: true}}
+	p.installPageState(p.WithPath("README.md"))
+	blame := &blameRead{pageRead: a.newPageRead(s, p, &p.primaryJob, nil), next: blame.Target{Revision: p.SourceRevision(), Path: p.CurrentPath(), Unverified: true}}
 	prepared(&blame.pageRead, nil)
 	wantBlame := *blame
-	check("blame", &blame.pageRead, func() bool { return a.blameReadCurrent(blame) }, func() { *blame = wantBlame; p.kind = "blame" },
-		change{"revision", func() { blame.next.Revision = "other" }}, change{"path", func() { blame.next.Path = "other" }}, change{"kind of page", func() { p.kind = "commit" }},
+	check("blame", &blame.pageRead, func() bool { return a.blameReadCurrent(blame) }, func() { *blame = wantBlame; p.installPageState(p.WithKind("blame")) },
+		change{"revision", func() { blame.next.Revision = "other" }}, change{"path", func() { blame.next.Path = "other" }}, change{"kind of page", func() { p.installPageState(p.WithKind("commit")) }},
 		change{"owner", func() { blame.next.Unverified = false }})
 
 	p = pageOf("search")
@@ -194,14 +194,14 @@ func TestEveryPageReadComparesItsTarget(t *testing.T) {
 	prepared(&found.pageRead, nil)
 	wantFound := *found
 	p.search = p.search.WithRead(3)
-	check("search", &found.pageRead, func() bool { return a.searchReadCurrent(found) }, func() { *found = wantFound; p.kind = "search"; p.search = p.search.WithRead(3) },
-		change{"revision", func() { found.revision = "other" }}, change{"kind of page", func() { p.kind = "commit" }}, change{"list to wait for", func() { p.search = p.search.WithRead(2) }},
+	check("search", &found.pageRead, func() bool { return a.searchReadCurrent(found) }, func() { *found = wantFound; p.installPageState(p.WithKind("search")); p.search = p.search.WithRead(3) },
+		change{"revision", func() { found.revision = "other" }}, change{"kind of page", func() { p.installPageState(p.WithKind("commit")) }}, change{"list to wait for", func() { p.search = p.search.WithRead(2) }},
 		change{"owner", func() { found.next.Saved = false }})
 
 	p = pageOf("search")
 	showMatches(p, search.Query{Text: "text"}, gitread.Match{Path: "README.md", Line: 1, Text: "text"}, gitread.Match{Path: "README.md", Line: 2})
-	wanted, _ := p.search.Unread(p.sourceRev)
-	hit := &nearbyRead{pageRead: a.newPageRead(s, p, &p.searchJob, nil), projection: resultProjectionToken(p), revision: p.sourceRev, wanted: wanted}
+	wanted, _ := p.search.Unread(p.SourceRevision())
+	hit := &nearbyRead{pageRead: a.newPageRead(s, p, &p.searchJob, nil), projection: resultProjectionToken(p), revision: p.SourceRevision(), wanted: wanted}
 	prepared(&hit.pageRead, nil)
 	p.search = p.search.Asking(wanted)
 	wantHit, asked := *hit, p.search
@@ -209,7 +209,7 @@ func TestEveryPageReadComparesItsTarget(t *testing.T) {
 		change{"revision", func() { hit.revision = "other" }}, change{"set of results", func() { hit.projection = "other" }},
 		change{"selected row", func() { selectRows(p, 1) }}, change{"requested row", func() {
 			selectRows(p, 1)
-			next, _ := p.search.Unread(p.sourceRev)
+			next, _ := p.search.Unread(p.SourceRevision())
 			p.search = p.search.Asking(next)
 			selectRows(p, 0)
 		}},

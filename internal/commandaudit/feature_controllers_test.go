@@ -724,3 +724,33 @@ func (a *App) operationState(){_ = a.timeline.LimitedQuery}
 		t.Fatal(issues)
 	}
 }
+
+func TestWorkspaceStorageCannotEscapeToHelpers(t *testing.T) {
+	judgeControllers(t, "internal/app/helper.go", `package app
+ import("xggit/internal/feature/workspace";"xggit/internal/sessionstate";"xggit/internal/preferencefile")
+ type App struct{}
+ `, []string{"workspace.Recover()", "f:=workspace.SaveNow;_ = f", "sessionstate.BackupLegacy()", "_ = sessionstate.Window", "preferencefile.Write()"}, nil)
+}
+func TestPairedStorageRejectsCapturesAndEarlyClears(t *testing.T) {
+	const owner = "internal/feature/workspace/persistence.go"
+	for _, v := range []struct{ file, body string }{
+		{owner, "func Recover(){_ = st.RecoverPairedSnapshot}"},
+		{owner, "func SaveNow(){return true,st.ClearPairedSnapshot()}"},
+		{owner, "func SaveNow(){if err:=st.Save(data);err!=nil{ignore(err)};return true,st.ClearPairedSnapshot()}"},
+		{owner, "func Recover(){st.HasPairedSnapshot();st.RecoverPairedSnapshot(data,settings);if err:=st.Save(data);err!=nil{st.ClearPairedSnapshot()}}"},
+		{owner, "func other(){st.PreparePairedSnapshot()}"},
+		{"internal/feature/body/shortcut.go", "var escape=other.ClearPairedSnapshot"},
+		{"internal/app/workspace_state.go", "func loadWorkspace(){st.RecoverPairedSnapshot(data,settings)}"},
+		{"internal/app/workspace_state.go", "func checkpoint(){st.ClearPairedSnapshot()}"},
+	} {
+		f, err := parser.ParseFile(token.NewFileSet(), v.file, "package fake\n"+v.body, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var r Report
+		undoSource(&r, v.file, f)
+		if len(r.Violations) == 0 {
+			t.Error("accepted", v.body)
+		}
+	}
+}

@@ -104,7 +104,7 @@ func summarizeDirectoryRows(f *repositorySummary) {
 }
 
 func navState(s *session) UINavState {
-	return s.navigation.Describe(func(p *page) string { return p.id }, func(v visit) string {
+	return s.navigation.Describe(func(p *page) string { return p.ID() }, func(v visit) string {
 		if v.saved != nil {
 			return v.saved.PageID
 		}

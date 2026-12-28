@@ -153,7 +153,7 @@ func TestComparisonListControls(t *testing.T) {
 		"warning: 旧侧独有 0 · 新侧独有 1 · README.md", "short: 旧 0 · 新 1", "path: README.md")
 	readRun(t, a, wait, "comparison.inspect", cmdexec.Empty{})
 
-	q.pageState = q.withPath("")
+	q.installPageState(q.WithPath(""))
 	between("of no file", "", ofFile, "empty: 选择文件以筛选比较历史")
 	panel(compare.OfFile, false)
 	if got := comparisonStrip(a, q); !strings.Contains(got, "\n只看当前文件 disabled: layout.panel comparison-file-history true") {
@@ -200,7 +200,7 @@ func TestComparisonListTellsWhatItLeavesOut(t *testing.T) {
 			}
 		}
 	}
-	q.pageState = q.withComparison(gitread.Comparison{Old: base, New: tip})
+	q.installPageState(q.WithComparison(gitread.Comparison{Old: base, New: tip}))
 	for _, name := range []string{compare.Between, compare.Shared} {
 		state, err := q.comparison().Showing(name, true)
 		if err != nil {

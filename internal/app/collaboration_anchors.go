@@ -16,18 +16,18 @@ func anchorEditor(anchor collaboration.Anchor) string {
 // Frozen displayed context, not the ambient selection at publish time.
 func collaborationAnchor(p *page) collaboration.Anchor {
 	d := displayedDetailPage(p)
-	v := collaboration.Anchor{Kind: "commit", OID: d.commit.OID, Old: d.Comparison.Old, New: d.Comparison.New}
+	v := collaboration.Anchor{Kind: "commit", OID: d.CommitID(), Old: d.Comparison().Old, New: d.Comparison().New}
 	if externalWorkingPage(d) {
 		v.Kind, v.OID = "working", d.repo.Head
-		if _, live := d.ReadingTarget.HeadScopedTarget(); live && d.Comparison.Old != "" {
-			v.OID = d.commit.OID
+		if _, live := d.ReadingTarget().HeadScopedTarget(); live && d.Comparison().Old != "" {
+			v.OID = d.CommitID()
 		}
-		v.Worktree, v.Source = d.repo.Location(), d.Scope
+		v.Worktree, v.Source = d.repo.Location(), d.Scope()
 		if v.Source == "" {
-			v.Source = d.Comparison.Scope
+			v.Source = d.Comparison().Scope
 		}
-	} else if d.timeline.Selected().Len() == 2 || d.kind == pagekind.Compare {
-		v.Kind, v.OID = "comparison", d.Comparison.New
+	} else if d.timeline.Selected().Len() == 2 || d.Kind() == pagekind.Compare {
+		v.Kind, v.OID = "comparison", d.Comparison().New
 	}
 	return v
 }
@@ -46,7 +46,7 @@ func (a *App) displayedLineDiscussion(s *session, p *page, key string) bool {
 	anchor, err := discussion.ParseAnchor(key)
 	d := displayedDetailPage(p)
 	if err != nil || anchor.Kind != "line" || !p.notes.Expanded(key) ||
-		d.preview != 0 || d.kind == pagekind.Artifact || d.loadingSnapshot {
+		d.Preview() != 0 || d.Kind() == pagekind.Artifact || d.loadingSnapshot {
 		return false
 	}
 	if anchor.Worktree != "" {
@@ -59,7 +59,7 @@ func (a *App) displayedLineDiscussion(s *session, p *page, key string) bool {
 			return true
 		}
 	}
-	if anchor.Path != d.currentPath {
+	if anchor.Path != d.CurrentPath() {
 		return false
 	}
 	fresh, err := collaborationLineAnchor(d, anchor.Side, anchor.Line, anchor.EndLine)
@@ -68,7 +68,7 @@ func (a *App) displayedLineDiscussion(s *session, p *page, key string) bool {
 
 func discussionContent(p *page) discussion.Content {
 	d := displayedDetailPage(p)
-	return discussion.Content{Anchor: collaborationAnchor(p), Path: d.currentPath, Document: d.bodyDocumentValue()}
+	return discussion.Content{Anchor: collaborationAnchor(p), Path: d.CurrentPath(), Document: d.bodyDocumentValue()}
 }
 func collaborationLineAnchor(p *page, side string, start, end int) (collaboration.Anchor, error) {
 	return discussionContent(p).Line(side, start, end)

@@ -10,9 +10,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/egoist/mygo/ui"
 	"xggit/internal/cmdexec"
 	"xggit/internal/collaboration"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func TestCollaborationMigratesDuringWindowedReplyAndRestores(t *testing.T) {
@@ -24,8 +25,8 @@ func TestCollaborationMigratesDuringWindowedReplyAndRestores(t *testing.T) {
 	const originalDraft = "saved before migration"
 	const root = "c000"
 	const thread = "thread"
-	draftID := p.id + "/reply-to:" + root
-	anchor := collaboration.Anchor{Kind: "commit", OID: p.commit.OID}
+	draftID := p.ID() + "/reply-to:" + root
+	anchor := collaboration.Anchor{Kind: "commit", OID: p.CommitID()}
 
 	legacy := collaboration.NewState()
 	legacy.Revision = 10
@@ -45,7 +46,7 @@ func TestCollaborationMigratesDuringWindowedReplyAndRestores(t *testing.T) {
 		ID: "client", Name: "QA client", Hash: collaboration.Hash("fixture-key"), ScopeMode: "selected", Scope: space,
 	}
 	legacy.Drafts[draftID] = collaboration.Draft{
-		ID: draftID, Space: space, Page: p.id, Target: thread, Kind: "reply-to:" + root, Parent: root,
+		ID: draftID, Space: space, Page: p.ID(), Target: thread, Kind: "reply-to:" + root, Parent: root,
 		Body: originalDraft, BaseRevision: 1,
 	}
 	raw, err := json.Marshal(legacy)
@@ -90,7 +91,7 @@ func TestCollaborationMigratesDuringWindowedReplyAndRestores(t *testing.T) {
 	}
 
 	readRun(t, a, wait, "todo.open", cmdexec.Empty{})
-	readRun(t, a, wait, "page.activate", cmdexec.Address{Page: p.id})
+	readRun(t, a, wait, "page.activate", cmdexec.Address{Page: p.ID()})
 	tt.Frame()
 	if got := a.collaborationModel(s, p, true, nil).DiscussionReading; got != reading {
 		t.Fatal("switching pages changed the comment anchor", reading, got)

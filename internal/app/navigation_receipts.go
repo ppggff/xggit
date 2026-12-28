@@ -84,8 +84,8 @@ func (a *App) consumeNavigationReceipt(e *cmdexec.Execution, r cmdkernel.Receipt
 		switch f.Kind {
 		case "history.selection.applied":
 			a.projectTrail(n, s, p)
-			if len(f.After.ObjectIDs) == 1 && p.commit.OID == f.After.ObjectIDs[0] && p.timeline.Selected().Len() == 1 && p.timeline.Selected().Has(p.commit.OID) {
-				co := p.commit
+			if len(f.After.ObjectIDs) == 1 && p.CommitID() == f.After.ObjectIDs[0] && p.timeline.Selected().Len() == 1 && p.timeline.Selected().Has(p.CommitID()) {
+				co := p.Commit()
 				v := navCandidate{Kind: "commit", Target: co.OID, Title: co.Subject(), Owner: s, Common: p.repo.Identity(), Worktree: p.repo.Path}
 				if locateOf(e) != nil && locateOf(e).refKind != "" {
 					v.Kind = locateOf(e).refKind
@@ -94,7 +94,7 @@ func (a *App) consumeNavigationReceipt(e *cmdexec.Execution, r cmdkernel.Receipt
 				}
 				a.projectRecent(n, v)
 				a.installRecent(s, bookmark.Bookmark{Kind: "commit", Target: co.OID, Label: co.Subject()})
-				if p.kind == pagekind.Revision {
+				if p.Kind() == pagekind.Revision {
 					a.projectRecentPage(n, s, p)
 				}
 			}
@@ -105,8 +105,8 @@ func (a *App) consumeNavigationReceipt(e *cmdexec.Execution, r cmdkernel.Receipt
 			}
 		case "page.created", "page.rebuilt", "page.activated", "tag.page.created", "tag.page.activated", "tag.page.reused":
 			a.projectTrail(n, s, p)
-			if f.Kind == "page.rebuilt" && lifecycleOf(e) != nil && lifecycleOf(e).fixedFile != nil && len(f.After.ObjectIDs) == 1 && p.kind == pagekind.File && p.commit.OID == f.After.ObjectIDs[0] {
-				co := p.commit
+			if f.Kind == "page.rebuilt" && lifecycleOf(e) != nil && lifecycleOf(e).fixedFile != nil && len(f.After.ObjectIDs) == 1 && p.Kind() == pagekind.File && p.CommitID() == f.After.ObjectIDs[0] {
+				co := p.Commit()
 				a.projectRecent(n, navCandidate{Kind: "commit", Target: co.OID, Title: co.Subject(), Owner: s, Common: p.repo.Identity(), Worktree: p.repo.Path})
 				a.installRecent(s, bookmark.Bookmark{Kind: "commit", Target: co.OID, Label: co.Subject()})
 			}
@@ -114,7 +114,7 @@ func (a *App) consumeNavigationReceipt(e *cmdexec.Execution, r cmdkernel.Receipt
 				a.projectReadingRecent(n, s, p)
 			}
 			// Search-result/selected-result pages can be fully prepared before creation.
-			if f.Kind == "page.created" && (p.fileBody.Loaded() || p.hasDiff() || p.kind == pagekind.Revision && p.timeline.Len() > 0) {
+			if f.Kind == "page.created" && (p.fileBody.Loaded() || p.hasDiff() || p.Kind() == pagekind.Revision && p.timeline.Len() > 0) {
 				a.projectRecentPage(n, s, p)
 			}
 		case "repository.activated", "repository.installed", "repository.reconfigured":
@@ -140,21 +140,21 @@ func (a *App) consumeNavigationReceipt(e *cmdexec.Execution, r cmdkernel.Receipt
 			a.projectTrail(n, s, p)
 			if feature.BodyFact.In(f.After) != nil {
 				body := feature.BodyFact.In(f.After)
-				if (body.Kind == "history" && p.kind.Traits().ScopedHistory) || body.Kind == "blame" || body.Kind == "search" {
+				if (body.Kind == "history" && p.Kind().Traits().ScopedHistory) || body.Kind == "blame" || body.Kind == "search" {
 					a.projectRecentPage(n, s, p)
-					if p.kind.Traits().ByPath {
-						revision, path := p.sourceRev, p.currentPath
-						if p.kind == pagekind.File && p.timeline.TipCount() > 0 {
+					if p.Kind().Traits().ByPath {
+						revision, path := p.SourceRevision(), p.CurrentPath()
+						if p.Kind() == pagekind.File && p.timeline.TipCount() > 0 {
 							revision = p.timeline.Tip(0)
 						}
-						if p.kind == pagekind.File {
+						if p.Kind() == pagekind.File {
 							path = p.timeline.Criteria().Path
 						}
-						a.installRecent(s, bookmark.Bookmark{Kind: string(p.kind), Target: revision, Path: path, Label: string(p.kind) + " · " + path})
+						a.installRecent(s, bookmark.Bookmark{Kind: string(p.Kind()), Target: revision, Path: path, Label: string(p.Kind()) + " · " + path})
 					}
 				}
-				if body.Kind == "history" && historyread.FixedRevision(p.commit.OID) {
-					a.installRecent(s, bookmark.Bookmark{Kind: "commit", Target: p.commit.OID, Label: p.commit.Subject()})
+				if body.Kind == "history" && historyread.FixedRevision(p.CommitID()) {
+					a.installRecent(s, bookmark.Bookmark{Kind: "commit", Target: p.CommitID(), Label: p.CommitSubject()})
 				}
 				if body.Kind == "detail" && (e.Result.CommandID == "comparison.configure" || e.Result.CommandID == "comparison.swap") {
 					a.projectComparison(n, s, p)
@@ -220,7 +220,7 @@ func (a *App) navigationEffectPage(t cmdkernel.Target) (*session, *page) {
 			continue
 		}
 		for _, p := range s.pages.All() {
-			if p.id != pageID || p.repo.Identity() != repository || worktree != "" && p.repo.Path != worktree {
+			if p.ID() != pageID || p.repo.Identity() != repository || worktree != "" && p.repo.Path != worktree {
 				continue
 			}
 			if source != "" {
@@ -325,23 +325,23 @@ func (a *App) projectRecentRepo(n *navigationProjection, path string) {
 	a.installRecentRepo(path)
 }
 func (a *App) projectRecentPage(n *navigationProjection, s *session, p *page) {
-	a.projectRecent(n, navCandidate{Kind: "page", Owner: s, Page: p, Common: p.repo.Identity(), Worktree: p.repo.Path, Title: p.title})
+	a.projectRecent(n, navCandidate{Kind: "page", Owner: s, Page: p, Common: p.repo.Identity(), Worktree: p.repo.Path, Title: p.Title()})
 }
 func (a *App) projectReadingRecent(n *navigationProjection, s *session, p *page) {
-	if p.kind == pagekind.History {
-		if historyread.FixedRevision(p.commit.OID) {
-			a.projectRecent(n, navCandidate{Kind: "commit", Target: p.commit.OID, Title: p.commit.Subject(), Owner: s, Common: p.repo.Identity(), Worktree: p.repo.Path})
+	if p.Kind() == pagekind.History {
+		if historyread.FixedRevision(p.CommitID()) {
+			a.projectRecent(n, navCandidate{Kind: "commit", Target: p.CommitID(), Title: p.CommitSubject(), Owner: s, Common: p.repo.Identity(), Worktree: p.repo.Path})
 		}
 	} else {
 		a.projectRecentPage(n, s, p)
 	}
 }
 func (a *App) projectComparison(n *navigationProjection, s *session, p *page) {
-	if p.kind == pagekind.Compare {
+	if p.Kind() == pagekind.Compare {
 		a.projectRecentPage(n, s, p)
 		return
 	}
-	if !historyread.FixedRevision(p.Comparison.Old) || !historyread.FixedRevision(p.Comparison.New) {
+	if !historyread.FixedRevision(p.Comparison().Old) || !historyread.FixedRevision(p.Comparison().New) {
 		return
 	}
 	q := a.comparisonVisitPage(p)
@@ -349,13 +349,13 @@ func (a *App) projectComparison(n *navigationProjection, s *session, p *page) {
 }
 
 func (a *App) rememberExplicitComparison(p *page) {
-	if a.commands.active == nil || a.commands.active.OperationKind != "compare-commits" || !historyread.FixedRevision(p.Comparison.Old) || !historyread.FixedRevision(p.Comparison.New) {
+	if a.commands.active == nil || a.commands.active.OperationKind != "compare-commits" || !historyread.FixedRevision(p.Comparison().Old) || !historyread.FixedRevision(p.Comparison().New) {
 		return
 	}
 	for _, s := range a.sessions.All() {
 		if s.current() == p && !s.undoRun.busy {
 			q := a.comparisonVisitPage(p)
-			a.rememberNavigator(navCandidate{Kind: "page", Owner: s, Page: q, Common: p.repo.Identity(), Worktree: p.repo.Path, Title: q.title})
+			a.rememberNavigator(navCandidate{Kind: "page", Owner: s, Page: q, Common: p.repo.Identity(), Worktree: p.repo.Path, Title: q.Title()})
 			return
 		}
 	}

@@ -98,3 +98,11 @@ func (s State) OfDetails() State { return State{ends: s.ends, visit: s.visit} }
 func FixedPair(c gitread.Comparison, emptyTree string) bool {
 	return c.Scope == "" && historyread.FixedRevision(c.Old) && historyread.FixedRevision(c.New) && c.Old != emptyTree && c.New != emptyTree
 }
+
+// Persist the original comparison while one endpoint is being inspected.
+func (s State) PersistentTarget(current readtarget.ReadingTarget) readtarget.ReadingTarget {
+	if s.visit != nil {
+		return s.visit.Target
+	}
+	return current
+}

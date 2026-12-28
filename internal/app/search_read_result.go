@@ -5,6 +5,7 @@ package app
 
 import (
 	"context"
+	"xggit/internal/feature/pages"
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/feature/search"
@@ -38,7 +39,7 @@ func (a *App) search(p *page, remember ...bool) {
 func (a *App) searchText(p *page, text string, regexp, record bool) {
 	e := a.commands.active
 	s := a.sessionForPage(p)
-	if e == nil || e.Kernel == nil || !readsPages(e) || s == nil || p.repo == nil || p.kind != pagekind.Search {
+	if e == nil || e.Kernel == nil || !readsPages(e) || s == nil || p.repo == nil || p.Kind() != pagekind.Search {
 		a.reportError("Search读取缺少正式执行合同")
 		if e != nil {
 			e.Fail("missing_search_contract", a.error)
@@ -71,7 +72,7 @@ func (a *App) searchText(p *page, text string, regexp, record bool) {
 }
 
 func (a *App) newSearchRead(s *session, p *page, e *cmdexec.Execution, next search.Target) *searchRead {
-	return &searchRead{pageRead: a.newPageRead(s, p, p.primaryReadSlot(), e), revision: p.sourceRev, subset: p.search.Subset(), next: next}
+	return &searchRead{pageRead: a.newPageRead(s, p, p.primaryReadSlot(), e), revision: p.SourceRevision(), subset: p.search.Subset(), next: next}
 }
 
 // readRestoredSearch runs the search of a saved page whose repository has just
@@ -104,7 +105,7 @@ func (a *App) beginSearchRead(plan *searchRead, parent *cmdexec.Task) {
 
 func (a *App) searchReadCurrent(plan *searchRead) bool {
 	p := plan.page
-	return plan.current(a) && (plan.execution != nil || plan.next.Saved) && p.search.Owns(plan.generation) && p.kind == pagekind.Search && readtarget.SameRepository(p.repo, plan.repo) && p.sourceRev == plan.revision
+	return plan.current(a) && (plan.execution != nil || plan.next.Saved) && p.search.Owns(plan.generation) && p.Kind() == pagekind.Search && readtarget.SameRepository(p.repo, plan.repo) && p.SourceRevision() == plan.revision
 }
 
 func (a *App) publishSearchResult(plan *searchRead, result searchReadResult) bool {
@@ -112,7 +113,7 @@ func (a *App) publishSearchResult(plan *searchRead, result searchReadResult) boo
 		plan.discard()
 		return false
 	}
-	body := bodySummary{Kind: "search", Status: pageReadStatus(result.failure), Revision: plan.revision}
+	body := bodySummary{Kind: "search", Status: pages.ReadStatus(result.failure), Revision: plan.revision}
 	if result.failure == nil {
 		body.Count = result.results.Len()
 	}

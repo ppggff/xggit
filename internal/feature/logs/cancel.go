@@ -144,3 +144,26 @@ func (v *cancel) Apply(h Host, e *cmdexec.Execution) error {
 		return h.StateToken()
 	})
 }
+
+type CancelInput struct {
+	cmdexec.Empty
+	TaskToken string `json:"taskToken,omitempty"`
+	Target    string `json:"target,omitempty"`
+}
+
+// A diagnostic read/follow pair and a log export use their own token.
+// Unrelated application jobs must still use the normal task generation.
+func Cancellation(h Host, slot *cmdexec.Slot) (CancelInput, bool) {
+	scope := ""
+	reading, follow := h.Logs().Slots()
+	if slot == reading || slot == follow {
+		scope = "read"
+	}
+	if slot == h.Exports() && Exporting(h) {
+		scope = "export"
+	}
+	if scope == "" {
+		return CancelInput{}, false
+	}
+	return CancelInput{Target: scope, TaskToken: h.Logs().CancelToken(h, scope)}, true
+}

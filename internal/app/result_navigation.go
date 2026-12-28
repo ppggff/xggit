@@ -7,6 +7,7 @@ import (
 	"context"
 	"fmt"
 	"xggit/internal/feature/cli"
+	"xggit/internal/feature/pages"
 	"xggit/internal/feature/search"
 	"xggit/internal/pagekind"
 
@@ -30,14 +31,14 @@ func (a *App) openMatchedFile(v *readLifecycleIntent, hit gitread.Match) error {
 		return fmt.Errorf("missing formal search result execution")
 	}
 	p := v.origin
-	r, rev := p.repo, p.sourceRev
+	r, rev := p.repo, p.SourceRevision()
 	reader := a.fileReader()
 	a.taskRepo(p.fileReadSlot(), r, "open-search-result", func(ctx context.Context) (func(), error) {
-		load := readingLoad{ReadingTarget: readtarget.ForFile(gitread.Comparison{New: rev}, "", hit.Path, 0)}
-		if err := load.prepare(ctx, reader, r, readingPolicy{sourceVersion: rev}); err != nil {
+		load := pages.Load{ReadingTarget: readtarget.ForFile(gitread.Comparison{New: rev}, "", hit.Path, 0)}
+		if err := load.Prepare(ctx, readingSources(reader), r, pages.LoadPolicy{SourceVersion: rev}); err != nil {
 			return nil, err
 		}
-		content := load.content
+		content := load.Content
 		return func() {
 			q := newReadingPage(r, "文件 · "+filepath.Base(hit.Path), load)
 			var err error
@@ -59,7 +60,7 @@ func (a *App) openMatchedFile(v *readLifecycleIntent, hit gitread.Match) error {
 }
 
 func resultNavigationState(p *page) *search.Navigation {
-	if p.kind == pagekind.Search {
+	if p.Kind() == pagekind.Search {
 		v := p.search.Navigation(resultProjection(p).value)
 		v.ProjectionToken, v.SelectionToken = resultProjectionToken(p), resultSelectionToken(p)
 		v.ContextState = cli.LoadState(p.searchJob.LoadStatus(), p.search.Ready(), false)

@@ -18,12 +18,12 @@ import (
 func TestDiagramModesCommandAndFileScopedRestore(t *testing.T) {
 	a, _, p := operationFixture(t)
 	const source = "# Diagrams\n\n```mermaid\ngraph LR\n A --> B\n```\n\n```mermaid\ngraph LR\n C --> D\n```\n"
-	p.currentPath = "README.md"
-	p.sourceRev = strings.Repeat("a", 40)
+	p.installPageState(p.WithPath("README.md"))
+	p.installPageState(p.WithRevision(strings.Repeat("a", 40)))
 	p.fileBody = p.fileBody.WithRaw([]byte(source))
 	p.fileBody = p.fileBody.WithOutline(parsedMarkdownTOC(source))
 	installMarkdownViewFixture(p)
-	p.preview = 2
+	p.installPageState(p.WithPreview(2))
 	d := markdownUIState(p).Diagrams[0]
 	r := a.invokeReadingPresentation(p, "markdown.diagram", "test", focusExample{Target: fmt.Sprint(d.Index), Revision: d.Key, Mode: "source"})
 	if r.Status != "completed" || len(r.Receipts) != 1 || markdownUIState(p).Diagrams[0].Mode != "source" || markdownUIState(p).Diagrams[1].Mode != "graph" {
@@ -35,11 +35,11 @@ func TestDiagramModesCommandAndFileScopedRestore(t *testing.T) {
 		t.Fatal(err)
 	}
 	q := newPage(p.repo, "history", "history")
-	q.currentPath = p.currentPath
-	q.sourceRev = p.sourceRev
+	q.installPageState(q.WithPath(p.CurrentPath()))
+	q.installPageState(q.WithRevision(p.SourceRevision()))
 	q.fileBody = q.fileBody.WithOutline(parsedMarkdownTOC(source))
 	installMarkdownViewFixture(q)
-	q.detail.next.reading = &saved
+	q.detail.PendingDetail = q.detail.KeepReading(&saved)
 	before := a.commands.Len()
 	restoreReadingPreview(q)
 	if markdownUIState(q).Diagrams[0].Mode != "source" || a.commands.Len() != before {
@@ -47,7 +47,7 @@ func TestDiagramModesCommandAndFileScopedRestore(t *testing.T) {
 	}
 	changed := strings.ReplaceAll(source, "A --> B", "A --> X")
 	q.fileBody = q.fileBody.WithOutline(parsedMarkdownTOC(changed))
-	q.detail.next.reading = &saved
+	q.detail.PendingDetail = q.detail.KeepReading(&saved)
 	restoreReadingPreview(q)
 	if markdownUIState(q).Diagrams[0].Mode != "graph" {
 		t.Fatal("mode applied to replaced block")
@@ -132,7 +132,7 @@ func TestSearchReplayDismissesOnlyAfterActualSuccess(t *testing.T) {
 			destination := s.current()
 			switch mode {
 			case "canceled":
-				a.ExecuteUICommand(a.pageCommandRequest("task.cancel", string(cmdexec.EncodeArgs(jobExample{Job: "history", Repository: a.repositoryCommandKey(s), Page: destination.id, Generation: fmt.Sprint(destination.primaryJob.Seq)}))))
+				a.ExecuteUICommand(a.pageCommandRequest("task.cancel", string(cmdexec.EncodeArgs(jobExample{Job: "history", Repository: a.repositoryCommandKey(s), Page: destination.ID(), Generation: fmt.Sprint(destination.primaryJob.Seq)}))))
 			case "reopened", "reopened-restored-inputs":
 				a.invokeReadingPresentation(p, "layout.panel", "test", focusExample{Panel: "search-records", Visible: cmdexec.Bool(false)})
 				a.invokeReadingPresentation(p, "layout.panel", "test", focusExample{Panel: "search-records", Visible: cmdexec.Bool(true)})
@@ -174,6 +174,6 @@ func TestSearchReplayDismissesOnlyAfterActualSuccess(t *testing.T) {
 // Preserve the stable page command path while returning its execution to tests.
 func (a *App) invokePageCommandResult(id string, s *session, p *page, args actionExample) cmdexec.Result {
 	args.Repository = a.repositoryCommandKey(s)
-	args.Page = p.id
+	args.Page = p.ID()
 	return a.invokeCommand(id, "test", args)
 }

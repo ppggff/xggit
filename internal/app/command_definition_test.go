@@ -11,6 +11,7 @@ import (
 	"strings"
 	"testing"
 	"xggit/internal/feature/palette"
+	"xggit/internal/feature/workspace"
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/commanddefs"
@@ -211,7 +212,7 @@ func TestDefinitionWorkspacePreservesInvalidDraftAndSelectionWithoutReplay(t *te
 	d := createDefinition(t, a, "composite")
 	id, step := d.ID, d.SelectedStep
 	editDefinitionStep(t, a, id, step, cmdexec.FormField{Name: "arguments", Value: "{ unfinished"}, cmdexec.FormField{Name: "version", Value: ""})
-	a.resume = &workspaceRuntime{inputs: map[string]inputPosition{"definition/" + id + "/name": {Anchor: 1, Caret: 3, Focused: true}}, focus: "definition/" + id + "/name"}
+	a.resume = &workspaceRuntime{input: workspace.NewInputs(map[string]inputPosition{"definition/" + id + "/name": {Anchor: 1, Caret: 3, Focused: true}}, "definition/"+id+"/name", nil, "")}
 	details := a.commandLibrary.Details()
 	details.Y = 25
 	a.commandLibrary = a.commandLibrary.WithDetails(details)
@@ -223,7 +224,7 @@ func TestDefinitionWorkspacePreservesInvalidDraftAndSelectionWithoutReplay(t *te
 	if err = json.Unmarshal(data, &saved); err != nil {
 		t.Fatal(err)
 	}
-	b := &App{prefs: a.prefs, sessions: workspacenav.Restore(a.sessions.Snapshot(), 0), resume: &workspaceRuntime{panels: &saved.Panels, inputs: saved.Inputs}}
+	b := &App{prefs: a.prefs, sessions: workspacenav.Restore(a.sessions.Snapshot(), 0), resume: &workspaceRuntime{panels: &saved.Panels, input: workspace.NewInputs(saved.Inputs, "", nil, "")}}
 	seq := p.primaryJob.Seq
 	b.restorePanels()
 	restored := b.commandBook.Draft(id)

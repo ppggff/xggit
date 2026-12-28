@@ -10,10 +10,10 @@ import (
 
 // A mode request is not an applied reading state until its data is ready.
 func requestedDetailMode(p *page) int {
-	if p.detail.next.mode != nil {
-		return *p.detail.next.mode
+	if p.detail.Next().Mode != nil {
+		return *p.detail.Next().Mode
 	}
-	return p.mode
+	return p.Mode()
 }
 
 func (p *page) installDetailState(next detail.State) { p.info = next }

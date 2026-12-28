@@ -7,10 +7,11 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/egoist/mygo/ui"
 	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
 	"xggit/internal/repocatalog"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func catalogRun(t *testing.T, a *App, id string, args map[string]any) cmdexec.Result {
@@ -82,7 +83,7 @@ func TestCatalogCloseArchiveRecoveryAndDraftsDoNotReplay(t *testing.T) {
 	a.syncCatalog(s.repo)
 	ref, _ := a.catalog.Store().Snapshot().Resolve("/repo")
 	p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("unsubmitted search"))
-	p.currentPath = "remember.go"
+	p.installPageState(p.WithPath("remember.go"))
 	catalogRun(t, a, "catalog.draft", map[string]any{"repository": "new", "path": "/never/probe", "git": "/bad/candidate", "name": "unfinished"})
 	catalogRun(t, a, "catalog.filter", map[string]any{"query": "keep input", "mode": "all"})
 	catalogRun(t, a, "catalog.remove", map[string]any{"repository": ref.EntryID})

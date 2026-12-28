@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"testing"
 	"xggit/internal/cmdexec"
+	"xggit/internal/feature/workspace"
 
 	"github.com/egoist/mygo/ui"
 )
@@ -37,7 +38,7 @@ func TestThemeBrowserSearchCommandsAndRestore(t *testing.T) {
 		t.Fatal("modified filter")
 	}
 	typeThemeColor(t, a, "#12")
-	a.resume = &workspaceRuntime{inputs: map[string]inputPosition{"theme/query": {Anchor: 1, Caret: 3, Focused: true}}}
+	a.resume = &workspaceRuntime{input: workspace.NewInputs(map[string]inputPosition{"theme/query": {Anchor: 1, Caret: 3, Focused: true}}, "", nil, "")}
 	data, err := a.workspaceSnapshot()
 	if err != nil {
 		t.Fatal(err)

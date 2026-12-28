@@ -59,15 +59,15 @@ func (h activityHost) Tasks() []activity.Task {
 		}
 		if ref.page != nil {
 			p := ref.page
-			title := p.title
-			if p.kind == pagekind.Working {
-				title = a.tr(discussion.ScopeLabel(p.Scope))
+			title := p.Title()
+			if p.Kind() == pagekind.Working {
+				title = a.tr(discussion.ScopeLabel(p.Scope()))
 			}
-			v = v.OnPage(p.id, title, func() activity.FileTask {
+			v = v.OnPage(p.ID(), title, func() activity.FileTask {
 				if ref.owner == nil {
 					return activity.FileTask{}
 				}
-				file := activity.FileTask{Current: p.currentPath}
+				file := activity.FileTask{Current: p.CurrentPath()}
 				if req := a.fileRequestState(ref.owner, p); req != nil {
 					file.Status, file.Requested = req.Status, req.Path
 				}
@@ -86,7 +86,7 @@ func (h activityHost) Tasks() []activity.Task {
 			if activity.ShowEnrichment(label, func() bool { return enrichment.Current(p.historyIndex) }, func() bool { return p.historyFilter().reading }) {
 				request := a.backgroundRequest(s, p, mode)
 				progress := enrichment.Progress()
-				out = append(out, activity.Enrichment(p.id, progress.Generation, mode, repoName(s), p.title, progress.Failure, label, action, activityRequest(&request)))
+				out = append(out, activity.Enrichment(p.ID(), progress.Generation, mode, repoName(s), p.Title(), progress.Failure, label, action, activityRequest(&request)))
 			}
 		}
 	}

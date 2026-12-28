@@ -240,3 +240,19 @@ func copyModule(v *gitread.SubmoduleInfo) *gitread.SubmoduleInfo {
 	copy := *v
 	return &copy
 }
+
+// WithPageContext updates the unfolding option while preserving the
+// reader's independent cursors. Keep a matching, already-owned pose.
+func (s State) WithPageContext(fallback string) State {
+	if s.model == nil {
+		return s
+	}
+	expanded := s.EffectiveContext(fallback) == "full"
+	if s.pose != nil && s.pose.Diff.ExpandUnchanged == expanded {
+		return s
+	}
+	pose := s.Reading()
+	pose.Diff.ExpandUnchanged = expanded
+	s.pose = &pose
+	return s
+}

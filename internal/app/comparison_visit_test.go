@@ -20,7 +20,7 @@ func savedAsFields(t *testing.T, p *page) map[string]any {
 	t.Helper()
 	saved := capturePage(p)
 	slices.Sort(saved.Selected) // a set
-	raw, err := json.Marshal(encodeAppSavedPage(saved))
+	raw, err := json.Marshal(checkpoints.page.Encoded(saved))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -43,17 +43,17 @@ func TestGoingBackToAComparisonRestoresItsReading(t *testing.T) {
 	p.fileBody = p.fileBody.WithContext("7", true)
 	p.files = p.files.CollapseAll().Opening("docs").WithOptions(p.files.Options().WithFilter("READ")).Arranged(false, true)
 	p.files = p.files.Opening("only while filtering")
-	p.files = p.files.WithLeft(p.Comparison, &workspacesnapshot.AppFilesModeReading{Mode: 1, Path: "docs/guide.txt"})
+	p.files = p.files.WithLeft(p.Comparison(), &workspacesnapshot.AppFilesModeReading{Mode: 1, Path: "docs/guide.txt"})
 	diff := p.fileBody.Reading().Diff
 	diff.Y = 29
 	restoreBodyDiffFixture(p, diff)
 	if !slices.Equal(p.files.KeptOpen(), []string{"docs"}) {
 		t.Fatal("the search of the tree is not on")
 	}
-	before, path := savedAsFields(t, p), p.currentPath
+	before, path := savedAsFields(t, p), p.CurrentPath()
 
 	readRun(t, a, wait, "comparison.inspect", compareExample{Target: old.OID})
-	if p.files.Options().Filter() != "" || p.files.OpenCount() != 0 || p.files.Collapsed() || len(p.files.KeptOpen()) != 0 || p.info.Hidden() || p.files.Left(1, p.Comparison) != nil {
+	if p.files.Options().Filter() != "" || p.files.OpenCount() != 0 || p.files.Collapsed() || len(p.files.KeptOpen()) != 0 || p.info.Hidden() || p.files.Left(1, p.Comparison()) != nil {
 		t.Error("the commit is shown with the file list of the comparison")
 	}
 	if !p.timeline.Selected().Has(old.OID) || p.timeline.Selected().Len() != 1 {
@@ -72,7 +72,7 @@ func TestGoingBackToAComparisonRestoresItsReading(t *testing.T) {
 	if domainOwnerOf(a.commands.Execution(r.RequestID)) != a.current() {
 		t.Error("the command does not belong to the repository whose page it reads")
 	}
-	if !p.detail.next.selected {
+	if !p.detail.Next().Selected {
 		t.Error("the details of the commit are taken for those of the comparison")
 	}
 	if done := wait(r); done.Status != "completed" {
@@ -85,8 +85,8 @@ func TestGoingBackToAComparisonRestoresItsReading(t *testing.T) {
 			t.Error("not restored:", k, before[k], after[k])
 		}
 	}
-	if p.info.Parent() != 0 || p.currentPath != path || p.fileBody.Reading().Diff.Y != 29 {
-		t.Error("the file is not where it was left", p.info.Parent(), p.currentPath, p.fileBody.Reading().Diff.Y)
+	if p.info.Parent() != 0 || p.CurrentPath() != path || p.fileBody.Reading().Diff.Y != 29 {
+		t.Error("the file is not where it was left", p.info.Parent(), p.CurrentPath(), p.fileBody.Reading().Diff.Y)
 	}
 }
 
@@ -96,7 +96,7 @@ func TestComparisonCommandsAskTheirPage(t *testing.T) {
 	s, old, next := a.current(), p.timeline.Commits()[1], p.timeline.Commits()[0]
 	readRun(t, a, wait, "history.select", historyChoiceInput{Mode: "replace", Commits: []string{old.OID, next.OID}})
 	h := comparisonHost{pageHost{featureHost{a}, s, p}}
-	if v := h.Page(); v.Covered || v.Closed || !v.Window || v.Restoring || v.Pending || v.Failed || v.Working || v.Stash || v.Blocked != "" || v.Kept != p.currentPath || v.Kept == "" || v.Configured.Parent != 1 {
+	if v := h.Page(); v.Covered || v.Closed || !v.Window || v.Restoring || v.Pending || v.Failed || v.Working || v.Stash || v.Blocked != "" || v.Kept != p.CurrentPath() || v.Kept == "" || v.Configured.Parent != 1 {
 		t.Fatalf("an ordinary page: %+v", v)
 	}
 	if v := (comparisonHost{pageHost{featureHost{a}, s, nil}}).Page(); v.Window {
@@ -105,7 +105,7 @@ func TestComparisonCommandsAskTheirPage(t *testing.T) {
 	if v := (comparisonHost{pageHost{featureHost{a}, nil, p}}).Page(); v.Window {
 		t.Error("no repository")
 	}
-	other := newPage(p.repo, "other", p.kind)
+	other := newPage(p.repo, "other", p.Kind())
 	s.pages.Append(other)
 	repository := a.repositoryCommandKey(s)
 	for _, tc := range []struct {
@@ -117,8 +117,8 @@ func TestComparisonCommandsAskTheirPage(t *testing.T) {
 		want     string
 	}{
 		{"in front", h, "", nil, nil, ""},
-		{"named", h, p.id, nil, nil, ""},
-		{"another is named", h, other.id, nil, nil, "比较需要在当前页面查看"},
+		{"named", h, p.ID(), nil, nil, ""},
+		{"another is named", h, other.ID(), nil, nil, "比较需要在当前页面查看"},
 		{"an unknown one is named", h, "gone", nil, nil, "目标页面已关闭或不支持此阅读操作"},
 		{"behind another", h, "", func() { s.pages.Select(other) }, func() { s.pages.Select(p) }, "比较需要在当前页面查看"},
 		{"without a repository", h, "", func() { s.unavailable = savedPlaceholder(savedSession{}) }, func() { s.unavailable = unavailableSession{} }, "仓库暂不可用，请重试"},
@@ -154,16 +154,16 @@ func TestComparisonCommandsAskTheirPage(t *testing.T) {
 		t.Error("the details were not read")
 	}
 	p.detailJob.Err = ""
-	p.detail.next.selected = true
+	p.detail.PendingDetail = p.detail.ExpectSelection(true)
 	if v := h.Page(); v.Kept != "" {
 		t.Error("the file on screen belongs to an earlier choice", v.Kept)
 	}
-	other.pageState = other.withComparison(p.Comparison)
-	other.detail.next.selected = true
+	other.installPageState(other.WithComparison(p.Comparison()))
+	other.detail.PendingDetail = other.detail.ExpectSelection(true)
 	if v := other.comparisonReading(); !v.Pending {
 		t.Error("the details have yet to be read")
 	}
-	p.detail.next.selected = false
+	p.detail.PendingDetail = p.detail.ExpectSelection(false)
 	for kind, want := range map[pagekind.Kind][2]bool{pagekind.Working: {true, false}, pagekind.Stash: {false, true}} {
 		q := newPage(p.repo, "q", kind)
 		if v := q.comparisonReading(); v.Working != want[0] || v.Stash != want[1] {
@@ -191,13 +191,13 @@ func TestConfiguringReadsTheDetailsAnew(t *testing.T) {
 		{"another part", pagekind.Stash, func(_ *page, v *feature.ConfigurationSummary) { v.Part, v.Parent, v.Scope = 1, 2, "x" }, false, false},
 	} {
 		q := newPage(p.repo, "q", tc.kind)
-		q.pageState = q.withComparison(pair).withPath("README.md")
-		q.Scope = "unstaged"
+		q.installPageState(q.WithComparison(pair).WithPath("README.md"))
+		q.installPageState(q.WithScope("unstaged"))
 		next := readingConfiguration(q)
 		tc.change(q, &next)
 		comparisonHost{pageHost{featureHost{a}, a.current(), q}}.ShowConfigured(next, tc.swapped)
-		if q.detail.next.selected != tc.want || q.detail.next.path != "README.md" || readingConfiguration(q) != next {
-			t.Error(tc.name, q.detail.next.selected, q.detail.next.path, readingConfiguration(q), next)
+		if q.detail.Next().Selected != tc.want || q.detail.Next().Path != "README.md" || readingConfiguration(q) != next {
+			t.Error(tc.name, q.detail.Next().Selected, q.detail.Next().Path, readingConfiguration(q), next)
 		}
 	}
 }
@@ -207,14 +207,14 @@ func TestEndsNameTheCommitOfAPinnedComparison(t *testing.T) {
 	old, next := p.timeline.Commits()[1], p.timeline.Commits()[0]
 	pinned := func(kind pagekind.Kind) *page {
 		q := newPage(p.repo, "q", kind)
-		q.pageState = q.withComparison(gitread.Comparison{Old: old.OID, New: next.OID})
+		q.installPageState(q.WithComparison(gitread.Comparison{Old: old.OID, New: next.OID}))
 		return q
 	}
 	ends := func(q *page) [2]string { v := q.compare.Ends(); return [2]string{v[0].OID, v[1].OID} }
 	q := pinned(pagekind.Compare)
 	q.installComparisonEnds([2]gitread.Commit{old, next})
-	if ends(q) != [2]string{old.OID, next.OID} || q.commit.OID != next.OID {
-		t.Error("both are known", ends(q), q.commit.OID)
+	if ends(q) != [2]string{old.OID, next.OID} || q.CommitID() != next.OID {
+		t.Error("both are known", ends(q), q.CommitID())
 	}
 	if q.comparisonCommit(old.OID).OID != old.OID || q.comparisonCommit(next.OID).OID != next.OID || q.comparisonCommit("").OID != "" || q.comparisonCommit("other").OID != "" {
 		t.Error("the commits are not found by their names")
@@ -225,17 +225,17 @@ func TestEndsNameTheCommitOfAPinnedComparison(t *testing.T) {
 	}
 	for name, pair := range map[string][2]gitread.Commit{"only the old": {old, {}}, "only another": {{}, old}, "another": {next, old}} {
 		q = pinned(pagekind.Compare)
-		if q.installComparisonEnds(pair); ends(q) != [2]string{pair[0].OID, pair[1].OID} || q.commit.OID != "" {
-			t.Error(name, ends(q), q.commit.OID)
+		if q.installComparisonEnds(pair); ends(q) != [2]string{pair[0].OID, pair[1].OID} || q.CommitID() != "" {
+			t.Error(name, ends(q), q.CommitID())
 		}
 	}
 	q = pinned(pagekind.Compare)
-	q.compare = q.compare.WithVisit(compare.Visit{Target: q.ReadingTarget})
-	if q.installComparisonEnds([2]gitread.Commit{old, next}); q.commit.OID != "" {
+	q.compare = q.compare.WithVisit(compare.Visit{Target: q.ReadingTarget()})
+	if q.installComparisonEnds([2]gitread.Commit{old, next}); q.CommitID() != "" {
 		t.Error("the commit that is looked at is replaced")
 	}
 	q = pinned(pagekind.History)
-	if q.installComparisonEnds([2]gitread.Commit{old, next}); q.commit.OID != "" {
+	if q.installComparisonEnds([2]gitread.Commit{old, next}); q.CommitID() != "" {
 		t.Error("the commit of a history is replaced")
 	}
 }
@@ -248,7 +248,7 @@ func TestReadingTheListOfAComparisonFollowsTheScreen(t *testing.T) {
 	base := gitread.Comparison{Old: p.timeline.ID(1), New: p.timeline.ID(0)}
 	open := func(comparison gitread.Comparison) *page {
 		q := newPage(p.repo, "comparison", pagekind.Compare)
-		q.pageState = q.withComparison(comparison)
+		q.installPageState(q.WithComparison(comparison))
 		state, err := q.comparison().Showing(compare.Between, true)
 		if err != nil {
 			t.Fatal(err)
@@ -287,7 +287,7 @@ func TestReadingTheListOfAComparisonFollowsTheScreen(t *testing.T) {
 		"another page":   func(*page) { s.pages.Select(p) },
 		"left and back":  func(q *page) { s.pages.Select(p); s.pages.Select(q) },
 		"repository":     func(q *page) { copied := *q.repo; q.repo = &copied },
-		"the other way":  func(q *page) { q.pageState = q.withComparison(gitread.Comparison{Old: base.New, New: base.Old}) },
+		"the other way":  func(q *page) { q.installPageState(q.WithComparison(gitread.Comparison{Old: base.New, New: base.Old})) },
 		"no longer open": func(q *page) { q.compare, _ = q.comparison().Showing(compare.Between, false) },
 	} {
 		q := open(base)
@@ -313,11 +313,11 @@ func TestReadingTheListOfAComparisonFollowsTheScreen(t *testing.T) {
 	if readTimeline(q) || !readTimeline(next) {
 		t.Error("the lists are mixed up", readTimeline(q), readTimeline(next))
 	}
-	next.pageState = next.withComparison(base)
+	next.installPageState(next.WithComparison(base))
 	if a.maintainComparisonHistoryRead(); !read.job.Busy {
 		t.Error("the page compares something else, and its list is not read")
 	}
-	next.pageState = next.withComparison(gitread.Comparison{Old: base.New, New: base.Old})
+	next.installPageState(next.WithComparison(gitread.Comparison{Old: base.New, New: base.Old}))
 	if a.maintainComparisonHistoryRead(); read.job.Busy {
 		t.Error("the page is back at the list it has, and the read of the other goes on")
 	}
@@ -346,7 +346,7 @@ func TestConfiguringElsewhereKeepsWhatIsOpening(t *testing.T) {
 	a, p, queue := historyReadFixture(t)
 	s := a.current()
 	q := newPage(p.repo, "working", pagekind.Working)
-	q.readWorkingScope("unstaged")
+	q.installPageState(q.WithWorkingScope("unstaged"))
 	s.pages.Append(q)
 	for _, front := range []bool{true, false} {
 		scope := "staged"
@@ -355,7 +355,7 @@ func TestConfiguringElsewhereKeepsWhatIsOpening(t *testing.T) {
 			scope = "all"
 		}
 		s.recentJob.Busy = true
-		r := a.ExecuteUICommand(a.pageCommandRequest("comparison.configure", string(cmdexec.EncodeArgs(compareExample{Page: q.id, Repository: a.repositoryCommandKey(s), Scope: scope}))))
+		r := a.ExecuteUICommand(a.pageCommandRequest("comparison.configure", string(cmdexec.EncodeArgs(compareExample{Page: q.ID(), Repository: a.repositoryCommandKey(s), Scope: scope}))))
 		if s.recentJob.Busy == front {
 			t.Error("what is being opened: in front", front, "still read", s.recentJob.Busy)
 		}
@@ -365,8 +365,8 @@ func TestConfiguringElsewhereKeepsWhatIsOpening(t *testing.T) {
 		if v == nil || v.owner != s || v.origin != q || !v.originGuard.Matches(e.Kernel.Guard) || domainOwnerOf(e) != s {
 			t.Fatal("the command does not say which page it reads", v)
 		}
-		if done := finishHistorySelection(t, a, queue, r); done.Status != "completed" || q.Scope != scope {
-			t.Fatal(done, q.Scope)
+		if done := finishHistorySelection(t, a, queue, r); done.Status != "completed" || q.Scope() != scope {
+			t.Fatal(done, q.Scope())
 		}
 		if v.owner != nil || v.origin != nil || domainOwnerOf(e) != nil {
 			t.Error("a command that has ended keeps its page")
@@ -447,9 +447,9 @@ func TestLeavingAVisitKeepsTheListOfTheComparison(t *testing.T) {
 		}
 	}
 	p := r.a.current().current()
-	run("history.select", historyChoiceInput{Mode: "replace", Page: p.id, Commits: []string{p.timeline.ID(2), p.timeline.ID(3)}, ProjectionToken: historyProjectionToken(p), SelectionToken: historySelectionToken(p)})
+	run("history.select", historyChoiceInput{Mode: "replace", Page: p.ID(), Commits: []string{p.timeline.ID(2), p.timeline.ID(3)}, ProjectionToken: historyProjectionToken(p), SelectionToken: historySelectionToken(p)})
 	run("layout.panel", panelExample{Panel: compare.Items, Visible: cmdexec.Bool(true)})
-	run("comparison.inspect", compareExample{Target: p.Comparison.Old})
+	run("comparison.inspect", compareExample{Target: p.Comparison().Old})
 	run("history.latest", cmdexec.Empty{})
 	kept := false
 	for _, v := range r.a.current().navigation.All() {

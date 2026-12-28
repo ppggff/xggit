@@ -33,7 +33,7 @@ func (a *App) openRelatedReferences(s *session, source *page, oid string) {
 			}
 			p := newPage(repo, a.tr("相关分支")+" · "+a.short(oid), pagekind.History)
 			p.relatedOrigin = oid
-			p.installPageState(p.withNotice(a.tr("包含此提交的本地已知分支/tag；刷新保持引用名称集合") + " · " + oid))
+			p.installPageState(p.WithNotice(a.tr("包含此提交的本地已知分支/tag；刷新保持引用名称集合") + " · " + oid))
 			p.timeline = p.timeline.WithReferenceMode("selected")
 			{
 				nextIncluded := p.timeline.Included()

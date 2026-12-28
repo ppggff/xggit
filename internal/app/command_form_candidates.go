@@ -13,7 +13,7 @@ func (a *App) commandSuggestions(id, name string) []string {
 		Repositories: a.sessions.Len(),
 		Repository:   func(i int) string { return a.sessions.At(i).repo.Identity() },
 		Pages:        func(i int) int { return a.sessions.At(i).pages.Len() },
-		Page:         func(i, j int) string { return a.sessions.At(i).pages.At(j).id },
+		Page:         func(i, j int) string { return a.sessions.At(i).pages.At(j).ID() },
 		Target:       func() palette.TargetChoices { return formTargets(a.panelOwnerContext()) },
 		Paths: func(add func(string)) {
 			if s := a.panelOwnerContext(); s != nil && s.current() != nil {
@@ -32,7 +32,7 @@ func formTargets(s *session) palette.TargetChoices {
 		v.HasPage = true
 		v.Count = p.timeline.Len()
 		v.Commit = func(i int) string { return p.timeline.ID(i) }
-		v.Selected, v.Old, v.New = p.commit.OID, p.Comparison.Old, p.Comparison.New
+		v.Selected, v.Old, v.New = p.CommitID(), p.Comparison().Old, p.Comparison().New
 	}
 	return v
 }

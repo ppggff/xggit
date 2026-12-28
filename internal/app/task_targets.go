@@ -33,7 +33,7 @@ func (h *taskHost) PageCancellationTarget() tasks.Page {
 		return tasks.Page{}
 	}
 	return tasks.Page{
-		ID: p.id, Repository: h.a.repositoryCommandKey(s), Tag: p.kind == pagekind.Tag,
+		ID: p.ID(), Repository: h.a.repositoryCommandKey(s), Tag: p.Kind() == pagekind.Tag,
 		Locate:   s.locateJob.Busy && jobBelongsToPage(s.locateReadSlot(), p),
 		Recent:   s.recentJob.Busy && jobBelongsToPage(s.recentReadSlot(), p),
 		Location: p.locationJob.Busy, Source: p.sourceJob.Busy, History: p.primaryJob.Busy,
@@ -54,7 +54,7 @@ func (h *taskHost) TaskCandidates(job, repository string) []tasks.Job {
 		}
 		if ref.page != nil {
 			v.PageScoped = true
-			v.Page = ref.page.id
+			v.Page = ref.page.ID()
 		}
 		jobs = append(jobs, v)
 	}

@@ -73,7 +73,7 @@ func (a *App) repositoryFreshness(s *session) external.Freshness {
 }
 
 func externalWorkingPage(p *page) bool {
-	return p != nil && (p.kind == pagekind.Working || p.Comparison.Scope != "" || p.Comparison.New == "WORKTREE")
+	return p != nil && (p.Kind() == pagekind.Working || p.Comparison().Scope != "" || p.Comparison().New == "WORKTREE")
 }
 
 // Called by application lifecycle maintenance, never by a view projection.
@@ -93,13 +93,13 @@ func (a *App) maintainExternalReads() {
 	a.maintainCollaborationIndex(s, p)
 	a.maintainWorkingCommentLocations(s, p)
 	display, watch := a.externalDisplay(), &a.externalWatch
-	if watch.owner != s || watch.display != display || p != nil && watch.path != p.currentPath {
+	if watch.owner != s || watch.display != display || p != nil && watch.path != p.CurrentPath() {
 		if watch.owner != nil {
 			watch.owner.externalJob.Stop()
 		}
 		watch.owner, watch.display = s, display
 		if p != nil {
-			watch.path = p.currentPath
+			watch.path = p.CurrentPath()
 		}
 		s.external = s.external.Soon()
 	}
@@ -132,11 +132,11 @@ func (a *App) maintainExternalReads() {
 		return
 	}
 	s.external = s.external.CheckAt(now.Add(external.Interval(observedRepo)))
-	path := p.currentPath
-	if p.file.Mode == "160000" || p.file.Status == "submodule" || p.fileBody.Module() != nil {
+	path := p.CurrentPath()
+	if p.File().Mode == "160000" || p.File().Status == "submodule" || p.fileBody.Module() != nil {
 		path = "" // gitlink changes are covered by Git status, not file reads
 	}
-	read := &externalRead{display: display, manual: p.refreshPending, working: working, owner: s, ownerRepo: s.repo, page: p, repo: observedRepo, epoch: s.commandEpoch, path: p.currentPath, check: s.external.Check(observedRepo, working, path, p.refreshPending), resources: a.snapshotReadResources(observedRepo.Location())}
+	read := &externalRead{display: display, manual: p.refreshPending, working: working, owner: s, ownerRepo: s.repo, page: p, repo: observedRepo, epoch: s.commandEpoch, path: p.CurrentPath(), check: s.external.Check(observedRepo, working, path, p.refreshPending), resources: a.snapshotReadResources(observedRepo.Location())}
 	if read.resources.err != nil {
 		s.externalFailed(observedRepo, read.resources.err)
 		return
@@ -154,7 +154,7 @@ func (s *session) externalFailed(repo *gitread.Repo, err error) {
 
 func (a *App) installExternalObservation(read *externalRead, found external.Found, err error) {
 	s := read.owner
-	if !a.externalWindow.Foreground() || a.closing || !a.foregroundPage(s, read.page) || a.externalDisplay() != read.display || s.repo != read.ownerRepo || read.working && read.page.currentPath != read.path || s.commandEpoch != read.epoch || s.externalJob.Seq != read.generation || a.taskBinding != read.resources.binding || a.commands.active != nil || a.commands.activeTask != nil || a.externalCommandPending() {
+	if !a.externalWindow.Foreground() || a.closing || !a.foregroundPage(s, read.page) || a.externalDisplay() != read.display || s.repo != read.ownerRepo || read.working && read.page.CurrentPath() != read.path || s.commandEpoch != read.epoch || s.externalJob.Seq != read.generation || a.taskBinding != read.resources.binding || a.commands.active != nil || a.commands.activeTask != nil || a.externalCommandPending() {
 		return
 	}
 	state, change := s.external.Observed(time.Now(), read.check, found, err, s.refs)
@@ -204,20 +204,20 @@ func (a *App) readExternalPage(s *session, p *page) {
 	}
 	saved := capturePage(p)
 	if p.repo.Path == s.repo.Path {
-		p.installPageState(p.withRepo(s.repo))
+		p.bindPageRepository(s.repo)
 	}
 	if hasHistory(p) {
 		q := restoreHistoryQuery(s, p, saved, a.historyBatchSize())
 		plan := &historyReadPlan{owner: s, page: p, repo: p.repo, guard: a.liveOpenPageGuard(s, p), saved: &saved,
 			read:       historyread.WindowRequest{Query: q, All: a.prefs.HistoryBatch == 0, RestoreCount: saved.LoadedCount, AutoLimit: a.prefs.AutoHistoryLimit, Folds: maps.Clone(p.timeline.Folds()), Anchors: append(append([]string{saved.TopCommit, saved.Commit}, saved.Selected...), externalHistoryBoundary(p)...)},
-			selectedID: p.commit.OID, restoredCommit: p.commit, requestedFilter: p.historyBaseline(s)}
+			selectedID: p.CommitID(), restoredCommit: p.Commit(), requestedFilter: p.historyBaseline(s)}
 		plan.snapshot, plan.resources = true, resources
 		plan.external = &externalPageRead{display: a.externalDisplay(), key: externalPageKey(s, p)}
 		a.beginHistoryRead(plan, nil)
 		return
 	}
 	if externalWorkingPage(p) {
-		p.reopenFile(p.currentPath)
+		p.installPendingDetail(p.detail.ReopenFile(p.CurrentPath()))
 		// A worktree directory cache is not immutable across external edits.
 		p.installFilesState(p.files.WithoutKept())
 		plan, err := a.prepareDetailRead(p, nil)
@@ -226,9 +226,9 @@ func (a *App) readExternalPage(s *session, p *page) {
 			return
 		}
 		plan.snapshot, plan.PreserveOnFileError, plan.resources = true, true, resources
-		if p.kind == pagekind.Compare && p.ReadingTarget.StandaloneWorktreeFile(p.currentPath) {
+		if p.Kind() == pagekind.Compare && p.ReadingTarget().StandaloneWorktreeFile(p.CurrentPath()) {
 			plan.Kind = detailSide
-			plan.File = p.file
+			plan.File = p.File()
 		}
 		saved.liveViewport = true
 		plan.external = &externalPageRead{display: a.externalDisplay(), key: externalPageKey(s, p)}

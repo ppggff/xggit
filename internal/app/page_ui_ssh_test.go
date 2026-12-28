@@ -1,11 +1,12 @@
 package app
 
 import (
-	"github.com/egoist/mygo/ui"
 	"strconv"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/egoist/mygo/ui"
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/workspacenav"
@@ -115,7 +116,7 @@ func TestTagUIRealSSHReadFailureCancelPoseAndIndependentSnapshot(t *testing.T) {
 	f.remote(t, "printf normal > "+owned+"/mode")
 	saved := capturePage(p)
 	dest := newPage(p.repo, "restored", "tag")
-	saved.PageID = dest.id
+	saved.PageID = dest.ID()
 	dest.awaitRestore(&saved)
 	s.pages.Append(dest)
 	roots := a.commands.Len()

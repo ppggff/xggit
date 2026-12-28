@@ -15,11 +15,11 @@ import (
 
 func TestPageTopCommandPreservesSelectedTargetsAndStoresReadingPosition(t *testing.T) {
 	a, p, wait := readingFixture(t)
-	anchor := p.commit.OID
+	anchor := p.CommitID()
 	beyond := stdwidgets.ListPosition{Row: 4, Offset: 2}
 	p.restoreHistoryPosition(beyond)
 	readRun(t, a, wait, "page.top", cmdexec.Empty{})
-	if p.commit.OID != anchor || p.historyViewportPosition() != (stdwidgets.ListPosition{}) || capturePage(p).Reading.History != (stdwidgets.ListPosition{}) {
+	if p.CommitID() != anchor || p.historyViewportPosition() != (stdwidgets.ListPosition{}) || capturePage(p).Reading.History != (stdwidgets.ListPosition{}) {
 		t.Fatal("history top changed the selected commit or lost the saved position")
 	}
 	s := a.current()
@@ -27,7 +27,7 @@ func TestPageTopCommandPreservesSelectedTargetsAndStoresReadingPosition(t *testi
 		t.Run(kind, func(t *testing.T) {
 			q := newPage(p.repo, kind+"-top", pagekind.Kind(kind))
 			s.pages.Append(q)
-			q.currentPath = "other.txt"
+			q.installPageState(q.WithPath("other.txt"))
 			q.search = q.search.MovedTo(beyond)
 			q.blame = q.blame.MovedTo(beyond)
 			q.files = q.files.MovedTo(beyond, "other.txt")
@@ -39,7 +39,7 @@ func TestPageTopCommandPreservesSelectedTargetsAndStoresReadingPosition(t *testi
 					q.installCollaborationView(v)
 				}
 			}
-			readRun(t, a, wait, "page.top", cmdexec.Address{Page: q.id})
+			readRun(t, a, wait, "page.top", cmdexec.Address{Page: q.ID()})
 			saved := capturePage(q)
 			var ok bool
 			switch kind {
@@ -48,7 +48,7 @@ func TestPageTopCommandPreservesSelectedTargetsAndStoresReadingPosition(t *testi
 			case "blame":
 				ok = saved.Reading.Blame == (stdwidgets.ListPosition{})
 			case "working", "compare":
-				ok = saved.Reading.Files == (stdwidgets.ListPosition{}) && q.currentPath == "other.txt"
+				ok = saved.Reading.Files == (stdwidgets.ListPosition{}) && q.CurrentPath() == "other.txt"
 			case "todo":
 				ok = q.notes.List().Selected == "selected" && q.notes.List().ListScroll == 0 && q.notes.List().FindReveal == 0
 			case "tag":
@@ -63,7 +63,11 @@ func TestPageTopCommandPreservesSelectedTargetsAndStoresReadingPosition(t *testi
 
 func TestExpandedCommitHighlightsAppliedFilterAndLiveLocate(t *testing.T) {
 	a, p, wait := readingFixture(t)
-	p.commit.Message = "subject\n\nBody Cache and 你好\nnext line"
+	{
+		updatedCommit := p.Commit()
+		updatedCommit.Message = "subject\n\nBody Cache and 你好\nnext line"
+		p.installPageState(p.WithCommit(updatedCommit))
+	}
 	p.timeline = p.timeline.WithQuery(gitread.Query{Kind: "提交信息", Text: "^Body Cache", Regexp: true})
 	p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("next line"))
 	readRun(t, a, wait, "history.find", historyMenuInput{Mode: "locate", Query: cmdexec.Text("你好")})

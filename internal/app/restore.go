@@ -5,6 +5,7 @@ package app
 import (
 	"xggit/internal/feature/blame"
 	"xggit/internal/feature/compare"
+	"xggit/internal/feature/discussion"
 	"xggit/internal/feature/search"
 	"xggit/internal/gitread"
 	"xggit/internal/pagekind"
@@ -15,13 +16,14 @@ type savedBlameLine = blame.SavedSelection
 type savedSearch = search.SavedQuery
 type savedComparison = compare.Saved
 
+type savedDiscussion = discussion.Saved
 type savedPage struct {
 	savedBlameLine
 	savedSearch
 	savedComparison
 	// The live observer may retain scroll while replacing a visible body. Never serialized.
-	liveViewport     bool
-	Collaboration    collaborationView                        `json:",omitzero"`
+	liveViewport bool
+	savedDiscussion
 	RelatedOrigin    string                                   `json:",omitempty"`
 	RequestedQuery   *QueryFailure                            `json:",omitempty"`
 	AppliedFilter    *filterState                             `json:",omitempty"`
@@ -61,11 +63,6 @@ type savedPage struct {
 }
 
 func capturePage(p *page) savedPage {
-	if v, ok := coveredPage(p); ok {
-		return v
-	}
-	var out savedPage
-	checkpoints.page.Capture(p, &out)
-	return out
+	return *checkpoints.page.CaptureReading(p, coveredPage)
 }
 func applyPageInputs(p *page, v savedPage) { checkpoints.page.Install(p, &v) }

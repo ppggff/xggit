@@ -91,3 +91,7 @@ func (p Page) Restored(v Saved) State {
 	v.ComparisonCompact = p.Fixed && v.ComparisonCompact
 	return p.State.Restored(v)
 }
+
+// A visit keeps the comparison open. Only rebuild its presentation
+// when the page isn't already showing one of the two commits.
+func (s State) HasDetails(page func() Page) bool { return s.Visiting() || page().Explicit() }

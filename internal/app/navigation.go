@@ -102,7 +102,7 @@ func releaseSupersededWindows(n navigation, p *page) navigation {
 		if p.timeline.Len() != 0 && stop.commits.Key() == p.timeline.CommitKey() {
 			return stop, false
 		}
-		if stop.saved.PageID != p.id || stop.saved.Path != p.repo.Location() || stop.saved.Commit != stop.commit.OID || stop.saved.target() != stop.ReadingTarget {
+		if stop.saved.PageID != p.ID() || stop.saved.Path != p.repo.Location() || stop.saved.Commit != stop.commit.OID || stop.saved.target() != stop.ReadingTarget {
 			return stop, false
 		}
 		if !navigationContextChanged(p, stop) {

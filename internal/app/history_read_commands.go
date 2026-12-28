@@ -47,7 +47,7 @@ func (a *App) prepareHistoryCommand(plan history.Plan) (*readLifecycleIntent, er
 		}
 	case "history.search", "history.filter.add", "history.filters.clear":
 		v.inputs, err = prepareHistoryInputs(id, plan, p)
-		if err == nil && v.inputs != nil && id == "history.search" && v.inputs.Kind() == "版本代码" && p.kind != pagekind.Search {
+		if err == nil && v.inputs != nil && id == "history.search" && v.inputs.Kind() == "版本代码" && p.Kind() != pagekind.Search {
 			v.route = "code.search"
 			request := pages.Code(cmdexec.Address{}, cmdexec.Text(v.inputs.Text()), cmdexec.Bool(v.inputs.Regexp()))
 			v.pageAction, err = request.Prepare(openingSource{a: a, owner: s, origin: p, v: v})

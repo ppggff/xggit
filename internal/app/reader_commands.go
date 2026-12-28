@@ -28,15 +28,15 @@ type readerMount struct {
 }
 
 func acceptsPageReader(p *page) bool {
-	return contentAvailable(p) || p != nil && p.kind == pagekind.Artifact && p.hasSource()
+	return contentAvailable(p) || p != nil && p.Kind() == pagekind.Artifact && p.hasSource()
 }
 
 func (a *App) readerSideVisible(p *page, side string) bool {
 	switch side {
 	case "source":
-		return p.hasSource() && (p.kind == pagekind.Artifact || p.preview == 1)
+		return p.hasSource() && (p.Kind() == pagekind.Artifact || p.Preview() == 1)
 	case "old", "new":
-		return p.preview == 0 && p.hasDiff() && (side == "new" || a.effectiveReadingOptions(p).Layout != 1)
+		return p.Preview() == 0 && p.hasDiff() && (side == "new" || a.effectiveReadingOptions(p).Layout != 1)
 	}
 	return false
 }
@@ -54,11 +54,11 @@ func (a *App) readerMount(args readerInput) (*readerMount, error) {
 		}
 		v.owner, v.page = s, p
 		v.file = p.fileBody.Model()
-		v.args.Repository, v.args.Page = a.repositoryCommandKey(s), p.id
+		v.args.Repository, v.args.Page = a.repositoryCommandKey(s), p.ID()
 		v.args.Source = cmdkernel.Key(struct {
 			Path, Revision, Old, New string
 			Mode, Side               int
-		}{p.currentPath, p.sourceRev, p.Comparison.Old, p.Comparison.New, p.mode, p.Side})
+		}{p.CurrentPath(), p.SourceRevision(), p.Comparison().Old, p.Comparison().New, p.Mode(), p.Side()})
 		if args.Source != "" && args.Source != v.args.Source {
 			return nil, fmt.Errorf("文件内容已变化，请重新查询")
 		}
@@ -148,11 +148,11 @@ func (a *App) pageReader(p *page, side string) readerBinding {
 	for _, s := range a.sessions.All() {
 		for _, candidate := range s.pages.All() {
 			if candidate == p {
-				return a.bindReader(readerInput{Scope: "page", Target: side, Repository: a.repositoryCommandKey(s), Page: p.id})
+				return a.bindReader(readerInput{Scope: "page", Target: side, Repository: a.repositoryCommandKey(s), Page: p.ID()})
 			}
 		}
 	}
-	return readerBinding{app: a, args: readerInput{Scope: "page", Target: side, Page: p.id, ProjectionToken: "unmounted"}}
+	return readerBinding{app: a, args: readerInput{Scope: "page", Target: side, Page: p.ID(), ProjectionToken: "unmounted"}}
 }
 
 func (b readerBinding) send(mode, source string, edit func(*readerInput)) cmdexec.Result {

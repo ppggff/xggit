@@ -36,7 +36,7 @@ func TestDirectoryDerivedReadRejectsLateSuccessFailureAndUnrelatedExecution(t *t
 			case "close":
 				a.sessions = workspacenav.Tabs[*session]{}
 			case "revision":
-				p.Comparison = gitread.Comparison{New: "replaced"}
+				p.installPageState(p.WithComparison(gitread.Comparison{New: "replaced"}))
 			case "collapse":
 				p.files = p.files.Closing("deep")
 			case "cancel":

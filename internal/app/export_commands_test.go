@@ -41,7 +41,7 @@ func artifactExportFixture(t *testing.T) (*App, *page, chan func(), string) {
 	t.Helper()
 	a, p, _ := readingFixture(t)
 	q := fileSelectionQueue(a)
-	p.kind = "artifact"
+	p.installPageState(p.WithKind("artifact"))
 	p.fileBody = p.fileBody.WithRaw([]byte("diff --git a/你好 b/你好\n-full\n+body\n"))
 	setBodySourceFixture(p, textCode("change.diff", p.fileBody.Raw()))
 	p.fileBody = p.fileBody.WithArtifact("diff", p.fileBody.ArtifactName())
@@ -88,7 +88,7 @@ func TestFileExportArtifactFrozenBytesFactAndPostCommitCancel(t *testing.T) {
 		t.Fatal("export failed or retargeted", r, err)
 	}
 	f := feature.ExportFact.In(facts[0].After)
-	if f.Destination != path || f.Bytes != int64(len(data)) || f.Key != fmt.Sprintf("%x", sha256.Sum256(data)) || f.Source.PageID != p.id || facts[0].After.Owner.PageID != "" {
+	if f.Destination != path || f.Bytes != int64(len(data)) || f.Key != fmt.Sprintf("%x", sha256.Sum256(data)) || f.Source.PageID != p.ID() || facts[0].After.Owner.PageID != "" {
 		t.Fatal("wrong effect", f)
 	}
 	feature.ExportFact.In(facts[0].After).Destination = "changed"
@@ -253,8 +253,8 @@ func TestResultsExportAllUsesImmutableIndexAndAppliedQuery(t *testing.T) {
 }
 func TestResultsExportSelectedFrozenSearchAndRestoreDraft(t *testing.T) {
 	a, p, _ := readingFixture(t)
-	p.kind = "search"
-	p.sourceRev = p.commit.OID
+	p.installPageState(p.WithKind("search"))
+	p.installPageState(p.WithRevision(p.CommitID()))
 	p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("unsubmitted"))
 	showMatches(p, search.Query{Text: "applied", Regexp: true}, gitread.Match{Path: "a.go", Line: 1, Text: "first"}, gitread.Match{Path: "b.go", Line: 2, Text: "selected\t你好"})
 	selectRows(p, -1, 1)
@@ -311,7 +311,7 @@ func TestExportButtonsAndMenusShareStableCommands(t *testing.T) {
 	if r.Status != "completed" {
 		t.Fatal(r)
 	}
-	p.kind = "history"
+	p.installPageState(p.WithKind("history"))
 	path = filepath.Join(filepath.Dir(path), "history.json")
 	a.exportSave = func(mygo.SaveDialogOptions) (string, error) { return path, nil }
 	tt = ui.NewTester(func(c *ui.Context) {
@@ -348,7 +348,7 @@ func TestExportSourceDescribesThePage(t *testing.T) {
 		t.Fatal("offers a document that is being read")
 	}
 	p.fileJob.Busy = false
-	p.kind = "history"
+	p.installPageState(p.WithKind("history"))
 	if source().Document != nil {
 		t.Fatal("offers the text of another page as a document")
 	}
@@ -357,7 +357,7 @@ func TestExportSourceDescribesThePage(t *testing.T) {
 		t.Fatal("hides that the list is being read")
 	}
 	p.primaryJob.Busy = false
-	p.primary.begin(primaryTarget{saved: &savedPage{}, unverified: true}, p.primaryJob.Seq)
+	p.primary = p.primary.Begin(primaryTarget{saved: &savedPage{}, unverified: true}, p.primaryJob.Seq)
 	if !p.restoreUnfinished() || !source().Restoring {
 		t.Fatal("hides that the page is being restored")
 	}

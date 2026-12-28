@@ -21,7 +21,7 @@ func TestUndoReadPreparationDoesNotPublishCandidateState(t *testing.T) {
 			a, s, p, _, _ := makeLinkedUndo(t, kind)
 			before := currentFilter(s, p)
 			query := p.timeline.Query().Clone()
-			original := saveUndo(s.undo.Entries(false))
+			original := undo.SaveEntries(s.undo.Entries(false))
 			q := fileSelectionQueue(a)
 			result := a.ExecuteUICommand(a.pageCommandRequest("history.undo", `{}`))
 			if result.Status != "accepted" || !s.undoRun.busy || !sameFilterState(before, currentFilter(s, p)) || !reflect.DeepEqual(query, p.timeline.Query()) || s.undo.Len(true) != 0 {
@@ -58,10 +58,10 @@ func TestUndoReadPreparationDoesNotPublishCandidateState(t *testing.T) {
 				t.Fatal("history and inverse were not the same atomic publication")
 			}
 			snapshot := pageSnapshot(p)
-			stack := saveUndo(s.undo.Entries(true))
+			stack := undo.SaveEntries(s.undo.Entries(true))
 			callback() // A duplicate owner callback cannot republish a completed job.
 			frozen, _ := a.UICommandResult(result.RequestID)
-			if !reflect.DeepEqual(snapshot, pageSnapshot(p)) || !reflect.DeepEqual(stack, saveUndo(s.undo.Entries(true))) || !reflect.DeepEqual(result, frozen) {
+			if !reflect.DeepEqual(snapshot, pageSnapshot(p)) || !reflect.DeepEqual(stack, undo.SaveEntries(s.undo.Entries(true))) || !reflect.DeepEqual(result, frozen) {
 				t.Fatal("duplicate result changed model, stack or frozen receipts")
 			}
 		})
@@ -128,7 +128,7 @@ func TestUndoMissingStoreUnknownPayloadAndStaleProjectionFailClosed(t *testing.T
 	if r := a.ExecuteUICommand(a.pageExportRequest("history.undo", historyMenuInput{ProjectionToken: token})); r.Status != "rejected" || s.undo.Len(true) != 0 {
 		t.Fatal("stale inverse projection admitted", r.Status)
 	}
-	s.undo = restoredUndoHistory(append(s.undo.Entries(false), undoCommand{kind: "unknown"}), s.undo.Entries(true))
+	s.undo = undo.FromStacks[undoCommand](append(s.undo.Entries(false), undoCommand{Stored: savedUndo{Kind: "unknown"}}), s.undo.Entries(true))
 	if r := a.ExecuteUICommand(a.pageCommandRequest("history.undo", `{}`)); r.Status != "rejected" || s.undo.Len(true) != 0 {
 		t.Fatal("unsupported inverse admitted", r.Status)
 	}
@@ -142,15 +142,15 @@ func TestUndoPreparedPayloadIsDetachedAndKeepsItsExactKey(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			before := undoPayloadKey(s.undo.At(false, 0))
-			if undoPayloadKey(intent.command) != before {
+			before := undo.Key(s.undo.At(false, 0))
+			if undo.Key(intent.command) != before {
 				t.Fatal("cloning changed actual payload identity")
 			}
-			intent.command.before.Hidden = map[string]bool{"detached": true}
-			if intent.command.closed != nil {
-				intent.command.closed.Folds = map[string]bool{"detached": true}
+			intent.command.Before.Hidden = map[string]bool{"detached": true}
+			if intent.command.Closed != nil {
+				intent.command.Closed.Folds = map[string]bool{"detached": true}
 			}
-			if undoPayloadKey(s.undo.At(false, 0)) != before {
+			if undo.Key(s.undo.At(false, 0)) != before {
 				t.Fatal("prepared inverse aliases stored payload")
 			}
 		})
@@ -161,21 +161,21 @@ func TestUndoReopenedPageDoesNotOwnTheStoredInverseMaps(t *testing.T) {
 	a, history, wait := readingFixture(t)
 	ensureUndoStorage(t, a)
 	s := a.current()
-	readRun(t, a, wait, "file.history", tabExample{Revision: history.commit.OID, Path: "README.md"})
+	readRun(t, a, wait, "file.history", tabExample{Revision: history.CommitID(), Path: "README.md"})
 	filePage := s.current()
 	{
 		nextFolds := filePage.timeline.Folds()
 		nextFolds["initial"] = true
 		filePage.timeline = filePage.timeline.WithFolds(nextFolds)
 	}
-	readRun(t, a, wait, "page.close", cmdexec.Address{Page: filePage.id})
+	readRun(t, a, wait, "page.close", cmdexec.Address{Page: filePage.ID()})
 	result := readRun(t, a, wait, "history.undo", cmdexec.Empty{})
 	if result.Status != "completed" {
 		t.Fatal(result.Error)
 	}
-	before := undoPayloadKey(s.undo.At(true, 0))
+	before := undo.Key(s.undo.At(true, 0))
 	p := s.current()
-	if p.id != filePage.id || !p.timeline.Folds()["initial"] {
+	if p.ID() != filePage.ID() || !p.timeline.Folds()["initial"] {
 		t.Fatal("reopened file history did not restore its fold state")
 	}
 	{
@@ -183,7 +183,7 @@ func TestUndoReopenedPageDoesNotOwnTheStoredInverseMaps(t *testing.T) {
 		nextFolds["later-component-change"] = true
 		p.timeline = p.timeline.WithFolds(nextFolds)
 	}
-	if undoPayloadKey(s.undo.At(true, 0)) != before {
+	if undo.Key(s.undo.At(true, 0)) != before {
 		t.Fatal("reopened page aliases stored inverse snapshot")
 	}
 }
@@ -194,14 +194,14 @@ func TestUndoFavoritePreparationFailureAndPairedColdSnapshotInstall(t *testing.T
 		if err := a.checkpoint(true); err != nil {
 			t.Fatal(err)
 		}
-		before := saveUndo(s.undo.Entries(false))
+		before := undo.SaveEntries(s.undo.Entries(false))
 		stars := cmdkernel.Key(a.prefs.Stars)
 		if err := os.Chmod(workspacePath(), 0500); err != nil {
 			t.Fatal(err)
 		}
 		t.Cleanup(func() { os.Chmod(workspacePath(), 0700) })
 		result := wait(a.ExecuteUICommand(a.pageCommandRequest("history.undo", `{}`)))
-		if result.Status != "failed" || len(presentationFacts(result, "undo.applied")) != 0 || !reflect.DeepEqual(before, saveUndo(s.undo.Entries(false))) || cmdkernel.Key(a.prefs.Stars) != stars || s.undoRun.busy {
+		if result.Status != "failed" || len(presentationFacts(result, "undo.applied")) != 0 || !reflect.DeepEqual(before, undo.SaveEntries(s.undo.Entries(false))) || cmdkernel.Key(a.prefs.Stars) != stars || s.undoRun.busy {
 			t.Fatal("failed pair preparation changed state", result.Status, result.Error)
 		}
 	})
@@ -265,7 +265,7 @@ func TestUndoLateReadCannotModifyReplacementWithSameStableIDs(t *testing.T) {
 	for _, replace := range []string{"page", "session"} {
 		t.Run(replace, func(t *testing.T) {
 			a, s, p, _, _ := makeLinkedUndo(t, "filter")
-			original := saveUndo(s.undo.Entries(false))
+			original := undo.SaveEntries(s.undo.Entries(false))
 			before := currentFilter(s, p)
 			q := fileSelectionQueue(a)
 			result := a.ExecuteUICommand(a.pageCommandRequest("history.undo", `{}`))
@@ -274,7 +274,7 @@ func TestUndoLateReadCannotModifyReplacementWithSameStableIDs(t *testing.T) {
 			}
 			late := receiveProfileCallback(t, q)
 			replacement := newPage(s.repo, "replacement", "history")
-			replacement.id = p.id
+			replacement.installPageState(replacement.WithID(p.ID()))
 			replacement.timeline = replacement.timeline.WithDraft(replacement.timeline.Draft().WithText("replacement unpublished input"))
 			if replace == "page" {
 				s.pages.Replace(0, replacement)
@@ -285,7 +285,7 @@ func TestUndoLateReadCannotModifyReplacementWithSameStableIDs(t *testing.T) {
 			}
 			late()
 			result, _ = a.UICommandResult(result.RequestID)
-			if result.Status != "canceled" || len(presentationFacts(result, "undo.applied")) != 0 || !reflect.DeepEqual(original, saveUndo(s.undo.Entries(false))) || !sameFilterState(before, currentFilter(s, p)) || replacement.timeline.Draft().Text() != "replacement unpublished input" || s.undoRun.busy || s.undoRun.current != nil {
+			if result.Status != "canceled" || len(presentationFacts(result, "undo.applied")) != 0 || !reflect.DeepEqual(original, undo.SaveEntries(s.undo.Entries(false))) || !sameFilterState(before, currentFilter(s, p)) || replacement.timeline.Draft().Text() != "replacement unpublished input" || s.undoRun.busy || s.undoRun.current != nil {
 				t.Fatal("late inverse modified replaced owner or stack", result.Status, result.Error)
 			}
 		})

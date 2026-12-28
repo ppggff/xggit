@@ -6,11 +6,12 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/egoist/mygo/ui"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/collaboration"
 	"xggit/internal/gitread"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func TestCommandExecutionObservationIncludesPublicTargetInputs(t *testing.T) {
@@ -146,7 +147,7 @@ func TestCommandExecutionGestureRejectsPageChanges(t *testing.T) {
 					other.timeline = other.timeline.WithQuery(nextQuery)
 				}
 			case "activate":
-				readRun(t, a, wait, "page.activate", cmdexec.Address{Page: other.id})
+				readRun(t, a, wait, "page.activate", cmdexec.Address{Page: other.ID()})
 			}
 			roots := a.commands.Len()
 			tt.Release(bounds.X+bounds.W/2, bounds.Y+bounds.H/2)
@@ -177,7 +178,7 @@ func TestCommandExecutionObservationIncludesWorkingDetails(t *testing.T) {
 	got := a.observeState(observeForPanel).State
 	for ri, repo := range full.Repositories {
 		for pi, page := range repo.Pages {
-			if page.ID != w.id {
+			if page.ID != w.ID() {
 				continue
 			}
 			observed := got.Repositories[ri].Pages[pi]

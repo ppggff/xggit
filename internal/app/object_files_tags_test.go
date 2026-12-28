@@ -33,10 +33,10 @@ func TestObjectFileListPages(t *testing.T) {
 	const uri = "xggit://ui/current/files"
 	p.files = p.files.Emptied()
 	for i := range 235 {
-		p.files = p.files.WithFiles(append(p.files.Files(), gitread.File{Path: fmt.Sprintf("bulk/%03d.txt", i), Status: "A"}), p.mode == 1)
+		p.files = p.files.WithFiles(append(p.files.Files(), gitread.File{Path: fmt.Sprintf("bulk/%03d.txt", i), Status: "A"}), p.Mode() == 1)
 	}
-	p.files = p.files.Arranged(p.mode == 1, true)
-	p.currentPath = "bulk/232.txt"
+	p.files = p.files.Arranged(p.Mode() == 1, true)
+	p.installPageState(p.WithPath("bulk/232.txt"))
 	before := a.cliViewToken(a.current(), p)
 	check := func(target string, size int) {
 		t.Helper()
@@ -68,15 +68,15 @@ func TestObjectFileListPages(t *testing.T) {
 			}
 		}
 		var wantSelection []string
-		if slices.Contains(want, p.currentPath) {
-			wantSelection = []string{p.currentPath}
+		if slices.Contains(want, p.CurrentPath()) {
+			wantSelection = []string{p.CurrentPath()}
 		}
 		if !slices.Equal(got, want) || !slices.Equal(selected, wantSelection) {
 			t.Fatalf("wanted %d got %d selected %v", len(want), len(got), selected)
 		}
 	}
 	check(uri, 200)
-	check("xggit://ui/tabs/"+p.id+"/files/items", 50)
+	check("xggit://ui/tabs/"+p.ID()+"/files/items", 50)
 	if a.cliViewToken(a.current(), p) != before {
 		t.Fatal("paging changed the view")
 	}
@@ -96,30 +96,34 @@ func TestObjectFileListPages(t *testing.T) {
 	a.commands.run = "another-run"
 	expired(uri, cursor)
 	a.commands.run = previousRun
-	previousComparison := p.Comparison
-	p.Comparison.Old = p.Comparison.New
+	previousComparison := p.Comparison()
+	{
+		updatedComparison := p.Comparison()
+		updatedComparison.Old = p.Comparison().New
+		p.installPageState(p.WithComparison(updatedComparison))
+	}
 	expired(uri, cursor)
-	p.Comparison = previousComparison
-	expired("xggit://ui/tabs/"+p.id+"/files", cursor)
-	p.currentPath = "bulk/001.txt"
+	p.installPageState(p.WithComparison(previousComparison))
+	expired("xggit://ui/tabs/"+p.ID()+"/files", cursor)
+	p.installPageState(p.WithPath("bulk/001.txt"))
 	expired(uri, cursor)
-	p.currentPath = "bulk/232.txt"
+	p.installPageState(p.WithPath("bulk/232.txt"))
 	p.files = p.files.WithOptions(filelist.OrderChange(filelist.Order{Sort: "name-desc", FoldersFirst: true}).Apply(p.files.Options()))
-	p.files = p.files.Arranged(p.mode == 1, true)
+	p.files = p.files.Arranged(p.Mode() == 1, true)
 	expired(uri, cursor)
 	check(uri, 200)
 	cursor = contextData(t, read(uri, "", 200))["nextCursor"].(string)
 	p.files = p.files.WithOptions(filelist.LayoutChange(true, false).Apply(p.files.Options()))
 	p.files = p.files.WithOptions(p.files.Options().WithFilter("bulk/2"))
-	p.files = p.files.Arranged(p.mode == 1, true)
+	p.files = p.files.Arranged(p.Mode() == 1, true)
 	expired(uri, cursor)
 	check(uri, 10)
 	cursor = contextData(t, read(uri, "", 10))["nextCursor"].(string)
 	p.files.Files()[200].Path = "bulk/299.txt"
-	p.files = p.files.Arranged(p.mode == 1, true)
+	p.files = p.files.Arranged(p.Mode() == 1, true)
 	expired(uri, cursor)
 	p.files = p.files.WithOptions(p.files.Options().WithFilter("no matches"))
-	p.files = p.files.Arranged(p.mode == 1, true)
+	p.files = p.files.Arranged(p.Mode() == 1, true)
 	check(uri, 10)
 }
 

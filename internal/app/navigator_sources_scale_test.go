@@ -36,7 +36,7 @@ func BenchmarkNavigatorCommitSources(b *testing.B) {
 		} else if kind != "single" {
 			for i := 1; i < 4; i++ {
 				p := newPage(s.repo, fmt.Sprint(i), "history")
-				p.id = fmt.Sprint(i)
+				p.installPageState(p.WithID(fmt.Sprint(i)))
 				p.timeline = p.timeline.WithSeries(history.PublishedSeries(base))
 				if kind == "copies" || kind == "disjoint" {
 					p.timeline = p.timeline.WithCommits(slices.Clone(base))
@@ -200,7 +200,7 @@ func TestNavigatorSourcesDeduplicateBeforeFormatting(t *testing.T) {
 	other[0].Author = "original"
 	for i, window := range [][]gitread.Commit{other, rows[:4], rows[:2], rows[2:], rows} {
 		p := newPage(s.repo, fmt.Sprint(i), "history")
-		p.id = fmt.Sprint(i)
+		p.installPageState(p.WithID(fmt.Sprint(i)))
 		p.timeline = p.timeline.WithCommits(window)
 		s.pages.Append(p)
 	}

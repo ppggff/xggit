@@ -5,12 +5,12 @@ package app
 
 import (
 	"context"
+	"xggit/internal/feature/navigator"
+	"xggit/internal/feature/pages"
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/filecontent"
 	"xggit/internal/gitread"
-	"xggit/internal/historyread"
-	"xggit/internal/pagekind"
 )
 
 // Identity is independent of whether the reader has been materialized. Prefer
@@ -23,69 +23,25 @@ func (a *App) findReadingPage(s *session, repo *gitread.Repo, matches func(*page
 	return chooseReadingPage(s, repo, matches)
 }
 func chooseReadingPage(s *session, repo *gitread.Repo, matches func(*page) bool) *page {
-	var best *page
-	for _, tab := range s.pages.All() {
-		if tab.repo == nil || tab.repo.Location() != repo.Location() || tab.repo.Identity() != repo.Identity() {
-			continue
-		}
-		if saved := pendingPageTarget(tab); saved != nil && saved.Path != "" && saved.Path != repo.Location() {
-			continue
-		}
-		if !matches(tab) {
-			continue
-		}
-		if tab == s.current() {
-			return tab
-		}
-		if preferReader(s, best, tab) {
-			best = tab
-		}
-	}
-	return best
+	return navigator.ChooseReader(s.pages.All(), s.showsReader, repo, func(p *page) *gitread.Repo { return p.repo }, (*page).savedReaderLocation, matches, readingPending)
 }
 
 func (a *App) matchingReadingPage(s *session, candidate *page, content *filecontent.Content) *page {
 	return a.findReadingPage(s, candidate.repo, func(tab *page) bool {
-		if !sameReadingTarget(tab, candidate, content) {
-			return false
-		}
-		return content == nil || historyread.FixedRevision(content.Revision) || !readingPending(tab) && matchesReadingContent(tab, candidate, content)
+		return pages.MayWaitForReader(sameReadingTarget(tab, candidate, content), content, func() bool { return readingPending(tab) }, func() bool { return matchesReadingContent(tab, candidate, content) })
 	})
 }
 
 func sameReadingTarget(tab, candidate *page, content *filecontent.Content) bool {
-	// An explicit open additionally requires the live reader to satisfy
-	// the requested presentation. Recents may activate an inspected tab.
-	if !candidate.readingKey().matches(tab) || tab.compare.Visiting() {
-		return false
-	}
-	if tab.kind == pagekind.File {
-		return tab.timeline.ReusableFile()
-	}
-	if tab.kind != pagekind.Compare {
-		return true
-	}
-	if tab.mode != candidate.mode {
-		return false
-	}
-	if content != nil {
-		if tab.currentPath != candidate.currentPath {
-			return false
-		}
-		if candidate.mode == 1 {
-			return tab.Comparison.New == content.Revision
-		}
-		return candidate.Comparison.Fixed()
-	}
-	if candidate.Comparison.Old != "" {
-		return tab.comparison().Explicit()
-	}
-	return (tab.file.Mode == "160000") == (candidate.files.Len() == 1 && candidate.files.First().Mode == "160000")
+	return tab.SameReader(candidate.State, content, pages.ReaderMatch{
+		SameKey: tab.matchesReading(candidate.readingKey()), Visiting: tab.compare.Visiting(),
+		ReusableFile: func() bool { return tab.timeline.ReusableFile() }, Explicit: func() bool { return tab.comparison().Explicit() },
+		FileCount: candidate.files.Len(), FileMode: func() string { return candidate.files.First().Mode },
+	})
 }
 
 func matchesReadingContent(tab, candidate *page, content *filecontent.Content) bool {
-	return tab.sourceRev == content.Revision && tab.sourcePath == content.Path &&
-		tab.fileBody.SameDocument(content, tab.file.OldPath == candidate.file.OldPath)
+	return tab.MatchesContent(candidate.State, content, func(v *filecontent.Content, sameOldPath bool) bool { return tab.fileBody.SameDocument(v, sameOldPath) })
 }
 
 func readingJob(p *page) *cmdexec.Slot {
@@ -98,7 +54,7 @@ func readingJob(p *page) *cmdexec.Slot {
 }
 
 func readingPending(p *page) bool {
-	return p.restorePending() || p.listWaiting() || p.placePending() || readingJob(p) != nil || p.detail.next.selected || p.loadingSnapshot
+	return p.detail.ReadingPending(p.restorePending(), p.listWaiting(), readingJob(p) != nil, p.loadingSnapshot)
 }
 
 // A snapshot read can serve multiple consumers. Only the original command
@@ -106,19 +62,15 @@ func readingPending(p *page) bool {
 // of the reader, canceling it, or replaying a command on completion.
 func (a *App) whenReadingReady(v *readLifecycleIntent, dest *page, ready func()) {
 	e := a.commands.active
-	if dest.restoreParked() && readingJob(dest) == nil {
-		if a.win == nil && a.uiPost == nil {
-			e.Fail("target_unavailable", a.tr("此命令需要应用窗口"))
-			return
-		}
-		a.readRestoredPage(v.owner, dest)
+	window := pages.ReadWindow{Mounted: a.win != nil, Posted: a.uiPost != nil}
+	var j *cmdexec.Slot
+	decision := window.InspectReader(dest.restoreParked(), func() bool { j = readingJob(dest); return j != nil },
+		func() { a.readRestoredPage(v.owner, dest) }, func() bool { return readingPending(dest) }, func() bool { return contextPageReady(dest) })
+	if decision.Blocked != "" {
+		e.Fail("target_unavailable", a.tr(decision.Blocked))
+		return
 	}
-	j := readingJob(dest)
-	if j == nil {
-		if readingPending(dest) || !contextPageReady(dest) {
-			e.Fail("target_unavailable", a.tr("页面目标已变化，请重新选择"))
-			return
-		}
+	if !decision.Wait {
 		ready()
 		return
 	}
@@ -128,13 +80,8 @@ func (a *App) whenReadingReady(v *readLifecycleIntent, dest *page, ready func())
 	done := make(chan error, 1)
 	j.AlsoObserve(func(err error) { done <- err })
 	a.taskRepo(&v.origin.sourceJob, v.origin.repo, "wait-reading-page", func(ctx context.Context) (func(), error) {
-		select {
-		case <-ctx.Done():
-			return nil, ctx.Err()
-		case err := <-done:
-			if err != nil {
-				return nil, err
-			}
+		if err := pages.WaitForReader(ctx, done); err != nil {
+			return nil, err
 		}
 		return func() {
 			if !a.readingStillCurrent(v) || !guard.Matches(a.liveOpenPageGuard(v.owner, dest)) {

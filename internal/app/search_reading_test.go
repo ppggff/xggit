@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"xggit/internal/feature/pages"
 	"xggit/internal/feature/search"
 	"xggit/internal/searchread"
 	"xggit/internal/searchterm"
@@ -86,10 +87,10 @@ func TestSavedRenderedPreviewRestoredAfterRealFileLoad(t *testing.T) {
 		p := newPage(r, "file", "compare")
 		applyPageInputs(p, saved)
 		if wrong {
-			p.detail.next.reading.CurrentPath = "other.md"
+			p.detail.Next().Reading.CurrentPath = "other.md"
 		}
 		f := gitread.File{Path: "README.md"}
-		apply, err := readFile(context.Background(), r, p.Comparison, p.mode, p.Side, p.Scope, f)
+		apply, err := readFile(context.Background(), r, p.Comparison(), p.Mode(), p.Side(), p.Scope(), f)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -99,20 +100,21 @@ func TestSavedRenderedPreviewRestoredAfterRealFileLoad(t *testing.T) {
 		if wrong {
 			want = 1
 		}
-		if p.preview != want || p.detail.next.reading != nil || p.md == nil || !strings.Contains(p.fileBody.Text(), "Heading") {
-			t.Fatalf("preview=%d want %d", p.preview, want)
+		if p.Preview() != want || p.detail.Next().Reading != nil || p.md == nil || !strings.Contains(p.fileBody.Text(), "Heading") {
+			t.Fatalf("preview=%d want %d", p.Preview(), want)
 		}
 	}
 	p := newPage(r, "", "")
-	p.detail.next.reading = &savedPage{Preview: 2}
+	p.detail.PendingDetail = p.detail.KeepReading(&savedPage{Preview: 2})
 	applyPageInputs(p, savedPage{})
-	if p.detail.next.reading != nil {
+	if p.detail.Next().Reading != nil {
 		t.Fatal("old restore intent leaked")
 	}
 	// Unsupported rendered files retain the readable fallback.
-	p = &page{pageState: pageState{preview: 1, currentPath: "file.txt"}, detail: detailSlot{slotWait: slotWait[detailTarget]{next: detailTarget{reading: &savedPage{CurrentPath: "file.txt", Preview: 2}}}}}
+	p = &page{pageState: pageState{State: pages.State{}.WithPreview(1).WithPath("file.txt")}}
+	p.detail.PendingDetail = p.detail.KeepReading(&savedPage{CurrentPath: "file.txt", Preview: 2})
 	restoreReadingPreview(p)
-	if p.preview != 1 {
+	if p.Preview() != 1 {
 		t.Fatal("unavailable renderer selected")
 	}
 }
@@ -120,7 +122,7 @@ func TestSavedRenderedPreviewRestoredAfterRealFileLoad(t *testing.T) {
 func TestSearchResultAndContextBothRemainVisible(t *testing.T) {
 	a := &App{prefs: defaults()}
 	p := newPage(&gitread.Repo{}, "search", "search")
-	p.sourceRev = strings.Repeat("a", 40)
+	p.installPageState(p.WithRevision(strings.Repeat("a", 40)))
 	p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("target"))
 	showMatches(p, search.Query{Text: "target"}, gitread.Match{Path: "a.go", Line: 2, Text: "target", Ranges: []gitread.MatchRange{{Start: 0, End: 6}}})
 	showNearby(p, "before", "target", "after")
@@ -145,7 +147,7 @@ func TestReplacingSearchResultsRejectsOldContextCompletion(t *testing.T) {
 		t.Fatal("the file was not asked for")
 	}
 	p.fillResults(nil, foundMatches(search.Query{Text: "new"}, hit))
-	if p.search.Asks(wanted) || p.search.Ready() || p.title != "搜索 · new" {
-		t.Fatal("stale completion", p.title)
+	if p.search.Asks(wanted) || p.search.Ready() || p.Title() != "搜索 · new" {
+		t.Fatal("stale completion", p.Title())
 	}
 }

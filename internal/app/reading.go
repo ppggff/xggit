@@ -5,6 +5,7 @@ package app
 
 import (
 	"xggit/internal/diagnostic"
+	"xggit/internal/feature/settings"
 
 	"github.com/egoist/mygo"
 )
@@ -12,11 +13,12 @@ import (
 func (a *App) syncReadingSettings() {
 	a.reconcileAutomation()
 	a.updates.Reschedule(a.updatesHost())
+	effects := settings.AppliedReading(a.prefs.Values, a.win != nil)
 	if a.actions != nil {
-		a.actions.SetEnabled(!a.prefs.OperationsDisabled)
+		a.actions.SetEnabled(effects.RecordOperations)
 	}
-	if a.win != nil && a.prefs.Diagnostics != nil {
-		diagnostic.Default.Configure(*a.prefs.Diagnostics)
+	if effects.Diagnostics != nil {
+		diagnostic.Default.Configure(*effects.Diagnostics)
 	}
 	a.refreshTheme()
 	for _, session := range a.sessions.All() {
@@ -26,7 +28,7 @@ func (a *App) syncReadingSettings() {
 	}
 	a.invalidateNavigator()
 	if a.win != nil {
-		mygo.App.SetLocale(a.prefs.Language)
+		mygo.App.SetLocale(effects.Language)
 		if item := a.about.menuItem; item != nil {
 			item.SetLabel(a.tr("关于 xggit"))
 		}

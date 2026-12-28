@@ -30,7 +30,7 @@ func TestMeasureBranchOperations(t *testing.T) {
 	run := func(name, id string, args operationExample) {
 		t.Helper()
 		begin := time.Now()
-		args.Page = p.id
+		args.Page = p.ID()
 		r := a.ExecuteUICommand(a.pageExportRequest(id, args))
 		submit := time.Since(begin)
 		r = wait(r)

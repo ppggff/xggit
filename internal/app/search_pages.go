@@ -33,8 +33,8 @@ func (h searchHost) Page() search.Page {
 	v.Unavailable = s.unavailable.Present()
 	v.Reading, v.Restoring = p.primaryJob.Busy, p.restoreUnfinished()
 	v.History = hasHistory(p)
-	if p.kind == pagekind.Search {
-		v.Open, v.Revision = true, p.sourceRev
+	if p.Kind() == pagekind.Search {
+		v.Open, v.Revision = true, p.SourceRevision()
 		v.List, v.Selection = resultProjectionToken(p), resultSelectionToken(p)
 		v.State = p.shownSearch()
 	}
@@ -125,10 +125,10 @@ func (p *page) saveWaitingSearch(v *savedPage) {
 }
 
 func (a *App) searchColumnsState(p *page) *feature.ColumnsState {
-	if p.kind != pagekind.Search {
+	if p.Kind() != pagekind.Search {
 		return nil
 	}
-	return feature.NewColumnsState(tablecolumns.Columns(a.tabLayouts[p.kind].Primary))
+	return feature.NewColumnsState(tablecolumns.Columns(a.tabLayouts[p.Kind()].Primary))
 }
 
 // selectedSearchTab shows the selected matches on a page of their own.
@@ -142,7 +142,7 @@ func (a *App) selectedSearchTab(s *session, p *page) {
 		subset = append(subset, searchread.Target{Path: hit.Path, Line: hit.Line})
 	}
 	q := newPage(p.repo, "", pagekind.Search)
-	q.installPageState(q.withRevision(p.sourceRev))
+	q.installPageState(q.WithRevision(p.SourceRevision()))
 	q.installTimeline(q.timeline.WithDraft(q.timeline.Draft().WithText(query.Text).WithRegexp(query.Regexp)))
 	q.fillResults(subset, search.ResultsOf(query, searchread.Result{Hits: hits, Index: searchread.Index(hits)}))
 	if !a.addPage(s, q) {
@@ -159,14 +159,14 @@ func (p *page) fillResults(subset []searchread.Target, results search.Results) {
 
 func (p *page) showResults(target search.Target, results search.Results) {
 	p.search = p.search.WithResults(target, results)
-	p.installPageState(p.withTitle(p.search.Title()))
+	p.installPageState(p.WithTitle(p.search.Title()))
 }
 
 // resolveSearchStep goes to the next result of the page that the command names.
 // It answers nothing for a page that has no results of a search.
 func (a *App) resolveSearchStep(args history.Plan) (*session, search.Host, feature.Intent[search.Host], error) {
 	target, err := a.commandTarget(true, commandInput{Repository: args.Repository, Page: args.Page})
-	if err != nil || target.page == nil || target.page.kind != pagekind.Search {
+	if err != nil || target.page == nil || target.page.Kind() != pagekind.Search {
 		return nil, nil, nil, nil
 	}
 	if a.workspaceModalOpen() {

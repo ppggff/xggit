@@ -69,7 +69,7 @@ func TestProgressiveBranchHistoryRetainsLiveSelectionAndReading(t *testing.T) {
 		}
 	}
 	scope := func(name string) cmdexec.Result {
-		return a.ExecuteUICommand(a.pageExportRequest("history.scope", historyMenuInput{Page: p.id, Mode: "only", Target: "refs/heads/" + name}))
+		return a.ExecuteUICommand(a.pageExportRequest("history.scope", historyMenuInput{Page: p.ID(), Mode: "only", Target: "refs/heads/" + name}))
 	}
 	// In the native startup path the first open can finish with the default
 	// executor before its independent version probe is installed.
@@ -102,7 +102,7 @@ func TestProgressiveBranchHistoryRetainsLiveSelectionAndReading(t *testing.T) {
 	}
 	cursor := p.timeline.ID(37)
 	anchor := p.timeline.ID(49)
-	choose := a.ExecuteUICommand(a.pageExportRequest("history.select", historyChoiceInput{Page: p.id, Mode: "replace", Commits: []string{cursor}, Cursor: cursor}))
+	choose := a.ExecuteUICommand(a.pageExportRequest("history.select", historyChoiceInput{Page: p.ID(), Mode: "replace", Commits: []string{cursor}, Cursor: cursor}))
 	if choose.Status != "accepted" && choose.Status != "completed" {
 		t.Fatal(choose.Error)
 	}
@@ -116,9 +116,9 @@ func TestProgressiveBranchHistoryRetainsLiveSelectionAndReading(t *testing.T) {
 	if view := p.historyViewportPosition(); view.Offset != 4 || p.timeline.VisibleID(view.Row) != anchor {
 		t.Fatalf("lost reading anchor %+v", view)
 	}
-	if p.timeline.Len() != 2090 || p.commit.OID != cursor || !p.timeline.Selected().Has(cursor) {
+	if p.timeline.Len() != 2090 || p.CommitID() != cursor || !p.timeline.Selected().Has(cursor) {
 		status, _ := a.UICommandResult(r.RequestID)
-		t.Fatalf("filled %d history=%s selected=%t error=%v tasks=%+v", p.timeline.Len(), p.primaryJob.Result, p.commit.OID == cursor, status.Error, status.Tasks)
+		t.Fatalf("filled %d history=%s selected=%t error=%v tasks=%+v", p.timeline.Len(), p.primaryJob.Result, p.CommitID() == cursor, status.Error, status.Tasks)
 	}
 	// Queue a replacement before allowing the old full read to publish.
 	first := scope("main")
@@ -138,7 +138,7 @@ func TestProgressiveBranchHistoryRetainsLiveSelectionAndReading(t *testing.T) {
 
 	// A deep cursor stays in the first batch even when its absolute row changes.
 	deep := p.timeline.ID(1100)
-	pick := a.ExecuteUICommand(a.pageExportRequest("history.select", historyChoiceInput{Page: p.id, Mode: "replace", Commits: []string{deep}, Cursor: deep}))
+	pick := a.ExecuteUICommand(a.pageExportRequest("history.select", historyChoiceInput{Page: p.ID(), Mode: "replace", Commits: []string{deep}, Cursor: deep}))
 	for p.detailJob.Busy || p.fileJob.Busy {
 		next()
 	}
@@ -149,13 +149,13 @@ func TestProgressiveBranchHistoryRetainsLiveSelectionAndReading(t *testing.T) {
 	beforeDeep := summaryInput()
 	deepScope := scope("main")
 	next()
-	if p.timeline.Start() == 0 || p.timeline.Len() != 200 || p.commit.OID != deep {
+	if p.timeline.Start() == 0 || p.timeline.Len() != 200 || p.CommitID() != deep {
 		t.Fatal("deep cursor not installed in first window", p.timeline.Start(), p.timeline.Row())
 	}
 	for p.primaryJob.Busy || p.detailJob.Busy {
 		next()
 	}
-	if done, _ := a.UICommandResult(deepScope.RequestID); done.Status != "completed" || p.timeline.Start() != 0 || p.commit.OID != deep || s.undo.Len(false) != priorUndo+1 {
+	if done, _ := a.UICommandResult(deepScope.RequestID); done.Status != "completed" || p.timeline.Start() != 0 || p.CommitID() != deep || s.undo.Len(false) != priorUndo+1 {
 		t.Fatal("full window lost deep cursor or wrote duplicate undo", done.Error)
 	}
 	if extra := summaryInput() - beforeDeep; extra != int64(10*(len(deep)+1)) {

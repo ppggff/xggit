@@ -1,6 +1,8 @@
 package navigator
 
 import (
+	"iter"
+	"xggit/internal/gitread"
 	"xggit/internal/pagekind"
 	"xggit/internal/readtarget"
 )
@@ -36,4 +38,54 @@ func ReadingLocator(kind pagekind.Kind, locator, path string, value *PageTarget)
 		}
 	}
 	return locator
+}
+
+// The serialized locator is unchanged. Old checkpoints can spell a
+// fixed file with only New or with identical Old and New revisions.
+type ReadingKey struct {
+	common, worktree string
+	kind             pagekind.Kind
+	locator, path    string
+}
+
+func KeyForReading(common, worktree string, kind pagekind.Kind, locator, path string, value *PageTarget) ReadingKey {
+	return ReadingKey{common, worktree, kind, ReadingLocator(kind, locator, path, value), path}
+}
+func (v Record) ReadingKey() ReadingKey {
+	return KeyForReading(v.Common, v.Worktree, v.PageKind, v.Target, v.Path, v.PageTarget)
+}
+func (k ReadingKey) Valid() bool { return k.locator != "" }
+func (k ReadingKey) Matches(repo *gitread.Repo, kind pagekind.Kind, saved func() string, current func() ReadingKey) bool {
+	if !k.Valid() || repo == nil || k.kind != kind || k.common != repo.Identity() || k.worktree != repo.Path {
+		return false
+	}
+	if at := saved(); at != "" && at != repo.Location() {
+		return false
+	}
+	return k == current()
+}
+func PreferReader[P comparable](best, candidate P, foreground, pending func(P) bool) bool {
+	var absent P
+	return best == absent || foreground(candidate) || !foreground(best) && pending(best) && !pending(candidate)
+}
+func ChooseReader[P comparable](tabs iter.Seq2[int, P], foreground func(P) bool, repo *gitread.Repo, source func(P) *gitread.Repo, saved func(P) string, matches, pending func(P) bool) P {
+	var best P
+	for _, tab := range tabs {
+		if !readtarget.SameRepository(source(tab), repo) {
+			continue
+		}
+		if at := saved(tab); at != "" && at != repo.Location() {
+			continue
+		}
+		if !matches(tab) {
+			continue
+		}
+		if foreground(tab) {
+			return tab
+		}
+		if PreferReader(best, tab, foreground, pending) {
+			best = tab
+		}
+	}
+	return best
 }

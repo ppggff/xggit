@@ -8,6 +8,7 @@ import (
 	"testing"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
+	"xggit/internal/feature/workspace"
 	"xggit/internal/themeui"
 	"xggit/internal/themeview"
 
@@ -88,7 +89,7 @@ func TestThemeUIMenuCannotAdoptReplacementDraftAndNewMenuWorks(t *testing.T) {
 func TestThemeUIReadingAndInvalidDraftRestoreWithoutReplay(t *testing.T) {
 	a, _, _ := operationFixture(t)
 	themeRun(t, a, "theme.editor", cmdexec.Empty{})
-	a.resume = &workspaceRuntime{inputs: map[string]inputPosition{}}
+	a.resume = &workspaceRuntime{input: workspace.NewInputs(map[string]inputPosition{}, "", nil, "")}
 	tt := ui.NewTester(a.themeEditorView, 900, 600)
 	if err := tt.Click("颜色值"); err != nil {
 		t.Fatal(err)

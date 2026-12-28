@@ -129,7 +129,7 @@ func selectedCommitMatches(p *page, c gitread.Commit) bool {
 	if c.Shallow {
 		old = ""
 	}
-	return p.timeline.Selected().Len() == 1 && p.timeline.Selected().Has(c.OID) && p.commit.OID == c.OID && p.Comparison.New == c.OID && p.Comparison.Old == old && p.Scope == "" && p.detailJob.Err == "" && p.fileJob.Err == ""
+	return p.timeline.Selected().Len() == 1 && p.timeline.Selected().Has(c.OID) && p.CommitID() == c.OID && p.Comparison().New == c.OID && p.Comparison().Old == old && p.Scope() == "" && p.detailJob.Err == "" && p.fileJob.Err == ""
 }
 
 func hasSelectedHistory(p *page) bool          { return p.timeline.HasSelection() }

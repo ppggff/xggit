@@ -26,8 +26,8 @@ func prepareIdentitySearch(s *session, source *page, co gitread.Commit, kind str
 			tips = scope.resolve(s, source.repo).Tips
 		}
 		p.timeline = p.timeline.ForIdentity(scope.Range, tips)
-		if source.kind == pagekind.File {
-			p.installPageState(p.withKind(pagekind.File).withPath(source.timeline.Criteria().Path).withRevision(source.sourceRev))
+		if source.Kind() == pagekind.File {
+			p.installPageState(p.WithKind(pagekind.File).WithPath(source.timeline.Criteria().Path).WithRevision(source.SourceRevision()))
 		}
 	}
 	showIdentitySearch(p, kind, text)
@@ -52,7 +52,7 @@ func (a *App) applyIdentitySearch(s *session, source *page, args history.Plan) {
 	if args.Mode != "current" {
 		p = prepareIdentitySearch(s, source, co, kind, true)
 		q = showIdentitySearch(p, kind, *args.Query)
-		p.recordHistoryVisit = p.kind == pagekind.Revision
+		p.recordHistoryVisit = p.Kind() == pagekind.Revision
 		if !a.addPage(s, p) {
 			return
 		}

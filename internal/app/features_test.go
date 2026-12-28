@@ -120,7 +120,7 @@ func TestFeatureRulesAndPreparationSeeTheNamedPage(t *testing.T) {
 		if h.page == nil {
 			return "none"
 		}
-		return h.page.id
+		return h.page.ID()
 	}
 	command := func(id string, admission feature.Admission, needs feature.Needs) feature.Command[sampleHost] {
 		return feature.NewCommand(feature.Definition{ID: id, Title: id, Action: "sample", Needs: needs, Admission: admission, Availability: "sample", State: stateWorkspace, Result: feature.ResultExternal,
@@ -162,19 +162,19 @@ func TestFeatureRulesAndPreparationSeeTheNamedPage(t *testing.T) {
 		d, _ := findCommand(id)
 		return a.commandFormDisabled(d.UICommandSpec)
 	}
-	if got := form("sample.page", map[string]string{"page": second.id, "path": "file"}); got != "" || asked != second.id+" sample.page file" {
+	if got := form("sample.page", map[string]string{"page": second.ID(), "path": "file"}); got != "" || asked != second.ID()+" sample.page file" {
 		t.Error("the form asked about", asked, got)
 	}
-	if got := form("sample.page", map[string]string{"page": second.id, "path": "blocked"}); got != "blocked" {
+	if got := form("sample.page", map[string]string{"page": second.ID(), "path": "blocked"}); got != "blocked" {
 		t.Error("the form offers a blocked command", got)
 	}
-	if got := form("sample.repository", map[string]string{"repository": repository, "path": "file"}); got != "" || asked != first.id+" sample.repository file" {
+	if got := form("sample.repository", map[string]string{"repository": repository, "path": "file"}); got != "" || asked != first.ID()+" sample.repository file" {
 		t.Error("the form asked about", asked, got)
 	}
 	if got := form("sample.repository", map[string]string{"repository": "gone"}); got == "" || asked != "" {
 		t.Error("the form asked about a closed repository", asked, got)
 	}
-	if form("sample.front", map[string]string{"path": "file"}); asked != first.id+" sample.front file" {
+	if form("sample.front", map[string]string{"path": "file"}); asked != first.ID()+" sample.front file" {
 		t.Error("the form asked about", asked)
 	}
 	run := func(id, arguments string) (cmdexec.Result, string) {
@@ -187,15 +187,15 @@ func TestFeatureRulesAndPreparationSeeTheNamedPage(t *testing.T) {
 		return r, code
 	}
 	for _, tc := range []struct{ id, arguments, code, asked, prepared string }{
-		{"sample.front", `{"path":"file"}`, "", first.id + " sample.front file", first.id + " file"},
-		{"sample.front", `{"path":"blocked"}`, "unavailable", first.id + " sample.front blocked", ""},
-		{"sample.front", `{"path":"refused"}`, "sample_code", first.id + " sample.front refused", first.id + " refused"},
+		{"sample.front", `{"path":"file"}`, "", first.ID() + " sample.front file", first.ID() + " file"},
+		{"sample.front", `{"path":"blocked"}`, "unavailable", first.ID() + " sample.front blocked", ""},
+		{"sample.front", `{"path":"refused"}`, "sample_code", first.ID() + " sample.front refused", first.ID() + " refused"},
 		{"sample.page", `{}`, "invalid_arguments", "", ""},
 		{"sample.page", `{"page":"gone"}`, "invalid_target", "", ""},
-		{"sample.page", fmt.Sprintf(`{"page":%q,"path":"file"}`, second.id), "", "", second.id + " file"},
-		{"sample.repository", `{"path":"file"}`, "", first.id + " sample.repository file", first.id + " file"},
+		{"sample.page", fmt.Sprintf(`{"page":%q,"path":"file"}`, second.ID()), "", "", second.ID() + " file"},
+		{"sample.repository", `{"path":"file"}`, "", first.ID() + " sample.repository file", first.ID() + " file"},
 		{"sample.repository", `{"repository":"gone"}`, "invalid_target", "", ""},
-		{"sample.repository", fmt.Sprintf(`{"repository":%q}`, repository), "", "", first.id + " "},
+		{"sample.repository", fmt.Sprintf(`{"repository":%q}`, repository), "", "", first.ID() + " "},
 	} {
 		if r, code := run(tc.id, tc.arguments); code != tc.code || asked != tc.asked || prepared != tc.prepared || (code == "") != (r.Status == "completed") {
 			t.Errorf("%s %s: %s %q asked %q prepared %q %v", tc.id, tc.arguments, r.Status, code, asked, prepared, r.Error)

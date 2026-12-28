@@ -50,25 +50,25 @@ func TestSHA256ReadingCommandsAndRestoration(t *testing.T) {
 		return out
 	}
 	before := fingerprint()
-	if history.repo.Capabilities.ObjectFormat != "sha256" || len(history.repo.EmptyTree) != 64 || len(history.commit.OID) != 64 || len(history.commit.Parents) != 1 || len(history.commit.Parents[0]) != 64 {
-		t.Fatal("history lost full object IDs", history.repo.Capabilities, history.commit)
+	if history.repo.Capabilities.ObjectFormat != "sha256" || len(history.repo.EmptyTree) != 64 || len(history.CommitID()) != 64 || history.ParentCount() != 1 || len(history.Commit().Parents[0]) != 64 {
+		t.Fatal("history lost full object IDs", history.repo.Capabilities, history.Commit())
 	}
-	tip := history.commit.OID
+	tip := history.CommitID()
 	readRun(t, a, wait, "file.select", fileSelectionInput{Path: "other.txt"})
-	if history.Comparison.New != tip || history.Comparison.Old != history.commit.Parents[0] || !history.hasDiff() || string(history.fileBody.Raw()) != "new\n" {
-		t.Fatal("diff has wrong versions or content", history.Comparison)
+	if history.Comparison().New != tip || history.Comparison().Old != history.Commit().Parents[0] || !history.hasDiff() || string(history.fileBody.Raw()) != "new\n" {
+		t.Fatal("diff has wrong versions or content", history.Comparison())
 	}
 	frame := ui.NewTester(func(c *ui.Context) { c.SetTheme(a.colors.Theme()); a.fileView(c, a.current(), history) }, 1000, 500)
 	frame.Frame()
 	readRun(t, a, wait, "detail.mode", compareExample{Mode: "tree"})
 	readRun(t, a, wait, "file.select", fileSelectionInput{Path: "deep/nested/你好 file.go"})
-	if history.currentPath != "deep/nested/你好 file.go" || string(history.fileBody.Raw()) != "package main\n" {
+	if history.CurrentPath() != "deep/nested/你好 file.go" || string(history.fileBody.Raw()) != "package main\n" {
 		t.Fatal("lazy tree lost path or content")
 	}
 	readRun(t, a, wait, "file.history", tabExample{Path: "other.txt", Revision: tip})
 	fileHistory := a.current().current()
-	if fileHistory.kind != "file" || fileHistory.sourceRev != tip || fileHistory.timeline.Len() != 2 {
-		t.Fatal("file history lost the fixed version", fileHistory.sourceRev, fileHistory.timeline.Len())
+	if fileHistory.Kind() != "file" || fileHistory.SourceRevision() != tip || fileHistory.timeline.Len() != 2 {
+		t.Fatal("file history lost the fixed version", fileHistory.SourceRevision(), fileHistory.timeline.Len())
 	}
 	readRun(t, a, wait, "file.blame", tabExample{Path: "other.txt", Revision: tip})
 	blame := a.current().current()
@@ -91,8 +91,8 @@ func TestSHA256ReadingCommandsAndRestoration(t *testing.T) {
 	readRun(t, a, wait, "search.select", searchExample{Path: "other.txt", Line: "1"})
 	search.timeline = search.timeline.WithDraft(search.timeline.Draft().WithText("unsubmitted SHA-256 draft"))
 	readRun(t, a, wait, "search.open", cmdexec.Empty{})
-	if opened := a.current().current(); opened.sourceRev != tip || opened.currentPath != "other.txt" || string(opened.fileBody.Raw()) != "new\n" {
-		t.Fatal("search opened another version", opened.sourceRev, opened.currentPath)
+	if opened := a.current().current(); opened.SourceRevision() != tip || opened.CurrentPath() != "other.txt" || string(opened.fileBody.Raw()) != "new\n" {
+		t.Fatal("search opened another version", opened.SourceRevision(), opened.CurrentPath())
 	}
 	readRun(t, a, wait, "navigation.back", cmdexec.Empty{})
 	if a.current().current() != search || search.timeline.Draft().Text() != "unsubmitted SHA-256 draft" {
@@ -100,7 +100,7 @@ func TestSHA256ReadingCommandsAndRestoration(t *testing.T) {
 	}
 	// Persist a real blame page, then re-read it in a fresh App. No user command
 	// is replayed and the 64-character source identity must survive serialization.
-	readRun(t, a, wait, "page.activate", cmdexec.Address{Page: blame.id})
+	readRun(t, a, wait, "page.activate", cmdexec.Address{Page: blame.ID()})
 	a.captureSessions()
 	encoded, err := json.Marshal(a.prefs.OpenSessions)
 	if err != nil {
@@ -127,8 +127,8 @@ func TestSHA256ReadingCommandsAndRestoration(t *testing.T) {
 			t.Fatal("restore timed out")
 		}
 	}
-	if p.primaryJob.Err != "" || p.sourceRev != tip || len(p.blame.Lines()) != 1 || p.blame.Lines()[0].OID != tip || p.blame.SelectedLine() != 1 || b.commands.Len() != 0 {
-		t.Fatal("restore lost identity or replayed a command", p.primaryJob.Err, p.sourceRev, p.blame.Lines(), b.commands.Len())
+	if p.primaryJob.Err != "" || p.SourceRevision() != tip || len(p.blame.Lines()) != 1 || p.blame.Lines()[0].OID != tip || p.blame.SelectedLine() != 1 || b.commands.Len() != 0 {
+		t.Fatal("restore lost identity or replayed a command", p.primaryJob.Err, p.SourceRevision(), p.blame.Lines(), b.commands.Len())
 	}
 	if !reflect.DeepEqual(before, fingerprint()) {
 		t.Fatal("read chain changed repository files")

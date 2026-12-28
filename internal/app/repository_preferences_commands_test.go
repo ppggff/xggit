@@ -24,7 +24,7 @@ import (
 func preferenceRun(t *testing.T, a *App, id string, args preferenceExample) cmdexec.Result {
 	t.Helper()
 	if id == "sidebar.configure" && args.Page == "" {
-		args.Page = a.current().current().id
+		args.Page = a.current().current().ID()
 	}
 	if id == "favorite.set" || id == "favorite.move" {
 		ensureUndoStorage(t, a)
@@ -40,7 +40,7 @@ func TestRepositoryPreferenceFavoritePreservesUndoAndRestores(t *testing.T) {
 	ensureUndoStorage(t, a)
 	s := a.current()
 	before := viewerFingerprint(t, p.repo.Path)
-	args := preferenceExample{Kind: "commit", Target: p.commit.OID, Name: "Original commit name", Enabled: cmdexec.Bool(true)}
+	args := preferenceExample{Kind: "commit", Target: p.CommitID(), Name: "Original commit name", Enabled: cmdexec.Bool(true)}
 	r := preferenceRun(t, a, "favorite.set", args)
 	firstRequest := r.RequestID
 	facts := presentationFacts(r, "favorite.applied")
@@ -65,7 +65,7 @@ func TestRepositoryPreferenceFavoritePreservesUndoAndRestores(t *testing.T) {
 		t.Fatal("redo did not remove bookmark")
 	}
 	for _, path := range []string{"a.txt", "b.txt"} {
-		preferenceRun(t, a, "favorite.set", preferenceExample{Kind: "file", Target: p.commit.OID, Path: path, Enabled: cmdexec.Bool(true)})
+		preferenceRun(t, a, "favorite.set", preferenceExample{Kind: "file", Target: p.CommitID(), Path: path, Enabled: cmdexec.Bool(true)})
 	}
 	b := &App{}
 	b.load()
@@ -118,7 +118,7 @@ func TestRepositoryPreferenceSearchRecordsManageWithoutReplay(t *testing.T) {
 	s := a.current()
 	key := recordKey(p.repo)
 	for _, text := range []string{"one", "two", "three"} {
-		a.rememberSearch(p.repo, search.Record{Mode: "history", Worktree: p.repo.Path, Query: gitread.Query{Text: text, Kind: "提交信息", Tips: []string{p.commit.OID}}})
+		a.rememberSearch(p.repo, search.Record{Mode: "history", Worktree: p.repo.Path, Query: gitread.Query{Text: text, Kind: "提交信息", Tips: []string{p.CommitID()}}})
 	}
 	id := a.prefs.Searches[key][1].ID
 	beforeQuery, beforeGeneration, draft := p.timeline.Query().Clone(), p.primaryJob.Seq, p.timeline.Draft().Text()
@@ -190,7 +190,7 @@ func TestRepositoryPreferenceSidebarOwnerSessionAndFormRestore(t *testing.T) {
 	}
 	for _, args := range []preferenceExample{{Group: "branches", Reset: cmdexec.Bool(true), Sort: "name"}, {Mode: "invalid"}, {Group: "tags", FoldersFirst: cmdexec.Bool(true)}, {Group: "favorites", Sort: "current"}} {
 		before := a.UIState().Token
-		args.Page = a.current().current().id
+		args.Page = a.current().current().ID()
 		r := a.ExecuteUICommand(a.pageCommandRequest("sidebar.configure", string(cmdexec.EncodeArgs(args))))
 		if r.Status != "rejected" || a.UIState().Token != before {
 			t.Fatal("invalid sidebar changed state", args, r)
@@ -276,7 +276,7 @@ func TestRepositoryPreferenceBackgroundOwnerCandidatesAndGuards(t *testing.T) {
 		}
 		if id == "sidebar.configure" {
 			field, want, unwanted = "group", "remote:owner", "remote:front"
-			a.commandPanel.State = a.commandPanel.WithField("page", p.id)
+			a.commandPanel.State = a.commandPanel.WithField("page", p.ID())
 		}
 		a.commandPanel.State = a.commandPanel.WithField(field, "")
 		got := a.commandSuggestions(id, field)
@@ -377,11 +377,11 @@ func TestSidebarOfABackgroundPageDoesNotDependOnTheRepositoryInFront(t *testing.
 	front := &session{repo: r, pages: workspacenav.Of(newPage(r, "front", "history")), unavailable: savedPlaceholder(savedSession{})}
 	a.sessions.Append(front)
 	a.sessions.SelectAt(1)
-	preferenceRun(t, a, "sidebar.configure", preferenceExample{Page: p.id, Query: cmdexec.Text("background")})
+	preferenceRun(t, a, "sidebar.configure", preferenceExample{Page: p.ID(), Query: cmdexec.Text("background")})
 	if p.sidebar.Filter() != "background" || front.current().sidebar.Filter() != "" || a.current() != front {
 		t.Fatal(p.sidebar.Filter(), front.current().sidebar.Filter())
 	}
-	refused := a.ExecuteUICommand(a.pageCommandRequest("sidebar.configure", string(cmdexec.EncodeArgs(termExample{Page: front.current().id, Query: cmdexec.Text("x")}))))
+	refused := a.ExecuteUICommand(a.pageCommandRequest("sidebar.configure", string(cmdexec.EncodeArgs(termExample{Page: front.current().ID(), Query: cmdexec.Text("x")}))))
 	if refused.Status != "rejected" || refused.Error.Message != "仓库暂不可用，请重试" {
 		t.Fatal(refused.Status, refused.Error)
 	}
@@ -445,7 +445,7 @@ func TestTheFirstPreferenceOfTheSettings(t *testing.T) {
 	a, p, _ := readingFixture(t)
 	ensureUndoStorage(t, a)
 	a.prefs.Stars, a.prefs.Searches = nil, nil
-	preferenceRun(t, a, "favorite.set", preferenceExample{Kind: "commit", Target: p.commit.OID, Enabled: cmdexec.Bool(true)})
+	preferenceRun(t, a, "favorite.set", preferenceExample{Kind: "commit", Target: p.CommitID(), Enabled: cmdexec.Bool(true)})
 	install, err := availabilityContext{App: a, owner: a.current(), page: p}.searchHost().SavedSearches().Save([]search.Record{{ID: "x"}})
 	if err != nil {
 		t.Fatal(err)
@@ -466,7 +466,7 @@ func TestAPreferenceLeavesTheUndoOfOtherRepositoriesAlone(t *testing.T) {
 		s.undoRun.cancel = func() { stopped[s]++ }
 	}
 	preferenceRun(t, a, "sidebar.configure", preferenceExample{Group: "tags", Sort: "recent"})
-	preferenceRun(t, a, "favorite.set", preferenceExample{Kind: "commit", Target: p.commit.OID, Enabled: cmdexec.Bool(true)})
+	preferenceRun(t, a, "favorite.set", preferenceExample{Kind: "commit", Target: p.CommitID(), Enabled: cmdexec.Bool(true)})
 	if stopped[a.current()] != 2 || stopped[other] != 0 {
 		t.Fatal(stopped[a.current()], stopped[other])
 	}
@@ -481,10 +481,10 @@ func TestRepositoryPreferencesWaitForAnOpenPanel(t *testing.T) {
 	a, p, _ := readingFixture(t)
 	a.navigator = a.navigator.WithOpen(true)
 	for id, args := range map[string]preferenceExample{
-		"favorite.set":         {Kind: "commit", Target: p.commit.OID, Enabled: cmdexec.Bool(true)},
-		"favorite.move":        {Kind: "commit", Target: p.commit.OID, Direction: "up"},
+		"favorite.set":         {Kind: "commit", Target: p.CommitID(), Enabled: cmdexec.Bool(true)},
+		"favorite.move":        {Kind: "commit", Target: p.CommitID(), Direction: "up"},
 		"search.record.manage": {Target: "record", Mode: "delete"},
-		"sidebar.configure":    {Page: p.id, Sort: "name"},
+		"sidebar.configure":    {Page: p.ID(), Sort: "name"},
 	} {
 		r := a.ExecuteUICommand(commandRequest(id, string(cmdexec.EncodeArgs(args))))
 		if r.Status != "rejected" || r.Error.Message != "请先关闭当前面板" {
@@ -496,7 +496,7 @@ func TestRepositoryPreferencesWaitForAnOpenPanel(t *testing.T) {
 // The form judges the repository that it names, with what has been entered.
 func TestPreferenceFormsJudgeTheirOwnTarget(t *testing.T) {
 	a, p, _ := readingFixture(t)
-	target := p.commit.OID
+	target := p.CommitID()
 	for _, tc := range []struct {
 		id     string
 		values map[string]string

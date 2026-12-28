@@ -50,8 +50,8 @@ func TestCustomThemeExtendedColorsAndSafetyScope(t *testing.T) {
 	}, 400, 200)
 	// Render the actual isolated file tree, including projected custom stat colors.
 	p := newPage(&gitread.Repo{}, "history", "history")
-	p.files = p.files.WithFiles([]gitread.File{{Path: "stat.go", Status: "M", Stats: &gitread.LineStats{Added: 9, Deleted: 4}}}, p.mode == 1)
-	p.files = p.files.Arranged(p.mode == 1, true)
+	p.files = p.files.WithFiles([]gitread.File{{Path: "stat.go", Status: "M", Stats: &gitread.LineStats{Added: 9, Deleted: 4}}}, p.Mode() == 1)
+	p.files = p.files.Arranged(p.Mode() == 1, true)
 	a.sessions = workspacenav.Of(&session{repo: p.repo, pages: workspacenav.Of(p)})
 	tt := ui.NewTester(func(c *ui.Context) {
 		c.SetTheme(a.colors.Theme())
@@ -149,7 +149,7 @@ func TestLegacyThemeEffectiveColorInheritanceAndDraftRestore(t *testing.T) {
 		}
 	}, 200, 100)
 	// An old session draft also gains roles without committing or losing raw Hex.
-	panels := savedPanels{ThemeEditor: themeedit.State{Open: true, Draft: legacy, Role: "ui.Background", Hex: "#12", Group: "界面"}}
+	panels := savedPanels{savedTheme: savedTheme{ThemeEditor: themeedit.State{Open: true, Draft: legacy, Role: "ui.Background", Hex: "#12", Group: "界面"}}}
 	b := &App{prefs: a.prefs, resume: &workspaceRuntime{panels: &panels}}
 	b.restorePanels()
 	if themeShown(b).Hex != "#12" || themeShown(b).Draft.Colors["icon.file"] != "#40cabb" || len(b.prefs.CustomThemes[legacy.ID].Colors) != 71 {

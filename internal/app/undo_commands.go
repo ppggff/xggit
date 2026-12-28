@@ -51,7 +51,7 @@ func (h undoHost) Replay(redo bool, args undo.Request) (feature.Intent[undo.Host
 	}
 	return coordinateUndo[undo.Host](h.a, v), nil
 }
-func undoReplayCommand(id string) bool { return undo.ReplayCommand(id) }
+
 func (a *App) undoState(s *session) UIUndoState {
 	return undoState(s).WithToken(a.commands.run, s.repo.Identity(), s.commandEpoch, s.undoRun.generation)
 }
@@ -61,35 +61,29 @@ func (v *undoReplayIntent) businessTarget(a *App) cmdkernel.Target {
 	return t
 }
 func (a *App) resolveUndoReplay(redo bool, args undo.Request) (*undoReplayIntent, error) {
-	if a.closing {
-		return nil, fmt.Errorf("缺少正式逆向命令合同")
-	}
 	s := a.current()
-	if s == nil {
-		return nil, fmt.Errorf("原逆向仓库已变化")
-	}
-	if args.ProjectionToken != "" && args.ProjectionToken != a.undoState(s).Token {
-		return nil, fmt.Errorf("逆向栈已变化，请重新查询")
+	if err := args.Resolve(a.closing, s != nil, func() string { return a.undoState(s).Token }); err != nil {
+		return nil, err
 	}
 	c, reason := a.undoReady(s, redo)
 	if reason != "" {
 		return nil, fmt.Errorf("%s", reason)
 	}
-	if a.resume == nil || a.resume.blocked || a.resume.store == nil {
-		return nil, fmt.Errorf("会话状态存储不可用，原逆向栈已保留")
+	if err := args.RequireStore(a.resume == nil || a.resume.blocked || a.resume.store == nil); err != nil {
+		return nil, err
 	}
 	// Top has already detached the payload. Preserve the original page
 	// snapshot validation before allocating any task or changing focus.
-	if c.closed != nil {
-		saved, err := cloneCatalogPageReading(*c.closed)
+	if c.Closed != nil {
+		saved, err := cloneCatalogPageReading(*c.Closed)
 		if err != nil {
 			return nil, err
 		}
-		c.closed = &saved
+		c.Closed = &saved
 	}
 	v := &undoReplayIntent{owner: s, workspace: a.resume, store: a.resume.store, command: c, redo: redo}
 
-	v.action, _ = inverseRegistry.Lookup(c.kind)
+	v.action, _ = inverseRegistry.Lookup(c.Kind)
 	var err error
 	v.plan, err = v.action.prepareInverse(a, v)
 	if err != nil {
@@ -98,10 +92,7 @@ func (a *App) resolveUndoReplay(redo bool, args undo.Request) (*undoReplayIntent
 	if v.page == nil {
 		return nil, fmt.Errorf("原逆向页面已关闭")
 	}
-	v.guard = a.historyOwnerGuard(s, v.page)
-	if v.repositoryOnly {
-		v.guard.Owner.PageID, v.guard.PageIncarnation = "", 0
-	}
+	v.guard = undo.GuardFor(a.historyOwnerGuard(s, v.page), v.repositoryOnly)
 	v.before = v.businessTarget(a)
 	v.before.Owner = v.guard.Owner
 	if v.reads {
@@ -127,24 +118,15 @@ func (a *App) undoReplayGuard(v *undoReplayIntent) cmdkernel.Guard {
 		return cmdkernel.Guard{}
 	}
 	s := v.owner
-	if v.watchFocus && !v.applied {
-		if a.navigationFocus() != v.focus || v.creating && findUndoPage(s, v.command.pageID) != nil {
-			return cmdkernel.Guard{}
-		}
-	}
-	g := a.historyOwnerGuard(s, v.page)
-	if v.repositoryOnly {
-		g.Owner.PageID, g.PageIncarnation = "", 0
-	} else if !(v.creating && !v.applied) && findUndoPage(s, v.page.id) != v.page {
+	scope := undo.ReplayScope{WatchFocus: v.watchFocus, Creating: v.creating, Applied: v.applied, RepositoryOnly: v.repositoryOnly}
+	g, ok := scope.Recheck(func() bool { return a.navigationFocus() == v.focus },
+		func() bool { return findUndoPage(s, v.command.PageID) != nil },
+		func() cmdkernel.Guard { return a.historyOwnerGuard(s, v.page) },
+		func() bool { return findUndoPage(s, v.page.ID()) == v.page })
+	if !ok || !v.guard.Matches(g) || v.generation != 0 && s.undoRun.current != v {
 		return cmdkernel.Guard{}
 	}
-	if !v.guard.Matches(g) || v.generation != 0 && s.undoRun.current != v {
-		return cmdkernel.Guard{}
-	}
-	if !s.undo.Matches(v.redo != v.applied, v.command) {
-		return cmdkernel.Guard{}
-	}
-	if !v.applied && undo.UndoFact.In(v.businessTarget(a)).StateKey != undo.UndoFact.In(v.before).StateKey {
+	if !s.undo.ReplayCurrent(v.redo, v.applied, v.command, v.before, func() cmdkernel.Target { return v.businessTarget(a) }) {
 		return cmdkernel.Guard{}
 	}
 	return g
@@ -188,16 +170,12 @@ func (a *App) prepareUndoMove(e *cmdexec.Execution, after cmdkernel.Target, swap
 		return cmdkernel.Effect{}, nil, fmt.Errorf("原逆向目标或载荷已变化")
 	}
 	s, c := v.owner, v.command
-	if c.id == "" {
-		if v.outputID == "" {
-			v.outputID = operation.Token()
-		}
-		c.id = v.outputID
-	}
-	next := s.undo.Move(v.redo, c)
+	c.ID, v.outputID = undo.OutputID(c.ID, v.outputID, operation.Token)
 	after.Owner = v.guard.Owner
-	effect := s.undo.Effect(next, v.redo, c, v.before, after)
-	undoProjectionOf(e).moveOwner, undoProjectionOf(e).moveSequence = s, uint64(len(e.Kernel.Result.Receipts)+1)
+	next, effect := s.undo.PrepareMove(v.redo, c, v.before, after)
+	projection := undoProjectionOf(e)
+	projection.moveOwner = s
+	projection.queue = projection.queue.Moving(uint64(len(e.Kernel.Result.Receipts) + 1))
 	move := func() {
 		swap()
 		s.undo = next

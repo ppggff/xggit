@@ -41,7 +41,7 @@ func commandRecordCallback(t *testing.T, q chan func()) func() {
 func TestCommandRecordRealReadContinuationUsesOneKernelTerminal(t *testing.T) {
 	a, p, _ := readingFixture(t)
 	q := fileSelectionQueue(a)
-	target := p.commit.Parents[0]
+	target := p.ParentAt(0)
 	r := a.ExecuteUICommand(a.pageExportRequest("history.locate", historyMenuInput{Target: target}))
 	if r.Status != "accepted" || retainedCommandRecord(t, a, r.ActionID).Status != "running" {
 		t.Fatal("read was not pending", r.Status, r.Error)
@@ -53,7 +53,7 @@ func TestCommandRecordRealReadContinuationUsesOneKernelTerminal(t *testing.T) {
 	}
 	done := waitReadLifecycle(t, a, q, mid)
 	record := retainedCommandRecord(t, a, r.ActionID)
-	if done.Status != "completed" || a.current().current().commit.OID != target || a.current().current().currentPath == "" || a.current().current().files.Len() == 0 || record.Status != "succeeded" || !record.AfterApplied || len(record.Tasks) < 2 || record.Receipts.Summary().Count != len(done.Receipts) {
+	if done.Status != "completed" || a.current().current().CommitID() != target || a.current().current().CurrentPath() == "" || a.current().current().files.Len() == 0 || record.Status != "succeeded" || !record.AfterApplied || len(record.Tasks) < 2 || record.Receipts.Summary().Count != len(done.Receipts) {
 		t.Fatal("actual reading/receipt prefix was not retained", done.Status, record.Status, record.AfterApplied)
 	}
 	for _, task := range record.Tasks {
@@ -70,7 +70,7 @@ func TestCommandRecordRealReadContinuationUsesOneKernelTerminal(t *testing.T) {
 func TestCommandRecordCanceledReadRejectsLateCallbackAndNewerDraft(t *testing.T) {
 	a, p, _ := readingFixture(t)
 	q := fileSelectionQueue(a)
-	r := a.ExecuteUICommand(a.pageExportRequest("history.locate", historyMenuInput{Target: p.commit.Parents[0]}))
+	r := a.ExecuteUICommand(a.pageExportRequest("history.locate", historyMenuInput{Target: p.ParentAt(0)}))
 	if r.Status != "accepted" {
 		t.Fatal(r.Status, r.Error)
 	}
@@ -79,7 +79,7 @@ func TestCommandRecordCanceledReadRejectsLateCallbackAndNewerDraft(t *testing.T)
 	if canceled.Status != "completed" {
 		t.Fatal("formal cancellation failed", canceled.Status, canceled.Error)
 	}
-	next := a.ExecuteUICommand(a.pageExportRequest("search.input", historyMenuInput{Page: p.id, Query: cmdexec.Text("later unsubmitted draft")}))
+	next := a.ExecuteUICommand(a.pageExportRequest("search.input", historyMenuInput{Page: p.ID(), Query: cmdexec.Text("later unsubmitted draft")}))
 	if next.Status != "completed" {
 		t.Fatal(next.Status, next.Error)
 	}
@@ -143,7 +143,11 @@ func TestCommandRecordNoEffectAndSaveFailureDoNotInventApplication(t *testing.T)
 		nextQuery.Exact = make([]string, 10000)
 		p.timeline = p.timeline.WithQuery(nextQuery)
 	}
-	p.commit.Message = "private full body not retained"
+	{
+		updatedCommit := p.Commit()
+		updatedCommit.Message = "private full body not retained"
+		p.installPageState(p.WithCommit(updatedCommit))
+	}
 	blocked := filepath.Join(t.TempDir(), "blocked")
 	if err := os.WriteFile(blocked, []byte("keep"), 0600); err != nil {
 		t.Fatal(err)
@@ -218,7 +222,7 @@ func TestCommandRecordNestedPartialFreezesActualPrefixBeforeLaterDraft(t *testin
 	if len(originals) != 2 {
 		t.Fatal("nested records missing", len(originals))
 	}
-	input := a.ExecuteUICommand(a.pageExportRequest("search.input", historyMenuInput{Page: p.id, Query: cmdexec.Text("newer unsubmitted draft")}))
+	input := a.ExecuteUICommand(a.pageExportRequest("search.input", historyMenuInput{Page: p.ID(), Query: cmdexec.Text("newer unsubmitted draft")}))
 	if input.Status != "completed" {
 		t.Fatal(input.Status, input.Error)
 	}
@@ -264,7 +268,7 @@ func TestCommandRecordBackgroundOpenSnapshotsActualRepository(t *testing.T) {
 	if err := json.Unmarshal(record.After, &state); err != nil {
 		t.Fatal(err)
 	}
-	if r.Status != "completed" || a.current() != cs || cs.current() != cp || record.RepositoryPath != bp.repo.Location() || state.Worktree != bp.repo.Path || state.PageID != bp.id || len(presentationFacts(r, "repository.activated")) != 1 {
+	if r.Status != "completed" || a.current() != cs || cs.current() != cp || record.RepositoryPath != bp.repo.Location() || state.Worktree != bp.repo.Path || state.PageID != bp.ID() || len(presentationFacts(r, "repository.activated")) != 1 {
 		t.Fatal("background publication borrowed foreground identity", r.Status, record.RepositoryPath, state.Worktree, state.PageID)
 	}
 }

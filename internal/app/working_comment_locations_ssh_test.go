@@ -63,7 +63,7 @@ func TestWorkingCommentHistoryRemainsSafeOnRealSSHDisconnect(t *testing.T) {
 	key := anchorEditor(anchor)
 	collabRun(t, a, p, "collaboration.view", collaboration.Request{Kind: "edit", Target: key})
 	state := a.collaboration.snapshot()
-	draft, id, err := discussion.DraftRequest(state, a.collaborationSpace(s), p.id, key)
+	draft, id, err := discussion.DraftRequest(state, a.collaborationSpace(s), p.ID(), key)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -77,7 +77,7 @@ func TestWorkingCommentHistoryRemainsSafeOnRealSSHDisconnect(t *testing.T) {
 	}
 	whole := anchorEditor(collaborationAnchor(p))
 	collabRun(t, a, p, "collaboration.view", collaboration.Request{Kind: "edit", Target: whole})
-	keep, _, err := discussion.DraftRequest(a.collaboration.snapshot(), a.collaborationSpace(s), p.id, whole)
+	keep, _, err := discussion.DraftRequest(a.collaboration.snapshot(), a.collaborationSpace(s), p.ID(), whole)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -133,7 +133,7 @@ func TestWorkingCommentHistoryRemainsSafeOnRealSSHDisconnect(t *testing.T) {
 	if row := a.workingCommentRow(s, p, thread.ID); row.Status != "pending" {
 		t.Fatal("failed SSH read must remain unverified", row)
 	}
-	result := a.submitCollaboration("thread.delete", collaboration.Request{Repository: a.repositoryCommandKey(s), Page: p.id, Target: thread.ID, ExpectedRevision: thread.Revision})
+	result := a.submitCollaboration("thread.delete", collaboration.Request{Repository: a.repositoryCommandKey(s), Page: p.ID(), Target: thread.ID, ExpectedRevision: thread.Revision})
 	if result.Status != "rejected" || result.Error == nil || !strings.Contains(result.Error.Message, "尚未确认失效") {
 		t.Fatal("unverified history had deletion authority", result.Status, result.Error)
 	}
@@ -142,9 +142,9 @@ func TestWorkingCommentHistoryRemainsSafeOnRealSSHDisconnect(t *testing.T) {
 	toggle()
 	row := a.workingCommentRow(s, p, thread.ID)
 	got := a.collaboration.snapshot()
-	if row.Status != "current" || row.Line != 2 || s.current() != p || p.currentPath != "notes.txt" ||
+	if row.Status != "current" || row.Line != 2 || s.current() != p || p.CurrentPath() != "notes.txt" ||
 		got.Threads[thread.ID].ID == "" || !reflect.DeepEqual(got.Drafts[keep.DraftID], kept) {
-		t.Fatal("reconnect changed context, lost draft, or failed to relocate", row, p.currentPath)
+		t.Fatal("reconnect changed context, lost draft, or failed to relocate", row, p.CurrentPath())
 	}
 	t.Log("Real private SSH connection interrupted during location check. Pending history rejected deletion and reconnect restored the same page, draft and relocated line.")
 }

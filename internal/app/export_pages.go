@@ -63,13 +63,13 @@ func (h exportHost) Source() export.Source {
 		return v
 	}
 	v.Restoring, v.Reading = p.restoreUnfinished(), p.primaryJob.Busy
-	v.Owner, v.Kind = h.a.historyOwner(h.owner, p), string(p.kind)
+	v.Owner, v.Kind = h.a.historyOwner(h.owner, p), string(p.Kind())
 	v.Location, v.Repository = p.repo.Location(), p.repo.Path
-	if p.kind == pagekind.Artifact && !p.fileJob.Busy && p.hasSource() {
-		v.Document = &export.Document{Kind: p.fileBody.ArtifactKind(), Name: p.fileBody.ArtifactName(), Revision: p.Comparison.New, Text: p.fileBody.Raw()}
+	if p.Kind() == pagekind.Artifact && !p.fileJob.Busy && p.hasSource() {
+		v.Document = &export.Document{Kind: p.fileBody.ArtifactKind(), Name: p.fileBody.ArtifactName(), Revision: p.Comparison().New, Text: p.fileBody.Raw()}
 	}
-	if p.kind == pagekind.Search {
-		v.Matches = &export.Matches{Token: resultProjectionToken(p), SelectionToken: resultSelectionToken(p), Revision: p.sourceRev, Text: p.search.Query().Text, Regexp: p.search.Query().Regexp, Rows: func(selected bool) []gitread.Match {
+	if p.Kind() == pagekind.Search {
+		v.Matches = &export.Matches{Token: resultProjectionToken(p), SelectionToken: resultSelectionToken(p), Revision: p.SourceRevision(), Text: p.search.Query().Text, Regexp: p.search.Query().Regexp, Rows: func(selected bool) []gitread.Match {
 			if selected {
 				return p.search.MarkedMatches()
 			}

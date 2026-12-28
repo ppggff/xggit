@@ -42,7 +42,7 @@ func (a *App) cliFindGuard(s *session, p *page, g cli.Scope, registered bool) cl
 	// A user changing the selected commit invalidates a pending edit. The
 	// later delivery of details for that same selection cannot invalidate it.
 	table := cli.CommitFindVersion{
-		Owner: owner, Rows: v.rows.key, Selection: p.timeline.Selected().Revision(), Commit: p.commit.OID,
+		Owner: owner, Rows: v.rows.key, Selection: p.timeline.Selected().Revision(), Commit: p.CommitID(),
 		Cursor: historyGraphCursor(p), Find: v.input, Revision: p.historyFindRevision, Reveal: p.historyRevealSerial,
 	}
 	if v.rows.mode != "" {
@@ -58,7 +58,7 @@ func (a *App) cliFindGuard(s *session, p *page, g cli.Scope, registered bool) cl
 
 func (p *page) cliHistoryFindToken(table cli.CommitFindVersion, locateStatus string) string {
 	return cli.HistoryFindVersion{
-		Table: table, Index: fmt.Sprintf("%p", p.historyIndex), Query: p.navigationQueryToken(), WindowStart: p.timeline.Start(),
+		Table: table, Index: fmt.Sprintf("%p", p.historyIndex), Query: p.timeline.NavigationQueryToken(&p.observations().keys), WindowStart: p.timeline.Start(),
 		Draft: historyInputSnapshot(p), Editing: p.timeline.Draft().Term(), Follow: p.timeline.Follow(),
 		Filter: p.historyFilter().status, Locate: locateStatus,
 		Read: p.primaryJob.Seq, Intent: p.historyFindIntent, Background: p.historyBackgroundGeneration(),

@@ -189,39 +189,39 @@ func TestDetailModePendingRetainsAppliedReadingAndCancel(t *testing.T) {
 	a, p, wait := readingFixture(t)
 	tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(a.colors.Theme()); a.detailView(c, a.current(), p) }, 900, 500)
 	settleKeyboard(tt)
-	oldPath, oldBody, oldTree := p.currentPath, p.fileBody.Model(), p.files.Tree().Roots()[0]
+	oldPath, oldBody, oldTree := p.CurrentPath(), p.fileBody.Model(), p.files.Tree().Roots()[0]
 	result := a.ExecuteUICommand(a.pageCommandRequest("detail.mode", `{"mode":"tree"}`))
-	if result.Status != "accepted" || requestedDetailMode(p) != 1 || p.mode != 0 {
-		t.Fatal(result, p.mode)
+	if result.Status != "accepted" || requestedDetailMode(p) != 1 || p.Mode() != 0 {
+		t.Fatal(result, p.Mode())
 	}
 	settleKeyboard(tt)
-	if tt.HasText("更新详情…") || p.currentPath != oldPath || p.fileBody.Model() != oldBody || p.files.Tree().Roots()[0] != oldTree {
+	if tt.HasText("更新详情…") || p.CurrentPath() != oldPath || p.fileBody.Model() != oldBody || p.files.Tree().Roots()[0] != oldTree {
 		t.Fatal("tree read replaced existing view")
 	}
 	saved := capturePage(p)
 	if saved.Mode != 0 {
 		t.Fatal("saved unapplied mode")
 	}
-	if r := a.ExecuteUICommand(a.pageCommandRequest("page.cancel", `{}`)); r.Status != "completed" || p.detail.next.mode != nil || p.mode != 0 || p.currentPath != oldPath {
+	if r := a.ExecuteUICommand(a.pageCommandRequest("page.cancel", `{}`)); r.Status != "completed" || p.detail.Next().Mode != nil || p.Mode() != 0 || p.CurrentPath() != oldPath {
 		t.Fatal(r)
 	}
 	readRun(t, a, wait, "detail.mode", compareExample{Mode: "tree"})
-	if p.mode != 1 || p.files.Directory() == nil || p.detail.next.mode != nil || p.currentPath != oldPath {
+	if p.Mode() != 1 || p.files.Directory() == nil || p.detail.Next().Mode != nil || p.CurrentPath() != oldPath {
 		t.Fatal("tree not committed atomically")
 	}
 	readRun(t, a, wait, "detail.mode", compareExample{Mode: "changes"})
-	if p.mode != 0 || p.files.Directory() != nil {
+	if p.Mode() != 0 || p.files.Directory() != nil {
 		t.Fatal("changes mode kept directory")
 	}
 	// A failed target mode keeps the applied list and reader.
-	oldPath, oldBody = p.currentPath, p.fileBody.Model()
+	oldPath, oldBody = p.CurrentPath(), p.fileBody.Model()
 	p.files = p.files.WithoutKept() // Make the target perform a real metadata read.
 	a.prefs.GitExecutable = filepath.Join(t.TempDir(), "missing-git")
 	failed := wait(a.ExecuteUICommand(a.pageCommandRequest("detail.mode", `{"mode":"tree"}`)))
 	if failed.Error == nil || len(presentationFacts(failed, "reading.failed")) != 1 {
 		t.Fatal("missing actual mode failure", failed.Status, failed.Error)
 	}
-	if p.detail.next.mode != nil || p.currentPath != oldPath || p.fileBody.Model() != oldBody || p.mode != 0 {
+	if p.detail.Next().Mode != nil || p.CurrentPath() != oldPath || p.fileBody.Model() != oldBody || p.Mode() != 0 {
 		t.Fatal("mode failure erased last success")
 	}
 }
@@ -229,11 +229,15 @@ func TestDetailModePendingRetainsAppliedReadingAndCancel(t *testing.T) {
 func TestLazyDirectoryPendingDoesNotMoveOutline(t *testing.T) {
 	a, _, p := operationFixture(t)
 	a.refreshTheme()
-	p.mode = 1
-	p.Comparison.New = "fixed"
+	p.installPageState(p.WithMode(1))
+	{
+		updatedComparison := p.Comparison()
+		updatedComparison.New = "fixed"
+		p.installPageState(p.WithComparison(updatedComparison))
+	}
 	model := files.NewDirectory(files.Read{Key: treeKey(p)})
 	model = model.WithFolder("", []gitread.File{{Path: "dir", Mode: "040000"}, {Path: "file.go"}})
-	p.files = p.files.WithDirectory(model, p.mode == 1)
+	p.files = p.files.WithDirectory(model, p.Mode() == 1)
 	tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(a.colors.Theme()); a.filesView(c, p) }, 300, 400)
 	settleKeyboard(tt)
 	before, _ := tt.Find("状态")
@@ -253,8 +257,8 @@ func TestLazyDirectoryPendingDoesNotMoveOutline(t *testing.T) {
 func TestBlameMatchesCodeDensityTabsAndWhitespace(t *testing.T) {
 	a, s, p := operationFixture(t)
 	a.refreshTheme()
-	p.kind = "blame"
-	p.currentPath = "sample.go"
+	p.installPageState(p.WithKind("blame"))
+	p.installPageState(p.WithPath("sample.go"))
 	showBlameLines(p, []gitread.BlameLine{{Line: 1, Text: "\tfirst", Author: "A"}, {Line: 2, Text: "\tsecond", Author: "B"}, {Line: 3, Text: "tail"}})
 	tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(a.colors.Theme()); a.blameView(c, s, p) }, 900, 400)
 	settleKeyboard(tt)
@@ -311,22 +315,30 @@ func TestToolbarLearnsAsyncPanelOpenBeforeReadCompletes(t *testing.T) {
 
 func TestDetailModeShallowAndExecutorBindingCancellation(t *testing.T) {
 	a, p, wait := readingFixture(t)
-	oldPath, oldBody := p.currentPath, p.fileBody.Model()
+	oldPath, oldBody := p.CurrentPath(), p.fileBody.Model()
 	a.bindingFactory.Close()
 	r := wait(a.ExecuteUICommand(a.pageCommandRequest("detail.mode", `{"mode":"tree"}`)))
-	if r.Status != "canceled" || p.detail.next.mode != nil || p.mode != 0 || p.currentPath != oldPath || p.fileBody.Model() != oldBody {
+	if r.Status != "canceled" || p.detail.Next().Mode != nil || p.Mode() != 0 || p.CurrentPath() != oldPath || p.fileBody.Model() != oldBody {
 		t.Fatal("binding cancellation left pending mode", r)
 	}
 	a.bindingFactory = nil
-	p.commit.Shallow = true
-	p.Comparison.Old = ""
+	{
+		updatedCommit := p.Commit()
+		updatedCommit.Shallow = true
+		p.installPageState(p.WithCommit(updatedCommit))
+	}
+	{
+		updatedComparison := p.Comparison()
+		updatedComparison.Old = ""
+		p.installPageState(p.WithComparison(updatedComparison))
+	}
 	readRun(t, a, wait, "detail.mode", compareExample{Mode: "tree"})
 	readRun(t, a, wait, "detail.mode", compareExample{Mode: "changes"})
-	if p.mode != 0 || p.detail.next.mode != nil || !strings.Contains(p.info.Notice(), "浅克隆边界") {
+	if p.Mode() != 0 || p.detail.Next().Mode != nil || !strings.Contains(p.info.Notice(), "浅克隆边界") {
 		t.Fatal("shallow boundary kept pending mode")
 	}
 	readRun(t, a, wait, "detail.mode", compareExample{Mode: "tree"})
-	if p.mode != 1 || p.files.Directory() == nil || p.detail.next.mode != nil {
+	if p.Mode() != 1 || p.files.Directory() == nil || p.detail.Next().Mode != nil {
 		t.Fatal("shallow file tree no longer opens")
 	}
 }
@@ -352,8 +364,8 @@ func TestDetailModeNavigationCancelsPendingMode(t *testing.T) {
 	}
 	nav := a.ExecuteUICommand(a.pageCommandRequest("navigation.back", `{}`))
 	nav = wait(nav)
-	if nav.Status != "completed" || p.detail.next.mode != nil || p.mode != 0 || p.commit.OID != cs[1].OID {
-		t.Fatal("navigation replayed mode request", nav, p.mode, p.commit.OID)
+	if nav.Status != "completed" || p.detail.Next().Mode != nil || p.Mode() != 0 || p.CommitID() != cs[1].OID {
+		t.Fatal("navigation replayed mode request", nav, p.Mode(), p.CommitID())
 	}
 }
 
@@ -381,8 +393,8 @@ func TestToolbarSlotGeometryAndBlameFontRange(t *testing.T) {
 		a, s, p := operationFixture(t)
 		a.refreshTheme()
 		a.prefs.FontSize = size
-		p.kind = "blame"
-		p.currentPath = "range.go"
+		p.installPageState(p.WithKind("blame"))
+		p.installPageState(p.WithPath("range.go"))
 		showBlameLines(p, []gitread.BlameLine{{Line: 1, Text: "first", Author: "Author"}, {Line: 2, Text: "second", Author: "Author"}})
 		tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(a.colors.Theme()); a.blameView(c, s, p) }, 900, 400)
 		settleKeyboard(tt)

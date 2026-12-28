@@ -47,7 +47,7 @@ func selectionFixture(t *testing.T, n, width int) (*App, *session, *page) {
 
 func selectHistory(t *testing.T, a *App, p *page, args historyChoiceInput) cmdexec.Result {
 	t.Helper()
-	args.Page = p.id
+	args.Page = p.ID()
 	if args.ProjectionToken == "" {
 		args.ProjectionToken = historyProjectionToken(p)
 	}
@@ -59,7 +59,7 @@ func selectHistory(t *testing.T, a *App, p *page, args historyChoiceInput) cmdex
 
 func TestHistorySelectionLargeSHA256CommandsStayCompact(t *testing.T) {
 	a, s, p := selectionFixture(t, 100000, 64)
-	all := historyChoiceInput{Mode: "all", Page: p.id, ProjectionToken: historyProjectionToken(p)}
+	all := historyChoiceInput{Mode: "all", Page: p.ID(), ProjectionToken: historyProjectionToken(p)}
 	if len(cmdexec.EncodeArgs(all)) > 1024 {
 		t.Fatal("bulk command expanded hashes")
 	}
@@ -91,7 +91,7 @@ func TestHistorySelectionLargeSHA256CommandsStayCompact(t *testing.T) {
 		t.Fatal("paint/selection duplicated trail", s.navigation.Len())
 	}
 	clear := selectHistory(t, a, p, historyChoiceInput{Mode: "clear"})
-	if clear.Status != "completed" || p.timeline.Selected().Len() != 0 || p.commit.OID != "" {
+	if clear.Status != "completed" || p.timeline.Selected().Len() != 0 || p.CommitID() != "" {
 		t.Fatal(clear)
 	}
 }
@@ -130,13 +130,13 @@ func TestHistorySelectionExplicitOwnerAndReadyReadingArePreserved(t *testing.T) 
 	if r.Status != "completed" {
 		t.Fatal(r)
 	}
-	p.mode, p.Side, p.currentPath = 1, 1, "second.go"
+	p.installPageState(p.WithMode(1).WithSide(1).WithPath("second.go"))
 	setBodySourceFixture(p, textCode("second.go", []byte("old-side source\n")))
 	rememberDetail(p)
 	seq := p.detailJob.Seq
 	ready := selectHistory(t, a, p, historyChoiceInput{Mode: "replace", Commits: []string{p.timeline.ID(0)}})
-	if ready.Status != "completed" || p.mode != 1 || p.Side != 1 || p.currentPath != "second.go" || !p.hasSource() || p.detailJob.Seq != seq {
-		t.Fatal("ready path reset loaded reading", ready.Status, p.mode, p.Side)
+	if ready.Status != "completed" || p.Mode() != 1 || p.Side() != 1 || p.CurrentPath() != "second.go" || !p.hasSource() || p.detailJob.Seq != seq {
+		t.Fatal("ready path reset loaded reading", ready.Status, p.Mode(), p.Side())
 	}
 	otherRepo := &gitread.Repo{Path: "/other", Common: "/other/.git", EmptyTree: strings.Repeat("0", 40)}
 	otherPage := newPage(otherRepo, "other", "history")
@@ -145,7 +145,7 @@ func TestHistorySelectionExplicitOwnerAndReadyReadingArePreserved(t *testing.T) 
 	other := &session{repo: otherRepo, pages: workspacenav.Of(otherPage)}
 	a.sessions.Append(other)
 	// Explicit repository and page must not fall back to the foreground.
-	args := historyChoiceInput{Repository: otherRepo.Identity(), Page: otherPage.id, Mode: "replace", Commits: []string{p.timeline.ID(1)}}
+	args := historyChoiceInput{Repository: otherRepo.Identity(), Page: otherPage.ID(), Mode: "replace", Commits: []string{p.timeline.ID(1)}}
 	result := a.ExecuteUICommand(a.pageCommandRequest("history.select", string(cmdexec.EncodeArgs(args))))
 	if result.Status != "completed" || !otherPage.timeline.Selected().Has(p.timeline.ID(1)) || p.timeline.Selected().Has(p.timeline.ID(1)) || a.current() != first || result.Target.Owner.RepoIdentity != otherRepo.Identity() {
 		t.Fatal("explicit owner used active repository", result)
@@ -174,8 +174,8 @@ func TestHistorySelectionNativeTableGesturesUseCommandAndOldBefore(t *testing.T)
 	if err := clickCommitTitle(tt, "selection subject 2", ui.Cmd, false); err != nil {
 		t.Fatal(err)
 	}
-	if p.timeline.Selected().Len() != 2 || p.Comparison.New != p.timeline.ID(0) || p.Comparison.Old != p.timeline.ID(2) {
-		t.Fatal("native pair/direction changed", p.Comparison)
+	if p.timeline.Selected().Len() != 2 || p.Comparison().New != p.timeline.ID(0) || p.Comparison().Old != p.timeline.ID(2) {
+		t.Fatal("native pair/direction changed", p.Comparison())
 	}
 	if err := clickCommitTitle(tt, "selection subject 4", ui.Shift, false); err != nil {
 		t.Fatal(err)
@@ -256,7 +256,7 @@ func TestHistorySelectionFormModesKeepIndependentArrayDrafts(t *testing.T) {
 	if a.commandPanel.Value("commits") != "[]" {
 		t.Fatal("switching mode destroyed array draft")
 	}
-	args := historyChoiceInput{Mode: "replace", Page: p.id, Commits: []string{p.timeline.ID(0), p.timeline.ID(0)}}
+	args := historyChoiceInput{Mode: "replace", Page: p.ID(), Commits: []string{p.timeline.ID(0), p.timeline.ID(0)}}
 	if got := selectHistory(t, a, p, args); got.Status != "completed" || p.timeline.Selected().Len() != 1 {
 		t.Fatal("duplicate OIDs did not normalize", got)
 	}

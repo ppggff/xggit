@@ -3,91 +3,57 @@ package app
 // Cross-feature coordination. Checkpoints and paired storage on the application thread.
 
 import (
-	"bytes"
-	"crypto/sha256"
-	"errors"
-	"fmt"
-	"github.com/egoist/mygo"
-	"os"
-	"path/filepath"
 	"time"
-	"xggit/internal/durablefile"
 	"xggit/internal/feature/versions"
 	"xggit/internal/feature/workspace"
+	"xggit/internal/preferencefile"
 	"xggit/internal/sessionstate"
+
+	"github.com/egoist/mygo"
 )
 
-const workspaceVersion = 2
+const workspaceVersion = workspace.Version
 
 type workspaceRuntime struct {
-	navigatorSession    workspace.Deferred[bool]
-	versionFiles        workspace.Deferred[versions.Saved]
-	legacySchema        []byte
-	persisted           bool
-	store               *sessionstate.Store
-	checkpointTimer     *time.Timer
-	snapshotBytes       int
-	inputs              map[string]inputPosition
-	restoreInputs       map[string]inputPosition
-	focus, restoreFocus string
-	panels              *savedPanels
-	resumeToken         string
-	blocked             bool
+	navigatorSession workspace.Deferred[bool]
+	versionFiles     workspace.Deferred[versions.Saved]
+	legacySchema     []byte
+	persisted        bool
+	store            *sessionstate.Store
+	checkpointTimer  *time.Timer
+	snapshotBytes    int
+	input            workspace.InputState
+	panels           *savedPanels
+	resumeToken      string
+	blocked          bool
 }
 
-func workspacePath() string { return filepath.Join(filepath.Dir(prefPath()), "workspace") }
 func (a *App) loadWorkspace() {
-	st, data, err := sessionstate.Open(workspacePath())
-	a.resume = &workspaceRuntime{store: st, inputs: map[string]inputPosition{}}
+	st, data, err := sessionstate.Open(workspace.Directory(prefPath()))
+	a.resume = &workspaceRuntime{store: st, input: workspace.NewInputs(map[string]inputPosition{}, "", nil, "")}
 	if err != nil {
 		a.resume.blocked = true
 		a.reportError(a.tr("会话状态无法保存：") + err.Error())
 		return
 	}
-	settings, readErr := os.ReadFile(prefPath())
-	if readErr != nil && !errors.Is(readErr, os.ErrNotExist) {
+	var v workspaceState
+	result, err := workspace.Recover(st, prefPath(), data, func(raw []byte) (int, error) {
+		err := v.UnmarshalJSON(raw)
+		return v.Version, err
+	}, a.tr)
+	if err != nil {
 		a.resume.blocked = true
-		a.reportError("配对快照设置无法读取：" + readErr.Error())
+		a.reportError(err.Error())
 		return
 	}
-	if st.HasPairedSnapshot() {
-		if err = durablefile.SyncDir(filepath.Dir(prefPath())); err != nil {
-			a.resume.blocked = true
-			a.reportError("配对快照设置无法确认落盘：" + err.Error())
-			return
-		}
-	}
-	recovered, pending, recoveryErr := st.RecoverPairedSnapshot(data, settings)
-	if recoveryErr != nil {
-		a.resume.blocked = true
-		a.reportError("配对快照无法安装：" + recoveryErr.Error())
-		return
-	}
-	data = recovered
-	if len(data) == 0 {
+	if !result.Present {
 		a.restoreTabLayouts(nil, a.prefs.ActiveRepo, a.prefs.OpenSessions, nil)
 		return
 	}
-	var v workspaceState
-	if err = v.UnmarshalJSON(data); err != nil || v.Version != workspaceVersion && v.Version != 1 {
-		a.resume.blocked = true
-		a.reportError(a.tr("会话状态版本不支持或文件损坏，原文件已保留"))
-		return
+	if result.Warning != "" {
+		a.reportError(result.Warning)
 	}
-	if pending {
-		if saveErr := st.Save(data); saveErr != nil {
-			a.reportError("配对快照已恢复，保存仍失败：" + saveErr.Error())
-		} else if clearErr := st.ClearPairedSnapshot(); clearErr != nil {
-			a.reportError("配对快照清理失败：" + clearErr.Error())
-		}
-	}
-	if v.Version == 1 {
-		a.resume.legacySchema = append([]byte(nil), data...)
-	} else {
-		// A validated v2 checkpoint is also a size hint for the first
-		// streamed save after restart. Do not retain the original buffer.
-		a.resume.snapshotBytes = len(data)
-	}
+	a.resume.legacySchema, a.resume.snapshotBytes = result.Legacy, result.ValidatedSize
 	checkpoints.root.Install(a, &workspaceRecord{workspaceState: &v})
 }
 func (a *App) workspaceSnapshot() ([]byte, error) {
@@ -104,28 +70,24 @@ func (a *App) checkpoint(sync bool) error {
 	if w == nil {
 		return nil
 	}
-	if w.blocked || w.store == nil {
-		return fmt.Errorf("会话状态存储不可用，当前窗口已保留")
+	if err := workspace.MaySave(w.blocked, w.store != nil); err != nil {
+		return err
 	}
 	data, err := a.workspaceSnapshot()
 	if err != nil {
 		return err
 	}
+	if err := a.backupWorkspaceSchema(); err != nil {
+		return err
+	}
 	if sync {
-		if err := a.backupWorkspaceSchema(); err != nil {
-			return err
-		}
-		err = w.store.Save(data)
-		if err == nil {
+		saved, err := workspace.SaveNow(w.store, data)
+		if saved {
 			w.persisted = true
-			err = w.store.ClearPairedSnapshot()
 		}
 		if err == nil && a.notices.WorkspaceError() != "" {
 			a.reportWorkspaceSaveResult(nil)
 		}
-		return err
-	}
-	if err := a.backupWorkspaceSchema(); err != nil {
 		return err
 	}
 	notifyRecovery := a.notices.WorkspaceError() != ""
@@ -139,7 +101,7 @@ func (a *App) checkpoint(sync bool) error {
 				return
 			}
 			latest := w.store.Error()
-			if err == nil && latest == nil || err != nil && latest != nil && latest.Error() == err.Error() {
+			if workspace.LatestResult(err, latest) {
 				a.reportWorkspaceSaveResult(latest)
 			}
 		})
@@ -163,11 +125,12 @@ func (a *App) restorePanels() {
 // latest native pose and model without scheduling a frame of its own.
 func (a *App) scheduleWorkspaceCheckpoint() {
 	w := a.resume
-	if a.win == nil || a.closing || w == nil || w.blocked || w.store == nil || w.checkpointTimer != nil {
+	delay := workspace.CheckpointDelay(a.win != nil, a.closing, w != nil && !w.blocked && w.store != nil, w != nil && w.checkpointTimer != nil)
+	if delay == 0 {
 		return
 	}
 	var timer *time.Timer
-	timer = time.AfterFunc(time.Second, func() {
+	timer = time.AfterFunc(delay, func() {
 		mygo.RunOnMain(func() {
 			if a.closing || a.resume != w || w.checkpointTimer != timer {
 				return
@@ -182,11 +145,7 @@ func (a *App) scheduleWorkspaceCheckpoint() {
 }
 
 func (a *App) reportWorkspaceSaveResult(err error) {
-	message := ""
-	if err != nil {
-		message = a.tr("保存会话失败：") + err.Error()
-	}
-	if message != a.notices.WorkspaceError() {
+	if message, changed := workspace.SaveMessage(err, a.notices.WorkspaceError(), a.tr); changed {
 		a.setWorkspaceError(message)
 		if a.win != nil {
 			a.win.Invalidate()
@@ -228,13 +187,7 @@ func (a *App) writePreferenceData(b []byte) error {
 	path := prefPath()
 	a.saveMu.Lock()
 	defer a.saveMu.Unlock()
-	if path == "" {
-		return fmt.Errorf("设置文件路径不可用")
-	}
-	if err := durablefile.MkdirAll(filepath.Dir(path)); err != nil {
-		return err
-	}
-	return durablefile.Write(path, path+".tmp", b)
+	return preferencefile.Write(path, b)
 }
 
 func (a *App) backupWorkspaceSchema() error {
@@ -242,40 +195,9 @@ func (a *App) backupWorkspaceSchema() error {
 	if w == nil || len(w.legacySchema) == 0 {
 		return nil
 	}
-	dir := filepath.Join(workspacePath(), "schema-backups")
-	if err := os.MkdirAll(dir, 0700); err != nil {
+	if err := sessionstate.BackupLegacy(workspace.Directory(prefPath()), w.legacySchema); err != nil {
 		return err
 	}
-	name := filepath.Join(dir, fmt.Sprintf("session-v1-%x.json", sha256.Sum256(w.legacySchema)))
-	if data, err := os.ReadFile(name); err == nil {
-		if !bytes.Equal(data, w.legacySchema) {
-			return fmt.Errorf("会话版本备份不匹配")
-		}
-		w.legacySchema = nil
-		return nil
-	} else if !os.IsNotExist(err) {
-		return err
-	}
-	f, err := os.CreateTemp(dir, ".session-migration-*")
-	if err != nil {
-		return err
-	}
-	defer os.Remove(f.Name())
-	if err = f.Chmod(0600); err == nil {
-		_, err = f.Write(w.legacySchema)
-	}
-	if err == nil {
-		err = f.Sync()
-	}
-	closeErr := f.Close()
-	if err == nil {
-		err = closeErr
-	}
-	if err == nil {
-		err = os.Rename(f.Name(), name)
-	}
-	if err == nil {
-		w.legacySchema = nil
-	}
-	return err
+	w.legacySchema = nil
+	return nil
 }

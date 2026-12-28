@@ -28,12 +28,12 @@ type readingTransitionIntent struct {
 
 func detailModeName(mode int) string             { return detail.ModeName(mode) }
 func fileSideName(scope string, side int) string { return detail.SideName(scope, side) }
-func availableFileSides(p *page) []string        { return detail.Sides(p.Scope, p.Comparison.Old) }
+func availableFileSides(p *page) []string        { return detail.Sides(p.Scope(), p.Comparison().Old) }
 func detailPosition(p *page) detail.Position {
-	return detail.Position{Comparison: p.Comparison, Scope: p.Scope, Path: p.currentPath, Revision: p.sourceRev, SourcePath: p.sourcePath, Mode: p.mode, Side: p.Side, Full: p.fileBody.Full(), Selection: p.timeline.Selected().Revision()}
+	return detail.Position{Comparison: p.Comparison(), Scope: p.Scope(), Path: p.CurrentPath(), Revision: p.SourceRevision(), SourcePath: p.SourcePath(), Mode: p.Mode(), Side: p.Side(), Full: p.fileBody.Full(), Selection: p.timeline.Selected().Revision()}
 }
 func describedDetail(p *page) detail.Page {
-	return detail.Page{State: p.info, Position: detailPosition(p), PendingMode: p.detail.next.mode, PendingSide: p.detail.next.side, Preview: p.preview}
+	return detail.Page{State: p.info, Position: detailPosition(p), PendingMode: p.detail.Next().Mode, PendingSide: p.detail.Next().Side, Preview: p.Preview()}
 }
 func readingValue(p *page) readingSummary { return describedDetail(p).Reading() }
 func (h *detailHost) DetailPage() detail.Page {
@@ -58,11 +58,11 @@ func (v *readingTransitionIntent) clearPending(p *page) {
 	if p == nil {
 		return
 	}
-	if p.detail.next.mode == &v.nextMode {
-		p.dropDetailMode()
+	if p.detail.Next().Mode == &v.nextMode {
+		p.installPendingDetail(p.detail.DropMode())
 	}
-	if p.detail.next.side == &v.nextSide {
-		p.detail.next.side = nil
+	if p.detail.Next().Side == &v.nextSide {
+		p.installPendingDetail(p.detail.ClearSide())
 	}
 }
 
@@ -83,11 +83,11 @@ func (h *detailHost) BeginTransition(e *cmdexec.Execution, change *detail.Transi
 	a.cancelKeyboardTransfer()
 	if !a.publishReadModel(e, "reading.requested", cmdkernel.Target{Facts: cmdkernel.Facts{readingFact.Of(&before)}}, cmdkernel.Target{Facts: cmdkernel.Facts{readingFact.Of(&after)}}, func() {
 		p.info = p.info.WithHidden(false)
-		next := detailTarget{selected: p.detail.next.selected, path: p.detail.next.path, side: &v.nextSide}
+		next := detailTarget{Selected: p.detail.Next().Selected, Path: p.detail.Next().Path, Side: &v.nextSide}
 		if change.ModeChange() {
-			next.path, next.mode, next.side = p.currentPath, &v.nextMode, nil
+			next.Path, next.Mode, next.Side = p.CurrentPath(), &v.nextMode, nil
 		}
-		p.detail.park(next)
+		p.installPendingDetail(p.detail.Park(next))
 	}) {
 		return false
 	}

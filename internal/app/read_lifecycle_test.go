@@ -70,7 +70,7 @@ func TestReadLifecycleRepositoryInstallBindingAndCatalogReuse(t *testing.T) {
 		}
 	}
 	fact := feature.LifecycleFact.In(r.Receipts[0].Effects[0].After)
-	if fact.SourceID == "" || fact.Repository != p.repo.Identity() || fact.PageID != a.current().current().id {
+	if fact.SourceID == "" || fact.Repository != p.repo.Identity() || fact.PageID != a.current().current().ID() {
 		t.Fatal("missing discovered identity", fact)
 	}
 	fact.Head = "external"
@@ -158,7 +158,7 @@ func TestReadLifecycleWorktreeOpenKeepsNewForegroundPage(t *testing.T) {
 	r := a.ExecuteUICommand(a.pageCommandRequest("repo.open", string(cmdexec.EncodeArgs(tabExample{Path: dir}))))
 	// A user tab activation while discovery is still pending supersedes focus,
 	// without canceling the independent target repository's metadata read.
-	a.ExecuteUICommand(a.pageCommandRequest("page.activate", string(cmdexec.EncodeArgs(cmdexec.Address{Page: q.id}))))
+	a.ExecuteUICommand(a.pageCommandRequest("page.activate", string(cmdexec.EncodeArgs(cmdexec.Address{Page: q.ID()}))))
 	r = waitReadLifecycle(t, a, queue, r)
 	if r.Status != "completed" || s.current() != q {
 		t.Fatal("worktree open stole the new content tab", r)
@@ -177,7 +177,7 @@ func TestReadLifecycleRefreshBackgroundAndRetiredTargets(t *testing.T) {
 			s.pages.SelectAt(1)
 			q := fileSelectionQueue(a)
 			oldRepo := p.repo
-			r := a.ExecuteUICommand(a.pageCommandRequest("page.refresh", string(cmdexec.EncodeArgs(cmdexec.Address{Page: p.id, Repository: p.repo.Identity()}))))
+			r := a.ExecuteUICommand(a.pageCommandRequest("page.refresh", string(cmdexec.EncodeArgs(cmdexec.Address{Page: p.ID(), Repository: p.repo.Identity()}))))
 			if r.Status != "accepted" || s.current() != other {
 				t.Fatal(r)
 			}
@@ -208,7 +208,7 @@ func TestReadLifecycleRecentRebuildAndReuseFacts(t *testing.T) {
 			v := typedRecentFixture(t, a, kind)
 			r := readRun(t, a, wait, "navigation.recent.open", navigatorInput{Target: navigator.RecordID(v)})
 			p := a.current().current()
-			if p == origin || r.Receipts[0].Effects[0].Kind != "page.rebuilt" || feature.LifecycleFact.In(r.Receipts[0].Effects[0].After).PageID != p.id {
+			if p == origin || r.Receipts[0].Effects[0].Kind != "page.rebuilt" || feature.LifecycleFact.In(r.Receipts[0].Effects[0].After).PageID != p.ID() {
 				t.Fatal(r)
 			}
 			r = readRun(t, a, wait, "navigation.recent.open", navigatorInput{Target: navigator.RecordID(v)})
@@ -268,13 +268,13 @@ func TestReadLifecycleRefreshColdCrossWorktreePage(t *testing.T) {
 	}
 	q := newPage(p.repo, "cold file", "file")
 	saved := capturePage(p)
-	saved.PageID, saved.Kind, saved.Path = q.id, "file", dir
+	saved.PageID, saved.Kind, saved.Path = q.ID(), "file", dir
 	saved.Query.Tips, saved.Query.Path = []string{p.repo.Head}, "README.md"
 	saved.SourceRev, saved.CurrentPath = p.repo.Head, "README.md"
 	q.awaitRestore(&saved)
 	s.pages.Append(q)
 	queue := fileSelectionQueue(a)
-	r := waitReadLifecycle(t, a, queue, a.ExecuteUICommand(a.pageCommandRequest("page.refresh", string(cmdexec.EncodeArgs(cmdexec.Address{Page: q.id})))))
+	r := waitReadLifecycle(t, a, queue, a.ExecuteUICommand(a.pageCommandRequest("page.refresh", string(cmdexec.EncodeArgs(cmdexec.Address{Page: q.ID()})))))
 	if r.Status != "completed" || q.repo.Path != dir || q.restoring() || q.timeline.Len() == 0 || !reflect.DeepEqual(lifecycleFacts(r), []string{"page.restored"}) {
 		t.Fatal("cross-worktree restoration lost its continuation", r)
 	}

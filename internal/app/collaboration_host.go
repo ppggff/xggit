@@ -21,8 +21,8 @@ var englishCollaborationLabels = discussion.Labels(func(key string) string { ret
 func (a *App) collaborationModel(s *session, p *page, compact bool, override *collaboration.Anchor, locales ...string) collaborationui.Model {
 	t := localeText(locales)
 	todo := p.todoListValue()
-	m := collaborationui.Model{NoRowHover: a.prefs.NoListHover("todo"), Scroll: todo.Scroll, ListScroll: todo.ListScroll, Scene: p.id + "/collaboration", Repository: a.repositoryCommandKey(s), Page: p.id, Compact: compact, Collapsed: cloneFlags(p.notes.Collapsed()), Selected: todo.Selected, Thread: p.notes.Thread(), Query: todo.Query, Filter: todo.Filter, Editing: discussion.EditorTarget(p.notes.Editing()), Error: t(a.collaboration.err)}
-	m.DetailsHidden = !compact && p.kind == pagekind.Todo && p.info.Hidden()
+	m := collaborationui.Model{NoRowHover: a.prefs.NoListHover("todo"), Scroll: todo.Scroll, ListScroll: todo.ListScroll, Scene: p.ID() + "/collaboration", Repository: a.repositoryCommandKey(s), Page: p.ID(), Compact: compact, Collapsed: cloneFlags(p.notes.Collapsed()), Selected: todo.Selected, Thread: p.notes.Thread(), Query: todo.Query, Filter: todo.Filter, Editing: discussion.EditorTarget(p.notes.Editing()), Error: t(a.collaboration.err)}
+	m.DetailsHidden = !compact && p.Kind() == pagekind.Todo && p.info.Hidden()
 	if len(locales) > 0 && preferences.Language(locales[0]) == "en" {
 		m.Labels = englishCollaborationLabels
 	}
@@ -38,8 +38,8 @@ func (a *App) collaborationModel(s *session, p *page, compact bool, override *co
 	}
 	space := a.collaborationSpace(s)
 	state, projection := a.collaborationViewState(s)
-	input := discussion.RenderInput{Notes: p.notes, Kind: p.kind, Worktree: p.repo.Location(), Refs: s.refs, Anchor: anchor, Inline: override != nil, Split: a.tabLayouts[p.kind].PaneSplit, Local: a.collaboration.local, Index: p.collaborationIndex, HashLength: preferences.HashLength(a.prefs.HashLength)}
-	if compact && override == nil && p.kind == pagekind.Working {
+	input := discussion.RenderInput{Notes: p.notes, Kind: p.Kind(), Worktree: p.repo.Location(), Refs: s.refs, Anchor: anchor, Inline: override != nil, Split: a.tabLayouts[p.Kind()].PaneSplit, Local: a.collaboration.local, Index: p.collaborationIndex, HashLength: preferences.HashLength(a.prefs.HashLength)}
+	if compact && override == nil && p.Kind() == pagekind.Working {
 		input.Locations = a.currentWorkingCommentRows(s, p)
 		input.LocationRevision = p.workingCommentLocations.revision
 	}

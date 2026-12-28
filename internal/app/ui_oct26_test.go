@@ -119,13 +119,13 @@ func TestPendingDetailKeepsGeometryAndPriorContent(t *testing.T) {
 	a := &App{prefs: defaults()}
 	r := &gitread.Repo{}
 	p := newPage(r, "history", "history")
-	p.commit = gitread.Commit{OID: "old", Message: "Old selection"}
-	p.Comparison = gitread.Comparison{Old: "parent", New: "old"}
-	p.files = p.files.WithFiles([]gitread.File{{Path: "src/a.go", Status: "M"}}, p.mode == 1)
-	p.files = p.files.Arranged(p.mode == 1, true)
+	p.installPageState(p.WithCommit(gitread.Commit{OID: "old", Message: "Old selection"}))
+	p.installPageState(p.WithComparison(gitread.Comparison{Old: "parent", New: "old"}))
+	p.files = p.files.WithFiles([]gitread.File{{Path: "src/a.go", Status: "M"}}, p.Mode() == 1)
+	p.files = p.files.Arranged(p.Mode() == 1, true)
 	setFileIdentity(p, p.files.Files()[0])
 	setBodySourceFixture(p, textCode("src/a.go", []byte("package old")))
-	p.preview = 1
+	p.installPageState(p.WithPreview(1))
 	rememberDetail(p)
 	s := &session{repo: r, pages: workspacenav.Of(p)}
 	a.sessions = workspacenav.Of(s)
@@ -134,9 +134,9 @@ func TestPendingDetailKeepsGeometryAndPriorContent(t *testing.T) {
 	if !ok {
 		t.Fatal("missing summary")
 	}
-	p.commit = gitread.Commit{OID: "new", Message: "New selection"}
+	p.installPageState(p.WithCommit(gitread.Commit{OID: "new", Message: "New selection"}))
 	p.detailJob.Busy = true
-	p.detail.next.selected = true
+	p.detail.PendingDetail = p.detail.ExpectSelection(true)
 	tt.Frame()
 	if !tt.HasText("Old selection") || tt.HasText("New selection") || tt.HasText("读取当前目标…") {
 		t.Fatal("pending detail lost the displayed commit or showed a premature selection or inline progress")
@@ -146,12 +146,12 @@ func TestPendingDetailKeepsGeometryAndPriorContent(t *testing.T) {
 		t.Fatal("pending status changed geometry")
 	}
 	p.detailJob.Busy = false
-	p.detail.next.selected = false
-	p.files = p.files.WithFiles([]gitread.File{{Path: "src/new.go", Status: "A"}}, p.mode == 1)
-	p.files = p.files.Arranged(p.mode == 1, true)
+	p.detail.PendingDetail = p.detail.ExpectSelection(false)
+	p.files = p.files.WithFiles([]gitread.File{{Path: "src/new.go", Status: "A"}}, p.Mode() == 1)
+	p.files = p.files.Arranged(p.Mode() == 1, true)
 	setFileIdentity(p, p.files.Files()[0])
 	setBodySourceFixture(p, textCode("src/new.go", []byte("package new")))
-	p.preview = 1
+	p.installPageState(p.WithPreview(1))
 	rememberDetail(p)
 	tt.Frame()
 	if !tt.HasText("New selection") || tt.HasText("Old selection") {
@@ -163,8 +163,8 @@ func TestWorktreePendingCanceledByUserNotObservation(t *testing.T) {
 	r := s.repo
 	r.Path = "/same"
 	c := gitread.Commit{OID: strings.Repeat("a", 40), Message: "old"}
-	p.commit = c
-	p.Comparison = gitread.Comparison{Old: r.EmptyTree, New: c.OID}
+	p.installPageState(p.WithCommit(c))
+	p.installPageState(p.WithComparison(gitread.Comparison{Old: r.EmptyTree, New: c.OID}))
 	p.timeline = p.timeline.WithCommits([]gitread.Commit{c})
 	p.timeline = p.timeline.WithGraph(graph.Build(p.timeline.Commits(), nil))
 	p.timeline = p.timeline.Adding(c.OID)

@@ -9,6 +9,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	undostack "xggit/internal/feature/undo"
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
@@ -77,7 +78,7 @@ func TestFavoriteForwardPairedColdInstallKeepsPayloadOrderAndDraft(t *testing.T)
 				preferenceRun(t, a, "favorite.set", preferenceExample{Kind: "branch", Target: target, Enabled: cmdexec.Bool(true)})
 			}
 			p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("unsubmitted favorite 草稿"))
-			beforePage, beforeUndo, beforeStars := pageSnapshot(p), saveUndo(s.undo.Entries(false)), cmdkernel.Key(a.prefs.Stars)
+			beforePage, beforeUndo, beforeStars := pageSnapshot(p), undostack.SaveEntries(s.undo.Entries(false)), cmdkernel.Key(a.prefs.Stars)
 			id := "favorite.set"
 			args := referenceMenuInput{Kind: "branch", Target: "c", Enabled: cmdexec.Bool(true)}
 			if mode == "remove" {
@@ -90,7 +91,7 @@ func TestFavoriteForwardPairedColdInstallKeepsPayloadOrderAndDraft(t *testing.T)
 			beforeRequests := a.commands.Len()
 			favoritesThrough(t, func(h favorites.Host) favorites.Host { return lostFavorites{h, &saved} })
 			r := a.ExecuteUICommand(a.pageCommandRequest(id, string(cmdexec.EncodeArgs(args))))
-			if r.Status != "failed" || !strings.Contains(r.Error.Message, "simulated process loss") || len(r.Receipts) != 0 || cmdkernel.Key(a.prefs.Stars) != beforeStars || !reflect.DeepEqual(beforeUndo, saveUndo(s.undo.Entries(false))) {
+			if r.Status != "failed" || !strings.Contains(r.Error.Message, "simulated process loss") || len(r.Receipts) != 0 || cmdkernel.Key(a.prefs.Stars) != beforeStars || !reflect.DeepEqual(beforeUndo, undostack.SaveEntries(s.undo.Entries(false))) {
 				t.Fatal("private pair published a speculative model", r.Status, r.Error)
 			}
 			if a.commands.Len() != beforeRequests+1 || a.commands.LatestID() != r.RequestID {
@@ -99,7 +100,7 @@ func TestFavoriteForwardPairedColdInstallKeepsPayloadOrderAndDraft(t *testing.T)
 			change := saved
 			b := coldFavoriteState(t, a)
 			restored := b.prefs.OpenSessions[0]
-			if restored.Pages[0].Inputs.Text != beforePage.Inputs.Text || !reflect.DeepEqual(restored.Pages[0].Query, beforePage.Query) || restored.Pages[0].PageID != p.id || cmdkernel.Key(b.prefs.Stars[s.repo.Identity()]) != cmdkernel.Key(change.List) {
+			if restored.Pages[0].Inputs.Text != beforePage.Inputs.Text || !reflect.DeepEqual(restored.Pages[0].Query, beforePage.Query) || restored.Pages[0].PageID != p.ID() || cmdkernel.Key(b.prefs.Stars[s.repo.Identity()]) != cmdkernel.Key(change.List) {
 				t.Fatal("pair lost applied/draft/target state")
 			}
 			if mode == "move" {
@@ -111,7 +112,7 @@ func TestFavoriteForwardPairedColdInstallKeepsPayloadOrderAndDraft(t *testing.T)
 					t.Fatal("pair lost actual inverse endpoint")
 				}
 				c := loadUndo(restored.Undo)[len(restored.Undo)-1]
-				if c.origin != nil || c.latest != nil || c.id == "" || c.bookmark != change.Undo.Bookmark || c.wasStarred != change.Undo.Present || c.starIndex != change.Undo.Index {
+				if c.Origin != nil || c.Latest != nil || c.ID == "" || c.Bookmark != change.Undo.Bookmark || c.WasStarred != change.Undo.Present || c.StarIndex != change.Undo.Index {
 					t.Fatal("recovery invented a receipt or changed real inverse payload")
 				}
 				// Install through the real snapshot interface, then explicitly invoke
@@ -146,7 +147,7 @@ func TestFavoriteForwardPersistenceFailuresAndMissingEffectKeepOldState(t *testi
 			preferenceRun(t, a, "favorite.set", preferenceExample{Kind: "branch", Target: "original", Enabled: cmdexec.Bool(true)})
 			s := a.current()
 			before, _ := os.ReadFile(prefPath())
-			undo, stars, draft := saveUndo(s.undo.Entries(false)), cmdkernel.Key(a.prefs.Stars), p.timeline.Draft().Text()
+			undo, stars, draft := undostack.SaveEntries(s.undo.Entries(false)), cmdkernel.Key(a.prefs.Stars), p.timeline.Draft().Text()
 			switch mode {
 			case "missing-store":
 				a.resume = nil
@@ -167,7 +168,7 @@ func TestFavoriteForwardPersistenceFailuresAndMissingEffectKeepOldState(t *testi
 			}
 			r := a.ExecuteUICommand(a.pageExportRequest("favorite.set", referenceMenuInput{Kind: "branch", Target: "next", Enabled: cmdexec.Bool(true)}))
 			after, _ := os.ReadFile(prefPath())
-			if r.Status != "failed" || len(r.Receipts) != 0 || !bytes.Equal(before, after) || !reflect.DeepEqual(undo, saveUndo(s.undo.Entries(false))) || stars != cmdkernel.Key(a.prefs.Stars) || p.timeline.Draft().Text() != draft {
+			if r.Status != "failed" || len(r.Receipts) != 0 || !bytes.Equal(before, after) || !reflect.DeepEqual(undo, undostack.SaveEntries(s.undo.Entries(false))) || stars != cmdkernel.Key(a.prefs.Stars) || p.timeline.Draft().Text() != draft {
 				t.Fatal("failed preparation/save/contract split actual state", mode, r.Status, r.Error)
 			}
 		})
@@ -203,7 +204,7 @@ func TestFavoriteForwardPublishedPrefixSurvivesWorkspaceSaveFailure(t *testing.T
 
 func TestFavoriteSequenceCheckpointContainsSynchronousOriginalStepEffect(t *testing.T) {
 	a, p, _ := definitionFixture(t)
-	id := saveSequence(t, a, fmt.Sprintf(`{"name":"sync checkpoint","steps":[{"id":"saved","command":"favorite.set","arguments":{"kind":"commit","target":%q,"enabled":true}},{"command":"ui.state"}]}`, p.commit.OID))
+	id := saveSequence(t, a, fmt.Sprintf(`{"name":"sync checkpoint","steps":[{"id":"saved","command":"favorite.set","arguments":{"kind":"commit","target":%q,"enabled":true}},{"command":"ui.state"}]}`, p.CommitID()))
 	i := builtinCommandRegistry.byID["favorite.set"]
 	d := builtinCommandRegistry.definitions[i]
 	defer func() { builtinCommandRegistry.definitions[i] = d }()
@@ -240,7 +241,7 @@ func TestFavoriteSequenceCheckpointContainsSynchronousOriginalStepEffect(t *test
 
 func TestFavoriteSequencePairRetainsInterruptedExternalPrefixWithoutReceipt(t *testing.T) {
 	a, p, _ := definitionFixture(t)
-	id := saveSequence(t, a, fmt.Sprintf(`{"name":"interrupted favorite","steps":[{"id":"saved","command":"favorite.set","arguments":{"kind":"commit","target":%q,"enabled":true}},{"command":"ui.state"}]}`, p.commit.OID))
+	id := saveSequence(t, a, fmt.Sprintf(`{"name":"interrupted favorite","steps":[{"id":"saved","command":"favorite.set","arguments":{"kind":"commit","target":%q,"enabled":true}},{"command":"ui.state"}]}`, p.CommitID()))
 	var saved favorites.Change
 	favoritesThrough(t, func(h favorites.Host) favorites.Host { return lostFavorites{h, &saved} })
 	r := a.ExecuteUICommand(a.pageCommandRequest(id, `{}`))

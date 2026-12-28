@@ -92,7 +92,7 @@ func (b *historyCommandBridge) selectIntent(intent historyview.Selection) histor
 		result.Error = err.Error()
 		return b.finishSelection(intent, result)
 	}
-	args := historyChoiceInput{Repository: b.frame.ownerKey, Page: b.frame.page.id, ProjectionToken: intent.Projection, SelectionToken: intent.Base, Mode: intent.Mode, Target: intent.Target, Cursor: intent.Cursor}
+	args := historyChoiceInput{Repository: b.frame.ownerKey, Page: b.frame.page.ID(), ProjectionToken: intent.Projection, SelectionToken: intent.Base, Mode: intent.Mode, Target: intent.Target, Cursor: intent.Cursor}
 	if intent.Mode == "replace" {
 		args.Commits = []string{intent.Target}
 		args.Target = ""

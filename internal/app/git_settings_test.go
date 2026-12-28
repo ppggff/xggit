@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 	"xggit/internal/cmdexec"
+	"xggit/internal/feature/workspace"
 	"xggit/internal/gitread"
 	"xggit/internal/preferences"
 	"xggit/internal/previewexec"
@@ -130,7 +131,7 @@ func TestGitConfigurationWriteFailureAndStaleCancellation(t *testing.T) {
 }
 func TestGitDraftRestoresWithoutApplyingOrReplayingProbe(t *testing.T) {
 	a, _, _ := operationFixture(t)
-	a.resume = &workspaceRuntime{inputs: map[string]inputPosition{}}
+	a.resume = &workspaceRuntime{input: workspace.NewInputs(map[string]inputPosition{}, "", nil, "")}
 	a.prefs.GitExecutable = "/active/git"
 	installSettingsViewFixture(a)
 	editForm(a, func(f *preferences.Form) { f.GitExecutable = "/unsaved/git" })

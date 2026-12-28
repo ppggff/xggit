@@ -1,18 +1,20 @@
-package app
-
-// Native mount. Preserve per-instance window geometry.
+package sessionstate
 
 import (
 	"encoding/json"
-	"github.com/egoist/mygo"
 	"os"
 	"path/filepath"
 )
 
-// Window geometry uses the same per-instance state directory, including QA.
-type workspaceWindowStore struct{ path string }
+// WindowStore is isolated under the same state root. Only the caller
+// knows the native window value type.
+type WindowStore[T any] struct{ path string }
 
-func (s workspaceWindowStore) LoadWindowStates() (map[string]mygo.WindowState, error) {
+func Window[T any](directory string) WindowStore[T] {
+	return WindowStore[T]{filepath.Join(directory, "window.json")}
+}
+
+func (s WindowStore[T]) LoadWindowStates() (map[string]T, error) {
 	data, err := os.ReadFile(s.path)
 	if os.IsNotExist(err) {
 		return nil, nil
@@ -20,11 +22,11 @@ func (s workspaceWindowStore) LoadWindowStates() (map[string]mygo.WindowState, e
 	if err != nil {
 		return nil, err
 	}
-	var states map[string]mygo.WindowState
+	var states map[string]T
 	err = json.Unmarshal(data, &states)
 	return states, err
 }
-func (s workspaceWindowStore) SaveWindowStates(states map[string]mygo.WindowState) error {
+func (s WindowStore[T]) SaveWindowStates(states map[string]T) error {
 	data, err := json.Marshal(states)
 	if err != nil {
 		return err

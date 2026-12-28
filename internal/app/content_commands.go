@@ -15,13 +15,13 @@ func contentAccess(p *page) body.ContentStatus {
 	if p == nil {
 		return body.ContentStatus{}
 	}
-	v := body.ContentStatus{State: p.fileBody, Preview: p.preview, Busy: p.fileJob.Busy || p.detailJob.Busy}
+	v := body.ContentStatus{State: p.fileBody, Preview: p.Preview(), Busy: p.fileJob.Busy || p.detailJob.Busy}
 	if !readingPage(p) {
 		return v
 	}
-	v.Path = p.currentPath
+	v.Path = p.CurrentPath()
 	v.Hidden = p.info.Hidden()
-	v.Pending = detailTargetPending(p) || p.restoreUnfinished() || p.placePending() || p.loadingSnapshot || p.fileJob.Err != "" || historyReadReplacesDetail(p)
+	v.Pending = detailTargetPending(p) || p.restoreUnfinished() || p.detail.PlacePending() || p.loadingSnapshot || p.fileJob.Err != "" || historyReadReplacesDetail(p)
 	return v
 }
 func contentAvailable(p *page) bool { return contentAccess(p).Ready() }
@@ -30,7 +30,7 @@ func (h bodyHost) ContentAccess() body.ContentStatus {
 	v.Covered = h.a.workspaceModalOpen()
 	if h.page != nil {
 		v.Markdown = h.page.md != nil
-		v.DocumentPath = h.page.currentPath
+		v.DocumentPath = h.page.CurrentPath()
 	}
 	return v
 }
@@ -44,7 +44,7 @@ func (a *App) contentUIState(p *page) *UIContentState {
 	if !contentAvailable(p) {
 		return nil
 	}
-	return p.fileBody.Content(p.preview, a.effectiveReadingOptions(p).Layout, p.fileBodyReadingValue())
+	return p.fileBody.Content(p.Preview(), a.effectiveReadingOptions(p).Layout, p.fileBodyReadingValue())
 }
 
 func (a *App) contentPanelValues(values map[string]string) {

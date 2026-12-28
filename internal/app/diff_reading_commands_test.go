@@ -16,17 +16,17 @@ import (
 
 func TestDiffReadingPublishesActualTargetAndDetachedFacts(t *testing.T) {
 	a, p := dynamicFixture(t, editor.DiffUnified)
-	p.currentPath, p.sourceRev = "sample.txt", "fixed-revision"
+	p.installPageState(p.WithPath("sample.txt").WithRevision("fixed-revision"))
 	prefsBefore := cmdkernel.Key(a.prefs)
 	projection := a.diffUIState(p)
 	region := projection.Regions[0]
 	r := a.invokeDiffReading(p, "diff.expand", "test", diffInput{Region: strconv.Itoa(region.Start), Direction: "up", Edge: "above"})
 	facts := presentationFacts(r, "reading.diff.applied")
-	if r.Status != "completed" || r.Target == nil || r.Target.Owner.PageID != p.id || len(facts) != 1 || len(r.Tasks) != 0 {
+	if r.Status != "completed" || r.Target == nil || r.Target.Owner.PageID != p.ID() || len(facts) != 1 || len(r.Tasks) != 0 {
 		t.Fatal("missing actual diff execution", r)
 	}
 	after := feature.PresentationFact.In(facts[0].After)
-	if after.Path != p.currentPath || after.Revision != p.sourceRev || after.TextKey != cmdkernel.Key(diffReadingState(p)) || bodyDiffViewForTest(t, a, p).Regions[0].HiddenLines != region.HiddenLines-20 {
+	if after.Path != p.CurrentPath() || after.Revision != p.SourceRevision() || after.TextKey != cmdkernel.Key(diffReadingState(p)) || bodyDiffViewForTest(t, a, p).Regions[0].HiddenLines != region.HiddenLines-20 {
 		t.Fatal("receipt differs from applied expansion", after, p.fileBodyReadingValue().Diff)
 	}
 	if projection.ProjectionToken == a.diffUIState(p).ProjectionToken || projection.Regions[0] != region || cmdkernel.Key(a.prefs) != prefsBefore {
@@ -48,7 +48,7 @@ func TestDiffReadingPublishesActualTargetAndDetachedFacts(t *testing.T) {
 func TestDiffReadingRejectsStaleExpansionAndReplacedDocument(t *testing.T) {
 	a, p := dynamicFixture(t, editor.DiffSplit)
 	projection := a.diffUIState(p)
-	args := diffInput{Repository: a.repositoryCommandKey(a.current()), Page: p.id, ProjectionToken: projection.ProjectionToken, Region: strconv.Itoa(projection.Regions[0].Start), Direction: "down"}
+	args := diffInput{Repository: a.repositoryCommandKey(a.current()), Page: p.ID(), ProjectionToken: projection.ProjectionToken, Region: strconv.Itoa(projection.Regions[0].Start), Direction: "down"}
 	if r := a.invokeCommand("diff.expand", "test", args); r.Status != "completed" {
 		t.Fatal(r)
 	}
@@ -110,11 +110,11 @@ func TestDiffReadingBackgroundOwnerRestoreAndNoop(t *testing.T) {
 	q := newPage(p.repo, "unrelated", "history")
 	s.pages.Append(q)
 	s.pages.SelectAt(1)
-	r := a.invokeCommand("diff.context", "test", diffInput{Context: "full", Repository: a.repositoryCommandKey(s), Page: p.id})
+	r := a.invokeCommand("diff.context", "test", diffInput{Context: "full", Repository: a.repositoryCommandKey(s), Page: p.ID()})
 	if r.Status != "completed" || a.pageDiffContext(p) != "full" || q.fileBody.Context() != "" || s.current() != q {
 		t.Fatal("explicit background owner depended on foreground", r)
 	}
-	if r := a.invokeCommand("diff.context", "test", diffInput{Context: "full", Repository: a.repositoryCommandKey(s), Page: p.id}); r.Status != "completed" || len(r.Receipts) != 0 || r.CommittedToken != nil {
+	if r := a.invokeCommand("diff.context", "test", diffInput{Context: "full", Repository: a.repositoryCommandKey(s), Page: p.ID()}); r.Status != "completed" || len(r.Receipts) != 0 || r.CommittedToken != nil {
 		t.Fatal("no-op fabricated a publication", r)
 	}
 	raw, err := json.Marshal(capturePage(p))

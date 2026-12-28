@@ -40,7 +40,7 @@ func TestSearchHostDescribesItsPage(t *testing.T) {
 	s := a.current()
 	host := func() searchHost { return searchHostOf(a, s, p) }
 	v := host().Page()
-	if !v.Open || !v.Window || v.History || v.Reading || v.Restoring || v.Covered || v.Unavailable || v.Revision != p.sourceRev || v.List != resultProjectionToken(p) || v.Selection != resultSelectionToken(p) || len(v.State.Matches()) != len(p.search.Matches()) {
+	if !v.Open || !v.Window || v.History || v.Reading || v.Restoring || v.Covered || v.Unavailable || v.Revision != p.SourceRevision() || v.List != resultProjectionToken(p) || v.Selection != resultSelectionToken(p) || len(v.State.Matches()) != len(p.search.Matches()) {
 		t.Fatalf("%+v", v)
 	}
 	p.primaryJob.Busy = true
@@ -48,11 +48,11 @@ func TestSearchHostDescribesItsPage(t *testing.T) {
 		t.Error("reading", v.Reading, v.Restoring)
 	}
 	p.primaryJob.Busy = false
-	p.primary.next.saved = &savedPage{}
+	p.primary = p.primary.Replace(primaryTarget{saved: &savedPage{}})
 	if v := host().Page(); v.Reading || !v.Restoring {
 		t.Error("restoring", v.Reading, v.Restoring)
 	}
-	p.primary.next.saved = nil
+	p.primary = p.primary.Replace(primaryTarget{saved: nil})
 	a.messagePanel = a.messagePanel.WithOpen(true)
 	if !host().Page().Covered {
 		t.Error("covered by a panel")
@@ -205,11 +205,11 @@ func TestSelectedMatchesOpenOnAPageOfTheirOwn(t *testing.T) {
 	pages := a.current().pages.Len()
 	readRun(t, a, wait, "results.open", cmdexec.Empty{})
 	q := a.current().current()
-	if a.current().pages.Len() != pages+1 || q == p || q.sourceRev != p.sourceRev || q.timeline.Draft().Text() != p.search.Query().Text || q.search.Query() != p.search.Query() || len(q.search.Matches()) != len(hits) || len(q.search.Subset()) != len(hits) {
-		t.Fatal(len(hits), a.current().pages.Len(), q.sourceRev, q.timeline.Draft().Text(), len(q.search.Matches()), q.search.Subset())
+	if a.current().pages.Len() != pages+1 || q == p || q.SourceRevision() != p.SourceRevision() || q.timeline.Draft().Text() != p.search.Query().Text || q.search.Query() != p.search.Query() || len(q.search.Matches()) != len(hits) || len(q.search.Subset()) != len(hits) {
+		t.Fatal(len(hits), a.current().pages.Len(), q.SourceRevision(), q.timeline.Draft().Text(), len(q.search.Matches()), q.search.Subset())
 	}
-	if path, _ := q.search.File(); path != hits[0].Path || q.title != "结果选集 · e" {
-		t.Error("the page shows the first of them", path, q.title)
+	if path, _ := q.search.File(); path != hits[0].Path || q.Title() != "结果选集 · e" {
+		t.Error("the page shows the first of them", path, q.Title())
 	}
 	for i, hit := range hits {
 		if target := q.search.Subset()[i]; target.Path != hit.Path || target.Line != hit.Line {
@@ -261,11 +261,11 @@ func TestSearchFrameSaysWhatThePageIsDoing(t *testing.T) {
 		t.Error("a page that is being restored", v.Disabled, v.Loading)
 	}
 	p.loadingSnapshot = false
-	p.primary.next.unverified = true
+	p.primary = p.primary.Replace(primaryTarget{unverified: true})
 	if !values().Disabled {
 		t.Error("the repository is being confirmed")
 	}
-	p.primary.next.unverified = false
+	p.primary = p.primary.Replace(primaryTarget{unverified: false})
 	p.primaryJob.Busy = true
 	if v := values(); v.Disabled || !v.Loading {
 		t.Error("a page that is searching", v.Disabled, v.Loading)

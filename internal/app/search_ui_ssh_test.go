@@ -145,7 +145,7 @@ func TestSearchUIRealSSHFailureCancelContextAndSnapshotRetry(t *testing.T) {
 	saved.Inputs.Text = "unsubmitted [ draft"
 	saved.Inputs.Regexp = true
 	dest := newPage(p.repo, "restored", "search")
-	saved.PageID = dest.id
+	saved.PageID = dest.ID()
 	dest.awaitRestore(&saved)
 	s.pages.Append(dest)
 	roots := a.commands.Len()
@@ -158,7 +158,7 @@ func TestSearchUIRealSSHFailureCancelContextAndSnapshotRetry(t *testing.T) {
 		t.Fatal("snapshot failure discarded retry data", dest.primaryJob.Err, a.error)
 	}
 	f.remote(t, "printf normal > "+owned+"/mode")
-	restored := run("page.refresh", cmdexec.Address{Repository: p.repo.Identity(), Page: dest.id})
+	restored := run("page.refresh", cmdexec.Address{Repository: p.repo.Identity(), Page: dest.ID()})
 	if restored.Status != "completed" || len(dest.search.Matches()) != 360 || dest.search.Query().Text != "needle" || dest.timeline.Draft().Text() != "unsubmitted [ draft" || dest.searchViewport() != wanted || dest.searchWaiting() || a.commands.Len() != roots+1 || dest.search.Delivery().Version != 0 {
 		t.Fatalf("snapshot retry status=%s error=%v hits=%d applied=%q draft=%q pose=%v wanted=%v pending=%v roots=%d wantedroots=%d delivery=%v app=%s", restored.Status, restored.Error, len(dest.search.Matches()), dest.search.Query().Text, dest.timeline.Draft().Text(), dest.searchViewport(), wanted, dest.searchWaiting(), a.commands.Len(), roots+1, dest.search.Delivery(), a.error)
 	}
@@ -186,7 +186,7 @@ func TestSearchUIRealSSHFailureCancelContextAndSnapshotRetry(t *testing.T) {
 	}
 	contextFact := false
 	for _, fact := range presentationFacts(reloaded, "page.body.ready") {
-		if feature.LifecycleFact.In(fact.After) != nil && feature.LifecycleFact.In(fact.After).PageID == p.id && feature.BodyFact.In(fact.After) != nil && feature.BodyFact.In(fact.After).Kind == "search-context" {
+		if feature.LifecycleFact.In(fact.After) != nil && feature.LifecycleFact.In(fact.After).PageID == p.ID() && feature.BodyFact.In(fact.After) != nil && feature.BodyFact.In(fact.After).Kind == "search-context" {
 			contextFact = true
 		}
 	}

@@ -8,10 +8,12 @@ import (
 	"strings"
 	"testing"
 	"xggit/internal/feature/palette"
+	"xggit/internal/feature/workspace"
+
+	"xggit/internal/cmdexec"
 
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
-	"xggit/internal/cmdexec"
 )
 
 func setDefinitionSource(t *testing.T, a *App, id, source string) *definitionDraft {
@@ -116,7 +118,7 @@ func TestDefinitionSourceNativeEditsUndoAndRecoveryFocus(t *testing.T) {
 	d := createDefinition(t, a, "preset")
 	id := d.ID
 	key := palette.EditorKey(id)
-	a.resume = &workspaceRuntime{restoreFocus: key, inputs: map[string]inputPosition{}, restoreInputs: map[string]inputPosition{}}
+	a.resume = &workspaceRuntime{input: workspace.NewInputs(map[string]inputPosition{}, "", map[string]inputPosition{}, key)}
 	nativeSerial, roots := d.FocusSerial(), a.commands.Len()
 	tt := ui.NewTester(func(c *ui.Context) { a.beginWorkspaceFrame(); a.commandLibraryView(c); a.endWorkspaceFrame(c) }, 1000, 700)
 	settleKeyboard(tt)
@@ -236,7 +238,7 @@ func TestDefinitionSourceToolbarFormattingDoesNotPublishOldFrame(t *testing.T) {
 func TestDefinitionSourceRestoresFormerFieldFocusWithoutReplay(t *testing.T) {
 	a, _, _ := definitionFixture(t)
 	d := createDefinition(t, a, "preset")
-	a.resume = &workspaceRuntime{inputs: map[string]inputPosition{}, focus: "definition/" + d.ID + "/name"}
+	a.resume = &workspaceRuntime{input: workspace.NewInputs(map[string]inputPosition{}, "definition/"+d.ID+"/name", nil, "")}
 	data, err := a.workspaceSnapshot()
 	if err != nil {
 		t.Fatal(err)
@@ -245,10 +247,10 @@ func TestDefinitionSourceRestoresFormerFieldFocusWithoutReplay(t *testing.T) {
 	if err := json.Unmarshal(data, &saved); err != nil {
 		t.Fatal(err)
 	}
-	b := &App{prefs: defaults(), resume: &workspaceRuntime{panels: &saved.Panels, inputs: saved.Inputs, restoreFocus: saved.Focus}}
+	b := &App{prefs: defaults(), resume: &workspaceRuntime{panels: &saved.Panels, input: workspace.NewInputs(saved.Inputs, "", nil, saved.Focus)}}
 	b.restorePanels()
-	if b.resume.restoreFocus != palette.EditorKey(d.ID) || b.commands.Len() != 0 {
-		t.Fatal("old field focus was not transferred without execution", b.resume.restoreFocus)
+	if b.resume.input.Restoring() != palette.EditorKey(d.ID) || b.commands.Len() != 0 {
+		t.Fatal("old field focus was not transferred without execution", b.resume.input.Restoring())
 	}
 }
 

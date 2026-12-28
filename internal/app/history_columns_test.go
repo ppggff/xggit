@@ -17,10 +17,10 @@ import (
 func TestHistoryColumnsCommandActualFactsRestoreAndSaveFailure(t *testing.T) {
 	a, _, p := selectionFixture(t, 4, 40)
 	a.refreshTheme()
-	args := rectExample{Page: p.id, ColumnOrder: []string{"subject", "graph", "author", "date", "id"}, ColumnWidths: []cmdexec.ColumnWidth{{ID: "subject", Width: "310"}, {ID: "author", Width: "140"}}, ProjectionToken: a.historyColumnsState(p).Token}
+	args := rectExample{Page: p.ID(), ColumnOrder: []string{"subject", "graph", "author", "date", "id"}, ColumnWidths: []cmdexec.ColumnWidth{{ID: "subject", Width: "310"}, {ID: "author", Width: "140"}}, ProjectionToken: a.historyColumnsState(p).Token}
 	r := a.ExecuteUICommand(a.pageCommandRequest("history.columns", string(cmdexec.EncodeArgs(args))))
-	if r.Status != "completed" || a.tabLayouts[p.kind].Primary.Widths["author"] != 140 || len(presentationFacts(r, "reading.presentation.applied")) != 1 {
-		t.Fatal("missing actual columns", r.Status, r.Error, a.tabLayouts[p.kind].Primary)
+	if r.Status != "completed" || a.tabLayouts[p.Kind()].Primary.Widths["author"] != 140 || len(presentationFacts(r, "reading.presentation.applied")) != 1 {
+		t.Fatal("missing actual columns", r.Status, r.Error, a.tabLayouts[p.Kind()].Primary)
 	}
 	frozen := capturePage(p)
 	raw, err := json.Marshal(frozen)
@@ -40,7 +40,7 @@ func TestHistoryColumnsCommandActualFactsRestoreAndSaveFailure(t *testing.T) {
 	state := a.historyColumnsState(p)
 	state.Order[0] = "changed"
 	state.Widths[0].Width = "1"
-	if a.tabLayouts[p.kind].Primary.Order[0] != "subject" || a.tabLayouts[p.kind].Primary.Widths["author"] != 140 {
+	if a.tabLayouts[p.Kind()].Primary.Order[0] != "subject" || a.tabLayouts[p.Kind()].Primary.Widths["author"] != 140 {
 		t.Fatal("query leaked writable columns")
 	}
 	before := cmdkernel.Key(capturePage(p))
@@ -63,8 +63,8 @@ func TestHistoryColumnsCommandActualFactsRestoreAndSaveFailure(t *testing.T) {
 	a.resume = &workspaceRuntime{blocked: true}
 	args.ColumnWidths = []cmdexec.ColumnWidth{{ID: "author", Width: "180"}}
 	r = a.ExecuteUICommand(a.pageCommandRequest("history.columns", string(cmdexec.EncodeArgs(args))))
-	if r.Status != "failed" || a.tabLayouts[p.kind].Primary.Widths["author"] != 180 || len(presentationFacts(r, "reading.presentation.applied")) != 1 || len(presentationFacts(r, "history.columns.saved")) != 0 {
-		t.Fatal("save failure discarded actual prefix", r.Status, r.Error, a.tabLayouts[p.kind].Primary)
+	if r.Status != "failed" || a.tabLayouts[p.Kind()].Primary.Widths["author"] != 180 || len(presentationFacts(r, "reading.presentation.applied")) != 1 || len(presentationFacts(r, "history.columns.saved")) != 0 {
+		t.Fatal("save failure discarded actual prefix", r.Status, r.Error, a.tabLayouts[p.Kind()].Primary)
 	}
 	body, _ := os.ReadFile(blocker)
 	if string(body) != "retained" {
@@ -74,7 +74,7 @@ func TestHistoryColumnsCommandActualFactsRestoreAndSaveFailure(t *testing.T) {
 func TestHistoryColumnsInstalledCurrentTitleKeysWithoutCommands(t *testing.T) {
 	for _, layout := range []ui.TableLayout{{Order: []string{"提交", "", "作者", "日期", "ID"}, Widths: map[string]float32{"提交": 333, "作者": 144}}, {Order: []string{"Commit", "", "Author", "Date", "ID"}, Widths: map[string]float32{"Commit": 333, "Author": 144}}} {
 		a := &App{tabLayouts: make(map[pagekind.Kind]tabLayout)}
-		a.importTabLayout(savedPage{Kind: "history", Reading: &pageReading{Columns: layout}})
+		a.restoreTabLayouts(nil, "", []savedSession{{Pages: []savedPage{savedPage{Kind: "history", Reading: &pageReading{Columns: layout}}}}}, nil)
 		columns := a.tabLayouts["history"].Primary
 		if columns.Order[0] != "subject" || columns.Order[1] != "graph" || columns.Widths["author"] != 144 {
 			t.Fatal("current column layout lost", columns)
@@ -101,12 +101,12 @@ func TestHistoryNativeColumnsPreviewDoesNotPublishUntilRelease(t *testing.T) {
 	before := a.commands.Len()
 	tt.Press(x, y)
 	tt.Move(x+30, y)
-	if a.commands.Len() != before || len(a.tabLayouts[p.kind].Primary.Widths) != 0 || len(captureReading(p).Columns.Widths) != 0 {
+	if a.commands.Len() != before || len(a.tabLayouts[p.Kind()].Primary.Widths) != 0 || len(captureReading(p).Columns.Widths) != 0 {
 		t.Fatal("native drag preview wrote business preference")
 	}
 	tt.Release(x+30, y)
-	if a.commands.Len() != before+1 || a.tabLayouts[p.kind].Primary.Widths["author"] != 135 {
-		t.Fatal("native resize did not publish single real command", a.error, a.tabLayouts[p.kind].Primary, a.commands.Len()-before, header)
+	if a.commands.Len() != before+1 || a.tabLayouts[p.Kind()].Primary.Widths["author"] != 135 {
+		t.Fatal("native resize did not publish single real command", a.error, a.tabLayouts[p.Kind()].Primary, a.commands.Len()-before, header)
 	}
 	r := mustUICommandResult(t, a, a.commands.LatestID())
 	if r.CommandID != "history.columns" || r.Status != "completed" {
@@ -134,7 +134,7 @@ func TestHistoryColumnsRealSaveFailureRetainsDurableSnapshotAndRetries(t *testin
 	args.ColumnWidths[0].Width = "180"
 	failed := a.ExecuteUICommand(a.pageCommandRequest("history.columns", string(cmdexec.EncodeArgs(args))))
 	after, err := os.ReadFile(path)
-	if failed.Status != "failed" || a.tabLayouts[p.kind].Primary.Widths["author"] != 180 || len(presentationFacts(failed, "reading.presentation.applied")) != 1 || err != nil || !bytes.Equal(before, after) {
+	if failed.Status != "failed" || a.tabLayouts[p.Kind()].Primary.Widths["author"] != 180 || len(presentationFacts(failed, "reading.presentation.applied")) != 1 || err != nil || !bytes.Equal(before, after) {
 		t.Fatal("real save failure lost actual prefix or old durable data", failed.Status, failed.Error, err)
 	}
 	if err = os.Chmod(workspacePath(), 0700); err != nil {
@@ -156,7 +156,7 @@ func TestHistoryColumnsRealSaveFailureRetainsDurableSnapshotAndRetries(t *testin
 	restorePageReading(next, saved.Sessions[0].Pages[0].Reading)
 	restarted := &App{}
 	restarted.restoreTabLayouts(saved.TabLayouts, saved.ActiveRepo, saved.Sessions, saved.SourceReadings)
-	if restarted.tabLayouts[next.kind].Primary.Widths["author"] != 180 || next.timeline.ConditionFocus() != "" {
+	if restarted.tabLayouts[next.Kind()].Primary.Widths["author"] != 180 || next.timeline.ConditionFocus() != "" {
 		t.Fatal("retry snapshot did not install actual columns")
 	}
 }

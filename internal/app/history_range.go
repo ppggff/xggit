@@ -19,7 +19,7 @@ func (r historyRange) resolve(s *session, repo *gitread.Repo) gitread.Query {
 // The result shares the immutable publication with the worker.
 // Only a first read or a legacy checkpoint lacks an applied filter.
 func (p *page) appliedHistoryRange() historyRange {
-	return historyRange{p.timeline.AppliedRange(p.kind == pagekind.File)}
+	return historyRange{p.timeline.AppliedRange(p.Kind() == pagekind.File)}
 }
 
 func (p *page) savedHistoryRange(v *savedPage) historyRange {
@@ -29,12 +29,12 @@ func (p *page) savedHistoryRange(v *savedPage) historyRange {
 		scope = &filterState{ReferenceMode: v.ReferenceMode, Included: v.Included, Hidden: v.Hidden}
 	}
 	q := v.Query
-	q.Path = savedHistoryPath(*v)
+	q.Path = history.SavedPath(v.Kind, v.Query.Path, v.historyInputs())
 	return p.historyRangeFor(q, scope)
 }
 
 func (p *page) historyRangeFor(q gitread.Query, scope *filterState) historyRange {
-	return historyRange{p.timeline.RangeFor(q, scope, p.kind == pagekind.File)}
+	return historyRange{p.timeline.RangeFor(q, scope, p.Kind() == pagekind.File)}
 }
 
 // A location may publish fresh metadata only over the original observation.

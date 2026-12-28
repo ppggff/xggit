@@ -29,7 +29,7 @@ func TestCLISourceReadsOldSideOffPageAndRechecksAccess(t *testing.T) {
 	collabRun(t, a, p, "collaboration.view", collaboration.Request{Kind: "expand", Target: panel, Status: "true"})
 	collabRun(t, a, p, "collaboration.view", collaboration.Request{Kind: "edit", Target: panel})
 	store := a.collaboration.store
-	draft, cmd, err := discussion.DraftRequest(store.Snapshot(), space, p.id, panel)
+	draft, cmd, err := discussion.DraftRequest(store.Snapshot(), space, p.ID(), panel)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -144,8 +144,8 @@ func TestCLIFixedFileLineOpensSourceThroughCommentLocate(t *testing.T) {
 	}
 	readRun(t, a, wait, "comment.locate", actionExample{Target: "thread:" + result.ID})
 	got := a.current().current()
-	if got == p || got.mode != 1 || got.currentPath != anchor.Path || got.sourceRev != anchor.OID || !got.hasSource() {
-		t.Fatalf("native location did not load source: mode=%d path=%q revision=%q", got.mode, got.currentPath, got.sourceRev)
+	if got == p || got.Mode() != 1 || got.CurrentPath() != anchor.Path || got.SourceRevision() != anchor.OID || !got.hasSource() {
+		t.Fatalf("native location did not load source: mode=%d path=%q revision=%q", got.Mode(), got.CurrentPath(), got.SourceRevision())
 	}
 }
 

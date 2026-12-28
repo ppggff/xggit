@@ -18,7 +18,7 @@ func comparisonHistoryControls(f *historyFrame, v *historyview.Values, rows hist
 	p := f.page
 	shown, shows := p.comparison(), p.compare.Shows
 	if shown.Explicit() {
-		v.ComparisonOld, v.ComparisonNew = p.Comparison.Old, p.Comparison.New
+		v.ComparisonOld, v.ComparisonNew = p.Comparison().Old, p.Comparison().New
 		v.OldLabel, v.NewLabel = f.tr("旧"), f.tr("新")
 	}
 	if rows.mode == "" {

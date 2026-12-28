@@ -71,10 +71,14 @@ func TestLargeFileOptInAndOldIdentityCleanup(t *testing.T) {
 		t.Fatal(size, err)
 	}
 	p := newPage(r, "file", "compare")
-	p.mode = 1
-	p.Comparison.New = r.Head
+	p.installPageState(p.WithMode(1))
+	{
+		updatedComparison := p.Comparison()
+		updatedComparison.New = r.Head
+		p.installPageState(p.WithComparison(updatedComparison))
+	}
 	f := gitread.File{Path: "large.txt"}
-	apply, err := readFile(context.Background(), r, p.Comparison, 1, 0, "", f)
+	apply, err := readFile(context.Background(), r, p.Comparison(), 1, 0, "", f)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -83,7 +87,7 @@ func TestLargeFileOptInAndOldIdentityCleanup(t *testing.T) {
 	if !p.fileBody.Large() || p.fileBody.Size() != size || len(p.fileBody.Text()) != 0 || p.hasSource() {
 		t.Fatal("automatic payload loaded")
 	}
-	apply, err = readFileLimit(context.Background(), r, p.Comparison, 1, 0, "", f, gitread.MaxOutput)
+	apply, err = readFileLimit(context.Background(), r, p.Comparison(), 1, 0, "", f, gitread.MaxOutput)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -132,12 +136,12 @@ func TestNonCommitTagCannotBecomeHistoryRoot(t *testing.T) {
 		t.Fatal("blob became history tip")
 	}
 	p := newPage(s.repo, "Tag · blob", "tag")
-	p.sourceRev = "object"
+	p.installPageState(p.WithRevision("object"))
 	p.nameTag("refs/tags/blob")
 	saved := pageSnapshot(p)
 	q := newPage(s.repo, saved.Title, saved.Kind)
 	applyPageInputs(q, saved)
-	if q.sourceRev != "object" || q.tag.Name() != "refs/tags/blob" || q.timeline.Draft().Text() != q.tag.Name() {
+	if q.SourceRevision() != "object" || q.tag.Name() != "refs/tags/blob" || q.timeline.Draft().Text() != q.tag.Name() {
 		t.Fatal("tag object identity lost")
 	}
 }
@@ -145,7 +149,7 @@ func TestNonCommitTagCannotBecomeHistoryRoot(t *testing.T) {
 func TestTagAliasesAndFileOnlyRefreshIdentity(t *testing.T) {
 	r := &gitread.Repo{}
 	p := newPage(r, "Tag · first", "tag")
-	p.sourceRev = "same-object"
+	p.installPageState(p.WithRevision("same-object"))
 	p.nameTag("refs/tags/first")
 	s := &session{pages: workspacenav.Of(p)}
 	h := tagHost{owner: s, location: r.Location()}
@@ -156,22 +160,30 @@ func TestTagAliasesAndFileOnlyRefreshIdentity(t *testing.T) {
 		t.Fatal("same tag not reused")
 	}
 	p = newPage(r, "working result", "compare")
-	p.mode = 1
-	p.Comparison.New = "WORKTREE"
-	p.currentPath = "chosen.go"
-	p.file = gitread.File{Path: p.currentPath}
-	if !refreshesSingleFile(p) {
+	p.installPageState(p.WithMode(1))
+	{
+		updatedComparison := p.Comparison()
+		updatedComparison.New = "WORKTREE"
+		p.installPageState(p.WithComparison(updatedComparison))
+	}
+	p.installPageState(p.WithPath("chosen.go"))
+	p.installPageState(p.WithFile(gitread.File{Path: p.CurrentPath()}))
+	if !p.RefreshesSingleFile(p.fileBody.HasModule()) {
 		t.Fatal("WORKTREE single file would be read as a tree")
 	}
-	p.Comparison.New = "commit"
+	{
+		updatedComparison := p.Comparison()
+		updatedComparison.New = "commit"
+		p.installPageState(p.WithComparison(updatedComparison))
+	}
 	p.fileBody = p.fileBody.WithNotice(&gitread.SubmoduleInfo{Path: "modules/demo"}, p.fileBody.Large(), p.fileBody.Size(), p.fileBody.DiffSize())
-	if !refreshesSingleFile(p) {
+	if !p.RefreshesSingleFile(p.fileBody.HasModule()) {
 		t.Fatal("module would lose selected entry")
 	}
 }
 func TestTagContentBelongsToItsNameAndObject(t *testing.T) {
 	p := newPage(&gitread.Repo{}, "Tag · one", "tag")
-	p.sourceRev = "object"
+	p.installPageState(p.WithRevision("object"))
 	p.nameTag("refs/tags/one")
 	p.tagContent = tag.ContentOf(gitread.TagInfo{OID: "object"}, "refs/tags/one")
 	document := tagDocumentIdentity(p)
@@ -183,7 +195,7 @@ func TestTagContentBelongsToItsNameAndObject(t *testing.T) {
 		t.Error("another tag of the same object shows this content")
 	}
 	p.nameTag("refs/tags/one")
-	p.sourceRev = "other"
+	p.installPageState(p.WithRevision("other"))
 	if tagShown(p) || tagDocumentIdentity(p) == document {
 		t.Error("another object shows this content")
 	}
@@ -224,8 +236,8 @@ func TestOversizedPatchFallsBackToSelectedSource(t *testing.T) {
 	p := newPage(r, "working", "working")
 	setFileIdentity(p, f)
 	(&App{}).installFileContent(p, apply)
-	if p.hasDiff() || !p.hasSource() || len(p.fileBody.Text()) != n || p.preview != 1 || !strings.Contains(p.info.Notice(), "Diff 超过") {
-		t.Fatal("missing source fallback", p.preview, p.info.Notice(), len(p.fileBody.Text()))
+	if p.hasDiff() || !p.hasSource() || len(p.fileBody.Text()) != n || p.Preview() != 1 || !strings.Contains(p.info.Notice(), "Diff 超过") {
+		t.Fatal("missing source fallback", p.Preview(), p.info.Notice(), len(p.fileBody.Text()))
 	}
 }
 
@@ -325,7 +337,7 @@ func TestRecoveredRepoMergesCommonWithoutLosingPages(t *testing.T) {
 	rb := &gitread.Repo{Path: "/b", Common: "/common"}
 	bmain := newPage(rb, "history", "history")
 	bblame := newPage(rb, "blame", "blame")
-	bblame.sourceRev = "old-version"
+	bblame.installPageState(bblame.WithRevision("old-version"))
 	b := &session{repo: rb, pages: workspacenav.Of(bmain, bblame), workPages: map[string]*page{"/b": bmain}}
 	a.sessions.Append(b)
 	ra := &gitread.Repo{Path: "/a", Common: "/common"}

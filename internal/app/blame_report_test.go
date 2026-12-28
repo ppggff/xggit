@@ -88,7 +88,7 @@ func TestBlameReportArrangesColumnsBeforeItsAction(t *testing.T) {
 	if err := a.consumeBlameReport(f, r); err != nil {
 		t.Fatal(err)
 	}
-	if got := a.tabLayouts[p.kind].Primary; !reflect.DeepEqual(got.Order, r.Order) || got.Widths["text"] != 90 || p.blame.Row() != 2 {
+	if got := a.tabLayouts[p.Kind()].Primary; !reflect.DeepEqual(got.Order, r.Order) || got.Widths["text"] != 90 || p.blame.Row() != 2 {
 		t.Fatal(got, p.blame.Row())
 	}
 	f = drawnBlame(t, a, p)
@@ -141,7 +141,7 @@ func TestBlameHostDescribesItsPage(t *testing.T) {
 	s := a.current()
 	host := func() blameHost { return blameHost{pageHost{featureHost: featureHost{a}, owner: s, page: p}} }
 	v := host().Page()
-	if !v.Open || v.Reading || v.Unfinished || v.Elsewhere || v.Covered || v.Unavailable || v.Revision != p.sourceRev || v.Path != p.currentPath || v.Read != p.primaryJob.Seq || v.Lines != resultProjectionToken(p) || v.Selection != resultSelectionToken(p) || v.State.Row() != 1 {
+	if !v.Open || v.Reading || v.Unfinished || v.Elsewhere || v.Covered || v.Unavailable || v.Revision != p.SourceRevision() || v.Path != p.CurrentPath() || v.Read != p.primaryJob.Seq || v.Lines != resultProjectionToken(p) || v.Selection != resultSelectionToken(p) || v.State.Row() != 1 {
 		t.Fatalf("%+v", v)
 	}
 	p.primaryJob.Busy = true
@@ -149,11 +149,11 @@ func TestBlameHostDescribesItsPage(t *testing.T) {
 		t.Error("reading")
 	}
 	p.primaryJob.Busy = false
-	p.primary.next.saved = &savedPage{}
+	p.primary = p.primary.Replace(primaryTarget{saved: &savedPage{}})
 	if v := host().Page(); !v.Unfinished || v.Reading {
 		t.Error("a list that is read again", v.Unfinished, v.Reading)
 	}
-	p.primary.next.saved = nil
+	p.primary = p.primary.Replace(primaryTarget{saved: nil})
 	a.messagePanel = a.messagePanel.WithOpen(true)
 	if !host().Page().Covered {
 		t.Error("covered by a panel")

@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"xggit/internal/feature/workspace"
 	"xggit/internal/workspacecodec"
 
 	"xggit/internal/cmdexec"
@@ -81,7 +82,7 @@ func TestSettingsEditAtomicDraftsPersistenceAndFacts(t *testing.T) {
 func TestSettingsDraftRecoveryAndSessionFenceWithoutReplay(t *testing.T) {
 	a, _, _ := operationFixture(t)
 	installSettingsViewFixture(a)
-	a.resume = &workspaceRuntime{inputs: map[string]inputPosition{}}
+	a.resume = &workspaceRuntime{input: workspace.NewInputs(map[string]inputPosition{}, "", nil, "")}
 	auxiliaryRun(t, a, "settings.edit", settingExample{Fields: []cmdexec.FormField{{Name: "font", Value: "pending"}, {Name: "fontSize", Value: "1e"}, {Name: "autoHistoryLimit", Value: "-"}}})
 	token := a.settings.Report(a.settingsHost()).Token
 	data, err := a.workspaceSnapshot()
@@ -177,7 +178,7 @@ func TestDiffMarkerSettingsDraftSaveAndLegacyRestore(t *testing.T) {
 	if bad.Status != "rejected" || settingsForm(a).DiffMarkerPosition != "native" {
 		t.Fatal("invalid placement changed draft")
 	}
-	a.resume = &workspaceRuntime{inputs: map[string]inputPosition{}}
+	a.resume = &workspaceRuntime{input: workspace.NewInputs(map[string]inputPosition{}, "", nil, "")}
 	raw, err := a.workspaceSnapshot()
 	if err != nil {
 		t.Fatal(err)

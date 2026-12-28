@@ -59,7 +59,7 @@ func TestPreviewResourcesRefreshCloseUndoAndRepositoryRelease(t *testing.T) {
 		t.Fatal("refresh reused invalid resource client")
 	}
 	main := p.previewResources
-	readRun(t, a, wait, "file.history", tabExample{Revision: p.commit.OID, Path: p.currentPath})
+	readRun(t, a, wait, "file.history", tabExample{Revision: p.CommitID(), Path: p.CurrentPath()})
 	q := a.current().current()
 	if q == p || q.previewResources == nil || q.previewResources.ID() == main.ID() {
 		t.Fatal("another page shared a file-reading lifetime")
@@ -88,7 +88,7 @@ func TestPreviewResourcesMergeRetiresOnlyTrulyDiscardedPages(t *testing.T) {
 	for _, mode := range []string{"discard", "preserve-foreground", "navigation-cache"} {
 		t.Run(mode, func(t *testing.T) {
 			a, p, wait := readingFixture(t)
-			readRun(t, a, wait, "file.history", tabExample{Revision: p.commit.OID, Path: p.currentPath})
+			readRun(t, a, wait, "file.history", tabExample{Revision: p.CommitID(), Path: p.CurrentPath()})
 			old := a.current()
 			other := old.current()
 			retained := other.previewResources
@@ -98,10 +98,10 @@ func TestPreviewResourcesMergeRetiresOnlyTrulyDiscardedPages(t *testing.T) {
 			}
 			replacement := newRepositorySession(historyread.Repository{Repo: p.repo})
 			q := replacement.pages.At(0)
-			q.currentPath, q.sourceRev = p.currentPath, p.sourceRev
+			q.installPageState(q.WithPath(p.CurrentPath()).WithRevision(p.SourceRevision()))
 			q.fileBody = q.fileBody.WithRaw(append([]byte(nil), p.fileBody.Raw()...))
-			setBodySourceFixture(q, textCode(q.currentPath, q.fileBody.Raw()))
-			a.installMarkdownRead(q, p.repo, q.sourceRev, q.currentPath, gitread.NewBinding(a.gitExecutor()))
+			setBodySourceFixture(q, textCode(q.CurrentPath(), q.fileBody.Raw()))
+			a.installMarkdownRead(q, p.repo, q.SourceRevision(), q.CurrentPath(), gitread.NewBinding(a.gitExecutor()))
 			prepared := q.previewResources
 			defer prepared.Close()
 			if prepared.Client().Active() {

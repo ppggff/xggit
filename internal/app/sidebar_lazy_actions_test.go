@@ -79,7 +79,7 @@ func TestSidebarScopePublishesHistoryWithoutFlashingInstalledDetail(t *testing.T
 	p.files = p.files.WithOptions(p.files.Options().WithFilter("other"))
 	tt := ui.NewTester(a.view, 1200, 720)
 	settleKeyboard(tt)
-	old, file, version := p.commit.OID, p.currentPath, p.bodyDocumentVersion
+	old, file, version := p.CommitID(), p.CurrentPath(), p.bodyDocumentVersion
 	caseFrame := func() (ui.Rect, []byte) {
 		t.Helper()
 		pane, ok := tt.Find("New text")
@@ -147,13 +147,13 @@ func TestSidebarScopePublishesHistoryWithoutFlashingInstalledDetail(t *testing.T
 			assertOldDiff()
 		}
 		result := mustUICommandResult(t, a, id)
-		if result.Status != "completed" || p.detailJob.Busy || p.commit.OID != old || p.currentPath != file || p.bodyDocumentVersion != version || p.files.Options().Filter() != "other" {
-			t.Fatal("scope edit restarted the current reading", label, result.Status, p.commit.OID, p.currentPath)
+		if result.Status != "completed" || p.detailJob.Busy || p.CommitID() != old || p.CurrentPath() != file || p.bodyDocumentVersion != version || p.files.Options().Filter() != "other" {
+			t.Fatal("scope edit restarted the current reading", label, result.Status, p.CommitID(), p.CurrentPath())
 		}
 	}
 	// Restore the topic and arrange for hiding main to leave only the older
 	// commit. Observe the published history before its new Diff can publish.
-	start := a.ExecuteUICommand(a.pageExportRequest("history.scope", historyMenuInput{Page: p.id, Mode: "restore", Target: topic}))
+	start := a.ExecuteUICommand(a.pageExportRequest("history.scope", historyMenuInput{Page: p.ID(), Mode: "restore", Target: topic}))
 	for p.primaryJob.Busy {
 		next()
 	}
@@ -165,13 +165,13 @@ func TestSidebarScopePublishesHistoryWithoutFlashingInstalledDetail(t *testing.T
 		assertOldDiff()
 		next()
 	}
-	if p.commit.OID == old || !p.detailJob.Busy || renderedDetailPage(p).commit.OID != old {
+	if p.CommitID() == old || !p.detailJob.Busy || renderedDetailPage(p).CommitID() != old {
 		t.Fatal("new history did not retain the previous displayed detail while reading the replacement")
 	}
 	assertOldDiff()
 	var pending UIPageState
 	populateHistoryReadingState(&pending, p)
-	if !pending.ReadingPending || pending.SelectedTarget == nil || pending.SelectedTarget.Commit != p.commit.OID || pending.SelectedTarget.File != "" {
+	if !pending.ReadingPending || pending.SelectedTarget == nil || pending.SelectedTarget.Commit != p.CommitID() || pending.SelectedTarget.File != "" {
 		t.Fatal("the command state query confused the requested and the displayed details", pending.SelectedTarget)
 	}
 	for p.detailJob.Busy {
@@ -211,8 +211,8 @@ func TestSidebarLazyMenuRejectsOldNativeChoiceAfterContextChanges(t *testing.T) 
 			case "page-round-trip":
 				other := newPage(s.repo, "Todo", "todo")
 				s.pages.Append(other)
-				sidebarRun(t, a, "page.activate", sidebarInput{Page: other.id})
-				sidebarRun(t, a, "page.activate", sidebarInput{Page: p.id})
+				sidebarRun(t, a, "page.activate", sidebarInput{Page: other.ID()})
+				sidebarRun(t, a, "page.activate", sidebarInput{Page: p.ID()})
 			case "repo-round-trip":
 				other := navFixture().current()
 				repo := *s.repo

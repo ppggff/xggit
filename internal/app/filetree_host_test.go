@@ -22,9 +22,9 @@ import (
 func TestFileTreeColumnsFactsSaveFailureRetryAndSnapshotInstallation(t *testing.T) {
 	a, p, _ := readingFixture(t)
 	ensureUndoStorage(t, a)
-	args := rectExample{Page: p.id, ColumnOrder: []string{"name", "stats", "status"}, ColumnWidths: []cmdexec.ColumnWidth{{ID: "name", Width: "140"}}}
+	args := rectExample{Page: p.ID(), ColumnOrder: []string{"name", "stats", "status"}, ColumnWidths: []cmdexec.ColumnWidth{{ID: "name", Width: "140"}}}
 	r := a.ExecuteUICommand(a.pageCommandRequest("files.columns", string(cmdexec.EncodeArgs(args))))
-	if r.Status != "completed" || a.tabLayouts[p.kind].Files.Widths["name"] != 140 || len(presentationFacts(r, "reading.presentation.applied")) != 1 {
+	if r.Status != "completed" || a.tabLayouts[p.Kind()].Files.Widths["name"] != 140 || len(presentationFacts(r, "reading.presentation.applied")) != 1 {
 		t.Fatal(r)
 	}
 	path := filepath.Join(workspacePath(), "session.json")
@@ -35,7 +35,7 @@ func TestFileTreeColumnsFactsSaveFailureRetryAndSnapshotInstallation(t *testing.
 	state := a.filesColumnsState(p)
 	state.Order[0] = "mutated"
 	state.Widths[0].Width = "1"
-	if a.tabLayouts[p.kind].Files.Order[0] != "name" || a.tabLayouts[p.kind].Files.Widths["name"] != 140 {
+	if a.tabLayouts[p.Kind()].Files.Order[0] != "name" || a.tabLayouts[p.Kind()].Files.Widths["name"] != 140 {
 		t.Fatal("shared query values")
 	}
 	if err = os.Chmod(workspacePath(), 0500); err != nil {
@@ -45,7 +45,7 @@ func TestFileTreeColumnsFactsSaveFailureRetryAndSnapshotInstallation(t *testing.
 	args.ColumnWidths[0].Width = "180"
 	failed := a.ExecuteUICommand(a.pageCommandRequest("files.columns", string(cmdexec.EncodeArgs(args))))
 	after, err := os.ReadFile(path)
-	if failed.Status != "failed" || a.tabLayouts[p.kind].Files.Widths["name"] != 180 || len(presentationFacts(failed, "reading.presentation.applied")) != 1 || len(presentationFacts(failed, "files.columns.saved")) != 0 || err != nil || !bytes.Equal(before, after) {
+	if failed.Status != "failed" || a.tabLayouts[p.Kind()].Files.Widths["name"] != 180 || len(presentationFacts(failed, "reading.presentation.applied")) != 1 || len(presentationFacts(failed, "files.columns.saved")) != 0 || err != nil || !bytes.Equal(before, after) {
 		t.Fatal("lost real prefix/durable snapshot", failed.Status, failed.Error, err)
 	}
 	if err = os.Chmod(workspacePath(), 0700); err != nil {
@@ -72,8 +72,8 @@ func TestFileTreeColumnsFactsSaveFailureRetryAndSnapshotInstallation(t *testing.
 	}
 	for _, layout := range []ui.TableLayout{{Order: []string{"", "行数", "状态"}, Widths: map[string]float32{"": 180}}, {Order: []string{"", "Lines", "Status"}, Widths: map[string]float32{"": 180}}} {
 		legacy := &App{tabLayouts: make(map[pagekind.Kind]tabLayout)}
-		legacy.importTabLayout(savedPage{Kind: next.kind, Reading: &pageReading{FilesColumns: layout}})
-		if !reflect.DeepEqual(legacy.tabLayouts[next.kind].Files.Order, []string{"name", "stats", "status"}) || legacy.tabLayouts[next.kind].Files.Widths["name"] != 180 {
+		legacy.restoreTabLayouts(nil, "", []savedSession{{Pages: []savedPage{{Kind: next.Kind(), Reading: &pageReading{FilesColumns: layout}}}}}, nil)
+		if !reflect.DeepEqual(legacy.tabLayouts[next.Kind()].Files.Order, []string{"name", "stats", "status"}) || legacy.tabLayouts[next.Kind()].Files.Widths["name"] != 180 {
 			t.Fatal("current saved layout lost")
 		}
 	}
@@ -94,8 +94,8 @@ func TestFileTreeNativePendingClickCannotSelectSamePathFromReplacementComparison
 	}
 	x, y := rect.X+rect.W/2, rect.Y+rect.H/2
 	tt.Press(x, y)
-	p.Comparison = gitread.Comparison{Old: p.Comparison.New, New: p.Comparison.Old}
-	p.files = p.files.Arranged(p.mode == 1, true)
+	p.installPageState(p.WithComparison(gitread.Comparison{Old: p.Comparison().New, New: p.Comparison().Old}))
+	p.files = p.files.Arranged(p.Mode() == 1, true)
 	roots := a.commands.Len()
 	tt.Release(x, y)
 	if a.commands.Len() != roots || p.fileJob.Busy {
@@ -105,12 +105,12 @@ func TestFileTreeNativePendingClickCannotSelectSamePathFromReplacementComparison
 func TestFileTreeFinalLayoutCaptureReleaseAndRestoreVersion(t *testing.T) {
 	a, p, _ := readingFixture(t)
 	p.files = p.files.WithOptions(filelist.LayoutChange(true, false).Apply(p.files.Options()))
-	p.currentPath = ""
+	p.installPageState(p.WithPath(""))
 	rows := make([]gitread.File, 200)
 	for i := range rows {
 		rows[i] = gitread.File{Path: fmtFileTreePath(i)}
 	}
-	p.files = p.files.WithFiles(rows, p.mode == 1)
+	p.files = p.files.WithFiles(rows, p.Mode() == 1)
 	tt := ui.NewTester(func(c *ui.Context) { a.filesView(c, p) }, 500, 280)
 	rect, ok := tt.Find("file-000.go")
 	if !ok {
@@ -152,7 +152,7 @@ func TestFileTreeRejectedFileReadResetsNativeCandidateToAppliedFile(t *testing.T
 	a, p, _ := readingFixture(t)
 	// Reject before admission even though file.select can run without a window.
 	a.bindingFactory.Close()
-	original, body := p.currentPath, p.fileBody.Model()
+	original, body := p.CurrentPath(), p.fileBody.Model()
 	tt := ui.NewTester(func(c *ui.Context) { a.filesView(c, p) }, 500, 500)
 	roots := a.commands.Len()
 	if err := tt.Click("other.txt"); err != nil {
@@ -160,14 +160,14 @@ func TestFileTreeRejectedFileReadResetsNativeCandidateToAppliedFile(t *testing.T
 	}
 	tt.Frame()
 	pose, ok := a.fileTreeUI.Reading(a.fileTreeScene(a.current(), p))
-	if !ok || pose.Cursor != original || p.currentPath != original || p.fileBody.Model() != body || a.commands.Len() != roots || p.fileJob.Busy {
+	if !ok || pose.Cursor != original || p.CurrentPath() != original || p.fileBody.Model() != body || a.commands.Len() != roots || p.fileJob.Busy {
 		t.Fatal("rejected selection retained pending business cursor", pose.Cursor, original, a.error)
 	}
 }
 func TestFileTreeEmptyPendingSnapshotCannotOverwriteSavedViewport(t *testing.T) {
 	a, p, _ := readingFixture(t)
 	p.files = p.files.Emptied()
-	p.files = p.files.Arranged(p.mode == 1, true)
+	p.files = p.files.Arranged(p.Mode() == 1, true)
 	p.files = p.files.MovedTo(stdwidgets.ListPosition{Row: 80, Offset: 3}, "file-080.go")
 	p.reopenAt(&savedPage{Reading: &pageReading{Files: p.files.Place().Position, FilesAnchor: p.files.Place().Anchor}})
 	tt := ui.NewTester(func(c *ui.Context) { a.filesView(c, p) }, 500, 280)
@@ -177,13 +177,13 @@ func TestFileTreeEmptyPendingSnapshotCannotOverwriteSavedViewport(t *testing.T) 
 		t.Fatal("empty pending native table discarded saved pose", saved.Files, saved.FilesAnchor)
 	}
 	p.files = p.files.WithOptions(filelist.LayoutChange(true, false).Apply(p.files.Options()))
-	p.currentPath = ""
+	p.installPageState(p.WithPath(""))
 	rows := make([]gitread.File, 200)
 	for i := range rows {
 		rows[i] = gitread.File{Path: fmtFileTreePath(i)}
 	}
-	p.files = p.files.WithFiles(rows, p.mode == 1)
-	p.detail.clear()
+	p.files = p.files.WithFiles(rows, p.Mode() == 1)
+	p.detail.PendingDetail = p.detail.Clear()
 	tt.Frame()
 	saved = captureReading(p)
 	if saved.Files.Row != 80 || saved.FilesAnchor != "file-080.go" {
@@ -226,12 +226,12 @@ func TestFileTreeNativeColumnPreviewPublishesOnlyAfterRelease(t *testing.T) {
 	roots := a.commands.Len()
 	tt.Press(x, y)
 	tt.Move(x-30, y)
-	if a.commands.Len() != roots || len(a.tabLayouts[p.kind].Files.Widths) != 0 || len(captureReading(p).FilesColumns.Widths) != 0 {
+	if a.commands.Len() != roots || len(a.tabLayouts[p.Kind()].Files.Widths) != 0 || len(captureReading(p).FilesColumns.Widths) != 0 {
 		t.Fatal("native column preview leaked into business snapshot")
 	}
 	tt.Release(x-30, y)
-	if a.commands.Len() != roots+1 || a.tabLayouts[p.kind].Files.Widths["name"] <= 0 {
-		t.Fatal("native release did not publish one actual column root", a.commands.Len()-roots, a.tabLayouts[p.kind].Files)
+	if a.commands.Len() != roots+1 || a.tabLayouts[p.Kind()].Files.Widths["name"] <= 0 {
+		t.Fatal("native release did not publish one actual column root", a.commands.Len()-roots, a.tabLayouts[p.Kind()].Files)
 	}
 	result := mustUICommandResult(t, a, a.commands.LatestID())
 	if result.CommandID != "files.columns" || result.Status != "completed" || len(presentationFacts(result, "reading.presentation.applied")) != 1 {
@@ -257,12 +257,12 @@ func TestFileTreeOptionDragsFilenameEdgeWithoutHeader(t *testing.T) {
 	}
 	x, y := handle.X+handle.W/2, handle.Y+handle.H/2
 	roots := a.commands.Len()
-	path := p.currentPath
+	path := p.CurrentPath()
 	tt.Press(x, y)
 	tt.Move(x-45, y)
 	tt.CancelPress()
 	tt.Frame()
-	if a.commands.Len() != roots || len(a.tabLayouts[p.kind].Files.Widths) != 0 || p.currentPath != path {
+	if a.commands.Len() != roots || len(a.tabLayouts[p.Kind()].Files.Widths) != 0 || p.CurrentPath() != path {
 		t.Fatal("canceled resize applied a width or selected a file", a.error)
 	}
 	tt.Frame()
@@ -273,14 +273,14 @@ func TestFileTreeOptionDragsFilenameEdgeWithoutHeader(t *testing.T) {
 	x, y = handle.X+handle.W/2, handle.Y+handle.H/2
 	tt.Press(x, y)
 	tt.Move(x-45, y)
-	if a.commands.Len() != roots || len(a.tabLayouts[p.kind].Files.Widths) != 0 {
+	if a.commands.Len() != roots || len(a.tabLayouts[p.Kind()].Files.Widths) != 0 {
 		t.Fatal("file drag preview published while held")
 	}
 	tt.Release(x-45, y)
 	tt.HoldModifiers(0)
 	tt.Frame()
-	if a.commands.Len() != roots+1 || a.tabLayouts[p.kind].Files.Widths["name"] <= 0 || p.currentPath != path {
-		t.Fatal("filename resize did not publish exactly once", a.tabLayouts[p.kind].Files, a.error)
+	if a.commands.Len() != roots+1 || a.tabLayouts[p.Kind()].Files.Widths["name"] <= 0 || p.CurrentPath() != path {
+		t.Fatal("filename resize did not publish exactly once", a.tabLayouts[p.Kind()].Files, a.error)
 	}
 	if r := mustUICommandResult(t, a, a.commands.RequestID(roots)); r.CommandID != "files.columns" || r.Status != "completed" {
 		t.Fatal(r)
@@ -289,7 +289,7 @@ func TestFileTreeOptionDragsFilenameEdgeWithoutHeader(t *testing.T) {
 func TestFileTreePendingNewSelectionDoesNotPersistPreviousAnchor(t *testing.T) {
 	_, p, _ := readingFixture(t)
 	p.files = p.files.MovedTo(stdwidgets.ListPosition{Row: 40}, "old-file.go")
-	p.detail.next.selected = true
+	p.detail.PendingDetail = p.detail.ExpectSelection(true)
 	saved := capturePage(p)
 	if saved.CurrentPath != "" || saved.Reading.Files.Row != 0 || saved.Reading.FilesAnchor != "" {
 		t.Fatal("pending new source retained previous file anchor", saved.CurrentPath, saved.Reading.Files, saved.Reading.FilesAnchor)
@@ -317,7 +317,7 @@ func TestFileTreeRowCacheAndLazyMenuKeepOriginalComparison(t *testing.T) {
 	if a.fileTreeRows.instance != before.instance || a.fileTreeRows.generation != before.generation {
 		t.Fatal("ordinary frames changed the file model")
 	}
-	p.currentPath = "README.md"
+	p.installPageState(p.WithPath("README.md"))
 	setLoadedFileStats(p, &gitread.LineStats{Added: 17, Deleted: 2})
 	tester.Frame()
 	if node, _ := frame.model.Node("README.md"); !node.Stats.Known || node.Stats.Added != 17 {
@@ -329,9 +329,13 @@ func TestFileTreeRowCacheAndLazyMenuKeepOriginalComparison(t *testing.T) {
 	if !slices.Contains(tester.Menu(), "文件历史") {
 		t.Fatal("the original native row menu did not open", tester.Menu())
 	}
-	old := p.Comparison
-	p.Comparison.Old, p.Comparison.New = old.New, old.Old
-	p.files = p.files.Arranged(p.mode == 1, true)
+	old := p.Comparison()
+	{
+		updatedComparison := p.Comparison()
+		updatedComparison.Old, updatedComparison.New = old.New, old.Old
+		p.installPageState(p.WithComparison(updatedComparison))
+	}
+	p.files = p.files.Arranged(p.Mode() == 1, true)
 	roots := a.commands.Len()
 	if err := tester.ChooseMenuItem("文件历史"); err != nil {
 		t.Fatal(err)
@@ -339,8 +343,8 @@ func TestFileTreeRowCacheAndLazyMenuKeepOriginalComparison(t *testing.T) {
 	if a.commands.Len() != roots || s.current() != p {
 		t.Fatal("the old menu executed against a replacement comparison")
 	}
-	p.Comparison = old
-	p.files = p.files.Arranged(p.mode == 1, true)
+	p.installPageState(p.WithComparison(old))
+	p.files = p.files.Arranged(p.Mode() == 1, true)
 	tester.Frame()
 	if err := tester.RightClick("README.md"); err != nil {
 		t.Fatal(err)
@@ -353,7 +357,7 @@ func TestFileTreeRowCacheAndLazyMenuKeepOriginalComparison(t *testing.T) {
 	}
 	result, _ := a.UICommandResult(a.commands.LatestID())
 	result = wait(result)
-	if result.Status != "completed" || s.current().kind != "file" || s.current().timeline.Query().Path != "README.md" || !slices.Contains(s.current().timeline.Query().Tips, old.Old) {
+	if result.Status != "completed" || s.current().Kind() != "file" || s.current().timeline.Query().Path != "README.md" || !slices.Contains(s.current().timeline.Query().Tips, old.Old) {
 		t.Fatal("old-side history did not retain its original target", result.Status, result.Error)
 	}
 }
@@ -413,8 +417,8 @@ func TestFileDirectoryTransitionCommandsAndRows(t *testing.T) {
 			t.Fatal(err)
 		}
 		result, _ := a.UICommandResult(a.commands.LatestID())
-		if result = wait(result); result.Status != "completed" || p.currentPath != name || p.fileJob.Err != "" || !p.hasDiff() {
-			t.Fatal(name, result.Status, result.Error, p.currentPath, p.fileJob.Err)
+		if result = wait(result); result.Status != "completed" || p.CurrentPath() != name || p.fileJob.Err != "" || !p.hasDiff() {
+			t.Fatal(name, result.Status, result.Error, p.CurrentPath(), p.fileJob.Err)
 		}
 		tt.Frame()
 		if frame.model.Values().CurrentPath != leaf.Key {
@@ -429,8 +433,8 @@ func TestFileDirectoryTransitionCommandsAndRows(t *testing.T) {
 		readRun(t, a, wait, "files.layout", filesExample{Mode: mode})
 		for _, name := range []string{"node", "node/new", "dir", "dir/inner", "other"} {
 			readRun(t, a, wait, "file.select", fileSelectionInput{Path: name})
-			if p.currentPath != name || !p.hasDiff() {
-				t.Fatal(mode, name, p.currentPath, p.fileJob.Err)
+			if p.CurrentPath() != name || !p.hasDiff() {
+				t.Fatal(mode, name, p.CurrentPath(), p.fileJob.Err)
 			}
 		}
 	}

@@ -21,7 +21,7 @@ func TestWorkspaceCloseUndoRestoresMiddleSlotAndDraftBeforeRead(t *testing.T) {
 	readRun(t, a, wait, "todo.open", actionExample{Mode: "new"})
 	original := s.current()
 	collabRun(t, a, original, "collaboration.view", collaboration.Request{Kind: "edit", Target: "todo:new"})
-	draft, _, err := discussion.DraftRequest(a.collaboration.store.Snapshot(), a.collaborationSpace(s), original.id, original.notes.Editing())
+	draft, _, err := discussion.DraftRequest(a.collaboration.store.Snapshot(), a.collaborationSpace(s), original.ID(), original.notes.Editing())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -37,11 +37,11 @@ func TestWorkspaceCloseUndoRestoresMiddleSlotAndDraftBeforeRead(t *testing.T) {
 			t.Fatalf("%s facts: %v", kind, facts)
 		}
 		before, after := workspace.WorkspaceFact.In(facts[0].Before), workspace.WorkspaceFact.In(facts[0].After)
-		if before == nil || after == nil || before.ActivePage != from.id || after.ActivePage != to.id || after.ActiveSourceID != source || after.ActiveRepository != s.repo.Identity() || before.PageOpen == open || after.PageOpen != open || !after.RepositoryOpen {
+		if before == nil || after == nil || before.ActivePage != from.ID() || after.ActivePage != to.ID() || after.ActiveSourceID != source || after.ActiveRepository != s.repo.Identity() || before.PageOpen == open || after.PageOpen != open || !after.RepositoryOpen {
 			t.Fatalf("%s workspace: before=%+v after=%+v", kind, before, after)
 		}
 	}
-	r := readRun(t, a, wait, "page.close", cmdexec.Address{Page: original.id})
+	r := readRun(t, a, wait, "page.close", cmdexec.Address{Page: original.ID()})
 	checkFact(r, "page.closed", original, main, false)
 	if s.current() != main || s.pages.At(1) != last {
 		t.Fatal("active middle page did not give focus to its left neighbor")
@@ -51,7 +51,7 @@ func TestWorkspaceCloseUndoRestoresMiddleSlotAndDraftBeforeRead(t *testing.T) {
 	count := a.commands.Len()
 	r = a.ExecuteUICommand(a.pageCommandRequest("history.undo", `{}`))
 	restored := s.current()
-	if r.Status != "accepted" || restored == original || restored.commandInstance == original.commandInstance || restored.id != original.id || s.pages.At(1) != restored || s.pages.At(2) != last {
+	if r.Status != "accepted" || restored == original || restored.commandInstance == original.commandInstance || restored.ID() != original.ID() || s.pages.At(1) != restored || s.pages.At(2) != last {
 		t.Fatal("undo did not install a fresh instance in its former slot", r.Status, r.Error)
 	}
 	checkFact(r, "undo.applied", main, restored, true)
@@ -65,13 +65,13 @@ func TestWorkspaceCloseUndoRestoresMiddleSlotAndDraftBeforeRead(t *testing.T) {
 		t.Fatal(err)
 	}
 	saved := state.Sessions[0]
-	if saved.Active != 1 || len(saved.Redo) != 1 || !reflect.DeepEqual(saved.Redo[0].Closed.Sidebar, saved.Pages[1].Sidebar) || saved.Pages[1].PageID != restored.id || saved.Pages[1].Inputs.Text != "unsent query" || restored.sidebar.Filter() != "unsent sidebar" || restored.timeline.Draft().Text() != "unsent query" || restored.notes.Editing() != "todo:new" {
+	if saved.Active != 1 || len(saved.Redo) != 1 || !reflect.DeepEqual(saved.Redo[0].Closed.Sidebar, saved.Pages[1].Sidebar) || saved.Pages[1].PageID != restored.ID() || saved.Pages[1].Inputs.Text != "unsent query" || restored.sidebar.Filter() != "unsent sidebar" || restored.timeline.Draft().Text() != "unsent query" || restored.notes.Editing() != "todo:new" {
 		t.Fatal("inverse checkpoint and live drafts diverged", saved.Pages[1].Sidebar, restored.sidebar.Filter())
 	}
 	if r = wait(r); r.Status != "completed" {
 		t.Fatal("reopen failed", r.Error)
 	}
-	got, _, err := discussion.DraftRequest(a.collaboration.store.Snapshot(), a.collaborationSpace(s), restored.id, restored.notes.Editing())
+	got, _, err := discussion.DraftRequest(a.collaboration.store.Snapshot(), a.collaborationSpace(s), restored.ID(), restored.notes.Editing())
 	if err != nil || got.DraftID != draft.DraftID || got.Title != draft.Title || got.Body != draft.Body || a.collaboration.store.Snapshot().Revision != serial || a.commands.Len() != count+1 {
 		t.Fatal("restore lost or replayed the Todo draft", got, err)
 	}
@@ -99,12 +99,12 @@ func TestWorkspaceBackgroundClosePreservesPendingFocusAndTrail(t *testing.T) {
 		id   string
 		args cmdexec.Address
 	}{
-		{"page.close", cmdexec.Address{Page: background.id}},
+		{"page.close", cmdexec.Address{Page: background.ID()}},
 		{"repo.close", cmdexec.Address{Repository: other.repo.Identity()}},
 	} {
 		r := readRun(t, a, wait, step.id, step.args)
 		after := workspace.WorkspaceFact.In(r.Receipts[0].Effects[0].After)
-		if a.current() != s || s.current() != p || a.navigationFocus() != generation || a.keyboard != focus || !reflect.DeepEqual(captureTrail(s), trail) || after.ActivePage != p.id || after.ActiveSourceID != a.repositoryCommandKey(s) {
+		if a.current() != s || s.current() != p || a.navigationFocus() != generation || a.keyboard != focus || !reflect.DeepEqual(captureTrail(s), trail) || after.ActivePage != p.ID() || after.ActiveSourceID != a.repositoryCommandKey(s) {
 			t.Fatal(step.id, "changed the foreground or its pending input", a.keyboard, after)
 		}
 	}
@@ -131,7 +131,7 @@ func TestWorkspaceRepositoryCloseSelectsAdjacentRepositoryAndItsPage(t *testing.
 					t.Fatal(id, "wrong repository successor", r.Status)
 				}
 				before, after := workspace.WorkspaceFact.In(facts[0].Before), workspace.WorkspaceFact.In(facts[0].After)
-				if before.ActivePage != step.close.id || !before.RepositoryOpen || after.ActivePage != step.want.id || after.ActiveSourceID != a.repositoryCommandKey(a.current()) || after.ActiveRepository != a.current().repo.Identity() || after.RepositoryOpen || after.PageOpen {
+				if before.ActivePage != step.close.ID() || !before.RepositoryOpen || after.ActivePage != step.want.ID() || after.ActiveSourceID != a.repositoryCommandKey(a.current()) || after.ActiveRepository != a.current().repo.Identity() || after.RepositoryOpen || after.PageOpen {
 					t.Fatal(id, "incorrect repository-close receipt", before, after)
 				}
 				if a.prefs.ActiveRepo != a.current().repo.Location() {

@@ -4,31 +4,24 @@ package app
 // list behavior.
 
 import (
-	"fmt"
 	"xggit/internal/feature"
 	"xggit/internal/feature/presentation"
 
 	"xggit/internal/stdwidgets"
 )
 
-func (p *page) pageListTopDisabled() string {
-	if p == nil || p.restoreUnfinished() || p.searchWaiting() {
-		return "请等待页面恢复完成"
+func (p *page) listAccess() presentation.ListAccess {
+	if p == nil {
+		return presentation.ListAccess{Missing: true}
 	}
-	if p.behavior().top == nil {
-		return "当前页面没有可滚动的列表"
-	}
-	return ""
+	return presentation.ListAccess{Restoring: p.restoreUnfinished(), SearchPending: p.searchWaiting(), Bound: p.behavior().top != nil}
 }
-
+func (p *page) pageListTopDisabled() string { return p.listAccess().Disabled() }
 func (p *page) pageListTopPlan() (before, after feature.PresentationSummary, swap func(), err error) {
-	if reason := p.pageListTopDisabled(); reason != "" {
-		return before, after, nil, fmt.Errorf("%s", reason)
-	}
-	top := p.behavior().top(p)
-	before, after = presentation.Top(top.at)
-	swap = top.move
-	return
+	return p.listAccess().Plan(func() (feature.PresentationSummary, func()) {
+		top := p.behavior().top(p)
+		return top.at, top.move
+	})
 }
 
 // listTop is the reading position of a page's main list, and how to move that
@@ -52,11 +45,5 @@ func filesTop(p *page) listTop {
 		move: func() { p.installFilesState(p.files.MovedTo(stdwidgets.ListPosition{}, "")) }}
 }
 func todoTop(p *page) listTop {
-	todo := p.todoListValue()
-	return listTop{at: feature.PresentationSummary{Field: "todo", Size: todo.ListScroll, Serial: todo.FindReveal},
-		move: func() {
-			v := p.collaborationValue()
-			v.ListScroll, v.FindReveal = 0, 0
-			p.installCollaborationView(v)
-		}}
+	return listTop{at: p.todoListValue().Position(), move: func() { p.installCollaborationView(p.collaborationValue().ListAtTop()) }}
 }

@@ -49,10 +49,10 @@ func TestMarkdownHostRejectsReplacedBodyAndRestoreReports(t *testing.T) {
 }
 func TestMarkdownCodeCopyUsesActualCommandAndFrozenBlock(t *testing.T) {
 	a, _, p := operationFixture(t)
-	p.currentPath, p.sourceRev = "README.md", p.commit.OID
+	p.installPageState(p.WithPath("README.md").WithRevision(p.CommitID()))
 	p.fileBody = p.fileBody.WithRaw([]byte("# Code\n\n```go\nfmt.Println(1)\n```\n"))
 	p.fileBody = p.fileBody.WithOutline(parsedMarkdownTOC(p.fileBody.Text()))
-	p.preview = 2
+	p.installPageState(p.WithPreview(2))
 	installMarkdownViewFixture(p)
 	tt := ui.NewTester(func(c *ui.Context) { a.markdownPreview(c, p) }, 600, 400)
 	if err := tt.Click("复制代码"); err != nil {
@@ -63,7 +63,7 @@ func TestMarkdownCodeCopyUsesActualCommandAndFrozenBlock(t *testing.T) {
 	}
 	records := a.operationStore().Snapshot()
 	r, ok := a.UICommandResult(records[len(records)-1].Command.RequestID)
-	if !ok || r.CommandID != "clipboard.copy" || r.Status != "completed" || feature.ClipboardFact.In(*r.Target).Kind != "markdown-code" || r.Target.Path != p.currentPath || len(r.Receipts) != 1 {
+	if !ok || r.CommandID != "clipboard.copy" || r.Status != "completed" || feature.ClipboardFact.In(*r.Target).Kind != "markdown-code" || r.Target.Path != p.CurrentPath() || len(r.Receipts) != 1 {
 		t.Fatal("copy bypassed actual receipt", r)
 	}
 	if !tt.HasText("已复制") {
@@ -79,11 +79,11 @@ func TestMarkdownCodeCopyUsesActualCommandAndFrozenBlock(t *testing.T) {
 }
 func TestMarkdownReadingRestoreInstallsWithoutSemanticEvents(t *testing.T) {
 	a, _, p := operationFixture(t)
-	p.currentPath, p.sourceRev = "README.md", p.commit.OID
+	p.installPageState(p.WithPath("README.md").WithRevision(p.CommitID()))
 	p.fileBody = p.fileBody.WithRaw([]byte("# Header\n\n" + strings.Repeat("paragraph\n\n", 150) + "```mermaid\ngraph LR\n A --> B\n```\n"))
-	setBodySourceFixture(p, textCode(p.currentPath, p.fileBody.Raw()))
+	setBodySourceFixture(p, textCode(p.CurrentPath(), p.fileBody.Raw()))
 	p.fileBody = p.fileBody.WithOutline(parsedMarkdownTOC(p.fileBody.Text()))
-	p.preview = 2
+	p.installPageState(p.WithPreview(2))
 	installMarkdownViewFixture(p)
 	d := p.fileBody.Outline().Diagrams()[0]
 	p.fileBody = p.fileBody.WithDiagrams(map[string]string{diagramModeKey(d.Index, d.Key): "source"})
@@ -94,7 +94,7 @@ func TestMarkdownReadingRestoreInstallsWithoutSemanticEvents(t *testing.T) {
 	p.fileBody = p.fileBody.WithDiagrams(nil)
 	installMarkdownViewFixture(p)
 	copy := saved
-	p.detail.next.reading = &copy
+	p.detail.PendingDetail = p.detail.KeepReading(&copy)
 	restoreReadingPreview(p)
 	if p.fileBody.Outline().Target() != -1 || p.fileBody.Outline().Filter() != "saved filter" || !p.fileBody.Outline().Open() || diagramMode(p, d.Index, d.Key) != "source" || p.fileBody.Outline().Y() != 450 {
 		t.Fatal("reading snapshot lost")
@@ -107,9 +107,9 @@ func TestMarkdownReadingRestoreInstallsWithoutSemanticEvents(t *testing.T) {
 
 func TestPendingMarkdownDetailSnapshotIsReadOnlyWithoutGlobalError(t *testing.T) {
 	a, p, _ := readingFixture(t)
-	p.preview = 2
+	p.installPageState(p.WithPreview(2))
 	rememberDetail(p)
-	p.detail.next.selected = true
+	p.detail.PendingDetail = p.detail.ExpectSelection(true)
 	display := displayedDetailPage(p)
 	if display == p || !display.loadingSnapshot {
 		t.Fatal("fixture is not pending detail")
@@ -127,10 +127,10 @@ func TestPendingMarkdownDetailSnapshotIsReadOnlyWithoutGlobalError(t *testing.T)
 
 func TestEmptyClosedMarkdownCodeCopyPreservesNativeClipboardBehavior(t *testing.T) {
 	a, _, p := operationFixture(t)
-	p.currentPath, p.sourceRev = "README.md", p.commit.OID
+	p.installPageState(p.WithPath("README.md").WithRevision(p.CommitID()))
 	p.fileBody = p.fileBody.WithRaw([]byte("```go\n```\n"))
 	p.fileBody = p.fileBody.WithOutline(parsedMarkdownTOC(p.fileBody.Text()))
-	p.preview = 2
+	p.installPageState(p.WithPreview(2))
 	installMarkdownViewFixture(p)
 	tt := ui.NewTester(func(c *ui.Context) { a.markdownPreview(c, p) }, 600, 400)
 	a.clipboard.services.WriteClipboard("sentinel")

@@ -52,7 +52,7 @@ func TestHistoryLocateMembershipAcrossFolds(t *testing.T) {
 func TestHistoryFilterInterruptedSingleRetry(t *testing.T) {
 	a, p, _ := readingFixture(t)
 	p.filterRunning = true
-	p.restoreQueryStatus(&QueryFailure{Kind: "history", Status: "interrupted", Error: "context canceled", Query: p.timeline.Query()}, nil)
+	p.queries = history.RestoreQueries(&QueryFailure{Kind: "history", Status: "interrupted", Error: "context canceled", Query: p.timeline.Query()}, nil)
 	p.primaryJob.Err = "context canceled"
 	var v historyview.Values
 	tt := ui.NewTester(func(c *ui.Context) { v = a.projectHistory(c, a.current(), p).model.Values() }, 1100, 400)
@@ -62,7 +62,7 @@ func TestHistoryFilterInterruptedSingleRetry(t *testing.T) {
 	}
 	failure := p.queries.Failed()
 	failure.Status, failure.Error = "failed", "real failure"
-	p.restoreQueryStatus(failure, nil)
+	p.queries = history.RestoreQueries(failure, nil)
 	tt.Frame()
 	if v.Progress != "筛选失败" || !strings.Contains(v.ProgressAction.Tooltip, "real failure") || len(v.JobControls) > 0 {
 		t.Fatalf("failure retry %q %v", v.JobError, v.ProgressAction)
@@ -86,7 +86,7 @@ func TestHistoryLocateMembershipAndPausedPreview(t *testing.T) {
 	if p.timeline.Len() != 2100 || !p.timeline.Commits()[2000].SummaryOnly {
 		t.Fatal("need compact history")
 	}
-	original := p.commit.OID
+	original := p.CommitID()
 	q := make(chan func(), 50)
 	a.uiPost = func(fn func()) { q <- fn }
 	var frame historyFrame
@@ -159,7 +159,7 @@ func TestHistoryLocateMembershipAndPausedPreview(t *testing.T) {
 		run(historyMenuInput{Mode: "expression", Query: cmdexec.Text("/message only-in-body-0100")})
 		run(historyMenuInput{Direction: "next"})
 		row := frame.model.Row(2000)
-		if p.timeline.Find().Current != row.OID || p.historyRevealIndex != 2000 || !row.BodyMatch || !strings.Contains(row.FindPreview, "only-in-body-0100") || !s.suspension.Paused() || p.enrich.state.Progress().Done != 0 || p.commit.OID != original || !p.timeline.Commits()[2000].SummaryOnly {
+		if p.timeline.Find().Current != row.OID || p.historyRevealIndex != 2000 || !row.BodyMatch || !strings.Contains(row.FindPreview, "only-in-body-0100") || !s.suspension.Paused() || p.enrich.state.Progress().Done != 0 || p.CommitID() != original || !p.timeline.Commits()[2000].SummaryOnly {
 			t.Fatal("missing targeted preview", row.FindPreview, row.BodyMatch, p.scan.tracking.Pending(), p.enrich.state.Progress().Done)
 		}
 		run(historyMenuInput{Mode: "clear"})
@@ -174,7 +174,7 @@ func TestHistoryLocateWakeOwnership(t *testing.T) {
 	readRun(t, a, wait, "history.filters.clear", cmdexec.Empty{})
 	readRun(t, a, wait, "todo.open", cmdexec.Empty{})
 	other := a.current().current()
-	readRun(t, a, wait, "page.activate", cmdexec.Address{Page: p.id})
+	readRun(t, a, wait, "page.activate", cmdexec.Address{Page: p.ID()})
 	q := make(chan func(), 32)
 	a.uiPost = func(fn func()) { q <- fn }
 	t.Cleanup(a.stopHistoryWake)
@@ -205,12 +205,12 @@ func TestHistoryLocateWakeOwnership(t *testing.T) {
 		t.Fatal("stale timer consumed new query")
 	}
 	old := queued()
-	readRun(t, a, wait, "page.activate", cmdexec.Address{Page: other.id})
+	readRun(t, a, wait, "page.activate", cmdexec.Address{Page: other.ID()})
 	old()
 	if a.historyWake != nil || p.scan.task.Busy {
 		t.Fatal("inactive page started a scan")
 	}
-	readRun(t, a, wait, "page.activate", cmdexec.Address{Page: p.id})
+	readRun(t, a, wait, "page.activate", cmdexec.Address{Page: p.ID()})
 	for p.historyLocate().status == "running" {
 		queued()()
 	}

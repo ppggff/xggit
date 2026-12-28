@@ -92,7 +92,7 @@ func TestHistoryFullScanPausedPaginationAndResume(t *testing.T) {
 	if !p.timeline.More() {
 		t.Fatal("expected page", p.timeline.Len(), p.timeline.Query())
 	}
-	original := p.commit.OID
+	original := p.CommitID()
 	queue := make(chan func(), 20)
 	a.uiPost = func(fn func()) { queue <- fn }
 	tt := ui.NewTester(func(c *ui.Context) { a.advanceHistoryWorkers(c) }, 980, 400)
@@ -129,8 +129,8 @@ func TestHistoryFullScanPausedPaginationAndResume(t *testing.T) {
 		tick()
 	}
 	if p.scan.tracking.Result() != matches || matches.ID(0) != p.timeline.Find().Current || p.historyRevealIndex != 1 ||
-		!strings.Contains(p.timeline.Commits()[1].Message, "body token") || p.commit.OID != original || !a.current().suspension.Paused() {
-		t.Fatalf("reveal %d %v %s", p.historyRevealIndex, p.scan.tracking.Failure(), p.commit.OID)
+		!strings.Contains(p.timeline.Commits()[1].Message, "body token") || p.CommitID() != original || !a.current().suspension.Paused() {
+		t.Fatalf("reveal %d %v %s", p.historyRevealIndex, p.scan.tracking.Failure(), p.CommitID())
 	}
 	tt.Frame()
 	readRun(t, a, wait, "history.background", backgroundInput{Mode: "resume"})
@@ -472,14 +472,14 @@ func testHistoryNativePreviousWaitsForFullList(t *testing.T, leavePage bool) {
 	if leavePage {
 		readRun(t, a, wait, "todo.open", cmdexec.Empty{})
 		other = a.current().current()
-		readRun(t, a, wait, "page.activate", cmdexec.Address{Page: p.id})
+		readRun(t, a, wait, "page.activate", cmdexec.Address{Page: p.ID()})
 	}
 	a.prefs.HistoryBatch, a.prefs.AutoHistoryLimit = 1, 0
 	readRun(t, a, wait, "history.filters.clear", cmdexec.Empty{})
 	if !p.timeline.More() || p.timeline.Len() != 1 {
 		t.Fatal("expected a single loaded row")
 	}
-	selected := p.commit.OID
+	selected := p.CommitID()
 	oldest := recentTagGit(t, a, "rev-parse", "HEAD^")
 	queue := make(chan func(), 32)
 	a.uiPost = func(fn func()) { queue <- fn }
@@ -498,8 +498,8 @@ func testHistoryNativePreviousWaitsForFullList(t *testing.T, leavePage bool) {
 		t.Fatalf("previous moved on a provisional result: %+v, %+v", got, p.timeline.Find())
 	}
 	if other != nil {
-		readRun(t, a, wait, "page.activate", cmdexec.Address{Page: other.id})
-		readRun(t, a, wait, "page.activate", cmdexec.Address{Page: p.id})
+		readRun(t, a, wait, "page.activate", cmdexec.Address{Page: other.ID()})
+		readRun(t, a, wait, "page.activate", cmdexec.Address{Page: p.ID()})
 		oldest = ""
 	}
 	deadline := time.After(8 * time.Second)
@@ -512,7 +512,7 @@ func testHistoryNativePreviousWaitsForFullList(t *testing.T, leavePage bool) {
 		}
 	}
 	if p.historyLocate().status != "complete" || p.scan.tracking.Result().Len() != 2 || p.scan.tracking.Pending() != "" ||
-		p.timeline.Find().Current != oldest || p.commit.OID != selected {
+		p.timeline.Find().Current != oldest || p.CommitID() != selected {
 		t.Fatalf("wrong complete locate target or selection: %+v, wanted %s", p.timeline.Find(), oldest)
 	}
 }

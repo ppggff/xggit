@@ -4,7 +4,9 @@ package app
 // publishing an inspection as a new tab.
 
 import (
+	"xggit/internal/feature/cli"
 	"xggit/internal/feature/navigator"
+	"xggit/internal/feature/pages"
 
 	"xggit/internal/feature"
 	"xggit/internal/pagekind"
@@ -12,108 +14,45 @@ import (
 )
 
 func (s *savedPage) target() readtarget.ReadingTarget {
-	return readtarget.ReadingTarget{Comparison: s.Comparison, Scope: s.Scope, SinglePath: s.SinglePath, Side: s.Side}
+	return readReadingDestinationFields(s).Target()
 }
 func saveTarget(s *savedPage, v readtarget.ReadingTarget) {
-	s.Comparison, s.Scope, s.SinglePath, s.Side = v.Comparison, v.Scope, v.SinglePath, v.Side
+	writeReadingDestinationFields(s, readReadingDestinationFields(s).WithReading(v))
 }
-
-// While a commit of a comparison is inspected, the page state follows the
-// clicked row and the original target stays in the checkpoint.
 func (p *page) persistentTarget() readtarget.ReadingTarget {
-	if under, ok := p.compare.Visit(); ok {
-		return under.Target
-	}
-	return p.ReadingTarget
+	return p.compare.PersistentTarget(p.ReadingTarget())
 }
-
-// The file shown in a diff may have a different name from the selected row.
-type displayedTarget struct {
-	kind, commit, old, new, scope, path, version, side string
-	listPath                                           string // The change row, including on the pre-rename side.
+func (p *page) displayedReading() cli.ReadingAddress { return p.readingOnSide("") }
+func (p *page) readingOnSide(side string) cli.ReadingAddress {
+	v := cli.DisplayedReading{Commit: p.CommitID(), Old: p.Comparison().Old, New: p.Comparison().New, Scope: p.Scope(), Path: p.CurrentPath(),
+		SourcePath: p.SourcePath(), Revision: p.SourceRevision(), Preview: p.Preview(), Source: p.hasSource(), Diff: p.hasDiff()}
+	return v.OnSide(side, func() bool { return p.fileBodyReadingValue().Diff.OldActive }, func(old bool) (string, string) { return automationDiffSource(p, old) })
 }
-
-func (p *page) displayedReading() displayedTarget {
-	return p.readingOnSide("")
-}
-
-// A selection or mark may refer to the opposite side of the displayed diff.
-// Resolve its path and revision together without moving the live cursor.
-func (p *page) readingOnSide(side string) displayedTarget {
-	d := displayedTarget{kind: "commit", commit: p.commit.OID, old: p.Comparison.Old, new: p.Comparison.New, scope: p.Scope, listPath: p.currentPath}
-	switch {
-	case p.preview == 1 && p.hasSource():
-		d.kind, d.path, d.version = "source", p.sourcePath, p.sourceRev
-	case p.hasDiff():
-		if side == "" {
-			side = "new"
-			if p.fileBodyReadingValue().Diff.OldActive {
-				side = "old"
-			}
-		}
-		if side != "new" && side != "old" {
-			return displayedTarget{}
-		}
-		d.kind, d.side = "diff", side
-		d.version, d.path = automationDiffSource(p, side == "old")
-	case p.currentPath != "":
-		d.kind, d.path = "file", p.currentPath
-	}
-	return d
-}
-
 func (p *page) navigationTarget() readtarget.ReadingTarget {
-	t := p.persistentTarget()
-	if t.Comparison.Old == "" && t.SinglePath == "" {
-		t.SinglePath = p.currentPath
-		if t.SinglePath == "" && p.files.Len() == 1 {
-			t.SinglePath = p.files.First().Path
-		}
-	}
-	return t
+	return p.NavigationTarget(p.persistentTarget(), p.files.Len(), func() string { return p.files.First().Path })
 }
-
-// readingKey is the single in-memory equivalence relation. The serialized
-// locator is deliberately unchanged; older checkpoints can spell a file
-// as either {New: revision} or {Old: revision, New: revision}.
-type readingKey struct {
-	common, worktree string
-	kind             pagekind.Kind
-	locator, path    string
-}
-
-func keyForReading(common, worktree string, kind pagekind.Kind, locator, path string, value *navPageTarget) readingKey {
-	return readingKey{common, worktree, kind, navigator.ReadingLocator(kind, locator, path, value), path}
-}
-
-func (p *page) readingKey() readingKey {
+func (p *page) readingKey() navigator.ReadingKey {
 	id := pageIdentityFor(p)
-	return keyForReading(p.repo.Identity(), p.repo.Path, p.kind, id.key, id.path, id.target)
+	return navigator.KeyForReading(p.repo.Identity(), p.repo.Path, p.Kind(), id.key, id.path, id.target)
 }
-func recentReadingKey(v navVisit) readingKey {
-	return keyForReading(v.Common, v.Worktree, v.PageKind, v.Target, v.Path, v.PageTarget)
-}
-func (k readingKey) matches(p *page) bool {
-	if k.locator == "" || p == nil || p.repo == nil || k.kind != p.kind || k.common != p.repo.Identity() || k.worktree != p.repo.Path {
-		return false
+func (p *page) savedReaderLocation() string {
+	if saved := pendingPageTarget(p); saved != nil {
+		return saved.Path
 	}
-	if saved := pendingPageTarget(p); saved != nil && saved.Path != "" && saved.Path != p.repo.Location() {
-		return false
-	}
-	return k == p.readingKey()
+	return ""
 }
-func preferReader(s *session, best, p *page) bool {
-	return best == nil || p == s.current() || best != s.current() && readingPending(best) && !readingPending(p)
+func (p *page) matchesReading(k navigator.ReadingKey) bool {
+	return p != nil && k.Matches(p.repo, p.Kind(), p.savedReaderLocation, p.readingKey)
 }
 
 // Both explicit navigation and receipt-driven recents need the same virtual
 // target for a history selection. It never becomes an installed page.
 func (a *App) comparisonVisitPage(p *page) *page {
-	if p.kind == pagekind.Compare {
+	if p.Kind() == pagekind.Compare {
 		return p
 	}
 	t := readtarget.ReadingTarget{Comparison: p.persistentTarget().Comparison}
-	return &page{pageState: pageState{kind: pagekind.Compare, repo: p.repo, ReadingTarget: t, title: a.short(t.Comparison.Old) + " ↔ " + a.short(t.Comparison.New)}}
+	return pageProjection(p.repo, pages.State{}.WithKind(pagekind.Compare).WithTarget(t).WithTitle(a.short(t.Comparison.Old)+" ↔ "+a.short(t.Comparison.New)))
 }
 
 func (v *visit) restoreTarget(saved *savedPage) {
@@ -123,16 +62,18 @@ func (v *visit) restoreTarget(saved *savedPage) {
 // A commit of a comparison has its own list of files, not the one file that
 // the comparison may be limited to.
 func (p *page) unlimitTarget() {
-	target := p.ReadingTarget
+	target := p.ReadingTarget()
 	target.SinglePath = ""
-	p.pageState = p.withTarget(target)
+	p.installPageState(p.WithTarget(target))
 }
 
 func (p *page) configureReading(next feature.ConfigurationSummary, swap bool) {
-	p.installTarget(p.ReadingTarget.Configured(next.Comparison, next.Scope, swap, p.file))
+	p.installTarget(p.ReadingTarget().Configured(next.Comparison, next.Scope, swap, p.File()))
 }
 
 func (p *page) installTarget(next readtarget.ReadingTarget) {
-	title := p.ReadingTarget.FileTitle(p.title, next)
-	p.pageState = p.withTitle(title).withTarget(next)
+	title := p.ReadingTarget().FileTitle(p.Title(), next)
+	p.installPageState(p.WithTitle(title).WithTarget(next))
 }
+
+func (s *session) showsReader(p *page) bool { return s.current() == p }

@@ -87,8 +87,8 @@ func TestNarrowFileListPrioritizesNames(t *testing.T) {
 	a := &App{prefs: defaults()}
 	p := newPage(&gitread.Repo{}, "history", "history")
 	a.sessions = workspacenav.Of(&session{repo: p.repo, pages: workspacenav.Of(p)})
-	p.files = p.files.WithFiles([]gitread.File{{Path: "build-functions.sh", Status: "M", Stats: &gitread.LineStats{Added: 4, Deleted: 4}}}, p.mode == 1)
-	p.files = p.files.Arranged(p.mode == 1, true)
+	p.files = p.files.WithFiles([]gitread.File{{Path: "build-functions.sh", Status: "M", Stats: &gitread.LineStats{Added: 4, Deleted: 4}}}, p.Mode() == 1)
+	p.files = p.files.Arranged(p.Mode() == 1, true)
 	tt := ui.NewTester(func(c *ui.Context) { a.filesView(c, p) }, 180, 300)
 	tt.Frame()
 	if tt.HasText("行数") {
@@ -125,15 +125,15 @@ func TestReadingLayoutMatrixKeepsControlsReachable(t *testing.T) {
 							p.timeline = p.timeline.WithCommits(append(p.timeline.Commits(), co))
 						}
 						p.timeline = p.timeline.WithGraph(graph.Build(p.timeline.Commits(), nil))
-						p.commit = p.timeline.Commits()[0]
-						p.timeline = p.timeline.Adding(p.commit.OID)
+						p.installPageState(p.WithCommit(p.timeline.Commits()[0]))
+						p.timeline = p.timeline.Adding(p.CommitID())
 						p.timeline = p.timeline.WithRow(0)
-						p.Comparison = gitread.Comparison{Old: p.timeline.ID(1), New: p.commit.OID}
-						p.files = p.files.WithFiles([]gitread.File{{Path: "src/long-directory/source_file.go", Status: "M", Stats: &gitread.LineStats{Added: 4, Deleted: 4}}}, p.mode == 1)
-						p.files = p.files.Arranged(p.mode == 1, true)
+						p.installPageState(p.WithComparison(gitread.Comparison{Old: p.timeline.ID(1), New: p.CommitID()}))
+						p.files = p.files.WithFiles([]gitread.File{{Path: "src/long-directory/source_file.go", Status: "M", Stats: &gitread.LineStats{Added: 4, Deleted: 4}}}, p.Mode() == 1)
+						p.files = p.files.Arranged(p.Mode() == 1, true)
 						setFileIdentity(p, p.files.Files()[0])
-						setBodySourceFixture(p, textCode(p.currentPath, []byte("package demo\n"+strings.Repeat("// a readable source line\n", 40))))
-						p.preview = 1
+						setBodySourceFixture(p, textCode(p.CurrentPath(), []byte("package demo\n"+strings.Repeat("// a readable source line\n", 40))))
+						p.installPageState(p.WithPreview(1))
 						installFileBodyFixture(p)
 						tt := ui.NewTester(a.view, width, height)
 						tt.SetLocale(locale)

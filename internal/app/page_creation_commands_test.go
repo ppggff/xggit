@@ -94,11 +94,11 @@ func TestPageCreationCommandsPublishAndKeepRepositoryReadonly(t *testing.T) {
 			before := viewerFingerprint(t, origin.repo.Path)
 			r := readRun(t, a, wait, id, args)
 			p := s.current()
-			if p == origin || string(p.kind) != want || len(r.Receipts) == 0 || r.Receipts[0].Effects[0].Kind != "page.created" || origin.timeline.Draft().Text() != "unsubmitted origin draft" {
+			if p == origin || string(p.Kind()) != want || len(r.Receipts) == 0 || r.Receipts[0].Effects[0].Kind != "page.created" || origin.timeline.Draft().Text() != "unsubmitted origin draft" {
 				t.Fatal(r)
 			}
 			created := feature.LifecycleFact.In(r.Receipts[0].Effects[0].After)
-			if created.PageID != p.id || created.PageKind != want {
+			if created.PageID != p.ID() || created.PageKind != want {
 				t.Fatal("creation fact target differs", created)
 			}
 			for _, task := range r.Tasks {
@@ -117,7 +117,7 @@ func TestPageCreationCommandsPublishAndKeepRepositoryReadonly(t *testing.T) {
 			}
 			switch id {
 			case "file.history", "file.blame", "workspace.open", "stash.open", "submodule.open", "comparison.pin", "artifact.open":
-				readRun(t, a, wait, "page.activate", cmdexec.Address{Page: origin.id})
+				readRun(t, a, wait, "page.activate", cmdexec.Address{Page: origin.ID()})
 				again := readRun(t, a, wait, id, args)
 				if s.current() != p || s.pages.Len() != 2 || again.Receipts[0].Effects[0].Kind != "page.activated" {
 					t.Fatal("reopening did not reuse the original page", id, s.pages.Len())
@@ -125,7 +125,7 @@ func TestPageCreationCommandsPublishAndKeepRepositoryReadonly(t *testing.T) {
 			}
 			encoded, _ := json.Marshal(capturePage(p))
 			var snapshot savedPage
-			if err := json.Unmarshal(encoded, &snapshot); err != nil || snapshot.PageID != p.id {
+			if err := json.Unmarshal(encoded, &snapshot); err != nil || snapshot.PageID != p.ID() {
 				t.Fatal("creation snapshot lost identity", err)
 			}
 		})
@@ -151,7 +151,7 @@ func TestPageCreationBackgroundAndRetiredSource(t *testing.T) {
 			case <-time.After(10 * time.Second):
 				t.Fatal("missing stash read")
 			}
-			a.ExecuteUICommand(a.pageCommandRequest("page.activate", string(cmdexec.EncodeArgs(cmdexec.Address{Page: other.id}))))
+			a.ExecuteUICommand(a.pageCommandRequest("page.activate", string(cmdexec.EncodeArgs(cmdexec.Address{Page: other.ID()}))))
 			s.workJob = cmdexec.Slot{Busy: true}
 			s.locateJob = cmdexec.Slot{Busy: true}
 			s.recentJob = cmdexec.Slot{Busy: true}
@@ -188,20 +188,24 @@ func TestPageCreationPageOwnedFileAndRecordedOtherWorktree(t *testing.T) {
 		t.Fatal(err)
 	}
 	q := newPage(r, "other worktree source", "compare")
-	q.sourceRev = r.Head
-	q.currentPath = "README.md"
-	q.Comparison.New = r.Head
+	q.installPageState(q.WithRevision(r.Head))
+	q.installPageState(q.WithPath("README.md"))
+	{
+		updatedComparison := q.Comparison()
+		updatedComparison.New = r.Head
+		q.installPageState(q.WithComparison(updatedComparison))
+	}
 	s.pages.Append(q)
 	s.pages.SelectAt(1)
-	readRun(t, a, wait, "file.blame", tabExample{Repository: s.repo.Identity(), Page: q.id, Path: "README.md", Revision: r.Head})
+	readRun(t, a, wait, "file.blame", tabExample{Repository: s.repo.Identity(), Page: q.ID(), Path: "README.md", Revision: r.Head})
 	if s.current().repo.Path != r.Path || s.repo.Path == r.Path {
 		t.Fatal("page-owned file read used session worktree")
 	}
 	readRun(t, a, wait, "workspace.open", cmdexec.Empty{})
-	if s.current().repo.Path != r.Path || s.current().kind != "working" {
+	if s.current().repo.Path != r.Path || s.current().Kind() != "working" {
 		t.Fatal("workspace did not use explicit source worktree")
 	}
-	a.ExecuteUICommand(a.pageCommandRequest("page.activate", string(cmdexec.EncodeArgs(cmdexec.Address{Page: p.id}))))
+	a.ExecuteUICommand(a.pageCommandRequest("page.activate", string(cmdexec.EncodeArgs(cmdexec.Address{Page: p.ID()}))))
 	record := search.Record{Worktree: r.Path, Mode: "history", Query: gitread.Query{Tips: []string{r.Head}, Text: "First", Kind: "提交信息"}}
 	record.ID = record.Identified().ID
 	a.prefs.Searches[recordKey(s.repo)] = []search.Record{record}
@@ -232,13 +236,13 @@ func TestPageCreationSidebarAndNestedCodeSearchKeepOneCommand(t *testing.T) {
 	}
 	count := a.commands.Len()
 	r := readRun(t, a, wait, "sidebar.navigate", sidebarInput{Direction: "activate", Target: key})
-	if a.commands.Len() != count+1 || s.current().kind != "working" || !reflect.DeepEqual(lifecycleFacts(r), []string{"sidebar.cursor.applied", "page.created"}) || p.sidebar.Cursor() != key {
+	if a.commands.Len() != count+1 || s.current().Kind() != "working" || !reflect.DeepEqual(lifecycleFacts(r), []string{"sidebar.cursor.applied", "page.created"}) || p.sidebar.Cursor() != key {
 		t.Fatal("sidebar nested or bypassed creation", r)
 	}
-	a.ExecuteUICommand(a.pageCommandRequest("page.activate", string(cmdexec.EncodeArgs(cmdexec.Address{Page: p.id}))))
+	a.ExecuteUICommand(a.pageCommandRequest("page.activate", string(cmdexec.EncodeArgs(cmdexec.Address{Page: p.ID()}))))
 	count = a.commands.Len()
 	r = readRun(t, a, wait, "history.search", historyMenuInput{Kind: "code", Query: cmdexec.Text("new"), Regexp: cmdexec.Bool(false)})
-	if a.commands.Len() != count+1 || r.CommandID != "history.search" || s.current().kind != "search" || !reflect.DeepEqual(lifecycleFacts(r), []string{"history.inputs.applied", "page.created"}) {
+	if a.commands.Len() != count+1 || r.CommandID != "history.search" || s.current().Kind() != "search" || !reflect.DeepEqual(lifecycleFacts(r), []string{"history.inputs.applied", "page.created"}) {
 		t.Fatal("code search nested or bypassed", r)
 	}
 }
@@ -294,7 +298,7 @@ func TestPageCreationBackgroundHistoryKeepsForegroundJobs(t *testing.T) {
 			s.workJob = cmdexec.Slot{Busy: true}
 			s.locateJob = cmdexec.Slot{Busy: true, Err: "keep location"}
 			s.recentJob = cmdexec.Slot{Busy: true}
-			args := historyExample{Page: p.id}
+			args := historyExample{Page: p.ID()}
 			switch id {
 			case "file.history":
 				args.Path, args.Revision = "README.md", p.repo.Head
@@ -325,8 +329,8 @@ func TestPageCreationExplicitStashUsesSourceWorktree(t *testing.T) {
 	q := newPage(r, "other worktree", "compare")
 	s.pages.Append(q)
 	s.pages.SelectAt(1)
-	result := readRun(t, a, wait, "stash.open", tabExample{Page: q.id, Target: s.stashes[0].Name})
-	if result.Target.Owner.Worktree != r.Path || s.current().repo.Path != r.Path || s.current().kind != "stash" {
+	result := readRun(t, a, wait, "stash.open", tabExample{Page: q.ID(), Target: s.stashes[0].Name})
+	if result.Target.Owner.Worktree != r.Path || s.current().repo.Path != r.Path || s.current().Kind() != "stash" {
 		t.Fatal("stash ignored its explicit source worktree", result)
 	}
 }
@@ -353,7 +357,7 @@ func TestPageCreationMainRestoresCancellationAndNavigationFacts(t *testing.T) {
 	two := currentVisit(p)
 	s.navigation = trailFixture([]visit{one, two}, 1)
 	r := a.ExecuteUICommand(a.pageCommandRequest("navigation.back", `{}`))
-	if r.Status != "accepted" || p.commit.OID != first || feature.LifecycleFact.In(r.Receipts[0].Effects[0].After).Revision != first || !p.timeline.Selected().Has(first) {
+	if r.Status != "accepted" || p.CommitID() != first || feature.LifecycleFact.In(r.Receipts[0].Effects[0].After).Revision != first || !p.timeline.Selected().Has(first) {
 		t.Fatal("navigation receipt/model describe the old target", r)
 	}
 	if saved := capturePage(p); saved.Commit != first || saved.CurrentPath != "" {
@@ -363,7 +367,7 @@ func TestPageCreationMainRestoresCancellationAndNavigationFacts(t *testing.T) {
 		t.Fatal(done)
 	}
 	r = readRun(t, a, wait, "navigation.forward", cmdexec.Empty{})
-	if feature.LifecycleFact.In(r.Receipts[0].Effects[0].After).Revision != second || p.commit.OID != second {
+	if feature.LifecycleFact.In(r.Receipts[0].Effects[0].After).Revision != second || p.CommitID() != second {
 		t.Fatal(r)
 	}
 }
@@ -386,7 +390,7 @@ func TestPageCreationSearchIconAndRunUseStableCommands(t *testing.T) {
 	if r.CommandID != "results.open" || r.Status != "completed" || r.Receipts[0].Effects[0].Kind != "page.created" {
 		t.Fatal(r)
 	}
-	a.ExecuteUICommand(a.pageCommandRequest("page.activate", string(cmdexec.EncodeArgs(cmdexec.Address{Page: p.id}))))
+	a.ExecuteUICommand(a.pageCommandRequest("page.activate", string(cmdexec.EncodeArgs(cmdexec.Address{Page: p.ID()}))))
 	pages := s.pages.Len()
 	r = readRun(t, a, wait, "history.search", historyMenuInput{Query: cmdexec.Text(""), Kind: "code"})
 	if len(p.search.Matches()) != 0 || s.pages.Len() != pages || !reflect.DeepEqual(lifecycleFacts(r), []string{"history.inputs.applied"}) {
@@ -428,14 +432,14 @@ func TestComparisonPinFormChecksBoundPage(t *testing.T) {
 	d, _ := a.formDefinition("comparison.pin")
 	a.selectPanelCommand(d.ID)
 	bind := func(target *page) {
-		a.commandPanel.State = a.commandPanel.WithField("page", target.id)
+		a.commandPanel.State = a.commandPanel.WithField("page", target.ID())
 		a.bindPanelPage()
 	}
 	bind(p)
 	if reason := a.commandFormDisabled(d); reason != "" {
 		t.Fatal("valid explicit target disabled", reason)
 	}
-	readRun(t, a, wait, "page.activate", cmdexec.Address{Page: p.id})
+	readRun(t, a, wait, "page.activate", cmdexec.Address{Page: p.ID()})
 	bind(other)
 	if a.commandFormDisabled(d) == "" {
 		t.Fatal("empty target inherited foreground selection")

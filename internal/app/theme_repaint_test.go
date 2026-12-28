@@ -3,6 +3,7 @@ package app
 import (
 	"encoding/json"
 	"testing"
+	"xggit/internal/feature/workspace"
 
 	"github.com/egoist/mygo/ui"
 
@@ -17,7 +18,7 @@ func TestRestoredPreviewIsShown(t *testing.T) {
 	a.refreshTheme()
 	themeRun(t, a, "theme.editor", themeExample{Target: "accent-dark"})
 	themeRun(t, a, "theme.edit", themeExample{Role: "ui.Background", Color: "#102030"})
-	a.resume = &workspaceRuntime{inputs: map[string]inputPosition{}}
+	a.resume = &workspaceRuntime{input: workspace.NewInputs(map[string]inputPosition{}, "", nil, "")}
 	data, err := a.workspaceSnapshot()
 	if err != nil {
 		t.Fatal(err)

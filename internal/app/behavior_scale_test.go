@@ -135,7 +135,7 @@ func BenchmarkLargeRepository(b *testing.B) {
 		y    float32 // inside the page's main list or text
 	}{{"file", 500}, {"history", 250}, {"blame", 500}} {
 		if i > 0 {
-			run("page.activate", fmt.Sprintf(`{"page":%q}`, r.a.current().pages.At(i-1).id))
+			run("page.activate", fmt.Sprintf(`{"page":%q}`, r.a.current().pages.At(i-1).ID()))
 		}
 		b.Run("read/"+page.name, func(b *testing.B) {
 			for range b.N {
@@ -183,7 +183,7 @@ func BenchmarkOpenLargeRepository(b *testing.B) {
 				b.StopTimer()
 				p := r.a.current().current()
 				if p.primaryJob.Err != "" || p.detailJob.Err != "" || p.fileJob.Err != "" ||
-					kind == "file" && (p.currentPath != "large.txt" || !p.hasSource()) ||
+					kind == "file" && (p.CurrentPath() != "large.txt" || !p.hasSource()) ||
 					kind == "history" && p.timeline.Len() == 0 ||
 					kind == "blame" && p.blame.Count() != 50000 {
 					b.Fatalf("first %s frame unavailable: %s %s %s", kind, p.primaryJob.Err, p.detailJob.Err, p.fileJob.Err)

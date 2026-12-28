@@ -1,9 +1,10 @@
 package app
 
 import (
-	"github.com/egoist/mygo/ui/editor"
 	"testing"
 	"xggit/internal/stdreader"
+
+	"github.com/egoist/mygo/ui/editor"
 )
 
 func TestFileBodyDocumentPublishesOriginalGitPayloadAndSurvivesNativeMutation(t *testing.T) {
@@ -15,7 +16,7 @@ func TestFileBodyDocumentPublishesOriginalGitPayloadAndSurvivesNativeMutation(t 
 	document := p.bodyDocumentValue()
 	values := document.Values()
 	patch, ok := document.Patch()
-	if !ok || !values.FullPatch || values.Source != bodyTextForTest(t, p, "source") || values.SourcePath != p.sourcePath || len(patch.Hunks) == 0 || len(document.Headers()) == 0 {
+	if !ok || !values.FullPatch || values.Source != bodyTextForTest(t, p, "source") || values.SourcePath != p.SourcePath() || len(patch.Hunks) == 0 || len(document.Headers()) == 0 {
 		t.Fatal("actual payload lost original Git document", values)
 	}
 	native := &stdreader.DiffState{DiffState: editor.DiffState{}}

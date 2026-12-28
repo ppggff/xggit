@@ -8,13 +8,14 @@ import (
 	"testing"
 	"time"
 
-	"github.com/egoist/mygo/ui/editor"
 	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
 	"xggit/internal/operation"
 	"xggit/internal/stdreader"
 	"xggit/internal/workspacenav"
 	"xggit/internal/workspacesnapshot"
+
+	"github.com/egoist/mygo/ui/editor"
 )
 
 func TestMutableReadingThroughWorkspaceRestore(t *testing.T) {
@@ -42,9 +43,9 @@ func TestMutableReadingThroughWorkspaceRestore(t *testing.T) {
 				if scope == "staged" {
 					readRun(t, a, wait, "comparison.configure", compareExample{Scope: scope})
 				}
-				readRun(t, a, wait, "file.select", fileSelectionInput{Page: p.id, Path: "README.md"})
+				readRun(t, a, wait, "file.select", fileSelectionInput{Page: p.ID(), Path: "README.md"})
 				if p.fileBody.Text() != first || !p.hasDiff() {
-					t.Fatal("missing working file", p.Scope, p.sourceRev, p.fileBody.Text())
+					t.Fatal("missing working file", p.Scope(), p.SourceRevision(), p.fileBody.Text())
 				}
 				pose := p.fileBody.Reading()
 				pos := stdreader.ReadingState{Selections: []editor.Selection{{Anchor: 7, Head: 10}}, Find: "needle", GoToText: "4", FindScope: []editor.Selection{{Anchor: 1, Head: 2}}, InSelection: true, AnchorLine: 1, Y: 17}
@@ -53,10 +54,10 @@ func TestMutableReadingThroughWorkspaceRestore(t *testing.T) {
 				pose.Diff.HasSelection = true
 				pose.Diff.Y = 19
 				p.fileBody = p.fileBody.WithReading(pose)
-				p.preview = 2
+				p.installPageState(p.WithPreview(2))
 				p.fileBody = p.fileBody.WithPanel(true, "saved filter", p.fileBody.Outline().Target()).Scrolled(p.fileBody.Outline().X(), 450, false)
 				a.captureSessions()
-				data, err := json.Marshal(encodeAppSavedSession(a.prefs.OpenSessions[0]))
+				data, err := json.Marshal(checkpoints.session.Encoded(a.prefs.OpenSessions[0]))
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -64,7 +65,7 @@ func TestMutableReadingThroughWorkspaceRestore(t *testing.T) {
 				if err = json.Unmarshal(data, &wire); err != nil {
 					t.Fatal(err)
 				}
-				saved := decodeAppSavedSession(wire)
+				saved := checkpoints.session.Decoded(wire)
 				if change == "legacy" { // Round-trip the v2 reading fields known to the previous build.
 					reading := saved.Pages[saved.Active].Reading
 					reading.SourceDigest, reading.DiffDigest = "", ""
@@ -116,15 +117,15 @@ func TestMutableReadingThroughWorkspaceRestore(t *testing.T) {
 						t.Fatal("restore timed out")
 					}
 				}
-				if string(q.fileBody.Raw()) != next || q.id != p.id || b.commands.Len() != 0 {
-					t.Fatalf("restore target: %s/%q %s", q.Scope, q.fileBody.Raw(), b.error)
+				if string(q.fileBody.Raw()) != next || q.ID() != p.ID() || b.commands.Len() != 0 {
+					t.Fatalf("restore target: %s/%q %s", q.Scope(), q.fileBody.Raw(), b.error)
 				}
 				wantScroll := float32(0)
 				if change == "same" || change == "opposite-side" {
 					wantScroll = 450
 				}
-				if q.preview != 2 || q.fileBody.Outline().Y() != wantScroll || !q.fileBody.Outline().Open() || q.fileBody.Outline().Filter() != "saved filter" {
-					t.Fatalf("restored Markdown viewport=%v want=%v, preview=%v filter=%q", q.fileBody.Outline().Y(), wantScroll, q.preview, q.fileBody.Outline().Filter())
+				if q.Preview() != 2 || q.fileBody.Outline().Y() != wantScroll || !q.fileBody.Outline().Open() || q.fileBody.Outline().Filter() != "saved filter" {
+					t.Fatalf("restored Markdown viewport=%v want=%v, preview=%v filter=%q", q.fileBody.Outline().Y(), wantScroll, q.Preview(), q.fileBody.Outline().Filter())
 				}
 				got := q.fileBody.Reading()
 				if got.Code.Find != "needle" || got.Code.GoToText != "4" || got.Diff.Sides[1].Find != "needle" {

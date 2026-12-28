@@ -18,7 +18,7 @@ func toggleFavoriteForTest(t *testing.T, a *App, s *session, b bookmark.Bookmark
 }
 func closePageForTest(t *testing.T, a *App, s *session) {
 	t.Helper()
-	r := a.ExecuteUICommand(a.pageExportRequest("page.close", cmdexec.Address{Repository: a.repositoryCommandKey(s), Page: s.current().id}))
+	r := a.ExecuteUICommand(a.pageExportRequest("page.close", cmdexec.Address{Repository: a.repositoryCommandKey(s), Page: s.current().ID()}))
 	if r.Status != "completed" {
 		t.Fatal("formal page close failed", r.Status, r.Error)
 	}

@@ -44,13 +44,13 @@ func TestCommandQueryRegisteredObservations(t *testing.T) {
 	f := newQueryFixture(t)
 	a, p := f.app, f.page
 	todo := collabRun(t, a, p, "todo.create", collaboration.Request{Title: "Review", Body: "Review two files"})
-	thread := collabRun(t, a, p, "thread.create", collaboration.Request{Kind: "commit", OID: p.commit.OID, Body: "Check this commit"})
+	thread := collabRun(t, a, p, "thread.create", collaboration.Request{Kind: "commit", OID: p.CommitID(), Body: "Check this commit"})
 	query(a, "ui.state", cmdexec.Empty{})
 	query(a, "ui.commands", cmdexec.Empty{})
 	query(a, "ui.result", actionExample{RequestID: todo.RequestID})
 	query(a, "operations.receipts", logExample{Target: todo.ActionID})
 	query(a, "automation.status", cmdexec.Empty{})
-	query(a, "automation.context", actionExample{Run: f.req.Run, Repository: p.repo.Identity(), Page: p.id, Mode: "summary"})
+	query(a, "automation.context", actionExample{Run: f.req.Run, Repository: p.repo.Identity(), Page: p.ID(), Mode: "summary"})
 
 	// The CLI uses addresses and public numbers. The command queries use
 	// internal IDs. Check the shared published objects, not private fields
@@ -62,7 +62,7 @@ func TestCommandQueryRegisteredObservations(t *testing.T) {
 		if record.CommandID == "thread.create" {
 			kind = "thread"
 		}
-		req := collaboration.Request{Repository: a.repositoryCommandKey(a.current()), Page: p.id}
+		req := collaboration.Request{Repository: a.repositoryCommandKey(a.current()), Page: p.ID()}
 		rows := query(a, kind+".list", req).(map[string]any)["items"].([]any)
 		req.Target = id
 		detail := query(a, kind+".get", req).(map[string]any)

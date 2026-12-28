@@ -40,7 +40,7 @@ func TestHistoryInputsActualFactsAreSeparateFromReadAndLaterDraft(t *testing.T) 
 		t.Fatal("input publication was confused with successful history", r.Status, r.Error)
 	}
 	fact := presentationFacts(r, "history.inputs.applied")[0]
-	if historyInputsFact.In(fact.After) == nil || fact.After.Owner.PageID != p.id || historyInputsFact.In(fact.Before).Key == historyInputsFact.In(fact.After).Key {
+	if historyInputsFact.In(fact.After) == nil || fact.After.Owner.PageID != p.ID() || historyInputsFact.In(fact.Before).Key == historyInputsFact.In(fact.After).Key {
 		t.Fatal("missing actual inputs/owner")
 	}
 	p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("later unsent draft"))
@@ -77,7 +77,7 @@ func TestHistoryInputsFailureCancellationAndReplacementKeepActualPrefix(t *testi
 			}
 			if mode == "replacement" {
 				replacement = newPage(p.repo, "replacement", "history")
-				replacement.id = p.id
+				replacement.installPageState(replacement.WithID(p.ID()))
 				s.pages.Replace(0, replacement)
 			}
 			got := wait(r)

@@ -56,7 +56,7 @@ func TestPageIsolationNavigationDifferentQueryCreatesIndependentContext(t *testi
 	old := currentVisit(p)
 	saved := capturePage(p)
 	old.saved = &saved
-	readRun(t, a, wait, "history.search", historyMenuInput{Page: p.id, Query: cmdexec.Text("First"), Kind: "message"})
+	readRun(t, a, wait, "history.search", historyMenuInput{Page: p.ID(), Query: cmdexec.Text("First"), Kind: "message"})
 	p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("unsubmitted newer draft"))
 	before := capturePage(p)
 	s.navigation = trailFixture([]visit{old, currentVisit(p)}, 1)
@@ -83,15 +83,15 @@ func TestPageIsolationScopeUndoSurvivesCloseAndRestore(t *testing.T) {
 	s := a.current()
 	other := newPage(mainPage.repo, "independent scope", "history")
 	s.pages.Append(other)
-	readRun(t, a, wait, "history.search", historyMenuInput{Page: other.id, Query: cmdexec.Text(""), Kind: "message"})
-	readRun(t, a, wait, "history.scope", historyMenuInput{Page: other.id, Mode: "only", Target: topic})
-	readRun(t, a, wait, "page.activate", cmdexec.Address{Page: other.id})
+	readRun(t, a, wait, "history.search", historyMenuInput{Page: other.ID(), Query: cmdexec.Text(""), Kind: "message"})
+	readRun(t, a, wait, "history.scope", historyMenuInput{Page: other.ID(), Mode: "only", Target: topic})
+	readRun(t, a, wait, "page.activate", cmdexec.Address{Page: other.ID()})
 	other.timeline = other.timeline.WithDraft(other.timeline.Draft().WithText("draft before close"))
-	id := other.id
+	id := other.ID()
 	readRun(t, a, wait, "page.close", cmdexec.Address{Page: id})
 	readRun(t, a, wait, "history.undo", cmdexec.Empty{})
 	reopened := s.current()
-	if reopened == other || reopened.id != id || !reopened.timeline.Included()[topic] || reopened.timeline.Draft().Text() != "draft before close" {
+	if reopened == other || reopened.ID() != id || !reopened.timeline.Included()[topic] || reopened.timeline.Draft().Text() != "draft before close" {
 		t.Fatal("close undo did not restore independent context")
 	}
 	readRun(t, a, wait, "history.undo", cmdexec.Empty{})

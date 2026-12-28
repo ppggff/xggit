@@ -47,7 +47,7 @@ func refreshHistoryLoadFixture(t *testing.T, a *App, p *page) {
 
 func TestHistoryLoadCommandContinuesIndexPreservesDraftAndRestores(t *testing.T) {
 	a, p, wait := historyLoadFixture(t)
-	index, selected, comparison := p.historyIndex, p.commit.OID, p.Comparison
+	index, selected, comparison := p.historyIndex, p.CommitID(), p.Comparison()
 	p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("unsubmitted load draft").WithFilter(gitread.HistoryFilter{Path: "draft/path"}))
 	{
 		nextFolds := p.timeline.Folds()
@@ -56,7 +56,7 @@ func TestHistoryLoadCommandContinuesIndexPreservesDraftAndRestores(t *testing.T)
 	}
 	beforeRepo := viewerFingerprint(t, p.repo.Path)
 	r := readRun(t, a, wait, "history.load", historyMenuInput{Mode: "next"})
-	if p.historyIndex != index || p.timeline.Len() != 4 || p.commit.OID != selected || p.Comparison != comparison || p.timeline.Query().Text != "" || p.timeline.Draft().Text() != "unsubmitted load draft" || p.timeline.Draft().Filter().Path != "draft/path" {
+	if p.historyIndex != index || p.timeline.Len() != 4 || p.CommitID() != selected || p.Comparison() != comparison || p.timeline.Query().Text != "" || p.timeline.Draft().Text() != "unsubmitted load draft" || p.timeline.Draft().Filter().Path != "draft/path" {
 		t.Fatal("continuation changed query/selection", r.Status)
 	}
 	facts := presentationFacts(r, "page.body.ready")
@@ -81,7 +81,7 @@ func TestHistoryLoadCommandContinuesIndexPreservesDraftAndRestores(t *testing.T)
 		t.Fatal("window aliases model/result")
 	}
 	fresh := restorePresentationPage(t, p)
-	if fresh.timeline.Len() != 7 || fresh.timeline.Draft().Text() != p.timeline.Draft().Text() || fresh.timeline.Draft().Filter() != p.timeline.Draft().Filter() || fresh.commit.OID != p.commit.OID || !reflect.DeepEqual(fresh.timeline.Folds(), p.timeline.Folds()) {
+	if fresh.timeline.Len() != 7 || fresh.timeline.Draft().Text() != p.timeline.Draft().Text() || fresh.timeline.Draft().Filter() != p.timeline.Draft().Filter() || fresh.CommitID() != p.CommitID() || !reflect.DeepEqual(fresh.timeline.Folds(), p.timeline.Folds()) {
 		t.Fatal("history window/drafts not restored")
 	}
 	if !reflect.DeepEqual(beforeRepo, viewerFingerprint(t, p.repo.Path)) {
@@ -142,17 +142,17 @@ func TestHistoryLoadAfterChangedDisplayedRevision(t *testing.T) {
 	queue := fileSelectionQueue(a)
 	selected := selectHistory(t, a, p, historyChoiceInput{Mode: "replace", Commits: []string{p.timeline.ID(1)}})
 	detail := receiveProfileCallback(t, queue)
-	original := p.sourceRev
+	original := p.SourceRevision()
 	load := a.ExecuteUICommand(a.pageCommandRequest("history.load", `{"mode":"next"}`))
 	publish := receiveProfileCallback(t, queue)
 	detail()
-	if r, _ := a.UICommandResult(selected.RequestID); r.Status != "completed" || p.sourceRev == original || p.currentPath == "" {
+	if r, _ := a.UICommandResult(selected.RequestID); r.Status != "completed" || p.SourceRevision() == original || p.CurrentPath() == "" {
 		t.Fatal("did not change the displayed revision", r.Status, r.Error)
 	}
-	shown := p.sourceRev
+	shown := p.SourceRevision()
 	publish()
 	result, _ := a.UICommandResult(load.RequestID)
-	if result.Status != "completed" || p.timeline.Len() != 3 || p.sourceRev != shown || p.timeline.More() {
+	if result.Status != "completed" || p.timeline.Len() != 3 || p.SourceRevision() != shown || p.timeline.More() {
 		t.Fatal("history delivery conflicted with the displayed file", result.Status, p.timeline.Len())
 	}
 }
@@ -240,7 +240,7 @@ func TestHistoryLoadCommandLocatedPrefixKeepsLaterSelectionAndTop(t *testing.T) 
 	}
 	pending()
 	r, _ = a.UICommandResult(r.RequestID)
-	if r.Status != "completed" || p.timeline.Start() != 0 || p.timeline.Len() != 7 || p.commit.OID != window[1].OID || p.timeline.VisibleID(p.timeline.Row()) != window[1].OID {
+	if r.Status != "completed" || p.timeline.Start() != 0 || p.timeline.Len() != 7 || p.CommitID() != window[1].OID || p.timeline.VisibleID(p.timeline.Row()) != window[1].OID {
 		t.Fatal("prefix replaced newer selection", r.Status)
 	}
 	pos := p.timeline.Position()
@@ -259,12 +259,12 @@ func TestHistoryLoadCommandBackgroundCancelAndRetiredSource(t *testing.T) {
 			s.pages.Append(front)
 			s.pages.SelectAt(1)
 			queue := fileSelectionQueue(a)
-			r := a.ExecuteUICommand(a.pageCommandRequest("history.load", string(cmdexec.EncodeArgs(historyMenuInput{Mode: "next", Page: p.id}))))
+			r := a.ExecuteUICommand(a.pageCommandRequest("history.load", string(cmdexec.EncodeArgs(historyMenuInput{Mode: "next", Page: p.ID()}))))
 			if r.Status != "accepted" {
 				t.Fatal(r)
 			}
 			if mode == "cancel" {
-				a.ExecuteUICommand(a.pageCommandRequest("task.cancel", string(cmdexec.EncodeArgs(historyMenuInput{Job: "history", Page: p.id}))))
+				a.ExecuteUICommand(a.pageCommandRequest("task.cancel", string(cmdexec.EncodeArgs(historyMenuInput{Job: "history", Page: p.ID()}))))
 			}
 			if mode == "epoch" {
 				s.commandEpoch++
@@ -286,35 +286,39 @@ func TestHistoryLoadCommandBackgroundCancelAndRetiredSource(t *testing.T) {
 
 func TestComparisonSwapCommandRestoresAndRejectsRootAndBusy(t *testing.T) {
 	a, p, wait := readingFixture(t)
-	old := p.Comparison
-	file := p.currentPath
+	old := p.Comparison()
+	file := p.CurrentPath()
 	p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("unsubmitted swap draft"))
 	r := readRun(t, a, wait, "comparison.swap", cmdexec.Empty{})
-	if p.Comparison.Old != old.New || p.Comparison.New != old.Old || p.currentPath != file || p.timeline.Draft().Text() != "unsubmitted swap draft" || len(lifecycleFacts(r)) != 1 {
-		t.Fatal("swap", r.Status, p.Comparison)
+	if p.Comparison().Old != old.New || p.Comparison().New != old.Old || p.CurrentPath() != file || p.timeline.Draft().Text() != "unsubmitted swap draft" || len(lifecycleFacts(r)) != 1 {
+		t.Fatal("swap", r.Status, p.Comparison())
 	}
 	if !comparisonOptions(p).SwapAvailable {
 		t.Fatal("missing availability")
 	}
 	fresh := restorePresentationPage(t, p)
-	if fresh.Comparison != p.Comparison || fresh.currentPath != p.currentPath || fresh.timeline.Draft().Text() != p.timeline.Draft().Text() {
+	if fresh.Comparison() != p.Comparison() || fresh.CurrentPath() != p.CurrentPath() || fresh.timeline.Draft().Text() != p.timeline.Draft().Text() {
 		t.Fatal("swapped comparison did not restore")
 	}
 	front := newPage(p.repo, "foreground", "tag")
 	a.current().pages.Append(front)
 	a.current().pages.SelectAt(1)
-	readRun(t, a, wait, "comparison.swap", cmdexec.Address{Page: p.id})
-	if p.Comparison != old || a.current().current() != front {
+	readRun(t, a, wait, "comparison.swap", cmdexec.Address{Page: p.ID()})
+	if p.Comparison() != old || a.current().current() != front {
 		t.Fatal("background swap")
 	}
 	a.current().pages.SelectAt(0)
-	p.Comparison.Old = p.repo.EmptyTree
+	{
+		updatedComparison := p.Comparison()
+		updatedComparison.Old = p.repo.EmptyTree
+		p.installPageState(p.WithComparison(updatedComparison))
+	}
 	before := a.UIState().Token
 	r = a.ExecuteUICommand(a.pageCommandRequest("comparison.swap", `{}`))
 	if r.Status != "rejected" || a.UIState().Token != before {
 		t.Fatal("root swap changed model")
 	}
-	p.Comparison = old
+	p.installPageState(p.WithComparison(old))
 	p.fileJob.Busy = true
 	r = a.ExecuteUICommand(a.pageCommandRequest("comparison.swap", `{}`))
 	p.fileJob.Busy = false
@@ -345,9 +349,9 @@ func TestWorktreeActivationExplicitPageAndLaterTabKeepsForeground(t *testing.T) 
 				s.pages.SelectAt(1)
 			}
 			queue := fileSelectionQueue(a)
-			r := a.ExecuteUICommand(a.pageCommandRequest("worktree.activate", string(cmdexec.EncodeArgs(historyMenuInput{Path: dir, Page: p.id, Repository: s.repo.Identity()}))))
+			r := a.ExecuteUICommand(a.pageCommandRequest("worktree.activate", string(cmdexec.EncodeArgs(historyMenuInput{Path: dir, Page: p.ID(), Repository: s.repo.Identity()}))))
 			if !background {
-				a.ExecuteUICommand(a.pageCommandRequest("page.activate", string(cmdexec.EncodeArgs(cmdexec.Address{Page: front.id}))))
+				a.ExecuteUICommand(a.pageCommandRequest("page.activate", string(cmdexec.EncodeArgs(cmdexec.Address{Page: front.ID()}))))
 			}
 			r = waitReadLifecycle(t, a, queue, r)
 			if s.current() != front || background && (r.Status != "completed" || s.repo.Path != dir) || !background && (r.Status != "canceled" || s.repo.Path != p.repo.Path) {

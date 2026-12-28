@@ -12,6 +12,7 @@ import (
 	"strings"
 	"testing"
 	"xggit/internal/feature/palette"
+	"xggit/internal/feature/workspace"
 
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
@@ -132,7 +133,7 @@ func TestCommandLibraryFilteringCASAndRejectionAreAtomic(t *testing.T) {
 
 func TestCommandLibraryWorkspaceRecoveryPreservesReadingAndDraftWithoutReplay(t *testing.T) {
 	a, p, _ := readingFixture(t)
-	a.resume = &workspaceRuntime{inputs: map[string]inputPosition{"command-library/query": {Anchor: 1, Caret: 3, Focused: true}}, focus: "command-library/query"}
+	a.resume = &workspaceRuntime{input: workspace.NewInputs(map[string]inputPosition{"command-library/query": {Anchor: 1, Caret: 3, Focused: true}}, "command-library/query", nil, "")}
 	a.selectPanelCommand("history.search")
 	a.commandPanel.State = a.commandPanel.WithField("query", "unsubmitted search")
 	auxiliaryRun(t, a, "commands.library.open", formExample{Target: "history.scope"})
@@ -153,7 +154,7 @@ func TestCommandLibraryWorkspaceRecoveryPreservesReadingAndDraftWithoutReplay(t 
 	if saved.Version != 2 || !reflect.DeepEqual(before, saved.Panels.CommandLibrary) {
 		t.Fatal("bad saved contract")
 	}
-	b := &App{prefs: a.prefs, sessions: workspacenav.Restore(a.sessions.Snapshot(), 0), resume: &workspaceRuntime{panels: &saved.Panels, inputs: saved.Inputs}}
+	b := &App{prefs: a.prefs, sessions: workspacenav.Restore(a.sessions.Snapshot(), 0), resume: &workspaceRuntime{panels: &saved.Panels, input: workspace.NewInputs(saved.Inputs, "", nil, "")}}
 	b.restorePanels()
 	if !reflect.DeepEqual(before, b.commandLibrary.Save()) || b.commandPanel.Value("query") != "unsubmitted search" || b.commandPanel.Open() || b.commands.Len() != 0 || p.primaryJob.Seq != seq {
 		t.Fatal("restore executed or lost state")
@@ -216,10 +217,10 @@ func TestCommandLibraryUndoMetadataMatchesMixedConditionEffects(t *testing.T) {
 	a, p, wait, _, topic := referenceFixture(t)
 	runScope(t, a, wait, "only", topic, nil)
 	readRun(t, a, wait, "history.condition.remove", historyMenuInput{Target: "include:" + topic})
-	scopeKind := a.current().undo.At(false, a.current().undo.Len(false)-1).kind
+	scopeKind := a.current().undo.At(false, a.current().undo.Len(false)-1).Kind
 	readRun(t, a, wait, "history.filter.add", historyMenuInput{Path: "README.md"})
 	readRun(t, a, wait, "history.condition.remove", historyMenuInput{Target: "all"})
-	filterKind := a.current().undo.At(false, a.current().undo.Len(false)-1).kind
+	filterKind := a.current().undo.At(false, a.current().undo.Len(false)-1).Kind
 	for _, spec := range a.UICommands() {
 		if spec.ID == "history.condition.remove" {
 			if scopeKind != "scope" || filterKind != "filter" || !slices.Contains(spec.Definition.Undo.Kinds, scopeKind) || !slices.Contains(spec.Definition.Undo.Kinds, filterKind) {
@@ -228,7 +229,7 @@ func TestCommandLibraryUndoMetadataMatchesMixedConditionEffects(t *testing.T) {
 			return
 		}
 	}
-	t.Fatal("command missing", p.id)
+	t.Fatal("command missing", p.ID())
 }
 
 func TestCommandLibraryNativeStyleControlsAndLayout(t *testing.T) {

@@ -1,7 +1,10 @@
 package body
 
 import (
+	"maps"
 	"xggit/internal/stdreader"
+	"xggit/internal/workspacecodec"
+	"xggit/internal/workspacesnapshot"
 )
 
 // Preserve editable reader controls while dropping coordinates that referred to
@@ -47,4 +50,63 @@ func (s State) WithSavedDocument(v SavedDocument) State {
 		}
 	}
 	return s.WithReading(reading)
+}
+
+func EncodeBodyPage(v Saved, out *workspacesnapshot.AppSavedPage) {
+	out.ArtifactKind = v.ArtifactKind
+	out.DiffContext = v.DiffContext
+	out.FullContext = v.FullContext
+}
+
+func DecodeBodyPage(v *workspacesnapshot.AppSavedPage) (out Saved) {
+	out.ArtifactKind = v.ArtifactKind
+	out.DiffContext = v.DiffContext
+	out.FullContext = v.FullContext
+	return out
+}
+
+// Documents preserves the positions with their identifying content digests.
+// Trust is checked only when installing a newly read document.
+type Documents struct {
+	SourceDigest, DiffDigest string
+	Code                     *stdreader.ReadingState
+	Diff                     *stdreader.DiffReadingState
+}
+
+func EncodeBodyReading(v Preview, out *workspacesnapshot.AppPageReading) {
+	out.ImageX = v.ImageX
+	out.ImageY = v.ImageY
+	out.Zoom = v.Zoom
+	out.ImageFit = v.ImageFit
+	out.DiagramModes = maps.Clone(v.DiagramModes)
+	out.MarkdownX = v.MarkdownX
+	out.MarkdownY = v.MarkdownY
+	out.TOCOpen = v.TOCOpen
+	out.TOCFilter = v.TOCFilter
+}
+
+func DecodeBodyReading(v *workspacesnapshot.AppPageReading) (out Preview) {
+	out.ImageX = v.ImageX
+	out.ImageY = v.ImageY
+	out.Zoom = v.Zoom
+	out.ImageFit = v.ImageFit
+	out.DiagramModes = maps.Clone(v.DiagramModes)
+	out.MarkdownX = v.MarkdownX
+	out.MarkdownY = v.MarkdownY
+	out.TOCOpen = v.TOCOpen
+	out.TOCFilter = v.TOCFilter
+	return out
+}
+
+func EncodeVerifiedDocuments(v Documents, out *workspacesnapshot.AppPageReading) {
+	out.SourceDigest, out.DiffDigest = v.SourceDigest, v.DiffDigest
+	out.Code = workspacecodec.Pointer(v.Code, workspacecodec.EncodeReadingState)
+	out.Diff = workspacecodec.Pointer(v.Diff, workspacecodec.EncodeDiffReadingState)
+}
+
+func DecodeVerifiedDocuments(v *workspacesnapshot.AppPageReading) (out Documents) {
+	out.SourceDigest, out.DiffDigest = v.SourceDigest, v.DiffDigest
+	out.Code = workspacecodec.Pointer(v.Code, workspacecodec.DecodeReadingState)
+	out.Diff = workspacecodec.Pointer(v.Diff, workspacecodec.DecodeDiffReadingState)
+	return out
 }

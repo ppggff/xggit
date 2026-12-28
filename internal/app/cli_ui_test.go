@@ -140,7 +140,7 @@ func TestCLIUIReadsLoadingAndShowsWithoutStealingForeground(t *testing.T) {
 	}
 	readRun(t, a, wait, "todo.open", cmdexec.Empty{})
 	todo := s.current()
-	readRun(t, a, wait, "page.activate", cmdexec.Address{Page: p.id})
+	readRun(t, a, wait, "page.activate", cmdexec.Address{Page: p.ID()})
 	if todo == p || s.current() != p {
 		t.Fatal("fixture switch failed")
 	}
@@ -157,7 +157,7 @@ func TestCLIUIReadsLoadingAndShowsWithoutStealingForeground(t *testing.T) {
 	}
 	_ = wait(admitted)
 	_ = json.Unmarshal(cliUICall(t, a, req, "result", automation.UIRequest{Operation: operation}, ""), &outcome)
-	if outcome.Status != "arrived" || s.current() == p || s.current().sourcePath != fixed.Path || s.current().sourceRev != fixed.OID {
+	if outcome.Status != "arrived" || s.current() == p || s.current().SourcePath() != fixed.Path || s.current().SourceRevision() != fixed.OID {
 		t.Fatalf("fixed source did not arrive: %+v %+v", outcome, admitted)
 	}
 }
@@ -206,7 +206,7 @@ func TestCLIUIAuthorsMarkSameDiffAndClearIndependently(t *testing.T) {
 	check(first, one, "not_found")
 	check(second, two, "")
 	current := cliUIViewFor(t, a, second)
-	res := a.ExecuteUICommand(a.pageCommandRequest("ui.mark.clear", string(cmdexec.EncodeArgs(actionExample{Page: p.id, Target: fmt.Sprint(two.Number), Revision: fmt.Sprint(two.Revision), ProjectionToken: current.View}))))
+	res := a.ExecuteUICommand(a.pageCommandRequest("ui.mark.clear", string(cmdexec.EncodeArgs(actionExample{Page: p.ID(), Target: fmt.Sprint(two.Number), Revision: fmt.Sprint(two.Revision), ProjectionToken: current.View}))))
 	if res.Status != "completed" {
 		t.Fatal(res.Error, res.Status)
 	}

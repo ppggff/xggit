@@ -9,6 +9,7 @@ import (
 	"io"
 	"path/filepath"
 	"runtime"
+	"xggit/internal/feature/workspace"
 
 	"github.com/egoist/mygo"
 
@@ -120,7 +121,7 @@ func (a *App) confirmUpdate() {
 }
 
 func (a *App) captureUpdateStateFiles() ([]selfupdate.StateFile, error) {
-	workspace, err := a.workspaceSnapshot()
+	snapshot, err := a.workspaceSnapshot()
 	if err != nil {
 		return nil, err
 	}
@@ -128,7 +129,7 @@ func (a *App) captureUpdateStateFiles() ([]selfupdate.StateFile, error) {
 	if err != nil {
 		return nil, err
 	}
-	backup := updates.Backup{Directory: filepath.Dir(prefPath()), Workspace: workspacePath(),
+	backup := updates.Backup{Directory: filepath.Dir(prefPath()), Workspace: workspace.Directory(prefPath()),
 		Window: func() (mygo.WindowState, bool) {
 			if a.win == nil {
 				return mygo.WindowState{}, false
@@ -140,7 +141,7 @@ func (a *App) captureUpdateStateFiles() ([]selfupdate.StateFile, error) {
 	if store := a.collaboration.store; store != nil {
 		backup.CollaborationBackup = func() func(io.Writer) error { return store.CaptureBackup() }
 	}
-	return backup.StateFiles(settings, workspace)
+	return backup.StateFiles(settings, snapshot)
 }
 
 func (a *App) setUpdateWindow(open bool, session uint64) {

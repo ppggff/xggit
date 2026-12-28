@@ -328,7 +328,7 @@ func TestAuxiliaryModalBackdropAndEscapeUseCloseWithoutReplay(t *testing.T) {
 					view = a.settingsView
 				case "message":
 					a.messagePanel = a.messagePanel.WithOpen(true)
-					a.messagePanel = a.messagePanel.WithCommit(p.commit)
+					a.messagePanel = a.messagePanel.WithCommit(p.Commit())
 					view = a.commitMessageView
 				case "operations":
 					installOperationsViewFixture(a)

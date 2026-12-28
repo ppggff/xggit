@@ -1,12 +1,13 @@
 package app
 
 import (
-	"github.com/egoist/mygo/ui"
 	"reflect"
 	"slices"
 	"testing"
 	"xggit/internal/gitread"
 	"xggit/internal/workspacenav"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func TestHistoryConditionsRemoveIndependentEntries(t *testing.T) {
@@ -44,7 +45,7 @@ func TestHistoryFiltersPersistAndCloseWithoutClearing(t *testing.T) {
 		p.timeline = p.timeline.WithQuery(nextQuery)
 	}
 	snapshot := capturePage(p)
-	fresh := newPage(p.repo, p.title, p.kind)
+	fresh := newPage(p.repo, p.Title(), p.Kind())
 	applyPageInputs(fresh, snapshot)
 	if !reflect.DeepEqual(fresh.timeline.Query().Filters, p.timeline.Query().Filters) {
 		t.Fatal("restore lost OR entries")

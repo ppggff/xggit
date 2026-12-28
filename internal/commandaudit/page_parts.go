@@ -12,6 +12,10 @@ import (
 // checkFeatureControllers judges who may make them. The commands of a feature
 // change it through featureOnly, which nothing here calls.
 var pageParts = map[string]map[string][]string{
+	".queries": {
+		"query_failure.go:beginQuery":  {"p.queries.Start"},
+		"query_failure.go:settleQuery": {"p.queries.Settled"},
+	},
 	".notes": {
 		"app.go:newPage": {"discussion.Todo"},
 		"collaboration_commands.go:applyCollaboration":            {"applied.State"},
@@ -20,8 +24,7 @@ var pageParts = map[string]map[string][]string{
 		"file_content.go:installFileContent":                      {"p.notes.WithLine", "p.notes.WithComment"},
 		"page_collaboration_state.go:installCollaborationView":    {"p.notes.WithView"},
 		"page_collaboration_state.go:finishEditor":                {"p.notes.Finished"},
-		"page_collaboration_state.go:selectTodoEntry":             {"p.notes.SelectedEntry"},
-		"page_collaboration_state.go:selectTodoComment":           {"p.notes.SelectedComment"},
+		"page_collaboration_state.go:installTodoTarget":           {"p.notes.OpenedTodo"},
 		"page_collaboration_state.go:restoreCollaborationView":    {"p.notes.Restored"},
 	},
 	".timeline": {
@@ -66,13 +69,13 @@ var pageParts = map[string]map[string][]string{
 		"reference_scope_commands.go:applyReferenceScope":      {"p.timeline.WithScope"},
 		"related_references.go:openRelatedReferences":          {"p.timeline.WithIncluded", "p.timeline.WithReferenceMode"},
 		"history_checkpoint.go:installAppliedHistory":          {"p.timeline.Restored"},
-		"history_checkpoint.go:installLegacyFilterDraft":       {"p.timeline.WithDraft"},
-		"history_checkpoint.go:restoreHistoryReading":          {"p.timeline.WithGraphX"},
+		"history_checkpoint.go:installLegacyFilterDraft":       {"p.timeline.WithLegacyDraft"},
+		"history_checkpoint.go:restoreHistoryReading":          {"p.timeline.RestoreViewport"},
 		"search_pages.go:selectedSearchTab":                    {"q.timeline.WithDraft"},
 		"search_records.go:prepareRecordedSearch":              {"p.timeline.WithDraft(p.timeline.Draft().Show(p.timeline.Query())).WithFollow", "p.timeline.WithQuery"},
-		"history_checkpoint.go:installMainTraversal":           {"p.timeline.WithDraft", "p.timeline.WithFolds", "p.timeline.WithQuery", "s.current().timeline.WithHidden", "s.current().timeline.WithIncluded"},
+		"history_checkpoint.go:installMainTraversal":           {"p.timeline.RestoreTraversal", "s.current().timeline.RestoreReferences"},
 		"tag_pages.go:showTag":                                 {"p.timeline.WithDraft"},
-		"task_cancel_commands.go:cancelPageRead":               {"p.timeline.Clearing", "p.timeline.WithRow"},
+		"task_cancel_commands.go:cancelPageRead":               {"p.timeline.AfterDetailCancellation"},
 		"history_inverse.go:installUndoHistoryState":           {"r.rule.Install"},
 		"history_checkpoint.go:installHistoryInputs":           {"p.timeline.WithInputs"},
 		"history_checkpoint.go:installHistoryPosition":         {"h.timeline.Positioned"},
@@ -127,7 +130,7 @@ var pageParts = map[string]map[string][]string{
 		"collaboration_index.go:openCollaborationLocation": {"q.fileBody.WithFull"},
 		"comparison_pages.go:ShowCompared":                 {"p.fileBody.WithContext"},
 		"body_pages.go:copyDisplayedBody":                  {"p.fileBody.Shown"},
-		"diff_options.go:configurePageDiff":                {"p.fileBody.WithReading"},
+		"diff_options.go:configurePageDiff":                {"p.fileBody.WithPageContext"},
 		"file_content.go:installFileContent":               {"p.fileBody.WithContent", "p.fileBody.WithReading"},
 		"filebody_host.go:revealCommentLine":               {"p.fileBody.WithReading"},
 		"filebody_reading.go:installBodyComponentPose":     {"p.fileBody.At", "p.fileBody.WithReading"},
@@ -138,7 +141,7 @@ var pageParts = map[string]map[string][]string{
 		"page_reading_options.go:installEditorOverride":           {"p.fileBody.WithContext"},
 		"body_pages.go:installReadingPosition":                    {"dest.fileBody.WithReading"},
 		"body_checkpoint.go:installBodyPage":                      {"p.fileBody.Restored"},
-		"body_checkpoint.go:restoreReadingPreview":                {"p.fileBody.WithSavedDocument", "p.fileBody.RestoredPanel"},
+		"body_checkpoint.go:restoreReadingPreview":                {"p.fileBody.RestoredReading"},
 		"working_comment_locations.go:openWorkingCommentLocation": {"q.fileBody.WithFull"},
 		"body_checkpoint.go:installBodyReading":                   {"p.fileBody.At"},
 		"body_checkpoint.go:installImageScale":                    {"p.fileBody.WithZoom"},
@@ -171,7 +174,7 @@ var pageParts = map[string]map[string][]string{
 		"content.go:setLoadedFileStats":                         {"p.files.WithCount"},
 		"external_pages.go:readExternalPage":                    {"p.files.WithoutKept"},
 		"page_restore_read.go:restoreDetailPage":                {"p.listedFiles().WithFiles"},
-		"files_checkpoint.go:installPageFiles":                  {"p.files.Restored"},
+		"files_checkpoint.go:installPageFiles":                  {"p.files.RestoredForPage"},
 		"body_checkpoint.go:restoreReadingPreview":              {"p.files.MovedTo"},
 		"file_list.go:copyDisplayedFiles":                       {"p.shownFiles"},
 		"detail_requests.go:setFileIdentity":                    {"p.files.Revealing"},
@@ -254,7 +257,6 @@ var nearbyReaders = []string{"search_context_result.go:searchContext", "search_r
 
 // Fields of other types that have the same names.
 var pagePartNames = []string{
-	"reading_load.go:prepare l.files",               // input to a future page
 	"result_projection.go:resultProjection v.blame", // the cached identity of the shown rows
 	"collaboration_projection.go:listEntries c.search",
 	"collaboration_projection.go:collaborationViewState c.search",
@@ -265,6 +267,7 @@ var pagePartNames = []string{
 // Check the creating expression at its call site against the original
 // producer list, and require the installation itself to be a single swap.
 var pageInstallations = map[string]struct{ field, where string }{
+	"installQueries":         {".queries", "query_failure.go:installQueries"},
 	"installPageState":       {".pageState", "page_state.go:installPageState"},
 	"installDiscussionState": {".notes", "page_collaboration_state.go:installDiscussionState"},
 	"installTimeline":        {".timeline", "page_history_state.go:installTimeline"},
@@ -279,24 +282,75 @@ var pageInstallations = map[string]struct{ field, where string }{
 }
 
 // Page identity and reading target changes are derived from the same page.
-// Check the root of a chain such as p.withMode(0).withSide(0).
-func samePageUpdate(receiver ast.Expr, value ast.Expr) bool {
+// Only the registered producer may submit a change composed from its
+// own page. Listing the complete chains also limits which fields it can
+// replace, even when it has a reference to another page.
+var pageUpdates = map[string][]string{
+	"app.go:working":                                          {"WorkingScope"},
+	"app.go:clearCommitDetailsState":                          {"Commit.Comparison.Path.File"},
+	"artifact_pages.go:artifactPage":                          {"Comparison.Commit", "Title"},
+	"artifact_pages.go:loadArtifact":                          {"Title"},
+	"collaboration_index.go:openCollaborationLocation":        {"Mode"},
+	"comparison_pages.go:ShowCompared":                        {"Commit.Mode"},
+	"comparison_pages.go:installComparisonEnds":               {"Commit"},
+	"content.go:setLoadedFileStats":                           {"File"},
+	"detail_read_result.go:installDetailResult":               {"Commit", "File", "Mode", "Mode.Side", "Side"},
+	"file_content.go:installFileContent":                      {"Source"},
+	"file_reading_options.go:applyFileReadingOptions":         {"OnlyFile"},
+	"fixed_file_commands.go:applyFixedFileNavigation":         {"Revision.Path"},
+	"history_location_execution.go:release":                   {"Commit.Comparison"},
+	"history_location_execution.go:publishHistoryLocation":    {"Notice"},
+	"history_read_result.go:installHistoryResult":             {"Commit", "Comparison", "Comparison.Path"},
+	"history_read_result.go:installHistoryReading":            {"Commit"},
+	"history_selection_execution.go:applySelectedCommitState": {"Commit.Mode.Side.Scope", "Comparison"},
+	"history_selection_execution.go:applyHistorySelection":    {"Commit.Mode.Scope.Comparison"},
+	"identity_search.go:prepareIdentitySearch":                {"Kind.Path.Revision"},
+	"navigator_recent_history.go:readRecentHistoryPage":       {"Title"},
+	"navigator_recent_typed.go:rebuildRecentTypedPage":        {"Title"},
+	"navigator_recent_typed.go:reopenTag":                     {"Title"},
+	"navigator_recent_typed.go:reopenSearch":                  {"Revision"},
+	"navigator_recent_typed.go:reopenComparison":              {"Title"},
+	"page_checkpoint.go:installPageIdentity":                  {"ID", "Notice"},
+	"page_checkpoint.go:installReaderMode":                    {"Mode.Preview.OnlyFile.Revision.Path"},
+	"page_display.go:installFileIdentity":                     {"File.Path.Preview.Source"},
+	"page_restore_read.go:beginPageRestore":                   {"Kind"},
+	"page_restore_read.go:installRestoredPageRead":            {"Commit"},
+	"page_state.go:installPreview":                            {"Preview"},
+	"page_visits.go:applyVisit":                               {"Kind", "Mode", "Commit"},
+	"pages.go:filePage":                                       {"Revision.Path"},
+	"pages.go:codeSearch":                                     {"Revision"},
+	"pages.go:stashPage":                                      {"Commit.Comparison"},
+	"reading_load.go:installReadingLoad":                      {"Mode.Commit"},
+	"reading_model.go:unlimitTarget":                          {"Target"},
+	"reading_model.go:installTarget":                          {"Title.Target"},
+	"related_references.go:openRelatedReferences":             {"Notice"},
+	"search_pages.go:selectedSearchTab":                       {"Revision"},
+	"search_pages.go:showResults":                             {"Title"},
+	"search_records.go:prepareRecordedSearch":                 {"Revision", "Path"},
+	"tag_pages.go:showTag":                                    {"Revision"},
+	"task_cancel_commands.go:cancelPageRead":                  {"Commit.Comparison"},
+	"working_comment_locations.go:openWorkingCommentLocation": {"WorkingScope"},
+}
+
+func samePageUpdate(receiver, value ast.Expr, where string) bool {
+	var chain []string
 	for {
 		call, ok := ast.Unparen(value).(*ast.CallExpr)
 		if !ok {
 			return false
 		}
 		method, ok := ast.Unparen(call.Fun).(*ast.SelectorExpr)
-		if !ok || !strings.HasPrefix(method.Sel.Name, "with") {
+		if !ok || !strings.HasPrefix(method.Sel.Name, "With") {
 			return false
 		}
+		chain = append(chain, strings.TrimPrefix(method.Sel.Name, "With"))
 		if nodePublicationText(receiver) == nodePublicationText(method.X) {
-			return true
+			slices.Reverse(chain)
+			return slices.Contains(pageUpdates[where], strings.Join(chain, "."))
 		}
 		value = method.X
 	}
 }
-
 func pagePartSource(r *Report, rel string, file *ast.File) {
 	name, ok := strings.CutPrefix(rel, "internal/app/")
 	if !ok {
@@ -307,12 +361,19 @@ func pagePartSource(r *Report, rel string, file *ast.File) {
 		where := name + ":"
 		if fn, ok := decl.(*ast.FuncDecl); ok {
 			where += fn.Name.Name
+			if fn.Name.Name == "bindPageRepository" && (where != "page_state.go:bindPageRepository" || fn.Body == nil || len(fn.Body.List) != 1 || nodePublicationText(fn.Body.List[0]) != "p.pageState = pageState{State: p.State, repo: repo}") {
+				issue("repository binding changes the installed page " + where)
+			}
 			if step, known := pageInstallations[fn.Name.Name]; known {
 				receiver := "p"
 				if step.field == ".messagePanel" {
 					receiver = "a"
 				}
-				if step.where != where || fn.Body == nil || len(fn.Body.List) != 1 || nodePublicationText(fn.Body.List[0]) != receiver+step.field+" = next" {
+				expected := receiver + step.field + " = next"
+				if step.field == ".pageState" {
+					expected = "p.pageState = pageState{State: next, repo: p.repo}"
+				}
+				if step.where != where || fn.Body == nil || len(fn.Body.List) != 1 || nodePublicationText(fn.Body.List[0]) != expected {
 					issue("installation changes outside its owner " + where)
 				}
 			}
@@ -334,8 +395,12 @@ func pagePartSource(r *Report, rel string, file *ast.File) {
 						break
 					}
 					if step.field == ".pageState" {
-						if !samePageUpdate(x.X, call.Args[0]) {
+						if !samePageUpdate(x.X, call.Args[0], where) {
 							issue("replaces a page from another owner " + where)
+						}
+					} else if step.field == ".queries" {
+						if where != "history_checkpoint.go:installRequestedHistory" || nodePublicationText(call) != "p.installQueries(history.RestoreQueries(v.FailedQuery, v.RequestedQuery))" {
+							issue("restores another query owner " + where)
 						}
 					} else if !slices.Contains(pageParts[step.field][where], madeBy(call.Args[0])) {
 						issue("changes outside its owner " + where)
@@ -400,6 +465,9 @@ func pagePartSource(r *Report, rel string, file *ast.File) {
 			case *ast.AssignStmt:
 				for i, lhs := range x.Lhs {
 					text := selectorText(lhs)
+					if strings.HasSuffix(text, ".pageState") && where != "page_state.go:installPageState" && where != "page_state.go:bindPageRepository" {
+						issue("page state replaced without installation " + where)
+					}
 					if strings.HasSuffix(text, ".historyPageState") {
 						issue("replaces the history owner " + where)
 					}

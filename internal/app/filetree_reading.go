@@ -21,7 +21,7 @@ func (p *page) filesComponentPose() (filetreeui.Report, bool) {
 		return filetreeui.Report{}, false
 	}
 	report, ok := p.filesSource.native.Read()
-	if !ok || report.Scene != p.filesSource.scene || report.Rows != fileTreeRowsToken(p) || !hasFileRoots(p) && (p.restoreUnfinished() || p.placePending()) || report.Reading.Version != p.files.Place().Version || report.Reading.Position.Row < 0 || !viewstate.ValidCoordinate(report.Reading.Position.Offset) {
+	if !ok || report.Scene != p.filesSource.scene || report.Rows != fileTreeRowsToken(p) || !hasFileRoots(p) && (p.restoreUnfinished() || p.detail.PlacePending()) || report.Reading.Version != p.files.Place().Version || report.Reading.Position.Row < 0 || !viewstate.ValidCoordinate(report.Reading.Position.Offset) {
 		return filetreeui.Report{}, false
 	}
 	return report, true
@@ -58,7 +58,7 @@ func (p *page) shownFiles() files.State {
 
 // leaveFilesMode changes between the changed files and those of the revision.
 func (p *page) leaveFilesMode(mode int) *workspacesnapshot.AppFilesModeReading {
-	list, saved := p.listedFiles().Leaving(p.mode, mode, p.Comparison, p.currentPath)
+	list, saved := p.listedFiles().Leaving(p.Mode(), mode, p.Comparison(), p.CurrentPath())
 	p.files = list
 	return saved
 }
@@ -67,7 +67,7 @@ func (a *App) filesColumnsState(p *page) *feature.ColumnsState {
 	if !readingPage(p) {
 		return nil
 	}
-	return feature.NewColumnsState(tablecolumns.Columns(a.tabLayouts[p.kind].Files))
+	return feature.NewColumnsState(tablecolumns.Columns(a.tabLayouts[p.Kind()].Files))
 }
 
 func (a *App) folderReadState(p *page) *files.FolderRead {

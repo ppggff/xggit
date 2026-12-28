@@ -50,10 +50,7 @@ type Result struct {
 	Failure, ContentError error
 }
 
-type WorkingBase struct {
-	Target readtarget.ReadingTarget
-	Commit gitread.Commit
-}
+type WorkingBase = readtarget.WorkingBase
 
 func ResolveWorkingBase(ctx context.Context, repo *gitread.Repo, target readtarget.ReadingTarget, commit gitread.Commit) (*WorkingBase, error) {
 	resolved, live := target.HeadScopedTarget()

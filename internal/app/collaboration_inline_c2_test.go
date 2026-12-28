@@ -10,9 +10,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/egoist/mygo/ui"
 	"xggit/internal/cmdexec"
 	"xggit/internal/collaboration"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func TestCollaborationInlineC2PreservesDiffAndDraft(t *testing.T) {
@@ -142,12 +143,12 @@ func checkInlineC2DiffAndDraft(t *testing.T, count int, columns string) {
 	reading := p.notes.Reading(panel)
 	tt.Type(" and still typing")
 	tt.Frame()
-	draftID := p.id + "/reply-to:" + root
+	draftID := p.ID() + "/reply-to:" + root
 	if got := a.collaboration.store.Snapshot().Drafts[draftID].Body; got != "before scroll and still typing" {
 		t.Fatal("offscreen draft differed", got)
 	}
 	readRun(t, a, wait, "todo.open", cmdexec.Empty{})
-	readRun(t, a, wait, "page.activate", cmdexec.Address{Page: p.id})
+	readRun(t, a, wait, "page.activate", cmdexec.Address{Page: p.ID()})
 	tt.Frame()
 	checkPose("switching pages")
 	if p.notes.Reading(panel) != reading {
@@ -156,7 +157,7 @@ func checkInlineC2DiffAndDraft(t *testing.T, count int, columns string) {
 
 	readRun(t, a, wait, "file.select", fileSelectionInput{Path: "other.txt"})
 	stale := a.submitCollaboration("collaboration.view", collaboration.Request{
-		Repository: a.repositoryCommandKey(s), Page: p.id, Kind: "scroll", Source: panel, Target: panel,
+		Repository: a.repositoryCommandKey(s), Page: p.ID(), Kind: "scroll", Source: panel, Target: panel,
 		Body: "2", Status: "0", Reading: &collaboration.DiscussionAnchor{RowKey: "old-file"},
 	})
 	if stale.Status != "rejected" || p.notes.Reading(panel) != reading {

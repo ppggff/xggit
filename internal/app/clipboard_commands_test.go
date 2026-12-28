@@ -32,16 +32,20 @@ func copyRun(t *testing.T, a *App, args cmdexec.Payload) cmdexec.Result {
 func TestClipboardCommandFrozenOwnerMetadataAndNoPayloadRetention(t *testing.T) {
 	a, p, tt := clipboardFixture(t)
 	s := a.current()
-	p.commit.Message = "Subject\n\n" + strings.Repeat("你好\tfull message\n", 3000)
+	{
+		updatedCommit := p.Commit()
+		updatedCommit.Message = "Subject\n\n" + strings.Repeat("你好\tfull message\n", 3000)
+		p.installPageState(p.WithCommit(updatedCommit))
+	}
 	before := viewerFingerprint(t, p.repo.Path)
-	co := p.commit
+	co := p.Commit()
 	for kind, want := range map[string]string{"hash": co.OID, "short-hash": a.short(co.OID), "message": co.Message, "author-name": co.Author, "author-email": co.Identity().Email, "committer-name": co.Identity().Committer, "committer-email": co.Identity().CommitterEmail} {
-		r := copyRun(t, a, copyExample{Kind: kind, Target: co.OID, Repository: a.repositoryCommandKey(s), Page: p.id})
+		r := copyRun(t, a, copyExample{Kind: kind, Target: co.OID, Repository: a.repositoryCommandKey(s), Page: p.ID()})
 		if tt.Clipboard() != want {
 			t.Fatal(kind, "clipboard differs")
 		}
 		facts := presentationFacts(r, "clipboard.written")
-		if len(facts) != 1 || feature.ClipboardFact.In(facts[0].After).Bytes != len(want) || facts[0].After.Owner.PageID != p.id || feature.ClipboardFact.In(*r.Target).Kind != kind {
+		if len(facts) != 1 || feature.ClipboardFact.In(facts[0].After).Bytes != len(want) || facts[0].After.Owner.PageID != p.ID() || feature.ClipboardFact.In(*r.Target).Kind != kind {
 			t.Fatal(kind, r)
 		}
 		e := a.commands.Execution(r.RequestID)
@@ -60,7 +64,11 @@ func TestClipboardCommandFrozenOwnerMetadataAndNoPayloadRetention(t *testing.T) 
 	if err != nil {
 		t.Fatal(err)
 	}
-	p.commit.Message = "Later body"
+	{
+		updatedCommit := p.Commit()
+		updatedCommit.Message = "Later body"
+		p.installPageState(p.WithCommit(updatedCommit))
+	}
 	e, err := a.newClipboardExecution(cmdexec.Result{RequestID: "frozen", CommandID: "clipboard.copy"}, v)
 	if err != nil {
 		t.Fatal(err)
@@ -98,7 +106,7 @@ func TestClipboardCommandRejectsStaleTargetsAndCopiesLargeArtifact(t *testing.T)
 			t.Fatal("invalid copy side effect", args, r)
 		}
 	}
-	p.kind = "artifact"
+	p.installPageState(p.WithKind("artifact"))
 	p.fileBody = p.fileBody.WithRaw([]byte(strings.Repeat("diff 日本語\n", 20000)))
 	setBodySourceFixture(p, textCode("change.body", p.fileBody.Raw()))
 	r := copyRun(t, a, copyExample{Kind: "artifact"})
@@ -114,7 +122,7 @@ func TestClipboardCommandRejectsStaleTargetsAndCopiesLargeArtifact(t *testing.T)
 		t.Fatal("pending body allowed")
 	}
 	p.fileJob.Busy = false
-	p.kind = "history"
+	p.installPageState(p.WithKind("history"))
 	s.current().timeline = s.current().timeline.WithIncluded(map[string]bool{"refs/heads/main": true})
 	copyRun(t, a, copyExample{Kind: "condition", Target: "include:refs/heads/main"})
 	if tt.Clipboard() != "refs/heads/main" {
@@ -134,7 +142,7 @@ func TestClipboardCommandsResultSnapshotUIAndRecoveryWithoutReplay(t *testing.T)
 	if err := tt.ChooseMenuItem("复制完整 message"); err != nil {
 		t.Fatal(err)
 	}
-	if tt.Clipboard() != p.commit.Message {
+	if tt.Clipboard() != p.Commit().Message {
 		t.Fatal("button failed")
 	}
 	records := a.operationStore().Snapshot()
@@ -181,7 +189,7 @@ func TestClipboardCommandsResultSnapshotUIAndRecoveryWithoutReplay(t *testing.T)
 func TestClipboardBlamePersonAndRestoredMessageSnapshot(t *testing.T) {
 	a, p, tt := clipboardFixture(t)
 	oid := strings.Repeat("b", 40)
-	p.kind = "blame"
+	p.installPageState(p.WithKind("blame"))
 	showBlameLines(p, []gitread.BlameLine{{OID: oid, Line: 2, Author: "Line author", Email: "line@example.test", Committer: "Line committer", CommitterEmail: "line-commit@example.test"}})
 	for kind, want := range map[string]string{"author-name": "Line author", "author-email": "line@example.test", "committer-name": "Line committer", "committer-email": "line-commit@example.test"} {
 		copyRun(t, a, copyExample{Kind: kind, Target: oid})
@@ -249,7 +257,7 @@ func TestClipboardDoesNotCancelUndoOrRetargetNamedObjects(t *testing.T) {
 		t.Fatal("copy canceled pending undo")
 	}
 	old := tt.Clipboard()
-	p.kind = "artifact"
+	p.installPageState(p.WithKind("artifact"))
 	p.fileBody = p.fileBody.WithRaw([]byte("diff"))
 	setBodySourceFixture(p, textCode("change.body", p.fileBody.Raw()))
 	if r := a.ExecuteUICommand(a.pageCommandRequest("clipboard.copy", `{"kind":"artifact","target":"old-artifact"}`)); r.Status != "rejected" || tt.Clipboard() != old {
@@ -263,7 +271,7 @@ func TestClipboardDoesNotCancelUndoOrRetargetNamedObjects(t *testing.T) {
 func TestClipboardFormSuggestionsUseSelectedOwnerAndContentSemantics(t *testing.T) {
 	a, p, _ := clipboardFixture(t)
 	a.selectPanelCommand("clipboard.copy")
-	if got := a.commandSuggestions("clipboard.copy", "target"); len(got) == 0 || got[0] != p.commit.OID {
+	if got := a.commandSuggestions("clipboard.copy", "target"); len(got) == 0 || got[0] != p.CommitID() {
 		t.Fatal("missing current OID", got)
 	}
 	if got := a.commandSuggestions("clipboard.copy", "revision"); len(got) != 0 {

@@ -138,7 +138,7 @@ func (a *App) installCatalogReload(e *cmdexec.Execution, target *catalogReloadTa
 		s.installReferences(prepared)
 		p.awaitRestore(&saved)
 		target.prepared = true
-		target.emptySearch = p.kind == pagekind.Search && !restoreCodeSearch(saved)
+		target.emptySearch = p.Kind() == pagekind.Search && !saved.savedSearch.ShouldRestore(saved.Inputs != nil)
 	}) {
 		return cmdkernel.ErrClosed
 	}
@@ -166,7 +166,7 @@ func (a *App) coordinateCatalogReload(e *cmdexec.Execution) {
 		}
 		for _, receipt := range e.Kernel.Result.Receipts {
 			for _, effect := range receipt.Effects {
-				if feature.LifecycleFact.In(effect.After) != nil && feature.LifecycleFact.In(effect.After).PageID == target.page.id && (feature.BodyFact.In(effect.After) != nil && feature.BodyFact.In(effect.After).Status == "ready" || effect.Kind == "page.restored" && (target.emptySearch || target.page.kind == pagekind.Todo)) {
+				if feature.LifecycleFact.In(effect.After) != nil && feature.LifecycleFact.In(effect.After).PageID == target.page.ID() && (feature.BodyFact.In(effect.After) != nil && feature.BodyFact.In(effect.After).Status == "ready" || effect.Kind == "page.restored" && (target.emptySearch || target.page.Kind() == pagekind.Todo)) {
 					target.ready = true
 				}
 			}

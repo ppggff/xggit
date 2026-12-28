@@ -10,8 +10,8 @@ func setLoadedFileStats(p *page, stats *gitread.LineStats) {
 	if stats == nil {
 		return
 	}
-	file := p.file
+	file := p.File()
 	file.Stats = stats
-	p.installPageState(p.withFile(file))
-	p.installFilesState(p.files.WithCount(p.currentPath, stats))
+	p.installPageState(p.WithFile(file))
+	p.installFilesState(p.files.WithCount(p.CurrentPath(), stats))
 }

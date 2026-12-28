@@ -64,7 +64,7 @@ func catalogSourcePageKey(p *page) string {
 		Mode, Side, Parent   int
 		Selection            uint64
 		Query                gitread.Query
-	}{string(p.kind), p.sourceRev, p.currentPath, p.Comparison, p.mode, p.Side, p.info.Parent(), p.timeline.Selected().Revision(), p.timeline.Query()})
+	}{string(p.Kind()), p.SourceRevision(), p.CurrentPath(), p.Comparison(), p.Mode(), p.Side(), p.info.Parent(), p.timeline.Selected().Revision(), p.timeline.Query()})
 }
 
 func (h catalogHost) CanRebind() error {

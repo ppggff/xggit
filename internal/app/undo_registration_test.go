@@ -42,17 +42,17 @@ func TestUndoSnapshotAndReaderCannotChangeEitherEndpoint(t *testing.T) {
 	page := &savedPage{PageID: "page", liveViewport: true, Included: map[string]bool{"branch": true}, Reading: &pageReading{}, Query: gitread.Query{Tips: []string{"tip"}, Exact: []string{}}}
 	page.Reading.Columns.Widths = map[string]float32{"id": 33}
 	page.Reading.Columns.Order = []string{"id"}
-	c := undoCommand{kind: "close-page", pageID: "page", index: 1, closed: page, origin: &UndoReceiptReference{Sequence: 9}, before: filterState{Context: []string{"history", "path"}, Hidden: map[string]bool{"ref": false}}}
-	savedKey := undoPayloadKey(c)
-	s := restoredUndoHistory([]undoCommand{c}, []undoCommand{c})
+	c := undoCommand{Stored: savedUndo{Kind: "close-page", PageID: "page", Index: 1, Closed: page, Origin: &UndoReceiptReference{Sequence: 9}, Before: filterState{Context: []string{"history", "path"}, Hidden: map[string]bool{"ref": false}}}}
+	savedKey := undo.Key(c)
+	s := undo.FromStacks[undoCommand]([]undoCommand{c}, []undoCommand{c})
 	edit := func(v undoCommand) {
-		v.closed.Query.Tips[0] = "changed"
-		v.closed.Included["branch"] = false
-		v.closed.Reading.Columns.Widths["id"] = 40
-		v.closed.Reading.Columns.Order[0] = "other"
-		v.before.Context[0] = "changed"
-		v.before.Hidden["ref"] = true
-		v.origin.Sequence++
+		v.Closed.Query.Tips[0] = "changed"
+		v.Closed.Included["branch"] = false
+		v.Closed.Reading.Columns.Widths["id"] = 40
+		v.Closed.Reading.Columns.Order[0] = "other"
+		v.Before.Context[0] = "changed"
+		v.Before.Hidden["ref"] = true
+		v.Origin.Sequence++
 	}
 	edit(c)
 	edit(s.At(false, 0))
@@ -60,7 +60,7 @@ func TestUndoSnapshotAndReaderCannotChangeEitherEndpoint(t *testing.T) {
 	edit(values.Redo[0])
 	for _, redo := range []bool{false, true} {
 		got := s.At(redo, 0)
-		if got.origin.Sequence != 9 || !got.closed.liveViewport || got.closed.Query.Exact == nil || undoPayloadKey(got) != savedKey || !reflect.DeepEqual(got.before.Hidden, map[string]bool{"ref": false}) {
+		if got.Origin.Sequence != 9 || !got.Closed.liveViewport || got.Closed.Query.Exact == nil || undo.Key(got) != savedKey || !reflect.DeepEqual(got.Before.Hidden, map[string]bool{"ref": false}) {
 			t.Fatal("snapshot alias or value changed", redo, got)
 		}
 	}

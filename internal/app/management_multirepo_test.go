@@ -72,7 +72,7 @@ func TestManagementClientKeyScopeAndLifecycle(t *testing.T) {
 	if a.collaborationSpace(a.current()) != future {
 		t.Fatal("future repository was not opened")
 	}
-	raw, err := json.Marshal(collaboration.Request{Repository: a.repositoryCommandKey(a.current()), Page: a.current().current().id})
+	raw, err := json.Marshal(collaboration.Request{Repository: a.repositoryCommandKey(a.current()), Page: a.current().current().ID()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -163,7 +163,7 @@ func TestManagementCrossRepoDiscardAndColdRestore(t *testing.T) {
 		a.settleManagementDraftRestore()
 	}
 	target := a.current()
-	if target == origin || target.repo.Path != r.Path || target.current().kind != "todo" {
+	if target == origin || target.repo.Path != r.Path || target.current().Kind() != "todo" {
 		t.Fatalf("closed repository did not restore into recovery host: %s", a.management.Problem())
 	}
 	model := a.collaborationModel(target, target.current(), false, nil)

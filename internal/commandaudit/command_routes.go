@@ -240,7 +240,8 @@ func commandRouteSource(r *Report, rel string, file *ast.File) {
 					exportRunning := fn.Name.Name == "buildCommandAvailabilityProfiles" && nodePublicationText(call.Fun) == "a.exports.Slot"
 					placeholder := fn.Name.Name == "availableOwner" && nodePublicationText(call.Fun) == "s.unavailable.Present" && len(call.Args) == 0
 					output := fn.Name.Name == "buildCommandAvailabilityProfiles" && nodePublicationText(call.Fun) == "a.commandPanel.OutputDisabled" && len(call.Args) == 0
-					if !output && !placeholder && !exportRunning && !ownerPageList && !filterState && !localFunctions[name] && !slices.Contains(allowedCalls, name) && name != "check" {
+					pageKind := fn.Name.Name == "buildCommandAvailabilityProfiles" && nodePublicationText(call.Fun) == "a.page.Kind" && len(call.Args) == 0
+					if !pageKind && !output && !placeholder && !exportRunning && !ownerPageList && !filterState && !localFunctions[name] && !slices.Contains(allowedCalls, name) && name != "check" {
 						issue("availability invokes non-observation helper")
 					}
 				}

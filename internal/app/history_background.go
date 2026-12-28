@@ -58,7 +58,7 @@ func (p *page) backgroundPlan(s *session, args history.Plan) (before, after feat
 	return
 }
 func (a *App) backgroundRequest(s *session, p *page, mode string) UICommandRequest {
-	return UICommandRequest{Version: UICommandSchema, ID: "history.background", Source: "button", Arguments: cmdexec.EncodeArgs(backgroundInput{Repository: a.repositoryCommandKey(s), Page: p.id, Mode: mode, Generation: strconv.FormatUint(p.enrich.state.Progress().Generation, 10)})}
+	return UICommandRequest{Version: UICommandSchema, ID: "history.background", Source: "button", Arguments: cmdexec.EncodeArgs(backgroundInput{Repository: a.repositoryCommandKey(s), Page: p.ID(), Mode: mode, Generation: strconv.FormatUint(p.enrich.state.Progress().Generation, 10)})}
 }
 func (p *page) stopHistoryWorkers() { p.enrich.task.Stop(); p.scan.task.Stop() }
 func (a *App) advanceHistoryWorkers(c *ui.Context) {

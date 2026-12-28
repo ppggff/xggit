@@ -26,7 +26,7 @@ func TestCollaborationPureViewsKeepStoreAndUseSmallContext(t *testing.T) {
 	}
 	for _, r := range []collaboration.Request{{Kind: "split", Body: "250"}, {Kind: "scroll", Body: "4", Status: "2"}, {Kind: "filter", Title: "needle"}, {Kind: "tag", Target: "comment"}, {Kind: "expand", Target: "x", Status: "true"}, {Kind: "new"}, {Kind: "close"}, {Kind: "thread", Target: ""}, {Kind: "branch"}, {Kind: "edit"}, {Kind: "select", Target: target}} {
 		r.Repository = a.repositoryCommandKey(a.current())
-		r.Page = p.id
+		r.Page = p.ID()
 		v, e := discussion.Resolve(&discussionHost{featureHost: featureHost{a}}, "collaboration.view", r)
 		if e != nil {
 			t.Fatal(r.Kind, e)
@@ -47,7 +47,7 @@ func TestCollaborationPureViewsKeepStoreAndUseSmallContext(t *testing.T) {
 func TestCollaborationPreparedWriteRejectsReplacedStore(t *testing.T) {
 	a, p, _ := collaborationFixture(t)
 	h := &discussionHost{featureHost: featureHost{a}}
-	v, e := discussion.Resolve(h, "todo.create", collaboration.Request{Repository: a.repositoryCommandKey(a.current()), Page: p.id, Title: "must not publish", RequestID: "stale"})
+	v, e := discussion.Resolve(h, "todo.create", collaboration.Request{Repository: a.repositoryCommandKey(a.current()), Page: p.ID(), Title: "must not publish", RequestID: "stale"})
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -75,7 +75,7 @@ func TestCollaborationPreparedWriteRejectsReplacedStore(t *testing.T) {
 
 func TestCollaborationSparseCollapseAndExistingEditor(t *testing.T) {
 	a, p, wait := collaborationFixture(t)
-	v := wait(collabRun(t, a, p, "thread.create", collaboration.Request{Kind: "commit", OID: p.commit.OID, Body: "root"}))
+	v := wait(collabRun(t, a, p, "thread.create", collaboration.Request{Kind: "commit", OID: p.CommitID(), Body: "root"}))
 	if v.Status != "completed" {
 		t.Fatal(v.Error)
 	}
@@ -89,7 +89,7 @@ func TestCollaborationSparseCollapseAndExistingEditor(t *testing.T) {
 	}
 	editing := "reply-to:" + comment
 	collabRun(t, a, p, "collaboration.view", collaboration.Request{Kind: "edit", Target: editing})
-	r, _, e := discussion.DraftRequest(a.collaboration.snapshot(), a.collaborationSpace(a.current()), p.id, editing)
+	r, _, e := discussion.DraftRequest(a.collaboration.snapshot(), a.collaborationSpace(a.current()), p.ID(), editing)
 	if e != nil {
 		t.Fatal(e)
 	}
@@ -101,11 +101,11 @@ func TestCollaborationSparseCollapseAndExistingEditor(t *testing.T) {
 	if !reflect.DeepEqual(before, a.collaboration.store.Snapshot()) {
 		t.Fatal("existing draft rewritten or retargeted")
 	}
-	context := discussion.ReadContext(a.collaboration.store, "collaboration.view", collaboration.Request{Kind: "edit", Target: editing}, p.id)
+	context := discussion.ReadContext(a.collaboration.store, "collaboration.view", collaboration.Request{Kind: "edit", Target: editing}, p.ID())
 	if len(context.Comments) != 1 || len(context.Threads) != 1 || len(context.Drafts) != 1 || len(context.Receipts) != 0 {
 		t.Fatal("editor copied unrelated state")
 	}
-	invalid := a.submitCollaboration("collaboration.view", collaboration.Request{Repository: a.repositoryCommandKey(a.current()), Page: p.id, Kind: "collapse", Target: "missing", Status: "true"})
+	invalid := a.submitCollaboration("collaboration.view", collaboration.Request{Repository: a.repositoryCommandKey(a.current()), Page: p.ID(), Kind: "collapse", Target: "missing", Status: "true"})
 	if invalid.Error == nil {
 		t.Fatal("missing comment accepted")
 	}

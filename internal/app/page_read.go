@@ -121,10 +121,3 @@ func (r *pageRead) publish(a *App, v pageReadResult) bool {
 	}
 	return true
 }
-
-func pageReadStatus(failure error) string {
-	if failure != nil {
-		return "failed"
-	}
-	return "ready"
-}

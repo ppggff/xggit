@@ -65,7 +65,7 @@ func (a *App) observeState(mode uiObservationMode) uiStateObservation {
 			return &pageView
 		},
 		Result: func(p *pageSummary) (string, bool, pageCollections, displayTarget) {
-			return p.target.page.id, p.state.Active, p.collections, displayTarget{p.target, p.state}
+			return p.target.page.ID(), p.state.Active, p.collections, displayTarget{p.target, p.state}
 		},
 	})
 	v.ActiveRepository, v.ActivePage, out.Collections = summary.Repository, summary.Page, summary.Collections

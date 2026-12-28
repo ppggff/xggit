@@ -115,7 +115,7 @@ func (a *App) resolveSidebarAction(frame sidebarFrame, action navigationui.Actio
 			for _, quick := range a.sidebarQuickActions(frame.owner, row) {
 				if quick.view.Key == action.Target {
 					if d, found := findCommand(quick.command); found && quick.args.Page == "" && commandNeedsPage(d, commandInput{Kind: quick.args.Kind, Panel: quick.args.Panel}) {
-						quick.args.Page = frame.page.id
+						quick.args.Page = frame.page.ID()
 					}
 					return UICommandRequest{Version: UICommandSchema, ID: quick.command, Arguments: cmdexec.EncodeArgs(quick.args), Source: "button"}, nil
 				}
@@ -154,7 +154,7 @@ func (a *App) sidebarQuickActions(s *session, row sideRow) []sidebarQuickAction 
 	if row.Kind == "worktree" {
 		args := referenceMenuInput{Repository: owner, Target: row.Target, Worktree: s.repo.Path}
 		if s.pages.Len() > 0 {
-			args.Page = s.pages.At(0).id
+			args.Page = s.pages.At(0).ID()
 		}
 		mark := "＋"
 		if row.Marker(s.repo.Path, s.repo.Branch) == "当前" {

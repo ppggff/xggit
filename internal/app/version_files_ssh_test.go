@@ -167,7 +167,7 @@ func TestVersionFilesRealSSHCancelAndLateActivation(t *testing.T) {
 	}
 	readRun(t, a, wait, "repo.ssh.open", sourceExample{Host: f.Host, Path: f.Repo, Git: f.Git, Adapter: "ssh-native"})
 	s, p := a.current(), a.current().current()
-	commit, path := p.commit.OID, p.currentPath
+	commit, path := p.CommitID(), p.CurrentPath()
 	readRun(t, a, wait, "navigation.files.open", cmdexec.Empty{})
 	mode("slow")
 	pending := a.ExecuteUICommand(a.pageExportRequest("navigation.files.load", cmdexec.Empty{}))
@@ -185,12 +185,12 @@ func TestVersionFilesRealSSHCancelAndLateActivation(t *testing.T) {
 	activationPIDs := ready()
 	readRun(t, a, wait, "navigation.files.filter", navigatorInput{Query: cmdexec.Text("README")})
 	canceled = wait(pending)
-	if canceled.Status != "canceled" || !versionWindow(a).Open || !versionWindow(a).Loaded || versionWindow(a).Snapshot != snapshot || s.current() != p || p.commit.OID != commit || p.currentPath != path || len(presentationFacts(canceled, "page.rebuilt")) != 0 || len(presentationFacts(canceled, "version-files.activated")) != 0 {
+	if canceled.Status != "canceled" || !versionWindow(a).Open || !versionWindow(a).Loaded || versionWindow(a).Snapshot != snapshot || s.current() != p || p.CommitID() != commit || p.CurrentPath() != path || len(presentationFacts(canceled, "page.rebuilt")) != 0 || len(presentationFacts(canceled, "version-files.activated")) != 0 {
 		t.Fatal("late SSH activation changed the current reading", canceled.Status)
 	}
 	mode("normal")
 	r := readRun(t, a, wait, "navigation.files.activate", tabExample{Path: "README.md"})
-	if s.current() == p || s.current().sourceRev != oid || s.current().timeline.Query().Path != "README.md" || len(s.current().timeline.Commits()) == 0 || versionWindow(a).Open || len(presentationFacts(r, "page.rebuilt")) != 1 || len(presentationFacts(r, "version-files.activated")) != 1 {
+	if s.current() == p || s.current().SourceRevision() != oid || s.current().timeline.Query().Path != "README.md" || len(s.current().timeline.Commits()) == 0 || versionWindow(a).Open || len(presentationFacts(r, "page.rebuilt")) != 1 || len(presentationFacts(r, "version-files.activated")) != 1 {
 		t.Fatal("explicit SSH retry lacks actual fixed-page success")
 	}
 	for _, pid := range append(loadPIDs, activationPIDs...) {

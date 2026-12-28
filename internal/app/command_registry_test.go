@@ -146,7 +146,7 @@ func TestQueryKindComesFromRegisteredImplementation(t *testing.T) {
 		if !d.handler.query() {
 			continue
 		}
-		args := actionExample{Target: "missing", RequestID: "missing", Run: state.Token.Run, Repository: a.current().repo.Identity(), Page: p.id, Mode: "summary"}
+		args := actionExample{Target: "missing", RequestID: "missing", Run: state.Token.Run, Repository: a.current().repo.Identity(), Page: p.ID(), Mode: "summary"}
 		// Supply only fields actually declared by this query.
 		all := map[string]string{"target": args.Target, "requestId": args.RequestID, "run": args.Run, "repository": args.Repository, "page": args.Page, "mode": args.Mode}
 		fields := map[string]string{}

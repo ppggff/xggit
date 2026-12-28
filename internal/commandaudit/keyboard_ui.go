@@ -144,6 +144,28 @@ func keyboardSource(r *Report, rel string, file *ast.File) {
 }
 
 func keyboardHostSource(r *Report, rel string, file *ast.File) {
+	if rel == "internal/feature/workspace/inputs.go" {
+		for _, d := range file.Decls {
+			fn, ok := d.(*ast.FuncDecl)
+			if !ok || fn.Name.Name != "Reported" {
+				continue
+			}
+			body := nodePublicationText(fn.Body)
+			for _, expected := range []string{"s.pending = maps.Clone(s.pending)", "delete(s.pending, key)", "s.restoring = \"\"", "s.current = maps.Clone(s.current)", "s.current[pose.Key] = p", "s.focus = current"} {
+				if !strings.Contains(body, expected) {
+					r.Violations = append(r.Violations, "keyboard UI input update missing "+expected)
+				}
+			}
+			ast.Inspect(fn.Body, func(n ast.Node) bool {
+				if call, ok := n.(*ast.CallExpr); ok && !slices.Contains([]string{"maps.Clone", "delete", "make", "len"}, callName(call.Fun)) {
+					r.Violations = append(r.Violations, "keyboard UI input update executes business helper")
+				}
+				return true
+			})
+		}
+		return
+	}
+
 	if !application(rel) {
 		return
 	}
@@ -158,7 +180,7 @@ func keyboardHostSource(r *Report, rel string, file *ast.File) {
 	}
 	ast.Inspect(file, func(n ast.Node) bool {
 		if typ, ok := n.(*ast.TypeSpec); ok && typ.Name.Name == "workspaceRuntime" {
-			allowed := map[string]string{"navigatorSession": "workspace.Deferred[bool]", "versionFiles": "workspace.Deferred[versions.Saved]", "legacySchema": "[]byte", "persisted": "bool", "store": "*sessionstate.Store", "checkpointTimer": "*time.Timer", "snapshotBytes": "int", "inputs": "map[string]inputPosition", "restoreInputs": "map[string]inputPosition", "focus": "string", "restoreFocus": "string", "panels": "*savedPanels", "resumeToken": "string", "blocked": "bool"}
+			allowed := map[string]string{"navigatorSession": "workspace.Deferred[bool]", "versionFiles": "workspace.Deferred[versions.Saved]", "legacySchema": "[]byte", "persisted": "bool", "store": "*sessionstate.Store", "checkpointTimer": "*time.Timer", "snapshotBytes": "int", "input": "workspace.InputState", "panels": "*savedPanels", "resumeToken": "string", "blocked": "bool"}
 			ast.Inspect(typ.Type, func(n ast.Node) bool {
 				if field, ok := n.(*ast.Field); ok {
 					value := nodePublicationText(field.Type)
@@ -184,7 +206,7 @@ func keyboardHostSource(r *Report, rel string, file *ast.File) {
 		"registerGlobalShortcuts":      {"keyboardcommand.NewClient", "a.consumeShortcut(f, key)", "keyboardui.RegisterShortcuts"},
 		"updateKeyboardFocus":          {"a.keyboard = a.keyboard.Checked(a.keyboardPlace(), a.workspaceFocusIdentity)", "a.keyboardUI.FinishFocus", "a.keyboard = a.keyboard.Done(report.Consumed, report.Identity, failure)"},
 		"installWorkspaceInputReading": {"keyboardview.NewInputInstall", "a.keyboardUI.InstallInputs", "w.acceptInputReport(report.Installed, report.Poses, report.Current, report.FocusInterrupted || report.FocusRestored)"},
-		"acceptInputReport":            {"delete(w.restoreInputs, key)", "w.restoreFocus =", "w.inputs[pose.Key]", "w.focus = current"},
+		"acceptInputReport":            {"w.input = w.input.Reported(installed, poses, current, settled)"},
 	}
 	for _, decl := range file.Decls {
 		fn, ok := decl.(*ast.FuncDecl)
@@ -199,10 +221,10 @@ func keyboardHostSource(r *Report, rel string, file *ast.File) {
 		ast.Inspect(fn.Body, func(n ast.Node) bool {
 			if call, ok := n.(*ast.CallExpr); ok {
 				callee := callName(call.Fun)
-				if fn.Name.Name == "acceptInputReport" && (rel != "internal/app/workspace_recovery.go" || callee != "delete") {
+				if fn.Name.Name == "acceptInputReport" && (rel != "internal/app/workspace_recovery.go" || callee != "w.input.Reported") {
 					issue("snapshot input installer executes business helper")
 				}
-				if fn.Name.Name == "installWorkspaceInputReading" && !slices.Contains([]string{"a.discardReplacedPickerRestore", "a.ensureKeyboardUI", "append", "keyboardview.NewInputInstall", "a.workspaceModalOpen", "a.commandPanel.Open", "a.keyboardUI.InstallInputs", "w.acceptInputReport"}, callee) {
+				if fn.Name.Name == "installWorkspaceInputReading" && !slices.Contains([]string{"a.discardReplacedPickerRestore", "a.ensureKeyboardUI", "w.input.Restoring", "w.input.PendingPoses", "keyboardview.NewInputInstall", "a.workspaceModalOpen", "a.commandPanel.Open", "a.keyboardUI.InstallInputs", "w.acceptInputReport"}, callee) {
 					issue("snapshot input installer executes business helper")
 				}
 				if slices.Contains([]string{"keyboardui.New", "keyboardui.RegisterShortcuts", "keyboardcommand.NewClient"}, callee) && !slices.Contains([]string{"internal/app/keyboard_host.go"}, rel) {

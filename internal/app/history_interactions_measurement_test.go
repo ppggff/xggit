@@ -66,7 +66,7 @@ func TestMeasureHistoryInteractions(t *testing.T) {
 	t.Logf("merge sample %d changed paths among first %d merges", largest, seen)
 	for i := 0; i < 10; i++ {
 		for _, item := range []struct{ label, id string }{{"ordinary", normal.OID}, {"merge", merge.OID}} {
-			measure(item.label, "history.select", historyChoiceInput{Page: p.id, Mode: "replace", Commits: []string{item.id}, Cursor: item.id})
+			measure(item.label, "history.select", historyChoiceInput{Page: p.ID(), Mode: "replace", Commits: []string{item.id}, Cursor: item.id})
 		}
 	}
 	if p.files.Len() < 2 {
@@ -74,8 +74,8 @@ func TestMeasureHistoryInteractions(t *testing.T) {
 	}
 	for i := 0; i < 10; i++ {
 		f := p.files.Files()[1-i%2]
-		measure("file-diff", "file.select", fileSelectionInput{Page: p.id, Path: f.Path})
-		if p.currentPath != f.Path {
+		measure("file-diff", "file.select", fileSelectionInput{Page: p.ID(), Path: f.Path})
+		if p.CurrentPath() != f.Path {
 			t.Fatal("file selection did not settle")
 		}
 	}
@@ -85,10 +85,10 @@ func TestMeasureHistoryInteractions(t *testing.T) {
 		t.Fatal("peer tab missing")
 	}
 	for i := 0; i < 10; i++ {
-		measure("tab-history", "page.activate", cmdexec.Address{Page: p.id})
-		measure("tab-todo", "page.activate", cmdexec.Address{Page: todo.id})
+		measure("tab-history", "page.activate", cmdexec.Address{Page: p.ID()})
+		measure("tab-todo", "page.activate", cmdexec.Address{Page: todo.ID()})
 	}
-	readRun(t, a, wait, "page.activate", cmdexec.Address{Page: p.id})
+	readRun(t, a, wait, "page.activate", cmdexec.Address{Page: p.ID()})
 	p.revealHistoryRow(55, ui.Start)
 	tester := ui.NewTester(a.view, 1100, 720)
 	settleKeyboard(tester)
@@ -108,7 +108,7 @@ func TestMeasureHistoryInteractions(t *testing.T) {
 	}
 	for i := 0; i < 10; i++ {
 		query := []string{"fix", "merge"}[i%2]
-		measure("search-message", "history.search", historyMenuInput{Page: p.id, Query: cmdexec.Text(query), Kind: "message"})
+		measure("search-message", "history.search", historyMenuInput{Page: p.ID(), Query: cmdexec.Text(query), Kind: "message"})
 		if p.timeline.Query().Text != query || p.timeline.Len() == 0 {
 			t.Fatal("search did not install matching rows")
 		}
@@ -128,7 +128,7 @@ func TestMeasureFilteredHistoryLocate(t *testing.T) {
 	s := a.current()
 	t.Cleanup(s.stop)
 	p := s.current()
-	readRun(t, a, wait, "history.search", historyMenuInput{Page: p.id, Kind: "message", Query: cmdexec.Text("storage")})
+	readRun(t, a, wait, "history.search", historyMenuInput{Page: p.ID(), Kind: "message", Query: cmdexec.Text("storage")})
 	scope := p.timeline.Query()
 	all := gitread.Query{Tips: scope.Tips, Order: scope.Order}
 	index, err := p.historyIndex.Resolve(t.Context(), p.repo, scope)
@@ -186,13 +186,13 @@ func TestMeasureHistoryLocateTyping(t *testing.T) {
 	tt := ui.NewTester(a.view, 1100, 720)
 	settleKeyboard(tt)
 	for _, word := range []string{"storage", "planner"} {
-		readRun(t, a, wait, "history.find", historyMenuInput{Page: p.id, Mode: "locate", Query: cmdexec.Text("")})
+		readRun(t, a, wait, "history.find", historyMenuInput{Page: p.ID(), Mode: "locate", Query: cmdexec.Text("")})
 		tt.Frame()
 		var first, total time.Duration
 		for i := range len(word) {
 			query := word[:i+1]
 			start := time.Now()
-			readRun(t, a, wait, "history.find", historyMenuInput{Page: p.id, Mode: "locate", Query: cmdexec.Text(query)})
+			readRun(t, a, wait, "history.find", historyMenuInput{Page: p.ID(), Mode: "locate", Query: cmdexec.Text(query)})
 			tt.Frame()
 			elapsed := time.Since(start)
 			total += elapsed

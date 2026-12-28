@@ -28,7 +28,7 @@ type UIWorkingComments = discussion.UIWorkingComments
 type UIWorkingComment = discussion.UIWorkingComment
 
 func (a *App) workingCommentsUIState(s *session, p *page, full bool) *UIWorkingComments {
-	if !discussion.ObserveWorking(p.kind, p.notes.Open(), a.collaboration.store != nil) {
+	if !discussion.ObserveWorking(p.Kind(), p.notes.Open(), a.collaboration.store != nil) {
 		return nil
 	}
 	anchor := a.displayedCollaborationAnchor(s, p)
@@ -56,7 +56,7 @@ func (a *App) currentWorkingCommentRows(s *session, p *page) map[string]workingc
 }
 
 func (a *App) maintainWorkingCommentLocations(s *session, p *page) {
-	if p == nil || p.kind != pagekind.Working || p.sourceJob.Busy || p.detailJob.Busy || p.externalDirty || a.collaboration.store == nil {
+	if p == nil || p.Kind() != pagekind.Working || p.sourceJob.Busy || p.detailJob.Busy || p.externalDirty || a.collaboration.store == nil {
 		return
 	}
 	key := a.workingCommentLocationKey(s, p)
@@ -125,14 +125,14 @@ func (a *App) openWorkingCommentLocation(v *readLifecycleIntent) {
 			if !workingcommentread.ValidScope(scope) {
 				scope = "unstaged"
 			}
-			q.readWorkingScope(scope)
+			q.installPageState(q.WithWorkingScope(scope))
 			view := q.collaborationValue()
 			view.Open = true
 			restorePageSidebar(q, capturePageSidebar(p))
 			if row.Status == "history" || row.Status == "legacy" {
 				view.HistoryOpen, view.HistoryThread = true, thread
 			} else if anchor.Kind == "line" {
-				q.reopenFile(row.Path)
+				q.installPendingDetail(q.detail.ReopenFile(row.Path))
 				q.notes = q.notes.WithComment(&location)
 				q.installBodyState(q.fileBody.WithFull(true))
 				view.Expanded = map[string]bool{anchorEditor(anchor): true}
@@ -155,11 +155,11 @@ func displayedWorkingCommentLine(p *page, anchor collaboration.Anchor, verified 
 		return workingcommentread.Location{}, false
 	}
 	patch, ok := d.bodyDocumentValue().Patch()
-	if !ok || d.currentPath != anchor.Path && patch.OldName != anchor.Path && patch.NewName != anchor.Path {
+	if !ok || d.CurrentPath() != anchor.Path && patch.OldName != anchor.Path && patch.NewName != anchor.Path {
 		return workingcommentread.Location{}, false
 	}
 	start, end := anchor.Line, anchor.EndLine
-	if verified.Status == "current" && verified.Path == d.currentPath {
+	if verified.Status == "current" && verified.Path == d.CurrentPath() {
 		start, end = verified.Line, verified.End
 	}
 	fresh, err := collaborationLineAnchor(d, anchor.Side, start, end)

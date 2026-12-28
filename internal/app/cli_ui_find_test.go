@@ -89,7 +89,7 @@ func TestCLIUIFindSharesHistoryAndTodoListState(t *testing.T) {
 
 	readRun(t, a, waitReadQueue(a, queue, t), "todo.open", cmdexec.Empty{})
 	todo := a.current().current()
-	if v := state(req, history.id).Find; v.Availability != "view_not_foreground" || v.ViewToken != "" {
+	if v := state(req, history.ID()).Find; v.Availability != "view_not_foreground" || v.ViewToken != "" {
 		t.Fatal(v)
 	}
 	find(req, prev.ViewToken, "next", nil, "", "view_changed")

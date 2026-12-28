@@ -4,6 +4,7 @@ import (
 	"context"
 	"maps"
 	"slices"
+	"xggit/internal/pagekind"
 
 	"xggit/internal/gitread"
 	"xggit/internal/pathlabel"
@@ -112,4 +113,18 @@ func marks(hit gitread.Match) []searchview.TextRange {
 		out = append(out, searchview.TextRange{Start: r.Start, End: r.End})
 	}
 	return out
+}
+
+type AppliedQuery struct {
+	Text     string `json:"text"`
+	Regexp   bool   `json:"regexp"`
+	Revision string `json:"revision"`
+}
+
+func (s State) AppliedQuery(kind pagekind.Kind, revision string) *AppliedQuery {
+	if kind != pagekind.Search || !s.Shown() {
+		return nil
+	}
+	q := s.Query()
+	return &AppliedQuery{Text: q.Text, Regexp: q.Regexp, Revision: revision}
 }

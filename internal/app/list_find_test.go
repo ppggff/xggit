@@ -82,7 +82,7 @@ func TestHistoryListFindRevealsCompleteMatchesAndRestoresWithoutMoving(t *testin
 		t.Fatal("native reveal can replay on a later mount")
 	}
 	saved := roundTripFindPage(t, capturePage(p))
-	restored := newPage(p.repo, p.title, p.kind)
+	restored := newPage(p.repo, p.Title(), p.Kind())
 	applyPageInputs(restored, saved)
 	if restored.timeline.Find() != p.timeline.Find() || restored.historyRevealIndex >= 0 || restored.historyFindReveal != 0 {
 		t.Fatal("restart did not restore mode and hit independently of motion")
@@ -137,14 +137,14 @@ func TestTodoListFindHighlightsAndScrollsWithoutChangingSelection(t *testing.T) 
 		t.Fatal("locate altered rows/selection or lost the exact excerpt", model.LocateCount, model.LocateTarget, match)
 	}
 	state := roundTripFindPage(t, capturePage(p))
-	restored := newPage(p.repo, p.title, p.kind)
+	restored := newPage(p.repo, p.Title(), p.Kind())
 	applyPageInputs(restored, state)
 	if restored.notes.List().Find != p.notes.List().Find || restored.notes.List().FindReveal != 0 || restored.notes.List().ListScroll != p.notes.List().ListScroll {
 		t.Fatal("restart did not restore mode, row and pose independently of replays")
 	}
-	readRun(t, a, wait, "page.activate", cmdexec.Address{Page: history.id})
+	readRun(t, a, wait, "page.activate", cmdexec.Address{Page: history.ID()})
 	tt.Frame()
-	readRun(t, a, wait, "page.activate", cmdexec.Address{Page: p.id})
+	readRun(t, a, wait, "page.activate", cmdexec.Address{Page: p.ID()})
 	tt.Frame()
 	if p.notes.List().Find.Current != target || p.notes.List().ListScroll != restored.notes.List().ListScroll {
 		t.Fatal("page change lost find state or moved viewport")
@@ -202,7 +202,7 @@ func BenchmarkTodoListFindProjection(b *testing.B) {
 
 func roundTripFindPage(t *testing.T, saved savedPage) savedPage {
 	t.Helper()
-	data, err := json.Marshal(encodeAppSavedPage(saved))
+	data, err := json.Marshal(checkpoints.page.Encoded(saved))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -210,7 +210,7 @@ func roundTripFindPage(t *testing.T, saved savedPage) savedPage {
 	if err := json.Unmarshal(data, &workspace); err != nil {
 		t.Fatal(err)
 	}
-	return decodeAppSavedPage(workspace)
+	return checkpoints.page.Decoded(workspace)
 }
 
 func TestHistoryFindTypingMatchesFreshScan(t *testing.T) {
@@ -464,7 +464,7 @@ func TestComparisonListSearchSharesToolbarAndKeepsOriginalRange(t *testing.T) {
 			} else {
 				readRun(t, a, wait, "layout.panel", panelExample{Panel: "comparison-items", Visible: cmdexec.Bool(true)})
 			}
-			before, job := p.Comparison, p.primaryJob.Seq
+			before, job := p.Comparison(), p.primaryJob.Seq
 			s := a.current()
 			tt := ui.NewTester(func(c *ui.Context) { a.historyView(c, s, p) }, 1100, 670)
 			if err := tt.Click("搜索当前比较列表"); err != nil {
@@ -480,7 +480,7 @@ func TestComparisonListSearchSharesToolbarAndKeepsOriginalRange(t *testing.T) {
 				t.Fatal("locate should retain the comparison rows")
 			}
 			readRun(t, a, wait, "history.find", historyMenuInput{Direction: "next"})
-			if p.compare.Find().Current != old || p.Comparison != before || p.primaryJob.Seq != job {
+			if p.compare.Find().Current != old || p.Comparison() != before || p.primaryJob.Seq != job {
 				t.Fatal("search moved the comparison while locating the matching row", p.compare.Find())
 			}
 			tt.Frame()
@@ -488,7 +488,7 @@ func TestComparisonListSearchSharesToolbarAndKeepsOriginalRange(t *testing.T) {
 				t.Fatal("compare list did not consume its reveal")
 			}
 			saved := roundTripFindPage(t, capturePage(p))
-			restored := newPage(p.repo, p.title, p.kind)
+			restored := newPage(p.repo, p.Title(), p.Kind())
 			applyPageInputs(restored, saved)
 			if restored.compare.Find() != p.compare.Find() || restored.timeline.Find() != p.timeline.Find() {
 				t.Fatal("workspace did not retain independent list searches")

@@ -352,21 +352,29 @@ func TestNavigatorCodeSearchUsesBoundPageVersion(t *testing.T) {
 	s := a.current()
 	r := &gitread.Repo{Path: "/other/worktree", Head: "other-head"}
 	p := newPage(r, "old blame", "blame")
-	p.sourceRev = "old-snapshot"
+	p.installPageState(p.WithRevision("old-snapshot"))
 	if codeSearchRevision(s, p) != "old-snapshot" {
 		t.Fatal("Blame searched workspace HEAD")
 	}
-	p.kind = "file"
-	p.Comparison.New = "selected-commit"
+	p.installPageState(p.WithKind("file"))
+	{
+		updatedComparison := p.Comparison()
+		updatedComparison.New = "selected-commit"
+		p.installPageState(p.WithComparison(updatedComparison))
+	}
 	if codeSearchRevision(s, p) != "selected-commit" {
 		t.Fatal("file history ignored selected version")
 	}
-	p.Comparison.New = ""
-	p.sourceRev = ""
+	{
+		updatedComparison := p.Comparison()
+		updatedComparison.New = ""
+		p.installPageState(p.WithComparison(updatedComparison))
+	}
+	p.installPageState(p.WithRevision(""))
 	if codeSearchRevision(s, p) != "other-head" {
 		t.Fatal("wrong worktree fallback")
 	}
-	p.kind = "working"
+	p.installPageState(p.WithKind("working"))
 	if codeSearchRevision(s, p) != "WORKTREE" {
 		t.Fatal("working tree search lost")
 	}
@@ -434,7 +442,7 @@ func TestWorkspaceNavigatorEnterMatchesExplicitPageActivation(t *testing.T) {
 	if !a.navigator.Open() {
 		t.Fatal("Cmd+K did not open the navigator")
 	}
-	tt.Type(target.title)
+	tt.Type(target.Title())
 	settleKeyboard(tt)
 	if a.navigator.Row() < 0 || a.navigator.Row() >= a.navigator.Count() || a.navigator.Candidate(a.navigator.Row()).Page != target {
 		t.Fatal("keyboard search did not select the other repository's page", a.navigator.Query())
@@ -457,9 +465,9 @@ func TestWorkspaceNavigatorEnterMatchesExplicitPageActivation(t *testing.T) {
 			keyboard = &facts[0]
 		}
 	}
-	auxiliaryRun(t, a, "page.activate", cmdexec.Address{Page: s.pages.At(0).id})
+	auxiliaryRun(t, a, "page.activate", cmdexec.Address{Page: s.pages.At(0).ID()})
 	auxiliaryRun(t, a, "repo.activate", cmdexec.Address{Repository: a.repositoryCommandKey(first)})
-	direct := auxiliaryRun(t, a, "page.activate", cmdexec.Address{Page: target.id})
+	direct := auxiliaryRun(t, a, "page.activate", cmdexec.Address{Page: target.ID()})
 	facts := presentationFacts(direct, "page.activated")
 	if keyboard == nil || len(facts) != 1 || *workspace.WorkspaceFact.In(keyboard.Before) != *workspace.WorkspaceFact.In(facts[0].Before) || *workspace.WorkspaceFact.In(keyboard.After) != *workspace.WorkspaceFact.In(facts[0].After) {
 		t.Fatal("keyboard and public command disagree", keyboard, direct)

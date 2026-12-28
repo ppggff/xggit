@@ -17,17 +17,17 @@ import (
 )
 
 func (a *App) historyColumnsState(p *page) *feature.ColumnsState {
-	if p.historyState() == nil && (p == nil || p.kind != pagekind.Compare) {
+	if p.historyState() == nil && (p == nil || p.Kind() != pagekind.Compare) {
 		return nil
 	}
-	return feature.NewColumnsState(tablecolumns.Columns(a.tabLayouts[p.kind].Primary))
+	return feature.NewColumnsState(tablecolumns.Columns(a.tabLayouts[p.Kind()].Primary))
 }
 
 func (a *App) prepareHistoryColumns(p *page, args feature.ColumnsRequest) (ui.TableLayout, error) {
-	if p.historyState() == nil && (p == nil || p.kind != pagekind.Compare) {
+	if p.historyState() == nil && (p == nil || p.Kind() != pagekind.Compare) {
 		return ui.TableLayout{}, fmt.Errorf("当前页面不支持历史列布局")
 	}
-	layout, err := history.ArrangeColumns(tablecolumns.Columns(a.tabLayouts[p.kind].Primary), args)
+	layout, err := history.ArrangeColumns(tablecolumns.Columns(a.tabLayouts[p.Kind()].Primary), args)
 	return ui.TableLayout(layout), err
 }
 

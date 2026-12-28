@@ -18,7 +18,7 @@ func TestLegacyCommitPagePreservesRangeWhileWaitingForRestore(t *testing.T) {
 	old.Included = map[string]bool{"refs/heads/main": true}
 	old.Hidden = map[string]bool{"refs/heads/other": true}
 	page := newPage(history.repo, old.Title, old.Kind)
-	old.PageID = page.id
+	old.PageID = page.ID()
 	page.awaitRestore(&old)
 	applyPageInputs(page, old)
 	got := pageSnapshot(page)
@@ -34,7 +34,7 @@ func TestHistoryRejectsTodoListCommandsAndRetainsLegacyV2(t *testing.T) {
 	old := capturePage(p)
 	old.Collaboration = collaborationView{Split: 332, Selected: "legacy", Query: "old filter", ListScroll: 48}
 	var v2 savedPage
-	raw, err := json.Marshal(encodeAppSavedPage(old))
+	raw, err := json.Marshal(checkpoints.page.Encoded(old))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -50,7 +50,7 @@ func TestHistoryRejectsTodoListCommandsAndRetainsLegacyV2(t *testing.T) {
 		{Kind: "filter", Title: "other"}, {Kind: "tag", Target: "todo"}, {Kind: "branch"},
 		{Kind: "select", Target: "legacy"}, {Kind: "new"},
 	} {
-		r.Repository, r.Page = a.repositoryCommandKey(a.current()), p.id
+		r.Repository, r.Page = a.repositoryCommandKey(a.current()), p.ID()
 		result := a.submitCollaboration("collaboration.view", r)
 		if result.Status != "rejected" || result.Error == nil {
 			t.Fatalf("%s accepted on history: %+v", r.Kind, result)
@@ -66,7 +66,7 @@ func TestHistoryRejectsTodoListCommandsAndRetainsLegacyV2(t *testing.T) {
 	collabRun(t, a, p, "collaboration.view", collaboration.Request{Kind: "toggle"})
 	// A history page has no Todo layout. Its obsolete split should not
 	// travel with the retained v2 selection, filter, and scroll fields.
-	if got := encodeAppSavedPage(pageSnapshot(p)).Collaboration; !got.Open || got.Selected != "legacy" || got.Split != 0 || got.ListScroll != 48 || got.Query != "old filter" {
+	if got := checkpoints.page.Encoded(pageSnapshot(p)).Collaboration; !got.Open || got.Selected != "legacy" || got.Split != 0 || got.ListScroll != 48 || got.Query != "old filter" {
 		t.Fatalf("v2 compatibility fields lost or applied to discussion: %+v", got)
 	}
 }
@@ -91,7 +91,7 @@ func TestTwoTodoPagesKeepListsAndEditorThroughWorkspaceRestore(t *testing.T) {
 	}
 	for i, p := range []*page{first, second} {
 		title := []string{"alpha", "beta"}[i]
-		readRun(t, a, wait, "todo.open", actionExample{Page: p.id, Target: ids[title]})
+		readRun(t, a, wait, "todo.open", actionExample{Page: p.ID(), Target: ids[title]})
 		if s.current() != p || p.notes.List().Selected != ids[title] {
 			t.Fatal("targeted open changed a sibling tab")
 		}
@@ -99,15 +99,15 @@ func TestTwoTodoPagesKeepListsAndEditorThroughWorkspaceRestore(t *testing.T) {
 		collabRun(t, a, p, "collaboration.view", collaboration.Request{Kind: "split", Body: []string{"210", "320"}[i]})
 		collabRun(t, a, p, "collaboration.view", collaboration.Request{Kind: "scroll", Status: []string{"12", "48"}[i], Body: "5"})
 		collabRun(t, a, p, "collaboration.view", collaboration.Request{Kind: "edit", Target: "todo:" + ids[title]})
-		r, _, err := discussion.DraftRequest(a.collaboration.store.Snapshot(), a.collaborationSpace(s), p.id, p.notes.Editing())
+		r, _, err := discussion.DraftRequest(a.collaboration.store.Snapshot(), a.collaborationSpace(s), p.ID(), p.notes.Editing())
 		if err != nil {
 			t.Fatal(err)
 		}
 		r.Body = title + " private draft"
 		collabRun(t, a, p, "collaboration.draft", r)
 	}
-	readRun(t, a, wait, "page.activate", cmdexec.Address{Page: history.id})
-	if r := a.ExecuteUICommand(a.pageCommandRequest("history.select", string(cmdexec.EncodeArgs(tabExample{Page: second.id, Mode: "clear"})))); r.Status != "rejected" {
+	readRun(t, a, wait, "page.activate", cmdexec.Address{Page: history.ID()})
+	if r := a.ExecuteUICommand(a.pageCommandRequest("history.select", string(cmdexec.EncodeArgs(tabExample{Page: second.ID(), Mode: "clear"})))); r.Status != "rejected" {
 		t.Fatal("history selection accepted on Todo", r)
 	}
 	data, err := a.workspaceSnapshot()
@@ -122,14 +122,14 @@ func TestTwoTodoPagesKeepListsAndEditorThroughWorkspaceRestore(t *testing.T) {
 	beforeCommands := a.commands.Len()
 	a.restoreTabLayouts(workspace.TabLayouts, workspace.ActiveRepo, workspace.Sessions, workspace.SourceReadings)
 	a.restoreSession(reopened, workspace.Sessions...)
-	if reopened.pages.Len() != 3 || reopened.current().id != history.id || a.commands.Len() != beforeCommands {
+	if reopened.pages.Len() != 3 || reopened.current().ID() != history.ID() || a.commands.Len() != beforeCommands {
 		t.Fatal("restore changed the active owner or published an action")
 	}
 	for i, original := range []*page{first, second} {
 		got := reopened.pages.At(i + 1)
 		title := []string{"alpha", "beta"}[i]
 		model := a.collaborationModel(reopened, got, false, nil)
-		if got.id != original.id || got.notes.SharesList(original.notes) || got.notes.List().Query != title || got.notes.List().Selected != ids[title] ||
+		if got.ID() != original.ID() || got.notes.SharesList(original.notes) || got.notes.List().Query != title || got.notes.List().Selected != ids[title] ||
 			model.Split != 320 || got.notes.List().ListScroll != []float32{12, 48}[i] ||
 			got.notes.Editing() != "todo:"+ids[title] || model.Draft.Body != title+" private draft" {
 			t.Fatalf("restored tab %d with wrong list or editor: %+v / %s", i, got.notes.List(), got.notes.Editing())
@@ -152,7 +152,7 @@ func TestCommentLocateTodoUsesAddressedOrRepositoryList(t *testing.T) {
 	}
 	locate := func(p *page) {
 		t.Helper()
-		readRun(t, a, wait, "comment.locate", actionExample{Page: p.id, Target: "thread:" + thread})
+		readRun(t, a, wait, "comment.locate", actionExample{Page: p.ID(), Target: "thread:" + thread})
 		if !s.current().notes.HasList() || s.current().notes.List().Selected != id {
 			t.Fatal("location did not land on its Todo")
 		}

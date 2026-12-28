@@ -295,7 +295,7 @@ func TestUpdateCheckProjectionAndRestorationNeverExecuteService(t *testing.T) {
 		a.UIState()
 		a.updates.Summary(a.updatesHost())
 	}
-	a.resume = &workspaceRuntime{panels: &savedPanels{Updates: true}}
+	a.resume = &workspaceRuntime{panels: &savedPanels{savedUpdates: savedUpdates{Updates: true}}}
 	a.restorePanels()
 	if calls != 0 || a.updates.Task().Busy || updateControl(a).Checked() || updateCandidateVersion(a) != "" || first.Token == "" {
 		t.Fatal("query/restore executed update")

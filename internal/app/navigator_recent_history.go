@@ -61,7 +61,7 @@ func readRecentHistoryPage(ctx context.Context, r *gitread.Repo, query gitread.Q
 		}
 	}
 	return func(p *page) {
-		p.installPageState(p.withTitle("提交 · " + gitread.Short(q.Tips[0])))
+		p.installPageState(p.WithTitle("提交 · " + gitread.Short(q.Tips[0])))
 		p.installTimeline(p.timeline.WithQuery(q))
 		p.installTimeline(p.timeline.WithDraft(p.timeline.Draft().Show(q)).WithFollow(q.Follow))
 		p.installTimeline(p.timeline.Accept(commits, layout).WithMore(more).WithCanFold(can))

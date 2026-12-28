@@ -50,12 +50,12 @@ func (a *App) panelPlan(p *page, args presentation.PanelRequest) (before, after 
 		}
 		before.Visible = p.timeline.FiltersOpen()
 	case "search-records":
-		if !hasHistory(p) && p.kind != pagekind.Search {
+		if !hasHistory(p) && p.Kind() != pagekind.Search {
 			return fail("当前页面没有搜索输入")
 		}
 		before.Visible = p.searchPanel.Open()
 	case "commit-info":
-		if !readingPage(p) || p.commit.OID == "" && !p.comparison().Explicit() {
+		if !readingPage(p) || p.CommitID() == "" && !p.comparison().Explicit() {
 			return fail("请先选择提交")
 		}
 		before.Visible = p.info.Info()

@@ -11,11 +11,11 @@ import (
 // Contexts are views over already-published UI payloads. This code has no Git,
 // filesystem, renderer, clipboard or command-execution path.
 func contextPageReady(p *page) bool {
-	return p != nil && cli.ContextReady(p.detail.next.selected, p.loadingSnapshot, p.primaryJob.LoadStatus(), p.detailJob.LoadStatus(), p.fileJob.LoadStatus(), func() bool { return p.restoreUnfinished() || p.placePending() })
+	return p != nil && cli.ContextReady(p.detail.Next().Selected, p.loadingSnapshot, p.primaryJob.LoadStatus(), p.detailJob.LoadStatus(), p.fileJob.LoadStatus(), func() bool { return p.restoreUnfinished() || p.detail.PlacePending() })
 }
 
 func (p *page) cliReading() cli.Reading {
-	return cli.Reading{Model: p.fileBody.Model(), Blocked: p.fileBody.Large() || p.fileBody.Module() != nil, Preview: p.preview, Path: p.sourcePath, Revision: p.sourceRev}
+	return cli.Reading{Model: p.fileBody.Model(), Blocked: p.fileBody.Large() || p.fileBody.Module() != nil, Preview: p.Preview(), Path: p.SourcePath(), Revision: p.SourceRevision()}
 }
 func (a *App) readAutomationContext(req automation.Request) automation.Response {
 	if failure := cli.CheckContext(req, a.commandRun); failure.Error != nil {
@@ -25,7 +25,7 @@ func (a *App) readAutomationContext(req automation.Request) automation.Response 
 	for _, s := range a.sessions.All() {
 		if s.repo != nil && s.repo.Identity() == req.Repository {
 			for _, candidate := range s.pages.All() {
-				if candidate.id == req.Page {
+				if candidate.ID() == req.Page {
 					p = candidate
 					break
 				}
@@ -40,9 +40,9 @@ func (a *App) readAutomationContext(req automation.Request) automation.Response 
 	newRevision, newPath := automationDiffSource(p, false)
 	return cli.ProjectContext(req, cli.Context{
 		Instance: fmt.Sprintf("%p", p), Ready: contextPageReady(p), ContentRead: a.prefs.AutomationContentRead,
-		Commit: p.commit, File: p.currentPath, Revision: p.sourceRev, Path: p.sourcePath,
+		Commit: p.Commit(), File: p.CurrentPath(), Revision: p.SourceRevision(), Path: p.SourcePath(),
 		Old: cli.Side{Revision: oldRevision, Path: oldPath}, New: cli.Side{Revision: newRevision, Path: newPath},
-		Comparison: p.Comparison, Scope: p.Scope, Version: p.bodyDocumentVersion,
+		Comparison: p.Comparison(), Scope: p.Scope(), Version: p.bodyDocumentVersion,
 		History: p.primaryJob.Seq, Detail: p.detailJob.Seq, FileGeneration: p.fileJob.Seq,
 	}, func(kind string) cli.Text {
 		if text, ok := p.cliReading().Snapshot(kind); ok {
@@ -56,5 +56,5 @@ func (a *App) readAutomationContext(req automation.Request) automation.Response 
 // Diff deletion/addition empty sides retain the corresponding comparison side;
 // detailread.FileSource intentionally falls back to the surviving side for source viewing.
 func automationDiffSource(p *page, old bool) (string, string) {
-	return p.ReadingTarget.LoadedDiffSource(p.file, p.currentPath, old)
+	return p.ReadingTarget().LoadedDiffSource(p.File(), p.CurrentPath(), old)
 }

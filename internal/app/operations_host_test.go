@@ -14,6 +14,8 @@ import (
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature/operations"
+	undostack "xggit/internal/feature/undo"
+	"xggit/internal/feature/workspace"
 	"xggit/internal/operation"
 	"xggit/internal/operationsui"
 	"xggit/internal/operationsview"
@@ -190,12 +192,12 @@ func TestOperationsUIOldStoreAndCloseReopenCannotAdoptPendingRow(t *testing.T) {
 func TestOperationsUICombinedUndoRedoConsumesStoredPayloads(t *testing.T) {
 	a, p, _ := definitionFixture(t)
 	s := a.current()
-	id := saveSequence(t, a, `{"name":"UI favorites","undo":"group","steps":[`+favoriteSteps(p.commit.OID)+`]}`)
+	id := saveSequence(t, a, `{"name":"UI favorites","undo":"group","steps":[`+favoriteSteps(p.CommitID())+`]}`)
 	r := a.ExecuteUICommand(a.pageCommandRequest(id, `{}`))
 	if r.Status != "completed" {
 		t.Fatal(r.Status, r.Error)
 	}
-	before := saveUndo(s.undo.Entries(false))
+	before := undostack.SaveEntries(s.undo.Entries(false))
 	installOperationsViewFixture(a)
 	tt := ui.NewTester(a.operationsView, 1100, 800)
 	if err := tt.Click("撤销 · UI favorites · 2/2"); err != nil {
@@ -211,7 +213,7 @@ func TestOperationsUICombinedUndoRedoConsumesStoredPayloads(t *testing.T) {
 		t.Fatal("UI did not redo actual group", a.error)
 	}
 	for i, entry := range s.undo.Entries(false) {
-		if undoPayloadKey(entry) != undoPayloadKey(loadUndo(before)[i]) || entry.group == nil || entry.group.Root != r.RequestID {
+		if undostack.Key(entry) != undostack.Key(loadUndo(before)[i]) || entry.Group == nil || entry.Group.Root != r.RequestID {
 			t.Fatal("UI inferred inverse instead of retaining original payload")
 		}
 	}
@@ -294,7 +296,7 @@ func TestOperationsUIReadingAndFilterRestoreWithoutReplay(t *testing.T) {
 		seedOperation(a, "favorite", fmt.Sprint("saved-", i), "/repo")
 	}
 	installOperationsViewFixture(a)
-	a.resume = &workspaceRuntime{inputs: map[string]inputPosition{}}
+	a.resume = &workspaceRuntime{input: workspace.NewInputs(map[string]inputPosition{}, "", nil, "")}
 	tt := ui.NewTester(a.operationsView, 1100, 800)
 	if err := tt.Click("搜索操作历史"); err != nil {
 		t.Fatal(err)
@@ -330,16 +332,16 @@ func TestUndoNoticeComesFromTheRepositoryFirst(t *testing.T) {
 	if got := a.undoNotice(s); got != "" {
 		t.Error("nothing to undo", got)
 	}
-	add := undoCommand{kind: "favorite", bookmark: bookmark.Bookmark{Kind: "branch", Target: "refs/heads/main", Label: "main"}}
-	s.undo = restoredUndoHistory([]undoCommand{add}, s.undo.Entries(true))
+	add := undoCommand{Stored: savedUndo{Kind: "favorite", Bookmark: bookmark.Bookmark{Kind: "branch", Target: "refs/heads/main", Label: "main"}}}
+	s.undo = undostack.FromStacks[undoCommand]([]undoCommand{add}, s.undo.Entries(true))
 	if got := a.undoNotice(s); got != "收藏已变化，无法恢复此操作" {
 		t.Error("undo", got)
 	}
-	s.undo = restoredUndoHistory(nil, []undoCommand{{kind: "unknown"}})
+	s.undo = undostack.FromStacks[undoCommand](nil, []undoCommand{{Stored: savedUndo{Kind: "unknown"}}})
 	if got := a.undoNotice(s); got != "逆向载荷无效或不支持" {
 		t.Error("redo", got)
 	}
-	s.undo = restoredUndoHistory(s.undo.Entries(false), []undoCommand{add})
+	s.undo = undostack.FromStacks[undoCommand](s.undo.Entries(false), []undoCommand{add})
 	if got := a.undoNotice(s); got != "" {
 		t.Error("redo is possible", got)
 	}
@@ -355,20 +357,20 @@ func TestUndoNoticeComesFromTheRepositoryFirst(t *testing.T) {
 
 func TestInverseNamesItsOperationAndOwner(t *testing.T) {
 	a, s, _ := operationFixture(t)
-	add := undoCommand{kind: "favorite", bookmark: bookmark.Bookmark{Kind: "branch", Target: "refs/heads/main", Label: "main"}}
+	add := undoCommand{Stored: savedUndo{Kind: "favorite", Bookmark: bookmark.Bookmark{Kind: "branch", Target: "refs/heads/main", Label: "main"}}}
 	remove := add
-	remove.wasStarred = true
+	remove.WasStarred = true
 	for _, tc := range []struct {
 		cmd  undoCommand
 		want string
-	}{{add, "撤销 · 添加收藏 · main"}, {remove, "撤销 · 取消收藏 · main"}, {undoCommand{kind: "close-page"}, "撤销 · " + operations.Kind("close-page", wordsIn(""))}} {
-		s.undo = restoredUndoHistory([]undoCommand{tc.cmd}, s.undo.Entries(true))
+	}{{add, "撤销 · 添加收藏 · main"}, {remove, "撤销 · 取消收藏 · main"}, {undoCommand{Stored: savedUndo{Kind: "close-page"}}, "撤销 · " + operations.Kind("close-page", wordsIn(""))}} {
+		s.undo = undostack.FromStacks[undoCommand]([]undoCommand{tc.cmd}, s.undo.Entries(true))
 		v := a.operationsInverse(s, false, wordsIn(""))
 		if v.Label != tc.want || v.Token == "" || v.Token != a.undoState(s).Token {
 			t.Error(v, tc.want)
 		}
 	}
-	s.undo = restoredUndoHistory(nil, s.undo.Entries(true))
+	s.undo = undostack.FromStacks[undoCommand](nil, s.undo.Entries(true))
 	v := a.operationsInverse(s, true, wordsIn(""))
 	if v.Label != "重做" || v.Enabled || v.Reason != "没有可撤销的操作" {
 		t.Error("nothing to redo", v)

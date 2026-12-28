@@ -74,12 +74,12 @@ func TestComparisonTargetMatrix(t *testing.T) {
 					if reverse {
 						left, right, from, to = right, left, to, from
 					}
-					if q.Comparison.Old != left || q.Comparison.New != right {
-						t.Fatalf("%s: incorrect comparison %+v", stage, q.Comparison)
+					if q.Comparison().Old != left || q.Comparison().New != right {
+						t.Fatalf("%s: incorrect comparison %+v", stage, q.Comparison())
 					}
 					checkComparisonEndpoints(t, q)
 					if g.Path == "" {
-						if q.SinglePath != "" || q.files.Len() < 2 {
+						if q.SinglePath() != "" || q.files.Len() < 2 {
 							t.Fatal(stage, "lost whole comparison")
 						}
 						return
@@ -88,8 +88,8 @@ func TestComparisonTargetMatrix(t *testing.T) {
 					if name == "" {
 						name = from
 					}
-					if q.SinglePath != name || q.currentPath != name || q.files.Len() != 1 {
-						t.Errorf("%s: single=%q current=%q files=%d want %q", stage, q.SinglePath, q.currentPath, q.files.Len(), name)
+					if q.SinglePath() != name || q.CurrentPath() != name || q.files.Len() != 1 {
+						t.Errorf("%s: single=%q current=%q files=%d want %q", stage, q.SinglePath(), q.CurrentPath(), q.files.Len(), name)
 					}
 					rev, path := right, to
 					if side == "old" {
@@ -117,10 +117,10 @@ func TestComparisonTargetMatrix(t *testing.T) {
 					check("swap", true)
 					reverse := g
 					reverse.Old, reverse.New, reverse.Path = next, old, file.old
-					if q.title != filepath.Base(file.old) {
-						t.Errorf("swapped title = %q", q.title)
+					if q.Title() != filepath.Base(file.old) {
+						t.Errorf("swapped title = %q", q.Title())
 					}
-					if q.commit.OID != old {
+					if q.CommitID() != old {
 						t.Fatal("swap left the original commit active")
 					}
 					if open(reverse) != q {
@@ -153,8 +153,8 @@ func TestComparisonTargetMatrix(t *testing.T) {
 				}
 				run("comparison.inspect", compareExample{Target: old})
 				saved := capturePage(q)
-				run("page.activate", cmdexec.Address{Page: origin.id})
-				run("page.activate", cmdexec.Address{Page: q.id})
+				run("page.activate", cmdexec.Address{Page: origin.ID()})
+				run("page.activate", cmdexec.Address{Page: q.ID()})
 				var v navVisit
 				for _, item := range a.prefs.NavigatorRecent.All() {
 					if item.PageKind == "compare" {

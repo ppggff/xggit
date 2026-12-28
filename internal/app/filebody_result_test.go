@@ -7,9 +7,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/egoist/mygo/ui/editor"
 	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
+
+	"github.com/egoist/mygo/ui/editor"
 )
 
 func TestFileBodyIndependentArtifactAndWorktreeSnapshotContinuation(t *testing.T) {
@@ -34,7 +35,7 @@ func TestFileBodyIndependentArtifactAndWorktreeSnapshotContinuation(t *testing.T
 				saved = capturePage(p)
 			} else {
 				want = []byte("unsaved working file\nsecond line\n")
-				if err := os.WriteFile(filepath.Join(p.repo.Path, p.currentPath), want, 0600); err != nil {
+				if err := os.WriteFile(filepath.Join(p.repo.Path, p.CurrentPath()), want, 0600); err != nil {
 					t.Fatal(err)
 				}
 				saved = capturePage(p)
@@ -102,7 +103,7 @@ func TestFileBodySnapshotLateSuccessAndFailureRejectReplacementPage(t *testing.T
 				t.Fatal("body result missing")
 			}
 			replacement := newPage(p.repo, "replacement", "artifact")
-			replacement.id = q.id
+			replacement.installPageState(replacement.WithID(q.ID()))
 			replacement.timeline = replacement.timeline.WithDraft(replacement.timeline.Draft().WithText("unsubmitted replacement draft"))
 			s.pages.Replace(s.pages.Len()-1, replacement)
 			before := p.fileBody.Model()
@@ -119,7 +120,7 @@ func TestFileBodyMissingExecutionContractPreservesExistingTask(t *testing.T) {
 	defer a.current().stop()
 	canceled := false
 	p.fileJob = cmdexec.Slot{Seq: 500, Busy: true, Cancel: func() { canceled = true }}
-	a.readCommandFileBody(p, "file", p.file, 1)
+	a.readCommandFileBody(p, "file", p.File(), 1)
 	if canceled || p.fileJob.Seq != 500 || !p.fileJob.Busy || a.error != "正文读取缺少正式执行合同" {
 		t.Fatal("missing body contract replaced a live task")
 	}

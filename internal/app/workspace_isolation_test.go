@@ -4,6 +4,7 @@ import (
 	"errors"
 	"reflect"
 	"testing"
+	"xggit/internal/feature/workspace"
 )
 
 func TestWorkspaceStartupCopiesEveryRecordWithoutNormalization(t *testing.T) {
@@ -50,3 +51,5 @@ func TestWorkspaceUnavailableSnapshotsKeepIdentityAndDraft(t *testing.T) {
 		t.Fatal("failed retry replaced the placeholder or lost its draft")
 	}
 }
+
+func savedPlaceholder(v savedSession) unavailableSession { return workspace.Unavailable(v) }

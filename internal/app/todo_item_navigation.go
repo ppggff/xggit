@@ -11,7 +11,7 @@ import (
 )
 
 func (a *App) resolveTodoItemOpen(args discussion.Plan) (*readLifecycleIntent, error) {
-	s, p, err := a.commandOwnerPageByID(cmdexec.Address{Repository: args.Repository, Page: args.Page}, func(p *page) bool { return p.kind == pagekind.Todo })
+	s, p, err := a.commandOwnerPageByID(cmdexec.Address{Repository: args.Repository, Page: args.Page}, func(p *page) bool { return p.Kind() == pagekind.Todo })
 	if err != nil || !a.foregroundPage(s, p) || p.todoListValue().Selected != args.Source || a.workspaceModalOpen() || a.collaboration.store == nil {
 		return nil, &feature.Rejection{Code: "view_changed", Message: "原组合事项已离开前台"}
 	}

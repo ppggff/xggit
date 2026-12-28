@@ -40,7 +40,7 @@ func (a *App) submitObject(id string, args cli.ObjectInput, uri string) automati
 func (a *App) objectResult(req automation.Request, id string) automation.Response {
 	return a.automation.objectOps.Result(req, id, a.automation.ui.operations, a.executeCLIUI, a.UICommandResult, a.objectCurrent, func(page, commit string) bool {
 		s := a.current()
-		return s != nil && s.current() != nil && s.current().id == page && s.current().commit.OID == commit
+		return s != nil && s.current() != nil && s.current().ID() == page && s.current().CommitID() == commit
 	})
 }
 func (a *App) openObjectRef(req automation.Request, ref string) automation.Response {
@@ -52,10 +52,10 @@ func (a *App) objectUI(req automation.Request, r automation.ObjectRequest, t add
 	s := a.objectWindow(repo)
 	p := s.current()
 	tabs := cli.ObjectTabs{Count: s.pages.Len(), Selected: s.pages.Index(),
-		ID:      func(i int) string { return s.pages.At(i).id },
-		Caption: func(i int) (string, string) { q := s.pages.At(i); return string(q.kind), a.pageTitle(q) },
+		ID:      func(i int) string { return s.pages.At(i).ID() },
+		Caption: func(i int) (string, string) { q := s.pages.At(i); return string(q.Kind()), a.pageTitle(q) },
 	}
-	nav := cli.ObjectNavigation{Page: p.id, Table: p.hasCommitTable(),
+	nav := cli.ObjectNavigation{Page: p.ID(), Table: p.hasCommitTable(),
 		Commit: func(prev bool) (string, bool) {
 			table := p.displayedHistory()
 			return table.adjacent(prev), table.mode != ""
@@ -78,17 +78,17 @@ func (a *App) readObjectPage(s *session, p *page, req automation.Request, r auto
 	if err != nil {
 		return cli.Error("access_disabled")
 	}
-	u := a.cliUIState(req, automation.UIRequest{Page: p.id, Include: r.Include}, g, true)
+	u := a.cliUIState(req, automation.UIRequest{Page: p.ID(), Include: r.Include}, g, true)
 	if u.Error != nil {
 		return u
 	}
 	page := cli.ObjectPage{
-		ID: p.id, Worktree: p.repo.Location(), EmptyTree: p.repo.EmptyTree, Instance: p.commandInstance,
-		Table: p.hasCommitTable(), Source: p.hasSource(), Diff: p.hasDiff(), HasFiles: p.files.Len() > 0, Todo: p.kind == pagekind.Todo, Discussion: p.notes.Open(),
+		ID: p.ID(), Worktree: p.repo.Location(), EmptyTree: p.repo.EmptyTree, Instance: p.commandInstance,
+		Table: p.hasCommitTable(), Source: p.hasSource(), Diff: p.hasDiff(), HasFiles: p.files.Len() > 0, Todo: p.Kind() == pagekind.Todo, Discussion: p.notes.Open(),
 		Pending: detailTargetPending(p) || p.fileJob.Busy, Foreground: a.foregroundPage(s, p), Hidden: p.info.Hidden(),
 	}
 	reads := cli.PageReads[*compare.Options]{
-		Displayed: func() cli.ReadingAddress { return p.displayedReading().objectAddress() },
+		Displayed: func() cli.ReadingAddress { return p.displayedReading() },
 		Selection: func() string { return a.selectionToken(s, p) },
 		Focus:     func() string { return a.cliUIFocus(s, p) },
 		History: func() cli.ObjectHistoryRows {
@@ -111,11 +111,11 @@ func (a *App) readObjectPage(s *session, p *page, req automation.Request, r auto
 func (a *App) objectFiles(s *session, p *page, repo objectRepo) cli.ObjectFiles {
 	list := a.displayedFiles(s, p)
 	return cli.ObjectFiles{
-		Mode: p.mode, Side: p.Side, Scope: p.Scope, HighlightedPath: list.HighlightedPath, Comparison: p.Comparison,
+		Mode: p.Mode(), Side: p.Side(), Scope: p.Scope(), HighlightedPath: list.HighlightedPath, Comparison: p.Comparison(),
 		Generation: p.files.Generation(), Options: list.Options(), Count: list.Count(),
 		InOrder: p.files.InOrder, Highlighted: list.Highlighted, Row: list.Row,
 		Address: func(file gitread.File) (address.Address, bool) {
-			return p.listedTarget(file).fixedAddress(repo, p.repo.EmptyTree)
+			return p.listedTarget(file).FixedAddress(repo.Repository, p.repo.EmptyTree)
 		},
 	}
 }
@@ -125,7 +125,7 @@ func objectBody(out cli.Data, p *page, repo objectRepo, t address.Address, regio
 		report, ok := p.fileBodyComponentPose()
 		return report.Reading, ok
 	}, func(side string) cli.ReadingAddress {
-		return p.readingOnSide(side).objectAddress()
+		return p.readingOnSide(side)
 	})
 }
 
@@ -137,7 +137,7 @@ func (a *App) objectCurrent() cli.Data {
 	p := s.current()
 	repo := a.collaborationSpace(s)
 	instance, _ := a.cliInstance()
-	return cli.CurrentObject(instance, repo, p.id, string(p.kind), p.commit.OID, a.cliUIState, func() string { return a.displayedFiles(s, p).HighlightedPath })
+	return cli.CurrentObject(instance, repo, p.ID(), string(p.Kind()), p.CommitID(), a.cliUIState, func() string { return a.displayedFiles(s, p).HighlightedPath })
 }
 
 func (p *page) mountedViewportRows(side string) []int {
@@ -157,5 +157,5 @@ func objectViewportRows(p *page, side string) []int {
 
 func (a *App) objectViewport(out cli.Data, p *page, t address.Address) automation.Response {
 	side := t.Get("side")
-	return p.cliReading().Viewport(out, p.readingOnSide(side).cliTarget(), side, p.mountedViewportRows)
+	return p.cliReading().Viewport(out, p.readingOnSide(side).ViewTarget, side, p.mountedViewportRows)
 }

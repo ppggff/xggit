@@ -4,8 +4,9 @@ package app
 // selection.
 
 import (
-	"fmt"
+	"xggit/internal/feature/workspace"
 	"xggit/internal/gitread"
+	"xggit/internal/workspacenav"
 )
 
 // Commands choose the exact destination and whether it is new. Prepare the
@@ -20,28 +21,15 @@ type pageOpenPlan struct {
 
 func (a *App) preparePageOpen(s *session, origin *page, plan pageOpenPlan) (pageOpenPlan, error) {
 	dest := plan.destination
-	if s == nil || dest == nil || !a.sessions.Contains(s) || origin != nil && !s.pages.Contains(origin) {
-		return pageOpenPlan{}, fmt.Errorf("建页来源已变化")
+	facts := workspace.TabOpening{Create: plan.create, Activate: plan.activate, Revisit: plan.mainRepo != nil,
+		MatchesMain: plan.mainRepo != nil && s != nil && s.workPages[plan.mainRepo.Path] == dest}
+	inherit, err := workspace.PrepareTab(facts, a.sessions, s, origin, dest, func(r *session) workspacenav.Tabs[*page] { return r.pages },
+		func(p *page) string { return p.ID() }, func(p *page) bool { return a.allowCommentPublication(s, p) }, func(p *page) bool { return p.readingOptions != nil })
+	if err != nil {
+		return pageOpenPlan{}, err
 	}
-	if plan.mainRepo != nil {
-		if s.workPages[plan.mainRepo.Path] != dest || s.pages.Len() == 0 || s.pages.IndexOf(dest) > 0 || plan.create || !plan.activate {
-			return pageOpenPlan{}, fmt.Errorf("回访的工作树主页已变化")
-		}
-	} else if plan.create {
-		for _, p := range s.pages.All() {
-			if p == dest || p.id == dest.id {
-				return pageOpenPlan{}, fmt.Errorf("新页面身份已被占用")
-			}
-		}
-	} else if !s.pages.Contains(dest) {
-		return pageOpenPlan{}, fmt.Errorf("要复用的页面已关闭")
-	}
-	if plan.activate && dest != s.current() && !a.allowCommentPublication(s, s.current()) {
-		return pageOpenPlan{}, fmt.Errorf("评论输入尚未交接")
-	}
-
 	plan.owner = s
-	if plan.create && dest.readingOptions == nil {
+	if inherit {
 		options := a.effectiveReadingOptions(origin)
 		plan.options = &options
 	}

@@ -12,6 +12,7 @@ import (
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature/palette"
+	"xggit/internal/feature/workspace"
 )
 
 func TestCommandBridgeVersionTokensAndIdentityWithoutLogging(t *testing.T) {
@@ -19,7 +20,7 @@ func TestCommandBridgeVersionTokensAndIdentityWithoutLogging(t *testing.T) {
 	a.prefs.OperationsDisabled = true
 	a.actions.SetEnabled(false)
 	r := a.ExecuteUICommand(a.pageCommandRequest("layout.panel", `{"panel":"sidebar","visible":false}`))
-	if r.Status != "completed" || r.RequestID == "" || r.ActionID != "" || r.CommittedToken == nil || r.OriginContext.Repository != s.repo.Identity() || r.OriginContext.PageID != p.id {
+	if r.Status != "completed" || r.RequestID == "" || r.ActionID != "" || r.CommittedToken == nil || r.OriginContext.Repository != s.repo.Identity() || r.OriginContext.PageID != p.ID() {
 		t.Fatal("missing independent identity/context or phase token", r)
 	}
 	committed := *r.CommittedToken
@@ -159,7 +160,7 @@ func TestCommandBridgeTaskIdentityAndGenerationStayWithProducer(t *testing.T) {
 	a.taskNamed(&p.primaryJob, p.repo.Location(), "first", func(ctx context.Context) (func(), error) {
 		return func() {
 			a.taskNamed(&p.fileJob, p.repo.Location(), "continuation", func(context.Context) (func(), error) {
-				return func() { p.currentPath = "ready.go" }, nil
+				return func() { p.installPageState(p.WithPath("ready.go")) }, nil
 			})
 		}, nil
 	})
@@ -169,7 +170,7 @@ func TestCommandBridgeTaskIdentityAndGenerationStayWithProducer(t *testing.T) {
 	jobState := a.UIState()
 	var found bool
 	for _, j := range jobState.Jobs {
-		if j.Name == "history" && j.Owner == p.id {
+		if j.Name == "history" && j.Owner == p.ID() {
 			found = j.ExecutionID == e.Result.RequestID && j.ExecutionTaskID == before.Tasks[0].ExecutionTaskID
 		}
 	}
@@ -184,8 +185,8 @@ func TestCommandBridgeTaskIdentityAndGenerationStayWithProducer(t *testing.T) {
 	}
 	(<-queue)()
 	v := executionResult(e)
-	if v.Status != "completed" || v.CommittedToken != nil || p.currentPath != "ready.go" || len(v.Tasks) != 2 {
-		t.Fatal(v, p.currentPath)
+	if v.Status != "completed" || v.CommittedToken != nil || p.CurrentPath() != "ready.go" || len(v.Tasks) != 2 {
+		t.Fatal(v, p.CurrentPath())
 	}
 	for _, task := range v.Tasks {
 		if task.ExecutionID != e.Result.RequestID || task.ExecutionID == other.RequestID || task.ExecutionTaskID == 0 || task.Binding == nil {
@@ -247,7 +248,7 @@ func TestCommandBridgeRestoreDoesNotSaveOrReplayExecution(t *testing.T) {
 	a, _, _ := operationFixture(t)
 	openTestPanel(t, a, "commands.open", formExample{Target: "layout.panel"})
 	a.commandPanel.State = a.commandPanel.WithField("visible", "false")
-	a.resume = &workspaceRuntime{inputs: map[string]inputPosition{}}
+	a.resume = &workspaceRuntime{input: workspace.NewInputs(map[string]inputPosition{}, "", nil, "")}
 	e := testUICommandExecution(t, "pending-runtime-only")
 	a.rememberCommandExecution(e)
 	a.commands.active = e

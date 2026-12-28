@@ -12,7 +12,7 @@ import (
 func TestFoldSuggestionsUseAllAndOnlyCurrentCommits(t *testing.T) {
 	a := stateScaleFixture("history", 0)
 	p := a.current().current()
-	p.id = "fold"
+	p.installPageState(p.WithID("fold"))
 	p.timeline = p.timeline.WithCommits([]gitread.Commit{
 		{OID: "merge", Parents: []string{"left", "right"}},
 		{OID: "left", Parents: []string{"base"}},
@@ -29,7 +29,7 @@ func TestFoldSuggestionsUseAllAndOnlyCurrentCommits(t *testing.T) {
 	if len(folded.Rows) >= p.timeline.Len() {
 		t.Fatal("expected hidden side branch")
 	}
-	a.commandPanel.State = a.commandPanel.WithForm(a.commandPanel.ID(), map[string]string{"page": p.id})
+	a.commandPanel.State = a.commandPanel.WithForm(a.commandPanel.ID(), map[string]string{"page": p.ID()})
 	for _, layout := range []graph.Layout{full, folded, full.CloneRows(), graph.BuildPublished(p.timeline.Commits(), nil), {}} {
 		p.timeline = p.timeline.WithGraph(layout)
 		for _, q := range []string{"", "merge", "rg", "e", "b", "stale", "unknown", "a"} {

@@ -43,8 +43,8 @@ func TestRemoteSummaryRefreshAfterReplacement(t *testing.T) {
 	tip := git("rev-parse", "HEAD")
 	run("repo.ssh.open", sourceExample{Host: "history.test", Path: repo})
 	p := a.current().current()
-	if p.commit.Subject() != git("show", "-s", "--format=%s", tip) || p.timeline.Commits()[0].Subject() != p.commit.Subject() {
-		t.Fatal("inconsistent multi-line subject", p.commit, p.timeline.Commits()[0])
+	if p.CommitSubject() != git("show", "-s", "--format=%s", tip) || p.timeline.Commits()[0].Subject() != p.CommitSubject() {
+		t.Fatal("inconsistent multi-line subject", p.Commit(), p.timeline.Commits()[0])
 	}
 	tt := ui.NewTester(func(c *ui.Context) { a.bindClipboard(c) }, 300, 100)
 	tt.Frame()
@@ -57,7 +57,7 @@ func TestRemoteSummaryRefreshAfterReplacement(t *testing.T) {
 		if p.timeline.Len() < 2 || p.timeline.ID(1) != id || p.timeline.Commits()[1].Subject() != title || !slices.Equal(p.timeline.Commits()[1].Parents, parents) {
 			t.Fatalf("refresh retained old summary, want %q %v, got %+v", title, parents, p.timeline.Commits())
 		}
-		if !selected && p.commit.OID != tip {
+		if !selected && p.CommitID() != tip {
 			t.Fatal("unexpected selection change")
 		}
 		run("clipboard.copy", copyExample{Kind: "message", Target: id})
@@ -67,15 +67,15 @@ func TestRemoteSummaryRefreshAfterReplacement(t *testing.T) {
 		if !selected {
 			run("history.select", historyChoiceInput{Mode: "replace", Commits: []string{id}})
 		}
-		if p.commit.OID != id || p.commit.SummaryOnly || strings.TrimSpace(p.commit.Message) != message || !slices.Equal(p.commit.Parents, parents) {
-			t.Fatal("stale selection", p.commit)
+		if p.CommitID() != id || p.SummaryOnly() || strings.TrimSpace(p.Commit().Message) != message || !slices.Equal(p.Commit().Parents, parents) {
+			t.Fatal("stale selection", p.Commit())
 		}
 		if len(parents) == 0 {
-			if p.Comparison.Old != p.repo.EmptyTree || p.files.Len() != 1 || p.files.Files()[0].Path != "notes.txt" || p.files.Files()[0].Status != "A" {
-				t.Fatalf("expected a root diff, got %+v %+v", p.Comparison, p.files)
+			if p.Comparison().Old != p.repo.EmptyTree || p.files.Len() != 1 || p.files.Files()[0].Path != "notes.txt" || p.files.Files()[0].Status != "A" {
+				t.Fatalf("expected a root diff, got %+v %+v", p.Comparison(), p.files)
 			}
-		} else if p.Comparison.Old != parent || p.files.Len() != 0 {
-			t.Fatal("expected original empty diff", p.Comparison, p.files)
+		} else if p.Comparison().Old != parent || p.files.Len() != 0 {
+			t.Fatal("expected original empty diff", p.Comparison(), p.files)
 		}
 	}
 	run("clipboard.copy", copyExample{Kind: "message", Target: id})
@@ -90,15 +90,15 @@ func TestRemoteSummaryRefreshAfterReplacement(t *testing.T) {
 	// A user comparison remains pinned to its explicit endpoints even if
 	// the selected commit is replaced by a root with a different parent list.
 	run("history.select", historyChoiceInput{Mode: "replace", Commits: []string{tip, id}})
-	before := p.Comparison
+	before := p.Comparison()
 	if !p.comparison().Explicit() {
 		t.Fatal("missing two-commit comparison")
 	}
 	git("branch", "keep-middle", id)
 	git("replace", tip, git("commit-tree", tip+"^{tree}", "-m", "New tip"))
 	run("page.refresh", cmdexec.Empty{})
-	if p.Comparison != before || p.timeline.Selected().Len() != 2 || p.commit.Subject() != "New tip" {
-		t.Fatal("refresh replaced comparison endpoints", before, p.Comparison, p.commit)
+	if p.Comparison() != before || p.timeline.Selected().Len() != 2 || p.CommitSubject() != "New tip" {
+		t.Fatal("refresh replaced comparison endpoints", before, p.Comparison(), p.Commit())
 	}
 }
 
@@ -112,7 +112,7 @@ func TestRemoteSummaryMetadataProgressCancelsOnlyOriginalRead(t *testing.T) {
 		t.Fatal(r.Error)
 	}
 	p := a.current().current()
-	selected := p.commit.OID
+	selected := p.CommitID()
 	target := p.timeline.ID(1)
 	queue, _ := gitSettingQueue(t, a)
 	start := func() cmdexec.Result {
@@ -141,34 +141,38 @@ func TestRemoteSummaryMetadataProgressCancelsOnlyOriginalRead(t *testing.T) {
 	}
 	second := start()
 	deliver()
-	if a.messagePanel.Open() || !p.metadataJob.Busy || p.commit.OID != selected {
+	if a.messagePanel.Open() || !p.metadataJob.Busy || p.CommitID() != selected {
 		t.Fatal("canceled read changed the page")
 	}
 	if stale := a.ExecuteUICommand(*offered(progress.Cancel)); stale.Status != "rejected" || !p.metadataJob.Busy {
 		t.Fatal("stale button canceled replacement")
 	}
 	receiveProfileCallback(t, queue)()
-	if done, _ := a.UICommandResult(second.RequestID); done.Status != "completed" || !a.messagePanel.Open() || a.messagePanel.Commit().OID != target || p.commit.OID != selected {
+	if done, _ := a.UICommandResult(second.RequestID); done.Status != "completed" || !a.messagePanel.Open() || a.messagePanel.Commit().OID != target || p.CommitID() != selected {
 		t.Fatal("failed to display new message", done)
 	}
 }
 
 func TestSummaryRefreshFreezesCompleteDisplayedMetadata(t *testing.T) {
 	a, p, _ := historyReadFixture(t)
-	p.timeline = p.timeline.Selecting([]string{p.commit.OID})
-	p.commit.Message = "Old title\n\nOld complete message"
+	p.timeline = p.timeline.Selecting([]string{p.CommitID()})
+	{
+		updatedCommit := p.Commit()
+		updatedCommit.Message = "Old title\n\nOld complete message"
+		p.installPageState(p.WithCommit(updatedCommit))
+	}
 	rememberDetail(p)
-	summary := p.commit
+	summary := p.Commit()
 	summary.SummaryOnly, summary.Message = true, "New title"
 	p.timeline = p.timeline.WithCommits([]gitread.Commit{summary})
 	next := a.installHistoryReading(p, historyInstallation{cursor: summary.OID}, true)
-	if !next.needsFiles || !p.commit.SummaryOnly || p.commit.Message != "New title" {
-		t.Fatal("refresh did not request new metadata", p.commit)
+	if !next.needsFiles || !p.SummaryOnly() || p.Commit().Message != "New title" {
+		t.Fatal("refresh did not request new metadata", p.Commit())
 	}
 	p.detailJob.Busy = true
 	shown := renderedDetailPage(p)
-	if !shown.loadingSnapshot || shown.commit.Message != "Old title\n\nOld complete message" {
-		t.Fatal("refresh presented a partial message alongside old files", shown.commit)
+	if !shown.loadingSnapshot || shown.Commit().Message != "Old title\n\nOld complete message" {
+		t.Fatal("refresh presented a partial message alongside old files", shown.Commit())
 	}
 }
 
@@ -227,8 +231,8 @@ func TestLocalSummaryOnFirstOpen(t *testing.T) {
 			if !slices.Equal(windows, tc.windows) || p.timeline.Len() != loaded || p.timeline.More() != (loaded < tc.count) || !p.historyIndex.TotalKnown() || p.historyIndex.Len() != tc.count {
 				t.Fatal("unexpected history on open", windows, historyWindow(p))
 			}
-			if p.commit.SummaryOnly || !strings.Contains(p.commit.Message, "only-in-body") || (p.loadedFilter == nil) != tc.summary {
-				t.Fatal("missing selected detail or wrong search cache", p.commit, p.loadedFilter != nil)
+			if p.SummaryOnly() || !strings.Contains(p.Commit().Message, "only-in-body") || (p.loadedFilter == nil) != tc.summary {
+				t.Fatal("missing selected detail or wrong search cache", p.Commit(), p.loadedFilter != nil)
 			}
 			for i, c := range p.timeline.Commits() {
 				if c.SummaryOnly != tc.summary || (c.Identity().Email == "") != tc.summary || strings.Contains(c.Message, "only-in-body") == tc.summary {
@@ -245,15 +249,15 @@ func TestLocalSummaryOnFirstOpen(t *testing.T) {
 				// A full first batch can be followed by summary-only pages.
 				// Such a window must never serve as a complete body index.
 				run("history.search", historyMenuInput{Kind: "message", Query: cmdexec.Text("only-in-body-0023")})
-				if p.timeline.Len() != 1 || p.commit.Subject() != "Summary 23" {
-					t.Fatal("body search lost matches after loading all", p.timeline.Len(), p.commit.Subject())
+				if p.timeline.Len() != 1 || p.CommitSubject() != "Summary 23" {
+					t.Fatal("body search lost matches after loading all", p.timeline.Len(), p.CommitSubject())
 				}
 				return
 			}
 			target := p.timeline.Commits()[tc.count-23]
 			run("message.open", tabExample{Target: target.OID})
 			const message = "Summary 23\n\nonly-in-body-0023"
-			if a.messagePanel.Commit().Message != message || a.messagePanel.Commit().Identity().Email != "person@example.test" || p.commit.OID == target.OID {
+			if a.messagePanel.Commit().Message != message || a.messagePanel.Commit().Identity().Email != "person@example.test" || p.CommitID() == target.OID {
 				t.Fatal("incorrect detail for unselected summary", a.messagePanel.Commit())
 			}
 			run("panel.close", panelExample{Panel: "message"})
@@ -265,12 +269,12 @@ func TestLocalSummaryOnFirstOpen(t *testing.T) {
 			}
 			run("history.select", historyChoiceInput{Mode: "replace", Commits: []string{target.OID}})
 			run("page.refresh", cmdexec.Empty{})
-			if p.commit.OID != target.OID || p.commit.SummaryOnly || p.commit.Message != message {
-				t.Fatal("refresh lost reading", p.commit)
+			if p.CommitID() != target.OID || p.SummaryOnly() || p.Commit().Message != message {
+				t.Fatal("refresh lost reading", p.Commit())
 			}
 			run("history.search", historyMenuInput{Kind: "message", Query: cmdexec.Text("only-in-body-0023")})
-			if p.timeline.Len() != 1 || p.commit.OID != target.OID || p.commit.Message != message {
-				t.Fatal("body search failed", p.timeline.Len(), p.commit)
+			if p.timeline.Len() != 1 || p.CommitID() != target.OID || p.Commit().Message != message {
+				t.Fatal("body search failed", p.timeline.Len(), p.Commit())
 			}
 		})
 	}
@@ -305,10 +309,10 @@ func TestPagedHistoryDeepLocationAndRefresh(t *testing.T) {
 	if p.timeline.Len() != 400 || p.historyIndex != idx || !p.timeline.More() || idx.Position(p.timeline.ID(399)) != 399 {
 		t.Fatal("lost traversal on next", historyWindow(p))
 	}
-	run("history.locate", refExample{Repository: p.repo.Identity(), Page: p.id, Worktree: p.repo.Path, Target: target})
+	run("history.locate", refExample{Repository: p.repo.Identity(), Page: p.ID(), Worktree: p.repo.Path, Target: target})
 	verify := func() {
 		t.Helper()
-		if s.current() != p || p.commit.OID != target || p.commit.SummaryOnly || !strings.Contains(p.commit.Message, "only-in-body-0557") || p.timeline.Start() <= 0 || !p.timeline.More() || p.timeline.Len() != 200 || p.historyIndex.Len() != 2100 {
+		if s.current() != p || p.CommitID() != target || p.SummaryOnly() || !strings.Contains(p.Commit().Message, "only-in-body-0557") || p.timeline.Start() <= 0 || !p.timeline.More() || p.timeline.Len() != 200 || p.historyIndex.Len() != 2100 {
 			t.Fatal("lost destination", historyWindow(p))
 		}
 		for i := range p.timeline.Commits() {
@@ -358,12 +362,12 @@ func TestRemoteSummaryWindowAndFullActions(t *testing.T) {
 	if fmt.Sprint(windows) != "[200 2000 2101]" {
 		t.Fatal("staged windows", windows)
 	}
-	if p.commit.SummaryOnly || !p.timeline.Commits()[1].SummaryOnly || p.timeline.Commits()[1].Identity().Email != "" || strings.Contains(p.timeline.Commits()[1].Message, "only-in-body") {
+	if p.SummaryOnly() || !p.timeline.Commits()[1].SummaryOnly || p.timeline.Commits()[1].Identity().Email != "" || strings.Contains(p.timeline.Commits()[1].Message, "only-in-body") {
 		t.Fatal("summary leaked details or initial selection was not hydrated")
 	}
 	target := p.timeline.Commits()[2]
 	run("message.open", tabExample{Target: target.OID})
-	if !strings.Contains(a.messagePanel.Commit().Message, "only-in-body") || a.messagePanel.Commit().Identity().Email != "person@example.test" || p.commit.OID == target.OID {
+	if !strings.Contains(a.messagePanel.Commit().Message, "only-in-body") || a.messagePanel.Commit().Identity().Email != "person@example.test" || p.CommitID() == target.OID {
 		t.Fatal("unselected message did not resolve")
 	}
 	run("panel.close", panelExample{Panel: "message"})
@@ -378,11 +382,11 @@ func TestRemoteSummaryWindowAndFullActions(t *testing.T) {
 		t.Fatal("unselected committer email missing")
 	}
 	run("history.select", historyChoiceInput{Mode: "replace", Commits: []string{target.OID}})
-	if p.commit.SummaryOnly || p.commit.OID != target.OID || !strings.Contains(p.commit.Message, "only-in-body") || p.commit.Identity().Email != "person@example.test" {
+	if p.SummaryOnly() || p.CommitID() != target.OID || !strings.Contains(p.Commit().Message, "only-in-body") || p.Commit().Identity().Email != "person@example.test" {
 		t.Fatal("selected commit metadata missing")
 	}
 	run("page.refresh", cmdexec.Empty{})
-	if p.commit.OID != target.OID || p.commit.SummaryOnly || p.timeline.Len() != 2101 {
+	if p.CommitID() != target.OID || p.SummaryOnly() || p.timeline.Len() != 2101 {
 		t.Fatal("refresh lost selected commit or history", historyWindow(p))
 	}
 	a.prefs.AutoHistoryLimit = 0
@@ -399,8 +403,8 @@ func TestRemoteSummaryWindowAndFullActions(t *testing.T) {
 		t.Fatal("all", historyWindow(p))
 	}
 	run("history.search", historyMenuInput{Kind: "message", Query: cmdexec.Text("only-in-body-0023")})
-	if p.timeline.Len() != 1 || p.commit.Subject() != "Summary 23" {
-		t.Fatal("Git body search lost matches", p.timeline.Len(), p.commit.Subject())
+	if p.timeline.Len() != 1 || p.CommitSubject() != "Summary 23" {
+		t.Fatal("Git body search lost matches", p.timeline.Len(), p.CommitSubject())
 	}
 }
 

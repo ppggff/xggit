@@ -5,6 +5,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"testing"
+	"xggit/internal/feature/workspace"
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
@@ -59,8 +60,8 @@ func TestTabLayoutSharesByKindAcrossRepositories(t *testing.T) {
 	}
 	saved := readTabLayoutFixtureWorkspace(t)
 	reading := saved.Sessions[0].Pages[0].Reading
-	if len(saved.TabLayouts) != 1 || !tabColumnsEmpty(reading.Columns) ||
-		!tabColumnsEmpty(reading.FilesColumns) || reading.DiffSplitPercent != 0 {
+	if len(saved.TabLayouts) != 1 || !workspace.ColumnsEmpty(reading.Columns) ||
+		!workspace.ColumnsEmpty(reading.FilesColumns) || reading.DiffSplitPercent != 0 {
 		t.Fatal("shared settings were duplicated under an individual page")
 	}
 	a.resume.store.Close()
@@ -97,7 +98,7 @@ func TestTabLayoutResetMenuRestoresOnlyCurrentKind(t *testing.T) {
 	a.setTabLayout("file", tabLayout{DiffSplit: 55})
 	a.setTabLayout("todo", tabLayout{PaneSplit: 190})
 	history.info = history.info.WithInfo(true)
-	commit, sidebar := history.commit.OID, a.prefs.Sidebar
+	commit, sidebar := history.CommitID(), a.prefs.Sidebar
 	tt := ui.NewTester(func(c *ui.Context) { a.titleBarView(c, 1100) }, 1100, 450)
 	settleKeyboard(tt)
 	if err := tt.Click("应用菜单"); err != nil {
@@ -111,18 +112,18 @@ func TestTabLayoutResetMenuRestoresOnlyCurrentKind(t *testing.T) {
 	if result.CommandID != "layout.reset" || result.Status != "completed" || len(result.Receipts) != 1 {
 		t.Fatal("menu did not complete the shared layout command", result)
 	}
-	if a.tabLayouts["history"].revision != 2 || len(a.historyColumnsState(other).Widths) != 0 ||
+	if a.tabLayouts["history"].Revision() != 2 || len(a.historyColumnsState(other).Widths) != 0 ||
 		len(a.filesColumnsState(other).Widths) != 0 || a.layoutSize("diff-sides", other) != 50 ||
 		a.layoutSize("commit-info", other) == custom.CommitInfoHeight {
 		t.Fatal("same-kind layout did not reset or the old drag version survived")
 	}
-	if a.tabLayouts["file"].DiffSplit != 55 || a.tabLayouts["todo"].PaneSplit != 190 || history.commit.OID != commit || !history.info.Info() || a.prefs.Sidebar != sidebar {
+	if a.tabLayouts["file"].DiffSplit != 55 || a.tabLayouts["todo"].PaneSplit != 190 || history.CommitID() != commit || !history.info.Info() || a.prefs.Sidebar != sidebar {
 		t.Fatal("reset changed selection, other tab kinds, or global settings")
 	}
 	saved := readTabLayoutFixtureWorkspace(t)
 	restored := &App{}
 	restored.restoreTabLayouts(saved.TabLayouts, saved.ActiveRepo, saved.Sessions, saved.SourceReadings)
-	if !tabLayoutEmpty(restored.tabLayouts["history"]) || restored.tabLayouts["file"].DiffSplit != 55 || restored.commands.Len() != 0 {
+	if !restored.tabLayouts["history"].Empty() || restored.tabLayouts["file"].DiffSplit != 55 || restored.commands.Len() != 0 {
 		t.Fatal("reset was not persisted or workspace restore replayed it")
 	}
 }
@@ -137,7 +138,7 @@ func TestTabLayoutMigratesActiveCustomizationWithoutReplaying(t *testing.T) {
 	a.restoreTabLayouts(nil, "active", []savedSession{
 		{Path: "other", Pages: []savedPage{history(115, 57),
 			{Kind: "search", Reading: &pageReading{SearchSplit: 69, MatchesColumns: ui.TableLayout{Widths: map[string]float32{"File": 255}}}},
-			{Kind: "todo", Collaboration: collaborationView{Split: 275}}}},
+			{Kind: "todo", savedDiscussion: savedDiscussion{Collaboration: collaborationView{Split: 275}}}}},
 		{Path: "active", Active: 1, Pages: []savedPage{history(130, 43), history(180, 64),
 			{Kind: "search", Reading: &pageReading{SearchSplit: 60}}}},
 	}, map[string]savedSession{
@@ -178,7 +179,7 @@ func TestTabLayoutSnapshotOmitsDormantPageCopies(t *testing.T) {
 	saved := readTabLayoutFixtureWorkspace(t)
 	for _, p := range []savedPage{saved.Sessions[0].Pages[1], saved.SourceReadings["archived"].Pages[0]} {
 		if p.CurrentPath != "README.md" || p.Reading.GraphX != 20 ||
-			!tabColumnsEmpty(p.Reading.Columns) || p.Reading.HistoryColumnVersion != 0 {
+			!workspace.ColumnsEmpty(p.Reading.Columns) || p.Reading.HistoryColumnVersion != 0 {
 			t.Fatal("saved legacy layout or lost dormant reading", p.Reading)
 		}
 	}

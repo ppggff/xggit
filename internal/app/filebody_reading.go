@@ -92,7 +92,7 @@ func (p *page) installBodyComponentPose(report filebodyui.Report) {
 	}
 }
 func (a *App) capturePageBodyReading(args readerInput) error {
-	owner, p, err := a.commandOwnerPage(cmdexec.Address{Repository: args.Repository, Page: args.Page}, func(p *page) bool { return contentAvailable(p) || p.kind == pagekind.Artifact && p.hasSource() })
+	owner, p, err := a.commandOwnerPage(cmdexec.Address{Repository: args.Repository, Page: args.Page}, func(p *page) bool { return contentAvailable(p) || p.Kind() == pagekind.Artifact && p.hasSource() })
 	if err != nil {
 		return err
 	}

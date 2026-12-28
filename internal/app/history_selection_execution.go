@@ -52,9 +52,9 @@ func (a *App) historyReadGuard(e *cmdexec.Execution, generation uint64) cmdkerne
 }
 
 func (a *App) applySelectedCommitState(p *page, c gitread.Commit) {
-	p.retargetDetail(false)
+	p.installPendingDetail(p.detail.Retarget(false))
 	a.revealGraphLane(p)
-	p.installPageState(p.withCommit(c).withMode(0).withSide(0).withScope(""))
+	p.installPageState(p.WithCommit(c).WithMode(0).WithSide(0).WithScope(""))
 	p.installDetailState(p.info.WithParent(0))
 	old := p.repo.EmptyTree
 	if len(c.Parents) > 0 {
@@ -63,7 +63,7 @@ func (a *App) applySelectedCommitState(p *page, c gitread.Commit) {
 	if c.Shallow {
 		old = ""
 	}
-	p.installPageState(p.withComparison(gitread.Comparison{Old: old, New: c.OID}))
+	p.installPageState(p.WithComparison(gitread.Comparison{Old: old, New: c.OID}))
 }
 
 func (a *App) applyHistorySelection(e *cmdexec.Execution, intent *historySelectionIntent) error {
@@ -100,7 +100,7 @@ func (a *App) applyHistorySelection(e *cmdexec.Execution, intent *historySelecti
 				a.applySelectedCommitState(p, intent.chosen[0])
 			}
 		case 2:
-			p.installPageState(p.withCommit(intent.chosen[0]).withMode(0).withScope("").withComparison(gitread.Comparison{Old: intent.chosen[1].OID, New: intent.chosen[0].OID}))
+			p.installPageState(p.WithCommit(intent.chosen[0]).WithMode(0).WithScope("").WithComparison(gitread.Comparison{Old: intent.chosen[1].OID, New: intent.chosen[0].OID}))
 			p.installComparisonState(p.compare.WithEnds([2]gitread.Commit{intent.chosen[1], intent.chosen[0]}))
 		default:
 			p.clearCommitDetailsState("请选择一个或两个提交")
@@ -110,9 +110,9 @@ func (a *App) applyHistorySelection(e *cmdexec.Execution, intent *historySelecti
 		}
 		if intent.reuse != nil {
 			// The running read already waits for this very selection.
-			p.changeDetailSelection()
+			p.installPendingDetail(p.detail.ChangeSelection())
 		} else {
-			p.retargetDetail(len(intent.chosen) > 0 && !intent.ready)
+			p.installPendingDetail(p.detail.Retarget(len(intent.chosen) > 0 && !intent.ready))
 		}
 		return a.uiStateToken()
 	}

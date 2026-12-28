@@ -9,8 +9,6 @@ import (
 	"testing"
 	"xggit/internal/feature/palette"
 
-	"github.com/egoist/mygo/ui"
-	"github.com/egoist/mygo/ui/editor"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/diagnostic"
@@ -20,6 +18,9 @@ import (
 	"xggit/internal/readingcontrol"
 	"xggit/internal/stdreader"
 	"xggit/internal/workspacenav"
+
+	"github.com/egoist/mygo/ui"
+	"github.com/egoist/mygo/ui/editor"
 )
 
 func readerFactForTest(m *readerMount, mode string) *readerSummary {
@@ -56,9 +57,9 @@ func TestReaderMountScopesAndActualReceipts(t *testing.T) {
 			args := readerInput{Scope: "page", Target: scope}
 			switch scope {
 			case "source":
-				p.preview = 1
+				p.installPageState(p.WithPreview(1))
 			case "artifact":
-				p.kind = "artifact"
+				p.installPageState(p.WithKind("artifact"))
 				args.Target = "source"
 			case "diagnostic":
 				setLogs(a, func(v *logs.Saved) { v.Diagnostics = true })
@@ -134,7 +135,7 @@ func TestReaderMountScopesAndActualReceipts(t *testing.T) {
 
 func TestReaderLateCallbacksCannotChangeReplacementOrClosedPage(t *testing.T) {
 	a, s, p, _ := keyboardFixture(t)
-	p.preview = 1
+	p.installPageState(p.WithPreview(1))
 	b := a.pageReader(p, "source")
 	setBodySourceFixture(p, textCode("replacement.go", []byte("replacement")))
 	r := b.send("find", "test", func(a *readerInput) { a.Query = cmdexec.Text("old query") })
@@ -158,7 +159,7 @@ func TestReaderUIShortcutAndToolbarShareCommandPath(t *testing.T) {
 			setBodyDiffFixture(p, &stdreader.DiffState{DiffState: editor.DiffState{Old: editor.NewBuffer(body), New: editor.NewBuffer(body)}})
 			label := "新文本"
 			if side == "source" {
-				p.preview = 1
+				p.installPageState(p.WithPreview(1))
 				label = "文本内容"
 			} else if side == "old" {
 				label = "旧文本"
@@ -207,7 +208,7 @@ func TestReaderFocusRequestIsNotReplayedAfterRemount(t *testing.T) {
 	for _, mode := range []string{"find.open", "goto"} {
 		t.Run(mode, func(t *testing.T) {
 			a, _, p, _ := keyboardFixture(t)
-			p.preview = 1
+			p.installPageState(p.WithPreview(1))
 			setBodySourceFixture(p, textCode("test.go", []byte("cat cat\nend\n")))
 			binding := a.pageReader(p, "source")
 			shown := true
@@ -274,7 +275,7 @@ func TestReaderCommandOutputQueryCannotInvalidateItself(t *testing.T) {
 
 func TestReaderNativeOpenEditAndRepeatSemantics(t *testing.T) {
 	a, _, p, _ := keyboardFixture(t)
-	p.preview = 1
+	p.installPageState(p.WithPreview(1))
 	setBodySourceFixture(p, textCode("test.txt", []byte("cat cat cat\n")))
 	r := p.fileBodyReadingValue().Code
 	r.Selections = []editor.Selection{{Anchor: 4, Head: 7}}
@@ -299,7 +300,7 @@ func TestReaderNativeOpenEditAndRepeatSemantics(t *testing.T) {
 
 func TestReaderDiffFieldShortcutKeepsExplicitSide(t *testing.T) {
 	a, _, p := operationFixture(t)
-	p.currentPath = "test.go"
+	p.installPageState(p.WithPath("test.go"))
 	setBodyDiffFixture(p, &stdreader.DiffState{DiffState: editor.DiffState{Old: editor.NewBuffer("cat cat cat\n"), New: editor.NewBuffer("cat cat cat\n")}})
 	themeRun(t, a, "content.find", textExample{Target: "new", Query: cmdexec.Text("cat")})
 	themeRun(t, a, "content.find", textExample{Target: "old", Query: cmdexec.Text("cat")})

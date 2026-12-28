@@ -53,7 +53,7 @@ func TestMessageSearchExportsFullFrozenQueryAfterCancelingPrefix(t *testing.T) {
 	t.Cleanup(s.stop)
 	queue := fileSelectionQueue(a)
 	search := func(text string) cmdexec.Result {
-		return a.ExecuteUICommand(a.pageExportRequest("history.search", historyMenuInput{Page: p.id, Query: cmdexec.Text(text), Kind: "message"}))
+		return a.ExecuteUICommand(a.pageExportRequest("history.search", historyMenuInput{Page: p.ID(), Query: cmdexec.Text(text), Kind: "message"}))
 	}
 	first := search("fix")
 	fileSelectionApply(t, queue)
@@ -61,14 +61,14 @@ func TestMessageSearchExportsFullFrozenQueryAfterCancelingPrefix(t *testing.T) {
 	if w.TotalKnown || w.Total != 0 || !w.HasMore || w.Loaded != 25 || p.timeline.Query().Text != "fix" {
 		t.Fatalf("misleading prefix: %+v", w)
 	}
-	cancel := a.ExecuteUICommand(a.pageExportRequest("page.cancel", cmdexec.Address{Page: p.id}))
+	cancel := a.ExecuteUICommand(a.pageExportRequest("page.cancel", cmdexec.Address{Page: p.ID()}))
 	if cancel.Status != "completed" || p.primaryJob.Busy {
 		t.Fatal("failed to cancel pending fill", cancel.Error)
 	}
 	dest := filepath.Join(t.TempDir(), "all.json")
 	entered, release := make(chan struct{}), make(chan struct{})
 	a.exportSave = func(mygo.SaveDialogOptions) (string, error) { close(entered); <-release; return dest, nil }
-	export := a.ExecuteUICommand(a.pageExportRequest("results.export", searchExample{Page: p.id, Mode: "all", Format: "json"}))
+	export := a.ExecuteUICommand(a.pageExportRequest("results.export", searchExample{Page: p.ID(), Mode: "all", Format: "json"}))
 	if export.Status != "accepted" || !feature.ExportFact.In(*export.Target).CountPending {
 		t.Fatal(export.Status, export.Error)
 	}

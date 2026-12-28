@@ -5,11 +5,10 @@ package app
 
 import (
 	"context"
-	"fmt"
+	"xggit/internal/feature/history"
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
-	"xggit/internal/historyread"
 )
 
 type historyMetadataRequest struct {
@@ -22,18 +21,18 @@ type historyMetadataRequest struct {
 // detail job. Publication remains on the requesting command and page lifetime.
 func (a *App) readHistoryMetadata(e *cmdexec.Execution, request historyMetadataRequest, apply func(gitread.Commit) error) error {
 	s, p := request.owner, request.page
-	guard := a.liveOpenPageGuard(s, p)
-	if guard.PageIncarnation == 0 || !historyread.FixedRevision(request.row.OID) {
-		return fmt.Errorf("提交尚未读取或已不在该页面")
+	read, err := history.MetadataFor(a.liveOpenPageGuard(s, p), request.row)
+	if err != nil {
+		return err
 	}
 	repo := p.repo
 	a.taskRepo(p.metadataReadSlot(), repo, "load-commit-info", func(ctx context.Context) (func(), error) {
-		full, err := repo.CompleteCommit(ctx, request.row)
+		full, err := read.Read(ctx, repo)
 		if err != nil {
 			return nil, err
 		}
 		return func() {
-			if a.commands.active != e || !guard.Matches(a.liveOpenPageGuard(s, p)) || p.repo != repo || full.OID != request.row.OID {
+			if a.commands.active != e || !read.Matches(a.liveOpenPageGuard(s, p), p.repo == repo, full.OID) {
 				e.Kernel.Cancel("superseded", "页面目标已变化，请重新选择")
 				return
 			}

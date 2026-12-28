@@ -190,7 +190,7 @@ func TestSequenceNewPageOutputAndImplicitContext(t *testing.T) {
 	}
 	result = drainSequence(t, a, q, result)
 	view := sequenceView(t, result)
-	if result.Status != "completed" || a.current().current() == p || a.current().current().timeline.Query().Text != "First" || view.Steps[0].Outputs["page"] != a.current().current().id {
+	if result.Status != "completed" || a.current().current() == p || a.current().current().timeline.Query().Text != "First" || view.Steps[0].Outputs["page"] != a.current().current().ID() {
 		t.Fatal("new page did not become the sequence context", result)
 	}
 }

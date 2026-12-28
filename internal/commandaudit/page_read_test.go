@@ -29,7 +29,7 @@ func TestPageReadsShareOneStartCheckAndPublication(t *testing.T) {
 		{shared, "Before: cmdkernel.Target{Owner: guard.Owner", "Before: cmdkernel.Target{Owner: r.guard.Owner", "guard missing publish"},
 		{tag, "", "", ""},
 		{tag, "return plan.current(a) &&", "return plan.generation != 0 &&", "guard missing tagReadCurrent: plan.current(a)"},
-		{tag, "p.kind == pagekind.Tag &&", "", "guard missing tagReadCurrent: p.kind == pagekind.Tag"},
+		{tag, "p.Kind() == pagekind.Tag &&", "", "guard missing tagReadCurrent: p.Kind() == pagekind.Tag"},
 		{tag, "		plan.discard()\n", "", "publication acts before its admission"},
 		{tag, "	plan.record = ", "	p.tagContent = tag.Content{}\n	plan.record = ", "installs outside its publication in loadTag"},
 		{tag, "	if !plan.publish(a, v) {", "	p.tagContent = content\n	if !plan.publish(a, v) {", "installs outside its publication in publishTagResult"},
@@ -78,19 +78,31 @@ func TestPageReadsShareOneStartCheckAndPublication(t *testing.T) {
 		if err := os.WriteFile(path, []byte(text), 0600); err != nil {
 			t.Fatal(err)
 		}
+		const status = "internal/feature/pages/read_status.go"
+		if tc.file == shared {
+			raw, err := os.ReadFile(filepath.Join(root, status))
+			if err != nil {
+				t.Fatal(err)
+			}
+			writeFile(t, filepath.Join(dir, status), string(raw))
+		}
 		r, err := Scan(dir)
 		if err != nil {
 			t.Fatal(err)
 		}
 		if tc.file == shared {
-			reviewed := 0
+			required := map[string]bool{
+				shared + ":*App.newPageRead": true, shared + ":*pageRead.start": true,
+				shared + ":*pageRead.discard": true, shared + ":*pageRead.current": true, shared + ":*pageRead.publish": true,
+				status + ":ReadStatus": true,
+			}
 			for _, f := range r.Functions {
-				if strings.HasPrefix(f.Key, shared+":") {
-					reviewed++
+				if f.Boundary == "execution" {
+					delete(required, f.Key)
 				}
 			}
-			if reviewed < 6 {
-				t.Error("the shared read escapes function review", reviewed)
+			if len(required) != 0 {
+				t.Error("the shared read escapes function review", required)
 			}
 		}
 		var found []string

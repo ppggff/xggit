@@ -18,7 +18,7 @@ func TestWorkspaceReadMissingExecutionPreservesExistingWork(t *testing.T) {
 	p.primaryJob = cmdexec.Slot{Busy: true, Seq: 41, Cancel: func() { canceled++ }}
 	p.detailJob = cmdexec.Slot{Busy: true, Seq: 43, Cancel: func() { canceled++ }}
 	p.fileJob = cmdexec.Slot{Busy: true, Seq: 47, Cancel: func() { canceled++ }}
-	model, path, roots := p.fileBody.Model(), p.currentPath, a.commands.Len()
+	model, path, roots := p.fileBody.Model(), p.CurrentPath(), a.commands.Len()
 	a.history(a.current(), p, false)
 	a.readCommandDetail(nil, p)
 	a.openJob.Seq = 99
@@ -30,7 +30,7 @@ func TestWorkspaceReadMissingExecutionPreservesExistingWork(t *testing.T) {
 	a.commands.active = observation
 	a.history(a.current(), p, false)
 	a.commands.active = nil
-	if a.error == "" || canceled != 0 || !p.primaryJob.Busy || !p.detailJob.Busy || !p.fileJob.Busy || p.primaryJob.Seq != 41 || p.detailJob.Seq != 43 || p.fileJob.Seq != 47 || p.fileBody.Model() != model || p.currentPath != path || a.commands.Len() != roots {
+	if a.error == "" || canceled != 0 || !p.primaryJob.Busy || !p.detailJob.Busy || !p.fileJob.Busy || p.primaryJob.Seq != 41 || p.detailJob.Seq != 43 || p.fileJob.Seq != 47 || p.fileBody.Model() != model || p.CurrentPath() != path || a.commands.Len() != roots {
 		t.Fatal("missing formal contract canceled or published existing work", a.error, canceled)
 	}
 }
@@ -57,8 +57,8 @@ func TestHistorySnapshotDiscardsRuntimeIntentWithoutReplayOrMRU(t *testing.T) {
 		}
 	}
 	after, _ := json.Marshal([]any{a.prefs.NavigatorRecent, a.prefs.Recent, a.prefs.Searches})
-	if a.commands.Len() != roots || !reflect.DeepEqual(before, after) || owner.navigation.Len() != visits || owner.navigation.Index() != index || p.commit.OID != saved.Commit || p.currentPath != saved.CurrentPath || p.listTarget() != nil || p.timeline.Draft().Text() != "unsubmitted restored draft" || p.timeline.Draft().Filter().Path != "unsubmitted/path" || p.searchAdvance {
-		t.Fatal("snapshot continued an old intent, lost reading/draft, or recorded a new visit", a.error, p.commit.OID, p.currentPath)
+	if a.commands.Len() != roots || !reflect.DeepEqual(before, after) || owner.navigation.Len() != visits || owner.navigation.Index() != index || p.CommitID() != saved.Commit || p.CurrentPath() != saved.CurrentPath || p.listTarget() != nil || p.timeline.Draft().Text() != "unsubmitted restored draft" || p.timeline.Draft().Filter().Path != "unsubmitted/path" || p.searchAdvance {
+		t.Fatal("snapshot continued an old intent, lost reading/draft, or recorded a new visit", a.error, p.CommitID(), p.CurrentPath())
 	}
 }
 
@@ -81,8 +81,8 @@ func TestHistorySearchNavigationPublishesSelectionInOriginalExecution(t *testing
 			roots := a.commands.Len()
 			result := wait(a.ExecuteUICommand(a.pageCommandRequest("search.navigate", `{"direction":"next"}`)))
 			facts := presentationFacts(result, "history.selection.applied")
-			if a.commands.Len() != roots+1 || len(facts) != 1 || len(facts[0].After.ObjectIDs) != 1 || facts[0].After.ObjectIDs[0] != p.commit.OID || p.commit.Subject() != "First" || p.timeline.Selected().Len() != 1 || !p.timeline.Selected().Has(p.commit.OID) || p.timeline.Row() != 1 {
-				t.Fatal("history navigation lost its actual selection or original root", result.Status, result.Error, facts, p.commit.Subject(), p.timeline.Row())
+			if a.commands.Len() != roots+1 || len(facts) != 1 || len(facts[0].After.ObjectIDs) != 1 || facts[0].After.ObjectIDs[0] != p.CommitID() || p.CommitSubject() != "First" || p.timeline.Selected().Len() != 1 || !p.timeline.Selected().Has(p.CommitID()) || p.timeline.Row() != 1 {
+				t.Fatal("history navigation lost its actual selection or original root", result.Status, result.Error, facts, p.CommitSubject(), p.timeline.Row())
 			}
 			for _, receipt := range result.Receipts {
 				if receipt.ExecutionID != result.RequestID {
@@ -115,7 +115,7 @@ func snapshotDetailCandidateForTest(t *testing.T, a *App, p *page) (*detailReadP
 		t.Fatal("missing actual fixture binding", plan.resources.err)
 	}
 	plan.generation = plan.job.Seq
-	p.detail.begin(p.detail.next, plan.generation)
+	p.detail.PendingDetail = p.detail.Begin(p.detail.Next(), plan.generation)
 	a.taskBinding = plan.resources.binding // Simulate only the original accepted completion context.
 	ctx := gitread.WithBinding(t.Context(), plan.resources.binding)
 	data, err := detailread.Files(ctx, plan.repo, plan.ListRequest)
@@ -137,7 +137,7 @@ func TestDetailSnapshotResultRejectsLateTargetsAndConsumesOnlyOnce(t *testing.T)
 		t.Run(change, func(t *testing.T) {
 			a, p, _ := readingFixture(t)
 			plan, result := snapshotDetailCandidateForTest(t, a, p)
-			model, path, version, roots := p.fileBody.Model(), p.currentPath, p.bodyDocumentVersion, a.commands.Len()
+			model, path, version, roots := p.fileBody.Model(), p.CurrentPath(), p.bodyDocumentVersion, a.commands.Len()
 			switch change {
 			case "page":
 				replacement := *p
@@ -158,7 +158,9 @@ func TestDetailSnapshotResultRejectsLateTargetsAndConsumesOnlyOnce(t *testing.T)
 				p.timeline = p.timeline.Removing("another")
 			case "pending":
 				mode := 1
-				p.detail.next.mode = &mode
+				pending := p.detail.Next()
+				pending.Mode = &mode
+				p.detail.PendingDetail = p.detail.Begin(pending, plan.generation)
 			case "generation":
 				plan.job.Seq++
 			case "binding":
@@ -175,14 +177,14 @@ func TestDetailSnapshotResultRejectsLateTargetsAndConsumesOnlyOnce(t *testing.T)
 			}
 			installed := a.installSnapshotDetailResult(plan, result)
 			if change == "once" || change == "rediscovery" {
-				if !installed || p.bodyDocumentVersion <= version || p.currentPath != result.SelectedFile.Path {
+				if !installed || p.bodyDocumentVersion <= version || p.CurrentPath() != result.SelectedFile.Path {
 					t.Fatal("actual snapshot result did not install")
 				}
 				body, installedVersion, outcome := p.fileBody.Model(), p.bodyDocumentVersion, plan.job.Result
 				if a.installSnapshotDetailResult(plan, result) || p.fileBody.Model() != body || p.bodyDocumentVersion != installedVersion || plan.job.Result != outcome {
 					t.Fatal("duplicate snapshot replayed or relabeled its consumed result")
 				}
-			} else if installed || p.fileBody.Model() != model || p.currentPath != path || p.bodyDocumentVersion != version {
+			} else if installed || p.fileBody.Model() != model || p.CurrentPath() != path || p.bodyDocumentVersion != version {
 				t.Fatal("late or mismatched result changed the old or replacement document")
 			}
 			if a.commands.Len() != roots {

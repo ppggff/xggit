@@ -91,3 +91,24 @@ func TestCancelNamesOneScope(t *testing.T) {
 		t.Fatal("did not cancel the export alone")
 	}
 }
+
+func TestCancellationInputBindsOnlyTheOriginalDiagnosticSlots(t *testing.T) {
+	h := fixture(t)
+	for _, slot := range []*cmdexec.Slot{&h.engine.task, &h.engine.follow} {
+		args, ok := Cancellation(h, slot)
+		if !ok || args.Target != "read" || args.TaskToken != h.engine.CancelToken(h, "read") {
+			t.Fatal(args)
+		}
+	}
+	h.exporting(t, "results.export")
+	if _, ok := Cancellation(h, &h.exports); ok {
+		t.Fatal("foreign export")
+	}
+	h.exporting(t, exportCommand)
+	if args, ok := Cancellation(h, &h.exports); !ok || args.Target != "export" || args.TaskToken != h.engine.CancelToken(h, "export") {
+		t.Fatal(args)
+	}
+	if _, ok := Cancellation(h, &cmdexec.Slot{Busy: true}); ok {
+		t.Fatal("another command")
+	}
+}

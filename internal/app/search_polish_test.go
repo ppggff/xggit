@@ -132,7 +132,7 @@ func TestSearchPolishSelectedAndEmpty(t *testing.T) {
 func TestSearchPolishRetryAndDraft(t *testing.T) {
 	a, p, wait := resultSearchFixture(t)
 	submitted := p.search.Query().Text
-	r := wait(a.ExecuteUICommand(a.pageCommandRequest("history.search", string(cmdexec.EncodeArgs(searchExample{Page: p.id, Kind: "code", Regexp: cmdexec.Bool(true), Query: cmdexec.Text("[bad")})))))
+	r := wait(a.ExecuteUICommand(a.pageCommandRequest("history.search", string(cmdexec.EncodeArgs(searchExample{Page: p.ID(), Kind: "code", Regexp: cmdexec.Bool(true), Query: cmdexec.Text("[bad")})))))
 	if r.Status != "failed" {
 		t.Fatal(r.Status)
 	}
@@ -169,7 +169,7 @@ func TestSearchPolishRawObjects(t *testing.T) {
 		if kind == "lightweight" && !tt.HasText("轻量标签") {
 			t.Fatal("lost tag")
 		}
-		readRun(t, a, wait, "page.activate", cmdexec.Address{Page: p.id})
+		readRun(t, a, wait, "page.activate", cmdexec.Address{Page: p.ID()})
 	}
 }
 
@@ -178,10 +178,10 @@ func TestSearchPolishBlameIdentityAndRevision(t *testing.T) {
 	s := a.current()
 	for i, path := range []string{"a/src/name.go", "b/src/name.go", "a/src/name.go"} {
 		tab := newPage(p.repo, "Blame · name.go", "blame")
-		tab.currentPath = path
-		tab.sourceRev = strings.Repeat("a", 40)
+		tab.installPageState(tab.WithPath(path))
+		tab.installPageState(tab.WithRevision(strings.Repeat("a", 40)))
 		if i == 2 {
-			tab.sourceRev = strings.Repeat("b", 40)
+			tab.installPageState(tab.WithRevision(strings.Repeat("b", 40)))
 		}
 		s.pages.Append(tab)
 	}
@@ -190,7 +190,7 @@ func TestSearchPolishBlameIdentityAndRevision(t *testing.T) {
 	tabs := f.model.Tabs()
 	for i, part := range []string{"a/…/name.go @ aaaaa", "b/…/name.go", "a/…/name.go @ bbbbb"} {
 		tab := tabs[i+1]
-		if !strings.Contains(tab.Title, part) || !strings.Contains(tab.Tooltip, s.pages.At(i+1).currentPath) || tab.ID != s.pages.At(i+1).id {
+		if !strings.Contains(tab.Title, part) || !strings.Contains(tab.Tooltip, s.pages.At(i+1).CurrentPath()) || tab.ID != s.pages.At(i+1).ID() {
 			t.Fatal(tab.Title, tab.Tooltip)
 		}
 	}
@@ -203,7 +203,7 @@ func TestFileHistoryTabNamesKeepQueryPathAndRevision(t *testing.T) {
 		tab := newPage(origin.repo, "file · main.go", "file")
 		{
 			nextQuery := tab.timeline.Query()
-			nextQuery.Path, tab.currentPath = name, "old.go"
+			nextQuery.Path, tab.State = name, tab.WithPath("old.go")
 			tab.timeline = tab.timeline.WithQuery(nextQuery)
 		}
 		{

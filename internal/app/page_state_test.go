@@ -4,6 +4,7 @@ import (
 	"reflect"
 	"slices"
 	"testing"
+	"xggit/internal/feature/pages"
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
@@ -13,48 +14,70 @@ import (
 
 // A change names every field it may touch. The state it starts from and every
 // other field stay as they were.
+// Compare every changed field against a separately assembled expectation.
+// This also verifies that installing the state leaves the repository intact.
+type observedPageState struct {
+	id, title, notice string
+	kind              pagekind.Kind
+	repo              *gitread.Repo
+	onlyFile          bool // a file history shows only the changes of its file
+
+	readtarget.ReadingTarget
+	commit                gitread.Commit
+	file                  gitread.File
+	currentPath           string
+	sourceRev, sourcePath string // the version and name of the file whose text is open
+	mode, preview         int
+}
+
+func observePageState(p *page) observedPageState {
+	return observedPageState{id: p.ID(), title: p.Title(), kind: p.Kind(), repo: p.repo, notice: p.Notice(), onlyFile: p.OnlyFile(), ReadingTarget: p.ReadingTarget(), commit: p.Commit(), file: p.File(), currentPath: p.CurrentPath(), sourceRev: p.SourceRevision(), sourcePath: p.SourcePath(), mode: p.Mode(), preview: p.Preview()}
+}
+
 func TestPageStateChangesOnlyWhatItNames(t *testing.T) {
 	target := readtarget.ReadingTarget{Comparison: gitread.Comparison{Old: "a", New: "b", Scope: "all"}, Scope: "all", SinglePath: "x", Side: 1}
 	repo := &gitread.Repo{Path: "/one"}
-	start := pageState{
-		id: "1", title: "one", kind: pagekind.History, repo: repo, ReadingTarget: target,
-		commit: gitread.Commit{OID: "c", Parents: []string{"p"}}, file: gitread.File{Path: "f"},
-		currentPath: "f", sourceRev: "r", sourcePath: "s", mode: 1, preview: 1,
-	}
-	before := start.detached()
+	initial := pages.State{}.WithID("1").WithTitle("one").WithKind(pagekind.History).WithTarget(target).
+		WithCommit(gitread.Commit{OID: "c", Parents: []string{"p"}}).WithFile(gitread.File{Path: "f"}).
+		WithPath("f").WithSource("r", "s").WithMode(1).WithPreview(1)
+	start := pageState{repo: repo, State: initial}
+	before := observePageState(&page{pageState: start})
 	other := &gitread.Repo{Path: "/two"}
 	for name, test := range map[string]struct {
-		next pageState
-		want func(*pageState)
+		apply func(*page)
+		want  func(*observedPageState)
 	}{
-		"id":         {start.withID("2"), func(s *pageState) { s.id = "2" }},
-		"title":      {start.withTitle("two"), func(s *pageState) { s.title = "two" }},
-		"kind":       {start.withKind(pagekind.File), func(s *pageState) { s.kind = pagekind.File }},
-		"repo":       {start.withRepo(other), func(s *pageState) { s.repo = other }},
-		"only file":  {start.withOnlyFile(true), func(s *pageState) { s.onlyFile = true }},
-		"target":     {start.withTarget(readtarget.ReadingTarget{}), func(s *pageState) { s.ReadingTarget = readtarget.ReadingTarget{} }},
-		"comparison": {start.withComparison(gitread.Comparison{New: "z"}), func(s *pageState) { s.Comparison = gitread.Comparison{New: "z"} }},
-		"scope":      {start.withScope("staged"), func(s *pageState) { s.Scope = "staged" }},
-		"side":       {start.withSide(0), func(s *pageState) { s.Side = 0 }},
-		"commit":     {start.withCommit(gitread.Commit{OID: "d"}), func(s *pageState) { s.commit = gitread.Commit{OID: "d"} }},
-		"file":       {start.withFile(gitread.File{Path: "g"}), func(s *pageState) { s.file = gitread.File{Path: "g"} }},
-		"path":       {start.withPath("g"), func(s *pageState) { s.currentPath = "g" }},
-		"source":     {start.withSource("v", "g"), func(s *pageState) { s.sourceRev, s.sourcePath = "v", "g" }},
-		"revision":   {start.withRevision("v"), func(s *pageState) { s.sourceRev = "v" }},
-		"mode":       {start.withMode(0), func(s *pageState) { s.mode = 0 }},
-		"preview":    {start.withPreview(2), func(s *pageState) { s.preview = 2 }},
+		"id":         {func(p *page) { p.installPageState(p.WithID("2")) }, func(s *observedPageState) { s.id = "2" }},
+		"title":      {func(p *page) { p.installPageState(p.WithTitle("two")) }, func(s *observedPageState) { s.title = "two" }},
+		"kind":       {func(p *page) { p.installPageState(p.WithKind(pagekind.File)) }, func(s *observedPageState) { s.kind = pagekind.File }},
+		"repo":       {func(p *page) { p.bindPageRepository(other) }, func(s *observedPageState) { s.repo = other }},
+		"only file":  {func(p *page) { p.installPageState(p.WithOnlyFile(true)) }, func(s *observedPageState) { s.onlyFile = true }},
+		"target":     {func(p *page) { p.installPageState(p.WithTarget(readtarget.ReadingTarget{})) }, func(s *observedPageState) { s.ReadingTarget = readtarget.ReadingTarget{} }},
+		"comparison": {func(p *page) { p.installPageState(p.WithComparison(gitread.Comparison{New: "z"})) }, func(s *observedPageState) { s.Comparison = gitread.Comparison{New: "z"} }},
+		"scope":      {func(p *page) { p.installPageState(p.WithScope("staged")) }, func(s *observedPageState) { s.Scope = "staged" }},
+		"side":       {func(p *page) { p.installPageState(p.WithSide(0)) }, func(s *observedPageState) { s.Side = 0 }},
+		"commit":     {func(p *page) { p.installPageState(p.WithCommit(gitread.Commit{OID: "d"})) }, func(s *observedPageState) { s.commit = gitread.Commit{OID: "d"} }},
+		"file":       {func(p *page) { p.installPageState(p.WithFile(gitread.File{Path: "g"})) }, func(s *observedPageState) { s.file = gitread.File{Path: "g"} }},
+		"path":       {func(p *page) { p.installPageState(p.WithPath("g")) }, func(s *observedPageState) { s.currentPath = "g" }},
+		"source":     {func(p *page) { p.installPageState(p.WithSource("v", "g")) }, func(s *observedPageState) { s.sourceRev, s.sourcePath = "v", "g" }},
+		"revision":   {func(p *page) { p.installPageState(p.WithRevision("v")) }, func(s *observedPageState) { s.sourceRev = "v" }},
+		"mode":       {func(p *page) { p.installPageState(p.WithMode(0)) }, func(s *observedPageState) { s.mode = 0 }},
+		"preview":    {func(p *page) { p.installPageState(p.WithPreview(2)) }, func(s *observedPageState) { s.preview = 2 }},
+		"notice":     {func(p *page) { p.installPageState(p.WithNotice("notice")) }, func(s *observedPageState) { s.notice = "notice" }},
 	} {
-		want := before.detached()
+		want := observePageState(&page{pageState: start})
 		test.want(&want)
 		if reflect.DeepEqual(want, before) {
 			t.Fatalf("%s: the case changes nothing", name)
 		}
-		if !reflect.DeepEqual(test.next, want) {
-			t.Errorf("%s: got %+v, want %+v", name, test.next, want)
+		p := &page{pageState: start}
+		test.apply(p)
+		if got := observePageState(p); !reflect.DeepEqual(got, want) {
+			t.Errorf("%s: got %+v, want %+v", name, got, want)
 		}
 	}
-	if !reflect.DeepEqual(start, before) {
-		t.Errorf("the original changed: %+v", start)
+	if got := observePageState(&page{pageState: start}); !reflect.DeepEqual(got, before) {
+		t.Errorf("the original changed: %+v", got)
 	}
 }
 
@@ -62,17 +85,17 @@ func TestPageStateChangesOnlyWhatItNames(t *testing.T) {
 func TestRememberedDetailKeepsItsState(t *testing.T) {
 	p := newPage(&gitread.Repo{Path: t.TempDir()}, "one", pagekind.Commit)
 	parents := []string{"first", "second"}
-	p.pageState = p.withCommit(gitread.Commit{OID: "c", Parents: parents}).withPath("a.go").withSource("rev", "old.go").withMode(1)
+	p.installPageState(p.WithCommit(gitread.Commit{OID: "c", Parents: parents}).WithPath("a.go").WithSource("rev", "old.go").WithMode(1))
 	rememberDetail(p)
 	shown := p.detail.shown
-	p.readWorkingScope("staged")
-	p.pageState = p.withTitle("two").withPath("b.go").withSource("", "").withMode(0)
+	p.installPageState(p.WithWorkingScope("staged"))
+	p.installPageState(p.WithTitle("two").WithPath("b.go").WithSource("", "").WithMode(0))
 	parents[0] = "changed"
-	if shown.id != p.id || shown.title != "one" || shown.currentPath != "a.go" || shown.sourceRev != "rev" || shown.sourcePath != "old.go" || shown.mode != 1 || shown.Scope != "" || !slices.Equal(shown.commit.Parents, []string{"first", "second"}) {
+	if shown.ID() != p.ID() || shown.Title() != "one" || shown.CurrentPath() != "a.go" || shown.SourceRevision() != "rev" || shown.SourcePath() != "old.go" || shown.Mode() != 1 || shown.Scope() != "" || !slices.Equal(shown.Commit().Parents, []string{"first", "second"}) {
 		t.Errorf("the kept detail follows the page: %+v", shown.pageState)
 	}
-	if p.Scope != "staged" || p.Comparison.Scope != "staged" {
-		t.Errorf("a working page reads one scope in both places: %+v", p.ReadingTarget)
+	if p.Scope() != "staged" || p.Comparison().Scope != "staged" {
+		t.Errorf("a working page reads one scope in both places: %+v", p.ReadingTarget())
 	}
 }
 
@@ -81,31 +104,31 @@ func TestAnotherTargetDropsTheLastFileReading(t *testing.T) {
 	a, p, queue := historyReadFixture(t)
 	wait := func(r cmdexec.Result) cmdexec.Result { return finishHistorySelection(t, a, queue, r) }
 	first, second := p.timeline.Commits()[0], p.timeline.Commits()[1]
-	p.pageState = p.withSource("rev", "old.go").withPreview(2)
+	p.installPageState(p.WithSource("rev", "old.go").WithPreview(2))
 	installFileIdentity(p, gitread.File{Path: "next.go"})
-	if p.currentPath != "next.go" || p.sourceRev != "" || p.sourcePath != "" || p.preview != 0 {
+	if p.CurrentPath() != "next.go" || p.SourceRevision() != "" || p.SourcePath() != "" || p.Preview() != 0 {
 		t.Error("another file keeps the last source", p.pageState)
 	}
-	p.pageState = p.withMode(1).withSide(1).withScope("staged")
+	p.installPageState(p.WithMode(1).WithSide(1).WithScope("staged"))
 	a.applySelectedCommitState(p, second)
-	if p.commit.OID != second.OID || p.mode != 0 || p.Side != 0 || p.Scope != "" || p.Comparison.New != second.OID {
+	if p.CommitID() != second.OID || p.Mode() != 0 || p.Side() != 0 || p.Scope() != "" || p.Comparison().New != second.OID {
 		t.Error("another commit keeps the last target", p.pageState)
 	}
-	p.pageState = p.withMode(1).withScope("staged")
+	p.installPageState(p.WithMode(1).WithScope("staged"))
 	r := selectHistory(t, a, p, historyChoiceInput{Mode: "replace", Commits: []string{second.OID, first.OID}})
-	if p.commit.OID != first.OID || p.mode != 0 || p.Scope != "" || p.Comparison.Old != second.OID {
+	if p.CommitID() != first.OID || p.Mode() != 0 || p.Scope() != "" || p.Comparison().Old != second.OID {
 		t.Error("two commits keep the last target", p.pageState)
 	}
 	wait(r)
 	readRun(t, a, wait, "comparison.pin", cmdexec.Empty{})
 	p = a.current().current()
-	p.pageState = p.withMode(1)
+	p.installPageState(p.WithMode(1))
 	readRun(t, a, wait, "comparison.inspect", compareExample{Target: second.OID})
-	if p.commit.OID != second.OID || p.mode != 0 {
+	if p.CommitID() != second.OID || p.Mode() != 0 {
 		t.Error("the inspected commit keeps the comparison's mode", p.pageState)
 	}
 	readRun(t, a, wait, "comparison.inspect", cmdexec.Empty{})
-	if p.mode != 1 {
+	if p.Mode() != 1 {
 		t.Error("the comparison came back in another mode", p.pageState)
 	}
 }
@@ -114,11 +137,11 @@ func TestAnotherTargetDropsTheLastFileReading(t *testing.T) {
 func TestExportedDiffKeepsWhitespaceChanges(t *testing.T) {
 	a, p, queue := historyReadFixture(t)
 	wait := func(r cmdexec.Result) cmdexec.Result { return finishHistorySelection(t, a, queue, r) }
-	comparison := p.Comparison
+	comparison := p.Comparison()
 	comparison.IgnoreSpace = true
-	p.pageState = p.withComparison(comparison)
+	p.installPageState(p.WithComparison(comparison))
 	readRun(t, a, wait, "artifact.open", tabExample{Kind: "diff"})
-	if q := a.current().current(); q == p || q.kind != pagekind.Artifact || q.Comparison.IgnoreSpace || q.Comparison.New != comparison.New || !p.Comparison.IgnoreSpace {
+	if q := a.current().current(); q == p || q.Kind() != pagekind.Artifact || q.Comparison().IgnoreSpace || q.Comparison().New != comparison.New || !p.Comparison().IgnoreSpace {
 		t.Error("the exported diff follows the page's whitespace option", q.pageState)
 	}
 }
@@ -127,9 +150,9 @@ func TestExportedDiffKeepsWhitespaceChanges(t *testing.T) {
 func TestCanceledReadKeepsTheComparison(t *testing.T) {
 	p := newPage(&gitread.Repo{Path: t.TempDir()}, "one", pagekind.Compare)
 	comparison := gitread.Comparison{Old: "a", New: "b"}
-	p.pageState = p.withCommit(gitread.Commit{OID: "b"}).withComparison(comparison)
+	p.installPageState(p.WithCommit(gitread.Commit{OID: "b"}).WithComparison(comparison))
 	cancelPageRead(p)
-	if p.commit.OID != "b" || p.Comparison != comparison {
+	if p.CommitID() != "b" || p.Comparison() != comparison {
 		t.Error("the comparison was lost", p.pageState)
 	}
 }

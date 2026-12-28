@@ -62,11 +62,11 @@ func TestActivityOrdinaryBrowsingPersistsWithoutRefreshOrRestoreReplay(t *testin
 	a.prefs.NavigatorRecent = navRecents{}
 	a.prefs.Recent = map[string][]bookmark.Bookmark{}
 	// Ordinary table selection, including reselecting the initially loaded row.
-	readRun(t, a, wait, "history.select", historyChoiceInput{Mode: "replace", Page: p.id, Commits: []string{p.commit.OID}})
+	readRun(t, a, wait, "history.select", historyChoiceInput{Mode: "replace", Page: p.ID(), Commits: []string{p.CommitID()}})
 	if a.prefs.NavigatorRecent.Len() != 1 || a.prefs.NavigatorRecent.At(0).Kind != "commit" {
 		t.Fatal("table selection not recorded")
 	}
-	readRun(t, a, wait, "file.blame", tabExample{Revision: p.commit.OID, Path: "README.md"})
+	readRun(t, a, wait, "file.blame", tabExample{Revision: p.CommitID(), Path: "README.md"})
 	if a.prefs.NavigatorRecent.At(0).PageKind != "blame" {
 		t.Fatal("ordinary blame entry not recorded", a.prefs.NavigatorRecent)
 	}
@@ -96,10 +96,10 @@ func TestActivityLegacyVisitsAndComparisonDoNotDisappear(t *testing.T) {
 	if p.timeline.Len() != 2 {
 		t.Fatal("comparison fixture needs two actual commits")
 	}
-	readRun(t, a, wait, "history.select", historyChoiceInput{Page: p.id, Mode: "replace", Commits: []string{p.timeline.ID(0), p.timeline.ID(1)}})
+	readRun(t, a, wait, "history.select", historyChoiceInput{Page: p.ID(), Mode: "replace", Commits: []string{p.timeline.ID(0), p.timeline.ID(1)}})
 	readRun(t, a, wait, "comparison.pin", cmdexec.Empty{})
 	p = s.current()
-	if a.prefs.NavigatorRecent.Len() == 0 || a.prefs.NavigatorRecent.At(0).PageKind != "compare" || a.prefs.NavigatorRecent.At(0).PageTarget.Comparison.New != p.Comparison.New {
+	if a.prefs.NavigatorRecent.Len() == 0 || a.prefs.NavigatorRecent.At(0).PageKind != "compare" || a.prefs.NavigatorRecent.At(0).PageTarget.Comparison.New != p.Comparison().New {
 		t.Fatal("comparison identity lost")
 	}
 	before, _ := json.Marshal(a.prefs.NavigatorRecent)
@@ -115,10 +115,10 @@ func TestActivityRevisionRefreshDoesNotReorderRecent(t *testing.T) {
 	recentHistoryFixture(t, a, "revision")
 	target := a.UIState().Repositories[0].RecentPages[0].ID
 	readRun(t, a, wait, "navigation.recent.open", navigatorInput{Target: target})
-	if a.current().current().kind != "revision" {
+	if a.current().current().Kind() != "revision" {
 		t.Fatal("revision fixture did not open")
 	}
-	a.rememberNavigator(navCandidate{Kind: "commit", Target: origin.commit.OID, Title: origin.commit.Subject(), Common: origin.repo.Common, Worktree: origin.repo.Path})
+	a.rememberNavigator(navCandidate{Kind: "commit", Target: origin.CommitID(), Title: origin.CommitSubject(), Common: origin.repo.Common, Worktree: origin.repo.Path})
 	before, _ := json.Marshal(a.prefs.NavigatorRecent)
 	readRun(t, a, wait, "page.refresh", cmdexec.Empty{})
 	after, _ := json.Marshal(a.prefs.NavigatorRecent)

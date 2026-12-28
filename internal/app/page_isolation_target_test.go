@@ -17,20 +17,20 @@ func TestPageIsolationExplicitTargetRejectsCachedAmbiguousAndWrongSource(t *test
 		s.workPages = map[string]*page{}
 	}
 	s.workPages["cached"] = cached
-	if _, _, err := a.commandOwnerPage(cmdexec.Address{Page: cached.id}, accepts); err == nil {
+	if _, _, err := a.commandOwnerPage(cmdexec.Address{Page: cached.ID()}, accepts); err == nil {
 		t.Fatal("cached page accepted as live target")
 	}
 	other := newPage(p.repo, "duplicate", "history")
-	other.id = p.id
+	other.installPageState(other.WithID(p.ID()))
 	s.pages.Append(other)
-	if _, _, err := a.commandOwnerPage(cmdexec.Address{Page: p.id}, accepts); err == nil {
+	if _, _, err := a.commandOwnerPage(cmdexec.Address{Page: p.ID()}, accepts); err == nil {
 		t.Fatal("ambiguous logical id accepted")
 	}
 	s.pages = workspacenav.Restore(s.pages.Snapshot()[:1], 0)
-	if _, _, err := a.commandOwnerPage(cmdexec.Address{Page: p.id, Repository: "unrelated source"}, accepts); err == nil {
+	if _, _, err := a.commandOwnerPage(cmdexec.Address{Page: p.ID(), Repository: "unrelated source"}, accepts); err == nil {
 		t.Fatal("wrong source silently ignored")
 	}
-	if owner, target, err := a.commandOwnerPage(cmdexec.Address{Page: p.id, Repository: p.repo.Identity()}, accepts); err != nil || owner != s || target != p {
+	if owner, target, err := a.commandOwnerPage(cmdexec.Address{Page: p.ID(), Repository: p.repo.Identity()}, accepts); err != nil || owner != s || target != p {
 		t.Fatal("valid explicit target rejected", err)
 	}
 }
@@ -68,7 +68,7 @@ func TestPageIsolationSequenceConditionalCommandsKeepCapturedPage(t *testing.T) 
 		}
 		values := map[string]json.RawMessage{"scope": json.RawMessage(`"page"`)}
 		owner, target, err := a.sequenceLeafOwner(run, def, values)
-		if err != nil || owner != s || target != p || string(values["page"]) != `"`+p.id+`"` {
+		if err != nil || owner != s || target != p || string(values["page"]) != `"`+p.ID()+`"` {
 			t.Fatalf("%s lost captured target: %v", id, err)
 		}
 	}
@@ -86,13 +86,13 @@ func TestPageIsolationCommandFormRetainsTargetUntilExplicitEdit(t *testing.T) {
 		t.Fatal("form borrowed foreground")
 	}
 	replacement := newPage(p.repo, "replacement", "history")
-	replacement.id = p.id
+	replacement.installPageState(replacement.WithID(p.ID()))
 	s.pages.Replace(0, replacement)
-	a.executePanelRequest(commandRequest("sidebar.configure", string(cmdexec.EncodeArgs(termExample{Page: p.id, Query: cmdexec.Text("must reject")}))))
+	a.executePanelRequest(commandRequest("sidebar.configure", string(cmdexec.EncodeArgs(termExample{Page: p.ID(), Query: cmdexec.Text("must reject")}))))
 	if a.commandPanel.result.Status != "rejected" || replacement.sidebar.Filter() != "" {
 		t.Fatal("stale form targeted recreated page")
 	}
-	auxiliaryRun(t, a, "commands.form", formExample{Mode: "edit", Fields: []cmdexec.FormField{{Name: "page", Value: q.id}}})
+	auxiliaryRun(t, a, "commands.form", formExample{Mode: "edit", Fields: []cmdexec.FormField{{Name: "page", Value: q.ID()}}})
 	if a.commandPanel.PageTarget() != q.commandInstance || a.panelOwnerContext().current() != q {
 		t.Fatal("explicit form target edit did not rebind")
 	}

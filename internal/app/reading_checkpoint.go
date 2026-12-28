@@ -4,37 +4,13 @@ package app
 // defaults.
 
 import (
-	"xggit/internal/preferences"
-	"xggit/internal/workspacecodec"
-	"xggit/internal/workspacesnapshot"
+	"xggit/internal/feature/pages"
 )
 
 func captureReadingOptionsRecord(p *page, v *savedPage) {
-	v.ReadingOptions = encodePageReadingOptions(p.readingOptions)
+	v.ReadingOptions = pages.SaveReadingOptions(p.readingOptions)
 }
 
 func installReadingOptionsRecord(p *page, v *savedPage) {
-	p.readingOptions = decodePageReadingOptions(v.ReadingOptions)
-}
-
-func encodeReadingOptionsRecord(v *savedPage, out *workspacesnapshot.AppSavedPage) {
-	out.ReadingOptions = workspacecodec.CloneSavedPageReadingOptions(v.ReadingOptions)
-}
-
-func decodeReadingOptionsRecord(v *workspacesnapshot.AppSavedPage, out *savedPage) {
-	out.ReadingOptions = workspacecodec.CloneSavedPageReadingOptions(v.ReadingOptions)
-}
-
-func encodePageReadingOptions(v *pageReadingOptions) *workspacesnapshot.AppPageReadingOptions {
-	if v == nil {
-		return nil
-	}
-	return &workspacesnapshot.AppPageReadingOptions{SourceWrap: preferences.SourceWrap(v.Wrap, v.SourceWrap), Layout: v.Layout, Wrap: v.Wrap, ShowWhitespace: v.ShowWhitespace, Context: v.Context}
-}
-
-func decodePageReadingOptions(v *workspacesnapshot.AppPageReadingOptions) *pageReadingOptions {
-	if v == nil {
-		return nil
-	}
-	return &pageReadingOptions{SourceWrap: preferences.SourceWraps(v.Wrap, v.SourceWrap), Layout: v.Layout, Wrap: v.Wrap, ShowWhitespace: v.ShowWhitespace, Context: v.Context}
+	p.readingOptions = pages.RestoreReadingOptions(v.ReadingOptions)
 }

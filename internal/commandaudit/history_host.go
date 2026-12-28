@@ -7,6 +7,25 @@ import (
 )
 
 func historyHostSource(r *Report, rel string, file *ast.File) {
+	if rel == "internal/feature/history/resume.go" {
+		for _, d := range file.Decls {
+			fn, ok := d.(*ast.FuncDecl)
+			if !ok || fn.Name.Name != "WithReport" {
+				continue
+			}
+			body := nodePublicationText(fn.Body)
+			for _, guard := range []string{"native.Version == versions.List", "native.GraphVersion == versions.Graph", "native.ConditionVersion == versions.Conditions"} {
+				if !strings.Contains(body, guard) {
+					r.Violations = append(r.Violations, "history snapshot primitive version guard missing: "+rel)
+				}
+			}
+			if strings.Contains(body, "native.Columns") {
+				r.Violations = append(r.Violations, "history snapshot saves native business preview: "+rel)
+			}
+		}
+		return
+	}
+
 	if !application(rel) && !strings.HasPrefix(rel, "internal/historycommand/") {
 		return
 	}
@@ -58,7 +77,7 @@ func historyHostSource(r *Report, rel string, file *ast.File) {
 			}
 		}
 		if rel == "internal/app/history_checkpoint.go" && fn.Name.Name == "captureHistoryPosition" {
-			for _, guard := range []string{"p.historyComponentPose()", "native.Reading.Version == p.historyReadingVersion", "native.Reading.GraphVersion == p.historyGraphReadingVersion", "native.Reading.ConditionVersion == p.historyConditionReadingVersion"} {
+			for _, guard := range []string{"p.historyComponentPose()", "List: p.historyReadingVersion", "Graph: p.historyGraphReadingVersion", "Conditions: p.historyConditionReadingVersion", "pose.WithReport(native.Reading, versions)"} {
 				if !strings.Contains(body, guard) {
 					issue("snapshot primitive version guard missing")
 				}
@@ -110,7 +129,7 @@ func historyHostSource(r *Report, rel string, file *ast.File) {
 					issue("assembly captures business closure")
 				case *ast.CallExpr:
 					call := callName(x.Fun)
-					if !slices.Contains([]string{"a.bindClipboard", "historyui.New", "a.projectHistory", "a.historyMount.show", "a.historyUI.Source", "a.bindHistoryCommands", "a.historyUI.Render", "a.consumeHistoryReport", "a.reportError", "err.Error", "tablecolumns.Of", "tablecolumns.Columns", "a.historyUI.ColumnsOutcome", "a.historyFrameValid", "slices.Equal", "a.requestAvatars"}, call) {
+					if !slices.Contains([]string{"a.bindClipboard", "historyui.New", "a.projectHistory", "a.historyMount.show", "a.historyUI.Source", "a.bindHistoryCommands", "a.historyUI.Render", "a.consumeHistoryReport", "a.reportError", "err.Error", "p.Kind", "tablecolumns.Of", "tablecolumns.Columns", "a.historyUI.ColumnsOutcome", "a.historyFrameValid", "slices.Equal", "a.requestAvatars"}, call) {
 						issue("assembly calls unbounded helper")
 					}
 				case *ast.AssignStmt:

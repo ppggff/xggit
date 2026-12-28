@@ -6,7 +6,10 @@ package app
 import (
 	"context"
 	"encoding/json"
+	"xggit/internal/feature/pages"
+	"xggit/internal/feature/workspace"
 	"xggit/internal/preferencefile"
+	"xggit/internal/sessionstate"
 
 	"fmt"
 	"os"
@@ -285,8 +288,8 @@ type page struct {
 	directoryRead      *directoryDerivedRead
 	treeJob            cmdexec.Slot
 	loadingSnapshot    bool
-	primary            slotWait[primaryTarget] // runs on primaryJob
-	detail             detailSlot              // runs on detailJob
+	primary            pages.Primary[primaryTarget] // runs on primaryJob
+	detail             detailSlot                   // runs on detailJob
 
 	primaryJob, detailJob, statsJob, fileJob cmdexec.Slot
 	metadataJob                              cmdexec.Slot
@@ -635,7 +638,7 @@ func Run(paths []string) error {
 			a.win.Update(func() { a.invokeCommand("app.restart", "menu", cmdexec.Empty{}) })
 		}}}}, {Role: mygo.RoleEditMenu}, a.interfaceViewMenu(), {Role: mygo.RoleWindowMenu}}))
 		if !a.resume.blocked {
-			mygo.App.SetWindowStateStore(workspaceWindowStore{filepath.Join(workspacePath(), "window.json")})
+			mygo.App.SetWindowStateStore(sessionstate.Window[mygo.WindowState](workspace.Directory(prefPath())))
 		}
 		a.win = mygo.NewWindow(mygo.WindowOptions{Title: a.tr("xggit — 只读 Git 浏览器"), Width: 1380, Height: 920, StateKey: "main", TitleBarStyle: mygo.TitleBarHidden, TitleBarHeight: 38, BackgroundColor: a.windowBackground(), Content: ui.View(a.view)})
 		a.startExternalMonitor()
@@ -1106,19 +1109,19 @@ func (a *App) working(s *session, source *page) {
 	}
 
 	if v := lifecycleOf(a.commands.active); a.canActivateDestination(v) {
-		if source.kind == pagekind.Working {
+		if source.Kind() == pagekind.Working {
 			a.activateLifecyclePage(s, source)
 			return
 		}
 		for _, existing := range s.pages.All() {
-			if existing.kind == pagekind.Working && existing.repo.Location() == source.repo.Location() {
+			if existing.Kind() == pagekind.Working && existing.repo.Location() == source.repo.Location() {
 				a.activateLifecyclePage(s, existing)
 				return
 			}
 		}
 	}
 	p := newPage(source.repo, "未提交 · "+filepath.Base(source.repo.Path), pagekind.Working)
-	p.readWorkingScope("unstaged")
+	p.installPageState(p.WithWorkingScope("unstaged"))
 	if !a.addPage(s, p) {
 		return
 	}
@@ -1142,13 +1145,13 @@ func (p *page) clearCommitDetailsState(message string) {
 	stopPreviewResources(p)
 	p.dropMarkdownView()
 	p.forgetDisplayedDetail()
-	p.retargetDetail(false)
-	p.installPageState(p.withCommit(gitread.Commit{}).withComparison(gitread.Comparison{}).withPath("").withFile(gitread.File{}))
+	p.installPendingDetail(p.detail.Retarget(false))
+	p.installPageState(p.WithCommit(gitread.Commit{}).WithComparison(gitread.Comparison{}).WithPath("").WithFile(gitread.File{}))
 	p.installFilesState(p.files.WithoutRead().WithoutDirectory().Emptied())
 	p.clearBodyDocument()
 	p.installDetailState(p.info.WithNotice(message))
 }
 
 func missingShallowParent(p *page) bool {
-	return requestedDetailMode(p) == 0 && p.Scope == "" && p.commit.Shallow && p.Comparison.Old == ""
+	return requestedDetailMode(p) == 0 && p.Scope() == "" && p.CommitShallow() && p.Comparison().Old == ""
 }

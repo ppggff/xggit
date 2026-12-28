@@ -6,13 +6,11 @@ package app
 import (
 	"fmt"
 	"slices"
-	"strconv"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature"
 	"xggit/internal/feature/logs"
 	"xggit/internal/feature/tasks"
-	"xggit/internal/pagekind"
 )
 
 type commandJobRef struct {
@@ -101,15 +99,15 @@ func (a *App) commandJobRefs() []commandJobRef {
 	return out
 }
 
-func (a *App) cancelArguments(ref commandJobRef) jobCancelInput {
-	args := jobCancelInput{Job: ref.name, Generation: strconv.FormatUint(ref.job.Seq, 10)}
+func (a *App) cancelArguments(ref commandJobRef) tasks.Input {
+	var repository, id string
 	if ref.owner != nil {
-		args.Repository = a.repositoryCommandKey(ref.owner)
+		repository = a.repositoryCommandKey(ref.owner)
 	}
 	if ref.page != nil {
-		args.Page = ref.page.id
+		id = ref.page.ID()
 	}
-	return args
+	return tasks.Arguments(ref.name, ref.job.Seq, repository, id)
 }
 
 // Capture the owner and generation while building the control. A delayed click
@@ -119,15 +117,8 @@ func (a *App) taskCancelRequest(ref commandJobRef) *UICommandRequest {
 		return nil
 	}
 	if ref.owner == nil && ref.page == nil {
-		scope := ""
-		if reading, follow := a.logs.Slots(); ref.job == reading || ref.job == follow {
-			scope = "read"
-		}
-		if ref.job == a.exports.Slot() && logs.Exporting(a.logsHost()) {
-			scope = "export"
-		}
-		if scope != "" {
-			return &UICommandRequest{Version: UICommandSchema, ID: "diagnostics.cancel", Arguments: cmdexec.EncodeArgs(diagnosticCancelInput{Target: scope, TaskToken: a.logs.CancelToken(a.logsHost(), scope)})}
+		if args, ok := logs.Cancellation(a.logsHost(), ref.job); ok {
+			return &UICommandRequest{Version: UICommandSchema, ID: "diagnostics.cancel", Arguments: cmdexec.EncodeArgs(args)}
 		}
 	}
 	return &UICommandRequest{Version: UICommandSchema, ID: "task.cancel", Arguments: cmdexec.EncodeArgs(a.cancelArguments(ref))}
@@ -154,38 +145,32 @@ func (a *App) cancelTaskFromUI(request *UICommandRequest) {
 }
 
 func (a *App) taskCancelGuard(v *taskCancelIntent) cmdkernel.Guard {
-	if v == nil || v.ref.job == nil || !v.ref.job.Busy || v.ref.job.Seq != v.generation {
+	if v == nil || v.ref.job == nil {
 		return cmdkernel.Guard{}
 	}
-	found := false
-	for _, ref := range a.commandJobRefs() {
-		if ref.job == v.ref.job {
-			found = true
-			break
+	j := v.ref.job
+	return tasks.CancelGuard(v.generation, j.Seq, j.Busy, func() bool {
+		return slices.ContainsFunc(a.commandJobRefs(), func(ref commandJobRef) bool { return ref.job == j })
+	}, func() cmdkernel.Guard {
+		if v.ref.owner == nil {
+			return cmdkernel.Guard{}
 		}
-	}
-	if !found {
-		return cmdkernel.Guard{}
-	}
-	g := cmdkernel.Guard{}
-	if v.ref.owner != nil {
-		g = a.liveHistoryGuard(v.ref.owner, v.actor)
-	}
-	g.Requests = []cmdkernel.RequestFence{{Lane: "cancel-job", Generation: v.generation}}
-	return g
+		return a.liveHistoryGuard(v.ref.owner, v.actor)
+	})
 }
 
 func taskCancelFact(ref commandJobRef, generation uint64) feature.TaskSummary {
-	task := feature.TaskSummary{Name: ref.name, Generation: generation}
+	var pageID, execution string
+	var repo func() string
 	if ref.page != nil {
-		task.Owner = ref.page.id
+		pageID = ref.page.ID()
 	} else if ref.owner != nil {
-		task.Owner = ref.owner.repo.Identity()
+		repo = ref.owner.repo.Identity
 	}
 	if c := ref.job.Command; c != nil {
-		task.ExecutionID = c.Execution.Result.RequestID
+		execution = c.Execution.Result.RequestID
 	}
-	return task
+	return tasks.Fact(ref.name, generation, execution, pageID, ref.page != nil, repo)
 }
 
 func (a *App) beginTaskCancel(v *taskCancelIntent) (feature.Start, error) {
@@ -214,32 +199,29 @@ func (a *App) applyTaskCancel(e *cmdexec.Execution) error {
 	}
 	return e.Kernel.Commit(a.taskCancelGuard(v), effects, func() cmdkernel.StateToken {
 		ref, p := v.ref, v.ref.page
-		if v.cascade && p != nil && (ref.name == "detail" || ref.name == "file" || ref.name == "tree") {
+		action := tasks.Cancellation(ref.name, v.cascade, p != nil)
+		switch action {
+		case tasks.StopPage:
 			cancelPageRead(p)
-		} else {
-			switch ref.name {
-			case "history":
-				cancelPageHistoryRead(p)
-				if v.cascade {
-					p.stopFileRead()
-					p.stopSearchRead()
-				}
-			case "tree":
-				cancelDirectoryRead(p)
-			case "detail":
-				cancelPageRead(p)
-			case "file":
+		case tasks.StopHistory, tasks.StopHistoryAndFiles:
+			cancelPageHistoryRead(p)
+			if action == tasks.StopHistoryAndFiles {
 				p.stopFileRead()
-				p.reportFileReadError("")
-				if p.kind == pagekind.Artifact {
-					p.installDetailState(p.info.WithNotice("读取已取消，请刷新重试"))
-				}
-			case "open-repository":
-				a.discardPendingOpens()
-				ref.job.Stop()
-			default:
-				ref.job.Stop()
+				p.stopSearchRead()
 			}
+		case tasks.StopTree:
+			cancelDirectoryRead(p)
+		case tasks.StopFile:
+			p.stopFileRead()
+			p.reportFileReadError("")
+			if notice := tasks.FileNotice(p.Kind()); notice != "" {
+				p.installDetailState(p.info.WithNotice(notice))
+			}
+		case tasks.StopOpening:
+			a.discardPendingOpens()
+			ref.job.Stop()
+		case tasks.StopJob:
+			ref.job.Stop()
 		}
 		return a.uiStateToken()
 	})
@@ -251,7 +233,7 @@ func jobBelongsToPage(j *cmdexec.Slot, p *page) bool {
 		return false
 	}
 	e := j.Command.Execution
-	return e.Kernel != nil && e.Kernel.Result.Target.Owner.PageID == p.id
+	return e.Kernel != nil && e.Kernel.Result.Target.Owner.PageID == p.ID()
 }
 
 // Opaque native component identity includes the actual runtime owner, not just
@@ -271,20 +253,16 @@ func (a *App) jobIdentity(ref commandJobRef) string {
 	if ref.job.Command != nil && ref.job.Command.Execution != nil {
 		execution = ref.job.Command.Execution.Result.RequestID
 	}
-	return a.commandRun() + ":" + cmdkernel.Key(struct {
-		Slot, Name, Execution   string
-		Epoch, Page, Generation uint64
-	}{fmt.Sprintf("%p", ref.job), ref.name, execution, epoch, instance, ref.job.Seq})
+	return tasks.Identity(a.commandRun(), fmt.Sprintf("%p", ref.job), ref.name, execution, epoch, instance, ref.job.Seq)
 }
 
 // namedTask finds the running task with a name, and the request that cancels it.
 func (a *App) namedTask(name string) (identity string, cancel *UICommandRequest) {
-	for _, ref := range a.commandJobRefs() {
-		if ref.name == name && ref.job.Busy {
-			return a.jobIdentity(ref), a.taskCancelRequest(ref)
-		}
+	ref, ok := tasks.Named(name, a.commandJobRefs(), func(ref commandJobRef) (string, bool) { return ref.name, ref.job != nil && ref.job.Busy })
+	if !ok {
+		return "", nil
 	}
-	return "", nil
+	return a.jobIdentity(ref), a.taskCancelRequest(ref)
 }
 
 func (a *App) taskRuns(identity string) bool {
@@ -293,61 +271,41 @@ func (a *App) taskRuns(identity string) bool {
 
 func cancelPageHistoryRead(p *page) {
 	p.primaryJob.Stop()
-	if p.restoring() || p.listWaiting() {
-		p.primaryJob.ReportError("读取已取消，请刷新重试")
+	if notice := tasks.HistoryNotice(p.restoring(), p.listWaiting()); notice != "" {
+		p.primaryJob.ReportError(notice)
 	}
 }
 
 func cancelPageRead(p *page) {
-	if p.detail.next.mode != nil {
+	stop := (tasks.PageJobs{Kind: p.Kind(), Mode: p.detail.Next().Mode != nil, Tree: p.treeJob.Busy, Detail: p.detailJob.Busy, File: p.fileJob.Busy}).Stop()
+	switch {
+	case stop.DropMode:
 		p.stopDetailRead()
 		p.stopStatsRead()
-		p.dropDetailMode()
+		p.installPendingDetail(p.detail.DropMode())
 		return
-	}
-	if p.treeJob.Busy && !p.detailJob.Busy && !p.fileJob.Busy {
+	case stop.Directory:
 		cancelDirectoryRead(p)
 		return
-	}
-	if p.kind == pagekind.Artifact {
+	case stop.File:
 		p.stopFileRead()
 		p.reportFileReadError("")
-		p.installDetailState(p.info.WithNotice("读取已取消，请刷新重试"))
+		if stop.Notice != "" {
+			p.installDetailState(p.info.WithNotice(stop.Notice))
+		}
 		return
 	}
-	if p.fileJob.Busy && !p.detailJob.Busy {
-		// A file selection applies only after success. Cancel just that job;
-		// retain the last consistent file/list, including deferred large files.
-		p.stopFileRead()
-		p.reportFileReadError("")
-		return
+	commit, comparison := p.Commit(), p.Comparison()
+	p.clearCommitDetails(tasks.ReselectNotice)
+	if stop.KeepIdentity {
+		p.installPageState(p.WithCommit(commit).WithComparison(comparison))
+		p.installDetailState(p.info.WithNotice(stop.Notice))
 	}
-	commit, comparison := p.commit, p.Comparison
-	p.clearCommitDetails("读取已取消，请重新选择")
-	if p.kind.Traits().StandaloneDetail() {
-		p.pageState = p.withCommit(commit).withComparison(comparison)
-		p.installDetailState(p.info.WithNotice("读取已取消，请刷新重试"))
-	}
-	p.installTimeline(p.timeline.Clearing())
-	p.installTimeline(p.timeline.WithRow(-1))
+	p.installTimeline(p.timeline.AfterDetailCancellation())
 }
 
 func cancelDirectoryRead(p *page) {
 	list := p.listedFiles()
 	p.stopTreeRead()
-	p.installFilesState(list.Canceled("读取已取消", p.mode == 1))
-}
-
-type jobCancelInput struct {
-	cmdexec.Empty
-	Job        string `json:"job,omitempty"`
-	Generation string `json:"generation,omitempty"`
-	Repository string `json:"repository,omitempty"`
-	Page       string `json:"page,omitempty"`
-}
-
-type diagnosticCancelInput struct {
-	cmdexec.Empty
-	TaskToken string `json:"taskToken,omitempty"`
-	Target    string `json:"target,omitempty"`
+	p.installFilesState(list.Canceled(tasks.DirectoryNotice, p.Mode() == 1))
 }

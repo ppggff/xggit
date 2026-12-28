@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"strings"
+	"xggit/internal/pagekind"
 
 	"xggit/internal/gitread"
 )
@@ -123,4 +124,32 @@ func RestoreQueries(failed, requested *QueryFailure) Queries {
 		failed = requested
 	}
 	return Queries{failed: cloneFailure(failed), requested: cloneFailure(requested)}
+}
+
+// Retry checks the actual read slots and the applied query, never the
+// currently edited draft. The nil-page case uses an empty Queries value.
+type RetryPage struct {
+	Kind                                        pagekind.Kind
+	Revision                                    string
+	Primary, Detail, File, List, Source, Subset bool
+}
+
+func (p RetryPage) Context() RetryContext {
+	return RetryContext{Reading: p.Primary || p.Detail || p.File || p.List || p.Source, Search: p.Kind == pagekind.Search,
+		History: p.Kind.Traits().List == pagekind.Commits, Revision: p.Revision, Subset: p.Subset}
+}
+
+type FailureState struct {
+	QueryFailure
+	CanRetry bool   `json:"canRetry"`
+	Disabled string `json:"disabledReason,omitempty"`
+}
+
+func (q Queries) FailureState(page func() RetryContext) *FailureState {
+	failure := q.Failed()
+	if failure == nil {
+		return nil
+	}
+	reason := q.RetryDisabled(page())
+	return &FailureState{QueryFailure: *failure, CanRetry: reason == "", Disabled: reason}
 }

@@ -84,14 +84,21 @@ func checkFeatureState(r *Report, packages []*appsource.Package) {
 		checkBorrowedCollections(pkg, issue)
 		scope := pkg.Host.Scope()
 		names := []string{"State"}
+		if pkg.Path == "xggit/internal/feature/pages" {
+			names = append(names, "Primary", "PendingDetail")
+		}
 		switch pkg.Path {
+		case "xggit/internal/feature/history":
+			names = append(names, "Observation")
+		case "xggit/internal/feature/undo":
+			names = append(names, "Queue", "Delivery")
 		case "xggit/internal/feature/avatars":
 			names = append(names, "Authors")
 		case "xggit/internal/feature/external":
 			names = append(names, "Window", "Repository")
 		}
 		if pkg.Path == "xggit/internal/feature/workspace" {
-			names = append(names, "Offline", "Deferred")
+			names = append(names, "Offline", "Deferred", "InputState")
 		}
 		for _, root := range names {
 			state := scope.Lookup(root)
@@ -272,8 +279,10 @@ func checkFeatureVariables(r *Report, packages []*appsource.Package) {
 func plainReadingLayout(pkg, path, name string) bool {
 	var prefixes []string
 	switch pkg {
+	case "xggit/internal/feature/pages":
+		prefixes = []string{"Primary.slot.next.saved.Reading.", "PendingDetail.slot.next.Reading.Reading."}
 	case "xggit/internal/feature/undo":
-		prefixes = []string{"State.past.closed.Reading.", "State.future.closed.Reading."}
+		prefixes = []string{"State.past.Stored.Closed.Reading.", "State.future.Stored.Closed.Reading."}
 	case "xggit/internal/feature/workspace":
 		for _, root := range []string{"State.records.", "Offline.record."} {
 			for _, entry := range []string{"Pages", "WorkPages", "Trail.Visits", "Undo.Closed", "Redo.Closed"} {

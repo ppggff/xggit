@@ -49,7 +49,7 @@ func TestHistorySelectionPaintsConsistentFileListAndDiff(t *testing.T) {
 		return bytes.Clone(img.Pix[img.PixOffset(pane.Min.X, pane.Min.Y):])
 	}
 	pixels := capture()
-	old := detailPaint{fileTreeRowsToken(p), a.fileBodyDocumentIdentity(p), p.currentPath}
+	old := detailPaint{fileTreeRowsToken(p), a.fileBodyDocumentIdentity(p), p.CurrentPath()}
 	assertPaints := func(wanted detailPaint) {
 		t.Helper()
 		if len(paints) == 0 {
@@ -76,7 +76,7 @@ func TestHistorySelectionPaintsConsistentFileListAndDiff(t *testing.T) {
 		t.Fatal(done)
 	}
 	tt.Frame()
-	want := detailPaint{fileTreeRowsToken(p), a.fileBodyDocumentIdentity(p), p.currentPath}
+	want := detailPaint{fileTreeRowsToken(p), a.fileBodyDocumentIdentity(p), p.CurrentPath()}
 	assertPaints(want)
 	if want.rows == old.rows || want.document == old.document || bytes.Equal(pixels, capture()) {
 		t.Fatal("resolved selection did not replace both file rows and diff")
@@ -117,9 +117,9 @@ func finishHistorySelection(t *testing.T, a *App, queue chan func(), r cmdexec.R
 func TestHistorySelectionRealGitPendingReuseAndActualEffects(t *testing.T) {
 	a, p, queue := historyReadFixture(t)
 	parent := p.timeline.Commits()[1]
-	oldCommit, oldPath := p.commit.OID, p.currentPath
+	oldCommit, oldPath := p.CommitID(), p.CurrentPath()
 	r := selectHistory(t, a, p, historyChoiceInput{Mode: "replace", Commits: []string{parent.OID}})
-	if r.Status != "accepted" || len(r.Receipts) != 1 || !p.detail.next.selected {
+	if r.Status != "accepted" || len(r.Receipts) != 1 || !p.detail.Next().Selected {
 		t.Fatal(r)
 	}
 	state := a.UIState().Repositories[0].Pages[0]
@@ -141,11 +141,11 @@ func TestHistorySelectionRealGitPendingReuseAndActualEffects(t *testing.T) {
 	if got.Status != "completed" || len(got.Receipts) != 2 || got.Receipts[1].Effects[0].Kind != "history.detail.ready" || second.Status != "completed" || len(second.Receipts) != 1 {
 		t.Fatal("reuse duplicated/lost publication", got, second)
 	}
-	if p.detail.next.selected || p.commit.OID != parent.OID || p.currentPath == "" {
+	if p.detail.Next().Selected || p.CommitID() != parent.OID || p.CurrentPath() == "" {
 		t.Fatal("detail not installed")
 	}
 	state = a.UIState().Repositories[0].Pages[0]
-	if state.ReadingPending || state.DisplayedTarget.Commit != parent.OID || state.SelectedTarget.File != p.currentPath {
+	if state.ReadingPending || state.DisplayedTarget.Commit != parent.OID || state.SelectedTarget.File != p.CurrentPath() {
 		t.Fatal(state)
 	}
 	// Back/forward consumption is separate; no per-paint duplicate visit.
@@ -167,7 +167,7 @@ func TestHistorySelectionComparisonMRUWaitsForSuccessAndLogsCanBeOff(t *testing.
 			before := navigator.Records(a.prefs.NavigatorRecent.Save())
 			// Reverse argument order; visible graph order still determines New/Old.
 			r := selectHistory(t, a, p, historyChoiceInput{Mode: "replace", Commits: []string{p.timeline.ID(1), p.timeline.ID(0)}})
-			if r.Status != "accepted" || p.Comparison.New != p.timeline.ID(0) || p.Comparison.Old != p.timeline.ID(1) || !reflect.DeepEqual(before, a.prefs.NavigatorRecent) {
+			if r.Status != "accepted" || p.Comparison().New != p.timeline.ID(0) || p.Comparison().Old != p.timeline.ID(1) || !reflect.DeepEqual(before, a.prefs.NavigatorRecent) {
 				t.Fatal("comparison recorded before successful reading", r)
 			}
 			got := finishHistorySelection(t, a, queue, r)
@@ -198,7 +198,7 @@ func TestHistorySelectionNewTargetCancelsQueuedReadAndClosedPageRejects(t *testi
 	case <-time.After(5 * time.Second):
 		t.Fatal("missing canceled callback")
 	}
-	if p.commit.OID != "" || p.timeline.Selected().Len() != 0 || p.detail.next.selected {
+	if p.CommitID() != "" || p.timeline.Selected().Len() != 0 || p.detail.Next().Selected {
 		t.Fatal("late callback overrode clear")
 	}
 	got, _ := a.UICommandResult(r.RequestID)
@@ -207,7 +207,7 @@ func TestHistorySelectionNewTargetCancelsQueuedReadAndClosedPageRejects(t *testi
 		t.Fatal("late callback changed frozen effects")
 	}
 	// An explicit page that is gone may not fall back to the active page.
-	args := historyMenuInput{Mode: "all", Page: p.id, ProjectionToken: historyProjectionToken(p)}
+	args := historyMenuInput{Mode: "all", Page: p.ID(), ProjectionToken: historyProjectionToken(p)}
 	a.current().pages = workspacenav.Tabs[*page]{}
 	if result := a.ExecuteUICommand(a.pageCommandRequest("history.select", string(cmdexec.EncodeArgs(args)))); result.Status != "rejected" {
 		t.Fatal("closed owner was retargeted", result)
@@ -226,8 +226,8 @@ func TestHistorySelectionLateReadPreservesReplacementFileAndReading(t *testing.T
 			}
 			old := selectCommit(oldCommit)
 			if stage == "file" {
-				if done := wait(old); done.Status != "completed" || p.currentPath == "other.txt" {
-					t.Fatal("old commit needs a different file to select", done.Status, p.currentPath)
+				if done := wait(old); done.Status != "completed" || p.CurrentPath() == "other.txt" {
+					t.Fatal("old commit needs a different file to select", done.Status, p.CurrentPath())
 				}
 				old = a.ExecuteUICommand(a.pageCommandRequest("file.select", `{"path":"other.txt"}`))
 			}
@@ -300,8 +300,8 @@ func TestHistorySelectionRestoreSelectedBDoesNotReplayOrUseAReading(t *testing.T
 			t.Fatal("restore timeout")
 		}
 	}
-	if q.commit.OID != saved.Commit || q.timeline.Draft().Text() != "unsubmitted C" || b.commands.Count() != 0 || b.prefs.NavigatorRecent.Len() != 0 {
-		t.Fatal("restore replayed or restored wrong target", q.commit.OID, q.timeline.Draft().Text())
+	if q.CommitID() != saved.Commit || q.timeline.Draft().Text() != "unsubmitted C" || b.commands.Count() != 0 || b.prefs.NavigatorRecent.Len() != 0 {
+		t.Fatal("restore replayed or restored wrong target", q.CommitID(), q.timeline.Draft().Text())
 	}
 	if !reflect.DeepEqual(before, a.prefs.NavigatorRecent) {
 		t.Fatal("cancel changed MRU")
@@ -327,7 +327,7 @@ func TestHistorySelectionPresentationChangesKeepCompletedFileReading(t *testing.
 		}
 		q := newPage(p.repo, "restored", "history")
 		applyPageInputs(q, saved)
-		if q.currentPath != "other.txt" || q.detail.next.reading == nil || q.detail.next.reading.Reading.Diff == nil {
+		if q.CurrentPath() != "other.txt" || q.detail.Next().Reading == nil || q.detail.Next().Reading.Reading.Diff == nil {
 			t.Fatal("completed file reading not restorable")
 		}
 	}
@@ -358,7 +358,7 @@ func TestHistorySelectionTrailTracksExpandedWindow(t *testing.T) {
 	if result.Status != "accepted" && result.Status != "completed" {
 		t.Fatal("formal Back failed", result.Status, result.Error)
 	}
-	if p.timeline.Len() != 4 || p.timeline.More() || p.timeline.Query().Limit != 4 || p.commit.OID != all[0].OID {
+	if p.timeline.Len() != 4 || p.timeline.More() || p.timeline.Query().Limit != 4 || p.CommitID() != all[0].OID {
 		t.Fatal("Back lost expanded history window", p.timeline.Len(), p.timeline.More(), p.timeline.Query())
 	}
 }
@@ -391,8 +391,8 @@ func TestHistorySelectionHeadlessAndBackgroundDelivery(t *testing.T) {
 				t.Fatal("headless command moved foreground")
 			}
 			queried, ok := a.UICommandResult(result.RequestID)
-			if !ok || result.Status != "completed" || queried.AfterToken != result.AfterToken || len(result.Receipts) != 2 || result.Receipts[1].Effects[0].Kind != "history.detail.ready" || result.Receipts[1].Effects[0].After.Owner != owner || p.commit.OID != target || p.sourceRev != target || p.currentPath != "README.md" || p.fileBody.Text() != "# First\n" || fileBodyPoseKey(other) != otherPose || string(other.fileBody.Raw()) != "repository B\n" {
-				t.Fatal("detail installed on wrong owner or lost completion", scene, result, p.currentPath, p.fileBody.Text())
+			if !ok || result.Status != "completed" || queried.AfterToken != result.AfterToken || len(result.Receipts) != 2 || result.Receipts[1].Effects[0].Kind != "history.detail.ready" || result.Receipts[1].Effects[0].After.Owner != owner || p.CommitID() != target || p.SourceRevision() != target || p.CurrentPath() != "README.md" || p.fileBody.Text() != "# First\n" || fileBodyPoseKey(other) != otherPose || string(other.fileBody.Raw()) != "repository B\n" {
+				t.Fatal("detail installed on wrong owner or lost completion", scene, result, p.CurrentPath(), p.fileBody.Text())
 			}
 		})
 	}
@@ -413,10 +413,10 @@ func TestHistorySelectionLateDeliveryAfterCloseUndo(t *testing.T) {
 		t.Fatal(pending)
 	}
 	deliver := receiveProfileCallback(t, queue)
-	readRun(t, a, drain, "page.close", cmdexec.Address{Page: original.id})
+	readRun(t, a, drain, "page.close", cmdexec.Address{Page: original.ID()})
 	readRun(t, a, drain, "history.undo", cmdexec.Empty{})
 	replacement := a.current().current()
-	if replacement == original || replacement.id != original.id {
+	if replacement == original || replacement.ID() != original.ID() {
 		t.Fatal("undo did not reopen original page ID")
 	}
 	pose := fileBodyPoseKey(replacement)
@@ -447,7 +447,7 @@ func TestHistorySelectionHeadlessReadErrorAndRetry(t *testing.T) {
 		t.Fatal("headless read failure did not settle", failed)
 	}
 	done := selectTarget()
-	if done.Status != "completed" || len(done.Receipts) != 2 || done.Receipts[1].Effects[0].Kind != "history.detail.ready" || p.sourceRev != target || p.fileBody.Text() != "# First\n" {
-		t.Fatal("retry did not install requested commit", done, p.currentPath)
+	if done.Status != "completed" || len(done.Receipts) != 2 || done.Receipts[1].Effects[0].Kind != "history.detail.ready" || p.SourceRevision() != target || p.fileBody.Text() != "# First\n" {
+		t.Fatal("retry did not install requested commit", done, p.CurrentPath())
 	}
 }

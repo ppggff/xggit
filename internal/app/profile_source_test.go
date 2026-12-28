@@ -63,7 +63,7 @@ func TestSourceSwitchRealGitReadingIsolationFailureAndReturn(t *testing.T) {
 		t.Fatal("source replacement bypassed navigation receipts")
 	}
 	bookmarks := a.prefs.Recent[a.current().repo.Identity()]
-	if len(bookmarks) == 0 || bookmarks[0].Target != a.current().current().commit.OID || bookmarks[0].Label != "Different source" {
+	if len(bookmarks) == 0 || bookmarks[0].Target != a.current().current().CommitID() || bookmarks[0].Label != "Different source" {
 		t.Fatal("source primary body bypassed navigation receipt", bookmarks)
 	}
 	c = a.catalog.Store().Snapshot()

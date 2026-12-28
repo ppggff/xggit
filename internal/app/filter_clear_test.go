@@ -50,7 +50,7 @@ func TestFileQuickClearCancelsSearchAndRestoresTreeExpansion(t *testing.T) {
 	d := p.files.Directory()
 	d = d.WithAll([]gitread.File{{Path: "src/needle.go", Mode: "100644"}})
 	p.files = p.files.WithOptions(p.files.Options().WithWhole(true))
-	p.files = p.files.WithDirectory(d, p.mode == 1)
+	p.files = p.files.WithDirectory(d, p.Mode() == 1)
 	canceled := false
 	p.editFilesReading(func(r *files.Reading) { r.Folder = "*" })
 	p.treeJob = cmdexec.Slot{Busy: true, Cancel: func() { canceled = true }}

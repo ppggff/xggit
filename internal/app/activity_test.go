@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 	"xggit/internal/feature/navigator"
+	"xggit/internal/feature/tasks"
 
 	"xggit/internal/buildinfo"
 	"xggit/internal/cmdexec"
@@ -146,11 +147,11 @@ func TestActivityDirectCancelTargetsBackgroundPageAndRejectsStale(t *testing.T) 
 		t.Fatal(jobs)
 	}
 	var args jobCancelInput
-	if err := json.Unmarshal(jobs[0].Cancel.Arguments, &args); err != nil || args.Page != p.id || args.Generation != "4" {
+	if err := json.Unmarshal(jobs[0].Cancel.Arguments, &args); err != nil || args.Page != p.ID() || args.Generation != "4" {
 		t.Fatal("background cancel lacks exact owner", args, err)
 	}
 	for _, j := range a.UIState().Jobs {
-		if j.Name == "file" && j.Owner == p.id && !reflect.DeepEqual(j.Cancel, offered(jobs[0].Cancel)) {
+		if j.Name == "file" && j.Owner == p.ID() && !reflect.DeepEqual(j.Cancel, offered(jobs[0].Cancel)) {
 			t.Fatal("activity and public job cancellation diverged")
 		}
 	}
@@ -160,7 +161,7 @@ func TestActivityDirectCancelTargetsBackgroundPageAndRejectsStale(t *testing.T) 
 		t.Fatal(err)
 	}
 	last, _ := a.UICommandResult(a.commands.LatestID())
-	if p.fileJob.Busy || !q.fileJob.Busy || !a.activity.State.Open() || s.current() != q || last.CommandID != "task.cancel" || last.Status != "completed" || feature.TaskFact.In(last.Receipts[0].Effects[0].After).Owner != p.id {
+	if p.fileJob.Busy || !q.fileJob.Busy || !a.activity.State.Open() || s.current() != q || last.CommandID != "task.cancel" || last.Status != "completed" || feature.TaskFact.In(last.Receipts[0].Effects[0].After).Owner != p.ID() {
 		t.Fatal("row canceled foreground instead of captured background task", last)
 	}
 	p.fileJob = cmdexec.Slot{Busy: true, Seq: 5}
@@ -185,7 +186,7 @@ func TestRepositoryReadCancelBannerAndActivityRestore(t *testing.T) {
 			a.loadWorkspace()
 			defer a.resume.store.Close()
 			p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("unsubmitted"))
-			p.currentPath = "README.md"
+			p.installPageState(p.WithPath("README.md"))
 			a.openJob = cmdexec.Slot{Busy: true, Seq: 6}
 			p.fileJob = cmdexec.Slot{Busy: true, Seq: 7}
 			showActivity(a, surface == "activity")
@@ -205,7 +206,7 @@ func TestRepositoryReadCancelBannerAndActivityRestore(t *testing.T) {
 				t.Fatal(err)
 			}
 			last, _ := a.UICommandResult(a.commands.LatestID())
-			if a.openJob.Busy || !p.fileJob.Busy || p.timeline.Draft().Text() != "unsubmitted" || p.currentPath != "README.md" || cmdkernel.Key(a.prefs) != settings || last.CommandID != "task.cancel" || last.Status != "completed" {
+			if a.openJob.Busy || !p.fileJob.Busy || p.timeline.Draft().Text() != "unsubmitted" || p.CurrentPath() != "README.md" || cmdkernel.Key(a.prefs) != settings || last.CommandID != "task.cancel" || last.Status != "completed" {
 				t.Fatal("cancel lost unrelated task, draft or setting", last)
 			}
 			if surface == "banner" && tt.HasText("正在读取仓库…") || surface == "activity" && tt.HasText(label) {
@@ -269,7 +270,7 @@ func TestRepositoryReadCancelDuringStartupKeepsPendingReading(t *testing.T) {
 	a, _, p := operationFixture(t)
 	a.loadWorkspace()
 	defer a.resume.store.Close()
-	p.currentPath, p.timeline = "README.md", p.timeline.WithDraft(p.timeline.Draft().WithText("pending draft"))
+	p.State, p.timeline = p.WithPath("README.md"), p.timeline.WithDraft(p.timeline.Draft().WithText("pending draft"))
 	a.captureSessions()
 	first := a.prefs.OpenSessions[0]
 	second := first
@@ -360,7 +361,7 @@ func TestActivityRecentsUseStableCommandsAndSourceIsolation(t *testing.T) {
 	if len(recent) != 3 || recent[0].ID == recent[1].ID || recent[0].Command != "history.locate" || recent[2].Disabled == "" {
 		t.Fatal(recent)
 	}
-	p.kind = "revision"
+	p.installPageState(p.WithKind("revision"))
 	p.timeline = p.timeline.WithQuery(gitread.Query{Tips: []string{strings.Repeat("a", 40)}, Kind: "提交"})
 	// A reused empty result is loaded, rather than an unstarted placeholder.
 	p.primaryJob.Completed = true
@@ -517,7 +518,7 @@ func TestActivityUpdateBadgeLeavesTitleBarGeometryAndParticlesInPlace(t *testing
 
 func TestActivityPanelHasSemanticIconsAndRecentDetails(t *testing.T) {
 	a, s, p := operationFixture(t)
-	p.kind = "blame"
+	p.installPageState(p.WithKind("blame"))
 	{
 		nextQuery := p.timeline.Query()
 		nextQuery.Path = "src/file.go"
@@ -528,7 +529,7 @@ func TestActivityPanelHasSemanticIconsAndRecentDetails(t *testing.T) {
 		nextQuery.Tips = []string{strings.Repeat("a", 40)}
 		p.timeline = p.timeline.WithQuery(nextQuery)
 	}
-	p.sourceRev = p.timeline.Query().Tips[0]
+	p.installPageState(p.WithRevision(p.timeline.Query().Tips[0]))
 	rememberRecentPage(t, a, p)
 	p.fileJob.Busy = true
 	v := a.activity.Summary(a.activityHost())
@@ -568,3 +569,5 @@ func TestActivityRecentSnapshotDetachedAndBounded(t *testing.T) {
 		t.Fatal("snapshot mutation affected runtime")
 	}
 }
+
+type jobCancelInput = tasks.Input

@@ -24,10 +24,7 @@ var rosterWrites = map[string][]string{
 	"App.installRepositoryOrder":      {"App.sessions.Install"},
 	"App.installSessionState":         {"session.pages.Append"},
 	"preserveMergedReading":           {"session.pages.Select"},
-	"workspaceTabs.after":             {"workspaceTabs.repositories.assign", "workspaceTabs.pages.assign"},
 	"workspaceTabs.closeRepositories": {"workspaceTabs.repositories.assign"},
-	"workspaceTabs.closePage":         {"workspaceTabs.pages.assign"},
-	"workspaceTabs.reopenPage":        {"workspaceTabs.pages.assign"},
 	"App.workspaceTabs":               {"workspaceTabs.pages.assign"},
 	"workspaceTabs.install":           {"App.sessions.assign", "session.pages.assign"},
 }
@@ -261,8 +258,8 @@ func checkAppRosters(r *Report, root string) error {
 	}
 	covered := map[string]bool{}
 	start := len(r.Violations)
-	inspect := func(pkg *appsource.Package) {
-		checkWorkspaceAuthority(r, pkg)
+	inspect := func(pkg *appsource.Package, owned []*appsource.Package) {
+		checkWorkspaceAuthority(r, pkg, owned...)
 		shapes := workspaceRosterShapes(pkg)
 		for _, file := range pkg.Files {
 			name := pkg.File(pkg.FileSet.PositionFor(file.Pos(), false).Filename)
@@ -284,7 +281,7 @@ func checkAppRosters(r *Report, root string) error {
 	checkPageKinds(r, packages)
 	checkAboutLinks(r, packages)
 	for _, pkg := range packages {
-		inspect(pkg)
+		inspect(pkg, packages)
 	}
 	// The native soak build substitutes one host source. Require coverage for
 	// future build-specific files too, rather than silently skipping new writes.
@@ -313,7 +310,7 @@ func checkAppRosters(r *Report, root string) error {
 		checkPageKinds(r, packages)
 		checkAboutLinks(r, packages)
 		for _, pkg := range packages {
-			inspect(pkg)
+			inspect(pkg, packages)
 		}
 		for _, name := range omitted {
 			if !covered[name] {

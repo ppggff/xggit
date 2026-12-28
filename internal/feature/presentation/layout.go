@@ -87,3 +87,27 @@ func Top(before feature.PresentationSummary) (feature.PresentationSummary, featu
 	}
 	return before, after
 }
+
+// ListAccess describes whether the page's registered list can move.
+type ListAccess struct{ Missing, Restoring, SearchPending, Bound bool }
+
+func (v ListAccess) Disabled() string {
+	if v.Missing || v.Restoring || v.SearchPending {
+		return "请等待页面恢复完成"
+	}
+	if !v.Bound {
+		return "当前页面没有可滚动的列表"
+	}
+	return ""
+}
+
+// The list is inspected only for an allowed plan. The move still runs
+// at publication, when other fields may already have changed.
+func (v ListAccess) Plan(read func() (feature.PresentationSummary, func())) (before, after feature.PresentationSummary, move func(), err error) {
+	if reason := v.Disabled(); reason != "" {
+		return before, after, nil, fmt.Errorf("%s", reason)
+	}
+	at, move := read()
+	before, after = Top(at)
+	return before, after, move, nil
+}

@@ -18,7 +18,7 @@ func TestSequencePartialUndoCheckpointBeforeExitKeepsPublishedFilter(t *testing.
 	s := a.current()
 	q := make(chan func(), 100)
 	a.uiPost = func(fn func()) { q <- fn }
-	id := saveSequence(t, a, fmt.Sprintf(`{"name":"checkpoint","undo":"group","steps":[{"command":"history.filter.add","arguments":{"path":"other.txt"}},{"command":"favorite.set","arguments":{"kind":"commit","target":%q,"enabled":true}}]}`, p.commit.OID))
+	id := saveSequence(t, a, fmt.Sprintf(`{"name":"checkpoint","undo":"group","steps":[{"command":"history.filter.add","arguments":{"path":"other.txt"}},{"command":"favorite.set","arguments":{"kind":"commit","target":%q,"enabled":true}}]}`, p.CommitID()))
 	if r := drainSequence(t, a, q, a.ExecuteUICommand(a.pageCommandRequest(id, `{}`))); r.Status != "completed" {
 		t.Fatal(r)
 	}
@@ -51,7 +51,7 @@ func TestSequenceInverseCheckpointKeepsLaterDraftAndUnpublishedFields(t *testing
 			s := a.current()
 			q := make(chan func(), 100)
 			a.uiPost = func(fn func()) { q <- fn }
-			id := saveSequence(t, a, fmt.Sprintf(`{"name":"later draft","undo":"group","steps":[{"command":"history.filter.add","arguments":{"path":"other.txt"}},{"command":"favorite.set","arguments":{"kind":"commit","target":%q,"enabled":true}}]}`, p.commit.OID))
+			id := saveSequence(t, a, fmt.Sprintf(`{"name":"later draft","undo":"group","steps":[{"command":"history.filter.add","arguments":{"path":"other.txt"}},{"command":"favorite.set","arguments":{"kind":"commit","target":%q,"enabled":true}}]}`, p.CommitID()))
 			drainSequence(t, a, q, a.ExecuteUICommand(a.pageCommandRequest(id, `{}`)))
 			command := "history.undo"
 			if redo {
@@ -98,7 +98,7 @@ func TestSequenceScopeInverseCheckpointKeepsPublishedFlags(t *testing.T) {
 	s.refs = refs
 	q := make(chan func(), 100)
 	a.uiPost = func(fn func()) { q <- fn }
-	id := saveSequence(t, a, fmt.Sprintf(`{"name":"scope checkpoint","undo":"group","steps":[{"command":"history.scope","arguments":{"mode":"only","target":%q}},{"command":"favorite.set","arguments":{"kind":"commit","target":%q,"enabled":true}}]}`, "refs/heads/"+s.repo.Branch, p.commit.OID))
+	id := saveSequence(t, a, fmt.Sprintf(`{"name":"scope checkpoint","undo":"group","steps":[{"command":"history.scope","arguments":{"mode":"only","target":%q}},{"command":"favorite.set","arguments":{"kind":"commit","target":%q,"enabled":true}}]}`, "refs/heads/"+s.repo.Branch, p.CommitID()))
 	r := drainSequence(t, a, q, a.ExecuteUICommand(a.pageCommandRequest(id, `{}`)))
 	if r.Status != "completed" {
 		t.Fatal(r)
@@ -128,7 +128,7 @@ func TestActivityPanelObservesPartialUndoWithoutCancelingIt(t *testing.T) {
 	s := a.current()
 	q := make(chan func(), 100)
 	a.uiPost = func(fn func()) { q <- fn }
-	id := saveSequence(t, a, fmt.Sprintf(`{"name":"activity observer","undo":"group","steps":[{"command":"history.filter.add","arguments":{"path":"other.txt"}},{"command":"favorite.set","arguments":{"kind":"commit","target":%q,"enabled":true}}]}`, p.commit.OID))
+	id := saveSequence(t, a, fmt.Sprintf(`{"name":"activity observer","undo":"group","steps":[{"command":"history.filter.add","arguments":{"path":"other.txt"}},{"command":"favorite.set","arguments":{"kind":"commit","target":%q,"enabled":true}}]}`, p.CommitID()))
 	drainSequence(t, a, q, a.ExecuteUICommand(a.pageCommandRequest(id, `{}`)))
 	run := a.ExecuteUICommand(a.pageCommandRequest("history.undo", `{}`))
 	defer a.cancelUICommands()

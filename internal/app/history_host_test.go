@@ -1,7 +1,6 @@
 package app
 
 import (
-	"github.com/egoist/mygo/ui"
 	"testing"
 	"time"
 	"xggit/internal/cmdexec"
@@ -11,6 +10,8 @@ import (
 	"xggit/internal/historyview"
 	"xggit/internal/stdwidgets"
 	"xggit/internal/viewui"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func TestHistoryReadonlyRendererPublishesActualSelectionAndRejectsForgedAck(t *testing.T) {
@@ -35,8 +36,8 @@ func TestHistoryReadonlyRendererPublishesActualSelectionAndRejectsForgedAck(t *t
 	if failure != nil {
 		t.Fatal(failure)
 	}
-	if !p.timeline.Selected().Has(target.OID) || p.timeline.Selected().Len() != 1 || p.commit.OID != target.OID || a.commands.Len() != roots+1 {
-		t.Fatalf("native candidate did not publish actual business selection: target=%s selected=%v commit=%s roots=%d/%d", target.OID, p.timeline.Selected().Len(), p.commit.OID, a.commands.Len(), roots)
+	if !p.timeline.Selected().Has(target.OID) || p.timeline.Selected().Len() != 1 || p.CommitID() != target.OID || a.commands.Len() != roots+1 {
+		t.Fatalf("native candidate did not publish actual business selection: target=%s selected=%v commit=%s roots=%d/%d", target.OID, p.timeline.Selected().Len(), p.CommitID(), a.commands.Len(), roots)
 	}
 	result := mustUICommandResult(t, a, a.commands.LatestID())
 	result = wait(result)
@@ -61,7 +62,7 @@ func TestHistoryNativeCheckboxPendingGestureCannotReplaceNewAppliedValue(t *test
 		t.Run(field, func(t *testing.T) {
 			a, p, wait := readingFixture(t)
 			s := a.current()
-			p.kind = "file"
+			p.installPageState(p.WithKind("file"))
 			{
 				nextQuery := p.timeline.Query()
 				nextQuery.Path = "README.md"
@@ -72,7 +73,7 @@ func TestHistoryNativeCheckboxPendingGestureCannotReplaceNewAppliedValue(t *test
 				nextQuery.Path = "README.md"
 				p.timeline = p.timeline.WithQuery(nextQuery)
 			}
-			p.onlyFile = false
+			p.installPageState(p.WithOnlyFile(false))
 			p.timeline = p.timeline.WithFollow(false)
 			tt := ui.NewTester(func(c *ui.Context) { a.historyView(c, s, p) }, 1100, 700)
 			label := "详情仅看此文件"
@@ -90,8 +91,8 @@ func TestHistoryNativeCheckboxPendingGestureCannotReplaceNewAppliedValue(t *test
 			readRun(t, a, wait, "file.history.configure", args)
 			roots := a.commands.Len()
 			tt.Release(x, y)
-			if a.commands.Len() != roots || field == "only" && !p.onlyFile || field == "follow" && !p.timeline.Follow() {
-				t.Fatal("pending gesture overwrote later applied value", a.error, p.onlyFile, p.timeline.Follow(), a.commands.Len()-roots)
+			if a.commands.Len() != roots || field == "only" && !p.OnlyFile() || field == "follow" && !p.timeline.Follow() {
+				t.Fatal("pending gesture overwrote later applied value", a.error, p.OnlyFile(), p.timeline.Follow(), a.commands.Len()-roots)
 			}
 		})
 	}
@@ -134,17 +135,17 @@ func TestHistoryExplicitArtifactRowUsesFrozenLoadedCommit(t *testing.T) {
 	readRun(t, a, wait, "history.search", historyMenuInput{Query: cmdexec.Text("")})
 	s := a.current()
 	target := p.timeline.Graph().Rows[p.timeline.Visible()-1].Commit
-	if p.commit.OID == target.OID {
+	if p.CommitID() == target.OID {
 		t.Fatal("fixture needs independent current comparison")
 	}
 	before := a.commands.Len()
-	r := a.ExecuteUICommand(a.pageCommandRequest("artifact.open", string(cmdexec.EncodeArgs(historyMenuInput{Repository: a.repositoryCommandKey(s), Page: p.id, Kind: "patch", Target: target.OID}))))
+	r := a.ExecuteUICommand(a.pageCommandRequest("artifact.open", string(cmdexec.EncodeArgs(historyMenuInput{Repository: a.repositoryCommandKey(s), Page: p.ID(), Kind: "patch", Target: target.OID}))))
 	if r.Error != nil {
 		t.Fatal(r.Error)
 	}
 	artifact := s.current()
-	if artifact == p || artifact.commit.OID != target.OID || artifact.Comparison.New != target.OID || artifact.Comparison.Old != p.repo.EmptyTree || artifact.fileBody.ArtifactKind() != "mail-patch" {
-		t.Fatal("row artifact used ambient comparison", artifact.Comparison, artifact.commit.OID, r.Error)
+	if artifact == p || artifact.CommitID() != target.OID || artifact.Comparison().New != target.OID || artifact.Comparison().Old != p.repo.EmptyTree || artifact.fileBody.ArtifactKind() != "mail-patch" {
+		t.Fatal("row artifact used ambient comparison", artifact.Comparison(), artifact.CommitID(), r.Error)
 	}
 	r = wait(r)
 	if lifecycleOf(a.commands.Execution(r.RequestID)).artifact != nil {
@@ -154,7 +155,7 @@ func TestHistoryExplicitArtifactRowUsesFrozenLoadedCommit(t *testing.T) {
 		t.Fatal("actual artifact facts/payload missing", r.Status, r.Error)
 	}
 	roots := a.commands.Len()
-	if rejected := a.ExecuteUICommand(a.pageCommandRequest("artifact.open", string(cmdexec.EncodeArgs(historyMenuInput{Page: p.id, Kind: "diff", Target: "missing"})))); rejected.Status != "rejected" || a.commands.Len() != roots {
+	if rejected := a.ExecuteUICommand(a.pageCommandRequest("artifact.open", string(cmdexec.EncodeArgs(historyMenuInput{Page: p.ID(), Kind: "diff", Target: "missing"})))); rejected.Status != "rejected" || a.commands.Len() != roots {
 		t.Fatal("missing row acquired root")
 	}
 }
@@ -230,7 +231,7 @@ func TestHistoryEmptyNativeFrameCannotReplacePendingSnapshotPosition(t *testing.
 	a.refreshTheme()
 	saved := savedPage{Reading: &pageReading{History: stdwidgets.ListPosition{Row: 80, Offset: 3}, GraphX: 200}}
 	applyPageInputs(p, saved)
-	p.primary.begin(primaryTarget{saved: &saved, unverified: true}, p.primaryJob.Seq)
+	p.primary = p.primary.Begin(primaryTarget{saved: &saved, unverified: true}, p.primaryJob.Seq)
 	_ = ui.NewTester(func(c *ui.Context) { a.historyView(c, s, p) }, 1100, 500)
 	snapshot := capturePage(p)
 	if snapshot.Reading.History.Row != 80 || snapshot.Reading.History.Offset != 3 || snapshot.Reading.GraphX != 200 || a.commands.Len() != 0 {
@@ -266,7 +267,7 @@ func TestHistoryLeavingModulePreservesFinalNativePosition(t *testing.T) {
 	if !ok || original.Reading.Position.Row < 50 {
 		t.Fatal("counterexample did not reveal native list")
 	}
-	result := a.ExecuteUICommand(a.pageCommandRequest("page.activate", string(cmdexec.EncodeArgs(cmdexec.Address{Page: other.id}))))
+	result := a.ExecuteUICommand(a.pageCommandRequest("page.activate", string(cmdexec.EncodeArgs(cmdexec.Address{Page: other.ID()}))))
 	if result.Status != "completed" {
 		t.Fatal(result)
 	}
@@ -278,7 +279,7 @@ func TestHistoryLeavingModulePreservesFinalNativePosition(t *testing.T) {
 	if saved.Reading.History != original.Reading.Position {
 		t.Fatal("module leave discarded final native viewport", saved.Reading.History, original.Reading.Position)
 	}
-	result = a.ExecuteUICommand(a.pageCommandRequest("page.activate", string(cmdexec.EncodeArgs(cmdexec.Address{Page: p.id}))))
+	result = a.ExecuteUICommand(a.pageCommandRequest("page.activate", string(cmdexec.EncodeArgs(cmdexec.Address{Page: p.ID()}))))
 	if result.Status != "completed" {
 		t.Fatal(result)
 	}
@@ -336,5 +337,84 @@ func TestHistoryTransientReadingDoesNotBlockOriginalSelection(t *testing.T) {
 	}
 	if got := p.timeline.Position(); got.Offset < 0 {
 		t.Fatal("transient offset entered page state", got)
+	}
+}
+
+func TestHistoryReportCannotSubstituteAnotherPageOrRow(t *testing.T) {
+	a, s, p := selectionFixture(t, 100, 40)
+	var f historyFrame
+	_ = ui.NewTester(func(c *ui.Context) { f = a.projectHistory(c, s, p) }, 1100, 500)
+	b, _ := a.bindHistoryCommands(f)
+	original := historyui.Report{Scene: f.scene, Reading: f.model.Values().Reading}
+	if err := a.consumeHistoryReport(f, b, original); err != nil {
+		t.Fatal(err)
+	}
+	selection, projection, count := historySelectionToken(p), historyProjectionToken(p), a.commands.Len()
+	check := func(name string, report historyui.Report) {
+		t.Helper()
+		if err := a.consumeHistoryReport(f, b, report); err == nil || a.commands.Len() != count || historySelectionToken(p) != selection || historyProjectionToken(p) != projection {
+			t.Fatalf("%s affected the active history, err=%v", name, err)
+		}
+	}
+	r := original
+	r.Scene = "old"
+	check("scene", r)
+	r = original
+	r.Inputs = []historyui.Input{{Key: "other-page"}}
+	check("input", r)
+	r = original
+	r.HasSelection = true
+	check("missing submission", r)
+	r.SelectionSubmitted = true
+	check("missing confirmation", r)
+	r = original
+	r.MenuExecuted = true
+	check("missing menu confirmation", r)
+	r = original
+	r.CommandError = "menu no longer available"
+	check("reported command failure", r)
+	row := p.timeline.VisibleID(10)
+	for _, request := range []historycommand.MenuRequest{
+		{Row: "removed", Column: "subject"},
+		{Row: row, Column: "other"},
+		{Row: row, Column: "subject", Reference: "other"},
+		{Row: row, Column: "reference", Reference: "removed"},
+	} {
+		if menu := b.describeMenu(request).Values(); menu.Scope != "" || menu.Error == "" {
+			t.Fatal("invalid menu acquired a scope", request, menu)
+		}
+	}
+	menu := b.describeMenu(historycommand.MenuRequest{Row: row, Column: "author"}).Values()
+	if menu.Error != "" || menu.Scope == "" {
+		t.Fatal("valid menu unavailable", menu.Error)
+	}
+	if result := b.selectIntent(historyview.Selection{Sequence: 1, Mode: "replace", Target: row, Projection: "old", Source: "button", Base: selection}); result.Accepted || result.Error == "" {
+		t.Fatal("selection adopted another projection", result)
+	}
+	for name, action := range map[string]historyui.Action{
+		"old token":       {Token: "old", Kind: historyview.Edit, Name: "path", Value: "other"},
+		"unknown source":  {Source: "restore", Kind: historyview.Edit, Name: "path", Value: "other"},
+		"unknown field":   {Kind: historyview.Edit, Name: "other"},
+		"stale copy":      {Kind: historyview.Copy, Name: "hash", Target: "removed"},
+		"stale graph":     {Kind: historyview.Fold, Target: "removed"},
+		"stale commit":    {Kind: historyview.Button, Key: "history-submit", Target: "removed"},
+		"unbound control": {Kind: historyview.Button, Key: "other"},
+		"unknown action":  {Kind: 255},
+	} {
+		action.Scene = f.scene
+		if action.Token == "" {
+			action.Token = f.token
+		}
+		if action.Source == "" {
+			action.Source = "button"
+		}
+		r = original
+		r.Actions = []historyui.Action{action}
+		check(name, r)
+	}
+	r = original
+	r.Actions = []historyui.Action{{Kind: historyview.Edit, Source: "button", Scene: f.scene, Token: f.token, Name: "path", Value: "src/file"}}
+	if err := a.consumeHistoryReport(f, b, r); err != nil || p.timeline.Draft().Filter().Path != "src/file" || a.commands.Len() != count+1 {
+		t.Fatal("original filter draft no longer accepted", err)
 	}
 }

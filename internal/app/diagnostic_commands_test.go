@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"xggit/internal/feature/workspace"
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/diagnostic"
@@ -279,7 +280,7 @@ func TestDiagnosticCommandsCleanupFailureIsNotSuccess(t *testing.T) {
 func TestDiagnosticQueryTemporaryBindingKeepsStableFocusKey(t *testing.T) {
 	a := diagnosticCommandFixture(t)
 	setLogs(a, func(v *logs.Saved) { v.Logs.Query = "needle" })
-	a.resume = &workspaceRuntime{inputs: map[string]inputPosition{}, restoreInputs: map[string]inputPosition{"diagnostic/query": {Anchor: 1, Caret: 4}}, restoreFocus: "diagnostic/query"}
+	a.resume = &workspaceRuntime{input: workspace.NewInputs(map[string]inputPosition{}, "", map[string]inputPosition{"diagnostic/query": {Anchor: 1, Caret: 4}}, "diagnostic/query")}
 	tt := ui.NewTester(func(c *ui.Context) {
 		a.beginKeyboardInputs()
 		a.logsView(c)
@@ -287,7 +288,7 @@ func TestDiagnosticQueryTemporaryBindingKeepsStableFocusKey(t *testing.T) {
 	}, 1000, 700)
 	tt.Frame()
 
-	if v := a.resume.inputs["diagnostic/query"]; v.Anchor != 1 || v.Caret != 4 || !v.Focused {
+	if v := a.resume.input.Positions()["diagnostic/query"]; v.Anchor != 1 || v.Caret != 4 || !v.Focused {
 		t.Fatal("selection/focus not restored", v)
 	}
 }

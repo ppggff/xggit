@@ -614,3 +614,12 @@ func TestReadingWhatIsCompared(t *testing.T) {
 		t.Error("nothing is missing", ends)
 	}
 }
+
+func TestCheckpointUnderComparisonVisitKeepsTheVisitedTarget(t *testing.T) {
+	current := readtarget.ReadingTarget{SinglePath: "row"}
+	original := readtarget.ReadingTarget{SinglePath: "old", Side: 1}
+	var s State
+	if s.PersistentTarget(current) != current || s.WithVisit(Visit{Target: original}).PersistentTarget(current) != original {
+		t.Fatal("comparison inspection replaced its checkpoint")
+	}
+}

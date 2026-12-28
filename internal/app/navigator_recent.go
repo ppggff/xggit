@@ -59,7 +59,8 @@ func recentPageMatch(s *session, v navVisit) *page {
 	if navigator.InvalidTarget(v) != "" {
 		return nil
 	}
-	return chooseReadingPage(s, s.repo, recentReadingKey(v).matches)
+	key := v.ReadingKey()
+	return chooseReadingPage(s, s.repo, func(p *page) bool { return p.matchesReading(key) })
 }
 
 func (a *App) recentPageStates(s *session) []UIRecentPageState {
@@ -78,7 +79,7 @@ func (a *App) recentPageStates(s *session) []UIRecentPageState {
 		p, reason := a.recentPageStatus(s, v, index)
 		state.Disabled = a.tr(reason)
 		if p != nil {
-			state.PageID = p.id
+			state.PageID = p.ID()
 		}
 		out = append(out, state)
 	}

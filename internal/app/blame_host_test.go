@@ -25,15 +25,15 @@ import (
 func blameFixture(t *testing.T) (*App, *page, func(cmdexec.Result) cmdexec.Result) {
 	t.Helper()
 	a, source, wait := readingFixture(t)
-	readRun(t, a, wait, "file.blame", tabExample{Path: "README.md", Revision: source.Comparison.New})
+	readRun(t, a, wait, "file.blame", tabExample{Path: "README.md", Revision: source.Comparison().New})
 	return a, a.current().current(), wait
 }
 func TestBlameColumnsFactsSaveFailureRetryAndSnapshotInstallation(t *testing.T) {
 	a, p, _ := blameFixture(t)
 	ensureUndoStorage(t, a)
-	args := rectExample{Page: p.id, ColumnOrder: []string{"author", "commit", "line", "text"}, ColumnWidths: []cmdexec.ColumnWidth{{ID: "author", Width: "140"}}}
+	args := rectExample{Page: p.ID(), ColumnOrder: []string{"author", "commit", "line", "text"}, ColumnWidths: []cmdexec.ColumnWidth{{ID: "author", Width: "140"}}}
 	result := a.ExecuteUICommand(a.pageCommandRequest("blame.columns", string(cmdexec.EncodeArgs(args))))
-	if result.Status != "completed" || a.tabLayouts[p.kind].Primary.Widths["author"] != 140 || len(presentationFacts(result, "reading.presentation.applied")) != 1 {
+	if result.Status != "completed" || a.tabLayouts[p.Kind()].Primary.Widths["author"] != 140 || len(presentationFacts(result, "reading.presentation.applied")) != 1 {
 		t.Fatal(result)
 	}
 	path := filepath.Join(workspacePath(), "session.json")
@@ -44,7 +44,7 @@ func TestBlameColumnsFactsSaveFailureRetryAndSnapshotInstallation(t *testing.T) 
 	state := a.blameColumnsState(p)
 	state.Order[0] = "mutated"
 	state.Widths[0].Width = "1"
-	if a.tabLayouts[p.kind].Primary.Order[0] != "author" || a.tabLayouts[p.kind].Primary.Widths["author"] != 140 {
+	if a.tabLayouts[p.Kind()].Primary.Order[0] != "author" || a.tabLayouts[p.Kind()].Primary.Widths["author"] != 140 {
 		t.Fatal("query leaked writable columns")
 	}
 	if err = os.Chmod(workspacePath(), 0500); err != nil {
@@ -54,7 +54,7 @@ func TestBlameColumnsFactsSaveFailureRetryAndSnapshotInstallation(t *testing.T) 
 	args.ColumnWidths[0].Width = "180"
 	failed := a.ExecuteUICommand(a.pageCommandRequest("blame.columns", string(cmdexec.EncodeArgs(args))))
 	after, err := os.ReadFile(path)
-	if failed.Status != "failed" || a.tabLayouts[p.kind].Primary.Widths["author"] != 180 || len(presentationFacts(failed, "reading.presentation.applied")) != 1 || len(presentationFacts(failed, "blame.columns.saved")) != 0 || err != nil || !bytes.Equal(before, after) {
+	if failed.Status != "failed" || a.tabLayouts[p.Kind()].Primary.Widths["author"] != 180 || len(presentationFacts(failed, "reading.presentation.applied")) != 1 || len(presentationFacts(failed, "blame.columns.saved")) != 0 || err != nil || !bytes.Equal(before, after) {
 		t.Fatal("lost applied prefix or old durable state", failed.Status, failed.Error, err)
 	}
 	if err = os.Chmod(workspacePath(), 0700); err != nil {
@@ -81,8 +81,8 @@ func TestBlameColumnsFactsSaveFailureRetryAndSnapshotInstallation(t *testing.T) 
 	}
 	for _, layout := range []ui.TableLayout{{Order: []string{"提交", "作者", "行", "内容"}, Widths: map[string]float32{"作者": 160}}, {Order: []string{"Commit", "Author", "Line", "Content"}, Widths: map[string]float32{"Author": 160}}} {
 		legacy := &App{tabLayouts: make(map[pagekind.Kind]tabLayout)}
-		legacy.importTabLayout(savedPage{Kind: next.kind, Reading: &pageReading{BlameColumns: layout}})
-		if !reflect.DeepEqual(legacy.tabLayouts[next.kind].Primary.Order, []string{"commit", "author", "line", "text"}) || legacy.tabLayouts[next.kind].Primary.Widths["author"] != 160 {
+		legacy.restoreTabLayouts(nil, "", []savedSession{{Pages: []savedPage{savedPage{Kind: next.Kind(), Reading: &pageReading{BlameColumns: layout}}}}}, nil)
+		if !reflect.DeepEqual(legacy.tabLayouts[next.Kind()].Primary.Order, []string{"commit", "author", "line", "text"}) || legacy.tabLayouts[next.Kind()].Primary.Widths["author"] != 160 {
 			t.Fatal("valid current layout lost")
 		}
 	}
@@ -142,8 +142,8 @@ func TestBlameNativeColumnsPreviewIsNotSavedAndReleasePublishesOneRoot(t *testin
 		t.Fatal("drag preview leaked into business snapshot")
 	}
 	tt.Release(x-25, y)
-	if a.commands.Len() != roots+1 || a.tabLayouts[p.kind].Primary.Widths["commit"] <= 0 {
-		t.Fatal("release did not publish actual columns", a.error, a.tabLayouts[p.kind].Primary)
+	if a.commands.Len() != roots+1 || a.tabLayouts[p.Kind()].Primary.Widths["commit"] <= 0 {
+		t.Fatal("release did not publish actual columns", a.error, a.tabLayouts[p.Kind()].Primary)
 	}
 	result := mustUICommandResult(t, a, a.commands.LatestID())
 	if result.CommandID != "blame.columns" || result.Status != "completed" || len(presentationFacts(result, "reading.presentation.applied")) != 1 {
@@ -219,13 +219,13 @@ func TestBlameNativeScrollRefreshSuccessFailureAndSnapshotKeepViewport(t *testin
 	wait = func(r cmdexec.Result) cmdexec.Result { return waitReadLifecycle(t, a, queue, r) }
 	// A missing current path makes the real Git refresh fail. The last accepted
 	// rows and exact posture survive; no false ready fact is published.
-	p.currentPath = "missing.txt"
+	p.installPageState(p.WithPath("missing.txt"))
 	result := wait(a.ExecuteUICommand(a.pageCommandRequest("page.refresh", "{}")))
 	tt.Frame()
 	if result.Status != "failed" || len(presentationFacts(result, "page.body.failed")) != 1 || len(presentationFacts(result, "page.body.ready")) != 0 || len(p.blame.Lines()) != 300 || p.blameViewport() != wanted {
 		t.Fatal("failure replaced actual body/pose", result.Status, result.Error, p.blameViewport())
 	}
-	p.currentPath = "long.txt"
+	p.installPageState(p.WithPath("long.txt"))
 	saved := capturePage(p)
 	saved.Inputs.Text = "unsubmitted blame draft"
 	b := &App{prefs: defaults()}
@@ -272,9 +272,9 @@ func TestBlameReadQueuedLateResultCannotReplaceClosedOrSupersededPage(t *testing
 				}
 				a.cancelTaskFromUI(request)
 			case "close":
-				themeRun(t, a, "page.close", cmdexec.Address{Page: p.id})
+				themeRun(t, a, "page.close", cmdexec.Address{Page: p.ID()})
 			case "replace":
-				p.currentPath = "replacement.txt"
+				p.installPageState(p.WithPath("replacement.txt"))
 			}
 			callback()
 			result := waitReadLifecycle(t, a, q, mustUICommandResult(t, a, started.RequestID))
@@ -306,7 +306,7 @@ func TestBlameHostRejectsFrozenMenuAndRowFromReplacedFrame(t *testing.T) {
 	ui.NewTester(func(c *ui.Context) { frame = a.projectBlame(c, s, p) }, 850, 350)
 	row, _ := frame.model.Document().Row(0)
 	action := blameui.Action{Scene: frame.drawn.Values.Scene, DocumentID: frame.drawn.Document, Token: frame.token, Kind: "select", Source: "button", Line: row.Line, OID: row.OID}
-	p.sourceRev = "replacement"
+	p.installPageState(p.WithRevision("replacement"))
 	roots := a.commands.Len()
 	err := a.consumeBlameReport(frame, blameui.Report{Scene: frame.drawn.Values.Scene, DocumentID: frame.drawn.Document, Actions: []blameui.Action{action}})
 	if err == nil || a.commands.Len() != roots {

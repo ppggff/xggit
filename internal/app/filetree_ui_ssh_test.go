@@ -81,7 +81,7 @@ func TestFileTreeUIRealSSHMetadataFailureRetryDerivedCancelAndRestore(t *testing
 	if history.CommandID != "file.history" || history.Status != "completed" || s.current() == p || s.current().timeline.Query().Path != "tree-ui/file.go" {
 		t.Fatal("original row menu lost remote path", history.Status, history.Error)
 	}
-	activated := a.ExecuteUICommand(a.pageExportRequest("page.activate", cmdexec.Address{Page: p.id}))
+	activated := a.ExecuteUICommand(a.pageExportRequest("page.activate", cmdexec.Address{Page: p.ID()}))
 	if activated.Status != "completed" {
 		t.Fatal(activated.Status, activated.Error)
 	}
@@ -89,7 +89,7 @@ func TestFileTreeUIRealSSHMetadataFailureRetryDerivedCancelAndRestore(t *testing
 	known := p.files.Directory().Read()
 	delete(known.Folders, "tree-ui")
 	next := files.NewDirectory(known)
-	p.files = p.files.WithDirectory(next, p.mode == 1)
+	p.files = p.files.WithDirectory(next, p.Mode() == 1)
 	p.files = p.files.Opening("tree-ui")
 	roots := a.commands.Len()
 	f.remote(t, "rm -f "+owned+"/ready\nprintf slow > "+owned+"/mode")
@@ -142,7 +142,7 @@ func TestFileTreeUIRealSSHMetadataFailureRetryDerivedCancelAndRestore(t *testing
 		fileSelectionApply(t, q)
 		a.maintainDirectoryReads()
 	}
-	if a.commands.Len() != roots || dest.files.Reading().Paused || len(dest.files.Directory().Folders()["tree-ui"]) != 1 || dest.currentPath != saved.CurrentPath {
+	if a.commands.Len() != roots || dest.files.Reading().Paused || len(dest.files.Directory().Folders()["tree-ui"]) != 1 || dest.CurrentPath() != saved.CurrentPath {
 		t.Fatal("restoration replayed command or lost bound metadata")
 	}
 	t.Log("headless SDK file tree + owned real OpenSSH/native Git: failure fact/retry/original row history, independent metadata cancellation/late rejection/PID release and direct snapshot recovery; original fixture Git fingerprint unchanged")

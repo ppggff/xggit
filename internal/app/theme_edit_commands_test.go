@@ -85,7 +85,7 @@ func TestThemeRestoreKeepsRawFormTokenWithoutRevivingExecutionIdentity(t *testin
 	themeRun(t, a, "theme.editor", cmdexec.Empty{})
 	token := a.draftFormState("theme", "").Token
 	openTestPanel(t, a, "commands.open", formExample{Target: "theme.preview", Fields: []cmdexec.FormField{{Name: "visible", Value: "false"}, {Name: "projectionToken", Value: token}}})
-	panels := savedPanels{ThemeEditor: themeShown(a), Commands: a.snapshotCommandPanel()}
+	panels := savedPanels{savedTheme: savedTheme{ThemeEditor: themeShown(a)}, Commands: a.snapshotCommandPanel()}
 	b, _, _ := operationFixture(t)
 	b.resume = &workspaceRuntime{panels: &panels}
 	b.restorePanels()

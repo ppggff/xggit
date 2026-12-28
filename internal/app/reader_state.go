@@ -56,7 +56,7 @@ func (a *App) readerStates(observed *page, content *UIContentState) []UIReaderSt
 		key := a.repositoryCommandKey(s)
 		for _, side := range []string{"source", "old", "new"} {
 			if a.readerSideVisible(p, side) {
-				observe(readerInput{Scope: "page", Repository: key, Page: p.id, Target: side})
+				observe(readerInput{Scope: "page", Repository: key, Page: p.ID(), Target: side})
 			}
 		}
 	}

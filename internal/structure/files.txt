@@ -230,7 +230,6 @@ notification_checkpoint.go panels coordination
 object.go cli coordination
 object_git.go cli coordination
 object_history.go cli coordination
-object_reading.go cli coordination
 object_ui.go cli coordination
 operation_snapshot.go operations coordination
 operations_checkpoint.go operations coordination
@@ -376,7 +375,6 @@ visit_read.go navigator coordination
 working_comment_locations.go discussion coordination
 workspace_checkpoint.go workspace coordination
 workspace_codec.go workspace coordination
-workspace_codec_values.go workspace coordination
 workspace_commands.go workspace coordination
 workspace_frame.go workspace mount
 workspace_inverse.go workspace coordination
@@ -389,4 +387,3 @@ workspace_startup.go workspace coordination
 workspace_state.go workspace coordination
 workspace_tab_transition.go workspace coordination
 workspace_undo_codec.go workspace coordination
-workspace_window.go workspace mount

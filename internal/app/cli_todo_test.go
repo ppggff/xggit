@@ -10,10 +10,11 @@ import (
 	"xggit/internal/feature/cli"
 	"xggit/internal/feature/discussion"
 
-	"github.com/egoist/mygo/ui"
 	"xggit/internal/automation"
 	"xggit/internal/cmdexec"
 	"xggit/internal/collaboration"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func TestCLITodoRoundTripFromRealDiffAndConcurrentReplies(t *testing.T) {
@@ -30,7 +31,7 @@ func TestCLITodoRoundTripFromRealDiffAndConcurrentReplies(t *testing.T) {
 	collabRun(t, a, p, "collaboration.view", collaboration.Request{Kind: "expand", Target: panel, Status: "true"})
 	collabRun(t, a, p, "collaboration.view", collaboration.Request{Kind: "edit", Target: panel})
 	store := a.collaboration.store
-	draft, command, err := discussion.DraftRequest(store.Snapshot(), space, p.id, panel)
+	draft, command, err := discussion.DraftRequest(store.Snapshot(), space, p.ID(), panel)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -41,7 +42,7 @@ func TestCLITodoRoundTripFromRealDiffAndConcurrentReplies(t *testing.T) {
 	threadNumber := fmt.Sprint(thread.PublicNumber)
 	rootNumber := fmt.Sprint(store.PublicNumber(space, "comment", thread.Root))
 	collabRun(t, a, p, "collaboration.view", collaboration.Request{Kind: "edit", Target: "reply-to:" + thread.Root})
-	localDraft, _, err := discussion.DraftRequest(store.Snapshot(), space, p.id, "reply-to:"+thread.Root)
+	localDraft, _, err := discussion.DraftRequest(store.Snapshot(), space, p.ID(), "reply-to:"+thread.Root)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -49,7 +49,7 @@ func (h favoritesHost) Save(e *cmdexec.Execution, c favorites.Change) (func(), e
 		if undoProjectionOf(e) == nil {
 			return nil, fmt.Errorf("缺少原收藏撤销发布合同")
 		}
-		undo = &undoCommand{id: operation.Token(), kind: "favorite", bookmark: c.Undo.Bookmark, wasStarred: c.Undo.Present, starIndex: c.Undo.Index}
+		undo = &undoCommand{Stored: savedUndo{ID: operation.Token(), Kind: "favorite", Bookmark: c.Undo.Bookmark, WasStarred: c.Undo.Present, StarIndex: c.Undo.Index}}
 	}
 	if err := h.a.saveFavorites(e.Result, s, stored, undo, c.Arranged); err != nil {
 		return nil, err

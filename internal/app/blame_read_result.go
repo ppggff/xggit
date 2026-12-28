@@ -7,6 +7,7 @@ import (
 	"context"
 	"xggit/internal/cmdexec"
 	"xggit/internal/feature/blame"
+	"xggit/internal/feature/pages"
 	"xggit/internal/gitread"
 	"xggit/internal/pagekind"
 	"xggit/internal/readtarget"
@@ -30,7 +31,7 @@ type blameReadResult struct {
 func (a *App) loadBlame(p *page) {
 	e := a.commands.active
 	s := a.sessionForPage(p)
-	if e == nil || e.Kernel == nil || lifecycleOf(e) == nil || s == nil || p.repo == nil || p.kind != pagekind.Blame {
+	if e == nil || e.Kernel == nil || lifecycleOf(e) == nil || s == nil || p.repo == nil || p.Kind() != pagekind.Blame {
 		a.reportError("Blame读取缺少正式执行合同")
 		if e != nil {
 			e.Fail("missing_blame_contract", a.error)
@@ -38,7 +39,7 @@ func (a *App) loadBlame(p *page) {
 		return
 	}
 	p.captureBlameComponentPose()
-	next := p.blame.Selection().Of(blame.Target{Location: p.repo.Location(), Revision: p.sourceRev, Path: p.currentPath})
+	next := p.blame.Selection().Of(blame.Target{Location: p.repo.Location(), Revision: p.SourceRevision(), Path: p.CurrentPath()})
 	a.beginBlameRead(e, a.commands.activeTask, s, p, next, a.repositoryTaskResources(e, p.primaryReadSlot(), p.repo))
 }
 
@@ -70,7 +71,7 @@ func (a *App) beginBlameRead(e *cmdexec.Execution, parent *cmdexec.Task, s *sess
 
 func (a *App) blameReadCurrent(plan *blameRead) bool {
 	p := plan.page
-	return plan.current(a) && (plan.execution != nil || plan.next.Unverified) && p.kind == pagekind.Blame && readtarget.SameRepository(p.repo, plan.repo) && p.sourceRev == plan.next.Revision && p.currentPath == plan.next.Path
+	return plan.current(a) && (plan.execution != nil || plan.next.Unverified) && p.Kind() == pagekind.Blame && readtarget.SameRepository(p.repo, plan.repo) && p.SourceRevision() == plan.next.Revision && p.CurrentPath() == plan.next.Path
 }
 
 func (a *App) publishBlameResult(plan *blameRead, result blameReadResult) bool {
@@ -92,7 +93,7 @@ func (a *App) publishBlameResult(plan *blameRead, result blameReadResult) bool {
 		}
 		return false
 	}
-	v := pageReadResult{from: plan.repo, body: bodySummary{Kind: "blame", Status: pageReadStatus(result.failure), Revision: plan.next.Revision, Path: plan.next.Path}}
+	v := pageReadResult{from: plan.repo, body: bodySummary{Kind: "blame", Status: pages.ReadStatus(result.failure), Revision: plan.next.Revision, Path: plan.next.Path}}
 	if result.failure == nil {
 		v.body.Count = result.content.Len()
 		v.install = func() { p.showBlame(plan.next, result.content) }
@@ -100,7 +101,7 @@ func (a *App) publishBlameResult(plan *blameRead, result blameReadResult) bool {
 	if restoring {
 		v.from, v.restored = p.repo, result.repo
 		v.install = func() {
-			p.installPageState(p.withRepo(result.repo))
+			p.bindPageRepository(result.repo)
 			p.showBlame(plan.next, result.content)
 		}
 	}

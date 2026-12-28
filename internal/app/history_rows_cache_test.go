@@ -36,7 +36,7 @@ func TestHistoryRowsCacheReusesValuesAcrossNativeUnmount(t *testing.T) {
 	first, sampledAt := rendered, time.Now().Truncate(time.Minute)
 	activate := func(target *page) {
 		t.Helper()
-		result := a.ExecuteUICommand(a.pageCommandRequest("page.activate", string(cmdexec.EncodeArgs(cmdexec.Address{Page: target.id}))))
+		result := a.ExecuteUICommand(a.pageCommandRequest("page.activate", string(cmdexec.EncodeArgs(cmdexec.Address{Page: target.ID()}))))
 		if result.Status != "completed" {
 			t.Fatal(result)
 		}
@@ -72,7 +72,7 @@ func TestHistoryRowsCacheReusesValuesAcrossNativeUnmount(t *testing.T) {
 	filtered, sampledAt := rendered, time.Now().Truncate(time.Minute)
 	find := func(args historyMenuInput) {
 		t.Helper()
-		args.Page = p.id
+		args.Page = p.ID()
 		result := a.ExecuteUICommand(a.pageCommandRequest("history.find", string(cmdexec.EncodeArgs(args))))
 		if result.Status != "completed" {
 			t.Fatal(result)

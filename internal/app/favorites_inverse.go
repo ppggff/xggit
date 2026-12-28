@@ -16,10 +16,10 @@ import (
 type favoriteInverse struct{ favorites.Inverse }
 
 func (r favoriteInverse) ready(a *App, s *session, c undoCommand, redo bool) string {
-	return r.Blocked(a.prefs.Stars[s.repo.Identity()], c.bookmark, c.wasStarred, redo)
+	return r.Blocked(a.prefs.Stars[s.repo.Identity()], c.Bookmark, c.WasStarred, redo)
 }
 func (favoriteInverse) target(a *App, s *session, c undoCommand, t *cmdkernel.Target) {
-	favorites.FavoriteFact.Set(t, favorites.Describe(a.prefs.Stars[s.repo.Identity()], c.bookmark))
+	favorites.FavoriteFact.Set(t, favorites.Describe(a.prefs.Stars[s.repo.Identity()], c.Bookmark))
 	undo.UndoFact.In(*t).StateKey = favorites.FavoriteFact.In(*t).Key
 }
 func (r favoriteInverse) prepareInverse(_ *App, v *undoReplayIntent) (inversePlan, error) {
@@ -32,7 +32,7 @@ func (r favoriteInverse) applyInverse(a *App, e *cmdexec.Execution, v *undoRepla
 		return err
 	}
 	s, c := v.owner, v.command
-	xs, ok := r.Restore(a.prefs.Stars[s.repo.Identity()], c.bookmark, c.wasStarred, v.redo, c.starIndex)
+	xs, ok := r.Restore(a.prefs.Stars[s.repo.Identity()], c.Bookmark, c.WasStarred, v.redo, c.StarIndex)
 	if !ok {
 		return fmt.Errorf("收藏已变化，无法恢复此操作")
 	}
@@ -43,7 +43,7 @@ func (r favoriteInverse) applyInverse(a *App, e *cmdexec.Execution, v *undoRepla
 		return err
 	}
 	after := v.before.Clone()
-	favorites.FavoriteFact.Set(&after, favorites.Describe(xs, c.bookmark))
+	favorites.FavoriteFact.Set(&after, favorites.Describe(xs, c.Bookmark))
 	undo.UndoFact.In(after).StateKey = favorites.FavoriteFact.In(after).Key
 	return a.commitInverse(e, v, after, func() { a.installFavoriteLists(stored.Stars) })
 }
@@ -64,20 +64,15 @@ func (a *App) persistUndoFavorite(e *cmdexec.Execution, stored prefs) error {
 		return fmt.Errorf("original inverse session missing from snapshot")
 	}
 	c := v.command
-	if c.id == "" {
-		if v.outputID == "" {
-			v.outputID = operation.Token()
-		}
-		c.id = v.outputID
-	}
-	c.latest = nil // A not-yet-published receipt is never invented for recovery.
+	c.ID, v.outputID = undo.OutputID(c.ID, v.outputID, operation.Token)
+	c.Latest = nil // A not-yet-published receipt is never invented for recovery.
 	next := &pair.after.Sessions[index]
 	if v.redo {
 		next.Redo = next.Redo[:len(next.Redo)-1]
-		next.Undo = append(next.Undo, savedUndoFrom(c))
+		next.Undo = append(next.Undo, c.Record())
 	} else {
 		next.Undo = next.Undo[:len(next.Undo)-1]
-		next.Redo = append(next.Redo, savedUndoFrom(c))
+		next.Redo = append(next.Redo, c.Record())
 	}
 	markPairedSequenceEffect(&pair.after, e.Result)
 	return a.writePairedPreferenceSnapshot(pair)

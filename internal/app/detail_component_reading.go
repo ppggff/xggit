@@ -13,7 +13,7 @@ func infoDocumentIdentity(p *page) string {
 	if p.comparison().Explicit() {
 		return cmdkernel.Key(p.comparison().Commits()) + comparisonIdentity(p)
 	}
-	return cmdkernel.Key(p.commit)
+	return cmdkernel.Key(p.Commit())
 }
 func (p *page) infoReadingValue() detailview.Reading {
 	if p != nil && p.infoSource.owner == p {

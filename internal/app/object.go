@@ -23,7 +23,7 @@ func (a *App) objectRepos() cli.Repositories {
 					tab.Location = s.repo.Location()
 				}
 				if p := s.current(); p != nil {
-					tab.Page = p.id
+					tab.Page = p.ID()
 				}
 				add(ref.SourceID, tab)
 			}

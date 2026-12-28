@@ -9,8 +9,6 @@ import (
 type startupState = workspace.State[savedSession]
 type unavailableSession = workspace.Offline[savedSession]
 
-func savedPlaceholder(v savedSession) unavailableSession { return workspace.Unavailable(v) }
-
 func (v savedSession) Location() string { return v.Path }
 func (v savedSession) Source() string   { return v.SourceID }
 
@@ -18,40 +16,21 @@ func (v savedSession) Source() string   { return v.SourceID }
 // actions or normalizing legacy controls. The observer's temporary viewport
 // flag belongs to live replacement only and has no field on disk.
 func (v savedSession) Detached() savedSession {
-	out := decodeAppSavedSession(encodeAppSavedSession(v))
-	keepViewports := func(dst, src []savedPage) {
-		for i := range src {
-			dst[i].liveViewport = src[i].liveViewport
-		}
+	out := checkpoints.session.Detached(v)
+	fields := func(s *savedSession) workspace.LivePages[savedPage, savedUndo] {
+		return workspace.LivePages[savedPage, savedUndo]{Pages: s.Pages, WorkPages: s.WorkPages, Visits: s.Trail.Visits, Undo: s.Undo, Redo: s.Redo}
 	}
-	keepClosed := func(dst, src []savedUndo) {
-		for i, c := range src {
-			if c.Closed != nil {
-				dst[i].Closed.liveViewport = c.Closed.liveViewport
-			}
-		}
-	}
-	keepViewports(out.Pages, v.Pages)
-	keepViewports(out.WorkPages, v.WorkPages)
-	keepViewports(out.Trail.Visits, v.Trail.Visits)
-	keepClosed(out.Undo, v.Undo)
-	keepClosed(out.Redo, v.Redo)
+	fields(&out).KeepViewports(fields(&v), func(c *savedUndo) *savedPage { return c.Closed }, func(p *savedPage) *bool { return &p.liveViewport })
 	return out
 }
 
 func (a *App) queueWorkspaceStartup(paths []string) {
-	a.resetStartupNavigation()
-	a.openQueue = append([]string(nil), paths...)
-	if len(paths) == 0 {
-		a.startup = workspace.Start(a.prefs.OpenSessions, a.prefs.ActiveRepo)
-		a.openQueue = a.startup.Paths()
-	}
+	a.startup, a.openQueue = a.startup.Queue(paths, a.prefs.OpenSessions, a.prefs.ActiveRepo)
 }
-func (a *App) finishStartupPaths(paths ...string)  { a.startup = a.startup.Done(paths...) }
-func (a *App) forgetStartupFocus()                 { a.startup = a.startup.WithActive("") }
+func (a *App) finishStartupPaths(paths ...string) { a.startup = a.startup.Done(paths...) }
+
 func (a *App) upsertCatalogRestore(v savedSession) { a.startup = a.startup.Remember(v) }
 
-func (a *App) resetStartupNavigation() { a.startup = a.startup.ResetNavigation() }
-func (a *App) steerStartup()           { a.startup = a.startup.Steered() }
+func (a *App) steerStartup() { a.startup = a.startup.Steered() }
 
 func (a *App) discardPendingOpens() { a.openQueue = nil }

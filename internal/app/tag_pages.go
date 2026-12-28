@@ -64,7 +64,7 @@ func (h tagHost) hold(p *page) tagPage { return tagPage{h, p} }
 
 func (h tagHost) Find(target tag.Target) (tag.Page, bool) {
 	for _, p := range h.owner.pages.All() {
-		if p.repo.Location() == h.location && p.kind == pagekind.Tag && p.shownTag() == target {
+		if p.repo.Location() == h.location && p.Kind() == pagekind.Tag && p.shownTag() == target {
 			return h.hold(p), true
 		}
 	}
@@ -127,7 +127,7 @@ func (h tagHost) Read(e *cmdexec.Execution, v tag.Page) {
 func (h tagHost) Remember(v tag.Page) { h.a.rememberTagPage(h.owner, v.(tagPage).page) }
 
 func (a *App) rememberTagPage(s *session, p *page) {
-	a.rememberNavigator(navCandidate{Kind: "page", Owner: s, Page: p, Common: p.repo.Identity(), Worktree: p.repo.Path, Title: p.title})
+	a.rememberNavigator(navCandidate{Kind: "page", Owner: s, Page: p, Common: p.repo.Identity(), Worktree: p.repo.Path, Title: p.Title()})
 }
 
 // tagPage is a page a command opens, together with where it came from.
@@ -136,14 +136,14 @@ type tagPage struct {
 	page *page
 }
 
-func (v tagPage) ID() string           { return v.page.id }
+func (v tagPage) ID() string           { return v.page.ID() }
 func (v tagPage) Content() tag.Content { return v.page.tagContent }
 func (v tagPage) Owner() cmdkernel.Owner {
 	return v.host.a.historyOwnerGuard(v.host.owner, v.page).Owner
 }
 
 func (v tagPage) Target() tag.Target {
-	if v.page.kind != pagekind.Tag {
+	if v.page.Kind() != pagekind.Tag {
 		return tag.Target{}
 	}
 	return v.page.shownTag()
@@ -189,7 +189,7 @@ func (a *App) resolveSidebarTag(args sidebar.Navigate) (tag.Host, feature.Intent
 		if a.closing {
 			return nil, nil, nil, fmt.Errorf("应用正在关闭")
 		}
-		target, err := a.commandTarget(true, commandInput{Repository: s.repo.Identity(), Page: s.current().id})
+		target, err := a.commandTarget(true, commandInput{Repository: s.repo.Identity(), Page: s.current().ID()})
 		if err != nil {
 			return nil, nil, nil, err
 		}
@@ -205,11 +205,13 @@ func (a *App) resolveSidebarTag(args sidebar.Navigate) (tag.Host, feature.Intent
 }
 
 // shownTag is the tag the page is for.
-func (p *page) shownTag() tag.Target { return tag.Target{Name: p.tag.Name(), Object: p.sourceRev} }
+func (p *page) shownTag() tag.Target {
+	return tag.Target{Name: p.tag.Name(), Object: p.SourceRevision()}
+}
 
 // showTag makes the page one for that tag. The search field starts with its name.
 func (p *page) showTag(v tag.Target) {
-	p.installPageState(p.withRevision(v.Object))
+	p.installPageState(p.WithRevision(v.Object))
 	p.tag = p.tag.WithName(v.Name)
 	p.installTimeline(p.timeline.WithDraft(p.timeline.Draft().WithText(v.Name)))
 }
@@ -217,7 +219,7 @@ func (p *page) showTag(v tag.Target) {
 // savedSearchText is the search text of a saved page. A tag page keeps its name
 // there, whatever has been typed into its search field since.
 func (p *page) savedSearchText() string {
-	if p.kind == pagekind.Tag {
+	if p.Kind() == pagekind.Tag {
 		return p.tag.Name()
 	}
 	return p.timeline.Draft().Text()
@@ -231,7 +233,7 @@ func (p *page) savedInputs() *pageInputs {
 
 // tagUIState is nil for other pages.
 func tagUIState(p *page) *tag.Summary {
-	if p.kind != pagekind.Tag {
+	if p.Kind() != pagekind.Tag {
 		return nil
 	}
 	request := ""

@@ -56,7 +56,7 @@ func withFormPage(fill func(*page, map[string]string)) formDefaults {
 }
 func fileDefaults(history bool) formDefaults {
 	return withFormPage(func(p *page, v map[string]string) {
-		pages.FileDefaults(v, history, fileLocation(p, p.file, fileNavigationSide(p)))
+		pages.FileDefaults(v, history, p.NavigationFile(p.repo, p.hasDiff()))
 	})
 }
 func registerDefaults(forms commandForms) {
@@ -68,13 +68,13 @@ func registerDefaults(forms commandForms) {
 	forms.initial(func(a *App, id string, v map[string]string) { palette.LibraryDefaults(v, a.commandLibrary, true) }, "commands.library.filter")
 	forms.initial(fixedFields(map[string]string{"mode": "select", "target": "ui.state", "fields": "[]", "projectionToken": ""}), "commands.form")
 	forms.initial(fixedFields(map[string]string{"panel": "commands"}), "panel.close")
-	forms.initial(withFormPage(func(p *page, v map[string]string) { v["target"] = history.TargetDefault(p.timeline, p.commit.OID) }), "message.open", "history.related.open")
+	forms.initial(withFormPage(func(p *page, v map[string]string) { v["target"] = history.TargetDefault(p.timeline, p.CommitID()) }), "message.open", "history.related.open")
 	forms.initial(fixedFields(map[string]string{"mode": "all", "format": "csv", "projectionToken": "", "selectionToken": ""}), "results.export")
 	forms.initial(fixedFields(map[string]string{"revision": ""}), "artifact.export")
 	forms.initial(func(a *App, id string, v map[string]string) {
 		v["scope"], v["kind"], v["revision"] = "page", "hash", ""
 		if s := a.current(); s != nil && s.current() != nil {
-			v["target"] = s.current().commit.OID
+			v["target"] = s.current().CommitID()
 		}
 	}, "clipboard.copy")
 	forms.initial(fixedFields(map[string]string{"mode": "next"}), "history.load")
@@ -94,7 +94,7 @@ func registerDefaults(forms commandForms) {
 		v["sort"] = history.OrderDefault(timeline)
 	}, "history.order")
 	forms.initial(fixedFields(map[string]string{"target": "all"}), "history.condition.remove")
-	forms.initial(withFormPage(func(p *page, v map[string]string) { search.InitialKind(v, p.kind) }), "history.search")
+	forms.initial(withFormPage(func(p *page, v map[string]string) { search.InitialKind(v, p.Kind()) }), "history.search")
 	forms.initial(fixedFields(map[string]string{"mode": "new", "kind": "author", "query": "", "name": ""}), "identity.search")
 	forms.initial(fixedFields(map[string]string{"kind": "diff"}), "artifact.open")
 	forms.initial(func(a *App, id string, v map[string]string) {
@@ -163,7 +163,7 @@ func registerDefaults(forms commandForms) {
 	forms.defaults(fixedFields(map[string]string{"direction": "reset", "value": "1"}), "image.zoom")
 	forms.defaults(fixedFields(map[string]string{"direction": "next"}), "diff.navigate")
 	forms.defaults(fixedFields(map[string]string{"target": "text"}), "search.input")
-	forms.defaults(withFormPage(func(p *page, v map[string]string) { history.FileDefaults(v, p.onlyFile, p.timeline.Follow()) }), "file.history.configure")
+	forms.defaults(withFormPage(func(p *page, v map[string]string) { history.FileDefaults(v, p.OnlyFile(), p.timeline.Follow()) }), "file.history.configure")
 	forms.defaults(withFormPage(func(p *page, v map[string]string) {
 		if outline := p.fileBody.Outline(); outline != nil {
 			v["query"], v["target"] = outline.Filter(), ""
@@ -181,12 +181,12 @@ func registerDefaults(forms commandForms) {
 			search.SelectionDefaults(v, pagekind.NoList, nil)
 			return
 		}
-		search.SelectionDefaults(v, p.kind.Traits().List, func() (string, string) { return resultProjectionToken(p), resultSelectionToken(p) })
+		search.SelectionDefaults(v, p.Kind().Traits().List, func() (string, string) { return resultProjectionToken(p), resultSelectionToken(p) })
 	}, "search.select")
 	forms.defaults(func(a *App, id string, v map[string]string) {
 		scope := ""
 		if p := a.formPage(); p != nil {
-			scope = p.Scope
+			scope = p.Scope()
 		}
 		v["side"] = pages.SideDefault(scope)
 	}, "file.side")
@@ -201,7 +201,7 @@ func registerDefaults(forms commandForms) {
 			history.SelectionDefaults(v, "", nil)
 			return
 		}
-		history.SelectionDefaults(v, p.commit.OID, func() (string, string) { return historyProjectionToken(p), historySelectionToken(p) })
+		history.SelectionDefaults(v, p.CommitID(), func() (string, string) { return historyProjectionToken(p), historySelectionToken(p) })
 	}, "history.select")
 	forms.defaults(fixedFields(map[string]string{"repository": "", "page": "", "generation": ""}), "task.cancel")
 	forms.defaults(func(a *App, id string, v map[string]string) {
@@ -212,7 +212,7 @@ func registerDefaults(forms commandForms) {
 	forms.defaults(func(a *App, id string, v map[string]string) {
 		v["kind"], v["enabled"], v["direction"] = "commit", "true", "up"
 		if p := a.formPage(); p != nil {
-			v["target"] = p.commit.OID
+			v["target"] = p.CommitID()
 		}
 	}, "favorite.set", "favorite.move")
 	forms.defaults(func(a *App, id string, v map[string]string) {

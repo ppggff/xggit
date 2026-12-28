@@ -1,11 +1,12 @@
 package app
 
 import (
-	"github.com/egoist/mygo/ui"
 	"strconv"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/egoist/mygo/ui"
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/workspacenav"
@@ -93,7 +94,7 @@ func TestHistoryUIRealSSHFailureRetryCancelAndFrozenRowArtifact(t *testing.T) {
 		t.Fatal(err)
 	}
 	selection := mustUICommandResult(t, a, a.commands.LatestID())
-	if selection.CommandID != "history.select" || p.commit.OID != target.OID {
+	if selection.CommandID != "history.select" || p.CommitID() != target.OID {
 		t.Fatal("right-click did not publish original selection", a.error)
 	}
 	if err := tt.ChooseMenuItem("复制完整 hash"); err != nil {
@@ -103,7 +104,7 @@ func TestHistoryUIRealSSHFailureRetryCancelAndFrozenRowArtifact(t *testing.T) {
 		t.Fatal("menu copied ambient commit", a.error)
 	}
 	selection = waitReadLifecycle(t, a, q, selection)
-	if selection.Status != "completed" || p.commit.OID != target.OID {
+	if selection.Status != "completed" || p.CommitID() != target.OID {
 		t.Fatal("actual bound selected detail failed", selection.Status, selection.Error)
 	}
 	bound := false
@@ -123,8 +124,8 @@ func TestHistoryUIRealSSHFailureRetryCancelAndFrozenRowArtifact(t *testing.T) {
 	artifact := mustUICommandResult(t, a, a.commands.LatestID())
 	artifact = waitReadLifecycle(t, a, q, artifact)
 	result := s.current()
-	if artifact.CommandID != "artifact.open" || artifact.Status != "completed" || result == p || result.commit.OID != target.OID || result.Comparison.New != target.OID || len(result.fileBody.Raw()) == 0 {
-		t.Fatal("actual frozen row artifact lost target", artifact.Status, artifact.Error, result.kind, result.Comparison)
+	if artifact.CommandID != "artifact.open" || artifact.Status != "completed" || result == p || result.CommitID() != target.OID || result.Comparison().New != target.OID || len(result.fileBody.Raw()) == 0 {
+		t.Fatal("actual frozen row artifact lost target", artifact.Status, artifact.Error, result.Kind(), result.Comparison())
 	}
 	t.Log("headless SDK history + owned real SSH: failure/retry, original read cancellation/late guard/PID release, actual bound selected detail, frozen row copy and artifact; remote Git fingerprint unchanged")
 }

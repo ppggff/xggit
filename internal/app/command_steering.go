@@ -104,5 +104,5 @@ func staysOnPage(e *cmdexec.Execution) bool {
 }
 
 func (a *App) inFront(s *session, page string) bool {
-	return s != nil && a.current() == s && s.current() != nil && s.current().id == page
+	return s != nil && a.current() == s && s.current() != nil && s.current().ID() == page
 }

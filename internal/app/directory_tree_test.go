@@ -16,11 +16,15 @@ import (
 
 func directoryFixture() *page {
 	p := newPage(&gitread.Repo{Path: "/repo"}, "history", "history")
-	p.mode = 1
-	p.Comparison.New = "one"
+	p.installPageState(p.WithMode(1))
+	{
+		updatedComparison := p.Comparison()
+		updatedComparison.New = "one"
+		p.installPageState(p.WithComparison(updatedComparison))
+	}
 	d := files.NewDirectory(files.Read{Key: treeKey(p)})
 	d = d.WithFolder("", []gitread.File{{Path: "src", Mode: "040000"}, {Path: "other", Mode: "040000"}, {Path: "top", Mode: "100644"}})
-	p.files = p.files.WithDirectory(d, p.mode == 1)
+	p.files = p.files.WithDirectory(d, p.Mode() == 1)
 	return p
 }
 func TestDirectoryModelIsShallowAndSnapshotsStayIndependent(t *testing.T) {
@@ -32,7 +36,7 @@ func TestDirectoryModelIsShallowAndSnapshotsStayIndependent(t *testing.T) {
 	old := p.detail.shown
 	next := p.files.Directory()
 	next = next.WithFolder("src", []gitread.File{{Path: "src/nested", Mode: "040000"}, {Path: "src/one.go", Mode: "100644"}})
-	p.files = p.files.WithDirectory(next, p.mode == 1)
+	p.files = p.files.WithDirectory(next, p.Mode() == 1)
 	if p.files.Len() != 2 || len(p.fileRows("src")) != 2 {
 		t.Fatal("directory not published")
 	}
@@ -40,7 +44,7 @@ func TestDirectoryModelIsShallowAndSnapshotsStayIndependent(t *testing.T) {
 		t.Fatal("snapshot mutated")
 	}
 	p.files = p.files.WithOptions(p.files.Options().WithFilter("one"))
-	p.files = p.files.Arranged(p.mode == 1, true)
+	p.files = p.files.Arranged(p.Mode() == 1, true)
 	if _, ok := p.files.Listed("src/one.go"); !ok {
 		t.Fatal("loaded filter lost file")
 	}
@@ -51,13 +55,13 @@ func TestDirectoryModelIsShallowAndSnapshotsStayIndependent(t *testing.T) {
 	next = next.WithAll([]gitread.File{{Path: "other/unloaded.go", Mode: "100644"}, {Path: "src/one.go", Mode: "100644"}})
 	p.files = p.files.WithOptions(p.files.Options().WithWhole(true))
 	p.files = p.files.WithOptions(p.files.Options().WithFilter("unloaded"))
-	p.files = p.files.WithDirectory(next, p.mode == 1)
+	p.files = p.files.WithDirectory(next, p.Mode() == 1)
 	if _, ok := p.files.Listed("other/unloaded.go"); !ok || p.files.Tree().FileCount() != 1 {
 		t.Fatal("whole-tree result missing")
 	}
 	p.files = p.files.WithOptions(p.files.Options().WithWhole(false))
 	p.files = p.files.WithOptions(p.files.Options().WithFilter(""))
-	p.files = p.files.WithDirectory(next, p.mode == 1)
+	p.files = p.files.WithDirectory(next, p.Mode() == 1)
 	if p.files.Len() != 2 {
 		t.Fatal("clearing global mode did not return to loaded directories")
 	}
@@ -66,8 +70,12 @@ func TestDirectoryCacheVersionIsolationAndBound(t *testing.T) {
 	p := directoryFixture()
 	one := p.files.Directory()
 	for i := 0; i < 5; i++ {
-		p.Comparison.New = fmt.Sprint(i)
-		p.files = p.files.WithDirectory(files.NewDirectory(files.Read{Key: treeKey(p)}), p.mode == 1)
+		{
+			updatedComparison := p.Comparison()
+			updatedComparison.New = fmt.Sprint(i)
+			p.installPageState(p.WithComparison(updatedComparison))
+		}
+		p.files = p.files.WithDirectory(files.NewDirectory(files.Read{Key: treeKey(p)}), p.Mode() == 1)
 	}
 	if p.files.Kept(one.Key()) != nil {
 		t.Fatal("cache unbounded")
@@ -77,12 +85,12 @@ func TestDirectoryCacheVersionIsolationAndBound(t *testing.T) {
 	j := &p.treeJob
 	j.Seq = 4
 	j.Busy = true
-	a.completeTask(j, 3, func() { p.files = p.files.WithDirectory(one, p.mode == 1) }, nil, cmdkernel.DiscardCanceledRead)
+	a.completeTask(j, 3, func() { p.files = p.files.WithDirectory(one, p.Mode() == 1) }, nil, cmdkernel.DiscardCanceledRead)
 	if p.files.Directory() != before {
 		t.Fatal("late directory installed")
 	}
 	j.Stop()
-	a.completeTask(j, 4, func() { p.files = p.files.WithDirectory(one, p.mode == 1) }, nil, cmdkernel.DiscardCanceledRead)
+	a.completeTask(j, 4, func() { p.files = p.files.WithDirectory(one, p.Mode() == 1) }, nil, cmdkernel.DiscardCanceledRead)
 	if p.files.Directory() != before {
 		t.Fatal("canceled directory installed")
 	}
@@ -92,13 +100,13 @@ func TestDirectoryInputsSurvivePageRestore(t *testing.T) {
 	p.files = p.files.WithOptions(p.files.Options().WithWhole(true))
 	p.files = p.files.WithOptions(filelist.LayoutChange(true, false).Apply(p.files.Options()))
 	p.files = p.files.WithOptions(p.files.Options().WithFilter("needle"))
-	p.currentPath = "src/deep/file"
-	p.Side = 1
+	p.installPageState(p.WithPath("src/deep/file"))
+	p.installPageState(p.WithSide(1))
 	p.files = p.files.Opening("src")
 	saved := capturePage(p)
 	q := newPage(p.repo, "history", "history")
 	applyPageInputs(q, saved)
-	if q.Side != 1 || !q.files.Options().Whole() || !q.files.Options().Flat() || q.files.Options().Filter() != "needle" || q.detail.next.path != "src/deep/file" || !reflect.DeepEqual(saved.OpenDirs, capturePage(q).OpenDirs) {
+	if q.Side() != 1 || !q.files.Options().Whole() || !q.files.Options().Flat() || q.files.Options().Filter() != "needle" || q.detail.Next().Path != "src/deep/file" || !reflect.DeepEqual(saved.OpenDirs, capturePage(q).OpenDirs) {
 		t.Fatal("restored tree intent changed", saved, capturePage(q))
 	}
 	if q.files.Directory() != nil {
@@ -136,9 +144,9 @@ func TestDirectoryCollapseCancelsHiddenChildButNotWholeSearch(t *testing.T) {
 
 func TestHistoryRefreshPreservesDirectoryReadingIntent(t *testing.T) {
 	p := directoryFixture()
-	p.commit = gitread.Commit{OID: "one"}
-	p.currentPath = "src/file.go"
-	p.Side = 1
+	p.installPageState(p.WithCommit(gitread.Commit{OID: "one"}))
+	p.installPageState(p.WithPath("src/file.go"))
+	p.installPageState(p.WithSide(1))
 	p.files = p.files.WithOptions(p.files.Options().WithWhole(true))
 	p.files = p.files.WithOptions(filelist.LayoutChange(true, false).Apply(p.files.Options()))
 	p.files = p.files.Opening("src")
@@ -148,14 +156,14 @@ func TestHistoryRefreshPreservesDirectoryReadingIntent(t *testing.T) {
 	}
 	q := newPage(p.repo, "history", "history")
 	applyPageInputs(q, *p.listTarget())
-	if q.mode != 1 || q.Side != 1 || q.detail.next.path != "src/file.go" || !q.files.Options().Whole() || !q.files.Options().Flat() || !q.files.Opened("src") {
+	if q.Mode() != 1 || q.Side() != 1 || q.detail.Next().Path != "src/file.go" || !q.files.Options().Whole() || !q.files.Options().Flat() || !q.files.Opened("src") {
 		t.Fatal("refresh reset directory state", p.listTarget())
 	}
 }
 
 func TestRestoredDirectoryHighlightsCurrentFile(t *testing.T) {
 	p := directoryFixture()
-	p.currentPath = "top"
+	p.installPageState(p.WithPath("top"))
 	a := &App{prefs: defaults(), sessions: workspacenav.Of(&session{repo: p.repo, pages: workspacenav.Of(p)})}
 	tt := ui.NewTester(func(c *ui.Context) { a.filesView(c, p) }, 300, 400)
 	tt.Frame()

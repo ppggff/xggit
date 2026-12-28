@@ -45,7 +45,7 @@ func TestCommandQueryActiveFilterEdits(t *testing.T) {
 					id, wire = "history.search", "filter"
 					readRun(t, a, f.wait, id, termExample{Mode: "expression", Query: both})
 				}
-				first := p.commit.Parents[0]
+				first := p.ParentAt(0)
 				ticket, original := f.startFilterEdit(t, "/message First")
 				tt := ui.NewTester(func(c *ui.Context) { a.historyView(c, a.current(), p) }, 1100, 540)
 				tt.Frame()
@@ -146,9 +146,9 @@ func TestCommandQueryFilterAdmissionDuringLoad(t *testing.T) {
 			var pending cmdexec.Result
 			if phase == "restore" {
 				saved := roundTripFindPage(t, capturePage(p))
-				p = newPage(p.repo, p.title, p.kind)
+				p = newPage(p.repo, p.Title(), p.Kind())
 				applyPageInputs(p, saved)
-				p.primary.begin(primaryTarget{saved: &saved, unverified: true}, p.primaryJob.Seq)
+				p.primary = p.primary.Begin(primaryTarget{saved: &saved, unverified: true}, p.primaryJob.Seq)
 				s := a.current()
 				s.pages.Replace(s.pages.Index(), p)
 				f.page = p
@@ -244,9 +244,9 @@ func TestCommandQueryFilterFailureRecovery(t *testing.T) {
 				saved := roundTripFindPage(t, capturePage(p))
 				readRun(t, a, f.wait, "task.cancel", a.cancelArguments(p.jobRefs(a.current())[pageHistorySlot]))
 				s := a.current()
-				p = newPage(p.repo, p.title, p.kind)
+				p = newPage(p.repo, p.Title(), p.Kind())
 				applyPageInputs(p, saved)
-				p.primary.begin(primaryTarget{saved: &saved, unverified: true}, p.primaryJob.Seq)
+				p.primary = p.primary.Begin(primaryTarget{saved: &saved, unverified: true}, p.primaryJob.Seq)
 				s.pages.Replace(s.pages.Index(), p)
 				f.page = p
 				roots = a.commands.Len()

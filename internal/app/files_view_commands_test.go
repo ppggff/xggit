@@ -55,7 +55,7 @@ func TestFilesViewFilterCandidateAndNativeSubmitUseCommands(t *testing.T) {
 func TestFilesViewPreparedLayoutUsesLatestFilterAndCapturedBinding(t *testing.T) {
 	a, p, wait := readingFixture(t, "sha256")
 	readRun(t, a, wait, "detail.mode", compareExample{Mode: "tree"})
-	oldFile, oldCode, model := p.currentPath, p.fileBody.Model(), p.files.Directory()
+	oldFile, oldCode, model := p.CurrentPath(), p.fileBody.Model(), p.files.Directory()
 	q := fileSelectionQueue(a)
 	r := a.ExecuteUICommand(a.pageCommandRequest("files.layout", `{"mode":"list"}`))
 	state := a.UIState().Repositories[0].Pages[0].FilesView
@@ -67,7 +67,7 @@ func TestFilesViewPreparedLayoutUsesLatestFilterAndCapturedBinding(t *testing.T)
 	a.prefs.GitExecutable = "/missing/git-after-files-admission"
 	fileSelectionApply(t, q)
 	done, _ := a.UICommandResult(r.RequestID)
-	if done.Status != "completed" || !p.files.Options().Flat() || !p.files.Options().Whole() || p.files.Options().Filter() != "你好" || p.currentPath != oldFile || p.fileBody.Model() != oldCode || *done.Tasks[0].Binding != bound {
+	if done.Status != "completed" || !p.files.Options().Flat() || !p.files.Options().Whole() || p.files.Options().Filter() != "你好" || p.CurrentPath() != oldFile || p.fileBody.Model() != oldCode || *done.Tasks[0].Binding != bound {
 		t.Fatal("prepared view lost filter/reader/binding", done)
 	}
 	effect := done.Receipts[0].Effects[0]
@@ -89,7 +89,7 @@ func TestFilesViewFailureCancellationAndReplacementKeepAppliedLayout(t *testing.
 		t.Run(kind, func(t *testing.T) {
 			a, p, wait := readingFixture(t)
 			readRun(t, a, wait, "detail.mode", compareExample{Mode: "tree"})
-			oldFile, oldCode, oldModel := p.currentPath, p.fileBody.Model(), p.files.Directory()
+			oldFile, oldCode, oldModel := p.CurrentPath(), p.fileBody.Model(), p.files.Directory()
 			q := fileSelectionQueue(a)
 			if kind == "failure" {
 				// Leave the already-published root/content in memory, but make the
@@ -115,7 +115,9 @@ func TestFilesViewFailureCancellationAndReplacementKeepAppliedLayout(t *testing.
 				a.current().pages = workspacenav.Tabs[*page]{}
 			case "mode":
 				next := 0
-				p.detail.next.mode = &next
+				captured := p.detail.Next()
+				captured.Mode = &next
+				p.detail.PendingDetail = p.detail.Replace(captured)
 			}
 			fileSelectionApply(t, q)
 			done, _ := a.UICommandResult(r.RequestID)
@@ -123,7 +125,7 @@ func TestFilesViewFailureCancellationAndReplacementKeepAppliedLayout(t *testing.
 			if kind == "failure" {
 				want = "failed"
 			}
-			if done.Status != want || p.files.Options().Flat() || p.files.Options().Whole() || p.currentPath != oldFile || p.fileBody.Model() != oldCode || p.files.Directory() != oldModel || len(done.Receipts) != 0 || p.files.Reading().Folder != "" {
+			if done.Status != want || p.files.Options().Flat() || p.files.Options().Whole() || p.CurrentPath() != oldFile || p.fileBody.Model() != oldCode || p.files.Directory() != oldModel || len(done.Receipts) != 0 || p.files.Reading().Folder != "" {
 				t.Fatal("failed/canceled view partially applied", done)
 			}
 		})
@@ -161,7 +163,7 @@ func TestFilesViewPendingSaveAndAppliedViewRestoreDoNotReplay(t *testing.T) {
 		for dest.primaryJob.Busy || dest.detailJob.Busy || dest.fileJob.Busy {
 			fileSelectionApply(t, queue)
 		}
-		if dest.files.Options().Filter() != snapshot.FileFilter || dest.files.Options().Flat() != snapshot.FlatFiles || dest.files.Options().Whole() != snapshot.WholeTree || dest.currentPath != snapshot.CurrentPath || b.commands.Count() != 0 || b.filesPage(dest).Summary().Pending != nil {
+		if dest.files.Options().Filter() != snapshot.FileFilter || dest.files.Options().Flat() != snapshot.FlatFiles || dest.files.Options().Whole() != snapshot.WholeTree || dest.CurrentPath() != snapshot.CurrentPath || b.commands.Count() != 0 || b.filesPage(dest).Summary().Pending != nil {
 			t.Fatal("restore replayed or lost successful view", b.filesPage(dest).Summary())
 		}
 		owner.stop()
@@ -178,13 +180,13 @@ func TestFilesViewExplicitOwnerCASAndCommandFormRecovery(t *testing.T) {
 	other := newPage(p.repo, "foreground", "tag")
 	a.sessions.Append(&session{repo: p.repo, pages: workspacenav.Of(other)})
 	a.sessions.SelectAt(1)
-	readRun(t, a, wait, "files.filter", filesExample{Page: p.id, Query: cmdexec.Text("你好")})
-	readRun(t, a, wait, "files.layout", filesExample{Page: p.id, Mode: "list"})
+	readRun(t, a, wait, "files.filter", filesExample{Page: p.ID(), Query: cmdexec.Text("你好")})
+	readRun(t, a, wait, "files.layout", filesExample{Page: p.ID(), Mode: "list"})
 	if a.current() == owner || !p.files.Options().Flat() || !p.files.Options().Whole() {
 		t.Fatal("explicit owner stole foreground")
 	}
 	before := a.UIState().Token
-	for _, args := range []filesExample{{Page: "closed", Mode: "tree"}, {Page: p.id, Mode: "tree", ProjectionToken: "old-tree"}, {Page: p.id, Repository: "wrong-repo", Mode: "tree"}} {
+	for _, args := range []filesExample{{Page: "closed", Mode: "tree"}, {Page: p.ID(), Mode: "tree", ProjectionToken: "old-tree"}, {Page: p.ID(), Repository: "wrong-repo", Mode: "tree"}} {
 		r := a.ExecuteUICommand(a.pageCommandRequest("files.layout", string(cmdexec.EncodeArgs(args))))
 		if r.Status != "rejected" || a.UIState().Token != before {
 			t.Fatal("rejection changed state", r)
@@ -238,7 +240,7 @@ func TestShellProgressDirectoryCancelLeavesConcurrentFileReadRunning(t *testing.
 	}
 	tree, _ = a.UICommandResult(tree.RequestID)
 	file, _ = a.UICommandResult(file.RequestID)
-	if tree.Status != "canceled" || file.Status != "completed" || p.currentPath != "other.txt" {
+	if tree.Status != "canceled" || file.Status != "completed" || p.CurrentPath() != "other.txt" {
 		t.Fatal(tree, file)
 	}
 }

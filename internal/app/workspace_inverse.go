@@ -4,60 +4,53 @@ package app
 // eligible restoration target.
 
 import (
-	"reflect"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
+	"xggit/internal/feature/history"
 	"xggit/internal/feature/undo"
 	"xggit/internal/feature/workspace"
-	"xggit/internal/gitread"
 )
 
 type closedPageInverse struct{ workspace.ClosedPage }
 
-func (r closedPageInverse) valid(c undoCommand, execute bool) bool {
-	return c.closed != nil && r.Valid(c.pageID, c.closed.PageID, c.index, execute)
+func (r closedPageInverse) ValidEntry(c undoCommand, execute bool) bool {
+	return workspace.ValidClosed(c.PageID, c.Closed, c.Index, execute, func(v *savedPage) string { return v.PageID })
 }
 func sameClosedPage(a, b savedPage) bool {
 	sidebar := sameSidebarIntent(a.Sidebar, b.Sidebar)
-	query := reflect.DeepEqual(a.Query.Tips, b.Query.Tips) && reflect.DeepEqual(filterQuery(a.Query), filterQuery(b.Query))
-	return workspace.SamePage(encodeAppSavedPage(a), encodeAppSavedPage(b), sidebar, query)
+	query := history.SamePageQuery(a.Query, b.Query)
+	return workspace.SamePage(checkpoints.page.Encoded(a), checkpoints.page.Encoded(b), sidebar, query)
 }
 func (r closedPageInverse) ready(_ *App, s *session, c undoCommand, redo bool) string {
-	p := findUndoPage(s, c.pageID)
+	p := findUndoPage(s, c.PageID)
 	active := redo && p != nil && s.pages.IndexOf(p) > 0 && s.current() == p
-	return r.Blocked(redo, p != nil, active, active && sameClosedPage(pageSnapshot(p), *c.closed))
+	return r.Blocked(redo, p != nil, active, active && sameClosedPage(pageSnapshot(p), *c.Closed))
 }
 func (closedPageInverse) target(a *App, s *session, c undoCommand, t *cmdkernel.Target) {
-	workspace.WorkspaceFact.Set(t, a.workspaceTabs(s).value(a, s, findUndoPage(s, c.pageID)))
+	workspace.WorkspaceFact.Set(t, a.workspaceTabs(s).value(a, s, findUndoPage(s, c.PageID)))
 	undo.UndoFact.In(*t).StateKey = cmdkernel.Key(workspace.WorkspaceFact.In(*t).PageOpen)
 }
 func (r closedPageInverse) prepareInverse(_ *App, v *undoReplayIntent) (inversePlan, error) {
 	v.watchFocus = true
-	if v.redo {
-		v.page = findUndoPage(v.owner, v.command.pageID)
-		return r, nil
-	}
-	saved, err := cloneCatalogPageReading(*v.command.closed)
+	saved, err := workspace.Reopening(v.redo, v.command.Closed, cloneCatalogPageReading)
 	if err != nil {
 		return nil, err
 	}
-	repo := gitread.Placeholder(saved.Path)
-	repo.Common, repo.Endpoint = v.owner.repo.Common, v.owner.repo.Endpoint
+	if saved == nil {
+		v.page = findUndoPage(v.owner, v.command.PageID)
+		return r, nil
+	}
+	repo := workspace.PageRepository(saved.Path, v.owner.repo)
 	v.page = newPage(repo, saved.Title, saved.Kind)
-	applyPageInputs(v.page, saved)
-	v.page.awaitRestore(&saved)
+	applyPageInputs(v.page, *saved)
+	v.page.awaitRestore(saved)
 	v.creating, v.reads = true, true
 	return r, nil
 }
 func (closedPageInverse) applyInverse(a *App, e *cmdexec.Execution, v *undoReplayIntent) error {
 	s, p := v.owner, v.page
 	after := v.before.Clone()
-	next := a.workspaceTabs(s)
-	if v.redo {
-		next = next.closePage(p)
-	} else {
-		next = next.reopenPage(p, v.command.index)
-	}
+	next := workspaceTabs{a.sessions, s, workspace.Inverse(s.pages, v.redo, p, v.command.Index)}
 	workspace.WorkspaceFact.Set(&after, next.value(a, s, p))
 	undo.UndoFact.In(after).StateKey = cmdkernel.Key(workspace.WorkspaceFact.In(after).PageOpen)
 	return a.commitInverse(e, v, after, func() {

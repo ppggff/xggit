@@ -6,6 +6,7 @@ import (
 	"xggit/internal/cmdexec"
 	"xggit/internal/feature/history"
 	"xggit/internal/feature/navigator"
+	"xggit/internal/feature/pages"
 	"xggit/internal/feature/palette"
 	"xggit/internal/feature/sidebar"
 	"xggit/internal/pagekind"
@@ -149,7 +150,7 @@ func registerSuggestions(r commandForms) {
 	r.register(func(f *commandForm) {
 		f.label = func(a *App, value string) string {
 			return navigator.RecentLabel(a.prefs.NavigatorRecent, value, func(k pagekind.Kind, title string) string {
-				return a.pageTitle(pageProjection(pageState{}.withKind(k).withTitle(title)))
+				return a.pageTitle(pageProjection(nil, pages.State{}.WithKind(k).WithTitle(title)))
 			}, a.short, a.tr)
 		}
 	}, "navigation.recent.open")

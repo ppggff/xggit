@@ -11,6 +11,7 @@ import (
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature"
 	"xggit/internal/feature/settings"
+	"xggit/internal/feature/workspace"
 	"xggit/internal/preferences"
 	"xggit/internal/settingsui"
 	"xggit/internal/themeedit"
@@ -218,7 +219,7 @@ func TestSettingsNativeScrollSnapshotAndRestoreRejectOldComponent(t *testing.T) 
 	a, _, _ := operationFixture(t)
 	auxiliaryRun(t, a, "settings.open", cmdexec.Empty{})
 	editSetting(a, "font", "pending scroll draft")
-	a.resume = &workspaceRuntime{inputs: map[string]inputPosition{}}
+	a.resume = &workspaceRuntime{input: workspace.NewInputs(map[string]inputPosition{}, "", nil, "")}
 	submitSettings(a, settings.Edit{Category: "diagnostics"})
 	a.settings.Scrolled(0, 100000)
 	tt := ui.NewTester(a.settingsView, 720, 400)
@@ -338,7 +339,7 @@ func TestSettingsUnderTheThemeEditorAreRestoredWhole(t *testing.T) {
 	for _, returns := range []bool{true, false} {
 		b := &App{prefs: defaults()}
 		b.prefs.DiffMarkerPosition = preferences.MarkersNative
-		b.resume = &workspaceRuntime{panels: &savedPanels{ThemeEditor: themeedit.State{Open: true, ReturnSettings: returns}, SavedSettings: settings.SavedSettings{SettingsDraft: preferences.Form{Font: "typed"}}}}
+		b.resume = &workspaceRuntime{panels: &savedPanels{savedTheme: savedTheme{ThemeEditor: themeedit.State{Open: true, ReturnSettings: returns}}, SavedSettings: settings.SavedSettings{SettingsDraft: preferences.Form{Font: "typed"}}}}
 		b.restorePanels()
 		if got := settingsForm(b); got.Font != "typed" || (got.DiffMarkerPosition == preferences.MarkersNative) != returns {
 			t.Error(returns, got.Font, got.DiffMarkerPosition)

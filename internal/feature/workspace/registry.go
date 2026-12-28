@@ -59,7 +59,73 @@ func SavedPart[T, L, S, W any](save, restore int, capture, install func(*L, *S),
 	t := reflect.TypeFor[T]()
 	return Binding[L, S, W]{part: t, name: t.String(), save: save, restore: restore, capture: capture, install: install, encode: encode, decode: decode}
 }
-func (b Binding[L, S, W]) Nested(record string) Binding[L, S, W] { b.nested = record; return b }
+
+// Embedded binds an existing detached feature value. The same field
+// selector is used in both directions, without reflection or a temporary
+// copy of the containing record on each checkpoint.
+func Embedded[T, L, S, W any](save, restore int, capture, install func(*L, *S), field func(*S) *T, encode func(*T, *W), decode func(*W, *T)) Binding[L, S, W] {
+	if field == nil || encode == nil || decode == nil {
+		panic("missing workspace member codec")
+	}
+	return SavedPart[T](save, restore, capture, install,
+		func(s *S, w *W) { encode(field(s), w) },
+		func(w *W, s *S) { decode(w, field(s)) })
+}
+
+// Member is a coordinated record occupying one named wire field, such as
+// command definitions or sequence history. It declares no second feature.
+func Member[T, L, S, W any](name string, save, restore int, capture, install func(*L, *S), field func(*S) *T, encode func(*T, *W), decode func(*W, *T)) Binding[L, S, W] {
+	if field == nil || encode == nil || decode == nil {
+		panic("missing workspace member codec")
+	}
+	return Coordinate(name, save, restore, capture, install,
+		func(s *S, w *W) { encode(field(s), w) },
+		func(w *W, s *S) { decode(w, field(s)) })
+}
+
+// Projected binds a saved feature whose fields are separated by other
+// features in the original flat record. The checked get/put pair only
+// copies fields of identical names. The feature owns all transformations.
+// Pass the small group by value to avoid allocating a temporary record.
+func Projected[T, L, S, W any](save, restore int, capture, install func(*L, *S), get func(*S) T, put func(*S, T), encode func(T, *W), decode func(*W) T) Binding[L, S, W] {
+	b := Section(reflect.TypeFor[T]().String(), save, restore, capture, install, get, put, encode, decode)
+	b.part = reflect.TypeFor[T]()
+	return b
+}
+
+// Section binds an interleaved group without a standalone feature part,
+// for example historical fields shared between two generations of records.
+func Section[T, L, S, W any](name string, save, restore int, capture, install func(*L, *S), get func(*S) T, put func(*S, T), encode func(T, *W), decode func(*W) T) Binding[L, S, W] {
+	if get == nil || put == nil || encode == nil || decode == nil {
+		panic("missing workspace section codec")
+	}
+	return Coordinate(name, save, restore, capture, install,
+		func(s *S, w *W) { encode(get(s), w) },
+		func(w *W, s *S) { put(s, decode(w)) })
+}
+
+// Child binds a complete nested table after registration. It fills the
+// existing subrecord on each side, so even a large panel record does not
+// need an intermediate whole-record allocation.
+func Child[L, S, W, C, D any](name string, save, restore int, capture, install func(*L, *S), saved func(*S) *C, wire func(*W) *D, child Table[L, C, D]) Binding[L, S, W] {
+	if saved == nil || wire == nil || len(child.encode) == 0 || len(child.decode) == 0 {
+		panic("missing workspace child table")
+	}
+	return Coordinate(name, save, restore, capture, install,
+		func(v *S, out *W) { child.Encode(saved(v), wire(out)) },
+		func(v *W, out *S) { child.Decode(wire(v), saved(out)) })
+}
+
+// A nil nested record is distinct from a present zero value. A pointer
+// field binds the declared underlying part, preserving absence on disk.
+func (b Binding[L, S, W]) Nested(record string) Binding[L, S, W] {
+	if b.part != nil && b.part.Kind() == reflect.Pointer {
+		b.part = b.part.Elem()
+		b.name = b.part.String()
+	}
+	b.nested = record
+	return b
+}
 
 // Coordinate is an application boundary such as page identity, installation
 // of nested records or a migration of fields that predate page checkpoints.

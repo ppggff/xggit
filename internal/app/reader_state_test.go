@@ -14,9 +14,9 @@ import (
 func observedFileFixture(selections int) (*App, *page) {
 	a := stateScaleFixture("history", 1)
 	p := a.current().current()
-	p.id, p.currentPath, p.sourcePath = "active", "example.txt", "example.txt"
+	p.installPageState(p.WithID("active").WithPath("example.txt").WithSource(p.SourceRevision(), "example.txt"))
 	body := strings.Repeat("你好 cat cat\n", max(12, selections))
-	setBodySourceFixture(p, textCode(p.currentPath, []byte(body)))
+	setBodySourceFixture(p, textCode(p.CurrentPath(), []byte(body)))
 	setBodyDiffFixture(p, &stdreader.DiffState{DiffState: editor.DiffState{Old: editor.NewBuffer(body), New: editor.NewBuffer("new\n" + body), Layout: editor.DiffSplit}})
 	pose := p.fileBodyReadingValue()
 	for i, r := range []*stdreader.ReadingState{&pose.Code, &pose.Diff.Sides[0], &pose.Diff.Sides[1]} {
@@ -51,7 +51,7 @@ func TestObservedReaderSummariesFollowMountsAndOwnTargets(t *testing.T) {
 			t.Fatalf("content or reader count changed for %v", sides)
 		}
 		for i, side := range sides {
-			args := readerInput{Scope: "page", Repository: a.repositoryCommandKey(s), Page: p.id, Target: side}
+			args := readerInput{Scope: "page", Repository: a.repositoryCommandKey(s), Page: p.ID(), Target: side}
 			mount, err := a.readerMount(args)
 			if err != nil {
 				t.Fatal(err)
@@ -76,9 +76,9 @@ func TestObservedReaderSummariesFollowMountsAndOwnTargets(t *testing.T) {
 			t.Fatal("state observation leaked into the model")
 		}
 	}
-	p.preview = 1
+	p.installPageState(p.WithPreview(1))
 	check("source")
-	p.preview = 0
+	p.installPageState(p.WithPreview(0))
 	a.prefs.Layout = int(editor.DiffSplit)
 	check("old", "new")
 	a.prefs.Layout = int(editor.DiffUnified)
@@ -86,13 +86,13 @@ func TestObservedReaderSummariesFollowMountsAndOwnTargets(t *testing.T) {
 	p.fileJob.Busy = true
 	check()
 	p.fileJob.Busy = false
-	p.preview = 2
+	p.installPageState(p.WithPreview(2))
 	check()
-	p.kind, p.preview = "artifact", 1
+	p.installPageState(p.WithKind("artifact").WithPreview(1))
 	check("source")
-	p.kind = "history"
+	p.installPageState(p.WithKind("history"))
 	other := newPage(s.repo, "duplicate", "history")
-	other.id = p.id
+	other.installPageState(other.WithID(p.ID()))
 	s.pages.Append(other)
 	s.pages.SelectAt(0)
 	// The body is still visible, but the duplicated ID is not a valid mount.
@@ -108,7 +108,7 @@ func BenchmarkObservedFileReaders(b *testing.B) {
 		for _, preview := range []int{0, 1} {
 			b.Run(fmt.Sprintf("preview=%d/selected=%d", preview, n), func(b *testing.B) {
 				a, p := observedFileFixture(n)
-				p.preview = preview
+				p.installPageState(p.WithPreview(preview))
 				a.prefs.Layout = int(editor.DiffSplit)
 				v := a.UIState()
 				if len(v.Readers) != 2-preview || len(v.Repositories[0].Pages[0].Content.Sides[0].Selections) != n {

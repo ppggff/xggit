@@ -5,6 +5,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"xggit/internal/feature/workspace"
 
 	"xggit/internal/bookmark"
 	"xggit/internal/cmdexec"
@@ -215,7 +216,7 @@ func TestNavigationCommandsWithoutUIFrameAndPureState(t *testing.T) {
 
 func TestNavigationInputRecoveryPreservesNonBestChoiceAndDoesNotExecute(t *testing.T) {
 	a, _, _ := operationFixture(t)
-	a.resume = &workspaceRuntime{inputs: map[string]inputPosition{}}
+	a.resume = &workspaceRuntime{input: workspace.NewInputs(map[string]inputPosition{}, "", nil, "")}
 	auxiliaryRun(t, a, "navigation.open", cmdexec.Empty{})
 	auxiliaryRun(t, a, "navigation.input", navigatorInput{Query: cmdexec.Text("settings"), Category: "commands"})
 	n := &a.navigator
@@ -228,7 +229,7 @@ func TestNavigationInputRecoveryPreservesNonBestChoiceAndDoesNotExecute(t *testi
 	data, _ := a.workspaceSnapshot()
 	var w workspaceState
 	json.Unmarshal(data, &w)
-	b := &App{prefs: a.prefs, resume: &workspaceRuntime{panels: &w.Panels, inputs: map[string]inputPosition{}}}
+	b := &App{prefs: a.prefs, resume: &workspaceRuntime{panels: &w.Panels, input: workspace.NewInputs(map[string]inputPosition{}, "", nil, "")}}
 	b.restorePanels()
 	tt := ui.NewTester(func(c *ui.Context) { b.beginWorkspaceFrame(); b.paletteView(c) }, 900, 650)
 	tt.Frame()

@@ -5,6 +5,9 @@ package app
 
 import (
 	"context"
+	"xggit/internal/feature/discussion"
+	"xggit/internal/feature/history"
+	"xggit/internal/feature/pages"
 
 	"github.com/egoist/mygo/ui"
 
@@ -36,7 +39,7 @@ type pageBehavior struct {
 	restore func(*App, *pageRestoreRead)
 }
 
-func (p *page) behavior() pageBehavior { return behaviorOf(p.kind) }
+func (p *page) behavior() pageBehavior { return behaviorOf(p.Kind()) }
 
 func behaviorOf(kind pagekind.Kind) pageBehavior {
 	v := pageBehavior{settled: detailSettled, view: (*App).detailView, refresh: (*App).refreshDetailPage, restore: (*App).restoreDetailPage}
@@ -72,7 +75,7 @@ func behaviorOf(kind pagekind.Kind) pageBehavior {
 		v.target, v.revive, v.reopen = tagTarget, reviveTag, (*App).reopenTag
 		v.view, v.refresh, v.restore = (*App).tagView, (*App).refreshTagPage, (*App).restoreTagPage
 	case pagekind.Todo:
-		v.settled, v.details, v.top = todoSettled, todoHasDetails, todoTop
+		v.settled, v.details, v.top = discussion.TodoSettled[*page], todoHasDetails, todoTop
 		v.view, v.refresh, v.restore = (*App).todoPageView, (*App).refreshTodoPage, (*App).restoreTodoPage
 	}
 	return v
@@ -84,27 +87,33 @@ func historyBehavior() pageBehavior {
 }
 
 func historyReady(p *page) bool {
-	return p.primaryReady || p.timeline.Len() > 0 || p.historyIndex != nil
+	return (history.Availability{Published: p.primaryReady, Rows: p.timeline.Len(), Indexed: p.historyIndex != nil}).Ready()
 }
-func historySettled(p *page) bool { return p.timeline.Len() > 0 || p.primaryJob.Completed }
+func historySettled(p *page) bool {
+	return (history.Availability{Rows: p.timeline.Len(), Completed: p.primaryJob.Completed}).Settled()
+}
 func commitHasDetails(p *page) bool {
-	return renderedDetailPage(p).commit.OID != ""
+	return renderedDetailPage(p).CommitID() != ""
 }
 func hasFileRoots(p *page) bool { return p.files.Tree().RootCount() > 0 }
 func detailSettled(p *page) bool {
-	return p.hasSource() || p.hasDiff() || p.detailJob.Completed
+	return pages.DetailSettled(p.hasSource(), p.hasDiff(), p.detailJob.Completed)
 }
 func comparisonHasDetails(p *page) bool {
-	return p.compare.Visiting() || p.comparison().Explicit()
+	return p.compare.HasDetails(p.comparison)
 }
-func searchReady(p *page) bool      { return !p.searchWaiting() && p.search.Shown() }
+func searchReady(p *page) bool {
+	return p.search.PageReady()
+}
 func primaryCompleted(p *page) bool { return p.primaryJob.Completed }
 func hasMatches(p *page) bool       { return p.search.Count() > 0 }
 func blameShown(p *page) bool       { return p.blame.Shown() }
 func tagShown(p *page) bool         { return p.tagContent.Shows(p.shownTag()) }
 func hasTag(p *page) bool           { return p.tagContent.Loaded() }
-func todoSettled(*page) bool        { return true }
-func todoHasDetails(p *page) bool   { return p.notes.Editing() == "" || p.info.Hidden() }
+
+func todoHasDetails(p *page) bool {
+	return p.notes.TodoHasDetails(p.info.Hidden())
+}
 
 func (a *App) artifactPageView(c *ui.Context, _ *session, p *page) { a.artifactView(c, p) }
 func (a *App) todoPageView(c *ui.Context, s *session, p *page) {

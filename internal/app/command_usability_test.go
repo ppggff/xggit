@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 	"xggit/internal/feature/palette"
+	undostack "xggit/internal/feature/undo"
 
 	"xggit/internal/cmdexec"
 
@@ -75,7 +76,7 @@ func TestCommandUsabilityRemainingGroupSurvivesCurrentSnapshot(t *testing.T) {
 	s := a.current()
 	q := make(chan func(), 100)
 	a.uiPost = func(fn func()) { q <- fn }
-	id := saveSequence(t, a, fmt.Sprintf(`{"name":"mixed","undo":"group","steps":[{"command":"history.filter.add","arguments":{"path":"other.txt"}},{"command":"favorite.set","arguments":{"kind":"commit","target":%q,"enabled":true}}]}`, p.commit.OID))
+	id := saveSequence(t, a, fmt.Sprintf(`{"name":"mixed","undo":"group","steps":[{"command":"history.filter.add","arguments":{"path":"other.txt"}},{"command":"favorite.set","arguments":{"kind":"commit","target":%q,"enabled":true}}]}`, p.CommitID()))
 	forward := drainSequence(t, a, q, a.ExecuteUICommand(a.pageCommandRequest(id, `{}`)))
 	if forward.Status != "completed" {
 		t.Fatal(forward)
@@ -90,7 +91,7 @@ func TestCommandUsabilityRemainingGroupSurvivesCurrentSnapshot(t *testing.T) {
 	if partial.NextUndo.GroupRemaining != 1 || partial.NextRedo.GroupRemaining != 1 || partial.NextUndo.Group.Count != 2 || partial.Digest == whole.Digest {
 		t.Fatal("partial group counted original size", partial)
 	}
-	s.undo = restoredUndoHistory(loadUndo(saveUndo(s.undo.Entries(false))), loadUndo(saveUndo(s.undo.Entries(true))))
+	s.undo = undostack.FromStacks[undoCommand](loadUndo(undostack.SaveEntries(s.undo.Entries(false))), loadUndo(undostack.SaveEntries(s.undo.Entries(true))))
 	s.undo = s.undo.Normalized()
 	if !reflect.DeepEqual(partial, undoState(s)) {
 		t.Fatal("current payload restore changed derived counts")

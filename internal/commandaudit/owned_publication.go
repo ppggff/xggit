@@ -3,6 +3,64 @@ package commandaudit
 // Host publication is part of the caller's existing authority. Keep both
 // ends under review and refuse callbacks captured for later use.
 var publicationAccess = map[string]hostAction{
+	"installTodoTarget": {receiver: "page", callers: []string{"app/page_creation_commands.go:*App.openTodoPageDestination"}},
+
+	// Only the original publisher of a page may replace its value or repository.
+	"bindPageRepository": {receiver: "page", callers: []string{
+		"app/blame_read_result.go:*App.publishBlameResult",
+		"app/catalog_source_execution.go:*App.installCatalogSource",
+		"app/external_pages.go:*App.readExternalPage",
+		"app/page_restore_read.go:*App.installRestoredPageRead",
+		"app/page_values.go:*session.installPageMetadata",
+		"app/source_navigation.go:*session.installWorktreeMain",
+		"app/source_navigation.go:*session.updateWorktreeRepository",
+	}},
+	"installPageState": {receiver: "page", callers: []string{
+		"app/app.go:*App.working",
+		"app/app.go:*page.clearCommitDetailsState",
+		"app/artifact_pages.go:*App.artifactPage",
+		"app/artifact_pages.go:*App.loadArtifact",
+		"app/collaboration_index.go:*App.openCollaborationLocation",
+		"app/comparison_pages.go:comparisonHost.ShowCompared",
+		"app/comparison_pages.go:*page.installComparisonEnds",
+		"app/content.go:setLoadedFileStats",
+		"app/detail_read_result.go:*App.installDetailResult",
+		"app/file_content.go:*App.installFileContent",
+		"app/file_reading_options.go:*App.applyFileReadingOptions",
+		"app/fixed_file_commands.go:*App.applyFixedFileNavigation",
+		"app/history_location_execution.go:*historyLocationIntent.release",
+		"app/history_location_execution.go:*App.publishHistoryLocation",
+		"app/history_read_result.go:*App.installHistoryResult",
+		"app/history_read_result.go:*App.installHistoryReading",
+		"app/history_selection_execution.go:*App.applySelectedCommitState",
+		"app/history_selection_execution.go:*App.applyHistorySelection",
+		"app/identity_search.go:prepareIdentitySearch",
+		"app/navigator_recent_history.go:readRecentHistoryPage",
+		"app/navigator_recent_typed.go:*App.rebuildRecentTypedPage",
+		"app/navigator_recent_typed.go:*App.reopenTag",
+		"app/navigator_recent_typed.go:*App.reopenSearch",
+		"app/navigator_recent_typed.go:*App.reopenComparison",
+		"app/page_checkpoint.go:installPageIdentity",
+		"app/page_checkpoint.go:installReaderMode",
+		"app/page_display.go:installFileIdentity",
+		"app/page_restore_read.go:*App.beginPageRestore",
+		"app/page_restore_read.go:*App.installRestoredPageRead",
+		"app/page_state.go:*page.installPreview",
+		"app/page_visits.go:*App.applyVisit",
+		"app/pages.go:*App.filePage",
+		"app/pages.go:*App.codeSearch",
+		"app/pages.go:*App.stashPage",
+		"app/reading_load.go:*page.installReadingLoad",
+		"app/reading_model.go:*page.unlimitTarget",
+		"app/reading_model.go:*page.installTarget",
+		"app/related_references.go:*App.openRelatedReferences",
+		"app/search_pages.go:*App.selectedSearchTab",
+		"app/search_pages.go:*page.showResults",
+		"app/search_records.go:prepareRecordedSearch",
+		"app/tag_pages.go:*page.showTag",
+		"app/task_cancel_commands.go:cancelPageRead",
+		"app/working_comment_locations.go:*App.openWorkingCommentLocation",
+	}},
 
 	// Repository discovery and tab membership.
 	"acceptSource":          {receiver: "session", callers: []string{"app/catalog_source_execution.go:*App.installCatalogSource"}},
@@ -19,8 +77,7 @@ var publicationAccess = map[string]hostAction{
 	"invalidateMembership": {receiver: "page", callers: []string{"app/external_pages.go:*App.installExternalObservation", "app/page_values.go:*session.installPageMetadata"}},
 	"receivePageMetadata":  {receiver: "session", callers: []string{"app/page_values.go:*session.installPageMetadata"}},
 
-	// A CLI load can select the verified side before installing its content.
-	"selectSide": {receiver: "readingLoad", callers: []string{"app/cli_ui_show.go:readCLIShow"}},
+	"installReadingLoad": {receiver: "page", callers: []string{"app/reading_load.go:newReadingPage", "app/navigator_recent_typed.go:*App.reopenComparison"}},
 
 	// Navigation state, row selection and native component lifetime.
 	"bindSidebarRows":         {receiver: "page", callers: []string{"app/sidebar_location.go:*App.installSidebarCursor", "app/tag_pages.go:tagHost.selectRow"}},
@@ -97,11 +154,10 @@ var publicationAccess = map[string]hostAction{
 	"dropMarkdownView":      {receiver: "page", callers: []string{"app/app.go:*page.clearCommitDetailsState", "app/page_display.go:installFileIdentity"}},
 	"fileCacheUsage":        {receiver: "App", callers: []string{"app/ui_summary_app.go:summarizeReaders"}},
 	"forgetDisplayedDetail": {receiver: "page", callers: []string{"app/app.go:*page.clearCommitDetailsState"}},
-	"restoreQueryStatus":    {receiver: "page", callers: []string{"app/history_checkpoint.go:installRequestedHistory"}},
+	"installQueries":        {receiver: "page", callers: []string{"app/history_checkpoint.go:installRequestedHistory"}},
 	"showRecentTag":         {receiver: "page", callers: []string{"app/navigator_recent_typed.go:*App.reopenTag"}},
 
 	// Only the accepted transition can supersede a waiting page or detail.
-	"changeDetailSelection": {receiver: "page", callers: []string{"app/history_selection_execution.go:*App.applyHistorySelection"}},
 	"clearPrimaryTarget": {receiver: "page", callers: []string{
 		"app/history_location_execution.go:*App.publishHistoryLocation",
 		"app/history_read_result.go:*App.installHistoryResult",
@@ -109,17 +165,11 @@ var publicationAccess = map[string]hostAction{
 		"app/locate.go:clearRestoreForLocatedCommit",
 		"app/page_restore_read.go:*App.installRestoredPageRead",
 	}},
-	"expectDetailSelection": {receiver: "page", callers: []string{"app/catalog_source_execution.go:*App.installCatalogSource", "app/comparison_pages.go:comparisonHost.ShowConfigured"}},
 	"markPrimaryReady": {receiver: "page", callers: []string{
 		"app/cli_ui_show.go:*App.installCLIShow",
 		"app/fixed_file_commands.go:*App.applyFixedFileNavigation",
 		"app/history_location_execution.go:*App.publishHistoryLocation",
 		"app/history_read_result.go:*App.installHistoryResult",
-	}},
-	"parkDetail": {receiver: "page", callers: []string{
-		"app/comparison_pages.go:*page.showDetails",
-		"app/comparison_pages.go:comparisonHost.ShowConfigured",
-		"app/page_slots.go:*page.awaitRestore",
 	}},
 
 	// Installed history, projected selection, and publication of discussion changes.
@@ -128,10 +178,14 @@ var publicationAccess = map[string]hostAction{
 	"endTodoPublication":        {receiver: "App", callers: []string{"app/cli_todo.go:*App.submitCLITodo"}},
 	"installHistoryIndex":       {receiver: "page", callers: []string{"app/fixed_file_commands.go:*App.applyFixedFileNavigation", "app/navigator_recent_history.go:readRecentHistoryPage"}},
 	"invalidateDiscussionIndex": {receiver: "page", callers: []string{"app/pages.go:*App.refreshTodoPage"}},
-	"observationKeys":           {receiver: "page", callers: []string{"app/ui_summary_page.go:summarizePageCollections"}},
-	"observedSelection":         {receiver: "page", callers: []string{"app/history_table.go:*page.displayedHistory"}},
-	"revealFirstCommit":         {receiver: "page", callers: []string{"app/fixed_file_commands.go:*App.applyFixedFileNavigation"}},
-	"revealVisitedCommit":       {receiver: "page", callers: []string{"app/page_visits.go:*App.applyVisit"}},
+	"observations": {receiver: "page", callers: []string{
+		"app/page_observation.go:*page.observedSelection", "app/page_observation.go:*page.observationKeys",
+		"app/navigation_menus.go:*App.navigationMenuToken", "app/cli_find_guard.go:*page.cliHistoryFindToken",
+	}},
+	"observationKeys":     {receiver: "page", callers: []string{"app/ui_summary_page.go:summarizePageCollections"}},
+	"observedSelection":   {receiver: "page", callers: []string{"app/history_table.go:*page.displayedHistory"}},
+	"revealFirstCommit":   {receiver: "page", callers: []string{"app/fixed_file_commands.go:*App.applyFixedFileNavigation"}},
+	"revealVisitedCommit": {receiver: "page", callers: []string{"app/page_visits.go:*App.applyVisit"}},
 
 	// Window resources, pending opens, and single-delivery reader focus.
 	"closeExecutionBindings": {receiver: "App", callers: []string{"app/app.go:Run"}},

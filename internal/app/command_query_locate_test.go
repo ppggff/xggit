@@ -7,10 +7,11 @@ import (
 	"time"
 	"xggit/internal/feature/history"
 
-	"github.com/egoist/mygo/ui"
 	"xggit/internal/automation"
 	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
+
+	"github.com/egoist/mygo/ui"
 )
 
 // The status endpoint and the frame must describe the same instant. Do not
@@ -51,7 +52,7 @@ func checkFilterDetailDelivery(t *testing.T, source string) {
 	f := newQueryFixture(t)
 	a, p := f.app, f.page
 	readRun(t, a, f.wait, "history.filters.clear", cmdexec.Empty{})
-	first, second := p.commit.Parents[0], p.commit.OID
+	first, second := p.ParentAt(0), p.CommitID()
 	hit := f.find(t, automation.UIFindRequest{Action: "set", Expr: cmdexec.Text("/message First")})
 	before, ticket := a.commands.Len(), automation.NewCallID()
 	cliUICall(t, a, f.req, "find", automation.UIRequest{
@@ -116,7 +117,7 @@ func checkFilterDetailDelivery(t *testing.T, source string) {
 		t.Fatal("detail delivery invalidated an unchanged filter", r.Error)
 	}
 	f.command(t, before+1, "history.search")
-	if p.timeline.Len() != 1 || p.timeline.ID(0) != second || p.commit.OID != second || f.locateState(t).Find.ViewToken == edit.View {
+	if p.timeline.Len() != 1 || p.timeline.ID(0) != second || p.CommitID() != second || f.locateState(t).Find.ViewToken == edit.View {
 		t.Fatal("guarded edit did not replace the filtered list exactly once")
 	}
 	if stale := a.executeCLIUI(req, edit); stale.Error == nil || stale.Error.Code != "view_changed" || a.commands.Len() != before+2 {
@@ -128,7 +129,7 @@ func TestCommandQueryLocateTransitions(t *testing.T) {
 	f := newQueryFixture(t)
 	a, p := f.app, f.page
 	readRun(t, a, f.wait, "history.filters.clear", cmdexec.Empty{})
-	newest, oldest := p.repo.Head, p.commit.Parents[0]
+	newest, oldest := p.repo.Head, p.ParentAt(0)
 	selection := p.displayedReading()
 	var frame historyFrame
 	model := ui.NewTester(func(c *ui.Context) { frame = a.projectHistory(c, a.current(), p) }, 1100, 500)
@@ -178,7 +179,7 @@ func TestCommandQueryLocateTransitions(t *testing.T) {
 			!retry && status != "running" && native.ProgressAction.Key != "" {
 			t.Fatalf("%s: progress control %q, find=%+v search=%v", status, native.ProgressAction.Label, find, locate)
 		}
-		if a.commands.Len() != roots || before != queryCheckpoint(p) || p.displayedReading() != selection || p.commit.OID != newest {
+		if a.commands.Len() != roots || before != queryCheckpoint(p) || p.displayedReading() != selection || p.CommitID() != newest {
 			t.Fatal("locating or observing changed the selected commit, detail, or recorded another command")
 		}
 	}
@@ -487,7 +488,7 @@ func TestCommandQueryLocateQueuedDirection(t *testing.T) {
 	f := newQueryFixture(t)
 	a, p := f.app, f.page
 	readRun(t, a, f.wait, "history.filters.clear", cmdexec.Empty{})
-	reader, oldest := p.displayedReading(), p.commit.Parents[0]
+	reader, oldest := p.displayedReading(), p.ParentAt(0)
 	readRun(t, a, f.wait, "history.find", historyMenuInput{Mode: "set", Query: cmdexec.Text("Reading Fixture")})
 	serial := p.historyRevealSerial
 	var last string

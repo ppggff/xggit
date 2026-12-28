@@ -7,10 +7,11 @@ import (
 	"time"
 	"xggit/internal/feature/cli"
 
-	"github.com/egoist/mygo/ui"
 	"xggit/internal/automation"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
+
+	"github.com/egoist/mygo/ui"
 )
 
 // Exercise the local protocol on the same owner queue as the UI. Never wait
@@ -82,7 +83,7 @@ func (f queryFixture) pageState(t *testing.T) UIPageState {
 	}
 	for _, repo := range snapshot.Repositories {
 		for _, page := range repo.Pages {
-			if repo.Active && page.Active && page.ID == f.page.id {
+			if repo.Active && page.Active && page.ID == f.page.ID() {
 				return page
 			}
 		}
@@ -127,7 +128,7 @@ func TestCommandQueryHistorySelection(t *testing.T) {
 	f := newQueryFixture(t)
 	a, p := f.app, f.page
 	readRun(t, a, f.wait, "history.filters.clear", cmdexec.Empty{})
-	first, second := p.commit.Parents[0], p.repo.Head
+	first, second := p.ParentAt(0), p.repo.Head
 	want := []string{second, first}
 	tt := ui.NewTester(func(c *ui.Context) { a.historyView(c, a.current(), p) }, 1100, 500)
 	settleKeyboard(tt)
@@ -168,7 +169,7 @@ func TestCommandQueryHistorySelection(t *testing.T) {
 func TestCommandQueryFilterJoin(t *testing.T) {
 	f := newQueryFixture(t)
 	a, p := f.app, f.page
-	first, second := p.commit.Parents[0], p.repo.Head
+	first, second := p.ParentAt(0), p.repo.Head
 	const both = "/message First OR /message Second"
 	readRun(t, a, f.wait, "history.search", historyMenuInput{Mode: "expression", Query: cmdexec.Text(both)})
 	tt := ui.NewTester(func(c *ui.Context) { a.historyView(c, a.current(), p) }, 1100, 500)
@@ -222,13 +223,13 @@ func TestCommandQueryReferenceScope(t *testing.T) {
 			creationGit(t, p.repo.Path, "branch", "first-only", "HEAD^")
 			refreshHistoryLoadFixture(t, a, p)
 			readRun(t, a, f.wait, "history.filters.clear", cmdexec.Empty{})
-			all := []string{p.repo.Head, p.commit.Parents[0]}
+			all := []string{p.repo.Head, p.ParentAt(0)}
 			only := all[1:]
 			git := a.prefs.GitExecutable
 			if outcome == "failed" {
 				a.prefs.GitExecutable = "/nonexistent/xggit-scope-test"
 			}
-			cmd := a.ExecuteUICommand(a.pageCommandRequest("history.scope", string(cmdexec.EncodeArgs(actionExample{Page: p.id, Mode: "only", Target: "refs/heads/first-only"}))))
+			cmd := a.ExecuteUICommand(a.pageCommandRequest("history.scope", string(cmdexec.EncodeArgs(actionExample{Page: p.ID(), Mode: "only", Target: "refs/heads/first-only"}))))
 			if outcome == "canceled" {
 				readRun(t, a, f.wait, "task.cancel", a.cancelArguments(p.jobRefs(a.current())[pageHistorySlot]))
 			}
@@ -280,7 +281,7 @@ func TestCommandQueryReferenceScope(t *testing.T) {
 				t.Fatal("opening latest changed the applied reference mode or detached its index", after)
 			}
 			t.Run("open", func(t *testing.T) {
-				if p.commit.OID != want[0] || !slices.Equal(p.historyIndex.IDs(), want) {
+				if p.CommitID() != want[0] || !slices.Equal(p.historyIndex.IDs(), want) {
 					t.Fatal("latest disagrees with the applied history")
 				}
 			})

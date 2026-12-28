@@ -177,7 +177,7 @@ func TestCLICompositeMutableSourceAndNativeOpen(t *testing.T) {
 		t.Fatal("a stale working location did not retain only the saved excerpt", read)
 	}
 	res := a.ExecuteUICommand(a.pageCommandRequest("todo.item.open", string(cmdexec.EncodeArgs(actionExample{
-		Page: page.id, Source: todo.ID, Target: todo.Items[0].ID, Revision: fmt.Sprint(todo.Revision),
+		Page: page.ID(), Source: todo.ID, Target: todo.Items[0].ID, Revision: fmt.Sprint(todo.Revision),
 	}))))
 	if done := wait(res); done.Error == nil || done.Error.Code != "source_changed" || a.current().current() != page {
 		t.Fatal("opening stale code navigated", done)
@@ -194,7 +194,7 @@ func TestCompositeTodoNativeDrafts(t *testing.T) {
 	publish := func(editor, title, body string) collaboration.Result {
 		t.Helper()
 		collabRun(t, a, p, "collaboration.view", collaboration.Request{Kind: "edit", Target: editor})
-		r, command, err := discussion.DraftRequest(store.Snapshot(), space, p.id, editor)
+		r, command, err := discussion.DraftRequest(store.Snapshot(), space, p.ID(), editor)
 		if err != nil {
 			t.Fatal(err)
 		}

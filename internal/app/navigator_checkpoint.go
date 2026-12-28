@@ -21,20 +21,6 @@ func installNavigatorWindow(a *App, v *savedPanels) {
 	}
 }
 
-func encodeNavigatorWindow(v *savedPanels, out *workspacesnapshot.AppSavedPanels) {
-	out.NavigatorQuery = v.NavigatorQuery
-	out.NavigatorCategory = v.NavigatorCategory
-	out.NavigatorSelection = v.NavigatorSelection
-	out.Palette = v.Palette
-}
-
-func decodeNavigatorWindow(v *workspacesnapshot.AppSavedPanels, out *savedPanels) {
-	out.NavigatorQuery = v.NavigatorQuery
-	out.NavigatorCategory = v.NavigatorCategory
-	out.NavigatorSelection = v.NavigatorSelection
-	out.Palette = v.Palette
-}
-
 func captureSessionVisits(s *session, v *savedSession) {
 	v.Trail = captureTrail(s)
 }
@@ -44,11 +30,12 @@ func installSessionVisits(s *session, v *savedSession) {
 }
 
 func encodeSessionVisits(v *savedSession, out *workspacesnapshot.AppSavedSession) {
-	out.Trail = encodeAppSavedTrail(v.Trail)
+	out.Trail = v.Trail.Wire(checkpoints.page.EncodeRows(v.Trail.Visits))
 }
 
 func decodeSessionVisits(v *workspacesnapshot.AppSavedSession, out *savedSession) {
-	out.Trail = decodeAppSavedTrail(v.Trail)
+	out.Trail = navigator.ReadTrail(v.Trail, checkpoints.page.DecodeRows(v.Trail.Visits))
+	shareDecodedTips(&out.Trail)
 }
 
 func installNavigatorContext(a *App, _ *savedPanels) { a.restoreNavigatorContext() }
@@ -60,55 +47,30 @@ func (a *App) restoreNavigatorContext() {
 }
 
 func captureTrail(s *session) savedTrail {
-	out := savedTrail{Index: s.navigation.Index()}
-	if count := s.navigation.Len(); count > 0 {
-		out.Visits = make([]savedPage, 0, count)
-	}
-	for _, v := range s.navigation.All() {
-		var saved savedPage
-		if v.saved != nil {
-			saved = *v.saved
-		} else {
-			saved = pageSnapshot(v.page)
-			saved.Query = v.query
-			saved.Inputs = nil
-			saved.Commit = v.commit.OID
-			saveTarget(&saved, v.ReadingTarget)
-			saved.Parent = v.parent
-			saved.Selected = slices.Clone(v.selected)
-			saved.Query.Skip = v.start
+	return navigator.CaptureTrail[*page](s.navigation.At, s.navigation.Len(), s.navigation.Index(),
+		func(v visit) *savedPage { return v.saved },
+		func(v visit, stop navigator.Stop[*page]) savedPage {
+			saved := pageSnapshot(stop.Page)
+			saved.Query, saved.Inputs, saved.Commit = stop.Query, nil, stop.Commit
+			saveTarget(&saved, stop.Target)
+			saved.Parent, saved.Selected = v.parent, slices.Clone(v.selected)
 			if saved.Reading != nil {
 				reading := *saved.Reading
-				reading.HistoryCursor = v.cursor
-				if reading.HistoryCursor == "" {
-					reading.HistoryCursor = v.commit.OID
-				}
+				reading.HistoryCursor = navigator.VisitCursor(v.cursor, stop.Commit)
 				saved.Reading = &reading
 			}
-		}
-		out.Visits = append(out.Visits, saved)
-	}
-	return out
+			return saved
+		})
 }
 func restoreTrail(s *session, v savedTrail) {
 	s.navigation = navigation{}
-	pages := s.pages.Snapshot()
-	for _, p := range s.workPages {
-		if !slices.Contains(pages, p) {
-			pages = append(pages, p)
-		}
-	}
-	s.navigation = navigator.RestoreTrail[*page](v.Visits, v.Index, func(saved savedPage) (visit, bool) {
-		for _, p := range pages {
-			if saved.PageID == p.id {
-				copy := saved
-				cursor := saved.Commit
-				if saved.Reading != nil && saved.Reading.HistoryCursor != "" {
-					cursor = saved.Reading.HistoryCursor
-				}
-				return visit{page: p, needsRestore: true, query: saved.Query, start: saved.Query.Skip, commit: gitread.Commit{OID: saved.Commit}, ReadingTarget: saved.target(), parent: saved.Parent, selected: slices.Clone(saved.Selected), cursor: cursor, saved: &copy}, true
+	s.navigation = navigator.RebindTrail(v, s.pages.Snapshot(), s.workPages,
+		func(p *page) string { return p.ID() }, func(v savedPage) string { return v.PageID },
+		func(p *page, saved savedPage) visit {
+			var cursor string
+			if saved.Reading != nil {
+				cursor = saved.Reading.HistoryCursor
 			}
-		}
-		return visit{}, false
-	})
+			return visit{page: p, needsRestore: true, query: saved.Query, start: saved.Query.Skip, commit: gitread.Commit{OID: saved.Commit}, ReadingTarget: saved.target(), parent: saved.Parent, selected: slices.Clone(saved.Selected), cursor: navigator.VisitCursor(cursor, saved.Commit), saved: &saved}
+		})
 }

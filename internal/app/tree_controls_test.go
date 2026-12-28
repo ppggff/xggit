@@ -51,7 +51,7 @@ func TestWholeTreeSearchPreservesTreeAndFlatChoice(t *testing.T) {
 		p.files = p.files.WithOptions(p.files.Options().WithFilter("match"))
 		d := p.files.Directory()
 		d = d.WithAll([]gitread.File{{Path: "src/nested/match.go", Mode: "100644"}, {Path: "other/no.go", Mode: "100644"}})
-		p.files = p.files.WithDirectory(d, p.mode == 1)
+		p.files = p.files.WithDirectory(d, p.Mode() == 1)
 		a := &App{prefs: defaults(), sessions: workspacenav.Of(&session{repo: p.repo, pages: workspacenav.Of(p)})}
 		r := a.ExecuteUICommand(a.pageCommandRequest("files.scope", `{"scope":"all"}`))
 		if r.Status != "completed" {
@@ -75,10 +75,10 @@ func TestFilteringRestoresExpansionAndNeverLoadsUnqueriedDirectories(t *testing.
 	p := directoryFixture()
 	next := p.files.Directory()
 	next = next.WithFolder("src", []gitread.File{{Path: "src/one.go", Mode: "100644"}})
-	p.files = p.files.WithDirectory(next, p.mode == 1)
+	p.files = p.files.WithDirectory(next, p.Mode() == 1)
 	p.closeFolders()
 	p.files = p.files.WithOptions(p.files.Options().WithFilter("one"))
-	p.files = p.files.Arranged(p.mode == 1, true)
+	p.files = p.files.Arranged(p.Mode() == 1, true)
 	if !p.files.Opened("src") || p.files.Opened("other") {
 		t.Fatal("filter opened unrelated unloaded folder")
 	}
@@ -87,14 +87,14 @@ func TestFilteringRestoresExpansionAndNeverLoadsUnqueriedDirectories(t *testing.
 		t.Fatal("local filter started directory reads")
 	}
 	p.files = p.files.WithOptions(p.files.Options().WithFilter(""))
-	p.files = p.files.Arranged(p.mode == 1, true)
+	p.files = p.files.Arranged(p.Mode() == 1, true)
 	if p.files.Opened("src") {
 		t.Fatal("clearing filter lost original collapse state")
 	}
 }
 func TestFileCollapseKeepsContentAndRestoresWithoutRevealingFile(t *testing.T) {
 	p := directoryFixture()
-	p.currentPath = "src/one.go"
+	p.installPageState(p.WithPath("src/one.go"))
 	p.files = p.files.Opening("src")
 	p.files = p.files.Opening("src/nested")
 	p.info = p.info.WithNotice("visible content")
@@ -123,7 +123,7 @@ func TestPanelControlsCanAlwaysRestoreTheirContent(t *testing.T) {
 	a := navFixture()
 	a.colors = colors.New("macos-light", nil)
 	p := a.current().current()
-	p.commit = gitread.Commit{OID: "one", Message: "subject"}
+	p.installPageState(p.WithCommit(gitread.Commit{OID: "one", Message: "subject"}))
 	p.info = p.info.WithNotice("detail body")
 	tt := ui.NewTester(a.view, 1100, 700)
 	if err := tt.Click("收起侧栏"); err != nil {
@@ -155,13 +155,13 @@ func TestPendingFirstTreeSwitchKeepsRequestedSegmentAndPreviousContent(t *testin
 	a := navFixture()
 	s := a.current()
 	p := s.current()
-	p.commit = gitread.Commit{OID: "one", Message: "subject"}
+	p.installPageState(p.WithCommit(gitread.Commit{OID: "one", Message: "subject"}))
 	p.info = p.info.WithNotice("previous file remains visible")
 	rememberDetail(p)
-	p.mode = 1
+	p.installPageState(p.WithMode(1))
 	p.detailJob.Busy = true
 	tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(colors.Theme("")); a.detailView(c, s, p) }, 900, 500)
-	if !tt.HasText("previous file remains visible") || p.detail.shown.mode != 0 {
+	if !tt.HasText("previous file remains visible") || p.detail.shown.Mode() != 0 {
 		t.Fatal("pending read discarded consistent old content")
 	}
 	faceBrightness := func(label string) int {
@@ -195,12 +195,12 @@ func TestFilteredCollapseSurvivesModelRefreshAndMenuCanExpand(t *testing.T) {
 	d = d.WithAll([]gitread.File{{Path: "src/deep/one.go", Mode: "100644"}})
 	p.files = p.files.WithOptions(p.files.Options().WithFilter("one"))
 	p.files = p.files.WithOptions(p.files.Options().WithWhole(true))
-	p.files = p.files.WithDirectory(d, p.mode == 1)
+	p.files = p.files.WithDirectory(d, p.Mode() == 1)
 	a := &App{prefs: defaults(), sessions: workspacenav.Of(&session{repo: p.repo, pages: workspacenav.Of(p)})}
 	if r := a.ExecuteUICommand(a.pageCommandRequest("tree.expand", `{"tree":"files","expanded":false}`)); r.Status != "completed" {
 		t.Fatal(r)
 	}
-	p.files = p.files.WithDirectory(d, p.mode == 1)
+	p.files = p.files.WithDirectory(d, p.Mode() == 1)
 	for dir := range p.files.OpenFolders() {
 		t.Fatal("refresh reopened collapsed result", dir)
 	}

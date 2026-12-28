@@ -19,8 +19,8 @@ func (a *App) cliMarkPage(s *session, p *page) cli.MarkPage {
 	}
 	return cli.MarkPage{
 		Groups: groups, Selected: func() string { return p.todoListValue().Selected },
-		HasSource: p.hasSource(), Path: p.sourcePath, Revision: p.sourceRev,
-		Old: p.Comparison.Old, New: p.Comparison.New, CurrentPath: p.currentPath,
+		HasSource: p.hasSource(), Path: p.SourcePath(), Revision: p.SourceRevision(),
+		Old: p.Comparison().Old, New: p.Comparison().New, CurrentPath: p.CurrentPath(),
 		Worktree: func() (string, string) {
 			digest, _ := p.bodyDocumentValue().ReadingDigests()
 			return p.repo.Location(), digest

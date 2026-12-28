@@ -39,7 +39,7 @@ func (h *discussionHost) Page(command string, r collaboration.Request) (discussi
 		}
 		mark = &item
 	}
-	return discussion.Page{ID: p.id, Space: space, Mark: mark, Location: p.repo.Location(), Kind: p.kind, Notes: p.notes, Content: discussionContent(p), Refs: s.refs, Commits: p.timeline.All(), Commit: p.commit.OID, FindSerial: h.a.todoFindSerial}, nil
+	return discussion.Page{ID: p.ID(), Space: space, Mark: mark, Location: p.repo.Location(), Kind: p.Kind(), Notes: p.notes, Content: discussionContent(p), Refs: s.refs, Commits: p.timeline.All(), Commit: p.CommitID(), FindSerial: h.a.todoFindSerial}, nil
 }
 func (h *discussionHost) Editors(space string) iter.Seq[discussion.Editor] {
 	return func(yield func(discussion.Editor) bool) {
@@ -49,7 +49,7 @@ func (h *discussionHost) Editors(space string) iter.Seq[discussion.Editor] {
 				continue
 			}
 			for _, p := range s.pages.All() {
-				editor := discussion.Editor{Page: p.id, Editing: p.notes.Editing(), SameSource: s == h.owner, Target: p == h.page, Active: a.current() == s && s.current() == p}
+				editor := discussion.Editor{Page: p.ID(), Editing: p.notes.Editing(), SameSource: s == h.owner, Target: p == h.page, Active: a.current() == s && s.current() == p}
 				if editor.Active {
 					if input, ok := a.captureCollaborationInput(s, p); ok {
 						editor.Input = &discussion.Input{Request: input.Request, Editing: input.Editing, BeforeBody: input.BeforeBody, BeforeTitle: input.BeforeTitle, Composing: input.Composing, Queued: input.Queued}
@@ -84,7 +84,7 @@ func (h *discussionHost) FindHits(v discussion.List) discussion.Matches {
 func (h *discussionHost) Panel(target string) discussion.PanelReading {
 	a, s, p := h.a, h.owner, h.page
 	reading := discussion.PanelReading{Line: a.displayedLineDiscussion(s, p, target), Anchor: a.displayedCollaborationAnchor(s, p)}
-	if p.kind == pagekind.Working {
+	if p.Kind() == pagekind.Working {
 		reading.Status = a.workingCommentRow(s, p, target).Status
 	}
 	return reading

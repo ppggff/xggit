@@ -206,7 +206,7 @@ func (a *App) validateSidebarNavigation(args sidebar.Navigate) error {
 		return fmt.Errorf("请先关闭当前面板")
 	}
 	s := a.current()
-	if a.closing || s == nil || s.current() == nil || args.Page != "" && args.Page != s.current().id || s.commandEpoch == 0 || s.repo == nil || s.unavailable.Present() || args.Repository != "" && !a.catalogSessionMatches(s, args.Repository) {
+	if a.closing || s == nil || s.current() == nil || args.Page != "" && args.Page != s.current().ID() || s.commandEpoch == 0 || s.repo == nil || s.unavailable.Present() || args.Repository != "" && !a.catalogSessionMatches(s, args.Repository) {
 		return fmt.Errorf("侧栏仓库已变化，请重新选择")
 	}
 	if args.ProjectionToken != "" && args.ProjectionToken != a.sidebarProjectionToken(s) {

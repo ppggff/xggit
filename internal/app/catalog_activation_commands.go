@@ -100,7 +100,7 @@ func cloneCatalogReading(reading savedSession) (savedSession, error) {
 			p.RequestedQuery.Query.Tips = p.Query.Tips
 		}
 	}
-	out.Trail.shareDecodedTips()
+	shareDecodedTips(&out.Trail)
 	return out, nil
 }
 
@@ -120,7 +120,11 @@ func (a *App) prepareCatalogActivation(args catalog.EntryRequest, admittedDefaul
 			if !s.unavailable.Present() {
 				v.owner, v.page = s, s.current()
 				v.ready = panelNavigationReady(v.page)
-				v.emptySearch = v.page.kind == pagekind.Search && !restoreCodeSearch(pageSnapshot(v.page))
+				v.emptySearch = false
+				if v.page.Kind() == pagekind.Search {
+					saved := pageSnapshot(v.page)
+					v.emptySearch = !saved.savedSearch.ShouldRestore(saved.Inputs != nil)
+				}
 			} else {
 				v.placeholder, v.placeholderSnapshot = s, s.unavailable
 				saved, err := cloneCatalogReading(s.unavailable.Snapshot())
@@ -258,7 +262,11 @@ func (a *App) installCatalogActivation(e *cmdexec.Execution, prepared historyrea
 		a.restoreSession(s, *v.saved)
 	}
 	v.owner, v.page = s, s.current()
-	v.emptySearch = v.page.kind == pagekind.Search && !restoreCodeSearch(pageSnapshot(v.page))
+	v.emptySearch = false
+	if v.page.Kind() == pagekind.Search {
+		saved := pageSnapshot(v.page)
+		v.emptySearch = !saved.savedSearch.ShouldRestore(saved.Inputs != nil)
+	}
 	before := a.lifecycleValue(nil, nil, nil, "closed")
 	after := a.lifecycleValue(s, v.page, prepared.Repo, "installed")
 	if !a.publishReadLifecycle(e, "repository.installed", before, after, func() {
@@ -298,11 +306,11 @@ func (a *App) coordinateCatalogActivation(e *cmdexec.Execution) {
 	if !v.ready {
 		for _, receipt := range e.Kernel.Result.Receipts {
 			for _, effect := range receipt.Effects {
-				if feature.LifecycleFact.In(effect.After) == nil || feature.LifecycleFact.In(effect.After).PageID != v.page.id {
+				if feature.LifecycleFact.In(effect.After) == nil || feature.LifecycleFact.In(effect.After).PageID != v.page.ID() {
 					continue
 				}
 				body := feature.BodyFact.In(effect.After)
-				if body != nil && body.Status == "ready" || effect.Kind == "tag.loaded" || effect.Kind == "page.restored" && (v.emptySearch || v.page.kind == pagekind.Todo) {
+				if body != nil && body.Status == "ready" || effect.Kind == "tag.loaded" || effect.Kind == "page.restored" && (v.emptySearch || v.page.Kind() == pagekind.Todo) {
 					v.ready = true
 				}
 			}

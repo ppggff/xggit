@@ -44,14 +44,14 @@ func TestSavedFileOptionsKeepTheirFormat(t *testing.T) {
 	}
 	_, source, _ := readingFixture(t)
 	p := newPage(source.repo, "restored", "history")
-	applyPageInputs(p, decodeAppSavedPage(stored))
+	applyPageInputs(p, checkpoints.page.Decoded(stored))
 	want := filelist.Restore("草稿 a", workspacesnapshot.AppFilesLayout{WholeTree: true, FlatFiles: true}, workspacesnapshot.AppFilesOrder{FileSort: "name-desc", FilesFoldersFirst: true})
 	if p.files.Options() != want {
 		t.Fatalf("restored %+v", p.files.Options())
 	}
 	saved := capturePage(p)
 	saved.SinglePath = "src/a.go"
-	for name, v := range map[string]any{"page": saved, "wire": encodeAppSavedPage(saved)} {
+	for name, v := range map[string]any{"page": saved, "wire": checkpoints.page.Encoded(saved)} {
 		raw, err := json.Marshal(v)
 		if err != nil {
 			t.Fatal(err)
@@ -66,7 +66,7 @@ func TestDefaultFileOptionsAreNotSaved(t *testing.T) {
 	_, p, _ := readingFixture(t)
 	for _, order := range []filelist.Order{{}, {Sort: filelist.SortDefault}} {
 		p.files = p.files.WithOptions(filelist.OrderChange(order).Apply(filelist.Options{}))
-		for name, v := range map[string]any{"page": capturePage(p), "wire": encodeAppSavedPage(capturePage(p))} {
+		for name, v := range map[string]any{"page": capturePage(p), "wire": checkpoints.page.Encoded(capturePage(p))} {
 			raw, err := json.Marshal(v)
 			if err != nil {
 				t.Fatal(err)
@@ -81,7 +81,7 @@ func TestDefaultFileOptionsAreNotSaved(t *testing.T) {
 func TestFilesCommandsRejectWrongTypesAsBefore(t *testing.T) {
 	a, p, _ := readingFixture(t)
 	before := p.files.Options()
-	for _, raw := range []string{`{"foldersFirst":"x","page":"` + p.id + `"}`, `{"foldersFirst":1,"page":"` + p.id + `"}`, `{"foldersFirst":"x","page":"missing"}`} {
+	for _, raw := range []string{`{"foldersFirst":"x","page":"` + p.ID() + `"}`, `{"foldersFirst":1,"page":"` + p.ID() + `"}`, `{"foldersFirst":"x","page":"missing"}`} {
 		got := a.ExecuteUICommand(UICommandRequest{Version: UICommandSchema, ID: "files.sort", Arguments: json.RawMessage(raw), Source: "test"})
 		if got.Status != "rejected" || got.Error == nil || got.Error.Code != "invalid_arguments" || got.Error.Message != "命令参数类型无效" {
 			t.Fatalf("%s returned %+v %+v", raw, got.Status, got.Error)

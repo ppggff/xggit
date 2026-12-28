@@ -56,7 +56,7 @@ func TestRepositorySnapshotReadDoesNotBorrowCommandAndDetachesSavedState(t *test
 	for a.openJob.Busy || a.current() != nil && a.current().moduleJob.Busy {
 		fileSelectionApply(t, queue)
 	}
-	if a.current() == nil || a.current().current().id != p.id || a.current().current().timeline.Draft().Text() != want || a.commands.Len() != count || a.commands.active != e || a.taskBinding != foreign || len(executionResult(e).Tasks) != 1 {
+	if a.current() == nil || a.current().current().ID() != p.ID() || a.current().current().timeline.Draft().Text() != want || a.commands.Len() != count || a.commands.active != e || a.taskBinding != foreign || len(executionResult(e).Tasks) != 1 {
 		t.Fatal("snapshot read lost saved values or borrowed root")
 	}
 	a.current().stop()
@@ -96,7 +96,7 @@ func TestRepositorySnapshotReadFailureRetainsSavedReadingWithoutStealingFocus(t 
 	v := &repositorySnapshotRead{location: saved.Path, saved: &saved, generation: 1}
 	a.openJob.Seq = 1
 	count := a.commands.Len()
-	if a.publishRepositorySnapshotRead(v, historyread.Repository{}, errors.New("read failed")) || a.current() != s || a.sessions.Len() != 2 || !a.sessions.At(1).unavailable.Present() || a.sessions.At(1).unavailable.Snapshot().Pages[0].PageID != p.id || a.commands.Len() != count {
+	if a.publishRepositorySnapshotRead(v, historyread.Repository{}, errors.New("read failed")) || a.current() != s || a.sessions.Len() != 2 || !a.sessions.At(1).unavailable.Present() || a.sessions.At(1).unavailable.Snapshot().Pages[0].PageID != p.ID() || a.commands.Len() != count {
 		t.Fatal("failed snapshot lost reading or stole later focus")
 	}
 	a.openJob.Seq++
@@ -156,7 +156,7 @@ func TestRepositorySnapshotReadInitialPathRestoresClosedCatalogReading(t *testin
 	s := a.current()
 	p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("unsubmitted initial-path input"))
 	other := newPage(p.repo, "Blame", "blame")
-	other.currentPath, other.sourceRev = p.currentPath, p.commit.OID
+	other.installPageState(other.WithPath(p.CurrentPath()).WithRevision(p.CommitID()))
 	other.blame = other.blame.WithRow(19)
 	s.pages.Append(other)
 	s.pages.SelectAt(1)
@@ -178,7 +178,7 @@ func TestRepositorySnapshotReadInitialPathRestoresClosedCatalogReading(t *testin
 		t.Fatal("startup did not install catalog reading", a.openJob.Err)
 	}
 	got := captureSessionReading(a.current())
-	if len(got.Pages) != 2 || got.Pages[0].PageID != p.id || got.Pages[0].Inputs.Text != want.Pages[0].Inputs.Text || got.Pages[1].PageID != other.id || got.Active != 1 || !reflect.DeepEqual(got.Undo, want.Undo) || a.commands.Len() != count {
+	if len(got.Pages) != 2 || got.Pages[0].PageID != p.ID() || got.Pages[0].Inputs.Text != want.Pages[0].Inputs.Text || got.Pages[1].PageID != other.ID() || got.Active != 1 || !reflect.DeepEqual(got.Undo, want.Undo) || a.commands.Len() != count {
 		t.Fatal("initial path discarded closed pages/draft/Undo")
 	}
 }
@@ -190,7 +190,7 @@ func TestRepositorySnapshotReadSamePathDoesNotTurnCurrentSpecialPageIntoHistory(
 			s := a.current()
 			q := newPage(p.repo, kind, pagekind.Kind(kind))
 			q.timeline = q.timeline.WithDraft(q.timeline.Draft().WithText("special page raw input"))
-			q.currentPath, q.sourceRev = p.currentPath, p.commit.OID
+			q.installPageState(q.WithPath(p.CurrentPath()).WithRevision(p.CommitID()))
 			s.pages.Append(q)
 			s.pages.SelectAt(1)
 			queue := fileSelectionQueue(a)
@@ -198,7 +198,7 @@ func TestRepositorySnapshotReadSamePathDoesNotTurnCurrentSpecialPageIntoHistory(
 			for a.openJob.Busy || s.moduleJob.Busy {
 				fileSelectionApply(t, queue)
 			}
-			if s.current() != q || string(q.kind) != kind || q.timeline.Draft().Text() != "special page raw input" || q.timeline.Loaded() || q.primaryJob.Seq != 0 || q.primaryJob.Busy {
+			if s.current() != q || string(q.Kind()) != kind || q.timeline.Draft().Text() != "special page raw input" || q.timeline.Loaded() || q.primaryJob.Seq != 0 || q.primaryJob.Busy {
 				t.Fatal("startup duplicate started history in special page")
 			}
 		})
@@ -247,7 +247,7 @@ func TestRepositorySnapshotReadConfigurationFailureKeepsOriginalSavedState(t *te
 	for a.openJob.Busy {
 		fileSelectionApply(t, queue)
 	}
-	if a.current() == nil || !a.current().unavailable.Present() || a.current().unavailable.Snapshot().Pages[0].PageID != p.id || a.current().unavailable.Snapshot().Pages[0].Inputs.Text != saved.Pages[0].Inputs.Text || a.commands.Len() != count {
+	if a.current() == nil || !a.current().unavailable.Present() || a.current().unavailable.Snapshot().Pages[0].PageID != p.ID() || a.current().unavailable.Snapshot().Pages[0].Inputs.Text != saved.Pages[0].Inputs.Text || a.commands.Len() != count {
 		t.Fatal("failed configured read discarded original snapshot")
 	}
 }

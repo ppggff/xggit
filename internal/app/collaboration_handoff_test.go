@@ -3,7 +3,6 @@ package app
 import (
 	"encoding/json"
 	"fmt"
-	"github.com/egoist/mygo/ui"
 	"os"
 	"path/filepath"
 	"testing"
@@ -11,6 +10,8 @@ import (
 	"xggit/internal/collaboration"
 	"xggit/internal/feature/discussion"
 	"xggit/internal/workspacenav"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func TestCollaborationTodoInlineCreateAndUpdateShowsSavedDetails(t *testing.T) {
@@ -29,8 +30,8 @@ func TestCollaborationTodoInlineCreateAndUpdateShowsSavedDetails(t *testing.T) {
 	tt.Type("Review inline layout")
 	click("Todo 正文")
 	tt.Type("Keep the description aligned")
-	readRun(t, a, wait, "page.activate", cmdexec.Address{Page: history.id})
-	readRun(t, a, wait, "page.activate", cmdexec.Address{Page: p.id})
+	readRun(t, a, wait, "page.activate", cmdexec.Address{Page: history.ID()})
+	readRun(t, a, wait, "page.activate", cmdexec.Address{Page: p.ID()})
 	tt.Frame()
 	click("创建 Todo")
 	state := a.collaboration.snapshot()
@@ -74,8 +75,8 @@ func TestCollaborationHandoffCompositionBlocksBeforeSteering(t *testing.T) {
 				other = h
 				collabRun(t, a, p, "collaboration.view", collaboration.Request{Kind: "edit", Target: "todo:new"})
 			} else {
-				readRun(t, a, wait, "page.activate", cmdexec.Address{Page: p.id})
-				target := "thread:commit:" + p.commit.OID
+				readRun(t, a, wait, "page.activate", cmdexec.Address{Page: p.ID()})
+				target := "thread:commit:" + p.CommitID()
 				if kind == "line" {
 					readRun(t, a, wait, "file.select", fileSelectionInput{Path: "other.txt"})
 					anchor, err := collaborationLineAnchor(p, "new", 1, 1)
@@ -102,7 +103,7 @@ func TestCollaborationHandoffCompositionBlocksBeforeSteering(t *testing.T) {
 			a.current().undoRun.cancel = func() { cancelled = true }
 			before := a.collaboration.store.Snapshot()
 			roots := a.commands.Len()
-			request := a.pageCommandRequest("page.activate", string(cmdexec.EncodeArgs(cmdexec.Address{Page: other.id})))
+			request := a.pageCommandRequest("page.activate", string(cmdexec.EncodeArgs(cmdexec.Address{Page: other.ID()})))
 			result := a.ExecuteUICommand(request)
 			if result.Status != "rejected" || result.Error == nil || result.Error.Code != "input_in_progress" {
 				t.Fatalf("not rejected %+v error=%+v", result, result.Error)
@@ -116,24 +117,24 @@ func TestCollaborationHandoffCompositionBlocksBeforeSteering(t *testing.T) {
 			if string(b) != string(c) {
 				t.Fatal("composition rejection saved input")
 			}
-			same := a.ExecuteUICommand(a.pageCommandRequest("page.activate", string(cmdexec.EncodeArgs(cmdexec.Address{Page: p.id}))))
+			same := a.ExecuteUICommand(a.pageCommandRequest("page.activate", string(cmdexec.EncodeArgs(cmdexec.Address{Page: p.ID()}))))
 			if same.Error != nil {
 				t.Fatal("same page blocked", same.Error)
 			}
 			if kind == "todo" {
-				r := a.submitCollaboration("collaboration.view", collaboration.Request{Repository: a.repositoryCommandKey(a.current()), Page: p.id, Kind: "close"})
+				r := a.submitCollaboration("collaboration.view", collaboration.Request{Repository: a.repositoryCommandKey(a.current()), Page: p.ID(), Kind: "close"})
 				if r.Error == nil || r.Error.Code != "input_in_progress" {
 					t.Fatal("closing editor not blocked", r.Error)
 				}
 			}
 			tt.Type("中文")
 			tt.Frame()
-			readRun(t, a, wait, "page.activate", cmdexec.Address{Page: other.id})
-			readRun(t, a, wait, "page.activate", cmdexec.Address{Page: p.id})
+			readRun(t, a, wait, "page.activate", cmdexec.Address{Page: other.ID()})
+			readRun(t, a, wait, "page.activate", cmdexec.Address{Page: p.ID()})
 			tt.Frame()
 			found := false
 			for _, d := range a.collaboration.store.Snapshot().Drafts {
-				if d.Page == p.id && d.Body == "saved 中文" {
+				if d.Page == p.ID() && d.Body == "saved 中文" {
 					found = true
 				}
 			}
@@ -148,8 +149,8 @@ func TestCollaborationHandoffPendingSaveKeepsPage(t *testing.T) {
 	a, p, wait := collaborationFixture(t)
 	readRun(t, a, wait, "todo.open", cmdexec.Empty{})
 	other := a.current().current()
-	readRun(t, a, wait, "page.activate", cmdexec.Address{Page: p.id})
-	collabRun(t, a, p, "collaboration.view", collaboration.Request{Kind: "edit", Target: "thread:commit:" + p.commit.OID})
+	readRun(t, a, wait, "page.activate", cmdexec.Address{Page: p.ID()})
+	collabRun(t, a, p, "collaboration.view", collaboration.Request{Kind: "edit", Target: "thread:commit:" + p.CommitID()})
 	tt := ui.NewTester(a.view, 1200, 900)
 	tt.Frame()
 	if err := tt.Click("讨论草稿"); err != nil {
@@ -168,7 +169,7 @@ func TestCollaborationHandoffPendingSaveKeepsPage(t *testing.T) {
 	if a.collaboration.local.Count() != 1 {
 		t.Fatal("failed save not pending")
 	}
-	result := a.ExecuteUICommand(a.pageCommandRequest("page.activate", string(cmdexec.EncodeArgs(cmdexec.Address{Page: other.id}))))
+	result := a.ExecuteUICommand(a.pageCommandRequest("page.activate", string(cmdexec.EncodeArgs(cmdexec.Address{Page: other.ID()}))))
 	if result.Error == nil || result.Error.Code != "input_save_failed" || a.current().current() != p {
 		t.Fatal("pending input navigated", result.Error)
 	}
@@ -185,9 +186,9 @@ func TestCollaborationHandoffPendingSaveKeepsPage(t *testing.T) {
 	if a.collaboration.local.Count() != 0 {
 		t.Fatal("retry not saved")
 	}
-	readRun(t, a, wait, "page.activate", cmdexec.Address{Page: other.id})
+	readRun(t, a, wait, "page.activate", cmdexec.Address{Page: other.ID()})
 	for _, d := range a.collaboration.store.Snapshot().Drafts {
-		if d.Page == p.id && d.Body != "saved pending" {
+		if d.Page == p.ID() && d.Body != "saved pending" {
 			t.Fatal("draft changed", d.Body)
 		}
 	}
@@ -199,8 +200,8 @@ func TestCollaborationHandoffBeforeFrame(t *testing.T) {
 			a, p, wait := collaborationFixture(t)
 			readRun(t, a, wait, "todo.open", cmdexec.Empty{})
 			other := a.current().current()
-			readRun(t, a, wait, "page.activate", cmdexec.Address{Page: p.id})
-			collabRun(t, a, p, "collaboration.view", collaboration.Request{Kind: "edit", Target: "thread:commit:" + p.commit.OID})
+			readRun(t, a, wait, "page.activate", cmdexec.Address{Page: p.ID()})
+			collabRun(t, a, p, "collaboration.view", collaboration.Request{Kind: "edit", Target: "thread:commit:" + p.CommitID()})
 			var hook func()
 			tt := ui.NewTester(func(c *ui.Context) {
 				if hook != nil {
@@ -240,7 +241,7 @@ func TestCollaborationHandoffBeforeFrame(t *testing.T) {
 					}
 					return
 				}
-				result := a.ExecuteUICommand(a.pageCommandRequest("page.activate", string(cmdexec.EncodeArgs(cmdexec.Address{Page: other.id}))))
+				result := a.ExecuteUICommand(a.pageCommandRequest("page.activate", string(cmdexec.EncodeArgs(cmdexec.Address{Page: other.ID()}))))
 				if mode == "save" {
 					if result.Error != nil || a.current().current() != other {
 						t.Fatal("handoff failed", result.Error)
@@ -299,7 +300,7 @@ func TestCollaborationHandoffMergeIsIdempotent(t *testing.T) {
 		if after != before+1 {
 			t.Fatalf("duplicate saves: %d -> %d", before, after)
 		}
-		result := a.submitCollaboration("collaboration.view", collaboration.Request{Repository: a.repositoryCommandKey(a.current()), Page: p.id, Kind: "edit"})
+		result := a.submitCollaboration("collaboration.view", collaboration.Request{Repository: a.repositoryCommandKey(a.current()), Page: p.ID(), Kind: "edit"})
 		if result.Error != nil {
 			t.Fatal(result.Error)
 		}
@@ -317,8 +318,8 @@ func TestCollaborationHandoffResumeProtectsSource(t *testing.T) {
 			a, p, wait := collaborationFixture(t)
 			readRun(t, a, wait, "todo.open", cmdexec.Empty{})
 			dest := a.current().current()
-			readRun(t, a, wait, "page.activate", cmdexec.Address{Page: p.id})
-			collabRun(t, a, p, "collaboration.view", collaboration.Request{Kind: "edit", Target: "thread:commit:" + p.commit.OID})
+			readRun(t, a, wait, "page.activate", cmdexec.Address{Page: p.ID()})
+			collabRun(t, a, p, "collaboration.view", collaboration.Request{Kind: "edit", Target: "thread:commit:" + p.CommitID()})
 			var hook func()
 			tt := ui.NewTester(func(c *ui.Context) {
 				if hook != nil {
@@ -335,7 +336,7 @@ func TestCollaborationHandoffResumeProtectsSource(t *testing.T) {
 			draft := a.collaborationModel(a.current(), p, true, nil).Draft
 			editorKind := p.notes.Editing()
 			resume := func() {
-				result := a.submitCollaboration("collaboration.view", collaboration.Request{Repository: a.repositoryCommandKey(a.current()), Page: dest.id, Kind: "resume", Target: draft.DraftID})
+				result := a.submitCollaboration("collaboration.view", collaboration.Request{Repository: a.repositoryCommandKey(a.current()), Page: dest.ID(), Kind: "resume", Target: draft.DraftID})
 				if composing {
 					if result.Error == nil || result.Error.Code != "input_in_progress" || p.notes.Editing() == "" {
 						t.Fatal("source detached", result.Error)
@@ -352,7 +353,7 @@ func TestCollaborationHandoffResumeProtectsSource(t *testing.T) {
 			} else {
 				hook = resume
 				tt.Type(" local")
-				d := a.collaboration.store.Snapshot().Drafts[dest.id+"/"+editorKind]
+				d := a.collaboration.store.Snapshot().Drafts[dest.ID()+"/"+editorKind]
 				if d.Body != "saved local" {
 					t.Fatal("lost source text", d.Body)
 				}
@@ -365,7 +366,7 @@ func TestCollaborationHandoffResumeProtectsSource(t *testing.T) {
 // evidence of a real SSH/source activation flow.
 func TestCollaborationResumeRejectsOtherSourceLiveEditor(t *testing.T) {
 	a, p, _ := collaborationFixture(t)
-	collabRun(t, a, p, "collaboration.view", collaboration.Request{Kind: "edit", Target: "thread:commit:" + p.commit.OID})
+	collabRun(t, a, p, "collaboration.view", collaboration.Request{Kind: "edit", Target: "thread:commit:" + p.CommitID()})
 	draft := a.collaborationModel(a.current(), p, true, nil).Draft
 	draft.Body = "saved"
 	collabRun(t, a, p, "collaboration.draft", draft)
@@ -373,7 +374,7 @@ func TestCollaborationResumeRejectsOtherSourceLiveEditor(t *testing.T) {
 	other := &session{repo: p.repo, pages: workspacenav.Of(dest)}
 	a.sessions.Append(other)
 	before := a.collaboration.store.Snapshot().Revision
-	_, err := discussion.Resolve(&discussionHost{featureHost: featureHost{a}}, "collaboration.view", collaboration.Request{Repository: a.repositoryCommandKey(other), Page: dest.id, Kind: "resume", Target: draft.DraftID})
+	_, err := discussion.Resolve(&discussionHost{featureHost: featureHost{a}}, "collaboration.view", collaboration.Request{Repository: a.repositoryCommandKey(other), Page: dest.ID(), Kind: "resume", Target: draft.DraftID})
 	if err == nil || p.notes.Editing() == "" || a.collaboration.store.Snapshot().Revision != before {
 		t.Fatal("cross-source editor migrated", err)
 	}

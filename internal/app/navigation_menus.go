@@ -55,7 +55,7 @@ func (a *App) navigationMenuToken(owner *session) string {
 	if owner.pages.Len() > 0 {
 		p := owner.pages.At(0)
 		primary = fmt.Sprintf("%p:%d", p, p.commandInstance)
-		query = p.navigationQueryToken()
+		query = p.timeline.NavigationQueryToken(&p.observations().keys)
 	}
 	executor, configurationErr := a.configuredExecutionForLocation(owner.repo.Location())
 	errorKey := ""
@@ -74,7 +74,7 @@ func (a *App) navigationMenuValid(plan *navigationMenuPlan) bool {
 }
 func (p *navigationMenuPlan) item(label, id string, args referenceMenuInput, disabled, checked bool) navigationview.MenuItem {
 	if p.needsMenuPage(id, args.Page, commandInput{Kind: args.Kind, Panel: args.Panel}) {
-		args.Page = p.page.id
+		args.Page = p.page.ID()
 	}
 	return recordMenuItem(p, label, id, args, disabled, checked)
 }
@@ -104,7 +104,7 @@ func (a *App) navigationReferenceMenu(plan *navigationMenuPlan, row sideRow) []n
 		}
 		for _, item := range kinds {
 			if value, err := a.copyMetadata(s, plan.page, item.kind, target); err == nil {
-				items = append(items, plan.item(a.tr(item.label), "clipboard.copy", referenceMenuInput{Repository: owner, Page: plan.page.id, Kind: item.kind, Target: target, Revision: cmdkernel.Key(value)}, false, false))
+				items = append(items, plan.item(a.tr(item.label), "clipboard.copy", referenceMenuInput{Repository: owner, Page: plan.page.ID(), Kind: item.kind, Target: target, Revision: cmdkernel.Key(value)}, false, false))
 			}
 		}
 		if len(items) > 0 {
@@ -113,7 +113,7 @@ func (a *App) navigationReferenceMenu(plan *navigationMenuPlan, row sideRow) []n
 	}
 	locate := referenceMenuInput{Repository: owner, Target: row.Target, Worktree: s.repo.Path}
 	if plan.page != nil {
-		locate.Page = plan.page.id
+		locate.Page = plan.page.ID()
 		locate.Worktree = plan.page.repo.Path
 	}
 	for _, ref := range s.refs {
@@ -125,14 +125,14 @@ func (a *App) navigationReferenceMenu(plan *navigationMenuPlan, row sideRow) []n
 	if row.Kind == "worktree" {
 		args := referenceMenuInput{Repository: owner, Path: row.Path}
 		if plan.page != nil {
-			args.Page = plan.page.id
+			args.Page = plan.page.ID()
 		}
 		return append(items, plan.item(a.tr("切换到此工作区"), "worktree.activate", args, plan.page == nil, false), plan.item(a.tr("定位工作区 HEAD"), "history.locate", locate, plan.primary == nil, false))
 	}
 	if row.Kind == "tag" {
 		args := referenceMenuInput{Repository: owner, Target: row.Target, Worktree: s.repo.Path}
 		if plan.page != nil {
-			args.Page = plan.page.id
+			args.Page = plan.page.ID()
 		}
 		for _, ref := range s.refs {
 			if ref.Name == row.Target {

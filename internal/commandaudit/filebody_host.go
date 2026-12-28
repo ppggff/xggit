@@ -70,7 +70,7 @@ func fileBodyHostSource(r *Report, rel string, file *ast.File) {
 		}
 		body := nodePublicationText(fn.Body)
 		if rel == "internal/app/detail_requests.go" && fn.Name.Name == "archiveDisplayedFilePose" {
-			for _, guard := range []string{"display != p.detail.shown", "!display.loadingSnapshot", "p.currentPath != display.currentPath", "p.bodyDocumentVersion != display.bodyDocumentVersion", "p.fileBodyComponentPose()", "display.installBodyComponentPose(report)"} {
+			for _, guard := range []string{"display != p.detail.shown", "!display.loadingSnapshot", "p.CurrentPath() != display.CurrentPath()", "p.bodyDocumentVersion != display.bodyDocumentVersion", "p.fileBodyComponentPose()", "display.installBodyComponentPose(report)"} {
 				if !strings.Contains(body, guard) {
 					issue("snapshot reading guard missing " + guard)
 				}

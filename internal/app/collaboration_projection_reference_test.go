@@ -14,7 +14,7 @@ import (
 // The pre-cache projection is a differential oracle for the supported UI.
 func (a *App) legacyCollaborationModel(s *session, p *page, compact bool, override *collaboration.Anchor) collaborationui.Model {
 	todo := p.todoListValue()
-	m := collaborationui.Model{Scroll: todo.Scroll, ListScroll: todo.ListScroll, Scene: p.id + "/collaboration", Repository: a.repositoryCommandKey(s), Page: p.id, Compact: compact, Collapsed: cloneFlags(p.notes.Collapsed()), Selected: todo.Selected, Thread: p.notes.Thread(), Query: todo.Query, Filter: todo.Filter, Editing: discussion.EditorTarget(p.notes.Editing()), Error: a.collaboration.err}
+	m := collaborationui.Model{Scroll: todo.Scroll, ListScroll: todo.ListScroll, Scene: p.ID() + "/collaboration", Repository: a.repositoryCommandKey(s), Page: p.ID(), Compact: compact, Collapsed: cloneFlags(p.notes.Collapsed()), Selected: todo.Selected, Thread: p.notes.Thread(), Query: todo.Query, Filter: todo.Filter, Editing: discussion.EditorTarget(p.notes.Editing()), Error: a.collaboration.err}
 	if a.collaboration.store == nil {
 		if m.Error == "" {
 			m.Error = "协作存储不可用"
@@ -36,7 +36,7 @@ func (a *App) legacyCollaborationModel(s *session, p *page, compact bool, overri
 	if space == "" {
 		m.Error = "仓库尚未登记"
 	}
-	m.Tag, m.Branch, m.Split = todo.Tag, todo.Branch, a.tabLayouts[p.kind].PaneSplit
+	m.Tag, m.Branch, m.Split = todo.Tag, todo.Branch, a.tabLayouts[p.Kind()].PaneSplit
 	for _, ref := range s.refs {
 		if !compact && ref.IsCommit() && !strings.HasSuffix(ref.Name, "/HEAD") {
 			m.References = append(m.References, ref.Name)
@@ -80,7 +80,7 @@ func (a *App) legacyCollaborationModel(s *session, p *page, compact bool, overri
 		m.ScrollKey = m.PanelKey
 		m.Scroll = p.notes.Position(m.ScrollKey)
 	}
-	m.VirtualDiscussion = !compact && p.kind == "todo" || compact &&
+	m.VirtualDiscussion = !compact && p.Kind() == "todo" || compact &&
 		(override != nil && anchor.Kind == "line" || override == nil &&
 			(anchor.Kind == "commit" || anchor.Kind == "comparison" && historyread.FixedRevision(anchor.Old) && historyread.FixedRevision(anchor.New) ||
 				anchor.Kind == "working" && anchor.Snapshot != "" && historyread.FixedRevision(anchor.OID)))
@@ -161,7 +161,7 @@ func (a *App) legacyCollaborationModel(s *session, p *page, compact bool, overri
 	for _, d := range state.Drafts {
 		if d.Space == space {
 			target, _, err := discussion.DraftTarget(state, d)
-			if compact && (d.Page != p.id || err != nil || !discussion.SameAnchor(target, anchor)) {
+			if compact && (d.Page != p.ID() || err != nil || !discussion.SameAnchor(target, anchor)) {
 				continue
 			}
 			d.Anchor.Patch = ""
@@ -179,7 +179,7 @@ func (a *App) legacyCollaborationModel(s *session, p *page, compact bool, overri
 	}
 
 	if editing != "" {
-		r, cmd, e := discussion.DraftRequest(state, space, p.id, editing)
+		r, cmd, e := discussion.DraftRequest(state, space, p.ID(), editing)
 		if e != nil {
 			m.Label = e.Error()
 			m.Editing = ""
@@ -200,7 +200,7 @@ func (a *App) legacyCollaborationModel(s *session, p *page, compact bool, overri
 			}
 			probe := collaboration.Clone(state)
 			delete(probe.Drafts, r.DraftID)
-			fresh, _, _ := discussion.DraftRequest(probe, space, p.id, editing)
+			fresh, _, _ := discussion.DraftRequest(probe, space, p.ID(), editing)
 			m.Conflict = fresh.ExpectedRevision != r.ExpectedRevision && cmd != "comment.reply"
 			if m.Recovered && m.Conflict {
 				m.RecoveryCurrent = strings.TrimSpace(fresh.Title + "\n" + fresh.Body)

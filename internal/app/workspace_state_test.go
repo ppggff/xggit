@@ -8,6 +8,8 @@ import (
 	"testing"
 	"xggit/internal/bookmark"
 	"xggit/internal/feature/search"
+	undostack "xggit/internal/feature/undo"
+	"xggit/internal/feature/workspace"
 	"xggit/internal/gitread"
 	"xggit/internal/stdreader"
 
@@ -22,7 +24,7 @@ func TestWorkspaceAppliedQueryAndDraftAreIndependent(t *testing.T) {
 	if v.Query.Text != "A" || v.Query.Filters[0].Path != "applied" || v.Inputs.Text != "B" {
 		t.Fatal(v)
 	}
-	restored := newPage(p.repo, p.title, p.kind)
+	restored := newPage(p.repo, p.Title(), p.Kind())
 	applyPageInputs(restored, v)
 	if restored.timeline.Query().Text != "A" || restored.timeline.Draft().Text() != "B" || restored.timeline.Draft().Filter().Since == "" {
 		t.Fatal("draft submitted or missing")
@@ -75,7 +77,7 @@ func TestWorkspacePendingPanelsAndUndoSurviveRoundTrip(t *testing.T) {
 		t.Fatal(v.Panels)
 	}
 	s.undo = undoHistory{}
-	s.undo = restoredUndoHistory(loadUndo(v.Sessions[0].Undo), s.undo.Entries(true))
+	s.undo = undostack.FromStacks[undoCommand](loadUndo(v.Sessions[0].Undo), s.undo.Entries(true))
 	if _, reason := a.undoReady(s, false); reason != "" {
 		t.Fatal(reason)
 	}
@@ -145,17 +147,16 @@ func TestCheckpointDuringRestoreKeepsLatestDraftAndPendingFocus(t *testing.T) {
 	p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("original draft"))
 	v := capturePage(p)
 	applyPageInputs(p, v)
-	p.primary.begin(primaryTarget{saved: &v, unverified: true}, p.primaryJob.Seq)
+	p.primary = p.primary.Begin(primaryTarget{saved: &v, unverified: true}, p.primaryJob.Seq)
 	p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("new draft while loading"))
-	a.resume.restoreFocus = "page/" + p.id + "/code"
-	a.resume.focus = ""
+	a.resume.input = workspace.NewInputs(a.resume.input.Positions(), "", a.resume.input.Pending(), "page/"+p.ID()+"/code")
 	data, err := a.workspaceSnapshot()
 	if err != nil {
 		t.Fatal(err)
 	}
 	var state workspaceState
 	json.Unmarshal(data, &state)
-	if state.Sessions[0].Pages[0].Inputs.Text != "new draft while loading" || state.Focus != a.resume.restoreFocus {
+	if state.Sessions[0].Pages[0].Inputs.Text != "new draft while loading" || state.Focus != a.resume.input.Restoring() {
 		t.Fatal(string(data))
 	}
 }
@@ -168,7 +169,7 @@ func TestHistoryRestoreRefreshesRootTipsButKeepsRevisionScope(t *testing.T) {
 	if len(q.Tips) != 1 || q.Tips[0] != "new-tip" || q.Text != "applied" {
 		t.Fatal(q)
 	}
-	p.kind = "revision"
+	p.installPageState(p.WithKind("revision"))
 	p.timeline = p.timeline.WithReferenceMode("fixed")
 	q = restoreHistoryQuery(s, p, saved, 200)
 	if q.Tips[0] != "old-tip" {
@@ -178,28 +179,30 @@ func TestHistoryRestoreRefreshesRootTipsButKeepsRevisionScope(t *testing.T) {
 
 func TestClearedCodeSearchDoesNotExecuteUnsubmittedDraftOnRestore(t *testing.T) {
 	_, _, p := operationFixture(t)
-	p.kind = "search"
+	p.installPageState(p.WithKind("search"))
 	p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("not submitted"))
 	v := capturePage(p)
-	if restoreCodeSearch(v) {
+	if v.savedSearch.ShouldRestore(v.Inputs != nil) {
 		t.Fatal("empty/cleared result would execute draft")
 	}
 	showMatches(p, search.Query{Text: "applied with zero matches"})
 	v = capturePage(p)
-	if !restoreCodeSearch(v) || v.AppliedSearch != p.search.Query().Text {
+	if !v.savedSearch.ShouldRestore(v.Inputs != nil) || v.AppliedSearch != p.search.Query().Text {
 		t.Fatal("applied empty results lost")
 	}
 }
 
 func TestLegacyLazySearchKeepsAppliedQueryWhenAddingDraftState(t *testing.T) {
 	_, _, p := operationFixture(t)
-	p.kind = "search"
+	p.installPageState(p.WithKind("search"))
 	v := savedPage{Kind: "search", SearchText: "legacy applied", SearchKind: "版本代码"}
 	applyPageInputs(p, v)
 	p.awaitRestore(&v)
 	p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("new unsubmitted draft"))
 	snapshot := pageSnapshot(p)
-	if snapshot.AppliedSearch != "legacy applied" || snapshot.Inputs.Text != "new unsubmitted draft" || !restoreCodeSearch(snapshot) {
+	if snapshot.AppliedSearch != "legacy applied" || snapshot.Inputs.Text != "new unsubmitted draft" || !snapshot.savedSearch.ShouldRestore(snapshot.Inputs != nil) {
 		t.Fatal(snapshot)
 	}
 }
+
+func workspacePath() string { return workspace.Directory(prefPath()) }

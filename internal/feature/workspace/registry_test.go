@@ -120,3 +120,112 @@ func TestCheckpointRegistrationRejectsOmissionsAndConflicts(t *testing.T) {
 		})
 	}
 }
+
+func TestWorkspaceFieldBindingsRetainAdjacentValuesAndRecordOrder(t *testing.T) {
+	type saved struct {
+		Left, Right string
+		Value       savedTest
+	}
+	type row struct{ Left, Right, Value string }
+	type owner struct{}
+	bind := func(*owner, *saved) {}
+	field := func(v *saved) *savedTest { return &v.Value }
+	encode := func(s *savedTest, w *row) { w.Value = s.Value }
+	decode := func(w *row, s *savedTest) { s.Value = w.Value }
+	get := func(s *saved) savedTest { return savedTest{s.Left} }
+	put := func(s *saved, v savedTest) { s.Left = v.Value }
+	store := func(v savedTest, w *row) { w.Left = v.Value }
+	load := func(w *row) savedTest { return savedTest{w.Left} }
+	for _, projected := range []bool{true, false} {
+		parts := NewParts([]feature.Part{feature.NewPart("row", restoreTest)})
+		var table Table[owner, saved, row]
+		if projected {
+			table = Register(parts, Projected(1, 1, bind, bind, get, put, store, load), Member[savedTest, owner]("other", 0, 0, nil, nil, field, encode, decode))
+		} else {
+			table = Register(parts, Embedded(1, 1, bind, bind, field, encode, decode), Section[savedTest, owner]("other", 0, 0, nil, nil, get, put, store, load))
+		}
+		parts.Complete()
+		src := saved{"left", "unchanged", savedTest{"content"}}
+		w := row{Right: "wire"}
+		table.Encode(&src, &w)
+		dst := saved{Right: "retained"}
+		table.Decode(&w, &dst)
+		if dst.Left != "left" || dst.Value.Value != "content" || dst.Right != "retained" || src.Right != "unchanged" || w.Right != "wire" {
+			t.Fatal(src, w, dst)
+		}
+	}
+	for _, bad := range []func(){
+		func() { Embedded(1, 1, bind, bind, nil, encode, decode) },
+		func() { Member("other", 1, 1, bind, bind, field, nil, decode) },
+		func() { Projected(1, 1, bind, bind, get, nil, store, load) },
+		func() { Section("other", 1, 1, bind, bind, get, put, store, nil) },
+	} {
+		func() {
+			defer func() {
+				if recover() == nil {
+					t.Error("registered incomplete codec")
+				}
+			}()
+			bad()
+		}()
+	}
+}
+
+func TestChildFillsExistingRecordAndRejectsAnUnregisteredTable(t *testing.T) {
+	type child struct{ N int }
+	type childWire struct{ N int }
+	type state struct{ Panels child }
+	type wire struct{ Panels childWire }
+	type owner struct{}
+	var from *child
+	var to *childWire
+	parts := NewParts(nil)
+	nested := Register(parts, Coordinate[owner]("n", 0, 0, nil, nil, func(s *child, w *childWire) { from, to = s, w; w.N = s.N }, func(w *childWire, s *child) { from, to = s, w; s.N = w.N }))
+	saved := func(v *state) *child { return &v.Panels }
+	encoded := func(v *wire) *childWire { return &v.Panels }
+	root := Register(parts, Child("panels", 0, 0, nil, nil, saved, encoded, nested))
+	src := state{child{21}}
+	var out wire
+	root.Encode(&src, &out)
+	if from != &src.Panels || to != &out.Panels || out.Panels.N != 21 {
+		t.Fatal("temporary child or lost value")
+	}
+	var decoded state
+	root.Decode(&out, &decoded)
+	if from != &decoded.Panels || to != &out.Panels || decoded != src {
+		t.Fatal("decoded into a temporary record")
+	}
+	defer func() {
+		if recover() == nil {
+			t.Fatal("unregistered child accepted")
+		}
+	}()
+	Child("panels", 0, 0, nil, nil, saved, encoded, Table[owner, child, childWire]{})
+}
+
+func TestRefreshAndCheckpointTakeTheSameUnderlyingReading(t *testing.T) {
+	parts := NewParts([]feature.Part{testPart()})
+	table := Register(parts, testRegistryEntry())
+	parts.Complete()
+	live := &testOwner{Value: "inspected"}
+	for _, covered := range []bool{true, false} {
+		original := savedTest{Value: "underlying"}
+		got := table.CaptureReading(live, func(p *testOwner) (savedTest, bool) {
+			if p != live {
+				t.Fatal("foreign page")
+			}
+			return original, covered
+		})
+		expected := "inspected"
+		if covered {
+			expected = "underlying"
+		}
+		if got.Value != expected {
+			t.Fatalf("covered %t got %v", covered, got)
+		}
+		got.Value = "other"
+		if original.Value != "underlying" || live.Value != "inspected" {
+			t.Fatal("changed input")
+		}
+	}
+}

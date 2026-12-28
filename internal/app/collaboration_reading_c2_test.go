@@ -8,9 +8,10 @@ import (
 	"testing"
 	"xggit/internal/feature/discussion"
 
-	"github.com/egoist/mygo/ui"
 	"xggit/internal/cmdexec"
 	"xggit/internal/collaboration"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func TestCollaborationWindowedComparisonAndWorkingSnapshot(t *testing.T) {
@@ -82,10 +83,10 @@ func TestCollaborationWindowedComparisonAndWorkingSnapshot(t *testing.T) {
 			}
 
 			readRun(t, a, wait, "todo.open", cmdexec.Empty{})
-			readRun(t, a, wait, "page.activate", cmdexec.Address{Page: p.id})
+			readRun(t, a, wait, "page.activate", cmdexec.Address{Page: p.ID()})
 			tt.Frame()
 			saved := capturePage(p)
-			restored := newPage(p.repo, p.title, p.kind)
+			restored := newPage(p.repo, p.Title(), p.Kind())
 			applyPageInputs(restored, saved)
 			if got := a.collaborationModel(s, p, true, nil).DiscussionReading; got != reading ||
 				collaboration.DiscussionPosition(restored.notes.Reading(model.PanelKey)) != reading {
@@ -102,7 +103,7 @@ func TestCollaborationWindowedComparisonAndWorkingSnapshot(t *testing.T) {
 				t.Fatal("new target borrowed the previous discussion position")
 			}
 			stale := collaboration.Request{
-				Repository: a.repositoryCommandKey(s), Page: p.id, Kind: "scroll", Target: model.ScrollKey, Source: model.PanelKey,
+				Repository: a.repositoryCommandKey(s), Page: p.ID(), Kind: "scroll", Target: model.ScrollKey, Source: model.PanelKey,
 				Reading: &collaboration.DiscussionAnchor{RowKey: "old-frame"}, Body: "0", Status: "0",
 			}
 			if v := a.submitCollaboration("collaboration.view", stale); v.Status != "rejected" {

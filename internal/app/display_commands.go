@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"xggit/internal/cmdexec"
 	"xggit/internal/feature"
+	"xggit/internal/feature/pages"
 	"xggit/internal/feature/presentation"
 	"xggit/internal/pagekind"
 )
@@ -24,7 +25,7 @@ type displayHost struct {
 }
 
 func (h displayHost) AllowsInput() bool {
-	return hasHistory(h.page) || h.page != nil && h.page.kind == pagekind.Search
+	return hasHistory(h.page) || h.page != nil && h.page.Kind() == pagekind.Search
 }
 func (h displayHost) ListBlocked() string { return h.page.pageListTopDisabled() }
 
@@ -40,10 +41,11 @@ func (a *App) prepareDisplay(id string, owner cmdexec.Address, global bool, chan
 	if a.workspaceModalOpen() {
 		return nil, fmt.Errorf("请先关闭当前面板")
 	}
-	if a.closing {
-		return nil, fmt.Errorf("应用正在关闭")
+	start, err := pages.StartRead(id, a.closing, a.navigationFocus)
+	if err != nil {
+		return nil, err
 	}
-	v := &readLifecycleIntent{id: id, route: id, application: global, startFocus: a.navigationFocus(), display: &change, operation: (*App).applyReadingPresentation, inline: true}
+	v := &readLifecycleIntent{id: start.Command, route: start.Route, application: global, startFocus: start.Focus, display: &change, operation: (*App).applyReadingPresentation, inline: true}
 	if !global {
 		if err := a.bindReadOwner(v, owner); err != nil {
 			return nil, err
@@ -94,10 +96,6 @@ func (h displayHost) Input(r presentation.InputRequest) (feature.Intent[presenta
 }
 func (h displayHost) Top(owner cmdexec.Address) (feature.Intent[presentation.Host], error) {
 	return h.prepare("page.top", owner, false, displayChange{plan: func(_ *App, p *page) (before, after feature.PresentationSummary, swap func(), stored *prefs, err error) {
-		if p == nil || p.restoreUnfinished() {
-			err = fmt.Errorf("请等待页面恢复完成")
-			return
-		}
 		before, after, swap, err = p.pageListTopPlan()
 		return
 	}})

@@ -332,6 +332,13 @@ func visitSharedFields(pkg *types.Package, visit func(string, *types.Var)) {
 		for _, v := range structFields(pkg, name) {
 			id := name + "." + v.Name()
 			visit(id, v)
+			if id == "pageState.State" {
+				if t, ok := v.Type().Underlying().(*types.Struct); ok {
+					for field := range t.Fields() {
+						visit(id+"."+field.Name(), field)
+					}
+				}
+			}
 			if state := engineState(v); state != nil {
 				visit(id+".State", state)
 			}

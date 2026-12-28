@@ -19,7 +19,7 @@ import (
 
 func (a *App) panelList() pagekind.List {
 	if s := a.panelOwnerContext(); s != nil {
-		return s.current().kind.Traits().List
+		return s.current().Kind().Traits().List
 	}
 	return pagekind.NoList
 }

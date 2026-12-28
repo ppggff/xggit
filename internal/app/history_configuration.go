@@ -33,9 +33,9 @@ func (a *App) applyHistoryConfiguration(v *readLifecycleIntent) {
 }
 
 func historyConditions(p *page, locale ...string) []history.Condition {
-	return p.timeline.AppliedConditions(p.kind == pagekind.File, localeText(locale))
+	return p.timeline.AppliedConditions(p.Kind() == pagekind.File, localeText(locale))
 }
 
 func withoutHistoryConditions(p *page, q gitread.Query, keys ...string) gitread.Query {
-	return history.WithoutConditions(q, p.kind == pagekind.File, keys...)
+	return history.WithoutConditions(q, p.Kind() == pagekind.File, keys...)
 }

@@ -363,8 +363,8 @@ func TestUpdateNoticeOpensPanelFromToastAndRestoredHistory(t *testing.T) {
 				if where == "toast" {
 					a.notices = a.notices.WithFeedback(record)
 				} else {
-					restored := decodeAppNotificationRecord(encodeAppNotificationRecord(record))
-					a.notices = a.notices.Restore([]notificationRecord{restored})
+					restored := decodeState(encodeState(workspaceState{Notifications: []notificationRecord{record}}))
+					a.notices = a.notices.Restore(restored.Notifications)
 				}
 				tt.Frame()
 				if where == "history" {

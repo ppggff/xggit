@@ -4,9 +4,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/egoist/mygo/ui"
 	"xggit/internal/cmdexec"
 	"xggit/internal/collaboration"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func TestCollaborationLongBodyCopiesAcrossHosts(t *testing.T) {
@@ -43,7 +44,7 @@ func TestCollaborationLongBodyCopiesAcrossHosts(t *testing.T) {
 		}
 	})
 
-	created := wait(collabRun(t, a, history, "thread.create", collaboration.Request{Kind: "commit", OID: history.commit.OID, Body: body}))
+	created := wait(collabRun(t, a, history, "thread.create", collaboration.Request{Kind: "commit", OID: history.CommitID(), Body: body}))
 	if created.Status != "completed" {
 		t.Fatal(created.Error)
 	}

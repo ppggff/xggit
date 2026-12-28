@@ -2,6 +2,7 @@ package discussion
 
 import (
 	"fmt"
+	"iter"
 	"slices"
 	"strconv"
 	"strings"
@@ -90,4 +91,34 @@ func ItemCurrent(state collaboration.State, id, target string, revision uint64, 
 		current := collaboration.DescribeTodoItem(state, todo.Space, item)
 		return current.Available && (source || current.Entry == entry && current.Comment == comment)
 	})
+}
+
+// Prefer the addressed page over the first matching sibling, including
+// when a background Todo page was explicitly addressed.
+func TodoDestination[T comparable](origin T, rows iter.Seq2[int, T], hasList func(T) bool) T {
+	if hasList(origin) {
+		return origin
+	}
+	for _, v := range rows {
+		if hasList(v) {
+			return v
+		}
+	}
+	var zero T
+	return zero
+}
+
+// A reused tab without an explicit target keeps its selection and
+// composer. A new tab always starts with its requested selection.
+type TodoTarget struct{ Entry, Comment string }
+
+func (s State) OpenedTodo(v TodoTarget, created bool) State {
+	if !created && v.Entry == "" {
+		return s
+	}
+	s = s.SelectedEntry(v.Entry)
+	if v.Comment != "" {
+		s = s.SelectedComment(v.Entry, v.Comment)
+	}
+	return s
 }

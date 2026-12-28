@@ -105,3 +105,85 @@ func TestGenericStateInspectsConcreteRecords(t *testing.T) {
 		}
 	}
 }
+
+func TestUndoLayoutExceptionsStayWithinSavedClosedPages(t *testing.T) {
+	const pkg = "xggit/internal/feature/undo"
+	const table = "github.com/egoist/mygo/ui.TableLayout"
+	const diff = "github.com/egoist/mygo/ui/editor.DiffLineRange"
+	for _, name := range []string{"past", "future"} {
+		prefix := "State." + name + ".Stored.Closed.Reading."
+		for _, key := range []string{"Columns", "BlameColumns", "FilesColumns", "MatchesColumns"} {
+			if !plainReadingLayout(pkg, prefix+key, table) || plainReadingLayout(pkg, prefix+key, diff) {
+				t.Fatal(key)
+			}
+		}
+		if !plainReadingLayout(pkg, prefix+"Diff.Selected", diff) {
+			t.Fatal(prefix)
+		}
+		for _, key := range []string{"State." + name + ".closed.Reading.Columns", prefix + "Input", prefix + "Code.Selected", prefix + "Columns.Extra"} {
+			if plainReadingLayout(pkg, key, table) || plainReadingLayout(pkg, key, diff) {
+				t.Fatal(key)
+			}
+		}
+	}
+}
+
+func TestUndoReceiptStateRejectsHostCapabilities(t *testing.T) {
+	var r Report
+	inputs := loadOwnedSamples(t, map[string]string{
+		"internal/feature/undo/sample.go": `package undo
+ type Queue[T any]struct{pending []T}
+ type Delivery struct{install func()}
+ `,
+		"internal/app/sample.go": `package app
+ import "xggit/internal/feature/undo"
+ type session struct{release func()}
+ type staged struct{owner *session}
+ var q undo.Queue[staged]
+ `})
+	checkFeatureState(&r, inputs)
+	got := strings.Join(r.Violations, " ")
+	if !strings.Contains(got, "Queue.pending.owner.release") || !strings.Contains(got, "Delivery.install") {
+		t.Fatal(got)
+	}
+}
+
+func TestPageWaitDoesNotHideLiveOwnersInEitherTarget(t *testing.T) {
+	var r Report
+	inputs := loadOwnedSamples(t, map[string]string{
+		"internal/feature/pages/sample.go": `package pages
+ type slot[T any]struct{ next T }
+ type Primary[T any]struct{slot[T]}
+ type PendingDetail[T any]struct{slot[T]}
+ `,
+		"internal/app/sample.go": `package app
+ import "xggit/internal/feature/pages"
+ type page struct{run func()}
+ type target struct{owner *page}
+ var primary pages.Primary[target]
+ var detail pages.PendingDetail[target]
+ `})
+	checkFeatureState(&r, inputs)
+	got := strings.Join(r.Violations, " ")
+	for _, prefix := range []string{"Primary", "PendingDetail"} {
+		if !strings.Contains(got, prefix+".slot.next.owner.run") {
+			t.Fatal(got)
+		}
+	}
+}
+
+func TestPendingPageLayoutValuesRequireTheExactSavedField(t *testing.T) {
+	const pkg = "xggit/internal/feature/pages"
+	const table = "github.com/egoist/mygo/ui.TableLayout"
+	const diff = "github.com/egoist/mygo/ui/editor.DiffLineRange"
+	for _, prefix := range []string{"Primary.slot.next.saved.Reading.", "PendingDetail.slot.next.Reading.Reading."} {
+		for _, key := range []string{"Columns", "FilesColumns", "BlameColumns", "MatchesColumns"} {
+			if !plainReadingLayout(pkg, prefix+key, table) || plainReadingLayout(pkg, prefix+key, diff) {
+				t.Fatal(prefix, key)
+			}
+		}
+		if !plainReadingLayout(pkg, prefix+"Diff.Selected", diff) || plainReadingLayout(pkg, prefix+"Diff.Selected", table) || plainReadingLayout(pkg, prefix+"Other", table) || plainReadingLayout(pkg, prefix+"Nested.Columns", table) || plainReadingLayout(pkg, "Primary.Columns", table) {
+			t.Fatal(prefix)
+		}
+	}
+}

@@ -79,7 +79,7 @@ func TestFrequentUIKeyboardFlowMatrix(t *testing.T) {
 						t.Fatal("editor find escaped into history search")
 					}
 					tt.Key(0, ui.KeyEscape)
-					readRun(t, a, wait, "file.blame", tabExample{Path: "other.txt", Revision: history.Comparison.New})
+					readRun(t, a, wait, "file.blame", tabExample{Path: "other.txt", Revision: history.Comparison().New})
 					settleKeyboard(tt)
 					blame := a.current().current()
 					focus("blame", ui.Cmd, ui.Key2)
@@ -274,10 +274,10 @@ func TestReadingBarsOptionsNavigationAndRestore(t *testing.T) {
 				tt.SetLocale(locale)
 				tt.SetSize(640, 480)
 				body := "cat Cat\ncat dog\n"
-				setBodySourceFixture(p, textCode(p.currentPath, []byte(body)))
+				setBodySourceFixture(p, textCode(p.CurrentPath(), []byte(body)))
 				setBodyDiffFixture(p, &stdreader.DiffState{DiffState: editor.DiffState{Old: editor.NewBuffer(body), New: editor.NewBuffer(body)}})
 				if mode == "source" {
-					p.preview = 1
+					p.installPageState(p.WithPreview(1))
 				} else if mode == "unified" {
 					a.prefs.Layout = 1
 				}
@@ -298,7 +298,7 @@ func TestReadingBarsOptionsNavigationAndRestore(t *testing.T) {
 				for _, label := range []string{"查找文本", "关闭文件内查找", "区分大小写", "全词匹配", "正则表达式", "仅选中范围", "上一个匹配", "下一个匹配"} {
 					r, ok := tt.Find(a.tr(label))
 					if !ok || r.W < 12 || r.H < 12 || r.X < 0 || r.Y < 0 || r.X+r.W > 640 || r.Y+r.H > 480 {
-						t.Fatalf("%s clipped: %v found=%v error=%s focus=%+v preview=%d delivery=%+v focusRequest=%+v coreFind=%+v", label, r, ok, a.error, a.UIState().Focus, p.preview, p.bodyDelivery, a.readerFocus, p.fileBodyReadingValue().Code)
+						t.Fatalf("%s clipped: %v found=%v error=%s focus=%+v preview=%d delivery=%+v focusRequest=%+v coreFind=%+v", label, r, ok, a.error, a.UIState().Focus, p.Preview(), p.bodyDelivery, a.readerFocus, p.fileBodyReadingValue().Code)
 					}
 				}
 				if err := tt.Click(a.tr("区分大小写")); err != nil {
@@ -326,7 +326,7 @@ func TestReadingBarsOptionsNavigationAndRestore(t *testing.T) {
 				}
 				q := newPage(p.repo, "history", "history")
 				applyPageInputs(q, saved)
-				setBodySourceFixture(q, textCode(q.currentPath, []byte(body)))
+				setBodySourceFixture(q, textCode(q.CurrentPath(), []byte(body)))
 				setBodyDiffFixture(q, &stdreader.DiffState{DiffState: editor.DiffState{Old: editor.NewBuffer(body), New: editor.NewBuffer(body)}})
 				a.prefs.Layout = int(editor.DiffLayout(a.prefs.Layout))
 				restoreReadingPreview(q)

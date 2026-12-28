@@ -30,11 +30,11 @@ func TestPreviewResourcesRealSSHFailureAndRepositoryCancellation(t *testing.T) {
 	}
 	s := newRepositorySession(historyread.Repository{Repo: r})
 	p := s.current()
-	p.currentPath, p.sourceRev = "README.md", r.Head
+	p.installPageState(p.WithPath("README.md").WithRevision(r.Head))
 	p.fileBody = p.fileBody.WithRaw([]byte("# remote document"))
-	setBodySourceFixture(p, textCode(p.currentPath, p.fileBody.Raw()))
+	setBodySourceFixture(p, textCode(p.CurrentPath(), p.fileBody.Raw()))
 	a.sessions = workspacenav.Of(s)
-	a.installMarkdownRead(p, r, p.sourceRev, p.currentPath, binding)
+	a.installMarkdownRead(p, r, p.SourceRevision(), p.CurrentPath(), binding)
 	a.startPreviewResources()
 	lifetime := p.previewResources
 	t.Cleanup(func() {

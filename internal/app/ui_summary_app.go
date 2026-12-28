@@ -266,7 +266,7 @@ func summarizeJobs(f *appSummary) {
 		}
 		info := activity.JobDetails{Slot: ref.job.Info(), Update: ref.job == update}
 		if ref.page != nil {
-			info.Page = ref.page.id
+			info.Page = ref.page.ID()
 		} else if ref.owner != nil {
 			info.Repository = ref.owner.repo.Identity()
 		}

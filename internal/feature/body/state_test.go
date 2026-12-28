@@ -7,7 +7,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/egoist/mygo/ui/editor"
 	"xggit/internal/cmdexec"
 	"xggit/internal/feature"
 	"xggit/internal/filebodyview"
@@ -15,6 +14,8 @@ import (
 	"xggit/internal/filereading"
 	"xggit/internal/gitread"
 	"xggit/internal/readingcontrol"
+
+	"github.com/egoist/mygo/ui/editor"
 )
 
 func markedState() State {
@@ -394,5 +395,26 @@ func TestDiffRegionsAndNavigationRetainTheirSource(t *testing.T) {
 			t.Fatal("applied after replacement")
 		}
 		c.Refuses(t, "diff.context", `{"context":"full"}`, "等待读取完成")
+	}
+}
+
+func TestPageContextChangesOnlyExpansionAndPreservesOwnedPose(t *testing.T) {
+	if New().WithPageContext("full").pose != nil {
+		t.Fatal("unloaded pose")
+	}
+	s := New().WithModel(textModel(t))
+	pose := s.Reading()
+	pose.Diff.OldActive = true
+	pose.Diff.ExpandUnchanged = false
+	s = s.WithReading(pose)
+	if s.WithPageContext("3").pose != s.pose {
+		t.Fatal("replaced equal reading")
+	}
+	next := s.WithPageContext("full")
+	if next.pose == s.pose || !next.pose.Diff.ExpandUnchanged || !next.pose.Diff.OldActive || s.pose.Diff.ExpandUnchanged {
+		t.Error("expansion or cursor changed")
+	}
+	if next.WithContext("3", false).WithPageContext("full").pose.Diff.ExpandUnchanged || !s.WithFull(true).WithPageContext("3").pose.Diff.ExpandUnchanged {
+		t.Error("page precedence")
 	}
 }

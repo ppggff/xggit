@@ -4,6 +4,7 @@ import (
 	"go/ast"
 	"go/token"
 	"slices"
+	"strings"
 )
 
 var commandRecordOwners = []string{"recordOf", "beginCommandRecord", "commandPublicationState", "finishCommandRecord", "observeCommandTask", "recordCommandRepository", "retainCommandPublication"}
@@ -38,6 +39,35 @@ func commandObserverSource(r *Report, rel string, file *ast.File) {
 		"beginCommandRecord":       "operations.CommandSource",
 		"finishCommandRecord":      "operations.RecordStatus",
 		"retainCommandPublication": "operations.Publication",
+		"commandPublicationState":  "operations.ReceiptOwner",
+	}
+	if rel == "internal/feature/operations/recipient.go" {
+		sharedSource(r, rel, file, map[string][]string{kernelPackage: {"Receipt", "Owner"}, featurePackage: {"LifecycleFact"}})
+		ast.Inspect(file, func(n ast.Node) bool {
+			switch x := n.(type) {
+			case *ast.FuncDecl:
+				if x.Recv != nil || x.Name.Name != "ReceiptOwner" {
+					r.Violations = append(r.Violations, "unowned receipt destination: "+rel)
+				}
+			case *ast.CallExpr:
+				if nodePublicationText(x.Fun) != "feature.LifecycleFact.In" {
+					r.Violations = append(r.Violations, "receipt destination calls another capability: "+rel)
+				}
+			}
+			return true
+		})
+	}
+	if rel == "internal/cmdexec/receipts.go" {
+		for _, d := range file.Decls {
+			if group, ok := d.(*ast.GenDecl); ok && group.Tok == token.IMPORT {
+				continue
+			}
+			f, ok := d.(*ast.FuncDecl)
+			const order = "{ state := snapshot(e, r) record(e, r, state) undo(e, r) navigation(e, r) catalog(e, r) sequence() }"
+			if !ok || f.Recv != nil || f.Name.Name != "Deliver" || f.Body == nil || strings.Join(strings.Fields(nodePublicationText(f.Body)), " ") != order {
+				r.Violations = append(r.Violations, "receipt projections must run once in publication order: "+rel)
+			}
+		}
 	}
 	if rel == "internal/feature/operations/publication.go" {
 		// The projection may copy a receipt, never acquire a store or execution.
@@ -93,11 +123,21 @@ func commandObserverSource(r *Report, rel string, file *ast.File) {
 		name := ""
 		if fn != nil {
 			name = fn.Name.Name
+			if application(rel) && name == "captureExecutionReceipts" {
+				const mount = "{ a.preparePanelCoordination(e) a.prepareNavigationProjection(e) a.prepareUndoProjection(e) e.Kernel.OnReceipt = func(r cmdkernel.Receipt) { cmdexec.Deliver(e, r, a.commandPublicationState, a.retainCommandPublication, a.consumeUndoReceipt, a.consumeNavigationReceipt, a.observeCatalogActivationSteering, func() { if owner := sequenceOwnerOf(e); owner != nil { a.captureSequenceContext(owner, r, e.Result) } }) } }"
+				if rel != "internal/app/receipt_persistence.go" || fn.Body == nil || strings.Join(strings.Fields(nodePublicationText(fn.Body)), " ") != mount {
+					r.Violations = append(r.Violations, "unbound receipt observers: "+rel)
+				}
+			}
 			if rel == "internal/app/command_record.go" && !slices.Contains(commandRecordOwners, name) {
 				r.Violations = append(r.Violations, "record observer adds unowned helper: "+rel+":"+name)
 			}
 		}
 		ast.Inspect(declaration, func(n ast.Node) bool {
+			if sel, ok := n.(*ast.SelectorExpr); ok && sel.Sel.Name == "OnReceipt" && application(rel) &&
+				!(rel == "internal/cmdkernel/execution.go" && nodePublicationText(sel.X) == "e" && (name == "Terminate" || name == "CommitGuard")) && (name != "captureExecutionReceipts" || rel != "internal/app/receipt_persistence.go") {
+				r.Violations = append(r.Violations, "receipt observer outside execution setup: "+rel)
+			}
 			capability := ""
 			if id, ok := n.(*ast.Ident); ok {
 				capability = id.Name
@@ -182,7 +222,7 @@ func commandObserverSource(r *Report, rel string, file *ast.File) {
 							callee = "append"
 						}
 					}
-					tabOrderRead := name == "commandPublicationState" && slices.Contains([]string{"a.sessions.All", "owner.pages.All"}, nodePublicationText(call.Fun))
+					tabOrderRead := name == "commandPublicationState" && len(call.Args) == 0 && slices.Contains([]string{"a.sessions.All", "owner.pages.All", "candidate.ID", "workspaceOf(e).page.ID"}, nodePublicationText(call.Fun))
 					projection := projections[name]
 					sequencePhase := name == "retainCommandPublication" && nodePublicationText(call.Fun) == "run.driver.Stopped"
 					if !sequencePhase && !(projection != "" && nodePublicationText(call.Fun) == projection) && !tabOrderRead && !executionLookupCall(call) && !receiptFactRead(call) && !slices.Contains(observerCalls, callee) && !slices.Contains([]string{"e.Attach", "cmdexec.Detach[commandRecord]", "cmdexec.ValueOf[commandRecord]"}, nodePublicationText(call.Fun)) {

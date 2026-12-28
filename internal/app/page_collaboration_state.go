@@ -13,9 +13,8 @@ func (p *page) collaborationValue() collaborationView               { return p.n
 func (p *page) replacesCollaborationMount(v collaborationView) bool { return p.notes.ReplacesMount(v) }
 func (p *page) installCollaborationView(v collaborationView)        { p.notes = p.notes.WithView(v) }
 func (p *page) finishEditor(id string)                              { p.notes = p.notes.Finished(id) }
-func (p *page) selectTodoEntry(id string)                           { p.notes = p.notes.SelectedEntry(id) }
-func (p *page) selectTodoComment(entry, comment string) {
-	p.notes = p.notes.SelectedComment(entry, comment)
+func (p *page) installTodoTarget(v discussion.TodoTarget, created bool) {
+	p.notes = p.notes.OpenedTodo(v, created)
 }
 func (p *page) savedCollaborationView() collaborationView {
 	return p.notes.Checkpoint().Save().Collaboration

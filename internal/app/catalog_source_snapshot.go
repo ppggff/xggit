@@ -138,20 +138,20 @@ func (a *App) prepareCatalogSourceInstallation(v *catalogSourceIntent, prepared 
 		p.reused, p.target = true, prior.owner
 		oldPages := map[string]*page{}
 		for page := range prior.fences {
-			if old := oldPages[page.id]; old != nil && old != page {
+			if old := oldPages[page.ID()]; old != nil && old != page {
 				return nil, fmt.Errorf("来源页面身份不唯一，原现场已保留")
 			}
-			oldPages[page.id] = page
+			oldPages[page.ID()] = page
 		}
 		mains := maps.Clone(proposed.workPages)
 		pages := proposed.pages.Snapshot()
 		for i, page := range pages {
-			if original := oldPages[page.id]; original != nil {
+			if original := oldPages[page.ID()]; original != nil {
 				pages[i] = original
 			}
 		}
 		for location, page := range mains {
-			if original := oldPages[page.id]; original != nil {
+			if original := oldPages[page.ID()]; original != nil {
 				mains[location] = original
 			}
 		}

@@ -43,3 +43,10 @@ func (r Registry[T]) Policy(id feature.Undo) (feature.UndoPolicy, bool) {
 	p.Kinds = slices.Clone(p.Kinds)
 	return p, ok
 }
+
+func (r Registry[T]) Origin(kind string) string {
+	if rule, ok := r.Lookup(kind); ok {
+		return rule.Origin()
+	}
+	return ""
+}

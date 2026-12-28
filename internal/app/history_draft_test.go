@@ -38,7 +38,7 @@ func startAndStop(t *testing.T, a *App, p *page, wait func(cmdexec.Result) cmdex
 	if stop == "failure" {
 		a.prefs.GitExecutable = t.TempDir() + "/missing-git"
 	}
-	args.Page = p.id
+	args.Page = p.ID()
 	r := a.ExecuteUICommand(a.pageCommandRequest(id, string(cmdexec.EncodeArgs(args))))
 	if r.Status != "accepted" || !p.primaryJob.Busy {
 		t.Fatal(id, r.Status, r.Error)
@@ -213,7 +213,7 @@ func TestIdentitySearchReplacesAnAppliedExpression(t *testing.T) {
 // start accepts a history command and leaves its read running.
 func startHistoryRead(t *testing.T, a *App, p *page, id string, args historyExample) {
 	t.Helper()
-	args.Page = p.id
+	args.Page = p.ID()
 	if r := a.ExecuteUICommand(a.pageCommandRequest(id, string(cmdexec.EncodeArgs(args)))); r.Status != "accepted" || !p.primaryJob.Busy {
 		t.Fatal(id, r.Status, r.Error)
 	}
@@ -343,9 +343,9 @@ func TestStoppedRemovalReportsNoChange(t *testing.T) {
 // option whose read was stopped still governs the next one.
 func TestFirstFileHistoryEditsAreComplete(t *testing.T) {
 	a, p, wait := draftFixture(t)
-	r := a.ExecuteUICommand(a.pageCommandRequest("file.history", string(cmdexec.EncodeArgs(tabExample{Page: p.id, Revision: p.timeline.ID(0), Path: "README.md"}))))
+	r := a.ExecuteUICommand(a.pageCommandRequest("file.history", string(cmdexec.EncodeArgs(tabExample{Page: p.ID(), Revision: p.timeline.ID(0), Path: "README.md"}))))
 	file := a.current().current()
-	if file == p || file.kind != "file" {
+	if file == p || file.Kind() != "file" {
 		t.Fatal(r.Status, r.Error)
 	}
 	file.primaryJob.Stop()
@@ -411,8 +411,8 @@ func TestClearingFileHistoryKeepsItsPath(t *testing.T) {
 	a, p, wait := draftFixture(t)
 	readRun(t, a, wait, "file.history", tabExample{Revision: p.timeline.ID(0), Path: "README.md"})
 	file := a.current().current()
-	if file.kind != "file" || file.timeline.Len() == 0 {
-		t.Fatal(file.kind)
+	if file.Kind() != "file" || file.timeline.Len() == 0 {
+		t.Fatal(file.Kind())
 	}
 	for _, tc := range []struct {
 		id   string
@@ -637,8 +637,8 @@ func TestUndoOnAnAuthorPageAfterItsScopeChanges(t *testing.T) {
 		readRun(t, a, wait, "identity.search", historyMenuInput{Mode: "new", Name: "Reading Fixture", Query: cmdexec.Text("Reading"), Kind: "author"})
 		s := a.current()
 		p := s.current()
-		if p == source || p.kind != "revision" || !p.dynamicReferences() {
-			t.Fatal(p.kind, p.timeline.ReferenceMode())
+		if p == source || p.Kind() != "revision" || !p.dynamicReferences() {
+			t.Fatal(p.Kind(), p.timeline.ReferenceMode())
 		}
 		first := appliedFilter(s, p)
 		scope, path := historyExample{Mode: "only", Target: topic}, historyExample{Path: "README.md"}
@@ -667,8 +667,8 @@ func TestUndoOnAnAuthorPageAfterItsScopeChanges(t *testing.T) {
 		if !sameFilterState(appliedFilter(s, p), after) {
 			t.Fatal("redo differs", p.timeline.Query(), p.timeline.Included())
 		}
-		if past := s.undo.Entries(false); past[len(past)-1].kind == "filter" {
-			past[len(past)-1].after.Context = append(past[len(past)-1].after.Context, "older-tip")
+		if past := s.undo.Entries(false); past[len(past)-1].Kind == "filter" {
+			past[len(past)-1].After.Context = append(past[len(past)-1].After.Context, "older-tip")
 		}
 		if _, reason := a.undoReady(s, false); reason != "" {
 			t.Fatal("an older command is refused", reason)

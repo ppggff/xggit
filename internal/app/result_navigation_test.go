@@ -29,9 +29,9 @@ func TestResultOpenRejectsMissingOriginalFormalExecution(t *testing.T) {
 
 func TestBlameCommandsGroupsIdentityAndFocus(t *testing.T) {
 	a, _, p, tt := keyboardFixture(t)
-	p.kind = "blame"
-	p.currentPath = "demo.go"
-	p.sourceRev = strings.Repeat("a", 40)
+	p.installPageState(p.WithKind("blame"))
+	p.installPageState(p.WithPath("demo.go"))
+	p.installPageState(p.WithRevision(strings.Repeat("a", 40)))
 	showBlameLines(p, []gitread.BlameLine{{Line: 10, OID: strings.Repeat("a", 40), Text: "one"}, {Line: 20, OID: strings.Repeat("a", 40), Text: "two"}, {Line: 30, OID: strings.Repeat("b", 40), Text: "three"}, {Line: 40, OID: strings.Repeat("b", 40), Text: "four"}, {Line: 50, OID: strings.Repeat("a", 40), Text: "five"}})
 	settleKeyboard(tt)
 	themeRun(t, a, "blame.select", searchExample{Line: "20"})
@@ -110,7 +110,7 @@ func TestResultCommandsRealGitOpenAtFrozenRevisionAndBack(t *testing.T) {
 	readRun(t, a, wait, "code.search", historyExample{Query: func() *string { s := "e"; return &s }()})
 	s := a.current()
 	p := s.current()
-	rev := p.sourceRev
+	rev := p.SourceRevision()
 	readRun(t, a, wait, "search.select", searchExample{Path: "README.md", Line: "3"})
 	state := a.UIState().Repositories[0].Pages[s.pages.Index()].ResultNavigation
 	if state.Path != "README.md" || state.Line != 3 || state.SelectedCount != 1 {
@@ -119,8 +119,8 @@ func TestResultCommandsRealGitOpenAtFrozenRevisionAndBack(t *testing.T) {
 	p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("unsubmitted different query"))
 	readRun(t, a, wait, "search.open", cmdexec.Empty{})
 	q := s.current()
-	if q == p || q.currentPath != "README.md" || q.sourceRev != rev || !q.hasSource() || bodyReaderViewForTest(t, q, "source").Cursor.Line != 2 {
-		t.Fatal("opened wrong revision or line", q.currentPath, q.sourceRev)
+	if q == p || q.CurrentPath() != "README.md" || q.SourceRevision() != rev || !q.hasSource() || bodyReaderViewForTest(t, q, "source").Cursor.Line != 2 {
+		t.Fatal("opened wrong revision or line", q.CurrentPath(), q.SourceRevision())
 	}
 	readRun(t, a, wait, "navigation.back", cmdexec.Empty{})
 	if s.current() != p || p.search.Matches()[p.search.Row()].Line != 3 || p.timeline.Draft().Text() != "unsubmitted different query" {
@@ -145,13 +145,13 @@ func TestResultCommandsRealGitOpenAtFrozenRevisionAndBack(t *testing.T) {
 }
 func TestResultWorktreeStaleOpenDoesNotCreatePage(t *testing.T) {
 	a, source, wait := readingFixture(t)
-	source.kind = "working"
+	source.installPageState(source.WithKind("working"))
 	query := "new"
 	readRun(t, a, wait, "code.search", historyExample{Query: &query})
 	s := a.current()
 	p := s.current()
 	n := s.pages.Len()
-	if p.sourceRev != "WORKTREE" {
+	if p.SourceRevision() != "WORKTREE" {
 		t.Fatal("fixture not searching worktree")
 	}
 	if err := os.WriteFile(filepath.Join(p.repo.Path, "other.txt"), []byte("changed since search\n"), 0600); err != nil {
@@ -191,7 +191,7 @@ func TestResultTableMoveAndLocateCancelPendingOpen(t *testing.T) {
 	next := a.ExecuteUICommand(a.pageCommandRequest("search.open", `{}`))
 	old = p.fileJob.Seq
 	// A new locate intent must invalidate the queued old open before Git returns.
-	a.invokeCommand("history.locate", "button", refExample{Repository: s.repo.Identity(), Page: s.pages.At(0).id, Worktree: s.repo.Path, Target: "HEAD~1"})
+	a.invokeCommand("history.locate", "button", refExample{Repository: s.repo.Identity(), Page: s.pages.At(0).ID(), Worktree: s.repo.Path, Target: "HEAD~1"})
 	got, _ = a.UICommandResult(next.RequestID)
 	if got.Status != "canceled" || p.fileJob.Seq == old {
 		t.Fatal("new locate did not cancel the old open", got)
@@ -257,14 +257,14 @@ func TestResultF3DoesNotInterceptEditorFindOrModal(t *testing.T) {
 
 func TestBlameOpenUsesLineCommitAndRetainsPageSelection(t *testing.T) {
 	a, source, wait := readingFixture(t)
-	rev := source.Comparison.New
+	rev := source.Comparison().New
 	readRun(t, a, wait, "file.blame", tabExample{Path: "README.md", Revision: rev})
 	s := a.current()
 	p := s.current()
 	readRun(t, a, wait, "blame.select", searchExample{Line: "3"})
 	oid := p.blame.Lines()[p.blame.Row()].OID
 	readRun(t, a, wait, "blame.open", cmdexec.Empty{})
-	if s.current() == p || s.current().commit.OID != oid {
+	if s.current() == p || s.current().CommitID() != oid {
 		t.Fatal("Blame opened a different commit")
 	}
 	if p.blame.SelectedLine() != 3 {
@@ -272,7 +272,7 @@ func TestBlameOpenUsesLineCommitAndRetainsPageSelection(t *testing.T) {
 	}
 	// Selection state remains independently queryable on the inactive source tab.
 	for _, page := range a.UIState().Repositories[0].Pages {
-		if page.ID == p.id && page.BlameNavigation.Line != 3 {
+		if page.ID == p.ID() && page.BlameNavigation.Line != 3 {
 			t.Fatal("inactive blame state lost")
 		}
 	}

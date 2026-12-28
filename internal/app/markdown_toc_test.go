@@ -23,7 +23,7 @@ func TestMarkdownTOCPopoverFiltersAndJumpsWithoutLosingHeadingFormat(t *testing.
 	a := &App{prefs: defaults()}
 	p := newPage(&gitread.Repo{Path: "/repo"}, "Markdown", "compare")
 	p.fileBody = p.fileBody.WithOutline(toc)
-	p.preview, p.currentPath = 2, "README.md"
+	p.installPageState(p.WithPreview(2).WithPath("README.md"))
 	a.sessions = workspacenav.Of(&session{repo: p.repo, pages: workspacenav.Of(p)})
 	p.fileBody = p.fileBody.WithRaw([]byte(source))
 	installMarkdownViewFixture(p)

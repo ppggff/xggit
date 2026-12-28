@@ -15,7 +15,7 @@ func TestTextInputNativePendingEditCannotWriteSameIDReplacement(t *testing.T) {
 		a, s, old := operationFixture(t)
 		old.timeline = old.timeline.WithDraft(old.timeline.Draft().WithText("seed"))
 		next := newPage(old.repo, "replacement", "history")
-		next.id, next.timeline = old.id, next.timeline.WithDraft(next.timeline.Draft().WithText("seed"))
+		next.State, next.timeline = next.WithID(old.ID()), next.timeline.WithDraft(next.timeline.Draft().WithText("seed"))
 		replace := false
 		tt := ui.NewTester(func(c *ui.Context) {
 			if replace {
@@ -80,7 +80,7 @@ func TestTextInputNativePendingEditCannotCrossRepositoryWithSamePageID(t *testin
 	old.timeline = old.timeline.WithDraft(old.timeline.Draft().WithText("seed"))
 	r := gitread.Placeholder(t.TempDir())
 	next := newPage(r, "replacement source", "history")
-	next.id, next.timeline = old.id, next.timeline.WithDraft(next.timeline.Draft().WithText("seed"))
+	next.State, next.timeline = next.WithID(old.ID()), next.timeline.WithDraft(next.timeline.Draft().WithText("seed"))
 	a.sessions.Append(&session{commandEpoch: historyCommandIdentity.Add(1), repo: r, pages: workspacenav.Of(next)})
 	switchNext := false
 	tt := ui.NewTester(func(c *ui.Context) {
@@ -113,7 +113,7 @@ func TestTextInputHistorySearchExplicitOwnerCannotBorrowForeground(t *testing.T)
 	other.timeline = other.timeline.WithDraft(other.timeline.Draft().WithText("foreground draft"))
 	a.sessions.Append(&session{repo: r, pages: workspacenav.Of(other)})
 	a.sessions.SelectAt(1)
-	result := wait(a.ExecuteUICommand(a.pageExportRequest("history.search", historyMenuInput{Repository: a.repositoryCommandKey(owner), Page: p.id, Kind: "message", Query: cmdexec.Text("First")})))
+	result := wait(a.ExecuteUICommand(a.pageExportRequest("history.search", historyMenuInput{Repository: a.repositoryCommandKey(owner), Page: p.ID(), Kind: "message", Query: cmdexec.Text("First")})))
 	if result.Status != "completed" || a.current().current() != other || other.timeline.Draft().Text() != "foreground draft" || p.timeline.Query().Text != "First" || p.timeline.Len() != 1 || p.timeline.Commits()[0].Subject() != "First" {
 		t.Fatal("explicit search borrowed foreground", result.Status, result.Error)
 	}
@@ -365,7 +365,7 @@ func TestTextInputNativePendingEditCannotCrossMarkdownFileReinstall(t *testing.T
 	}
 	reload = true
 	tt.Type("late")
-	if old == p.fileBody.Outline() || old.Filter() != "" || p.fileBody.Outline().Filter() != "" || p.currentPath != "README.md" {
+	if old == p.fileBody.Outline() || old.Filter() != "" || p.fileBody.Outline().Filter() != "" || p.CurrentPath() != "README.md" {
 		t.Fatal("old native input crossed actual same-file reinstall", old == p.fileBody.Outline(), p.fileBody.Outline().Filter())
 	}
 	if err := tt.Click("toc"); err != nil {

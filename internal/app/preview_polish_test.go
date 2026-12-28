@@ -47,7 +47,7 @@ func TestPreviewPolishImageFitAndScrolling(t *testing.T) {
 	if fresh := restorePresentationPage(t, p); !fresh.fileBody.Fit() || fresh.fileBody.Zoom() != p.fileBody.Zoom() {
 		t.Fatal("fit lost on restore")
 	}
-	if !decodeAppPageReading(encodeAppPageReading(*captureReading(p))).ImageFit {
+	if !checkpoints.reading.Decoded(checkpoints.reading.Encoded(*captureReading(p))).ImageFit {
 		t.Fatal("codec dropped fit")
 	}
 	if err := tt.Click("缩小"); err != nil {
@@ -161,7 +161,7 @@ func TestPreviewPolishActivityScopeAndFixedHeader(t *testing.T) {
 	showActivity(a, true)
 	for _, scope := range []string{"unstaged", "all", "untracked", "conflicts", "staged"} {
 		p := newPage(s.repo, "未提交 · repo", "working")
-		p.Scope = scope
+		p.installPageState(p.WithScope(scope))
 		p.fileJob = cmdexec.Slot{Busy: true, Seq: 7}
 		s.pages.Append(p)
 	}
@@ -183,8 +183,8 @@ func TestPreviewPolishActivityScopeAndFixedHeader(t *testing.T) {
 func TestPreviewPolishSubmoduleAndBell(t *testing.T) {
 	a, p, _ := readingFixture(t)
 	a.prefs.History = 380
-	p.fileBody = p.fileBody.WithNotice(&gitread.SubmoduleInfo{Initialized: true, Dirty: true, HasRecorded: true, Recorded: strings.Repeat("1", 40), LocalHead: strings.Repeat("2", 40), Path: p.currentPath}, p.fileBody.Large(), p.fileBody.Size(), p.fileBody.DiffSize())
-	p.preview = 1
+	p.fileBody = p.fileBody.WithNotice(&gitread.SubmoduleInfo{Initialized: true, Dirty: true, HasRecorded: true, Recorded: strings.Repeat("1", 40), LocalHead: strings.Repeat("2", 40), Path: p.CurrentPath()}, p.fileBody.Large(), p.fileBody.Size(), p.fileBody.DiffSize())
+	p.installPageState(p.WithPreview(1))
 	tt := ui.NewTester(a.view, 1010, 625)
 	settleKeyboard(tt)
 	box, ok := tt.Find("复制本地 HEAD")

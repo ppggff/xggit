@@ -169,7 +169,7 @@ func TestReadingDockLargeMatchCountFitsPane(t *testing.T) {
 
 func TestReadingDockGoToCloseAndRestore(t *testing.T) {
 	a, _, p, tt := keyboardFixture(t)
-	p.preview = 1
+	p.installPageState(p.WithPreview(1))
 	setBodySourceFixture(p, textCode("test.go", []byte(strings.Repeat("cat Cat\n", 100))))
 	installFileBodyFixture(p)
 	tt.SetSize(640, 480)
@@ -191,8 +191,8 @@ func TestReadingDockGoToCloseAndRestore(t *testing.T) {
 	}
 	q := newPage(p.repo, "history", "history")
 	applyPageInputs(q, saved)
-	q.files, q.file, q.commit = p.files, p.file, p.commit
-	q.files = q.files.Arranged(q.mode == 1, true)
+	q.files, q.State = p.files, q.WithFile(p.File()).WithCommit(p.Commit())
+	q.files = q.files.Arranged(q.Mode() == 1, true)
 	setBodySourceFixture(q, textCode("test.go", []byte(strings.Repeat("cat Cat\n", 100))))
 	installFileBodyFixture(q)
 	restoreReadingPreview(q)
@@ -285,12 +285,12 @@ func TestReadingDockTextHitWheelAndClose(t *testing.T) {
 
 func dockReaderApp(t *testing.T, code *stdreader.State, diff *stdreader.DiffState, source bool) *App {
 	a, _, p := operationFixture(t)
-	p.currentPath = "test.txt"
+	p.installPageState(p.WithPath("test.txt"))
 	setBodySourceFixture(p, code)
 	setBodyDiffFixture(p, diff)
 	a.prefs.Layout = int(diff.Layout)
 	if source {
-		p.preview = 1
+		p.installPageState(p.WithPreview(1))
 	}
 	return a
 }

@@ -4,36 +4,8 @@ package app
 // snapshot.
 
 import (
-	"xggit/internal/pagekind"
-	"xggit/internal/workspacecodec"
-	"xggit/internal/workspacesnapshot"
+	"xggit/internal/feature/workspace"
 )
-
-func encodeLegacyColumns(v *pageReading, out *workspacesnapshot.AppPageReading) {
-	out.DiffSplitPercent = v.DiffSplitPercent
-	out.MatchesColumnVersion = v.MatchesColumnVersion
-	out.BlameColumnVersion = v.BlameColumnVersion
-	out.FilesColumnVersion = v.FilesColumnVersion
-	out.HistoryColumnVersion = v.HistoryColumnVersion
-	out.Columns = workspacecodec.EncodeTableLayout(v.Columns)
-	out.FilesColumns = workspacecodec.EncodeTableLayout(v.FilesColumns)
-	out.BlameColumns = workspacecodec.EncodeTableLayout(v.BlameColumns)
-	out.MatchesColumns = workspacecodec.EncodeTableLayout(v.MatchesColumns)
-	out.SearchSplit = v.SearchSplit
-}
-
-func decodeLegacyColumns(v *workspacesnapshot.AppPageReading, out *pageReading) {
-	out.DiffSplitPercent = v.DiffSplitPercent
-	out.MatchesColumnVersion = v.MatchesColumnVersion
-	out.BlameColumnVersion = v.BlameColumnVersion
-	out.FilesColumnVersion = v.FilesColumnVersion
-	out.HistoryColumnVersion = v.HistoryColumnVersion
-	out.Columns = workspacecodec.DecodeTableLayout(v.Columns)
-	out.FilesColumns = workspacecodec.DecodeTableLayout(v.FilesColumns)
-	out.BlameColumns = workspacecodec.DecodeTableLayout(v.BlameColumns)
-	out.MatchesColumns = workspacecodec.DecodeTableLayout(v.MatchesColumns)
-	out.SearchSplit = v.SearchSplit
-}
 
 func captureTabLayouts(a *App, v *workspaceRecord) {
 	v.TabLayouts = a.tabLayouts
@@ -43,18 +15,22 @@ func installTabLayouts(a *App, v *workspaceRecord) {
 	a.restoreTabLayouts(v.TabLayouts, v.ActiveRepo, v.Sessions, v.SourceReadings)
 }
 
-func encodeTabLayouts(v *workspaceRecord, out *workspacesnapshot.State) {
-	out.TabLayouts = workspacecodec.RenameKeys[string](v.TabLayouts, func(v tabLayout) workspacesnapshot.AppTabLayout {
-		return workspacesnapshot.AppTabLayout{Primary: workspacecodec.EncodeTableLayout(v.Primary), Files: workspacecodec.EncodeTableLayout(v.Files), DiffSplit: v.DiffSplit, PaneSplit: v.PaneSplit, CommitInfoHeight: v.CommitInfoHeight}
-	})
-}
-
-func decodeTabLayouts(v *workspacesnapshot.State, out *workspaceRecord) {
-	out.TabLayouts = workspacecodec.RenameKeys[pagekind.Kind](v.TabLayouts, func(v workspacesnapshot.AppTabLayout) tabLayout {
-		return tabLayout{Primary: workspacecodec.DecodeTableLayout(v.Primary), Files: workspacecodec.DecodeTableLayout(v.Files), DiffSplit: v.DiffSplit, PaneSplit: v.PaneSplit, CommitInfoHeight: v.CommitInfoHeight}
-	})
-}
-
 func captureLegacyPageLayouts(a *App, v *workspaceRecord) {
 	v.omitLegacyPageLayouts()
+}
+
+func readLegacyColumnsFields(v *pageReading) workspace.LegacyColumns {
+	return workspace.LegacyColumns{
+		DiffSplitPercent: v.DiffSplitPercent, MatchesColumnVersion: v.MatchesColumnVersion, BlameColumnVersion: v.BlameColumnVersion,
+		FilesColumnVersion: v.FilesColumnVersion, HistoryColumnVersion: v.HistoryColumnVersion, Columns: v.Columns,
+		FilesColumns: v.FilesColumns, BlameColumns: v.BlameColumns, MatchesColumns: v.MatchesColumns,
+		SearchSplit: v.SearchSplit,
+	}
+}
+
+func writeLegacyColumnsFields(v *pageReading, s workspace.LegacyColumns) {
+	v.DiffSplitPercent, v.MatchesColumnVersion, v.BlameColumnVersion = s.DiffSplitPercent, s.MatchesColumnVersion, s.BlameColumnVersion
+	v.FilesColumnVersion, v.HistoryColumnVersion, v.Columns = s.FilesColumnVersion, s.HistoryColumnVersion, s.Columns
+	v.FilesColumns, v.BlameColumns, v.MatchesColumns = s.FilesColumns, s.BlameColumns, s.MatchesColumns
+	v.SearchSplit = s.SearchSplit
 }

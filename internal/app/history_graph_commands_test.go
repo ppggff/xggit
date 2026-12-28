@@ -64,7 +64,7 @@ func TestHistoryFoldCommandPreservesHiddenSelectionBodyAndRestores(t *testing.T)
 	p.restoreHistoryPosition(stdwidgets.ListPosition{Row: beforeRow, Offset: 3})
 	r := readRun(t, a, wait, "history.fold", historyFoldInput{Mode: "collapse", Target: merge, ProjectionToken: projection})
 	state := historyGraphState(p)
-	if p.timeline.Row() != -1 || p.timeline.HiddenCursor() != side || !p.timeline.Selected().Has(side) || p.commit.OID != side || p.currentPath != "side.txt" || p.fileBody.Model() != body || p.detailJob.Seq != detail || p.fileJob.Seq != file || p.treeJob.Seq != tree || historySelectionToken(p) != selected || historyProjectionToken(p) == projection {
+	if p.timeline.Row() != -1 || p.timeline.HiddenCursor() != side || !p.timeline.Selected().Has(side) || p.CommitID() != side || p.CurrentPath() != "side.txt" || p.fileBody.Model() != body || p.detailJob.Seq != detail || p.fileJob.Seq != file || p.treeJob.Seq != tree || historySelectionToken(p) != selected || historyProjectionToken(p) == projection {
 		t.Fatal("fold changed selection/body/job", state)
 	}
 	if state.CollapsedCount != 1 || state.HiddenCount != 1 || state.VisibleCount != 3 || state.Cursor != side || state.CursorVisible {
@@ -89,11 +89,11 @@ func TestHistoryFoldCommandPreservesHiddenSelectionBodyAndRestores(t *testing.T)
 		t.Fatal("hidden selection missing from detached projection")
 	}
 	fresh := restorePresentationPage(t, p)
-	if fresh.timeline.Row() != -1 || historyGraphCursor(fresh) != side || fresh.commit.OID != side || fresh.currentPath != "side.txt" || !fresh.timeline.Selected().Has(side) || fresh.timeline.Draft().Text() != "unsubmitted" || fresh.timeline.Draft().Filter().Path != "draft/path" || !fresh.timeline.Folds()[merge] {
+	if fresh.timeline.Row() != -1 || historyGraphCursor(fresh) != side || fresh.CommitID() != side || fresh.CurrentPath() != "side.txt" || !fresh.timeline.Selected().Has(side) || fresh.timeline.Draft().Text() != "unsubmitted" || fresh.timeline.Draft().Filter().Path != "draft/path" || !fresh.timeline.Folds()[merge] {
 		t.Fatal("fold/cursor/body/draft not restored", historyGraphState(fresh))
 	}
 	readRun(t, a, wait, "history.fold", historyFoldInput{Mode: "expand", Target: merge})
-	if p.timeline.Row() != beforeRow || p.timeline.HiddenCursor() != "" || p.commit.OID != side || !p.timeline.Selected().Has(side) {
+	if p.timeline.Row() != beforeRow || p.timeline.HiddenCursor() != "" || p.CommitID() != side || !p.timeline.Selected().Has(side) {
 		t.Fatal("expansion did not restore cursor")
 	}
 	if !reflect.DeepEqual(beforeRepo, viewerFingerprint(t, p.repo.Path)) {
@@ -125,11 +125,11 @@ func TestHistoryFoldCommandRejectsNoopAndBackgroundOwner(t *testing.T) {
 	other := newPage(p.repo, "foreground", "tag")
 	s.pages.Append(other)
 	s.pages.SelectAt(1)
-	readRun(t, a, wait, "history.fold", historyFoldInput{Mode: "expand-all", Page: p.id, Repository: a.repositoryCommandKey(s)})
+	readRun(t, a, wait, "history.fold", historyFoldInput{Mode: "expand-all", Page: p.ID(), Repository: a.repositoryCommandKey(s)})
 	if s.current() != other || len(p.timeline.Folds()) != 0 || p.timeline.Visible() != 4 {
 		t.Fatal("background fold changed foreground")
 	}
-	v, err := a.prepareHistoryCommand(history.Plan{Command: "history.fold", Mode: "collapse-all", Page: p.id})
+	v, err := a.prepareHistoryCommand(history.Plan{Command: "history.fold", Mode: "collapse-all", Page: p.ID()})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -142,12 +142,12 @@ func TestHistoryFoldCommandRejectsNoopAndBackgroundOwner(t *testing.T) {
 		t.Fatal("prepared plan overwrote later fold")
 	}
 	p.awaitRestore(&savedPage{})
-	if _, err := a.prepareHistoryCommand(history.Plan{Command: "history.fold", Mode: "expand-all", Page: p.id}); err == nil {
+	if _, err := a.prepareHistoryCommand(history.Plan{Command: "history.fold", Mode: "expand-all", Page: p.ID()}); err == nil {
 		t.Fatal("restoring page accepted folding")
 	}
-	p.primary.clear()
+	p.primary = p.primary.Clear()
 	s.pages = workspacenav.Of(other)
-	if _, err := a.prepareHistoryCommand(history.Plan{Command: "history.fold", Mode: "expand-all", Page: p.id}); err == nil {
+	if _, err := a.prepareHistoryCommand(history.Plan{Command: "history.fold", Mode: "expand-all", Page: p.ID()}); err == nil {
 		t.Fatal("closed page accepted folding")
 	}
 }
@@ -162,7 +162,7 @@ func TestHistoryFoldHiddenSelectionSurvivesAdditiveSelection(t *testing.T) {
 		t.Fatal("cursor-only selection lost hidden commit", r)
 	}
 	r = wait(selectHistory(t, a, p, historyChoiceInput{Mode: "toggle", Target: merge, Cursor: merge}))
-	if r.Status != "completed" || p.timeline.Selected().Len() != 2 || !p.timeline.Selected().Has(side) || !p.timeline.Selected().Has(merge) || p.Comparison.Old != side || p.Comparison.New != merge || historyGraphCursor(p) != merge {
+	if r.Status != "completed" || p.timeline.Selected().Len() != 2 || !p.timeline.Selected().Has(side) || !p.timeline.Selected().Has(merge) || p.Comparison().Old != side || p.Comparison().New != merge || historyGraphCursor(p) != merge {
 		t.Fatal("additive selection dropped hidden commit", r)
 	}
 	// Cmd-selecting the final visible row must not use the visible-only "all"
@@ -208,7 +208,7 @@ func TestHistoryFoldSavedTrailHasItsOwnCursorAndLegacyReading(t *testing.T) {
 	for q.primaryJob.Busy || q.detailJob.Busy || q.fileJob.Busy || q.treeJob.Busy {
 		fileSelectionApply(t, queue)
 	}
-	if q.commit.OID != side || historyGraphCursor(q) != side || b.commands.Count() != 0 {
+	if q.CommitID() != side || historyGraphCursor(q) != side || b.commands.Count() != 0 {
 		t.Fatal("cold historical visit cursor/body mismatch")
 	}
 	s.stop()
@@ -288,8 +288,8 @@ func TestHistoryFoldNativeNodeKeyboardAndMenuUseCommand(t *testing.T) {
 	if err := tt.Click("点击折叠支线 · " + a.short(merge)); err != nil {
 		t.Fatal(err)
 	}
-	if !p.timeline.Folds()[merge] || p.commit.OID != side || historyGraphCursor(p) != side {
-		t.Fatal("node fold lost selection", p.timeline.Folds(), p.commit.Subject(), historyGraphCursor(p))
+	if !p.timeline.Folds()[merge] || p.CommitID() != side || historyGraphCursor(p) != side {
+		t.Fatal("node fold lost selection", p.timeline.Folds(), p.CommitSubject(), historyGraphCursor(p))
 	}
 	if a.commands.Execution(a.commands.LatestID()).Result.CommandID != "history.fold" {
 		t.Fatal("node bypassed command")

@@ -7,9 +7,10 @@ import (
 	"testing"
 	"xggit/internal/feature/discussion"
 
-	"github.com/egoist/mygo/ui"
 	"xggit/internal/cmdexec"
 	"xggit/internal/collaboration"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func TestHistoryWorktreeBadgesUseClickedPathAcrossRefresh(t *testing.T) {
@@ -41,8 +42,8 @@ func TestHistoryWorktreeBadgesUseClickedPathAcrossRefresh(t *testing.T) {
 	readRun(t, a, wait, "history.scope", historyMenuInput{Mode: "only", Target: "refs/heads/" + p.repo.Branch})
 	readRun(t, a, wait, "history.scope", refExample{Mode: "include", Target: "refs/heads/badge-topic", Enabled: cmdexec.Bool(true)})
 	p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("unsubmitted history input"))
-	collabRun(t, a, p, "collaboration.view", collaboration.Request{Kind: "edit", Target: "thread:commit:" + p.commit.OID})
-	draft, _, err := discussion.DraftRequest(a.collaboration.store.Snapshot(), a.collaborationSpace(s), p.id, p.notes.Editing())
+	collabRun(t, a, p, "collaboration.view", collaboration.Request{Kind: "edit", Target: "thread:commit:" + p.CommitID()})
+	draft, _, err := discussion.DraftRequest(a.collaboration.store.Snapshot(), a.collaborationSpace(s), p.ID(), p.notes.Editing())
 	if err != nil {
 		t.Fatal(err)
 	}

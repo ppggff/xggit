@@ -25,7 +25,7 @@ func (a *App) textLifetime(key string) string {
 				pages = append(pages, p)
 			}
 			for _, p := range pages {
-				if p != nil && p.id == id {
+				if p != nil && p.ID() == id {
 					scene := uint64(0)
 					if strings.HasSuffix(key, "/search-records") {
 						scene = p.searchPanel.Input()

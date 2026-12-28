@@ -6,6 +6,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"xggit/internal/feature/workspace"
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
@@ -165,7 +166,7 @@ func TestDraftAllFormsRecoveryNoReplayOrSavedSettings(t *testing.T) {
 	auxiliaryRun(t, a, "repo.draft", formExample{Target: "ssh", Fields: []cmdexec.FormField{{Name: "host", Value: "pending-host"}, {Name: "port", Value: "2e"}, {Name: "path", Value: "relative path"}, {Name: "python", Value: "hidden python"}, {Name: "adapter", Value: "ssh-native"}}})
 	catalogRun(t, a, "catalog.draft", map[string]any{"repository": entry, "path": "pending catalog", "port": "-"})
 	catalogRun(t, a, "catalog.profile.draft", map[string]any{"kind": "connection", "name": "", "port": "1e"})
-	a.resume = &workspaceRuntime{inputs: map[string]inputPosition{}}
+	a.resume = &workspaceRuntime{input: workspace.NewInputs(map[string]inputPosition{}, "", nil, "")}
 	state := a.UIState()
 	data, err := a.workspaceSnapshot()
 	if err != nil {

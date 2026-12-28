@@ -18,7 +18,7 @@ import (
 func TestCatalogSourcePublicProgramReloadKeepsLivePagesInverseAndOneRoot(t *testing.T) {
 	a, p, ref, wait := catalogActivationFixture(t)
 	s := a.current()
-	readRun(t, a, wait, "favorite.set", referenceMenuInput{Kind: "commit", Target: p.commit.OID, Name: "actual inverse", Enabled: cmdexec.Bool(true)})
+	readRun(t, a, wait, "favorite.set", referenceMenuInput{Kind: "commit", Target: p.CommitID(), Name: "actual inverse", Enabled: cmdexec.Bool(true)})
 	other := newPage(p.repo, "retained secondary", "history")
 	other.timeline, p.timeline = other.timeline.WithDraft(other.timeline.Draft().WithText("secondary raw")), p.timeline.WithDraft(p.timeline.Draft().WithText("unsubmitted source input"))
 	s.pages.Append(other)
@@ -28,7 +28,7 @@ func TestCatalogSourcePublicProgramReloadKeepsLivePagesInverseAndOneRoot(t *test
 	q := fileSelectionQueue(a)
 	r := waitReadLifecycle(t, a, q, a.ExecuteUICommand(a.pageExportRequest("repo.source.configure", sourceExample{Repository: ref.SourceID, Git: "/usr/bin/git"})))
 	data := r.Data.(catalogSourceResult)
-	if r.Status != "completed" || !data.Validated || !data.CatalogSaved || !data.PreviousSnapshotSaved || !data.SnapshotSaved || !data.Installed || !data.ReadingReady || !data.ReusedSession || data.Retired != 0 || a.current() != s || s.current() != p || s.pages.At(1) != other || p.timeline.Draft().Text() != before.Inputs.Text || p.files.Options().Filter() != "keep reading filter" || p.commit.OID != before.Commit || other.timeline.Draft().Text() != "secondary raw" || a.commands.Count() != roots+1 || len(presentationFacts(r, "repository.reloaded")) != 1 || len(presentationFacts(r, "repository.reconfigured")) != 0 {
+	if r.Status != "completed" || !data.Validated || !data.CatalogSaved || !data.PreviousSnapshotSaved || !data.SnapshotSaved || !data.Installed || !data.ReadingReady || !data.ReusedSession || data.Retired != 0 || a.current() != s || s.current() != p || s.pages.At(1) != other || p.timeline.Draft().Text() != before.Inputs.Text || p.files.Options().Filter() != "keep reading filter" || p.CommitID() != before.Commit || other.timeline.Draft().Text() != "secondary raw" || a.commands.Count() != roots+1 || len(presentationFacts(r, "repository.reloaded")) != 1 || len(presentationFacts(r, "repository.reconfigured")) != 0 {
 		t.Fatal("formal source program reload lost actual state/progress", r.Status, r.Error, data)
 	}
 	if !reflect.DeepEqual(s.undo.Entries(false), past) || !reflect.DeepEqual(s.undo.Entries(true), future) || cmdkernel.Key(s.navigation) != visits {
@@ -78,7 +78,7 @@ func TestCatalogSourcePublicReloadKeepsConcreteSearchContextContract(t *testing.
 
 func TestCatalogSourceFormKeepsAppliedSourceAndIgnoresOtherDraftDefaults(t *testing.T) {
 	a, p, ref, _ := catalogActivationFixture(t)
-	p.currentPath = "unrelated-file.txt"
+	p.installPageState(p.WithPath("unrelated-file.txt"))
 	editSSH(a, func(f *connections.Form) {
 		f.Host, f.Port, f.Git = "unsubmitted SSH host", "invalid-port", "invalid draft git"
 	})
@@ -110,7 +110,7 @@ func TestCatalogSourceFormKeepsAppliedSourceAndIgnoresOtherDraftDefaults(t *test
 func TestCatalogSourcePublicWorktreeSwitchPreservesCanonicalPageCacheAndUndo(t *testing.T) {
 	a, p, ref, wait := catalogActivationFixture(t)
 	s := a.current()
-	readRun(t, a, wait, "favorite.set", referenceMenuInput{Kind: "commit", Target: p.commit.OID, Enabled: cmdexec.Bool(true)})
+	readRun(t, a, wait, "favorite.set", referenceMenuInput{Kind: "commit", Target: p.CommitID(), Enabled: cmdexec.Bool(true)})
 	p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("old worktree unsent input"))
 	other := newPage(p.repo, "secondary reading", "history")
 	s.pages.Append(other)
@@ -220,7 +220,7 @@ func TestCatalogSourcePublicLateValidationCannotReplaceOrCancelNewTargets(t *tes
 				p.timeline = p.timeline.Removing("another")
 			case "page-replacement":
 				replacement := newPage(p.repo, "same ID replacement", "history")
-				replacement.id = p.id
+				replacement.installPageState(replacement.WithID(p.ID()))
 				s.pages.Replace(0, replacement)
 			case "catalog":
 				c := a.catalog.Store().Snapshot()
@@ -231,10 +231,10 @@ func TestCatalogSourcePublicLateValidationCannotReplaceOrCancelNewTargets(t *tes
 			case "navigation-aba":
 				other := newPage(p.repo, "later navigation", "history")
 				s.pages.Append(other)
-				if x := a.ExecuteUICommand(a.pageExportRequest("page.activate", cmdexec.Address{Page: other.id})); x.Status != "completed" {
+				if x := a.ExecuteUICommand(a.pageExportRequest("page.activate", cmdexec.Address{Page: other.ID()})); x.Status != "completed" {
 					t.Fatal(x.Status, x.Error)
 				}
-				if x := a.ExecuteUICommand(a.pageExportRequest("page.activate", cmdexec.Address{Page: p.id})); x.Status != "completed" {
+				if x := a.ExecuteUICommand(a.pageExportRequest("page.activate", cmdexec.Address{Page: p.ID()})); x.Status != "completed" {
 					t.Fatal(x.Status, x.Error)
 				}
 			}

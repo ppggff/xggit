@@ -3,11 +3,12 @@ package body
 import (
 	"testing"
 
-	"github.com/egoist/mygo/ui/editor"
 	"xggit/internal/filebodyview"
 	"xggit/internal/filecontent"
 	"xggit/internal/filereading"
 	"xggit/internal/gitread"
+
+	"github.com/egoist/mygo/ui/editor"
 )
 
 func TestSameDocumentRequiresMatchingKindAndBytes(t *testing.T) {
@@ -44,5 +45,20 @@ func TestSameDocumentRequiresMatchingKindAndBytes(t *testing.T) {
 	v.Mode = 1
 	if p.SameDocument(v, true) || !s.SameDocument(v, false) {
 		t.Fatal("forced source")
+	}
+}
+
+func TestPlacementClassifiesMissingAndInvalidPositions(t *testing.T) {
+	pose, opts := filebodyview.Reading{}, filereading.DiffOptions{}
+	s := New()
+	if v := s.Placement("source", 1, pose, opts); v.Missing != "当前正文没有该行" || v.Failure != nil {
+		t.Fatal(v)
+	}
+	s = s.WithModel(textModel(t))
+	if v := s.Placement("source", 1, pose, opts); v.Missing != "" || v.Failure != nil || !v.Position.Reveal {
+		t.Fatal(v)
+	}
+	if v := s.Placement("source", -1, pose, opts); v.Missing != "" || v.Failure == nil {
+		t.Fatal(v)
 	}
 }

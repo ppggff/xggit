@@ -11,7 +11,9 @@ import (
 	"strings"
 	"testing"
 	"time"
+	undostack "xggit/internal/feature/undo"
 	"xggit/internal/workspacecodec"
+	"xggit/internal/workspacesnapshot"
 
 	"xggit/internal/collaboration"
 	"xggit/internal/feature/export"
@@ -184,7 +186,11 @@ func BenchmarkWorkspaceSnapshotLargeTrail(b *testing.B) {
 	}
 
 	for i := range 75 {
-		p.commit.OID = fmt.Sprintf("%040x", i)
+		{
+			updatedCommit := p.Commit()
+			updatedCommit.OID = fmt.Sprintf("%040x", i)
+			p.installPageState(p.WithCommit(updatedCommit))
+		}
 		s.navigation = pushVisit(s.navigation, currentVisit(p))
 	}
 	data, err := a.workspaceSnapshot()
@@ -226,9 +232,9 @@ func TestUndoReceiptKeyKeepsPreBoundaryPayloadShape(t *testing.T) {
 		t.Fatal(err)
 	}
 	u := old.Sessions[0].Undo[0]
-	command := undoCommand{kind: u.Kind, pageID: u.PageID, worktree: u.Worktree, before: u.Before, after: u.After, bookmark: u.Bookmark, wasStarred: u.WasStarred, starIndex: u.StarIndex, closed: u.Closed, index: u.Index}
+	command := undoCommand{Stored: savedUndo{Kind: u.Kind, PageID: u.PageID, Worktree: u.Worktree, Before: u.Before, After: u.After, Bookmark: u.Bookmark, WasStarred: u.WasStarred, StarIndex: u.StarIndex, Closed: u.Closed, Index: u.Index}}
 	// The key that receipts in saved workspaces already name.
-	if undoPayloadKey(command) != "d45f93cf0d4addd99070bad6aaab72a09ce86431df020a6a40898b43cd4518fd" {
+	if undostack.Key(command) != "d45f93cf0d4addd99070bad6aaab72a09ce86431df020a6a40898b43cd4518fd" {
 		t.Fatal("existing receipt association was invalidated")
 	}
 }
@@ -301,7 +307,7 @@ func TestTabBoundaryFrozenV2Restart(t *testing.T) {
 	}
 	before := a.collaboration.store.Snapshot()
 	first := installNext(a)
-	if first.current().id != "todo-a" || a.startup.PendingCount() != 1 || a.startup.Active() != want.ActiveRepo {
+	if first.current().ID() != "todo-a" || a.startup.PendingCount() != 1 || a.startup.Active() != want.ActiveRepo {
 		t.Fatal("fixture did not reach partial startup")
 	}
 	if err := a.checkpoint(true); err != nil {
@@ -323,7 +329,7 @@ func TestTabBoundaryFrozenV2Restart(t *testing.T) {
 	}
 	for i, saved := range want.Sessions {
 		s := installNext(b)
-		if s.repo.Location() != saved.Path || s.pages.Len() != len(saved.Pages) || s.current().id != saved.Pages[saved.Active].PageID {
+		if s.repo.Location() != saved.Path || s.pages.Len() != len(saved.Pages) || s.current().ID() != saved.Pages[saved.Active].PageID {
 			t.Fatalf("wrong repository, page order or selection at %d", i)
 		}
 		for j, expected := range saved.Pages {
@@ -338,27 +344,36 @@ func TestTabBoundaryFrozenV2Restart(t *testing.T) {
 			if expected.Inputs != nil {
 				expectedInputs = *expected.Inputs
 			}
-			if p.id != expected.PageID || p.parkedReading().TopCommit != expected.TopCommit || p.parkedReading().Query.Text != expected.Query.Text ||
+			if p.ID() != expected.PageID || p.parkedReading().TopCommit != expected.TopCommit || p.parkedReading().Query.Text != expected.Query.Text ||
 				!reflect.DeepEqual(actualInputs, expectedInputs) || p.notes.Editing() != expected.Collaboration.Editing ||
 				p.todoListValue() != expected.Collaboration.List() {
 				t.Fatalf("lost cold reading or draft on %s, got input %q, editing %q, list %+v", expected.PageID, p.timeline.Draft().Text(), p.notes.Editing(), p.todoListValue())
 			}
 			if editing := p.notes.Editing(); editing != "" {
 				draft := b.collaborationModel(s, p, false, nil).Draft
-				if draft.Body != "private "+p.id {
-					t.Fatalf("restored editor %s displayed %q", p.id, draft.Body)
+				if draft.Body != "private "+p.ID() {
+					t.Fatalf("restored editor %s displayed %q", p.ID(), draft.Body)
 				}
 			}
 		}
 		for _, expected := range saved.WorkPages {
 			p := s.workPages[expected.Path]
-			if p == nil || p.parkedReading() == nil || p.id != expected.PageID || p.parkedReading().TopCommit != expected.TopCommit || p.timeline.Draft().Text() != expected.Inputs.Text {
+			if p == nil || p.parkedReading() == nil || p.ID() != expected.PageID || p.parkedReading().TopCommit != expected.TopCommit || p.timeline.Draft().Text() != expected.Inputs.Text {
 				t.Fatalf("hidden worktree page lost: %s", expected.PageID)
 			}
 		}
 	}
 	b.nextOpen()
-	if b.current().current().id != "todo-b" || a.commands.Len() != 0 || b.commands.Len() != 0 || !reflect.DeepEqual(b.collaboration.store.Snapshot(), before) {
+	if b.current().current().ID() != "todo-b" || a.commands.Len() != 0 || b.commands.Len() != 0 || !reflect.DeepEqual(b.collaboration.store.Snapshot(), before) {
 		t.Fatal("startup changed selection or replayed a command")
 	}
+}
+
+func encodeState(v workspaceState) workspacesnapshot.State {
+	return checkpoints.root.Encoded(workspaceRecord{workspaceState: &v})
+}
+func decodeState(wire workspacesnapshot.State) workspaceState {
+	var v workspaceState
+	checkpoints.root.Decode(&wire, &workspaceRecord{workspaceState: &v})
+	return v
 }

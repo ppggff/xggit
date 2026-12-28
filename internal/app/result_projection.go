@@ -31,22 +31,22 @@ func resultProjection(p *page) *resultProjectionIdentity {
 	var m rowset.Identity[gitread.Match]
 	chosen := p.search.Marked()
 	n, row := p.search.Count(), p.search.Row()
-	if p.kind == pagekind.Blame {
+	if p.Kind() == pagekind.Blame {
 		n, row = p.blame.Count(), p.blame.Row()
 		b = p.blame.Identity()
 	} else {
 		m = p.search.Identity()
 	}
-	if v.projection == 0 || v.blame != b || v.match != m || v.kind != p.kind || v.revision != p.sourceRev || v.path != p.currentPath || v.count != n || v.generation != p.primaryJob.Seq {
-		v.blame, v.match, v.kind, v.revision, v.path, v.count, v.generation = b, m, p.kind, p.sourceRev, p.currentPath, n, p.primaryJob.Seq
+	if v.projection == 0 || v.blame != b || v.match != m || v.kind != p.Kind() || v.revision != p.SourceRevision() || v.path != p.CurrentPath() || v.count != n || v.generation != p.primaryJob.Seq {
+		v.blame, v.match, v.kind, v.revision, v.path, v.count, v.generation = b, m, p.Kind(), p.SourceRevision(), p.CurrentPath(), n, p.primaryJob.Seq
 		v.projection++
 		v.selection = 0
 	}
 	if v.selection == 0 || v.modelRow != row || v.modelRevision != chosen.Revision() {
 		v.selection++
 		v.modelRow, v.modelRevision = row, chosen.Revision()
-		if p.kind != pagekind.Blame {
-			v.value = p.search.Summary(p.sourceRev)
+		if p.Kind() != pagekind.Blame {
+			v.value = p.search.Summary(p.SourceRevision())
 		}
 	}
 	return v

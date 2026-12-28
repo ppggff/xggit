@@ -48,7 +48,7 @@ func (d pageDestination) Module(revision, path string) {
 }
 func (d pageDestination) Pin() {
 	p := d.v.origin
-	q := newReadingPage(p.repo, "比较", p.pinnedReading())
+	q := newReadingPage(p.repo, "比较", p.Pinned(p.comparison().Commits()))
 	if d.a.addReadingPage(d.v.owner, q) {
 		d.a.readCommandDetail(d.e, q)
 	}
@@ -61,7 +61,7 @@ func (d pageDestination) Artifact(kind string) error {
 	return nil
 }
 func (d pageDestination) Results() {
-	if d.v.origin.kind == pagekind.Search {
+	if d.v.origin.Kind() == pagekind.Search {
 		d.a.selectedSearchTab(d.v.owner, d.v.origin)
 	} else {
 		d.a.selectedHistoryTab(d.v.owner, d.v.origin)

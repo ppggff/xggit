@@ -325,8 +325,12 @@ func TestFilePickerCommandsDoNotLookForARepository(t *testing.T) {
 
 func TestFilePickerStartsAtTheVersionThatIsShown(t *testing.T) {
 	a, p, wait := readingFixture(t)
-	shown := p.commit.Parents[0]
-	p.commit.OID = shown
+	shown := p.ParentAt(0)
+	{
+		updatedCommit := p.Commit()
+		updatedCommit.OID = shown
+		p.installPageState(p.WithCommit(updatedCommit))
+	}
 	readRun(t, a, wait, "navigation.files.open", cmdexec.Empty{})
 	if got := versionWindow(a).RevisionDraft; got != shown || got == p.repo.Head {
 		t.Fatal(got, shown)

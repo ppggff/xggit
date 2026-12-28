@@ -43,7 +43,7 @@ func (a *App) fileTreeScene(s *session, p *page) string {
 	return a.pageMountScene("files", s, detailMountPage(p))
 }
 func (a *App) fileTreeFrameToken(s *session, p *page) string {
-	return cmdkernel.Key([]any{a.fileTreeScene(s, p), a.navigationMenuToken(s), fileTreeToken(p), p.Comparison, p.mode, p.Side, p.Scope, p.currentPath, p.files.Options(), p.loadingSnapshot, p.detailJob.Seq, p.detailJob.Busy, p.fileJob.Seq, p.fileJob.Busy, p.treeJob.Seq, p.treeJob.Busy, p.treeJob.Err, p.files.Reading().Folder, p.files.Reading().Paused, a.tabLayouts[p.kind].revision, p.files.Place().Version})
+	return cmdkernel.Key([]any{a.fileTreeScene(s, p), a.navigationMenuToken(s), fileTreeToken(p), p.Comparison(), p.Mode(), p.Side(), p.Scope(), p.CurrentPath(), p.files.Options(), p.loadingSnapshot, p.detailJob.Seq, p.detailJob.Busy, p.fileJob.Seq, p.fileJob.Busy, p.treeJob.Seq, p.treeJob.Busy, p.treeJob.Err, p.files.Reading().Folder, p.files.Reading().Paused, a.tabLayouts[p.Kind()].Revision(), p.files.Place().Version})
 }
 func (a *App) fileTreeFrameValid(f fileTreeFrame) bool {
 	return !a.closing && f.owner != nil && f.page != nil && a.current() == f.owner && f.owner.current() == f.page && f.guard.Matches(a.historyOwnerGuard(f.owner, f.page)) && f.token == a.fileTreeFrameToken(f.owner, f.page)
@@ -52,15 +52,15 @@ func (a *App) projectFileTree(c *ui.Context, s *session, p *page) fileTreeFrame 
 	f := fileTreeFrame{owner: s, page: p, guard: a.historyOwnerGuard(s, p), scene: a.fileTreeScene(s, p), locale: c.Locale()}
 	f.token = a.fileTreeFrameToken(s, p)
 	text := func(key string) string { return tr(c, key) }
-	list, layout := a.displayedFiles(s, p), a.tabLayouts[p.kind]
+	list, layout := a.displayedFiles(s, p), a.tabLayouts[p.Kind()]
 	key := pageFocusKey(p, "file-filter")
 	values, actions := files.View(list, files.Frame{
-		Target: files.Target{Repository: p.repo.Identity(), Page: p.id},
-		Values: filetreeview.Values{NoRowHover: a.prefs.NoListHover("files"), Scene: f.scene, Token: f.token, Loading: p.loadingSnapshot, PendingRestore: p.restoreUnfinished() || p.placePending(),
-			TargetKey: cmdkernel.Key([]any{f.scene, p.repo.Location(), p.Comparison, p.mode, p.Side, p.Scope, p.files.Options().Order()}),
+		Target: files.Target{Repository: p.repo.Identity(), Page: p.ID()},
+		Values: filetreeview.Values{NoRowHover: a.prefs.NoListHover("files"), Scene: f.scene, Token: f.token, Loading: p.loadingSnapshot, PendingRestore: p.restoreUnfinished() || p.detail.PlacePending(),
+			TargetKey: cmdkernel.Key([]any{f.scene, p.repo.Location(), p.Comparison(), p.Mode(), p.Side(), p.Scope(), p.files.Options().Order()}),
 			Reading:   filetreeview.Reading{Rows: fileTreeRowsToken(p)}},
 		Input: key, Lifetime: a.textLifetime(key), Read: p.treeJob.Err,
-		Columns: tablecolumns.Columns(layout.Files), ColumnsVersion: layout.revision, Text: text,
+		Columns: tablecolumns.Columns(layout.Files), ColumnsVersion: layout.Revision(), Text: text,
 	})
 	f.actions = actions
 	// A comparison can change before its new tree arrives. Invalidate
@@ -104,16 +104,16 @@ func (a *App) fileTreeRowMenu(f fileTreeFrame, target string) ([]filetreeview.Me
 	text := localeText([]string{f.locale})
 	menu := files.Actions{}
 	item := func(label, id string, args fileMenuInput, disabled bool) filetreeview.MenuItem {
-		args.Repository, args.Page = p.repo.Identity(), p.id
+		args.Repository, args.Page = p.repo.Identity(), p.ID()
 		return menu.Item(label, id, args, disabled, false)
 	}
 	actions := func(side int) []filetreeview.MenuItem {
-		location := fileLocation(p, file, side)
+		location := p.LocationFor(p.repo, file, side)
 		historyRev, historyPath := location.Target(true)
 		blameRev, blamePath := location.Target(false)
 		return []filetreeview.MenuItem{
 			item(text("文件历史"), "file.history", fileMenuInput{Path: historyPath, Revision: historyRev}, !pages.ValidFile(p.repo.EmptyTree, historyRev, historyPath)),
-			item("Blame", "file.blame", fileMenuInput{Path: blamePath, Revision: blameRev}, !pages.ValidFile(p.repo.EmptyTree, blameRev, blamePath) || file.Mode == "160000" || file.Status == "submodule" || p.fileBody.Module() != nil && file.Path == p.currentPath),
+			item("Blame", "file.blame", fileMenuInput{Path: blamePath, Revision: blameRev}, !pages.ValidFile(p.repo.EmptyTree, blameRev, blamePath) || file.Mode == "160000" || file.Status == "submodule" || p.fileBody.Module() != nil && file.Path == p.CurrentPath()),
 		}
 	}
 	var items []filetreeview.MenuItem
@@ -127,8 +127,8 @@ func (a *App) fileTreeRowMenu(f fileTreeFrame, target string) ([]filetreeview.Me
 		return items, menu
 	}
 	items = append(items, filetreeview.MenuItem{Separator: true})
-	items = append(items, actions(fileNavigationSide(p))...)
-	if p.Scope != "conflicts" {
+	items = append(items, actions(p.FileNavigationSide(p.hasDiff()))...)
+	if p.Scope() != "conflicts" {
 		items = append(items, filetreeview.MenuItem{Label: text("新版本"), Children: actions(0)}, filetreeview.MenuItem{Label: text("旧版本"), Children: actions(1)})
 	}
 	return items, menu

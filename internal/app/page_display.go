@@ -5,45 +5,37 @@ package app
 
 import (
 	"fmt"
+	"xggit/internal/feature/pages"
 
 	"xggit/internal/cmdkernel"
 
 	"xggit/internal/gitread"
-	"xggit/internal/pagekind"
 )
 
+func (p *page) detailKey() pages.DetailKey {
+	return p.DetailKey(p.fileBody.Full(), p.timeline.Follow(), p.timeline.Criteria().Path)
+}
 func detailMatchesSnapshot(p *page) bool {
 	old := p.detail.shown
-	return old != nil && p.commit.OID == old.commit.OID && p.Comparison == old.Comparison && p.mode == old.mode && p.Scope == old.Scope && p.Side == old.Side && p.fileBody.Full() == old.fileBody.Full() && (p.kind != pagekind.File || p.onlyFile == old.onlyFile && p.timeline.Follow() == old.timeline.Follow() && p.timeline.Criteria().Path == old.timeline.Criteria().Path)
+	return old != nil && p.detailKey().Matches(old.detailKey())
 }
-
-// Context expansion, column layout and other display options do not change
-// which commit owns the current file. Do not discard completed reading for
-// those options merely because the presentation snapshot differs.
 func detailFileBelongsToSelection(p *page) bool {
 	old := p.detail.shown
-	return old == nil || p.commit.OID == old.commit.OID && p.Comparison == old.Comparison && p.Scope == old.Scope && p.mode == old.mode
+	return old == nil || p.Selection() == old.Selection()
 }
-
-// The selected target has no installed details yet. Commands that operate on
-// the selection must wait even when the previous snapshot is visible.
 func detailTargetPending(p *page) bool {
-	return p.detail.next.selected && !detailMatchesSnapshot(p)
+	return p.detail.TargetPending(func() bool { return detailMatchesSnapshot(p) })
 }
-
 func historyReadReplacesDetail(p *page) bool {
-	return p.primaryJob.Busy && (!hasHistory(p) || p.listTarget() != nil)
+	return p.HistoryReplacesDetail(p.primaryJob.Busy, p.listTarget() != nil)
 }
-
 func displayedDetailPage(p *page) *page {
-	// A same-target read must not remount a live composer under a snapshot's
-	// identity. The old immutable body remains installed until publication.
-	if p.notes.Editing() != "" && detailMatchesSnapshot(p) && p.currentPath == p.detail.shown.currentPath && !p.loadingSnapshot {
-		return p
-	}
-	pending := (p.detail.next.selected || p.detailJob.Busy || historyReadReplacesDetail(p) || p.fileJob.Busy && !detailMatchesSnapshot(p)) && p.detail.shown != nil
-	if pending && detailMatchesSnapshot(p) && p.currentPath == p.detail.shown.currentPath && p.detail.next.mode == nil {
-		return p.detail.shown
+	old := p.detail.shown
+	if old != nil && p.detail.DisplaySnapshot(pages.DetailDisplay{
+		SameDetail: detailMatchesSnapshot(p), SamePath: p.CurrentPath() == old.CurrentPath(), Editing: p.notes.Editing() != "",
+		Loading: p.loadingSnapshot, Busy: p.detailJob.Busy, ReplacingHistory: historyReadReplacesDetail(p),
+	}) {
+		return old
 	}
 	return p
 }
@@ -63,11 +55,7 @@ func detailMountPage(display *page) *page {
 }
 
 func hasDisplayedFile(p *page) bool {
-	return p.currentPath != "" && (p.fileBody.HasContent() || p.info.Notice() != "")
-}
-
-func renderedPreviewAvailable(p *page) bool {
-	return p.fileBody.CanPreview(p.currentPath, p.md != nil)
+	return p.CurrentPath() != "" && (p.fileBody.HasContent() || p.info.Notice() != "")
 }
 
 func (p *page) hasDiff() bool { return p != nil && p.fileBody.Model().HasPatch() }
@@ -77,20 +65,17 @@ func (p *page) hasImage() bool { return p != nil && p.fileBody.Image() != "" }
 func (p *page) hasSource() bool { return p != nil && p.fileBody.Model().HasSource() }
 
 func fileBodyPoseKey(p *page) string {
-	return cmdkernel.Key([]any{p.commandInstance, p.bodyDocumentVersion, p.currentPath, p.sourceRev, p.sourcePath, p.Comparison, p.mode, p.Side, p.Scope, fmt.Sprintf("%p", p.fileBody.Model())})
+	return cmdkernel.Key([]any{p.commandInstance, p.bodyDocumentVersion, p.CurrentPath(), p.SourceRevision(), p.SourcePath(), p.Comparison(), p.Mode(), p.Side(), p.Scope(), fmt.Sprintf("%p", p.fileBody.Model())})
 }
 
 func installFileIdentity(p *page, f gitread.File) {
 	stopPreviewResources(p)
 	p.dropMarkdownView()
-	p.pageState = p.withFile(f).withPath(f.Path).withPreview(0).withSource("", "")
+	p.installPageState(p.WithFile(f).WithPath(f.Path).WithPreview(0).WithSource("", ""))
 	p.clearBodyDocument()
 	p.installDetailState(p.info.WithNotice(""))
 }
 
 func (p *page) visibleWorkingCounts() map[string]int {
-	if p.kind != pagekind.Working || p.loadingSnapshot || p.detailJob.Busy || p.detailJob.Err != "" || p.externalDirty || p.refreshPending {
-		return nil
-	}
-	return p.info.Counts()
+	return p.WorkingCounts(pages.WorkingStatus{Loading: p.loadingSnapshot, Busy: p.detailJob.Busy, Failure: p.detailJob.Err, Dirty: p.externalDirty, RefreshPending: p.refreshPending}, p.info.Counts)
 }

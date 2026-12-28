@@ -19,12 +19,12 @@ func (a *App) locationRequestState(s *session) *UILocationRequest {
 			continue
 		}
 		v := locateOf(e)
-		state := &UILocationRequest{RequestID: e.Result.RequestID, Reference: v.reference, Commit: v.oid, SourcePageID: v.source.id, DestinationPageID: v.history.id, Phase: "locating"}
+		state := &UILocationRequest{RequestID: e.Result.RequestID, Reference: v.reference, Commit: v.oid, SourcePageID: v.source.ID(), DestinationPageID: v.history.ID(), Phase: "locating"}
 		if selectionOf(e) != nil && len(selectionOf(e).chosen) > 0 {
-			state.DestinationPageID = selectionOf(e).page.id
+			state.DestinationPageID = selectionOf(e).page.ID()
 			state.Commit = selectionOf(e).chosen[0].OID
 			state.Phase = "reading"
-			if !selectionOf(e).page.detail.next.selected && !selectionOf(e).page.detailJob.Busy && !selectionOf(e).page.fileJob.Busy {
+			if !selectionOf(e).page.detail.Next().Selected && !selectionOf(e).page.detailJob.Busy && !selectionOf(e).page.fileJob.Busy {
 				state.Phase = "ready"
 			}
 		}

@@ -126,3 +126,13 @@ func RememberAt(lists map[string][]Record, key string, record Record, now time.T
 	next[key] = Remember(lists[key], record, now)
 	return next
 }
+
+func ReplayRecord(records []Record, id string) (*Record, error) {
+	i := index(records, id)
+	if i < 0 {
+		return nil, fmt.Errorf("页面目标已变化，请重新选择")
+	}
+	v := records[i]
+	v.Query = v.Query.Whole()
+	return &v, nil
+}

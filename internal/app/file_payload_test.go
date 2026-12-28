@@ -24,14 +24,14 @@ func TestFilePayloadQueriesAndSideIdentity(t *testing.T) {
 	t.Cleanup(func() { diagnostic.Default = old })
 	// Old Git falls back to the existing per-entry queries.
 	probe := exec.Command("git", "-C", p.repo.Path, "cat-file", "-Z", "--batch-check=%(objectmode) %(objecttype) %(objectsize) %(objectname)")
-	probe.Stdin = strings.NewReader(p.Comparison.New + ":README.md\x00")
+	probe.Stdin = strings.NewReader(p.Comparison().New + ":README.md\x00")
 	metadata, probeErr := probe.Output()
 	fast := probeErr == nil && strings.HasPrefix(string(metadata), "100644 blob ")
 	for _, side := range []int{0, 1} {
 		// Repeating the load must read afresh; the size table is task-local.
 		for repeat := range 2 {
 			clearDiagnosticStoreFixture(t)
-			data, err := detailread.ReadFile(context.Background(), p.repo, detailread.FileRequest{Comparison: p.Comparison, Mode: 0, Side: side, Scope: "", File: gitread.File{Path: "README.md", Status: "M"}, Limit: gitread.MaxBlob, Strict: true})
+			data, err := detailread.ReadFile(context.Background(), p.repo, detailread.FileRequest{Comparison: p.Comparison(), Mode: 0, Side: side, Scope: "", File: gitread.File{Path: "README.md", Status: "M"}, Limit: gitread.MaxBlob, Strict: true})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -214,15 +214,15 @@ func TestFilePayloadMutableSourcesAndCanceledRead(t *testing.T) {
 
 func TestFileHistoryMissingBlobRetainsFileRow(t *testing.T) {
 	a, p, wait := readingFixture(t)
-	entry, e := p.repo.FileEntry(context.Background(), p.Comparison.New, "README.md")
+	entry, e := p.repo.FileEntry(context.Background(), p.Comparison().New, "README.md")
 	if e != nil {
 		t.Fatal(e)
 	}
 	if e := os.Remove(filepath.Join(p.repo.Common, "objects", entry.OID[:2], entry.OID[2:])); e != nil {
 		t.Fatal(e)
 	}
-	p.kind = "file"
-	p.onlyFile = true
+	p.installPageState(p.WithKind("file"))
+	p.installPageState(p.WithOnlyFile(true))
 	{
 		nextQuery := p.timeline.Query()
 		nextQuery.Path = "README.md"
@@ -230,8 +230,8 @@ func TestFileHistoryMissingBlobRetainsFileRow(t *testing.T) {
 	}
 	p.timeline = p.timeline.WithFollow(false)
 	readRun(t, a, wait, "detail.mode", compareExample{Mode: "tree"})
-	if p.files.Len() != 1 || p.currentPath != "README.md" || p.file.Mode != "100644" || !strings.Contains(p.info.Notice(), "对象不可用") {
-		t.Fatal("missing blob erased file-history row", p.files, p.currentPath, p.info.Notice())
+	if p.files.Len() != 1 || p.CurrentPath() != "README.md" || p.File().Mode != "100644" || !strings.Contains(p.info.Notice(), "对象不可用") {
+		t.Fatal("missing blob erased file-history row", p.files, p.CurrentPath(), p.info.Notice())
 	}
 }
 
@@ -250,7 +250,7 @@ func TestFixedFileSizeFallbackPreservesLimitsAndBytes(t *testing.T) {
 	oldGit := gitread.WithExecutor(context.Background(), gitread.Executor{Executable: wrapper})
 	for _, side := range []int{0, 1} {
 		for _, limit := range []int{9, gitread.MaxBlob} {
-			req := detailread.FileRequest{Comparison: p.Comparison, Side: side, File: gitread.File{Path: "README.md", Status: "M"}, Limit: limit, Strict: true}
+			req := detailread.FileRequest{Comparison: p.Comparison(), Side: side, File: gitread.File{Path: "README.md", Status: "M"}, Limit: limit, Strict: true}
 			got, err := detailread.ReadFile(context.Background(), p.repo, req)
 			if err != nil {
 				t.Fatal(err)
@@ -265,7 +265,7 @@ func TestFixedFileSizeFallbackPreservesLimitsAndBytes(t *testing.T) {
 		}
 	}
 	t.Setenv("XGGIT_QA_FAIL_DIFF", "1")
-	req := detailread.FileRequest{Comparison: p.Comparison, File: gitread.File{Path: "README.md", Status: "M"}, Limit: gitread.MaxBlob}
+	req := detailread.FileRequest{Comparison: p.Comparison(), File: gitread.File{Path: "README.md", Status: "M"}, Limit: gitread.MaxBlob}
 	ctx, cancel := context.WithTimeout(oldGit, 3*time.Second)
 	defer cancel()
 	failed, err := detailread.ReadFile(ctx, p.repo, req)

@@ -21,8 +21,8 @@ func blameOpenFixture(t *testing.T) (*App, *page, *page, chan func()) {
 	t.Helper()
 	a, h, q := historyReadFixture(t)
 	p := newPage(h.repo, "Blame", "blame")
-	p.sourceRev = h.repo.Head
-	p.currentPath = "README.md"
+	p.installPageState(p.WithRevision(h.repo.Head))
+	p.installPageState(p.WithPath("README.md"))
 	showBlameLines(p, []gitread.BlameLine{{Line: 1, OID: h.timeline.ID(1), Text: "first"}, {Line: 2, OID: h.timeline.ID(0), Text: "second"}})
 	p.blame = p.blame.WithRow(1)
 	a.current().pages.Append(p)
@@ -32,7 +32,7 @@ func blameOpenFixture(t *testing.T) (*App, *page, *page, chan func()) {
 
 func openBlame(t *testing.T, a *App, p *page, line string) cmdexec.Result {
 	t.Helper()
-	return a.ExecuteUICommand(a.pageCommandRequest("blame.open", string(cmdexec.EncodeArgs(searchExample{Page: p.id, Repository: p.repo.Identity(), Line: line}))))
+	return a.ExecuteUICommand(a.pageCommandRequest("blame.open", string(cmdexec.EncodeArgs(searchExample{Page: p.ID(), Repository: p.repo.Identity(), Line: line}))))
 }
 
 func TestBlameExecutionLoadedSelectionEffectsAndRequiredDetail(t *testing.T) {
@@ -51,7 +51,7 @@ func TestBlameExecutionLoadedSelectionEffectsAndRequiredDetail(t *testing.T) {
 			a.actions.SetEnabled(logging)
 			before := capturePage(h)
 			r := openBlame(t, a, p, "1")
-			if r.Status != "accepted" || r.Target.Owner.PageID != p.id || r.Target.Line != 1 || r.Target.ObjectIDs[0] != p.blame.Lines()[0].OID || a.current().current() != p || p.blame.SelectedLine() != 1 {
+			if r.Status != "accepted" || r.Target.Owner.PageID != p.ID() || r.Target.Line != 1 || r.Target.ObjectIDs[0] != p.blame.Lines()[0].OID || a.current().current() != p || p.blame.SelectedLine() != 1 {
 				t.Fatal(r)
 			}
 			if len(r.Receipts) != 1 || r.Receipts[0].Effects[0].Kind != "blame.line.selected" {
@@ -69,7 +69,7 @@ func TestBlameExecutionLoadedSelectionEffectsAndRequiredDetail(t *testing.T) {
 				t.Fatal(r)
 			}
 			got := finishHistorySelection(t, a, q, r)
-			if !reflect.DeepEqual(before, capturePage(h)) || a.current().current() == h || a.current().current().commit.OID != p.blame.Lines()[0].OID {
+			if !reflect.DeepEqual(before, capturePage(h)) || a.current().current() == h || a.current().current().CommitID() != p.blame.Lines()[0].OID {
 				t.Fatal("known location rewrote existing window")
 			}
 			if got.Status != "completed" || len(got.Receipts) != 4 || got.Receipts[3].Effects[0].Kind != "history.detail.ready" {
@@ -111,13 +111,13 @@ func TestBlameExecutionAsyncFrozenLineAndBackgroundCompletion(t *testing.T) {
 	p.blame = p.blame.WithRow(1) // The accepted attribution must remain the first row.
 	other := newPage(h.repo, "another", "blame")
 	a.current().pages.Append(other)
-	a.invokeCommand("page.activate", "test", cmdexec.Address{Page: a.current().pages.At(2).id})
+	a.invokeCommand("page.activate", "test", cmdexec.Address{Page: a.current().pages.At(2).ID()})
 	// Configuration changes cannot redirect continuation reads.
 	binding := a.commands.Execution(r.RequestID).Kernel.Binding
 	a.prefs.GitExecutable = "/missing/new-git"
 	got := finishHistorySelection(t, a, q, r)
-	if got.Status != "completed" || a.current().pages.At(a.current().pages.Len()-1).commit.OID != p.blame.Lines()[0].OID || a.current().current() != other || p.blame.SelectedLine() != 2 {
-		t.Fatal(got, h.commit.OID)
+	if got.Status != "completed" || a.current().pages.At(a.current().pages.Len()-1).CommitID() != p.blame.Lines()[0].OID || a.current().current() != other || p.blame.SelectedLine() != 2 {
+		t.Fatal(got, h.CommitID())
 	}
 	for _, task := range got.Tasks {
 		if task.Binding == nil || task.Binding.ConfigurationID != binding.Info().ConfigurationID {
@@ -149,10 +149,10 @@ func TestBlameExecutionOutsideFilterAndFailureKeepOriginalHistory(t *testing.T) 
 	r := openBlame(t, a, p, "1")
 	got := finishHistorySelection(t, a, q, r)
 	dest := a.current().current()
-	if got.Status != "completed" || dest == h || dest == p || dest.kind != "revision" || dest.commit.OID != p.blame.Lines()[0].OID || !reflect.DeepEqual(before.Query, h.timeline.Query()) || h.timeline.Len() != 0 {
+	if got.Status != "completed" || dest == h || dest == p || dest.Kind() != "revision" || dest.CommitID() != p.blame.Lines()[0].OID || !reflect.DeepEqual(before.Query, h.timeline.Query()) || h.timeline.Len() != 0 {
 		t.Fatal(got)
 	}
-	if got.Receipts[1].Effects[0].After.DestinationPageID != dest.id {
+	if got.Receipts[1].Effects[0].After.DestinationPageID != dest.ID() {
 		t.Fatal("missing destination")
 	}
 	// A missing object fails after applying the line, without changing history.
@@ -177,7 +177,7 @@ func TestBlameExecutionRejectsStaleOIDWithoutMutation(t *testing.T) {
 	old := p.blame.Row()
 	count := a.commands.Count()
 	token := a.UIState().Token
-	r := a.ExecuteUICommand(a.pageCommandRequest("blame.open", string(cmdexec.EncodeArgs(searchExample{Page: p.id, Line: "1", Target: p.blame.Lines()[1].OID}))))
+	r := a.ExecuteUICommand(a.pageCommandRequest("blame.open", string(cmdexec.EncodeArgs(searchExample{Page: p.ID(), Line: "1", Target: p.blame.Lines()[1].OID}))))
 	if r.Status != "rejected" || p.blame.Row() != old || a.UIState().Token != token || h.detailJob.Busy || a.commands.Count() != count {
 		t.Fatal(r)
 	}
@@ -190,13 +190,13 @@ func TestBlameOriginHoldsOnlyForTheSameLineOfTheSameResult(t *testing.T) {
 	if intent == nil || !a.liveLocationOrigin(intent).Matches(intent.originGuard) {
 		t.Fatal("the shown line was refused")
 	}
-	lines, path, revision, seq := p.blame.Lines(), p.currentPath, p.sourceRev, p.primaryJob.Seq
+	lines, path, revision, seq := p.blame.Lines(), p.CurrentPath(), p.SourceRevision(), p.primaryJob.Seq
 	show := func(lines []gitread.BlameLine) {
 		p.showBlame(blame.Target{Revision: revision, Path: path, Row: p.blame.Row()}, blame.ContentOf(path, lines))
 	}
 	for name, change := range map[string]func(){
-		"revision": func() { p.sourceRev = "other" },
-		"path":     func() { p.currentPath = "other" },
+		"revision": func() { p.installPageState(p.WithRevision("other")) },
+		"path":     func() { p.installPageState(p.WithPath("other")) },
 		"commit": func() {
 			other := slices.Clone(lines)
 			other[0].OID = "other"
@@ -214,7 +214,7 @@ func TestBlameOriginHoldsOnlyForTheSameLineOfTheSameResult(t *testing.T) {
 		if a.liveLocationOrigin(intent).Matches(intent.originGuard) {
 			t.Error("accepted another", name)
 		}
-		p.sourceRev, p.currentPath, p.primaryJob.Seq = revision, path, seq
+		p.State, p.primaryJob.Seq = p.WithRevision(revision).WithPath(path), seq
 		show(lines)
 		if !a.liveLocationOrigin(intent).Matches(intent.originGuard) {
 			t.Fatal("the fixture was not put back after", name)
@@ -270,7 +270,7 @@ func TestBlameExecutionCancelAndCloseSourceRejectLatePublication(t *testing.T) {
 			if frozen.Status != "canceled" || frozen.Error.Code != "page_closed" {
 				t.Fatal(frozen)
 			}
-			if stage == "detail" && (destination.detail.next.selected || destination.currentPath != "" || destination.detail.shown != nil || destination.commit.OID == "") {
+			if stage == "detail" && (destination.detail.Next().Selected || destination.CurrentPath() != "" || destination.detail.shown != nil || destination.CommitID() == "") {
 				t.Fatal("canceled source left stale pending content")
 			}
 			select {
@@ -321,7 +321,7 @@ func TestBlameExecutionDetailFailureKeepsAppliedSelectionAndRestoreSnapshot(t *t
 		t.Fatal("source restoration lost row/draft")
 	}
 	got := finishHistorySelection(t, a, q, r)
-	if got.Status != "failed" || len(got.Receipts) != 4 || got.Receipts[3].Effects[0].Kind != "history.detail.failed" || destination.commit.OID != p.blame.Lines()[0].OID || a.prefs.NavigatorRecent.Len() == 0 {
+	if got.Status != "failed" || len(got.Receipts) != 4 || got.Receipts[3].Effects[0].Kind != "history.detail.failed" || destination.CommitID() != p.blame.Lines()[0].OID || a.prefs.NavigatorRecent.Len() == 0 {
 		t.Fatal(got)
 	}
 	if a.commands.Count() != count {
@@ -336,13 +336,13 @@ func TestBlameExecutionExplicitOwnerAndOtherWorktreeAdmission(t *testing.T) {
 	a.sessions.SelectAt(1)
 	r := openBlame(t, a, p, "1")
 	got := finishHistorySelection(t, a, q, r)
-	if got.Status != "completed" || a.current() != unavailable || a.sessions.At(0).pages.At(a.sessions.At(0).pages.Len()-1).commit.OID != p.blame.Lines()[0].OID {
+	if got.Status != "completed" || a.current() != unavailable || a.sessions.At(0).pages.At(a.sessions.At(0).pages.Len()-1).CommitID() != p.blame.Lines()[0].OID {
 		t.Fatal("foreground blocked explicit owner", got)
 	}
 	a.sessions.SelectAt(0)
 	a.current().pages.SelectAt(1)
 	linked := filepath.Join(t.TempDir(), "linked")
-	creationGit(t, p.repo.Path, "worktree", "add", "--detach", linked, p.sourceRev)
+	creationGit(t, p.repo.Path, "worktree", "add", "--detach", linked, p.SourceRevision())
 	other, err := gitread.Open(context.Background(), linked)
 	if err != nil {
 		t.Fatal(err)
@@ -372,7 +372,7 @@ func TestBlameExecutionNewHistorySelectionDoesNotCancelOtherPage(t *testing.T) {
 	selected := selectHistory(t, a, h, historyChoiceInput{Mode: "replace", Commits: []string{loaded[0].OID}})
 	finishHistorySelection(t, a, q, selected)
 	old := finishHistorySelection(t, a, q, r)
-	if old.Status != "completed" || h.commit.OID != loaded[0].OID {
+	if old.Status != "completed" || h.CommitID() != loaded[0].OID {
 		t.Fatal("unrelated history selection affected blame navigation", old.Status)
 	}
 
@@ -387,7 +387,7 @@ func TestBlameExecutionPreservesDifferentPageProducer(t *testing.T) {
 	r := openBlame(t, a, p, "1")
 	got := finishHistorySelection(t, a, q, r)
 	previous := finishHistorySelection(t, a, q, old)
-	if got.Status != "completed" || previous.Status != "completed" || h.commit.OID != p.blame.Lines()[0].OID {
-		t.Fatal("independent page producers", got.Status, previous.Status, h.commit.OID, p.blame.Lines()[0].OID)
+	if got.Status != "completed" || previous.Status != "completed" || h.CommitID() != p.blame.Lines()[0].OID {
+		t.Fatal("independent page producers", got.Status, previous.Status, h.CommitID(), p.blame.Lines()[0].OID)
 	}
 }

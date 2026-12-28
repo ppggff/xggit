@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"github.com/egoist/mygo/ui"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -13,6 +12,8 @@ import (
 	"xggit/internal/cmdexec"
 	"xggit/internal/collaboration"
 	"xggit/internal/feature/discussion"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func TestCollaborationTypedAnchorsIndexAndLocation(t *testing.T) {
@@ -21,7 +22,7 @@ func TestCollaborationTypedAnchorsIndexAndLocation(t *testing.T) {
 	anchor := collaborationAnchor(p)
 	key := anchorEditor(anchor)
 	collabRun(t, a, p, "collaboration.view", collaboration.Request{Kind: "edit", Target: key})
-	r, cmd, err := discussion.DraftRequest(a.collaboration.snapshot(), a.collaborationSpace(a.current()), p.id, key)
+	r, cmd, err := discussion.DraftRequest(a.collaboration.snapshot(), a.collaborationSpace(a.current()), p.ID(), key)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -47,10 +48,10 @@ func TestCollaborationTypedAnchorsIndexAndLocation(t *testing.T) {
 	collabRun(t, a, q, "collaboration.view", collaboration.Request{Kind: "tag", Target: "comment"})
 	readRun(t, a, wait, "comment.locate", actionExample{Target: "thread:" + result.ID})
 	dest := a.current().current()
-	if dest != p || !dest.notes.Open() || dest.commit.OID != anchor.OID {
+	if dest != p || !dest.notes.Open() || dest.CommitID() != anchor.OID {
 		t.Fatal("source navigation failed")
 	}
-	if p.timeline.Draft().Text() != original.SearchText || p.currentPath != original.CurrentPath {
+	if p.timeline.Draft().Text() != original.SearchText || p.CurrentPath() != original.CurrentPath {
 		t.Fatal("source page changed")
 	}
 }
@@ -62,7 +63,7 @@ func TestCollaborationWorkingLocationAndStalePublish(t *testing.T) {
 	}
 	readRun(t, a, wait, "workspace.open", cmdexec.Empty{})
 	w := a.current().current()
-	readRun(t, a, wait, "page.activate", cmdexec.Address{Page: p.id})
+	readRun(t, a, wait, "page.activate", cmdexec.Address{Page: p.ID()})
 	readRun(t, a, wait, "workspace.open", cmdexec.Empty{})
 	readRun(t, a, wait, "workspace.open", cmdexec.Empty{})
 	if a.current().current() != w || a.current().pages.Len() != 2 {
@@ -82,7 +83,7 @@ func TestCollaborationWorkingLocationAndStalePublish(t *testing.T) {
 		t.Fatal("patch leaked into key")
 	}
 	collabRun(t, a, w, "collaboration.view", collaboration.Request{Kind: "edit", Target: key})
-	r, cmd, err := discussion.DraftRequest(a.collaboration.snapshot(), a.collaborationSpace(a.current()), w.id, key)
+	r, cmd, err := discussion.DraftRequest(a.collaboration.snapshot(), a.collaborationSpace(a.current()), w.ID(), key)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -97,12 +98,12 @@ func TestCollaborationWorkingLocationAndStalePublish(t *testing.T) {
 	json.Unmarshal(b, &result)
 	readRun(t, a, wait, "comment.locate", actionExample{Target: "thread:" + result.ID})
 	dest := a.current().current()
-	if dest != w || !dest.notes.Expanded(key) || dest.currentPath != "other.txt" {
-		t.Fatal("expected live worktree location", dest.kind, dest.currentPath)
+	if dest != w || !dest.notes.Expanded(key) || dest.CurrentPath() != "other.txt" {
+		t.Fatal("expected live worktree location", dest.Kind(), dest.CurrentPath())
 	}
-	readRun(t, a, wait, "page.activate", cmdexec.Address{Page: w.id})
+	readRun(t, a, wait, "page.activate", cmdexec.Address{Page: w.ID()})
 	collabRun(t, a, w, "collaboration.view", collaboration.Request{Kind: "edit", Target: key})
-	r, cmd, _ = discussion.DraftRequest(a.collaboration.snapshot(), a.collaborationSpace(a.current()), w.id, key)
+	r, cmd, _ = discussion.DraftRequest(a.collaboration.snapshot(), a.collaborationSpace(a.current()), w.ID(), key)
 	r.Body = "draft retained"
 	collabRun(t, a, w, "collaboration.draft", r)
 	os.WriteFile(filepath.Join(w.repo.Path, "other.txt"), []byte("changed after draft\n"), 0600)
@@ -115,7 +116,7 @@ func TestCollaborationWorkingLocationAndStalePublish(t *testing.T) {
 	}
 	readRun(t, a, wait, "comment.locate", actionExample{Target: "thread:" + result.ID})
 	page := a.current().current()
-	if page.kind != "working" || !page.notes.HistoryOpen() || page.notes.HistoryThread() != result.ID {
+	if page.Kind() != "working" || !page.notes.HistoryOpen() || page.notes.HistoryThread() != result.ID {
 		t.Fatal("missing history destination")
 	}
 	for range 2 {
@@ -128,7 +129,7 @@ func TestCollaborationWorkingLocationAndStalePublish(t *testing.T) {
 	if history.History != 1 || history.Locations[result.ID].Status != "history" {
 		t.Fatalf("incorrect history state: %#v", history)
 	}
-	deleteRequest := collaboration.Request{Target: result.ID, ExpectedRevision: result.Revision, Repository: a.repositoryCommandKey(a.current()), Page: page.id}
+	deleteRequest := collaboration.Request{Target: result.ID, ExpectedRevision: result.Revision, Repository: a.repositoryCommandKey(a.current()), Page: page.ID()}
 	if got := a.submitCollaboration("thread.delete", deleteRequest); got.Status != "rejected" {
 		t.Fatal("deleted without confirmation", got.Status)
 	}
@@ -165,7 +166,7 @@ func TestCollaborationWorkingEmptyScopeAndOverview(t *testing.T) {
 		t.Helper()
 		key := anchorEditor(anchor)
 		collabRun(t, a, w, "collaboration.view", collaboration.Request{Kind: "edit", Target: key})
-		draft, cmd, err := discussion.DraftRequest(a.collaboration.snapshot(), a.collaborationSpace(s), w.id, key)
+		draft, cmd, err := discussion.DraftRequest(a.collaboration.snapshot(), a.collaborationSpace(s), w.ID(), key)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -209,10 +210,10 @@ func TestCollaborationWorkingEmptyScopeAndOverview(t *testing.T) {
 	readRun(t, a, wait, "comment.locate", actionExample{Target: "thread:" + empty})
 	dest := s.current()
 	m = a.collaborationModel(s, dest, true, nil)
-	if dest.Scope != "staged" || dest.notes.HistoryOpen() || len(m.Threads) != 1 || m.Threads[0].ID != empty || len(m.WorkingOrigins) != 0 {
-		t.Fatalf("empty scope lost its comment after locating: %s %+v", dest.Scope, m)
+	if dest.Scope() != "staged" || dest.notes.HistoryOpen() || len(m.Threads) != 1 || m.Threads[0].ID != empty || len(m.WorkingOrigins) != 0 {
+		t.Fatalf("empty scope lost its comment after locating: %s %+v", dest.Scope(), m)
 	}
-	readRun(t, a, wait, "page.activate", cmdexec.Address{Page: w.id})
+	readRun(t, a, wait, "page.activate", cmdexec.Address{Page: w.ID()})
 	if err := os.WriteFile(path, []byte("new\n"), 0600); err != nil {
 		t.Fatal(err)
 	}
@@ -299,7 +300,7 @@ func TestCollaborationWorkingRenameAndLinkedWorktreeIsolation(t *testing.T) {
 	}
 	key := anchorEditor(anchor)
 	collabRun(t, a, w, "collaboration.view", collaboration.Request{Kind: "edit", Target: key})
-	draft, id, err := discussion.DraftRequest(a.collaboration.snapshot(), a.collaborationSpace(s), w.id, key)
+	draft, id, err := discussion.DraftRequest(a.collaboration.snapshot(), a.collaborationSpace(s), w.ID(), key)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -312,7 +313,7 @@ func TestCollaborationWorkingRenameAndLinkedWorktreeIsolation(t *testing.T) {
 		t.Fatal("publish", published.Status, published.Error, err)
 	}
 	collabRun(t, a, w, "collaboration.view", collaboration.Request{Kind: "edit", Target: key})
-	draft, _, err = discussion.DraftRequest(a.collaboration.snapshot(), a.collaborationSpace(s), w.id, key)
+	draft, _, err = discussion.DraftRequest(a.collaboration.snapshot(), a.collaborationSpace(s), w.ID(), key)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -322,7 +323,7 @@ func TestCollaborationWorkingRenameAndLinkedWorktreeIsolation(t *testing.T) {
 	git(p.repo.Path, "mv", "--", "other.txt", "renamed.txt")
 	write(filepath.Join(p.repo.Path, "renamed.txt"), "New first line\n"+changed)
 	git(p.repo.Path, "add", "--", "renamed.txt")
-	readRun(t, a, wait, "worktree.activate", tabExample{Path: linked, Repository: s.repo.Identity(), Page: w.id})
+	readRun(t, a, wait, "worktree.activate", tabExample{Path: linked, Repository: s.repo.Identity(), Page: w.ID()})
 	readRun(t, a, wait, "workspace.open", cmdexec.Empty{})
 	b := s.current()
 	readRun(t, a, wait, "comparison.configure", compareExample{Scope: "staged"})
@@ -332,8 +333,8 @@ func TestCollaborationWorkingRenameAndLinkedWorktreeIsolation(t *testing.T) {
 	}
 	readRun(t, a, wait, "comment.locate", actionExample{Target: "thread:" + result.ID})
 	dest := s.current()
-	if dest.repo.Location() != anchor.Worktree || dest.currentPath != "renamed.txt" || dest.notes.HistoryOpen() {
-		t.Fatal("location did not open the renamed file in worktree A", dest.repo.Location(), dest.currentPath)
+	if dest.repo.Location() != anchor.Worktree || dest.CurrentPath() != "renamed.txt" || dest.notes.HistoryOpen() {
+		t.Fatal("location did not open the renamed file in worktree A", dest.repo.Location(), dest.CurrentPath())
 	}
 	located := wait(collabRun(t, a, dest, "collaboration.view", collaboration.Request{Kind: "history-toggle"}))
 	if located.Status != "completed" {
@@ -343,7 +344,7 @@ func TestCollaborationWorkingRenameAndLinkedWorktreeIsolation(t *testing.T) {
 	if row.Status != "current" || row.Path != "renamed.txt" || row.Line != 13 {
 		t.Fatal("renamed file found the wrong line", row)
 	}
-	if a.collaboration.snapshot().Drafts[draft.DraftID].Body != draft.Body || b.currentPath != "other.txt" {
+	if a.collaboration.snapshot().Drafts[draft.DraftID].Body != draft.Body || b.CurrentPath() != "other.txt" {
 		t.Fatal("location changed the original draft or the source worktree page")
 	}
 }
@@ -385,8 +386,8 @@ func TestCollaborationLineCreationAndBranchFilter(t *testing.T) {
 	}
 	readRun(t, a, wait, "comment.locate", actionExample{Target: "thread:" + result.ID})
 	dest := a.current().current()
-	if dest != p || !dest.notes.Expanded(anchorEditor(anchor)) || dest.currentPath != "other.txt" || !dest.hasDiff() {
-		t.Fatal("line source not restored", dest.currentPath)
+	if dest != p || !dest.notes.Expanded(anchorEditor(anchor)) || dest.CurrentPath() != "other.txt" || !dest.hasDiff() {
+		t.Fatal("line source not restored", dest.CurrentPath())
 	}
 	if len(dest.fileBodyReadingValue().Diff.Sides[1].Selections) == 0 {
 		t.Fatal("missing line selection")
@@ -469,8 +470,8 @@ func TestCollaborationComparisonAnchorRoundTrip(t *testing.T) {
 	json.Unmarshal(b, &result)
 	readRun(t, a, wait, "comment.locate", actionExample{Target: "thread:" + result.ID})
 	dest := a.current().current()
-	if dest != q || dest.Comparison.Old != old || dest.Comparison.New != next {
-		t.Fatal(dest.Comparison)
+	if dest != q || dest.Comparison().Old != old || dest.Comparison().New != next {
+		t.Fatal(dest.Comparison())
 	}
 	if !dest.notes.Open() {
 		t.Fatal("comparison discussion not opened")

@@ -50,8 +50,8 @@ func localeText(tags []string) func(string) string {
 }
 
 func (a *App) pageTitle(p *page) string {
-	h := pagekind.Heading{Title: p.title, Path: p.currentPath}
-	traits := p.kind.Traits()
+	h := pagekind.Heading{Title: p.Title(), Path: p.CurrentPath()}
+	traits := p.Kind().Traits()
 	if traits.TagObject && p.tagContent.Raw() {
 		h.RawTag, h.TagLabel, h.TagID = true, p.tagContent.Label(), a.short(p.tagContent.Info().OID)
 	}
@@ -60,7 +60,7 @@ func (a *App) pageTitle(p *page) string {
 			h.Pair, h.Old, h.New = true, a.short(pair.Old), a.short(pair.New)
 		}
 	}
-	return p.kind.Heading(h, a.tr)
+	return p.Kind().Heading(h, a.tr)
 }
 
 func (a *App) short(id string) string {

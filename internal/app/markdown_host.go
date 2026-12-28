@@ -43,7 +43,7 @@ func (a *App) markdownProjection(p *page) markdownview.Snapshot {
 	return markdownview.New(v, headings, blocks)
 }
 func (a *App) markdownOwner(p *page) markdownview.Owner {
-	owner := markdownview.Owner{Page: p.id, Instance: p.commandInstance, Body: strconv.FormatUint(p.markdownInstance, 10), Path: p.currentPath, Revision: p.sourceRev}
+	owner := markdownview.Owner{Page: p.ID(), Instance: p.commandInstance, Body: strconv.FormatUint(p.markdownInstance, 10), Path: p.CurrentPath(), Revision: p.SourceRevision()}
 	if s := a.sessionForPage(p); s != nil {
 		owner.Repository = a.repositoryCommandKey(s)
 		if a.foregroundPage(s, p) {

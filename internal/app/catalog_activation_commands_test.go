@@ -371,8 +371,8 @@ func TestCatalogActivationLaterPublicNavigationABACancelsFocus(t *testing.T) {
 			q := fileSelectionQueue(a)
 			r := a.ExecuteUICommand(a.pageCommandRequest("catalog.activate", `{"repository":"`+ref.SourceID+`"}`))
 			if mode == "page" {
-				catalogRun(t, a, "page.activate", map[string]any{"page": p2.id})
-				catalogRun(t, a, "page.activate", map[string]any{"page": p1.id})
+				catalogRun(t, a, "page.activate", map[string]any{"page": p2.ID()})
+				catalogRun(t, a, "page.activate", map[string]any{"page": p1.ID()})
 			} else {
 				catalogRun(t, a, "repo.activate", map[string]any{"repository": r2.Identity()})
 				catalogRun(t, a, "repo.activate", map[string]any{"repository": r1.Identity()})
@@ -512,10 +512,10 @@ func TestCatalogActivationTagPrimaryRequiresActualOwnedRead(t *testing.T) {
 			}
 			s := a.current()
 			shown := newPage(p.repo, "owned tag", "tag")
-			shown.sourceRev = p.repo.Head
+			shown.installPageState(shown.WithRevision(p.repo.Head))
 			shown.nameTag("refs/tags/catalog-owned-tag")
 			if mode == "failure" {
-				shown.sourceRev = strings.Repeat("d", 40)
+				shown.installPageState(shown.WithRevision(strings.Repeat("d", 40)))
 			}
 			s.pages.Append(shown)
 			s.pages.SelectAt(1)
@@ -584,8 +584,8 @@ func TestCatalogActivationTreeContentFailureCannotDismissOriginalPanel(t *testin
 	s := a.current()
 	s.repo, p.repo = rr, rr
 	comparison := newPage(p.repo, "saved tree comparison", "compare")
-	comparison.Comparison = gitread.Comparison{Old: p.repo.Head, New: p.repo.Head}
-	comparison.currentPath, comparison.mode = "broken-module", 1
+	comparison.installPageState(comparison.WithComparison(gitread.Comparison{Old: p.repo.Head, New: p.repo.Head}))
+	comparison.installPageState(comparison.WithPath("broken-module").WithMode(1))
 	s.pages.Append(comparison)
 	s.pages.SelectAt(1)
 	catalogRun(t, a, "catalog.close", map[string]any{"repository": ref.SourceID})

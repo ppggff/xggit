@@ -83,11 +83,11 @@ func TestSidebarSelectedModeInvalidatesOnScopeChange(t *testing.T) {
 		t.Fatalf("selected scope: %d", n)
 	}
 	selected := a.sidebarProjectionToken(s)
-	p.kind = "file"
+	p.installPageState(p.WithKind("file"))
 	if n := count(); n != 0 || a.sidebarProjectionToken(s) == selected {
 		t.Fatalf("fixed page reused selected references: count=%d", n)
 	}
-	p.kind = "history"
+	p.installPageState(p.WithKind("history"))
 	if n := count(); n != 1 {
 		t.Fatalf("dynamic scope lost: %d", n)
 	}
@@ -118,7 +118,7 @@ func TestSidebarSelectedModeFollowsHistoryScope(t *testing.T) {
 	if visible(main) || !visible(topic) {
 		t.Fatal("selected scope did not filter branches")
 	}
-	result := a.ExecuteUICommand(a.pageExportRequest("tree.expand", treeExample{Tree: "sidebar", Page: p.id, Expanded: cmdexec.Bool(false), ProjectionToken: token}))
+	result := a.ExecuteUICommand(a.pageExportRequest("tree.expand", treeExample{Tree: "sidebar", Page: p.ID(), Expanded: cmdexec.Bool(false), ProjectionToken: token}))
 	if result.Status != "rejected" || !visible(topic) {
 		t.Fatal("accepted expansion for stale scope", result.Status)
 	}

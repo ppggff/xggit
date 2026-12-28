@@ -31,7 +31,7 @@ func locationFixture(t *testing.T) (*App, *page, chan func()) {
 	return a, p, q
 }
 func runLocation(a *App, p *page, target string) cmdexec.Result {
-	return a.ExecuteUICommand(a.pageCommandRequest("history.locate", string(cmdexec.EncodeArgs(tabExample{Repository: p.repo.Identity(), Page: p.id, Worktree: p.repo.Path, Target: target}))))
+	return a.ExecuteUICommand(a.pageCommandRequest("history.locate", string(cmdexec.EncodeArgs(tabExample{Repository: p.repo.Identity(), Page: p.ID(), Worktree: p.repo.Path, Target: target}))))
 }
 
 func TestHistoryLocationLoadedReferencesPreserveWindowAndVisitKind(t *testing.T) {
@@ -103,11 +103,11 @@ func TestHistoryLocationFreezesAcceptedRefAndBindingInBackground(t *testing.T) {
 	git(head) // The live ref moves after acceptance; this execution keeps parent.
 	other := newPage(p.repo, "other", "compare")
 	s.pages.Append(other)
-	a.invokeCommand("page.activate", "test", cmdexec.Address{Page: s.pages.At(1).id})
+	a.invokeCommand("page.activate", "test", cmdexec.Address{Page: s.pages.At(1).ID()})
 	a.prefs.GitExecutable = "/missing/new-git"
 	got := finishHistorySelection(t, a, q, r)
-	if got.Status != "completed" || p.commit.OID != parent || s.current() != other {
-		t.Fatal(got, p.commit.OID)
+	if got.Status != "completed" || p.CommitID() != parent || s.current() != other {
+		t.Fatal(got, p.CommitID())
 	}
 	for _, task := range got.Tasks {
 		if task.Binding == nil || task.Binding.ConfigurationID != binding.ConfigurationID {
@@ -135,7 +135,7 @@ func TestHistoryLocationPureAdmissionAndExplicitBackgroundOwner(t *testing.T) {
 	a.sessions.SelectAt(1)
 	r := runLocation(a, p, "refs/heads/location")
 	got := finishHistorySelection(t, a, q, r)
-	if got.Status != "completed" || a.current() != unavailable || p.commit.OID != a.sessions.At(0).refs[0].OID {
+	if got.Status != "completed" || a.current() != unavailable || p.CommitID() != a.sessions.At(0).refs[0].OID {
 		t.Fatal(got)
 	}
 }
@@ -172,7 +172,7 @@ func TestHistoryLocationSidebarAndPaletteAreSingleExecutions(t *testing.T) {
 				result, _ = a.UICommandResult(record.Command.RequestID)
 				var args feature.Destination
 				json.Unmarshal(record.Command.Arguments, &args)
-				if record.Command.ID != "history.locate" || args.Repository == "" || args.Page != p.id || args.Revision != s.refs[0].OID {
+				if record.Command.ID != "history.locate" || args.Repository == "" || args.Page != p.ID() || args.Revision != s.refs[0].OID {
 					t.Fatal("pointer-only candidate", record.Command)
 				}
 			}
@@ -215,10 +215,10 @@ func TestTagPageKeepsItsNameWhenItsSearchTextChanges(t *testing.T) {
 		t.Fatal(done)
 	}
 	p := s.current()
-	if p.kind != "tag" || p.tag.Name() != name {
-		t.Fatal(p.kind, p.tag.Name())
+	if p.Kind() != "tag" || p.tag.Name() != name {
+		t.Fatal(p.Kind(), p.tag.Name())
 	}
-	r = a.ExecuteUICommand(a.pageCommandRequest("history.search", `{"kind":"ref","query":"refs/heads/location","page":"`+p.id+`"}`))
+	r = a.ExecuteUICommand(a.pageCommandRequest("history.search", `{"kind":"ref","query":"refs/heads/location","page":"`+p.ID()+`"}`))
 	if done := finishHistorySelection(t, a, q, r); done.Status != "completed" || p.timeline.Draft().Text() != "refs/heads/location" {
 		t.Fatal(done, p.timeline.Draft().Text())
 	}
@@ -242,7 +242,7 @@ func TestPageOpenLocationAfterNavigationRoundTrip(t *testing.T) {
 			var away, back cmdexec.Address
 			if route == "page.activate" {
 				readRun(t, a, wait, "todo.open", cmdexec.Empty{})
-				away, back = cmdexec.Address{Page: s.current().id}, cmdexec.Address{Page: origin.id}
+				away, back = cmdexec.Address{Page: s.current().ID()}, cmdexec.Address{Page: origin.ID()}
 			} else {
 				other := openOtherNavigationRepo(t, a, wait)
 				away, back = cmdexec.Address{Repository: other.repo.Identity()}, cmdexec.Address{Repository: origin.repo.Identity()}
@@ -265,11 +265,11 @@ func TestPageOpenLocationAfterNavigationRoundTrip(t *testing.T) {
 			readRun(t, a, wait, route, back)
 			done := wait(request)
 			if done.Status != "completed" || a.current() != s || s.current() != origin || s.pages.Len() != count+1 {
-				t.Fatalf("late location %s, foreground %s, pages %d", done.Status, s.current().kind, s.pages.Len())
+				t.Fatalf("late location %s, foreground %s, pages %d", done.Status, s.current().Kind(), s.pages.Len())
 			}
 			dest := s.pages.At(count)
 			facts := presentationFacts(done, "history.location.applied")
-			if dest.kind != "revision" || dest.commit.OID != target || len(facts) != 1 || facts[0].After.DestinationPageID != dest.id {
+			if dest.Kind() != "revision" || dest.CommitID() != target || len(facts) != 1 || facts[0].After.DestinationPageID != dest.ID() {
 				t.Fatal("background location lost its result or receipt", done)
 			}
 		})
@@ -296,7 +296,7 @@ func TestHistoryLocationOutsideFilterSupersessionAndRestore(t *testing.T) {
 	r := runLocation(a, p, parent)
 	got := finishHistorySelection(t, a, q, r)
 	dest := s.current()
-	if got.Status != "completed" || dest == p || dest.kind != "revision" || dest.commit.OID != parent || !reflect.DeepEqual(p.timeline.Query(), applied) {
+	if got.Status != "completed" || dest == p || dest.Kind() != "revision" || dest.CommitID() != parent || !reflect.DeepEqual(p.timeline.Query(), applied) {
 		t.Fatal(got)
 	}
 	if a.prefs.NavigatorRecent.At(0).PageKind != "revision" {
@@ -310,7 +310,7 @@ func TestHistoryLocationOutsideFilterSupersessionAndRestore(t *testing.T) {
 	fresh := runLocation(a, p, head)
 	latest := finishHistorySelection(t, a, q, fresh)
 	canceled, _ := a.UICommandResult(old.RequestID)
-	if canceled.Status != "canceled" || latest.Status != "completed" || s.current() != p || p.commit.OID != head {
+	if canceled.Status != "canceled" || latest.Status != "completed" || s.current() != p || p.CommitID() != head {
 		t.Fatal(canceled, latest)
 	}
 	// A snapshot installs the actual result and draft; no execution is saved.
@@ -334,7 +334,7 @@ func TestHistoryLocationOutsideFilterSupersessionAndRestore(t *testing.T) {
 			t.Fatal("restore timed out")
 		}
 	}
-	if target.commit.OID != head || target.timeline.Draft().Text() != "unsent C" || b.commands.Count() != 0 || !reflect.DeepEqual(before, b.prefs.NavigatorRecent) {
+	if target.CommitID() != head || target.timeline.Draft().Text() != "unsent C" || b.commands.Count() != 0 || !reflect.DeepEqual(before, b.prefs.NavigatorRecent) {
 		t.Fatal("restore replayed location")
 	}
 	owner.stop()
@@ -359,23 +359,23 @@ func TestHistoryLocationFormLeavesReferenceCASOptional(t *testing.T) {
 		t.Fatal("implicit CAS serialized", string(raw))
 	}
 	r := a.ExecuteUICommand(a.pageCommandRequest("history.locate", string(raw)))
-	if got := finishHistorySelection(t, a, q, r); got.Status != "completed" || p.commit.OID != a.current().refs[0].OID {
+	if got := finishHistorySelection(t, a, q, r); got.Status != "completed" || p.CommitID() != a.current().refs[0].OID {
 		t.Fatal(got)
 	}
 	// An explicit CAS is still a saved form draft, never automatically executed.
-	panel.State = panel.WithField("revision", p.commit.OID)
+	panel.State = panel.WithField("revision", p.CommitID())
 	saved := a.snapshotCommandPanel()
 	var decoded savedCommandPanel
 	data, _ := json.Marshal(saved)
 	if err := json.Unmarshal(data, &decoded); err != nil {
 		t.Fatal(err)
 	}
-	if decoded.Values["revision"] != p.commit.OID {
+	if decoded.Values["revision"] != p.CommitID() {
 		t.Fatal("CAS draft not saved", decoded)
 	}
 	b := &App{prefs: defaults()}
 	b.restoreCommandPanel(decoded)
-	if b.commandPanel.Value("revision") != p.commit.OID || b.commands.Count() != 0 {
+	if b.commandPanel.Value("revision") != p.CommitID() || b.commands.Count() != 0 {
 		t.Fatal("form restoration replayed location")
 	}
 }

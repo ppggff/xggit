@@ -51,7 +51,7 @@ func (a *App) resolveSearchLocation(args history.Plan) (*historyLocationIntent, 
 	if !locate {
 		return nil, nil
 	}
-	v, err := a.resolveHistoryLocation(history.Plan{Repository: a.repositoryCommandKey(s), Page: p.id, Target: text})
+	v, err := a.resolveHistoryLocation(history.Plan{Repository: a.repositoryCommandKey(s), Page: p.ID(), Target: text})
 	if err == nil {
 		copy := args
 		v.searchInputs = &copy

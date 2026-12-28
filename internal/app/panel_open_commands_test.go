@@ -315,7 +315,7 @@ func TestPanelSnapshotInstallationPreservesDraftsWithoutOpeningCommands(t *testi
 	})
 	a.commandPanel.State = a.commandPanel.WithVisibility(true, a.commandPanel.Session())
 	a.selectPanelCommand("updates.install")
-	panels := savedPanels{SavedSettings: settings.SavedSettings{Settings: true, SettingsDraft: settingsForm(a), AutoLimitText: a.settings.State.LimitText()}, SavedWindow: a.connections.State.Save(), Operations: true, ActionFilter: "kept filter", ActionRepoOnly: true, Updates: true, Commands: a.snapshotCommandPanel()}
+	panels := savedPanels{SavedSettings: settings.SavedSettings{Settings: true, SettingsDraft: settingsForm(a), AutoLimitText: a.settings.State.LimitText()}, SavedWindow: a.connections.State.Save(), Operations: true, ActionFilter: "kept filter", ActionRepoOnly: true, savedUpdates: savedUpdates{Updates: true}, Commands: a.snapshotCommandPanel()}
 	b, _, _ := operationFixture(t)
 	b.resume = &workspaceRuntime{panels: &panels}
 	// A transaction read here would fail. Installation must not load or execute it.

@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 	"xggit/internal/feature/cli"
+	"xggit/internal/feature/workspace"
 
 	"xggit/internal/automation"
 	"xggit/internal/cmdexec"
@@ -58,7 +59,7 @@ func TestAutomationSettingsDraftRestoreDoesNotApply(t *testing.T) {
 	if a.prefs.AutomationEnabled || a.automation.server != nil || settingsForm(a).AutomationEnabled == nil || !*settingsForm(a).AutomationEnabled {
 		t.Fatal("draft enabled access")
 	}
-	a.resume = &workspaceRuntime{inputs: map[string]inputPosition{}}
+	a.resume = &workspaceRuntime{input: workspace.NewInputs(map[string]inputPosition{}, "", nil, "")}
 	raw, err := a.workspaceSnapshot()
 	if err != nil {
 		t.Fatal(err)
@@ -68,7 +69,7 @@ func TestAutomationSettingsDraftRestoreDoesNotApply(t *testing.T) {
 		t.Fatal(err)
 	}
 	b, _, _ := operationFixture(t)
-	b.resume = &workspaceRuntime{panels: &v.Panels, inputs: v.Inputs}
+	b.resume = &workspaceRuntime{panels: &v.Panels, input: workspace.NewInputs(v.Inputs, "", nil, "")}
 	b.restorePanels()
 	if b.prefs.AutomationEnabled || settingsForm(b).AutomationEnabled == nil || !*settingsForm(b).AutomationEnabled || b.automation.server != nil || b.commands.Len() != 0 {
 		t.Fatal("restore executed draft")

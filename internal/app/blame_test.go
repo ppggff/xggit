@@ -14,11 +14,11 @@ func TestExplicitBlameLocationSupersedesSavedHistorySelection(t *testing.T) {
 	p.timeline = p.timeline.WithQuery(gitread.Query{Tips: []string{"root"}, Text: "keep"})
 	saved := &savedPage{Commit: "old", CurrentPath: "old.go"}
 	p.awaitRestore(saved)
-	p.detail.next.path = "old.go"
+	p.detail.PendingDetail = p.detail.KeepPath("old.go")
 	canceled := false
 	p.primaryJob.Cancel = func() { canceled = true }
 	clearRestoreForLocatedCommit(p)
-	if !canceled || p.parkedReading() != nil || p.restoring() || p.listTarget() != nil || p.detail.next.path != "" {
+	if !canceled || p.parkedReading() != nil || p.restoring() || p.listTarget() != nil || p.detail.Next().Path != "" {
 		t.Fatal("saved selection can override explicit location")
 	}
 	if p.timeline.Query().Text != "keep" || p.timeline.Query().Tips[0] != "root" {
@@ -30,7 +30,7 @@ func TestBlameSnapshotRestorationKeepsAppliedViewportAwayFromSelection(t *testin
 	for _, hasReading := range []bool{true, false} {
 		t.Run(map[bool]string{true: "saved-reading", false: "default-reading"}[hasReading], func(t *testing.T) {
 			a, source, wait := readingFixture(t)
-			readRun(t, a, wait, "file.blame", tabExample{Path: "README.md", Revision: source.Comparison.New})
+			readRun(t, a, wait, "file.blame", tabExample{Path: "README.md", Revision: source.Comparison().New})
 			p := a.current().current()
 			lines := make([]gitread.BlameLine, 400)
 			for i := range lines {
@@ -42,7 +42,7 @@ func TestBlameSnapshotRestorationKeepsAppliedViewportAwayFromSelection(t *testin
 			if hasReading {
 				saved.Reading = &pageReading{Blame: position}
 			}
-			saved.Path, saved.SourceRev, saved.CurrentPath = p.repo.Location(), p.sourceRev, p.currentPath
+			saved.Path, saved.SourceRev, saved.CurrentPath = p.repo.Location(), p.SourceRevision(), p.CurrentPath()
 			p.awaitRestore(&saved)
 			showWaitingBlame(p, lines)
 			tt := ui.NewTester(func(c *ui.Context) {

@@ -65,7 +65,7 @@ func (a *App) historyFrameTokenForMenu(s *session, p *page, menuToken string) st
 	if p.timeline.Find().Enabled && !p.hasComparisonTable() {
 		locate = p.historyLocate()
 	}
-	return cmdkernel.Key([]any{a.historyScene(s, p), menuToken, historyProjectionToken(p), historySelectionToken(p), captureInputs(p), p.queries.Failed(), p.primaryJob.Seq, p.historyFilter().editable, p.timeline.Draft().Term(), p.timeline.TermSelection().Token(), locate.status, locate.failure, p.historyFindRevision, locate.generation, p.primaryJob.Busy, p.primaryJob.Err, a.exports.Slot().Seq, a.exports.Slot().Busy, a.prefs.HashLength, a.prefs.GraphLaneSpacing, a.prefs.Searches[recordKey(p.repo)], p.searchPanel, p.onlyFile, p.timeline.Follow(), p.historyReadingVersion, p.historyGraphReadingVersion, p.historyConditionReadingVersion, a.tabLayouts[p.kind].revision, p.Comparison, p.compare.Only(), p.comparison().Observe()})
+	return cmdkernel.Key([]any{a.historyScene(s, p), menuToken, historyProjectionToken(p), historySelectionToken(p), captureInputs(p), p.queries.Failed(), p.primaryJob.Seq, p.historyFilter().editable, p.timeline.Draft().Term(), p.timeline.TermSelection().Token(), locate.status, locate.failure, p.historyFindRevision, locate.generation, p.primaryJob.Busy, p.primaryJob.Err, a.exports.Slot().Seq, a.exports.Slot().Busy, a.prefs.HashLength, a.prefs.GraphLaneSpacing, a.prefs.Searches[recordKey(p.repo)], p.searchPanel, p.OnlyFile(), p.timeline.Follow(), p.historyReadingVersion, p.historyGraphReadingVersion, p.historyConditionReadingVersion, a.tabLayouts[p.Kind()].Revision(), p.Comparison(), p.compare.Only(), p.comparison().Observe()})
 }
 func historyMenuValues(items []navigationview.MenuItem) []historyview.MenuItem {
 	out := make([]historyview.MenuItem, len(items))
@@ -86,11 +86,11 @@ func (f *historyFrame) item(label, id string, args historyMenuInput, disabled, c
 	}
 	if args.Page == "" {
 		if definition, ok := findCommand(id); ok && (definition.page || slices.ContainsFunc(definition.Parameters, func(parameter feature.Parameter) bool { return parameter.Name == "page" })) {
-			args.Page = f.page.id
+			args.Page = f.page.ID()
 		}
 	}
 	if f.plan.needsMenuPage(id, args.Page, commandInput{Kind: args.Kind, Panel: args.Panel}) {
-		args.Page = f.plan.page.id
+		args.Page = f.plan.page.ID()
 	}
 	item := recordMenuItem(f.plan, label, id, args, disabled, checked)
 	return historyview.MenuItem{Key: item.Key, Label: item.Label, Disabled: item.Disabled, Checked: item.Checked}
@@ -184,7 +184,7 @@ func (a *App) projectHistory(c *ui.Context, s *session, p *page) historyFrame {
 		key := pageFocusKey(p, name)
 		return historyview.Field{Key: key, Lifetime: a.textLifetime(key), Value: value, Label: f.tr(label), Placeholder: f.tr(placeholder)}
 	}
-	v := historyview.Values{NoRowHover: a.prefs.NoListHover("history"), NoRecordHover: a.prefs.NoListHover("search-records"), ColumnsToken: a.historyColumnsState(p).Token, Scene: f.scene, Token: f.token, TargetKey: f.scene, Projection: projection, SelectionToken: selection, Kind: searchterm.KindID(p.timeline.Draft().Kind()), Regexp: p.timeline.Draft().Regexp(), OnlyFile: p.onlyFile, Follow: p.timeline.Follow(), FileHistory: p.kind == pagekind.File, FiltersOpen: p.timeline.FiltersOpen(), ConditionsHidden: p.timeline.ConditionsHidden(), RecordsOpen: p.searchPanel.Open(), Shallow: p.repo.Shallow, ShowRegexp: p.timeline.Draft().Kind() != "提交 ID / 引用", Count: historyCount(p, c.Locale()), CountTooltip: historyCountDetail(p, c.Locale()), Scope: historySearchScope(s, p, c.Locale()), Lanes: p.timeline.Lanes(), GraphLaneSpacing: historyview.NormalizeGraphLaneSpacing(a.prefs.GraphLaneSpacing), HashWidth: float32(min(180, max(80, preferences.HashLength(a.prefs.HashLength)*7))), FocusField: p.timeline.ConditionFocus(), FocusSerial: p.historyFocusSerial, HoverAllowed: viewui.HoverAllowed(c)}
+	v := historyview.Values{NoRowHover: a.prefs.NoListHover("history"), NoRecordHover: a.prefs.NoListHover("search-records"), ColumnsToken: a.historyColumnsState(p).Token, Scene: f.scene, Token: f.token, TargetKey: f.scene, Projection: projection, SelectionToken: selection, Kind: searchterm.KindID(p.timeline.Draft().Kind()), Regexp: p.timeline.Draft().Regexp(), OnlyFile: p.OnlyFile(), Follow: p.timeline.Follow(), FileHistory: p.Kind() == pagekind.File, FiltersOpen: p.timeline.FiltersOpen(), ConditionsHidden: p.timeline.ConditionsHidden(), RecordsOpen: p.searchPanel.Open(), Shallow: p.repo.Shallow, ShowRegexp: p.timeline.Draft().Kind() != "提交 ID / 引用", Count: historyCount(p, c.Locale()), CountTooltip: historyCountDetail(p, c.Locale()), Scope: historySearchScope(s, p, c.Locale()), Lanes: p.timeline.Lanes(), GraphLaneSpacing: historyview.NormalizeGraphLaneSpacing(a.prefs.GraphLaneSpacing), HashWidth: float32(min(180, max(80, preferences.HashLength(a.prefs.HashLength)*7))), FocusField: p.timeline.ConditionFocus(), FocusSerial: p.historyFocusSerial, HoverAllowed: viewui.HoverAllowed(c)}
 	if v.FocusField == "text" {
 		v.FocusField = "query"
 	}
@@ -224,7 +224,7 @@ func (a *App) projectHistory(c *ui.Context, s *session, p *page) historyFrame {
 	}
 	v.Selected, v.Cursor = display.selected, display.cursor
 	// No native widget or mutable business reference leaves Core.
-	v.Reading = historyview.Reading{Rows: historyReadingRowsToken(p), Version: p.historyReadingVersion, ColumnsVersion: a.tabLayouts[p.kind].revision, GraphVersion: p.historyGraphReadingVersion, ConditionVersion: p.historyConditionReadingVersion, Position: p.timeline.Position(), Columns: tablecolumns.Of(tablecolumns.Columns(a.tabLayouts[p.kind].Primary)), GraphX: p.timeline.GraphX(), ConditionX: p.timeline.ConditionX(), ConditionY: p.timeline.ConditionY(), RevealSerial: p.historyRevealSerial, RevealIndex: p.historyRevealIndex, RevealAlign: uint8(p.historyRevealAlign)}
+	v.Reading = historyview.Reading{Rows: historyReadingRowsToken(p), Version: p.historyReadingVersion, ColumnsVersion: a.tabLayouts[p.Kind()].Revision(), GraphVersion: p.historyGraphReadingVersion, ConditionVersion: p.historyConditionReadingVersion, Position: p.timeline.Position(), Columns: tablecolumns.Of(tablecolumns.Columns(a.tabLayouts[p.Kind()].Primary)), GraphX: p.timeline.GraphX(), ConditionX: p.timeline.ConditionX(), ConditionY: p.timeline.ConditionY(), RevealSerial: p.historyRevealSerial, RevealIndex: p.historyRevealIndex, RevealAlign: uint8(p.historyRevealAlign)}
 	v.Search = f.control(f.tr("搜索"), "search", "history.search", historyMenuInput{}, false, false)
 	clearID := "history.search"
 	if p.timeline.Draft().Kind() == "提交 ID / 引用" || p.timeline.Draft().Kind() == "版本代码" {
@@ -235,7 +235,7 @@ func (a *App) projectHistory(c *ui.Context, s *session, p *page) historyFrame {
 	v.Records = f.control(f.tr("搜索记录与收藏"), "clock", "layout.panel", historyMenuInput{Panel: "search-records", Visible: cmdexec.Bool(!p.searchPanel.Open())}, false, false)
 	v.AddFilter = f.control(f.tr("添加筛选"), "", "history.filter.add", historyMenuInput{Path: p.timeline.Draft().Filter().Path, Since: p.timeline.Draft().Filter().Since, Until: p.timeline.Draft().Filter().Until}, p.timeline.Draft().Filter() == (gitread.HistoryFilter{}), false)
 	v.CloseFilters = f.control(f.tr("关闭筛选条"), "close", "layout.panel", historyMenuInput{Panel: "filters", Visible: cmdexec.Bool(false)}, false, false)
-	v.OnlyFileControl = f.control(f.tr("详情仅看此文件"), "", "file.history.configure", historyMenuInput{OnlyFile: cmdexec.Bool(!p.onlyFile)}, false, p.onlyFile)
+	v.OnlyFileControl = f.control(f.tr("详情仅看此文件"), "", "file.history.configure", historyMenuInput{OnlyFile: cmdexec.Bool(!p.OnlyFile())}, false, p.OnlyFile())
 	v.FollowControl = f.control(f.tr("追溯改名前的历史"), "", "file.history.configure", historyMenuInput{Follow: cmdexec.Bool(!p.timeline.Follow())}, false, p.timeline.Follow())
 	v.More = []historyview.MenuItem{f.item(f.tr("日期优先（保持父子顺序）"), "history.order", historyMenuInput{Sort: "date"}, false, p.timeline.Criteria().Order != "topo"), f.item(f.tr("拓扑分组（连续展示支线）"), "history.order", historyMenuInput{Sort: "topo"}, false, p.timeline.Criteria().Order == "topo"), {Separator: true}, f.item(f.tr("路径与日期…"), "layout.panel", historyMenuInput{Panel: "filters", Visible: cmdexec.Bool(!p.timeline.FiltersOpen())}, false, p.timeline.FiltersOpen()), f.item(f.tr("清除历史条件"), "history.filters.clear", historyMenuInput{}, false, false)}
 	v.ResultMenu = a.historyResultMenu(&f)

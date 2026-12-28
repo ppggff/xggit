@@ -93,10 +93,10 @@ func TestMarkdownImagesStayBoundToRevisionAndIndex(t *testing.T) {
 func TestMermaidPreviewSourceCopyAndErrorFallback(t *testing.T) {
 	const code = "graph TD\n A --> B\n"
 	a, _, p := operationFixture(t)
-	p.currentPath = "README.md"
+	p.installPageState(p.WithPath("README.md"))
 	p.fileBody = p.fileBody.WithRaw([]byte("```mermaid\n" + code + "```"))
 	p.fileBody = p.fileBody.WithOutline(parsedMarkdownTOC(p.fileBody.Text()))
-	p.preview = 2
+	p.installPageState(p.WithPreview(2))
 	installMarkdownViewFixture(p)
 	tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(colors.Theme("gitweb")); a.markdownPreview(c, p) }, 600, 400)
 	if err := tt.Click("复制图表源码"); err != nil {
