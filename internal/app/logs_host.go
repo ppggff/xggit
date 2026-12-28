@@ -114,14 +114,9 @@ func (a *App) logRecordView(c *ui.Context) {
 	}
 }
 
+// Resolve the palette value against the current native theme.
 func logColor(t *ui.Theme, kind string) ui.Color {
-	light := map[string]string{"info": "#124570", "success": "#0c5028", "warn": "#653600", "error": "#81202e"}
-	dark := map[string]string{"info": "#add4ff", "success": "#98e9be", "warn": "#ffdc9c", "error": "#ffb4bb"}
-	colors := light
-	if t.Dark {
-		colors = dark
-	}
-	if color := colors[kind]; color != "" {
+	if color := logs.RecordColor(t.Dark, kind); color != "" {
 		return ui.Hex(color)
 	}
 	return t.TextMuted

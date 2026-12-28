@@ -276,3 +276,16 @@ func TestControlsBelongToTheDrawnPanel(t *testing.T) {
 		}
 	}
 }
+
+func TestTasksNameTheFileOnceAndPreserveTheRequest(t *testing.T) {
+	task := Task{Owner: "repo", Context: "project"}
+	got := task.OnPage("id", "files", "main.go")
+	if got.Owner != "id" || got.Context != "project · files · main.go" || task.Owner != "repo" || (Task{}).OnPage("id", "main.go", "main.go").Context != "main.go" {
+		t.Fatal(got)
+	}
+	cancel := &Request{ID: "cancel"}
+	bg := Enrichment("id", 7, "mode", "one", "page", "issue", "label", "action", cancel)
+	if bg.Identity == "" || bg.Owner != "id" || bg.Generation != 7 || bg.Context != "one · page issue" || bg.Cancel != cancel || bg.Title != "label" || bg.Name != "history-enrich" || bg.Identity == Enrichment("id", 8, "mode", "one", "page", "issue", "label", "action", cancel).Identity {
+		t.Fatal(bg)
+	}
+}

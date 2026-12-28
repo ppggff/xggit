@@ -147,6 +147,7 @@ var controllerRules = map[string]controllerRule{
 	}},
 	"xggit/internal/feature/navigator.Recents": {free: []string{"Save", "Len", "At", "All", "MarshalJSON", "SameEntries"}, steps: map[string][]string{
 		"Remember": {"app/application_preferences.go:*App.installNavigatorVisit"},
+		"Places":   {"app/activity_recents.go:*App.activityRecents"},
 	}},
 	"xggit/internal/feature/navigator.Pending": {free: []string{"Current"}, steps: map[string][]string{
 		"Arrived": {"app/navigator_actions.go:*App.navigatorArrived"},
@@ -567,6 +568,7 @@ var controllerRules = map[string]controllerRule{
 	"xggit/internal/feature/history.State": {
 		free: []string{"All", "AppliedConditions", "AppliedFilter", "AppliedRange", "AppliedScope", "CanFold", "CheckSearch", "Checkpoint", "Commit", "CommitKey", "Commits", "CompleteMessages", "ConditionFocus", "ConditionX", "ConditionY", "ConditionsHidden", "Criteria", "Cursor", "Document", "Draft", "DraftIsExpression", "DynamicReferences", "ExactCount", "ExactQuery", "Excludes", "Filters", "FiltersOpen", "Find", "FoldIndex", "FoldTargets", "Foldable", "FoldableCount", "Folded", "Folds", "Follow", "GraphSummary", "GraphX", "HasAppliedFilter", "HasSelection", "Hidden", "HiddenCount", "HiddenCountRefs", "Highlights", "ID", "Included", "IncludedCount", "Includes", "Indexed", "InputSnapshot", "Inputs", "IsMerge", "Jump", "Lane", "Lanes", "LegacyFilter", "Len", "Lineage", "Loaded", "Lookup", "More", "Position", "Preferred", "Previous", "Query", "QueryMatches", "ReusableFile", "RangeFor", "Reading", "ReferenceMode", "ReferenceTips", "Row", "RowIndex", "RowsKey", "Scan", "Scope", "SearchLabel", "SelectTerms", "Selected", "SelectionForTerms", "SelectionToken", "Series", "ShownSearch", "Start", "Step", "SuggestFolds", "Table", "TermSelection", "Terms", "Tip", "TipCount", "Tips", "Visible", "VisibleCommit", "VisibleID", "VisibleIDs", "VisibleSummary", "Window"},
 		steps: map[string][]string{
+			"LimitedQuery":         {"app/operation_snapshot.go:*App.operationState"},
 			"ForIdentity":          {"app/identity_search.go:prepareIdentitySearch"},
 			"Accept":               {"app/fixed_file_commands.go:*App.applyFixedFileNavigation", "app/history_location_execution.go:*App.publishHistoryLocation", "app/navigator_recent_history.go:readRecentHistoryPage"},
 			"Adding":               {"app/detail_requests.go:rememberDetail", "app/fixed_file_commands.go:*App.applyFixedFileNavigation", "app/history_read_result.go:*App.installHistoryResult", "app/navigator_recent_typed.go:*App.rebuildRecentTypedPage", "app/page_visits.go:*App.applyVisit"},

@@ -702,3 +702,25 @@ func TestControllerRulesNameWhatExists(t *testing.T) {
 		exist(owners)
 	}
 }
+
+func TestOnlyActivityJoinsTheLegacySidebarToRecentPlaces(t *testing.T) {
+	issues := judgeControllers(t, "internal/app/activity_recents.go", `package app
+import "xggit/internal/feature/navigator"
+type App struct{ recent navigator.Recents }
+func (a *App) activityRecents(){a.recent.Places()}
+`, []string{"a.recent.Places()", "f:=a.recent.Places;f()"}, []string{"a.recent.Len()"})
+	if strings.Contains(issues, "*App.activityRecents") {
+		t.Fatal(issues)
+	}
+}
+
+func TestOnlyOperationSnapshotsUseListLimitedHistory(t *testing.T) {
+	issues := judgeControllers(t, "internal/app/operation_snapshot.go", `package app
+import "xggit/internal/feature/history"
+type App struct{ timeline history.State }
+func (a *App) operationState(){_ = a.timeline.LimitedQuery}
+`, []string{"a.timeline.LimitedQuery()", "f:=a.timeline.LimitedQuery;f()"}, []string{"a.timeline.Query()"})
+	if strings.Contains(issues, "*App.operationState") {
+		t.Fatal(issues)
+	}
+}

@@ -4,6 +4,7 @@ package app
 // catalog entries.
 
 import (
+	"xggit/internal/feature/catalog"
 	"xggit/internal/gitread"
 	"xggit/internal/repocatalog"
 )
@@ -33,7 +34,7 @@ func (a *App) recordCatalogSSH(r *gitread.Repo) error {
 		profile.ID = c.InternExecution(profile)
 		var name *string
 		if !e.Managed {
-			value := discoveredName(r)
+			value := catalog.DiscoveredName(r)
 			name = &value
 		}
 		_, err = c.Manage(ref.SourceID, name, nil, nil, profile.ID, nil)

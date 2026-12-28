@@ -143,3 +143,25 @@ func TestRestoreKeepsDraftAndPositionSeparateFromTraversal(t *testing.T) {
 		t.Fatal("legacy path and dates")
 	}
 }
+
+func TestLimitedQueryDropsOversizedListsBeforeCopy(t *testing.T) {
+	original := gitread.Query{Text: "shown", Exact: []string{"a", "b"}, Tips: []string{"topic"}, Filters: []gitread.HistoryFilter{{}}}
+	s := State{}.WithQuery(original)
+	q, ok := s.LimitedQuery(1, 1)
+	if ok || q.Exact != nil || q.Text != "shown" || len(q.Tips) != 1 || len(q.Filters) != 1 {
+		t.Fatal(q, ok)
+	}
+	q.Tips[0] = "new"
+	full, ok := s.LimitedQuery(1, 2)
+	if !ok || !SameQuery(full, original) {
+		t.Fatal(full, ok)
+	}
+	full.Exact[0] = "new"
+	if !s.QueryMatches(original) {
+		t.Fatal("detached lists alias live history")
+	}
+	q, ok = s.LimitedQuery(0, 0)
+	if ok || q.Tips != nil || q.Exact != nil || q.Filters != nil {
+		t.Fatal(q)
+	}
+}

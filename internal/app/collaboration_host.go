@@ -15,6 +15,8 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
+var englishCollaborationLabels = discussion.Labels(func(key string) string { return localize("en", key) })
+
 func (a *App) collaborationModel(s *session, p *page, compact bool, override *collaboration.Anchor, locales ...string) collaborationui.Model {
 	t := localeText(locales)
 	todo := p.todoListValue()

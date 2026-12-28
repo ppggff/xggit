@@ -497,9 +497,9 @@
       "reason": "Rendering/theme/geometry or component-local cache/input/list binding; parameterized callbacks are supplied by reviewed callers. This is not proof of arbitrary future helper reachability."
     },
     "internal/app/log_soak_native.go:*App.observeLogSoak": {
-      "digest": "4f98d24fc90056611814c4a901d20b9d01523679d3f2980a8241c5a5375a0fd5",
+      "digest": "2091044a304fedbced99039be42671cb29ad109cd249ef7c50a68eff52f6f307",
       "kind": "lifecycle",
-      "reason": "专项验收只按运行身份查询已显示的最大记录号，继续与内存记录对照，不取走控制台条目。"
+      "reason": "专项构建只取实际帧、安排下一帧，提交探针给出的诊断命令仍经 ExecuteUICommand，来源固定 native-log-soak。"
     },
     "internal/app/log_soak_stub.go:*App.observeLogSoak": {
       "digest": "6cf83b0be3aacaec80d03f9d6e5a571d879bf0a241807701860a7fe301ddae5c",
@@ -2512,9 +2512,9 @@
       "reason": "新选择清除旧详情模式请求，不触碰已经显示的内容。"
     },
     "internal/app/operation_snapshot.go:*App.operationState": {
-      "digest": "49c46b584d4b127225bf515f7684da0d5cc52910d573e60c6ccc06d7bc51e515",
+      "digest": "53cb8979356e49ef69c30208d2e24280745132371be58c9d62249667a138392f",
       "kind": "execution",
-      "reason": "操作记录中的文件栏显隐沿当前页面快照读取，不包含额外状态。"
+      "reason": "操作记录中的文件栏显隐沿当前页面快照读取，不包含额外状态。 按目标会话采集当前历史、正文、文件、讨论和未完成记录。数量及长度预算由操作历史功能在副本上应用。 应用只连接历史的受限读取和已分离的页面查询，二者由相同的记录预算裁剪。"
     },
     "internal/app/operation_snapshot.go:*App.operationStore": {
       "digest": "3f676a37f35c46a3623e2de2a74923f558481df74d9963f35ba09f6fefbd68c2",
@@ -3681,11 +3681,6 @@
       "kind": "execution",
       "reason": "H9：原文/可用/scene/token/Reading/样式/任务摘要全值，Safe ui.Theme非指针；UI只能取得可丢弃副本。"
     },
-    "internal/app/operation_inspection.go:*App.recordedCommandForm": {
-      "digest": "018f122978837a40f1a69cf45d3465544ae521b9bd88477cb1457b10e89c8b72",
-      "kind": "execution",
-      "reason": "H10：从保留的真实Command结构冻结原ID与类型参数，数组原JSON；只预填表单，未知定义/坏字符串明确拒绝，不重放原命令。 Finds the retained record through the history feature. The command is still only shown as a form and never run."
-    },
     "internal/app/operations_host.go:*App.operationsView": {
       "digest": "35dad86acd29643e5a1e90cbb1ffcfe922e57177d180078ba9bd858a89f85376",
       "kind": "execution",
@@ -4320,11 +4315,6 @@
       "digest": "988e11e9dfaf9f9e24145bfd128ebe72accaa31319c6f6bf9e16eba06cb63f04",
       "kind": "execution",
       "reason": "将身份各段交给导航包按原 JSON 字符串数组编码，分隔符不会造成碰撞。"
-    },
-    "internal/app/navigator_types.go:repoName": {
-      "digest": "531ad18812a679ef695f78c3e78e7e88a5910ab3f7143827df026f96b8f50612",
-      "kind": "execution",
-      "reason": "仓库名称仍优先采用目录名称，不可用时继续显示占位路径。"
     },
     "internal/app/sidebar_reference_read.go:*App.installSidebarReferenceRead": {
       "digest": "bedf8183142597acdd7223d54f24355df3b0477cb79b54799a0bffd9bedbda01",
@@ -7705,11 +7695,6 @@
       "kind": "component",
       "digest": "ddfb0ec0055d5560679f9df18b5417d01e2d03dd2178079017aabb861ce0117f",
       "reason": "按可见别名和标签筛选命令，不将内部 ref 跳转键误当作引用过滤别名。"
-    },
-    "internal/app/repository_labels.go:repositoryLabels": {
-      "digest": "4598796a415ca8526cfa65cbf062a13f590e4e5bf545188c254104a4d59637d8",
-      "kind": "lifecycle",
-      "reason": "Pure open-roster title projection adds shortest unique parent suffix only to collisions; aliases and stable repository identities unchanged. 仅从有序仓库迭代器取得展示名称，仓库身份保持独立。"
     },
     "internal/detailread/statistics.go:comparisonStatistics": {
       "kind": "execution",
@@ -12846,41 +12831,6 @@
       "digest": "fe359839f669851dacf509d15e056fb4661721ff90ec59b4c20ac864932186e5",
       "reason": "Starts work without a command in a slot of the feature, as fileTask does for the application. Used to read for a restored window and to follow the store. Background work may have a name for the logs; the logs feature passes none."
     },
-    "internal/app/log_soak_native.go:*nativeLogSoak.command": {
-      "kind": "execution",
-      "digest": "a3dfcd03b22413665d8168904a0bc41c86e19cdb97942024beb700581a279806",
-      "reason": "Test build only. Submits a public command."
-    },
-    "internal/app/log_soak_native.go:*nativeLogSoak.finish": {
-      "kind": "execution",
-      "digest": "c72f2575e786ff070b2b8d778bb190e4bea9baa2e8e5d18bf5346429c0cb6f9e",
-      "reason": "Test build only. Waits off the frame until every sample is on disk, then writes the result; a late write failure makes it invalid."
-    },
-    "internal/app/log_soak_native.go:*nativeLogSoak.issue": {
-      "kind": "execution",
-      "digest": "7a403f9eb760d30b09625fb1adeb00fd012b4850c1c0e0fda9aac77d66d00d79",
-      "reason": "Test build only. Notes a difference once."
-    },
-    "internal/app/log_soak_native.go:*nativeLogSoak.publish": {
-      "kind": "execution",
-      "digest": "9cd7fa4ea047f310b27c964b0f40dec0e4610632ab7e134efc32a5fbb7c08212",
-      "reason": "Test build only. Queues one measurement for the writer and notes when the queue is full."
-    },
-    "internal/app/log_soak_native.go:*nativeLogSoak.setPhase": {
-      "kind": "execution",
-      "digest": "250f7f07177a03f81b9adf528f41e60f70c4cf69d76d6b3aca2d1a6174c8af69",
-      "reason": "切换阶段前只冻结最近的历史任务和有详情的记录键，按原次序用稳定命令选择。"
-    },
-    "internal/app/log_soak_native.go:*nativeLogSoak.writeLoop": {
-      "kind": "execution",
-      "digest": "3890491dc9aadb3d10c90093ded8c69735449477472c00766e3dc5a27dc11b7a",
-      "reason": "Test build only. Writes measurements outside the frame."
-    },
-    "internal/app/log_soak_native.go:loadNativeLogSoak": {
-      "kind": "execution",
-      "digest": "7202981efd54ad552b1ffd53c8b14f4bc627ab1a0b50ae0a4daf4864af37ca2f",
-      "reason": "Test build only. Reads the plan beside the state directory, only for the bundle of this test, and starts the writer."
-    },
     "internal/app/logs_host.go:*App.consumeLogs": {
       "kind": "execution",
       "digest": "1fd56708a1900e543a6dd560f4d172b6eaa5079aa1198d6da47f5b27fcb478c5",
@@ -12908,8 +12858,8 @@
     },
     "internal/app/logs_host.go:logColor": {
       "kind": "execution",
-      "digest": "e30b02e1c02c5c7da88315c9705b714d3e1dd5e5ef0e3c02b8e1246599767ac9",
-      "reason": "A color of the theme."
+      "digest": "92252e828f03f94b832837eafcad980e4ce7aadd3ad59275caecdd072521b21c",
+      "reason": "A color of the theme. 只在窗口按当前主题解析颜色值，无对应等级时沿用主题的弱文本色。"
     },
     "internal/app/logs_pages.go:*App.logsHost": {
       "kind": "execution",
@@ -12918,8 +12868,8 @@
     },
     "internal/app/logs_pages.go:*App.repositoryReport": {
       "kind": "execution",
-      "digest": "e0781222d549265dd069caec89a84369fccaa7b87039215042abb3cd9854f680",
-      "reason": "Describes the open repository by its diagnostic token, never by its path."
+      "digest": "a9fdec3aae0904a25e05bcc067290c1006d80f8d11b7239125168addf4f75c58",
+      "reason": "Describes the open repository by its diagnostic token, never by its path. 窗口只采集诊断代号与 Git 能力值。报告不接收仓库位置或端点。"
     },
     "internal/app/logs_pages.go:logsHost.Environment": {
       "kind": "execution",
@@ -15903,8 +15853,8 @@
     },
     "internal/app/operations_host.go:*App.operationsInverse": {
       "kind": "execution",
-      "digest": "44ef9d66a986ac143163e50104b2ca5dbdd54ccca5ff510cb6527308c422f601",
-      "reason": "操作面板只读当前端点和同组连续剩余数，按钮启用原因与投影令牌来自同一仓库。"
+      "digest": "9823543ece826a0ce8298fd64469d3e029b80fdffb5cfc0bf23f67ffe77f72e4",
+      "reason": "操作面板只读当前端点和同组连续剩余数，按钮启用原因与投影令牌来自同一仓库。 撤销可用性、剩余步数、原会话及令牌仍从真实撤销栈取得，标签只读生成。"
     },
     "internal/app/operations_host.go:*App.operationsPanel": {
       "kind": "execution",
@@ -15913,8 +15863,8 @@
     },
     "internal/app/operations_host.go:*App.undoNotice": {
       "kind": "execution",
-      "digest": "65494df9da433f1ae4e43470b1f266a7dc07bef167c7e29a41f2260b5d9af123",
-      "reason": "撤销提示属于本次运行，优先显示该仓库当前失败提示，不把提示恢复成命令。"
+      "digest": "55b54d041a693da147d935d80ce90c990ceed250a047f6a29ce84a0b9eb4f817",
+      "reason": "撤销提示属于本次运行，优先显示该仓库当前失败提示，不把提示恢复成命令。 通过同步查询提供当前撤销与重做的不可用原因，不创建或重放逆向操作。"
     },
     "internal/app/page_slots.go:*App.retirePage": {
       "kind": "execution",
@@ -16451,11 +16401,6 @@
       "digest": "bf52d36bf4d274a812c44586f4893ec3c9b11199f37b338fa67c21f5433495f1",
       "reason": "Serves the activity feature with the tasks that run now. It only reads."
     },
-    "internal/app/activity_pages.go:*App.taskPageTitle": {
-      "kind": "execution",
-      "digest": "383e37257c646abe9efa266c1895a1f6977168bc86001e45d3f9985a5e17b9a9",
-      "reason": "任务标题只按工作区范围取讨论包的本地化标签，任务和页面均不变。"
-    },
     "internal/app/activity_pages.go:activityHost.Activity": {
       "kind": "execution",
       "digest": "6b487d062d3faf500c8c114da16e8a22e490c066e5fbdefc3367429b99151408",
@@ -16483,8 +16428,8 @@
     },
     "internal/app/activity_pages.go:activityHost.Tasks": {
       "kind": "execution",
-      "digest": "4c65add6bfc94854f692672188e0d06dbd2b85c76ef2bf97c3a76665c0d8016b",
-      "reason": "活动列表只读取历史补充进度和当前性，取消操作仍提交通用任务命令。"
+      "digest": "fde48402c4d032338f4539d6ab85cdc06f2f8b599b3be70fdd2fa2522a1ecde9",
+      "reason": "活动列表只读取历史补充进度和当前性，取消操作仍提交通用任务命令。 保留实际任务的忙碌状态、原页和取消请求，只将任务文字、文件显示和后台补全值交给活动面板。"
     },
     "internal/app/activity_pages.go:activityHost.Updating": {
       "kind": "execution",
@@ -16496,20 +16441,10 @@
       "digest": "aaffa53b986e4dec27a95cf519ee79f5d7a371e179313323934757e0c5fedfa8",
       "reason": "Copies a request into the form of the feature. The arguments are the same bytes."
     },
-    "internal/app/activity_recents.go:*App.activityRecentSummary": {
-      "kind": "execution",
-      "digest": "608109b894dc54498c1114289a26fdbe658a0c1c26957eef77d676ba46109265",
-      "reason": "最近活动摘要从已捕获的导航记录生成，版本目标的显示名由导航包读取，查询不访问仓库。"
-    },
     "internal/app/activity_recents.go:*App.activityRecents": {
       "kind": "execution",
-      "digest": "bb771c70430f033c65399b42661916fa644dd41198cd3b8d117222ee79c048e0",
-      "reason": "最近页面在不可用仓库返回空，原可用原因和阅读摘要只由现有记录投影。"
-    },
-    "internal/app/activity_recents.go:activityRecentIcon": {
-      "kind": "execution",
-      "digest": "042bb07b113077f155d5ae575dae57e89606a1517adc626652682bac68cd431f",
-      "reason": "图标复用导航包的类型映射，保留页面专用图标，不参与动作分派。"
+      "digest": "ebf54e92dcae98a39c2e4c24f627628a6b3d4a92798f03f3d54a99c8a069be38",
+      "reason": "最近页面在不可用仓库返回空，原可用原因和阅读摘要只由现有记录投影。 仅本入口合并侧栏旧记录，逐项校验仓库来源、可用页和激活命令，仍按有效命令数截取。"
     },
     "internal/app/operations_pages.go:*App.operationsHost": {
       "kind": "execution",
@@ -19588,8 +19523,8 @@
     },
     "internal/app/catalog_restore.go:*App.recordCatalogSSH": {
       "kind": "execution",
-      "digest": "7bce2a976d0b7da8cb26d4d15e163e1808e7f97864139645f53cbe5dc46cfea0",
-      "reason": "记录 SSH 来源时直接以已发现仓库生成名称，不创建临时会话。"
+      "digest": "697adf36914d5eee2d87ab042c617837f7aae3bd0039ea907eb1da1ae0d57042",
+      "reason": "记录 SSH 来源时直接以已发现仓库生成名称，不创建临时会话。 只把未管理来源的缺省名称交给目录功能，保存仍复用原来的目录修订和事务。"
     },
     "internal/app/catalog_write_commands.go:*App.catalogReloads": {
       "kind": "execution",
@@ -19598,8 +19533,8 @@
     },
     "internal/app/catalog_write_commands.go:catalogFound": {
       "kind": "execution",
-      "digest": "04c51726b9fb37a91c363374354c7b624e7fcf57756916048c0d1da6ae3c3067",
-      "reason": "新目录条目只从探测结果生成名称，保留路径、定位和身份。"
+      "digest": "880700bb3df923fe978c79c95b336bac00d4ef91f9a143135f8421aa7867ead4",
+      "reason": "新目录条目只从探测结果生成名称，保留路径、定位和身份。 引用目录的默认名计算，来源路径、身份及配置仍按本轮发现结果提供。"
     },
     "internal/app/catalog_write_commands.go:failCatalogWrite": {
       "kind": "execution",
@@ -37351,11 +37286,6 @@
       "digest": "e272ace7f3f4de236c4b3ba7c89e0564025437099aaea07f44d2f18cadbfac4f",
       "reason": "详情请求通过原值构造所选版本的读取目标，保持文件和比较范围，失败保留原列表。"
     },
-    "internal/app/navigator_types.go:discoveredName": {
-      "kind": "execution",
-      "digest": "1cd1bb6d63eaef6da3c3375c015e05e543501624bbedeefb497296949db3460e",
-      "reason": "已发现仓库的默认名称仍取公共目录，保留 .git 和远端主机处理。"
-    },
     "internal/app/page_reading_options.go:*page.installOpeningOptions": {
       "kind": "execution",
       "digest": "8680819e7b8c92006516deb6855bd4a0854c5220fe9cbe8af600cc799ce966e2",
@@ -39145,6 +39075,181 @@
       "kind": "execution",
       "digest": "b91b2e812c37fdfe3fb443ee7443d6a6e27fcb6006b77ed7ac9cdef9fa92fb3a",
       "reason": "在原快照复核菜单选择后只构造新标签页身份搜索或姓名、邮箱复制的参数。页面目标仍由宿主凭原令牌绑定。"
+    },
+    "internal/app/catalog_pages.go:repoName": {
+      "kind": "execution",
+      "digest": "1a757dfb3d53d0cf0c51862907ff0043f86222072d5f67aafdaab4ba922feee3",
+      "reason": "只读取原会话、显示名和不可用标志，实际名称选择由目录功能完成。"
+    },
+    "internal/app/catalog_pages.go:repositoryLabels": {
+      "kind": "execution",
+      "digest": "ac541dc90eed629740bff7d5ad004ce5cc0f86729a3299b426d7173e51183014",
+      "reason": "按打开顺序提供会话及其只读仓库信息，空会话不参与命名。区分同名仓库的规则在目录功能内。"
+    },
+    "internal/app/operations_pages.go:*App.recordedCommandForm": {
+      "kind": "execution",
+      "digest": "18fe96d0329095971db1f35ef2fee18f7f005e8ae1a0939e3bf0f1254881af53",
+      "reason": "核对原始操作仍被保留且命令定义存在，转交只读参数以重建表单，不发出历史命令。"
+    },
+    "internal/feature/catalog/labels.go:DiscoveredName": {
+      "kind": "execution",
+      "digest": "751986e140ba009017a3e95fcd39cd149ed0a9fbad06b3b2474a003b82a40010",
+      "reason": "从 Git 公共目录和端点生成默认显示名，区分普通与裸仓库，不改变来源身份。"
+    },
+    "internal/feature/catalog/labels.go:DisplayName": {
+      "kind": "execution",
+      "digest": "d03ab7deaf51959c76877e13784e439b290146da69ecfcaa985064dc7926a609",
+      "reason": "保留手动名称优先级和不可用仓库的路径回退，只使用已提交的来源信息。"
+    },
+    "internal/feature/catalog/labels.go:Labels": {
+      "kind": "execution",
+      "digest": "03a20311a000838df12df0e229e4a87250e9b64d6361725a02bdd2b511bc3116",
+      "reason": "遍历只读仓库来源，只对当前同名组逐步扩大后缀，并区分远程端点，返回独立的显示名表。"
+    },
+    "internal/feature/discussion/labels.go:Labels": {
+      "kind": "execution",
+      "digest": "1850d12245b281f0f730541ffa6cb7024fbcdbcdf61041e5bb51e59dcc6a6134",
+      "reason": "只返回面板使用的本地化值，不引入存储、页面指针或执行动作。"
+    },
+    "internal/feature/operations/snapshot.go:*Snapshot[P].BoundedQuery": {
+      "kind": "execution",
+      "digest": "5535cb1a2c0152fe1e1b2db7a13949ac23b94c4573157b6fc55ac19103907148",
+      "reason": "记录提供 128 条筛选和 256 条精确提交及引用的上限，传入的读取器在分离快照前限量，任一字段超出即标不完整。"
+    },
+    "internal/feature/operations/snapshot.go:*Snapshot[P].Encode": {
+      "kind": "execution",
+      "digest": "712cff46ef860a0e86ea0706df11ad360275af2e5b0891141e85d29337140034",
+      "reason": "只编码操作记录。大于持久化字节上限时返回原版号和不完整标记，无写入权限。"
+    },
+    "internal/feature/operations/snapshot.go:*Snapshot[P].Folders": {
+      "kind": "execution",
+      "digest": "1636c6641a7aedba6d3db31e22dc4cb350aab670f04ce0e5f4591d6757a19f6b",
+      "reason": "对展开目录只保留原次序前缀，发现更多项时停止枚举并标记不完整。"
+    },
+    "internal/feature/operations/snapshot.go:*Snapshot[P].LimitPage": {
+      "kind": "execution",
+      "digest": "fa9008bc09f6fe0b82f41925bf1822910a696828007157630d865281bc8a8a1d",
+      "reason": "在采集值内核对未完成页面的搜索子集、选择、目录和折叠大小，不原地修改共享容器。"
+    },
+    "internal/feature/operations/snapshot.go:*Snapshot[P].LimitText": {
+      "kind": "execution",
+      "digest": "873bb47744d981030a55095d573142a7183a3b07289503777035cae65c3f891c",
+      "reason": "按原字节上限截断供记录用的文字副本，披露记录被截断。"
+    },
+    "internal/feature/operations/snapshot.go:*Snapshot[P].References": {
+      "kind": "execution",
+      "digest": "e5c4ec5ad53c56aa18940db22c716ef7f88b6575bfe9f1845cce6bd0136aa58b",
+      "reason": "引用超限时不要求复制全量，未超限时仅记录启用项并排序。"
+    },
+    "internal/feature/operations/snapshot.go:*Snapshot[P].Selection": {
+      "kind": "execution",
+      "digest": "1866737f6e1e8c5d21173705318d8ebc01cb0f578a3de6ded493946e1e845a2b",
+      "reason": "选择超限整体舍弃，正常情况保留原迭代顺序并生成独立列表。"
+    },
+    "internal/feature/operations/snapshot.go:*Snapshot[P].SetFavorites": {
+      "kind": "execution",
+      "digest": "db68cc193cb711a771fd797e9c6fc8cf5674780bb0749be7d97ac1f82c29bf11",
+      "reason": "在操作记录中复制有限数量的收藏字段，超出上限标记不完整。"
+    },
+    "internal/feature/operations/snapshot.go:Form": {
+      "kind": "execution",
+      "digest": "0d77d010ad9bdd926c5c65bad052a40b7873c64f537412c8ab5206a329f82d52",
+      "reason": "只按已声明参数顺序解析留存的 JSON，拒绝损坏的字符串和不可读内容，不执行原命令。"
+    },
+    "internal/feature/activity/host.go:Enrichment": {
+      "kind": "execution",
+      "digest": "027d1f9b78c31e99a6448b4be6d1d09a48daf381240c7cacde42c0c9ac0b8e93",
+      "reason": "按原页面、后台补全代次和模式形成任务识别值，原样绑定调用方提供的取消说明。"
+    },
+    "internal/feature/activity/host.go:Task.OnPage": {
+      "kind": "execution",
+      "digest": "d55ea855def6a4cb793e408474da1528b204c600b4296e4b96a5afdc298fa8c5",
+      "reason": "在任务副本中加入当前页，标题中已出现的文件路径不重复追加。"
+    },
+    "internal/feature/logs/view.go:RecordColor": {
+      "kind": "execution",
+      "digest": "f5a7444e695607b505cee7153206b4d40618e11e89ee9558827262a31ffaa8fa",
+      "reason": "按日志等级与当前明暗返回配色常量，主题对象和绘制只在挂载端。"
+    },
+    "internal/feature/logs/view.go:RepositoryReport": {
+      "kind": "execution",
+      "digest": "b9ab3384ebaa7ed2f23646338ad26d5d9756c733c2bd263c6df4900ddfa82fde",
+      "reason": "仅整合诊断仓库代号和必要的能力字段，保留能力未知和仓库未记录的区别。"
+    },
+    "internal/feature/navigator/places.go:PlaceCandidate": {
+      "kind": "execution",
+      "digest": "0f42f3fbd1ca17a1bbef5e11051fe8df435c0113cf6d170a243f4398cce06714",
+      "reason": "依据保存的访问描述构造当前候选及其标题，不把存在的记录视为已授权命令。"
+    },
+    "internal/feature/navigator/places.go:RecentIcon": {
+      "kind": "execution",
+      "digest": "3400128a22b9bc39f3e93ca8389f5c3052e34759eae19f9aba2c2e60441b21b8",
+      "reason": "页面按类别表选择图标，其余种类沿用导航图标，不引入原生资源。"
+    },
+    "internal/feature/navigator/places.go:Recents.Places": {
+      "kind": "execution",
+      "digest": "788424277ec57ad3d43126d79d72ffbdf2153bc9d34b62b5211348e451674c47",
+      "reason": "按原顺序只遍历当前仓库和工作树，再从旧侧栏补充未重复的分支、远端、标签与提交。页面目标逐个分离，消费者停止即结束。"
+    },
+    "internal/feature/navigator/places.go:Record.Summary": {
+      "kind": "execution",
+      "digest": "e8ea54e856acc6a6cfc08fd538097e1f0811aff96ba0a424c6ce61b5745b2128",
+      "reason": "从历史访问、可选版本、比较端点和目录值生成面板摘要，不打开或解析真实仓库。"
+    },
+    "internal/feature/operations/view.go:InverseStep.View": {
+      "kind": "execution",
+      "digest": "b4b5c92511253f4822accc580155a75010b78d4c056412c75cbfaeebf12c6264",
+      "reason": "按分组、收藏或普通操作生成标签和方向，保留不可用原因、会话身份与原授权令牌。"
+    },
+    "internal/feature/operations/view.go:UndoNotice": {
+      "kind": "execution",
+      "digest": "ee94d46c1ad5bdd159248d7d062ca86e21b96de322e183e502b9471c18c9f3cf",
+      "reason": "优先显示已产生的失败，再按撤销、重做顺序检查有内容的步骤。空栈不产生警告。"
+    },
+    "internal/feature/logs/native_soak.go:*ProbeSession.Current": {
+      "kind": "lifecycle",
+      "digest": "e875df5ffba502ed9a1201ec4e789858ba798c038dd09e7650b5d04627ad2046",
+      "reason": "专项构建首次访问才检查 QA 标识、隔离目录、时长及先前回执，每个进程只开一个写队列，不恢复已完成计划。"
+    },
+    "internal/feature/logs/native_soak.go:*nativeLogSoak.Observe": {
+      "kind": "lifecycle",
+      "digest": "b72a2e9e468c84d44c71b02a29b0d8074b86c7da4a74b47c9ca29aaae59e0392",
+      "reason": "专项采样只读已发布记录、存储策略和绘制数据。打开面板与切换阶段均经同步提交端口，异步写入不捕获窗口。"
+    },
+    "internal/feature/logs/native_soak.go:*nativeLogSoak.command": {
+      "kind": "execution",
+      "digest": "53ec75c7f239ac59d8685b268e81c60011360f32525679e650dfa1dc57d61d63",
+      "reason": "编码探针指定的诊断命令参数，调用窗口提供的统一执行入口，只认 accepted 和 completed，其余写入失败原因。"
+    },
+    "internal/feature/logs/native_soak.go:*nativeLogSoak.finish": {
+      "kind": "lifecycle",
+      "digest": "c72f2575e786ff070b2b8d778bb190e4bea9baa2e8e5d18bf5346429c0cb6f9e",
+      "reason": "结束后等待停止消息的写入回执，合并异步错误，再原子发布专项结果并关闭队列。"
+    },
+    "internal/feature/logs/native_soak.go:*nativeLogSoak.issue": {
+      "kind": "execution",
+      "digest": "7a403f9eb760d30b09625fb1adeb00fd012b4850c1c0e0fda9aac77d66d00d79",
+      "reason": "探针私有错误文本按原顺序去重，不改变控制台状态。"
+    },
+    "internal/feature/logs/native_soak.go:*nativeLogSoak.publish": {
+      "kind": "execution",
+      "digest": "9cd7fa4ea047f310b27c964b0f40dec0e4610632ab7e134efc32a5fbb7c08212",
+      "reason": "只将采样副本非阻塞入队，编码错误和队列溢出都计入验收失败。"
+    },
+    "internal/feature/logs/native_soak.go:*nativeLogSoak.setPhase": {
+      "kind": "execution",
+      "digest": "1f848486522944db79c1ed4b91d6e0ac2afbe06bf2eb6cfe5ca0ba1cc7641cae",
+      "reason": "用当前诊断目标构造六段过滤、跟随和详情参数，全部走 command 提交，不写面板。"
+    },
+    "internal/feature/logs/native_soak.go:*nativeLogSoak.writeLoop": {
+      "kind": "lifecycle",
+      "digest": "3890491dc9aadb3d10c90093ded8c69735449477472c00766e3dc5a27dc11b7a",
+      "reason": "专项后台单写者仅处理隔离计划下的报告和停止请求，写入失败保留到后续确认。"
+    },
+    "internal/feature/history/query.go:State.LimitedQuery": {
+      "kind": "execution",
+      "digest": "d1e608008588802a209ac8233579ee5e7773627a0ded6e1e7e021090ae632728",
+      "reason": "仅按调用方提供的列表上限省略整个超限字段，再复制留下的列表。不改历史基线。"
     }
   },
   "commands": {

@@ -5,9 +5,7 @@ package app
 
 import (
 	"context"
-	"encoding/json"
 	"path/filepath"
-	"sort"
 	"time"
 	"xggit/internal/feature/operations"
 	"xggit/internal/operation"
@@ -35,63 +33,20 @@ func (a *App) operationState(s *session, target ...*page) []byte {
 				break
 			}
 		}
-		stars := a.prefs.Stars[s.repo.Identity()]
-		if len(stars) <= 128 {
-			for _, star := range stars {
-				state.Stars = append(state.Stars, operations.Favorite(star))
-			}
-		} else {
-			state.Complete = false
-		}
+		state.SetFavorites(a.prefs.Stars[s.repo.Identity()])
 		p := s.current()
 		if len(target) > 0 {
 			p = target[0]
 		}
 		if p != nil {
-			if p.timeline.IncludedCount() > 256 {
-				state.Complete = false
-			} else {
-				for key, on := range p.timeline.Included() {
-					if on {
-						state.Included = append(state.Included, key)
-					}
-				}
-			}
-			sort.Strings(state.Included)
-			if p.timeline.HiddenCountRefs() > 256 {
-				state.Complete = false
-			} else {
-				for key, on := range p.timeline.Hidden() {
-					if on {
-						state.Hidden = append(state.Hidden, key)
-					}
-				}
-			}
-			sort.Strings(state.Hidden)
+			state.Included = state.References(p.timeline.IncludedCount(), p.timeline.Included)
+			state.Hidden = state.References(p.timeline.HiddenCountRefs(), p.timeline.Hidden)
 			state.PageID = p.id
-			// Capture inputs/identities only. Never copy commit caches, graph, diff or file contents.
-			q := p.timeline.Query()
-			state.AppliedQuery = q
-			if len(q.Filters) > 128 {
-				state.AppliedQuery.Filters = nil
-				state.Complete = false
-			}
-			if len(q.Exact) > 256 {
-				state.AppliedQuery.Exact = nil
-				state.Complete = false
-			}
-			if len(q.Tips) > 256 {
-				state.AppliedQuery.Tips = nil
-				state.Complete = false
-			}
+			// Only active inputs and identities enter the record.
+			state.AppliedQuery = state.BoundedQuery(p.timeline.LimitedQuery)
 			v := savedPage{PageID: p.id, Title: p.title, Kind: p.kind, Path: p.repo.Location(), Query: state.AppliedQuery, Commit: p.commit.OID, Comparison: p.Comparison, CurrentPath: p.currentPath, SourceRev: p.sourceRev, Scope: p.Scope, Mode: p.mode, Preview: p.preview, Side: p.Side, Parent: p.info.Parent(), OnlyFile: p.onlyFile, FullContext: p.fileBody.Full(), SearchText: p.savedSearchText(), SearchKind: p.timeline.Draft().Kind(), SearchRegexp: p.timeline.Draft().Regexp(), ArtifactKind: p.fileBody.ArtifactKind()}
 			v.Query.Text, v.Query.Kind, v.Query.Regexp = shownHistorySearch(p)
-			for _, field := range []*string{&state.AppliedQuery.Text, &v.Query.Text, &v.SearchText} {
-				if len(*field) > 4096 {
-					*field = (*field)[:4096]
-					state.Complete = false
-				}
-			}
+			state.LimitText(&state.AppliedQuery.Text, &v.Query.Text, &v.SearchText)
 			v.InfoOpen = p.info.Info()
 			v.FileFilter, v.AppFilesLayout, v.AppFilesOrder = p.files.Options().Saved()
 			v.FilesHidden = p.files.Hidden()
@@ -101,66 +56,20 @@ func (a *App) operationState(s *session, target ...*page) []byte {
 			v.BlameRow = p.blame.Row()
 			v.SearchSubset = p.search.Subset()
 			v.Folds = p.timeline.Folds()
-			if p.timeline.Selected().Len() <= 256 {
-				for id := range p.timeline.Selected().All() {
-					v.Selected = append(v.Selected, id)
-				}
-			} else {
-				state.Complete = false
-			}
-			for dir := range p.files.OpenFolders() {
-				if len(v.OpenDirs) >= 256 {
-					state.Complete = false
-					break
-				}
-				v.OpenDirs = append(v.OpenDirs, dir)
-			}
+			selection := p.timeline.Selected()
+			v.Selected = state.Selection(selection.Len(), selection.All())
+			v.OpenDirs = state.Folders(p.files.OpenFolders())
 			if p.restorePending() {
 				v = pageSnapshot(p)
 			}
 			v.PageID = p.id
-			if len(v.Query.Exact) > 256 {
-				v.Query.Exact = nil
-				state.Complete = false
-			}
-			if len(v.Query.Tips) > 256 {
-				v.Query.Tips = nil
-				state.Complete = false
-			}
-			if len(v.Query.Filters) > 128 {
-				v.Query.Filters = nil
-				state.Complete = false
-			}
-			if len(v.SearchSubset) > 256 {
-				v.SearchSubset = nil
-				state.Complete = false
-			}
-			if len(v.Selected) > 256 {
-				v.Selected = nil
-				state.Complete = false
-			}
-			if len(v.OpenDirs) > 256 {
-				v.OpenDirs = nil
-				state.Complete = false
-			}
-			if len(v.Folds) > 256 {
-				v.Folds = nil
-				state.Complete = false
-			}
-			for _, field := range []*string{&v.Query.Text, &v.SearchText, &v.Notice} {
-				if len(*field) > 4096 {
-					*field = (*field)[:4096]
-					state.Complete = false
-				}
-			}
+			v.Query = state.BoundedQuery(v.Query.LimitLists)
+			state.LimitPage(&v.SearchSubset, &v.Selected, &v.OpenDirs, &v.Folds)
+			state.LimitText(&v.Query.Text, &v.SearchText, &v.Notice)
 			state.Page = &v
 		}
 	}
-	data, _ := json.Marshal(state)
-	if len(data) > operation.MaxStateBytes {
-		return []byte(`{"Version":1,"Complete":false}`)
-	}
-	return data
+	return state.Encode()
 }
 
 func (a *App) startOperationStore(path string) {

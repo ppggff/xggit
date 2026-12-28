@@ -7,7 +7,9 @@ import (
 	"xggit/internal/cmdexec"
 	"xggit/internal/connectionview"
 	"xggit/internal/feature/catalog"
+	"xggit/internal/gitread"
 	"xggit/internal/repocatalog"
+	"xggit/internal/workspacenav"
 )
 
 // catalogHost serves the catalog and the window that manages it.
@@ -78,4 +80,17 @@ func (a *App) openSources() []repocatalog.Reference {
 
 func (a *App) setCatalogPath(value string) {
 	a.catalog.State = a.catalog.State.WithPath(value)
+}
+
+func repoName(s *session) string {
+	return catalog.DisplayName(s.repo, s.displayName, s.unavailable.Present())
+}
+
+func repositoryLabels(sessions workspacenav.Tabs[*session]) map[*session]string {
+	return catalog.Labels(sessions.All(), sessions.Len(), func(s *session) (*gitread.Repo, string, bool) {
+		if s == nil {
+			return nil, "", false
+		}
+		return s.repo, s.displayName, s.unavailable.Present()
+	})
 }

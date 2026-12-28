@@ -4,6 +4,8 @@ package app
 // diagnostic records.
 
 import (
+	"fmt"
+	"xggit/internal/cmdexec"
 	"xggit/internal/feature"
 	"xggit/internal/feature/logs"
 	"xggit/internal/feature/operations"
@@ -37,4 +39,18 @@ func (h operationsHost) Diagnostics(operation, task string) (*feature.Step, erro
 
 func (a *App) setOperationsWindow(open bool, session uint64) {
 	a.operations.State = a.operations.State.WithOpen(open, session)
+}
+
+// A recorded command is inspected as a form, never executed or reconstructed
+// from display text. Resolution freezes its exact retained argument values.
+func (a *App) recordedCommandForm(operationID string) (string, []cmdexec.FormField, error) {
+	r, ok := a.operations.Retained(a.operationsHost(), operationID)
+	if !ok || r.Command == nil {
+		return "", nil, fmt.Errorf("操作记录或原命令已不再保留")
+	}
+	d, ok := a.formDefinition(r.Command.ID)
+	if !ok {
+		return "", nil, fmt.Errorf("原命令定义已不可用")
+	}
+	return operations.Form(d, r.Command.Arguments)
 }

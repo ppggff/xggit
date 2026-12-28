@@ -268,3 +268,47 @@ func command(id string, args map[string]any) (Action, error) {
 	raw, err := json.Marshal(args)
 	return Action{Command: id, Arguments: raw}, err
 }
+
+// InverseStep contains only presentation data. The live capability to
+// undo or redo the step stays with the repository that offered it.
+type InverseStep struct {
+	Kind, Group         string
+	Grouped, WasStarred bool
+	Remaining, Total    int
+	Favorite            Favorite
+}
+
+func (s InverseStep) View(redo bool, owner, token, reason string, text Text) operationsview.Inverse {
+	name, direction := "撤销", "undo"
+	if redo {
+		name, direction = "重做", "redo"
+	}
+	label := text(name)
+	switch {
+	case s.Grouped:
+		label = fmt.Sprintf("%s · %s · %d/%d", label, s.Group, s.Remaining, s.Total)
+	case s.Kind == "favorite":
+		done := "favorite-add"
+		if s.WasStarred {
+			done = "favorite-remove"
+		}
+		label += " · " + Kind(done, text) + " · " + s.Favorite.Name()
+	case s.Kind != "":
+		label += " · " + Kind(s.Kind, text)
+	}
+	return operationsview.Inverse{Label: label, Reason: text(reason), Enabled: reason == "", Token: token, Identity: owner + ":" + direction}
+}
+
+// UndoNotice gives an execution failure priority over a blocked step.
+// An empty stack is not a failure.
+func UndoNotice(notice string, ready func(bool) (string, string)) string {
+	if notice != "" {
+		return notice
+	}
+	for _, redo := range []bool{false, true} {
+		if kind, reason := ready(redo); kind != "" && reason != "" {
+			return reason
+		}
+	}
+	return ""
+}

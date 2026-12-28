@@ -393,6 +393,25 @@ type Query struct {
 	Regexp                         bool
 }
 
+// LimitLists omits whole lists outside the caller's budget. The retained
+// slices still belong to the original query.
+func (q Query) LimitLists(filters, ids int) (Query, bool) {
+	complete := true
+	if len(q.Filters) > filters {
+		q.Filters = nil
+		complete = false
+	}
+	if len(q.Exact) > ids {
+		q.Exact = nil
+		complete = false
+	}
+	if len(q.Tips) > ids {
+		q.Tips = nil
+		complete = false
+	}
+	return q, complete
+}
+
 // Whole is a copy of its own that starts at the first result and has no limit.
 func (q Query) Whole() Query {
 	q.Tips, q.Exact, q.Filters = slices.Clone(q.Tips), slices.Clone(q.Exact), slices.Clone(q.Filters)

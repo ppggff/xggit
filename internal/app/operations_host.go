@@ -54,45 +54,29 @@ func (a *App) operationsPanel(c *ui.Context) operationsFrame {
 // operationsInverse is a step back or forward as the history offers it.
 func (a *App) operationsInverse(owner *session, redo bool, text operations.Text) operationsview.Inverse {
 	cmd, reason := a.undoReady(owner, redo)
-	name, kind := "撤销", "undo"
-	if redo {
-		name, kind = "重做", "redo"
+	step := operations.InverseStep{Kind: cmd.kind, Favorite: operations.Favorite(cmd.bookmark), WasStarred: cmd.wasStarred}
+	if cmd.group != nil {
+		step.Group = cmd.group.Name
+		step.Grouped = true
+		step.Remaining, step.Total = owner.undo.GroupRemaining(redo), cmd.group.Count
 	}
-	label, epoch := text(name), uint64(0)
-	switch {
-	case cmd.group != nil:
-		label = fmt.Sprintf("%s · %s · %d/%d", label, cmd.group.Name, owner.undo.GroupRemaining(redo), cmd.group.Count)
-	case cmd.kind == "favorite":
-		done := "favorite-add"
-		if cmd.wasStarred {
-			done = "favorite-remove"
-		}
-		label += " · " + operations.Kind(done, text) + " · " + operations.Favorite(cmd.bookmark).Name()
-	case cmd.kind != "":
-		label += " · " + operations.Kind(cmd.kind, text)
-	}
-	v := operationsview.Inverse{Label: label, Reason: text(reason), Enabled: reason == ""}
+	var epoch uint64
+	var token string
 	if owner != nil {
 		epoch = owner.commandEpoch
 		if owner.repo != nil {
-			v.Token = a.undoState(owner).Token
+			token = a.undoState(owner).Token
 		}
 	}
-	v.Identity = fmt.Sprintf("%p:%d:%s", owner, epoch, kind)
-	return v
+	return step.View(redo, fmt.Sprintf("%p:%d", owner, epoch), token, reason, text)
 }
 
 // undoNotice says why the repository cannot step back or forward.
 func (a *App) undoNotice(owner *session) string {
-	if owner.undoRun.notice != "" {
-		return owner.undoRun.notice
-	}
-	for _, redo := range []bool{false, true} {
-		if cmd, why := a.undoReady(owner, redo); cmd.kind != "" && why != "" {
-			return why
-		}
-	}
-	return ""
+	return operations.UndoNotice(owner.undoRun.notice, func(redo bool) (string, string) {
+		cmd, reason := a.undoReady(owner, redo)
+		return cmd.kind, reason
+	})
 }
 
 func (a *App) consumeOperations(f operationsFrame, report operationsui.Report) error {

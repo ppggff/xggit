@@ -10,6 +10,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 )
 
@@ -351,4 +352,22 @@ func TestLegacyBlankUIActionKindsNormalizeWithoutReplayOrEagerRewrite(t *testing
 			}
 		})
 	}
+}
+
+func TestPersistWhenWriterHasAlreadyDrainedThePendingSnapshot(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		s := New()
+		// An empty unbuffered queue models the instant between a failed
+		// enqueue and the writer taking the old snapshot. Neither the first
+		// send nor the attempt to drain can proceed. The last send must.
+		s.sink = &persistence{queue: make(chan [][]byte)}
+		done := make(chan string, 1)
+		go func() { done <- s.Begin("edit", "saved page", "", "", nil) }()
+		synctest.Wait()
+		next := <-s.sink.queue
+		id := <-done
+		if len(next) != 1 || len(next[0]) == 0 || !bytes.Equal(next[0], s.encoded[id].data) {
+			t.Fatal("latest snapshot lost after writer drain")
+		}
+	})
 }

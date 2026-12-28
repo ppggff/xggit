@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"xggit/internal/gitread"
 
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/editor"
@@ -409,4 +410,27 @@ type controlInput struct {
 	Enabled         *bool  `json:"enabled,omitempty"`
 	Mode            string `json:"mode,omitempty"`
 	Target          string `json:"target,omitempty"`
+}
+
+// RepositoryReport accepts a diagnostic identifier instead of a filesystem path.
+func RepositoryReport(token string, c gitread.Capabilities, bare, shallow bool) string {
+	partial := fmt.Sprint(c.PartialClone)
+	if !c.PartialCloneKnown {
+		partial = "unknown"
+	}
+	if token == "" {
+		token = "unrecorded"
+	}
+	return fmt.Sprintf("%s · %s · %s · bare=%t · shallow=%t · partial=%s", token, c.GitVersion, c.ObjectFormat, bare, shallow, partial)
+}
+
+// RecordColor is shared by the log and operation panels.
+func RecordColor(darkTheme bool, kind string) string {
+	light := map[string]string{"info": "#124570", "success": "#0c5028", "warn": "#653600", "error": "#81202e"}
+	dark := map[string]string{"info": "#add4ff", "success": "#98e9be", "warn": "#ffdc9c", "error": "#ffb4bb"}
+	colors := light
+	if darkTheme {
+		colors = dark
+	}
+	return colors[kind]
 }

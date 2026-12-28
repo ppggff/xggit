@@ -116,7 +116,7 @@ func (a *App) catalogWriteValid(v *catalogWriteIntent) error {
 
 // catalogFound is what reading a repository tells the catalog about it.
 func catalogFound(r *gitread.Repo) catalog.Found {
-	return catalog.Found{Identity: r.Identity(), Path: r.Path, Location: r.Location(), Name: discoveredName(r)}
+	return catalog.Found{Identity: r.Identity(), Path: r.Path, Location: r.Location(), Name: catalog.DiscoveredName(r)}
 }
 
 func (a *App) publishCatalogWrite(e *cmdexec.Execution) error {

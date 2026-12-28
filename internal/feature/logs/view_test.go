@@ -5,6 +5,7 @@ import (
 	"math"
 	"strings"
 	"testing"
+	"xggit/internal/gitread"
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/diagnostic"
@@ -250,5 +251,19 @@ func TestRestoreEndsWhatWasThere(t *testing.T) {
 	}
 	if l.record.loaded || l.record.entry.ID != 3 || l.record.entry.Detail != nil || l.mounted != (mounted{}) {
 		t.Fatal("shows the record of the last window", l.record)
+	}
+}
+
+func TestRepositoryReportAndRecordColors(t *testing.T) {
+	v := gitread.Capabilities{GitVersion: "test", ObjectFormat: "sha1", PartialClone: true}
+	if r := RepositoryReport("", v, false, true); r != "unrecorded · test · sha1 · bare=false · shallow=true · partial=unknown" {
+		t.Fatal(r)
+	}
+	v.PartialCloneKnown = true
+	if r := RepositoryReport("id", v, true, false); r != "id · test · sha1 · bare=true · shallow=false · partial=true" {
+		t.Fatal(r)
+	}
+	if RecordColor(false, "warn") != "#653600" || RecordColor(true, "error") != "#ffb4bb" || RecordColor(false, "unknown") != "" {
+		t.Fatal("record colors")
 	}
 }

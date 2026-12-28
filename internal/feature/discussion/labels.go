@@ -1,9 +1,7 @@
-package app
+package discussion
 
-// Native mount. Translate discussion and Todo labels.
-
-// These detached labels are used by the discussion and Todo renderers.
-var englishCollaborationLabels = func() map[string]string {
+// Labels builds the detached catalog used by the discussion and Todo renderers.
+func Labels(translate func(string) string) map[string]string {
 	labels := map[string]string{}
 	for _, key := range []string{
 		"选择 Todo 或评论", "筛选外", "没有符合当前筛选的 Todo", "清除条件", "新建中", "暂无待处理事项，点 + 新建", "清除搜索和状态筛选", "全部结果", "全部任务", "最新正文", "筛选",
@@ -52,7 +50,7 @@ var englishCollaborationLabels = func() map[string]string {
 		"评论已撤回", "话题", "请回到工作区重新选择位置。原草稿可在这里编辑和复制。",
 		"跳转原位置", "跳转原位置 · %s", "重新打开话题",
 	} {
-		labels[key] = localize("en", key)
+		labels[key] = translate(key)
 	}
 	return labels
-}()
+}

@@ -66,7 +66,6 @@ collaboration_commands.go discussion coordination
 collaboration_handoff.go discussion coordination
 collaboration_host.go discussion mount
 collaboration_index.go discussion coordination
-collaboration_localization.go discussion mount
 collaboration_management.go discussion coordination
 collaboration_mount.go discussion mount
 collaboration_projection.go discussion coordination
@@ -234,7 +233,6 @@ object_git.go cli coordination
 object_history.go cli coordination
 object_reading.go cli coordination
 object_ui.go cli coordination
-operation_inspection.go operations coordination
 operation_snapshot.go operations coordination
 operations_checkpoint.go operations coordination
 operations_host.go operations mount
@@ -294,7 +292,6 @@ related_references.go history coordination
 repository_catalog.go catalog coordination
 repository_host.go app coordination
 repository_identity.go kernel coordination
-repository_labels.go app coordination
 repository_roster.go app coordination
 repository_session.go app coordination
 repository_snapshot_read.go app coordination

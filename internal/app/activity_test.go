@@ -548,7 +548,7 @@ func TestActivityPanelHasSemanticIconsAndRecentDetails(t *testing.T) {
 		}
 	}
 	for _, kind := range []string{"blame", "compare", "tag", "search", "working"} {
-		if icon := activityRecentIcon("page", pagekind.Kind(kind)); appIcons[icon] == nil || icon == "worktree" {
+		if icon := navigator.RecentIcon("page", pagekind.Kind(kind)); appIcons[icon] == nil || icon == "worktree" {
 			t.Fatal(kind, icon)
 		}
 	}

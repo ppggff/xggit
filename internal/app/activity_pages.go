@@ -5,13 +5,10 @@ package app
 
 import (
 	"fmt"
-	"strings"
 	"time"
-	"xggit/internal/feature/discussion"
-
 	"xggit/internal/cmdexec"
-	"xggit/internal/cmdkernel"
 	"xggit/internal/feature/activity"
+	"xggit/internal/feature/discussion"
 	"xggit/internal/pagekind"
 )
 
@@ -61,7 +58,18 @@ func (h activityHost) Tasks() []activity.Task {
 			v.Owner, v.Context = ref.owner.repo.Identity(), repoName(ref.owner)
 		}
 		if ref.page != nil {
-			v.Owner, v.Context = ref.page.id, strings.TrimPrefix(v.Context+" · "+a.taskPageTitle(ref), " · ")
+			p := ref.page
+			title, path := p.title, ""
+			if p.kind == pagekind.Working {
+				title = a.tr(discussion.ScopeLabel(p.Scope))
+			}
+			if ref.name == "file" && ref.owner != nil {
+				path = p.currentPath
+				if request := a.fileRequestState(ref.owner, p); request != nil && request.Status == "accepted" {
+					path = request.Path
+				}
+			}
+			v = v.OnPage(p.id, title, path)
 		}
 		out = append(out, v)
 	}
@@ -73,29 +81,12 @@ func (h activityHost) Tasks() []activity.Task {
 			enrichment := p.enrich.state
 			if label, action, mode := p.backgroundStatus(s, time.Now(), a.prefs.Language); label != "" && enrichment.Current(p.historyIndex) && !p.historyFilter().reading {
 				request := a.backgroundRequest(s, p, mode)
-				out = append(out, activity.Task{Identity: cmdkernel.Key([]any{p.id, enrichment.Progress().Generation, mode}), Icon: "refresh", Name: "history-enrich", Owner: p.id, Title: label, Context: repoName(s) + " · " + p.title + " " + enrichment.Progress().Failure, Generation: enrichment.Progress().Generation, Cancel: activityRequest(&request), Action: action})
+				progress := enrichment.Progress()
+				out = append(out, activity.Enrichment(p.id, progress.Generation, mode, repoName(s), p.title, progress.Failure, label, action, activityRequest(&request)))
 			}
 		}
 	}
 	return out
-}
-
-// taskPageTitle is the page of a task, with the file that is being read.
-func (a *App) taskPageTitle(ref commandJobRef) string {
-	p, title := ref.page, ref.page.title
-	if p.kind == pagekind.Working {
-		title = a.tr(discussion.ScopeLabel(p.Scope))
-	}
-	if ref.name == "file" && ref.owner != nil {
-		path := p.currentPath
-		if request := a.fileRequestState(ref.owner, p); request != nil && request.Status == "accepted" {
-			path = request.Path
-		}
-		if path != "" && !strings.Contains(title, path) {
-			title += " · " + path
-		}
-	}
-	return title
 }
 
 func activityRequest(v *UICommandRequest) *activity.Request {

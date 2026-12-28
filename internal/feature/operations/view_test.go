@@ -332,3 +332,32 @@ func TestColorsFollowWhatBecameOfAnOperation(t *testing.T) {
 		expect(t, status, c.of(status), want)
 	}
 }
+
+func TestInverseLabelsAndReasonsBelongToTheOfferedDirection(t *testing.T) {
+	text := func(s string) string { return s }
+	step := InverseStep{Kind: "favorite", Favorite: Favorite{Label: "main"}}
+	added := step.View(false, "window:1", "token", "", text)
+	step.WasStarred = true
+	removed := step.View(true, "window:2", "other", "blocked", text)
+	if !added.Enabled || added.Token != "token" || added.Identity != "window:1:undo" || removed.Identity != "window:2:redo" || removed.Enabled || removed.Reason != "blocked" ||
+		added.Label != "撤销 · "+Kind("favorite-add", text)+" · main" || removed.Label != "重做 · "+Kind("favorite-remove", text)+" · main" {
+		t.Fatal(added, removed)
+	}
+	step = InverseStep{Kind: "filter"}
+	if v := step.View(false, "", "", "", text); v.Label != "撤销 · "+Kind("filter", text) {
+		t.Fatal(v)
+	}
+	step.Grouped, step.Group, step.Remaining, step.Total = true, "batch", 2, 3
+	if v := step.View(true, "", "", "", text); v.Label != "重做 · batch · 2/3" {
+		t.Fatal(v)
+	}
+	ready := func(redo bool) (string, string) {
+		if redo {
+			return "filter", "redo blocked"
+		}
+		return "", "empty"
+	}
+	if UndoNotice("stopped", nil) != "stopped" || UndoNotice("", ready) != "redo blocked" || UndoNotice("", func(bool) (string, string) { return "", "empty" }) != "" {
+		t.Fatal("notice precedence")
+	}
+}

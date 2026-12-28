@@ -4,9 +4,7 @@ package app
 // keys carried by the navigator.
 
 import (
-	"path/filepath"
 	"xggit/internal/feature/navigator"
-	"xggit/internal/gitread"
 )
 
 type navCandidate = navigator.Candidate[*session, *page]
@@ -23,28 +21,4 @@ func navigatorContext(s *session) navigator.Context[*session] {
 		return navigator.Context[*session]{}
 	}
 	return navigator.Context[*session]{Owner: s, Common: s.repo.Identity(), Worktree: s.repo.Path, Unavailable: s.unavailable.Present()}
-}
-func repoName(s *session) string {
-	if s.displayName != "" {
-		return s.displayName
-	}
-	if s.unavailable.Present() {
-		name := filepath.Base(s.repo.Path)
-		if s.repo.Endpoint.Host != "" {
-			name += " · " + s.repo.Endpoint.Host
-		}
-		return name
-	}
-	return discoveredName(s.repo)
-}
-
-func discoveredName(repo *gitread.Repo) string {
-	name := filepath.Base(repo.Common)
-	if name == ".git" {
-		name = filepath.Base(filepath.Dir(repo.Common))
-	}
-	if repo.Endpoint.Host != "" {
-		name += " · " + repo.Endpoint.Host
-	}
-	return name
 }

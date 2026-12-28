@@ -4,13 +4,11 @@ package app
 // repository and reader.
 
 import (
-	"fmt"
-	"xggit/internal/stdreader"
-
 	"xggit/internal/cmdexec"
 	"xggit/internal/diagnostic"
 	"xggit/internal/feature/logs"
 	"xggit/internal/gitread"
+	"xggit/internal/stdreader"
 )
 
 // logsHost serves the diagnostics console of this application.
@@ -45,15 +43,7 @@ func (a *App) repositoryReport() string {
 		return a.tr("尚无仓库能力信息")
 	}
 	r := s.repo
-	partial := fmt.Sprint(r.Capabilities.PartialClone)
-	if !r.Capabilities.PartialCloneKnown {
-		partial = "unknown"
-	}
-	token := gitread.DiagnosticRepository(r.Path)
-	if token == "" {
-		token = "unrecorded"
-	}
-	return fmt.Sprintf("%s · %s · %s · bare=%t · shallow=%t · partial=%s", token, r.Capabilities.GitVersion, r.Capabilities.ObjectFormat, r.Bare, r.Shallow, partial)
+	return logs.RepositoryReport(gitread.DiagnosticRepository(r.Path), r.Capabilities, r.Bare, r.Shallow)
 }
 
 func (a *App) installDiagnosticReading(reading stdreader.ReadingState, reveal, focus bool) {

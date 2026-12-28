@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 	"unicode/utf8"
+	"xggit/internal/bookmark"
 
 	"xggit/internal/gitread"
 	"xggit/internal/pagekind"
@@ -278,5 +279,49 @@ func TestRecentsPreserveIndependentSourceAndReadingDimensions(t *testing.T) {
 		if ValidHistoryQuery(&q) {
 			t.Fatal(q)
 		}
+	}
+}
+
+func TestPlacesPreserveFirstLabelsAndLimitScope(t *testing.T) {
+	id := strings.Repeat("a", 40)
+	input := Records([]Record{
+		{Common: "repository", Worktree: "here", Kind: "page", PageKind: pagekind.Blame, Path: "dir/f.go", Target: id},
+		{Common: "repository", Worktree: "there", Kind: "tag", Target: "other"},
+		{Common: "repository", Worktree: "here", Kind: "branch", Target: "main", Label: "main label"},
+		{Common: "repository", Worktree: "here", Kind: "command", Target: "ignored"},
+	})
+	legacy := []bookmark.Bookmark{{Kind: "branch", Target: "main", Label: "stale"}, {Kind: "file", Path: "ignored"}, {Kind: "commit", Target: id}}
+	legacy = append(legacy, bookmark.Bookmark{Kind: "commit", Target: id, Label: "stale duplicate"})
+	all := input.Places("repository", "here", legacy)
+	visits := slices.Collect(all)
+	if len(visits) != 3 || input.Len() != 4 || visits[1].Label != "main label" || visits[2].Target != id || visits[2].Label != "" {
+		t.Fatal(visits)
+	}
+	for row := range all {
+		if row != visits[0] {
+			t.Fatal("iterator was consumed", row)
+		}
+		break
+	}
+	done := 0
+	for range Records(nil).Places("repository", "here", legacy) {
+		done++
+		break
+	}
+	if done != 1 {
+		t.Fatal("did not stop in the older sidebar")
+	}
+	short := func(s string) string { return s[:min(5, len(s))] }
+	page := PlaceCandidate[int, int](visits[0], 7, original)
+	if !page.Recent || page.Owner != 7 || page.Title != "Blame · f.go" || page.RecentID != RecordID(visits[0]) || visits[0].Summary(original, short) != "aaaaa · dir" || RecentIcon("page", pagekind.Blame) != "blame" {
+		t.Fatal(page)
+	}
+	commit := PlaceCandidate[int, int](visits[2], 7, original)
+	if commit.Title != id || visits[2].Summary(original, short) != "提交 · aaaaa" || visits[1].Summary(original, short) != "本地分支 · main" || RecentIcon("branch", "") != Icon("branch") {
+		t.Fatal(commit)
+	}
+	comparison := Record{Kind: "page", PageKind: pagekind.Compare, Label: "diff", PageTarget: &PageTarget{Comparison: &gitread.Comparison{Old: "old", New: "new"}}}
+	if !strings.HasSuffix(comparison.Summary(original, short), " · old → new") {
+		t.Fatal(comparison)
 	}
 }

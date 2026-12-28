@@ -2,6 +2,8 @@ package activity
 
 import (
 	"encoding/json"
+	"strings"
+	"xggit/internal/cmdkernel"
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/feature"
@@ -50,4 +52,19 @@ type Recent struct {
 	Command   string              `json:"commandId"`
 	Arguments feature.Destination `json:"arguments"`
 	Disabled  string              `json:"disabledReason,omitempty"`
+}
+
+// RecentLimit counts places that have a command, not skipped candidates.
+const RecentLimit = 8
+
+func (v Task) OnPage(id, title, path string) Task {
+	if path != "" && !strings.Contains(title, path) {
+		title += " · " + path
+	}
+	v.Owner, v.Context = id, strings.TrimPrefix(v.Context+" · "+title, " · ")
+	return v
+}
+
+func Enrichment(page string, generation uint64, mode, repo, title, failure, label, action string, cancel *Request) Task {
+	return Task{Identity: cmdkernel.Key([]any{page, generation, mode}), Icon: "refresh", Name: "history-enrich", Owner: page, Title: label, Context: repo + " · " + title + " " + failure, Generation: generation, Cancel: cancel, Action: action}
 }
