@@ -4,24 +4,23 @@ package app
 // executing it.
 
 import (
-	"xggit/internal/cmdexec"
+	"xggit/internal/feature/palette"
+	"xggit/internal/feature/sequence"
 )
 
 func (a *App) snapshotCommandPanel() savedCommandPanel { return a.commandPanel.Save() }
 func (a *App) restoreCommandPanel(v savedCommandPanel) {
-	if v.ID == "" {
-		return
-	}
-	if _, ok := a.formDefinition(v.ID); !ok {
+	values, ok := palette.SavedFields(v, a.formDefinition, sequence.UserCommand, func(id string) func(map[string]string) { return commandFormFor(id).normalize })
+	if !ok {
 		return
 	}
 	p := &a.commandPanel
-	p.State = p.Restore(v, commandValuesFor(a, v.ID, v.Values))
+	p.State = p.Restore(v, values)
 	if p.Open() {
 		state := a.UIState()
-		a.setCommandPanelResult(cmdexec.Result{Version: UICommandSchema, CommandID: "ui.state", Status: "completed", BeforeToken: state.Token, AfterToken: state.Token, OriginContext: commandOrigin(state), Data: state})
+		a.setCommandPanelResult(palette.RestoredState(UICommandSchema, state.Token, commandOrigin(state), state))
 		p.State = p.RestoreReading(v)
-		if v.OutputExpanded && p.Limited() {
+		if palette.RebuildOutput(p.State, v) {
 			p.output = newCommandText(p.Document())
 		}
 	}

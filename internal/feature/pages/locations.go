@@ -56,3 +56,13 @@ func (v FileLocation) Open(history bool, revision, path string) (rev, file strin
 	}
 	return
 }
+
+func FileDefaults(v map[string]string, history bool, location FileLocation) {
+	v["revision"], v["path"] = location.Open(history, "", "")
+}
+func SideDefault(scope string) string {
+	if scope == "conflicts" {
+		return "ours"
+	}
+	return "old"
+}

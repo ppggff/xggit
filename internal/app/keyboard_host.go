@@ -4,14 +4,12 @@ package app
 
 import (
 	"strconv"
-	"strings"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature/keyboard"
 	"xggit/internal/keyboardcommand"
 	"xggit/internal/keyboardui"
 	"xggit/internal/keyboardview"
-	"xggit/internal/pagekind"
 
 	"github.com/egoist/mygo/ui"
 )
@@ -55,70 +53,63 @@ func (a *App) registerNativeKeyboard(key, kind, scene, lifetime, document string
 	a.keyboardUI.Register(keyboardview.Binding{Key: key, Identity: identity, Kind: kind, Scene: scene, Lifetime: lifetime, Document: document, Version: version})
 }
 func (a *App) prepareNativeKeyboardComponents() {
-	parts := keyboardui.Components{Navigation: a.navigationUI, History: a.historyUI, Files: a.fileTreeUI, Blame: a.blameUI, Search: a.searchUI, FileBody: a.fileBodyUI, Command: a.commandUI, Log: a.logsUI}
-	if a.workspaceModalOpen() || a.commandPanel.Open() {
-		parts.Navigation = nil
-		parts.History = nil
-		parts.Files = nil
-		parts.Blame = nil
-		parts.Search = nil
-		parts.FileBody = nil
+	visible := keyboard.VisibleComponents(a.workspaceModalOpen(), a.commandPanel.Open(), a.logs.State.DetailOpen(), a.commandLibrary.Open())
+	parts := keyboardui.Components{}
+	if visible.Workspace {
+		parts.Navigation, parts.History, parts.Files, parts.Blame, parts.Search, parts.FileBody = a.navigationUI, a.historyUI, a.fileTreeUI, a.blameUI, a.searchUI, a.fileBodyUI
 	}
-	if !a.logs.State.DetailOpen() {
-		parts.Log = nil
+	if visible.Log {
+		parts.Log = a.logsUI
 	}
-	if !a.commandPanel.Open() && !a.commandLibrary.Open() {
-		parts.Command = nil
+	if visible.Command {
+		parts.Command = a.commandUI
 	}
 	a.keyboardUI.Components(parts)
 	s := a.current()
-	if s == nil || s.repo == nil || a.workspaceModalOpen() || a.commandPanel.Open() {
+	if !visible.Workspace || s == nil || s.repo == nil {
 		return
 	}
-	if !a.sidebarHidden() && !s.unavailable.Present() {
+	if visible.Sidebar(a.sidebarHidden(), s.unavailable.Present()) {
 		a.registerNativeKeyboard(keyboard.ListKey(s.repo.Identity()), "sidebar", a.sidebarScene(s), "", "", 0)
 	}
 	p := s.current()
 	if p == nil {
 		return
 	}
-	if hasHistory(p) && !p.info.Focused() {
-		a.registerNativeKeyboard(pageFocusKey(p, "history-list"), "history", a.historyScene(s, p), "", "", 0)
-	}
-	a.registerNativeKeyboard(pageFocusKey(p, "file-list"), "files", a.fileTreeScene(s, p), "", "", 0)
-	if p.kind == pagekind.Blame {
-		a.registerNativeKeyboard(pageFocusKey(p, "blame-list"), "blame", a.blameScene(s, p), "", "", 0)
-	}
-	if p.kind == pagekind.Search {
-		a.registerNativeKeyboard(pageFocusKey(p, "match-list"), "search-results", a.searchScene(s, p), "", "", 0)
-		a.registerNativeKeyboard(pageFocusKey(p, "search-context"), "search-context", a.searchScene(s, p), "", "", 0)
-	}
+	visible.PageTargets(p.id, p.kind, p.info.Focused(), func(key, component string) {
+		var scene string
+		switch component {
+		case "history":
+			scene = a.historyScene(s, p)
+		case "files":
+			scene = a.fileTreeScene(s, p)
+		case "blame":
+			scene = a.blameScene(s, p)
+		case "search-results", "search-context":
+			scene = a.searchScene(s, p)
+		}
+		a.registerNativeKeyboard(key, component, scene, "", "", 0)
+	})
 }
-func (a *App) keyboardCurrent() string {
-	if a.keyboardUI == nil {
-		return ""
+
+func (a *App) observedFocus() keyboard.Focus {
+	var current func() (string, string)
+	if a.keyboardUI != nil {
+		current = a.keyboardUI.Current
 	}
-	current, _ := a.keyboardUI.Current()
-	return current
-}
-func (a *App) keyboardContext() string {
-	if a.keyboardUI == nil {
-		return ""
+	var restoring string
+	if a.resume != nil {
+		restoring = a.resume.restoreFocus
 	}
-	_, context := a.keyboardUI.Current()
-	return context
+	return keyboard.ObserveFocus(current, restoring)
 }
+func (a *App) keyboardContext() string { return a.observedFocus().Context }
+
 func (a *App) updateKeyboardFocus(c *ui.Context) {
 	a.ensureKeyboardUI()
 	a.prepareNativeKeyboardComponents()
 	a.keyboard = a.keyboard.Checked(a.keyboardPlace(), a.workspaceFocusIdentity)
-	restore := ""
-	if a.resume != nil {
-		restore = a.resume.restoreFocus
-		if (a.workspaceModalOpen() || a.commandPanel.Open()) && (strings.HasPrefix(restore, "page/") || strings.HasPrefix(restore, "repo/")) {
-			restore = ""
-		}
-	}
+	restore := a.observedFocus().Restorable(a.workspaceModalOpen(), a.commandPanel.Open())
 	request := a.keyboard.Waiting()
 	report := a.keyboardUI.FinishFocus(c, keyboardview.Request{Key: request.Key, Identity: request.Identity, Serial: a.keyboard.Serial()}, restore)
 	if a.resume != nil {

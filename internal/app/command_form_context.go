@@ -4,60 +4,31 @@ package app
 // applying declared defaults.
 
 import (
-	"strconv"
 	"xggit/internal/feature/palette"
 	"xggit/internal/feature/sequence"
-	"xggit/internal/gitread"
-	"xggit/internal/searchterm"
+	"xggit/internal/feature/settings"
 )
 
 func (a *App) commandFormDefaults(id string) map[string]string {
+	spec, _ := a.formDefinition(id)
 	if sequence.UserCommand(id) {
-		spec, _ := a.formDefinition(id)
 		return palette.UserDefaults(spec.Parameters)
 	}
-	f := commandFormFor(id)
-	v := map[string]string{}
+	c := palette.FormContext{Server: a.connections.State.Form().Address, Executable: settings.FormExecutable(a.settings.State, a.prefs.GitExecutable), TabWidth: a.prefs.TabSize, Whitespace: a.prefs.ShowWhitespace}
 	if s := a.current(); s != nil {
-		v["repository"] = s.repo.Identity()
-		if page := s.current(); page != nil {
-			v["page"] = page.id
-			v["query"] = page.timeline.Draft().Text()
-			v["kind"] = searchterm.KindID(page.timeline.Draft().Kind())
-			v["regexp"] = strconv.FormatBool(page.timeline.Draft().Regexp())
-			if page.timeline.Draft().Kind() == gitread.ExpressionKind { // as in the search bar: a new condition starts empty
-				v["query"], v["regexp"] = "", "false"
-			}
-			v["path"] = page.currentPath
-			v["revision"] = codeSearchRevision(s, page)
+		c.HasRepository, c.Repository = true, s.repo.Identity()
+		if p := s.current(); p != nil {
+			c.HasPage, c.Page, c.Draft = true, p.id, p.timeline.Draft()
+			c.Path, c.Revision, c.Context = p.currentPath, codeSearchRevision(s, p), a.pageDiffContext(p)
 		}
 	}
-	if f.initial != nil {
-		f.initial(a, id, v)
+	f := commandFormFor(id)
+	return c.Prefill(spec.Parameters, f.initial.bind(a, id), f.defaults.bind(a, id), f.normalize)
+}
+
+func (set formDefaults) bind(a *App, id string) func(map[string]string) {
+	if set == nil {
+		return nil
 	}
-	if s := a.current(); s != nil && s.current() != nil {
-		v["context"] = a.pageDiffContext(s.current())
-	}
-	server := a.connections.State.Form()
-	v["host"] = server.Host
-	v["user"] = server.User
-	v["port"] = server.Port
-	v["git"] = server.Git
-	v["python"] = server.Python
-	v["adapter"] = server.Adapter
-	v["executable"] = a.prefs.GitExecutable
-	if a.settings.State.Open() {
-		v["executable"] = a.settings.State.Form().GitExecutable
-	}
-	v["direction"] = "all"
-	v["tabWidth"] = strconv.Itoa(a.prefs.TabSize)
-	v["whitespace"] = strconv.FormatBool(a.prefs.ShowWhitespace)
-	v["visible"] = "true"
-	v["expanded"] = "true"
-	v["panel"] = "sidebar"
-	v["tree"] = "sidebar"
-	if f.defaults != nil {
-		f.defaults(a, id, v)
-	}
-	return commandValuesFor(a, id, v)
+	return func(out map[string]string) { set(a, id, out) }
 }

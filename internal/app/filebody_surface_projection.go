@@ -78,7 +78,7 @@ func (a *App) projectFileBodySurface(c *ui.Context, s *session, p *page) (fileBo
 	path.Key = "copy-path"
 	v.Options = append(v.Options, path)
 	for _, value := range copyPathValues(p, p.currentPath) {
-		v.PathMenu = append(v.PathMenu, f.item(text(value.Label), "clipboard.copy", bodyMenuInput{Kind: value.Kind, Target: value.Target, Revision: clipboardKey(value.Text)}, false, false))
+		v.PathMenu = append(v.PathMenu, f.item(text(value.Label), "clipboard.copy", bodyMenuInput{Kind: value.Kind, Target: value.Target, Revision: cmdkernel.Key(value.Text)}, false, false))
 	}
 	v.CopyHeaderLabel, v.CopySectionLabel = text("复制完整段落标题"), text("复制函数上下文")
 
@@ -292,7 +292,7 @@ func (a *App) projectArtifactSurface(c *ui.Context, f fileBodyFrame) fileBodyFra
 		}
 	}
 	v.Previous = f.control(tr(c, "复制全部"), tr(c, "复制全部"), "copy", "clipboard.copy", bodyMenuInput{Kind: "artifact"}, p.fileJob.Busy || !p.hasSource(), false)
-	v.Next = f.control(tr(c, "导出文件"), tr(c, "导出文件"), "export", "artifact.export", bodyMenuInput{Revision: clipboardKey(p.fileBody.Text())}, a.exports.Slot().Busy || p.fileJob.Busy || !p.hasSource() && !p.fileBody.Loaded(), false)
+	v.Next = f.control(tr(c, "导出文件"), tr(c, "导出文件"), "export", "artifact.export", bodyMenuInput{Revision: cmdkernel.Key(p.fileBody.Text())}, a.exports.Slot().Busy || p.fileJob.Busy || !p.hasSource() && !p.fileBody.Loaded(), false)
 	if p.fileJob.Err != "" {
 		v.Error, v.ErrorTip = jobErrorFor(c, &p.fileJob), p.fileJob.Err
 	}

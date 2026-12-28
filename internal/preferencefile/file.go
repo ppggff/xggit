@@ -1,24 +1,38 @@
-package app
-
-// Cross-feature coordination. Keep the file shared by settings and the other
-// features independent of the order of their in-memory state.
+// Package preferencefile preserves the byte format of the shared settings file.
+package preferencefile
 
 import (
 	"encoding/json"
-
 	"xggit/internal/bookmark"
 	"xggit/internal/diagnostic"
-	"xggit/internal/feature/browse"
-	"xggit/internal/feature/search"
 	"xggit/internal/gitread"
+	"xggit/internal/preferences"
 	"xggit/internal/themeedit"
 	"xggit/internal/titlebar"
 	"xggit/internal/typeface"
 )
 
+// File is the shared disk representation. Feature-specific records are
+// supplied as values by the composition root.
+type File[Search, Session, Visit, Recents any] struct {
+	preferences.Values
+	SSHProfiles              map[string]gitread.SSHConfig
+	Searches                 map[string][]Search
+	OpenSessions             []Session
+	ActiveRepo               string
+	CustomThemes             map[string]themeedit.Definition
+	SidebarHidden            bool
+	Sidebar, History, Files  float32
+	RecentRepos              []string
+	RepositoryBrowserHistory []Visit `json:",omitempty"`
+	NavigatorRecent          Recents
+	Stars                    map[string][]bookmark.Bookmark
+	Recent                   map[string][]bookmark.Bookmark
+}
+
 // MarshalJSON preserves the flat settings file, including its key order.
 // Paired checkpoints and recovery manifests identify the file by its bytes.
-func (p prefs) MarshalJSON() ([]byte, error) {
+func (p File[Search, Session, Visit, Recents]) MarshalJSON() ([]byte, error) {
 	return json.Marshal(struct {
 		AutomationEnabled        bool `json:"localCLIEnabled"`
 		CLIFeedback              bool `json:"cliFeedback,omitempty"`
@@ -32,8 +46,8 @@ func (p prefs) MarshalJSON() ([]byte, error) {
 		GitExecutable            string
 		OperationsDisabled       bool
 		Diagnostics              *diagnostic.Config
-		Searches                 map[string][]search.Record
-		OpenSessions             []savedSession
+		Searches                 map[string][]Search
+		OpenSessions             []Session
 		ActiveRepo               string
 		Font                     string
 		CustomThemes             map[string]themeedit.Definition
@@ -63,8 +77,8 @@ func (p prefs) MarshalJSON() ([]byte, error) {
 		Layout                   int
 		Sidebar, History, Files  float32
 		RecentRepos              []string
-		RepositoryBrowserHistory []browse.Visit `json:",omitempty"`
-		NavigatorRecent          navRecents
+		RepositoryBrowserHistory []Visit `json:",omitempty"`
+		NavigatorRecent          Recents
 		Stars                    map[string][]bookmark.Bookmark
 		Recent                   map[string][]bookmark.Bookmark
 
@@ -128,4 +142,14 @@ func (p prefs) MarshalJSON() ([]byte, error) {
 		InterfaceZoom:                p.InterfaceZoom,
 		Typefaces:                    p.Typefaces,
 	})
+}
+
+// Encode writes legacy session fields only while the workspace has no
+// separate durable session. An update backup always includes that session.
+func (p File[Search, Session, Visit, Recents]) Encode(separateWorkspace bool) ([]byte, error) {
+	if separateWorkspace {
+		p.OpenSessions = nil
+		p.ActiveRepo = ""
+	}
+	return json.MarshalIndent(p, "", "  ")
 }

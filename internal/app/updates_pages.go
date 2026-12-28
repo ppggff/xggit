@@ -5,17 +5,14 @@ package app
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
-	"fmt"
-	"os"
+	"io"
 	"path/filepath"
 	"runtime"
 
 	"github.com/egoist/mygo"
 
 	"xggit/internal/buildinfo"
-	"xggit/internal/collaboration"
 	"xggit/internal/diagnostic"
 	"xggit/internal/feature/updates"
 	"xggit/internal/selfupdate"
@@ -127,59 +124,23 @@ func (a *App) captureUpdateStateFiles() ([]selfupdate.StateFile, error) {
 	if err != nil {
 		return nil, err
 	}
-	pref := a.prefs
-	pref.OpenSessions = nil
-	pref.ActiveRepo = ""
-	settings, err := json.MarshalIndent(pref, "", "  ")
+	settings, err := a.prefs.Encode(true)
 	if err != nil {
 		return nil, err
 	}
-	files := []selfupdate.StateFile{{Path: "settings.json", Data: settings, Exists: true}, {Path: "workspace/session.json", Data: workspace, Exists: true}}
-	path := filepath.Join(workspacePath(), "window.json")
-	data, err := os.ReadFile(path)
-	if err != nil && !os.IsNotExist(err) {
-		return nil, err
-	}
-	exists := err == nil
-	if a.win != nil {
-		bounds := a.win.Bounds()
-		current := mygo.WindowState{X: bounds.X, Y: bounds.Y, Width: bounds.Width, Height: bounds.Height, Maximized: a.win.IsMaximized(), FullScreen: a.win.IsFullScreen()}
-		if (current.Maximized || current.FullScreen) && exists {
-			var saved map[string]mygo.WindowState
-			if json.Unmarshal(data, &saved) == nil {
-				if v, ok := saved["main"]; ok {
-					v.Maximized = current.Maximized
-					v.FullScreen = current.FullScreen
-					current = v
-				}
+	backup := updates.Backup{Directory: filepath.Dir(prefPath()), Workspace: workspacePath(),
+		Window: func() (mygo.WindowState, bool) {
+			if a.win == nil {
+				return mygo.WindowState{}, false
 			}
-		}
-		data, err = json.Marshal(map[string]mygo.WindowState{"main": current})
-		if err != nil {
-			return nil, err
-		}
-		exists = true
+			bounds := a.win.Bounds()
+			return mygo.WindowState{X: bounds.X, Y: bounds.Y, Width: bounds.Width, Height: bounds.Height, Maximized: a.win.IsMaximized(), FullScreen: a.win.IsFullScreen()}, true
+		},
 	}
-	files = append(files, selfupdate.StateFile{Path: "workspace/window.json", Data: data, Exists: exists})
-	// Preserve the exact catalog bytes, including a version this build cannot
-	// interpret. Installing an update must not replace them with an empty model.
-	data, err = os.ReadFile(filepath.Join(filepath.Dir(prefPath()), "catalog.json"))
-	if err != nil && !os.IsNotExist(err) {
-		return nil, err
-	}
-	files = append(files, selfupdate.StateFile{Path: "catalog.json", Data: data, Exists: err == nil})
-	collaborationBackup := selfupdate.StateFile{Path: collaboration.StorageFile}
 	if store := a.collaboration.store; store != nil {
-		collaborationBackup.WriteBackup = store.CaptureBackup()
-		collaborationBackup.Exists = collaborationBackup.WriteBackup != nil
-	} else if _, err := os.Stat(filepath.Join(filepath.Dir(prefPath()), collaboration.StorageFile)); !os.IsNotExist(err) {
-		if err != nil {
-			return nil, err
-		}
-		return nil, fmt.Errorf("协作存储不可用，无法备份更新前的 Todo、评论和草稿")
+		backup.CollaborationBackup = func() func(io.Writer) error { return store.CaptureBackup() }
 	}
-	files = append(files, collaborationBackup)
-	return files, nil
+	return backup.StateFiles(settings, workspace)
 }
 
 func (a *App) setUpdateWindow(open bool, session uint64) {

@@ -5,63 +5,40 @@ package app
 
 import (
 	"xggit/internal/feature/clipboard"
+	"xggit/internal/filereading"
+	"xggit/internal/gitread"
 )
 
 type UICopyTarget = clipboard.Target
 type copyValue = clipboard.Option
 
-func copyPathKnown(p *page, target string) bool {
-	if p == nil || p.loadingSnapshot || target == "" {
-		return false
+func copyPath(p *page, target string) clipboard.Path {
+	if p == nil {
+		return clipboard.Path{}
 	}
-	_, file := p.files.Listed(target)
-	dir := p.files.Tree().IsFolder(target)
-	return file || dir || target == p.currentPath
+	return clipboard.VisiblePath(target, p.currentPath, p.loadingSnapshot, func() (gitread.File, bool, bool) {
+		file, listed := p.files.Listed(target)
+		return file, listed, p.files.Tree().IsFolder(target)
+	})
 }
-
+func copyPathKnown(p *page, target string) bool { return copyPath(p, target).Known() }
 func copyPathValues(p *page, target string) []copyValue {
-	if !copyPathKnown(p, target) {
+	if p == nil {
 		return nil
 	}
-
-	var old string
-	if file, ok := p.files.Listed(target); ok {
-		old = file.OldPath
-	}
-	return clipboard.Paths(target, old, p.files.Tree().IsFolder(target), p.repo)
+	return copyPath(p, target).Options(p.repo)
 }
 func (a *App) copyHeaderValues(p *page) []copyValue {
-	if p == nil || !p.hasDiff() || p.fileJob.Busy || p.loadingSnapshot {
+	if p == nil {
 		return nil
 	}
-	view, err := p.fileBody.Model().DiffView(p.fileBodyReadingValue(), a.fileBodyDiffOptions(p))
-	if err != nil {
-		return nil
-	}
-
-	headers := view.Headers
-	if len(view.Visible) > 0 {
-		headers = nil
-		for _, h := range view.Visible {
-			headers = append(headers, p.fileBody.Headers().Header(h))
-		}
-	}
-
-	if len(headers) == 0 {
-		return nil
-	}
-	return clipboard.Headers(a.fileBodyDocumentIdentity(p), headers)
+	return clipboard.HeaderOptions(p.hasDiff(), p.fileJob.Busy, p.loadingSnapshot, func() (filereading.DiffView, error) {
+		return p.fileBody.Model().DiffView(p.fileBodyReadingValue(), a.fileBodyDiffOptions(p))
+	}, func() string { return a.fileBodyDocumentIdentity(p) }, p.fileBody.Headers())
 }
 func (a *App) copyMetadata(s *session, p *page, kind, target string) (string, error) {
-	var options []copyValue
-	switch kind {
-	case "file-name", "file-path", "file-absolute", "file-old-path":
-		options = copyPathValues(p, target)
-	case "hunk-header", "hunk-section":
-		options = a.copyHeaderValues(p)
-	}
-	return clipboard.Metadata(kind, target, options, p.repo, s.refs, s.worktrees)
+	return clipboard.ResolveMetadata(kind, target, p.repo, s.refs, s.worktrees, func() []copyValue { return copyPathValues(p, target) }, func() []copyValue { return a.copyHeaderValues(p) })
 }
 func (a *App) copyTargets(p *page) []UICopyTarget {
-	return clipboard.Targets(append(copyPathValues(p, p.currentPath), a.copyHeaderValues(p)...))
+	return clipboard.PageTargets(copyPathValues(p, p.currentPath), a.copyHeaderValues(p))
 }

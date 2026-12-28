@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"iter"
 	"slices"
+	"xggit/internal/pagekind"
 )
 
 // Recents is the settings value. Page descriptors are copied on ingestion
@@ -76,4 +77,27 @@ func (p Pending[O, P]) Arrived(owner O, kind, target, worktree string) (Candidat
 		return Candidate[O, P]{}, false
 	}
 	return v, true
+}
+
+// RecentLabel formats only the requested immutable entry. The title
+// formatter never receives the stored query or the saved target.
+func RecentLabel(r Recents, value string, title func(pagekind.Kind, string) string, short, tr func(string) string) string {
+	for _, v := range r.rows {
+		if v.Kind != "page" || RecordID(v) != value {
+			continue
+		}
+		label := title(v.PageKind, v.Label)
+		if v.PageTarget != nil {
+			if rev := v.PageTarget.Revision; rev != "" {
+				label += " · " + short(rev)
+			}
+			if v.PageTarget.Regexp {
+				label += " · " + tr("正则表达式")
+			}
+		} else if v.TargetVersion == 0 {
+			label += " · " + short(v.Target)
+		}
+		return label
+	}
+	return value
 }

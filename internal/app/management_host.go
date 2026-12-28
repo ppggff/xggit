@@ -5,6 +5,7 @@ package app
 
 import (
 	"fmt"
+	"xggit/internal/feature/panels"
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/collaboration"
@@ -17,24 +18,7 @@ import (
 // The choice is runtime-only. Workspace restore still owns the catalog's
 // saved visibility and both feature domains retain their own drafts.
 func (a *App) managementDestination() string {
-	switch a.management.Section() {
-	case "catalog":
-		if a.catalog.State.Shown().Open {
-			return "catalog"
-		}
-	case "settings", "drafts", "grants":
-		if a.settings.State.Open() {
-			return a.management.Section()
-		}
-	default:
-		if a.catalog.State.Shown().Open {
-			return "catalog"
-		}
-		if a.settings.State.Open() {
-			return "settings"
-		}
-	}
-	return ""
+	return a.management.Destination(a.catalog.State.Shown().Open, a.settings.State.Open())
 }
 
 func (a *App) closeManagement(source string) error {
@@ -111,61 +95,27 @@ func (a *App) managementRestoreFailed(message string) {
 }
 
 func (a *App) consumeManagementReport(section string, state collaboration.State, r managementui.Report) error {
-	if r.Close || r.Escape || a.managementDestination() == "" {
-		source := "button"
-		if r.Escape {
-			source = "internal"
-		}
+	event := panels.ManagementEvent{
+		Section: r.Section, Draft: r.Draft, Discard: r.Discard, CreateGrant: r.CreateGrant,
+		Repository: r.Repository, Client: r.Client, ClientAction: r.ClientAction, Mode: r.Mode, Scope: r.Scope, CLIAccess: r.CLIAccess,
+		Close: r.Close, Escape: r.Escape, SelectRepository: r.SelectRepository,
+	}
+	action, err := event.Decide(section, a.managementDestination(), state, a.visibleManagementClient)
+	if err != nil {
+		return err
+	}
+	if action.ClearRestore {
 		a.clearDraftRestore()
-		return a.closeManagement(source)
 	}
-	if r.Section != "" {
-		a.clearDraftRestore()
-		id, args := "settings.open", managementInput{Target: r.Section}
-		if r.Section == "catalog" {
-			id, args = "catalog.open", managementInput{}
-		}
-		return managementCommandError(a.invokeCommand(id, "button", args))
-	}
-	if section != a.managementDestination() {
-		return nil
-	}
-	if section == "drafts" {
-		if r.SelectRepository {
-			a.clearDraftRestore()
-			return managementCommandError(a.submitCollaboration("collaboration.management", collaboration.Request{Kind: "drafts", Target: r.Repository}))
-		}
-		id := r.Draft
-		if r.Discard != "" {
-			id = r.Discard
-		}
-		if id == "" {
-			return nil
-		}
-		draft, ok := state.Drafts[id]
-		if !ok {
-			return fmt.Errorf("草稿不存在")
-		}
-		if r.Discard != "" {
-			return managementCommandError(a.submitCollaboration("collaboration.draft.discard", collaboration.Request{Kind: "management", Repository: draft.Space, DraftID: draft.ID, ExpectedRevision: uint64(draft.Updated)}))
-		}
-		return a.beginManagementDraftRestore(draft)
-	}
-	if section == "grants" {
-		if r.Client != "" {
-			return managementCommandError(a.submitCollaboration("collaboration.management", collaboration.Request{Kind: "grants", Target: r.Client}))
-		}
-		if r.CreateGrant != "" {
-			return managementCommandError(a.submitCollaboration("collaboration.client", collaboration.Request{Kind: "create", Title: r.CreateGrant}))
-		}
-		if r.ClientAction != "" {
-			client := a.visibleManagementClient(state)
-			g, ok := state.Grants[client]
-			if !ok || g.Revoked {
-				return fmt.Errorf("客户端已变化")
-			}
-			return managementCommandError(a.submitCollaboration("collaboration.client", collaboration.Request{Kind: r.ClientAction, Target: client, Status: r.Mode, Body: r.Scope, Source: r.CLIAccess, ExpectedRevision: g.Revision}))
-		}
+	switch {
+	case action.CloseSource != "":
+		return a.closeManagement(action.CloseSource)
+	case action.Restore != nil:
+		return a.beginManagementDraftRestore(*action.Restore)
+	case action.Request != nil:
+		return managementCommandError(a.submitCollaboration(action.Command, *action.Request))
+	case action.Command != "":
+		return managementCommandError(a.invokeCommand(action.Command, "button", managementInput{Target: action.Target}))
 	}
 	return nil
 }

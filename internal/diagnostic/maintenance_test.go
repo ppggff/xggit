@@ -305,3 +305,57 @@ func TestMaintenanceCommittedFenceKeepsOriginalSinkAndVersion(t *testing.T) {
 		})
 	}
 }
+
+func TestMaintenanceCancellationAfterAdmissionAndDuringPreparation(t *testing.T) {
+	// Drive the writer synchronously so cancellation cannot race a real
+	// writer's offer. Use a buffered result even if the test times out.
+	s := New()
+	d := &diskSink{dir: t.TempDir(), queue: make(chan diskMessage)}
+	s.sink = d
+	scope, err := s.CaptureMaintenance("all")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	result := make(chan maintenanceReply, 1)
+	go func() {
+		lease, err := scope.Prepare(ctx)
+		result <- maintenanceReply{lease: lease, err: err}
+	}()
+	select {
+	case msg := <-d.queue:
+		if msg.maintenance == nil {
+			t.Fatal("missing request")
+		}
+		cancel()
+	case <-ctx.Done():
+		t.Fatal("request not admitted")
+	}
+	select {
+	case got := <-result:
+		if got.lease != nil || !errors.Is(got.err, context.Canceled) {
+			t.Fatal("awaiting offer", got.err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("caller did not observe cancellation")
+	}
+
+	// A later request can be canceled while the writer closes the active
+	// log, before file preparation. It is not a storage failure.
+	preparing, stop := context.WithCancel(t.Context())
+	defer stop()
+	req := &maintenanceRequest{scope: scope, ctx: preparing, reply: make(chan maintenanceReply, 1)}
+	_, changed, err := serveMaintenance(req, d, true, func() error { stop(); return nil })
+	if err != nil || changed || d.failure.Load() != nil {
+		t.Fatal("cancellation changed writer state", err)
+	}
+	select {
+	case got := <-req.reply:
+		if got.lease != nil || !errors.Is(got.err, context.Canceled) {
+			t.Fatal("preparing", got.err)
+		}
+	default:
+		t.Fatal("writer did not reply")
+	}
+}

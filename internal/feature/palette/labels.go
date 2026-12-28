@@ -8,12 +8,29 @@ import (
 )
 
 func EnumLabel(value, locale string, translate func(string, string) string) string {
-	labels := map[string]string{"sidebar": "侧栏", "details": "详情", "files": "文件栏", "replace": "替换选集", "toggle": "切换选中", "range": "区间选择", "ranges": "区间组合", "add": "加入选集", "remove": "移出选集"}
+
 	if kind := searchterm.Kind(value); kind != "" {
 		return translate(locale, kind)
 	}
-	if label := labels[value]; label != "" {
-		return translate(locale, label)
+	switch value {
+	case "sidebar":
+		return translate(locale, "侧栏")
+	case "details":
+		return translate(locale, "详情")
+	case "files":
+		return translate(locale, "文件栏")
+	case "replace":
+		return translate(locale, "替换选集")
+	case "toggle":
+		return translate(locale, "切换选中")
+	case "range":
+		return translate(locale, "区间选择")
+	case "ranges":
+		return translate(locale, "区间组合")
+	case "add":
+		return translate(locale, "加入选集")
+	case "remove":
+		return translate(locale, "移出选集")
 	}
 	if value == "" {
 		return translate(locale, "保持当前值")

@@ -41,3 +41,11 @@ func DescribeDirectories(s State, kind pagekind.Kind, token func() string) Direc
 	}
 	return v
 }
+
+// SuggestPaths uses the original unfiltered list, like Files, but does not
+// clone metadata for a menu that can show only the path.
+func SuggestPaths(s State, add func(string)) {
+	for i := range s.files {
+		add(s.files[i].Path)
+	}
+}

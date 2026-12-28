@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"strings"
+	"xggit/internal/updatesui"
 
 	"xggit/internal/buildinfo"
 	"xggit/internal/cmdexec"
@@ -239,4 +240,24 @@ type controlInput struct {
 	TaskToken       string `json:"taskToken,omitempty"`
 	ProjectionToken string `json:"projectionToken,omitempty"`
 	Panel           string `json:"panel,omitempty"`
+}
+
+func (p Panel) ResolveAction(h Host, action updatesui.Action) (Action, error) {
+	if action.Source != "button" && (action.Source != "internal" || action.Kind != updatesview.Close) {
+		return Action{}, fmt.Errorf("未知更新事件来源")
+	}
+	return p.Resolve(h, action.Kind, action.Scene, action.Token, action.Key)
+}
+
+func (s State) AfterAction(session uint64, result cmdexec.Result) State {
+	if result.Error != nil {
+		return s.WithActionError(session, result.Error.Message)
+	}
+	return s.WithActionError(session, "")
+}
+func (s State) ActionError() error {
+	if s.actionError != "" {
+		return fmt.Errorf("%s", s.actionError)
+	}
+	return nil
 }

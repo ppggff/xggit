@@ -132,3 +132,17 @@ func (u *Engine) Offers() bool {
 func (u *Engine) LatestCheck() updatecheck.Summary { return u.checks.Latest() }
 
 func configured() bool { return buildinfo.Feed != "" && buildinfo.PublicKey != "" }
+
+// Opening a window may reload the journal only when no running transaction
+// owns it. The caller still holds and verifies the original manager.
+func (u *Engine) Opening() (selfupdate.Transaction, bool) {
+	return u.State.Transaction(), u.manager != nil && !u.task.Busy && !u.State.Installing()
+}
+func (u *Engine) OpeningKey() string {
+	return cmdkernel.Key(struct {
+		Manager          string
+		Transaction      selfupdate.Transaction
+		Seq              uint64
+		Busy, Installing bool
+	}{fmt.Sprintf("%p", u.manager), u.State.Transaction(), u.task.Seq, u.task.Busy, u.State.Installing()})
+}

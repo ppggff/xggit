@@ -62,10 +62,10 @@ func TestCommandPanelObservationRejectsReplacedClosedAndRestoredTargets(t *testi
 			pending := done
 			pending.Status = "accepted"
 			a.setCommandPanelResult(pending)
-			v := commandPanelObservation{run: a.commandRun(), session: a.commandPanel.Session(), request: done.RequestID, result: done}
+			v := commandPanelObservation{Run: a.commandRun(), Session: a.commandPanel.Session(), Request: done.RequestID, Result: done}
 			switch change {
 			case "run":
-				v.run = "old-run"
+				v.Run = "old-run"
 			case "session":
 				a.commandPanel.State = a.commandPanel.WithVisibility(a.commandPanel.Open(), a.commandPanel.Session()+1)
 			case "request":
@@ -77,7 +77,7 @@ func TestCommandPanelObservationRejectsReplacedClosedAndRestoredTargets(t *testi
 			case "already-terminal":
 				a.setCommandPanelResult(done)
 			case "wrong-result":
-				v.result.RequestID = "unrelated"
+				v.Result.RequestID = "unrelated"
 			case "restored":
 				saved := a.snapshotCommandPanel()
 				a.restoreCommandPanel(saved)

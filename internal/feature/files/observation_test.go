@@ -29,3 +29,12 @@ func TestDirectoryObservationIsOrderedAndReadOnly(t *testing.T) {
 		t.Fatal(d)
 	}
 }
+
+func TestSuggestedPathsKeepUnfilteredInputOrder(t *testing.T) {
+	s := State{}.WithFiles([]gitread.File{{Path: "z"}, {Path: "a"}}, false)
+	var got []string
+	SuggestPaths(s, func(path string) { got = append(got, path) })
+	if !slices.Equal(got, []string{"z", "a"}) {
+		t.Fatal(got)
+	}
+}

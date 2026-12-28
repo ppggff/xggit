@@ -38,18 +38,8 @@ func (a *App) definitionDraftToken(d *definitionDraft) string {
 func (a *App) checkDefinitionDraft(d *definitionDraft) (*userCommandDefinition, []definitionIssue) {
 	return a.commandBook.Check(d, commandSchemas())
 }
-func (a *App) definitionDirty(d *definitionDraft) bool { return a.commandBook.Dirty(d) }
-func (a *App) definitionIssueText(s string) string     { return a.commandWindow().IssueText(s) }
-func (a *App) definitionIssueLocation(s string) string { return a.commandWindow().IssueLocation(s) }
-func (a *App) definitionIssues(v []definitionIssue) []definitionIssue {
-	return a.commandWindow().Issues(v)
-}
-func (a *App) definitionRunDisabled(d *definitionDraft) string {
-	return a.commandWindow().RunDisabled(d, a.sequenceDisabled)
-}
+func (a *App) definitionDirty(d *definitionDraft) bool  { return a.commandBook.Dirty(d) }
 func (a *App) savedDefinitionShortcut(id string) string { return a.commandWindow().ShortcutLabel(id) }
-func (a *App) userCommandSpecs() []UICommandSpec {
-	return a.commandWindow().UserSpecs(func() feature.CommandContract {
-		return contract(availableUserSequence, stateDefinitions, feature.ResultSequence).info()
-	}, a.sequenceDisabled)
+func userCommandContract() feature.CommandContract {
+	return contract(availableUserSequence, stateDefinitions, feature.ResultSequence).info()
 }

@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
-	"github.com/egoist/mygo/ui/editor"
 	"math"
 	"reflect"
 	"testing"
@@ -12,6 +11,8 @@ import (
 	"xggit/internal/commandview"
 	"xggit/internal/feature"
 	"xggit/internal/stdreader"
+
+	"github.com/egoist/mygo/ui/editor"
 )
 
 func TestNativeSourceHasOnePublicationForTextAndReading(t *testing.T) {
@@ -53,7 +54,8 @@ func TestNativeSourceHasOnePublicationForTextAndReading(t *testing.T) {
 	h.failure = nil
 	h.edit(t, opDraft, args)
 	v := h.proposed
-	update, remove, find, _ := v.Native()
+	mount := v.Native()
+	update, remove, find := mount.update, mount.remove, mount.find
 	if update != id || remove != "" || find || !h.w.Book.SameDraft(id, before) || h.w.Book.Draft(id).Source != nil {
 		t.Fatal("modification before commit")
 	}
@@ -121,7 +123,8 @@ func TestTemplateAndFocusRequireTheCorrectEditor(t *testing.T) {
 		t.Fatal(values)
 	}
 	h.edit(t, opEditor, Edit{Mode: "find", Target: id, Query: cmdexec.Text("steps")})
-	update, _, find, _ := h.proposed.Native()
+	mount := h.proposed.Native()
+	update, find := mount.update, mount.find
 	if !find || update != id {
 		t.Fatal("find target")
 	}

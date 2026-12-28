@@ -104,7 +104,7 @@ func (a *App) navigationReferenceMenu(plan *navigationMenuPlan, row sideRow) []n
 		}
 		for _, item := range kinds {
 			if value, err := a.copyMetadata(s, plan.page, item.kind, target); err == nil {
-				items = append(items, plan.item(a.tr(item.label), "clipboard.copy", referenceMenuInput{Repository: owner, Page: plan.page.id, Kind: item.kind, Target: target, Revision: clipboardKey(value)}, false, false))
+				items = append(items, plan.item(a.tr(item.label), "clipboard.copy", referenceMenuInput{Repository: owner, Page: plan.page.id, Kind: item.kind, Target: target, Revision: cmdkernel.Key(value)}, false, false))
 			}
 		}
 		if len(items) > 0 {

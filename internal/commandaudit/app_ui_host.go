@@ -200,12 +200,10 @@ func appHostValueMember(rel, fn, member string) bool {
 		"shell_header_host.go":     {"v.Menu"},
 		"navigation_projection.go": {"row.Menu"},
 
-		"command_definition_shortcuts.go":     {"e.Record.Shortcut"},
 		"internal/feature/palette/drafts.go":  {"d.Shortcut"},
 		"internal/feature/palette/edits.go":   {"doc.Shortcut"},
 		"internal/feature/palette/source.go":  {"value.Shortcut", "out.Shortcut", "doc.Shortcut"},
 		"internal/feature/palette/summary.go": {"e.Record.Shortcut", "spec.Definition.Shortcut"},
-		"command_projection.go":               {"lib.Shortcut"},
 		"keyboard_host.go":                    {"keyboardview.Shortcut", "keyboard.Shortcut"},
 
 		"internal/feature/settings/avatars.go":         {"settingsview.Menu"},
@@ -217,11 +215,13 @@ func appHostValueMember(rel, fn, member string) bool {
 		return true
 	}
 	slots := map[string][]string{
-		"workspace_layout.go:workspace":     {"slots.Header.Children", "slots.Content.Children", "body.History.Children", "body.Detail.Children"},
-		"workspace_layout.go:detailView":    {"slots.Files.Children", "slots.Body.Children", "slots.Comments.Children"},
-		"shell_host.go:shellView":           {"slots.Header.Children", "slots.Status.Children", "slots.Content.Children", "body.Sidebar.Children", "body.Workspace.Children"},
-		"shell_header_host.go:titleBarView": {"slots.Activity.Children"},
-		"filebody_host.go:fileView":         {"report.ToolbarSlot.Children", "report.ContentSlot.Children"},
+		"internal/feature/palette/library_display.go:describeUser": {"lib.Shortcut"},
+		"internal/feature/palette/specification.go:ShortcutAt":     {"e.Record.Shortcut"},
+		"workspace_layout.go:workspace":                            {"slots.Header.Children", "slots.Content.Children", "body.History.Children", "body.Detail.Children"},
+		"workspace_layout.go:detailView":                           {"slots.Files.Children", "slots.Body.Children", "slots.Comments.Children"},
+		"shell_host.go:shellView":                                  {"slots.Header.Children", "slots.Status.Children", "slots.Content.Children", "body.Sidebar.Children", "body.Workspace.Children"},
+		"shell_header_host.go:titleBarView":                        {"slots.Activity.Children"},
+		"filebody_host.go:fileView":                                {"report.ToolbarSlot.Children", "report.ContentSlot.Children"},
 	}
 	return slices.Contains(slots[file+":"+fn], member)
 }

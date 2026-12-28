@@ -165,15 +165,7 @@ func (b readerBinding) send(mode, source string, edit func(*readerInput)) cmdexe
 }
 
 func (b readerBinding) fieldKey(kind string) string {
-	key := cmdkernel.Key(struct{ Scope, Repository, Page, Source, Side, Kind string }{b.args.Scope, b.args.Repository, b.args.Page, b.args.Source, b.args.Target, kind})
-	if b.args.Scope == "page" {
-		region := "code"
-		if b.args.Target == "old" || b.args.Target == "new" {
-			region = "diff"
-		}
-		return "page/" + b.args.Page + "/reader/" + key + "/" + region
-	}
-	return "reader/" + key
+	return cmdexec.ReaderFieldKey(b.args.Scope, b.args.Repository, b.args.Page, b.args.Source, b.args.Target, kind)
 }
 
 // readerInput captures the reader's mount and its bounded edit. Its wire

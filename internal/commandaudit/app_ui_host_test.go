@@ -67,3 +67,10 @@ func TestCommandProjectionCannotPollOrPublishThroughHelperReferences(t *testing.
 		}
 	}
 }
+
+func TestShortcutFieldOnlyInDefinitionVisitor(t *testing.T) {
+	file := "internal/feature/palette/specification.go"
+	if !appHostValueMember(file, "ShortcutAt", "e.Record.Shortcut") || appHostValueMember(file, "other", "e.Record.Shortcut") || appHostValueMember(file, "ShortcutAt", "element.Shortcut") || appHostValueMember("internal/app/command_definition_shortcuts.go", "userShortcutState", "e.Record.Shortcut") {
+		t.Fatal("shortcut slot admitted beyond the definition visitor")
+	}
+}

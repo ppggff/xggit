@@ -7,6 +7,7 @@ import (
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature"
+	"xggit/internal/feature/palette"
 	"xggit/internal/feature/sequence"
 )
 
@@ -42,87 +43,59 @@ func (a *App) commandFormDisabled(d UICommandSpec) string {
 		return a.sequenceDisabled(d.ID)
 	}
 	definition, ok := findCommand(d.ID)
-	if !ok {
-		return a.tr("所选命令已不可用")
-	}
-	useDraft := !definition.pageForm
-	named := a.commandPanel.Value("page") != "" || useDraft && a.commandPanel.Value("repository") != ""
-	if definition.admission != feature.AdmitForeground && named && !a.restarts.Pending() {
-		args, err := parseCommandArguments(definition, a.panelCommandArguments(d))
-		if err != nil {
-			return a.tr(err.Error())
-		}
-		if commandNeedsPage(definition, args) {
+	access := palette.FormAccess[commandInput]{
+		Known: ok, PageForm: definition.pageForm, Foreground: definition.admission == feature.AdmitForeground,
+		Restarting: func() bool { return a.restarts.Pending() },
+		Decode:     func() (commandInput, error) { return parseCommandArguments(definition, a.panelCommandArguments(d)) },
+		NeedsPage:  func(args commandInput) bool { return commandNeedsPage(definition, args) },
+		Page: func(args commandInput) (uint64, func() string, error) {
 			owner, p, err := a.commandOwnerPage(args.address(), func(p *page) bool { return p != nil })
 			if err != nil {
-				return a.tr(err.Error())
+				return 0, nil, err
 			}
-			if target := a.commandPanel.PageTarget(); target != 0 && p.commandInstance != target {
-				return a.tr("原页面已关闭或重建，请重新选择命令目标")
-			}
-			return (availabilityContext{App: a, owner: owner, page: p, args: args}).reason(definition)
-		}
-		if useDraft {
+			return p.commandInstance, func() string {
+				return (availabilityContext{App: a, owner: owner, page: p, args: args}).reason(definition)
+			}, nil
+		},
+		Repository: func(args commandInput) (string, error) {
 			target, err := a.commandTarget(definition.repository, args)
 			if err != nil {
-				return a.tr(err.Error())
+				return "", err
 			}
-			return target.reason(definition)
-		}
+			return target.reason(definition), nil
+		},
+		Current: func(draft bool) string {
+			if draft {
+				return a.commandDisabledWith(definition, commandInput{DomainRaw: a.panelCommandArguments(d)})
+			}
+			return a.commandDisabled(definition)
+		},
 	}
-	if useDraft {
-		return a.commandDisabledWith(definition, commandInput{DomainRaw: a.panelCommandArguments(d)})
-	}
-	return a.commandDisabled(definition)
+	return access.Disabled(a.commandPanel.State, a.tr)
 }
 
 func (a *App) commandResultCaption(result cmdexec.Result) string {
-	name := result.CommandID
 	d, known := findCommand(result.CommandID)
-	if known {
-		name = a.tr(d.Title)
-	}
-	if run, ok := result.Data.(UISequenceRun); ok {
-		if label := d.form.replay.Label(); label != "" {
-			name = a.tr(label) + " · " + run.Name
-		} else if sequence.UserCommand(result.CommandID) {
-			name = run.Name
-		}
-	}
-	status := sequence.StatusLabel(result.Status)
-	if result.Status == "rejected" {
-		status = "未执行"
-	}
-	if status == "" {
-		status = result.Status
-	}
-	return name + " · " + a.tr(status)
+	return sequence.ResultCaption(result, d.Title, known, d.form.replay, a.tr)
 }
-
-func (a *App) sequenceCurrentStep(run UISequenceRun) string {
-	return run.CurrentStep(func(id string) (string, bool) { d, ok := findCommand(id); return d.Title, ok }, a.tr)
-}
+func registeredStepTitle(id string) (string, bool) { d, ok := findCommand(id); return d.Title, ok }
 
 // Candidate projection uses the same explicit page as command execution.
 func (a *App) panelOwnerContext() *session {
-	v := a.commandPanel.Values()
-	if v["page"] != "" {
-		s, p, err := a.commandOwnerPage(cmdexec.Address{Page: v["page"], Repository: v["repository"]}, func(p *page) bool { return p != nil })
+	return a.panelOwners().Context(a.commandPanel.State, func(scope string) bool {
+		d, ok := findCommand(a.commandPanel.ID())
+		return ok && commandNeedsPage(d, commandInput{Scope: scope})
+	}, func(key, id string) *session {
+		s, p, err := a.commandOwnerPage(cmdexec.Address{Repository: key, Page: id}, func(p *page) bool { return p != nil })
 		if err != nil {
 			return nil
 		}
 		view := sidebarContext(s, p)
 		return &view
-	}
-	if d, ok := findCommand(a.commandPanel.ID()); ok && commandNeedsPage(d, commandInput{Scope: v["scope"]}) {
-		return nil
-	}
-	for _, s := range a.sessions.All() {
-		if a.catalogSessionMatches(s, v["repository"]) {
-			return s
-		}
-	}
-	return nil
+	})
+}
+func (a *App) panelOwners() palette.Owners[*session] {
+	return palette.Owners[*session]{Count: a.sessions.Len(), At: a.sessions.At, Matches: a.catalogSessionMatches}
 }
 
 func (a *App) bindPanelPage() {
@@ -140,21 +113,5 @@ func (a *App) bindPanelPage() {
 
 // Form candidates follow its chosen owner, including a background repository.
 func (a *App) preferencePanelOwner() *session {
-	if commandFormFor(a.commandPanel.ID()).preferPage {
-		return a.panelOwnerContext()
-	}
-	key := a.commandPanel.Value("repository")
-	if key == "" {
-		return a.current()
-	}
-	var owner *session
-	for _, s := range a.sessions.All() {
-		if a.catalogSessionMatches(s, key) {
-			if owner != nil {
-				return nil
-			}
-			owner = s
-		}
-	}
-	return owner
+	return a.panelOwners().Preference(a.commandPanel.State, commandFormFor(a.commandPanel.ID()).preferPage, a.current, a.panelOwnerContext)
 }

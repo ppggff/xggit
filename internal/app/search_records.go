@@ -8,7 +8,6 @@ import (
 	"errors"
 	"fmt"
 	"strings"
-	"time"
 
 	"xggit/internal/feature/search"
 	"xggit/internal/gitread"
@@ -60,7 +59,7 @@ func (a *App) rememberSearch(r *gitread.Repo, v search.Record) {
 		return
 	}
 	key := recordKey(r)
-	a.keepSearchRecords(key, search.Remember(a.prefs.Searches[key], v, time.Now()))
+	a.keepSearchRecords(key, v)
 	a.save()
 }
 func prepareRecordedSearch(r *gitread.Repo, v search.Record) *page {

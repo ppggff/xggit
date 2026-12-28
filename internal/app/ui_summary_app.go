@@ -48,7 +48,8 @@ func summarizeCommands(f *appSummary) {
 	commands := f.commands
 
 	v.CommandSequences = a.sequenceState()
-	panel := palette.ObservePanel(a.commandPanel.State, a.commandRun(), a.commandOutputToken())
+	run := a.commandRun()
+	panel := palette.ObservePanel(a.commandPanel.State, run, a.commandOutputWindow(run).OutputToken())
 	v.CommandForm, v.CommandOutput = panel.Form, panel.Output
 	v.Commands = commands.Users
 	v.CommandLibrary = a.commandLibraryStateFrom(commands)

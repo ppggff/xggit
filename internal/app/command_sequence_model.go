@@ -3,7 +3,6 @@ package app
 // Cross-feature coordination. Join frozen definitions to the live task and page owners.
 
 import (
-	"encoding/json"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature/sequence"
@@ -14,11 +13,11 @@ type UISequenceStep = sequence.Step
 type UISequenceRun = sequence.Run
 type UISequenceState = sequence.Summary
 
-// Only an inverse execution captures live undo payloads.
+// Undo payloads and executable bindings remain owned by this application.
 type sequencePlan struct {
-	*sequence.Plan
-	replay []undoCommand
-	redo   bool
+	prepared sequence.Prepared
+	replay   []undoCommand
+	redo     bool
 }
 type sequenceSource struct {
 	owner    *session
@@ -28,33 +27,23 @@ type sequenceSource struct {
 	binding  *gitread.Binding
 }
 
-type sequenceFrame struct {
-	definition *userCommandDefinition
-	execution  *cmdexec.Execution
-	anchor     *cmdkernel.Task
-	inputs     map[string]json.RawMessage
-	results    map[string]UISequenceStep
-	index      int
-	parentStep int
-	effect     bool
+type sequenceBarrier struct {
+	execution *cmdexec.Execution
+	anchor    *cmdkernel.Task
 }
-
 type commandSequenceRun struct {
-	groupIncomplete          bool
-	groupOwner               *session
-	groupEntries             []string
-	view                     UISequenceRun
-	plan                     *sequencePlan
-	stack                    []*sequenceFrame
-	sources                  map[*session]*sequenceSource
-	owner                    *session
-	page                     *page
-	pageInstance             uint64
-	pages                    map[*page]uint64
-	invocationSource         string
-	active                   *cmdexec.Execution
-	waitingIndex             int
-	queued, driving, stopped bool
+	barriers        []sequenceBarrier
+	active          *cmdexec.Execution
+	driver          *sequence.Driver
+	groupIncomplete bool
+	groupOwner      *session
+	groupEntries    []string
+	inverse         []undoCommand
+	redo            bool
+	sources         map[*session]*sequenceSource
+	owner           *session
+	page            *page
+	pages           map[*page]uint64
 }
 
 // sequenceParent marks a command as a step of a running sequence.
@@ -81,20 +70,16 @@ type sequenceRuntime struct {
 	history sequence.State
 }
 
-func (a *App) freezeSequence(id string) (*sequencePlan, error) {
-	plan, err := sequence.Freeze(id, commandSchemas(), a.commandBook.Ready, undoCapacity)
-	if err != nil {
-		return nil, err
-	}
-	return &sequencePlan{Plan: plan}, nil
+func (a *App) sequenceAdmission() sequence.Admission {
+	return sequence.Admission{Closing: a.closing, Live: len(a.sequences.live), Capacity: undoCapacity, Registry: commandSchemas, Lookup: a.commandBook.Ready}
 }
 func (a *App) sequenceState() UISequenceState {
 	r := &a.sequences
-	return sequence.Report(r.history, r.live, func(run *commandSequenceRun) sequence.Run { return run.view })
+	return sequence.ReportLive(r.history, r.live, func(run *commandSequenceRun) *sequence.Driver { return run.driver })
 }
 func (a *App) sequenceResult(id string) (UISequenceRun, bool) {
 	if run := a.sequences.live[id]; run != nil {
-		return sequence.Clone(run.view), true
+		return run.driver.Snapshot(), true
 	}
 	return a.sequences.history.Result(id)
 }
@@ -103,15 +88,5 @@ func (a *App) restoreSequences(saved []UISequenceRun) {
 	a.sequences = sequenceRuntime{live: map[string]*commandSequenceRun{}, history: sequence.Restore(saved, a.tr)}
 }
 func (a *App) sequenceDisabled(id string) string {
-	if a.closing {
-		return a.tr("应用正在关闭")
-	}
-	if len(a.sequences.live) >= sequence.LiveLimit {
-		return a.tr("同时运行的组合已达 4 项")
-	}
-	_, err := a.freezeSequence(id)
-	if err != nil {
-		return a.definitionIssueText(err.Error())
-	}
-	return ""
+	return a.sequenceAdmission().Disabled(id, a.tr, func(s string) string { return a.commandWindow().IssueText(s) })
 }

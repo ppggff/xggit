@@ -6,6 +6,7 @@ package app
 import (
 	"context"
 	"encoding/json"
+	"xggit/internal/preferencefile"
 
 	"fmt"
 	"os"
@@ -77,7 +78,6 @@ import (
 	"xggit/internal/searchui"
 	"xggit/internal/settingsui"
 	"xggit/internal/shellui"
-	"xggit/internal/themeedit"
 	"xggit/internal/themeui"
 	"xggit/internal/updatesui"
 	"xggit/internal/workspacenav"
@@ -86,21 +86,8 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-type prefs struct {
-	preferences.Values
-	SSHProfiles              map[string]gitread.SSHConfig
-	Searches                 map[string][]search.Record
-	OpenSessions             []savedSession
-	ActiveRepo               string
-	CustomThemes             map[string]themeedit.Definition
-	SidebarHidden            bool
-	Sidebar, History, Files  float32
-	RecentRepos              []string
-	RepositoryBrowserHistory []browse.Visit `json:",omitempty"`
-	NavigatorRecent          navRecents
-	Stars                    map[string][]bookmark.Bookmark
-	Recent                   map[string][]bookmark.Bookmark
-}
+type prefs = preferencefile.File[search.Record, savedSession, browse.Visit, navRecents]
+
 type App struct {
 	historyWake                                      *historyScanWake
 	avatars                                          *avatar.Loader
@@ -409,11 +396,7 @@ func (a *App) save() {
 	}
 }
 func (a *App) preferenceData(stored prefs) ([]byte, error) {
-	if a.resume != nil && !a.resume.blocked && (a.resume.persisted || a.resume.store != nil && a.resume.store.Persisted()) {
-		stored.OpenSessions = nil
-		stored.ActiveRepo = ""
-	}
-	return json.MarshalIndent(stored, "", "  ")
+	return stored.Encode(a.resume != nil && !a.resume.blocked && (a.resume.persisted || a.resume.store != nil && a.resume.store.Persisted()))
 }
 
 func (a *App) persistPrefs(stored prefs) error {

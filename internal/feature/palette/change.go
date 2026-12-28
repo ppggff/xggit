@@ -31,11 +31,59 @@ type replacement struct {
 func (v *Change) Effect() (cmdkernel.Target, cmdkernel.Target, string, bool) {
 	return v.before, v.after, v.kind, v.changed
 }
-func (v *Change) Opening() (open, operation bool) { return v.open, v.operation }
-func (v *Change) BindPage() bool                  { return v.bind }
-func (v *Change) Native() (update, remove string, find bool, output *readingcontrol.Text) {
-	return v.update, v.remove, v.find, v.output
+
+type WindowOpening struct {
+	Panel           string
+	Dismiss         []string
+	Operation, Form bool
 }
+
+func (v *Change) Opening(operationsVisible bool) WindowOpening {
+	if !v.open {
+		return WindowOpening{}
+	}
+	o := WindowOpening{Panel: "commands", Dismiss: []string{"command-library", "catalog"}, Operation: v.operation, Form: v.kind != ""}
+	if v.operation && operationsVisible {
+		o.Dismiss = append(o.Dismiss, "operations")
+	}
+	return o
+}
+
+// Presentation is a description of accepted component changes. No native
+// references or callbacks are retained by the palette.
+type Presentation struct {
+	Output         *readingcontrol.Text
+	update, remove string
+	bind, find     bool
+}
+
+func (v *Change) Native() Presentation {
+	return Presentation{Output: v.output, update: v.update, remove: v.remove, bind: v.bind, find: v.find}
+}
+
+type Mounts struct {
+	BindPage, ShowOutput func()
+	Remove, Update, Find func(id string)
+}
+
+func (p Presentation) Place(m Mounts) {
+	if p.bind {
+		m.BindPage()
+	}
+	if p.Output != nil {
+		m.ShowOutput()
+	}
+	if p.remove != "" {
+		m.Remove(p.remove)
+	}
+	if p.update != "" {
+		m.Update(p.update)
+	}
+	if p.find {
+		m.Find(p.update)
+	}
+}
+
 func (v *Change) Check(w Window, closing bool) error {
 	if v.libraryToken != "" && w.LibraryToken() != v.libraryToken {
 		return fmt.Errorf("原命令库目标已变化")

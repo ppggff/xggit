@@ -5,6 +5,7 @@ package app
 
 import (
 	"fmt"
+	"xggit/internal/feature/clipboard"
 
 	"xggit/internal/filebodyview"
 	"xggit/internal/filecontent"
@@ -60,7 +61,7 @@ func (a *App) installFileContent(p *page, v *filecontent.Content) {
 }
 
 func (a *App) fileReader() filecontent.Reader {
-	return filecontent.Reader{Cache: &a.fileCache, Renderer: a.renderer, BlockKey: clipboardKey}
+	return filecontent.Reader{Cache: &a.fileCache, Renderer: a.renderer, BlockKey: clipboard.TextKey}
 }
 
 func (a *App) closeFileCache()                   { a.fileCache.Close() }

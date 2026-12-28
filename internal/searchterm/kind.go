@@ -5,7 +5,31 @@ package searchterm
 
 // Kind is the stored name of a kind that commands name by ID.
 func Kind(id string) string {
-	return map[string]string{"commit": "提交", "message": "提交信息", "author": "作者", "committer": "提交者", "pickaxe": "代码变更", "ref": "提交 ID / 引用", "code": "版本代码", "hash": "提交 ID", "branch": "分支或标签", "path": "文件路径", "date": "日期范围"}[id]
+	switch id {
+	case "commit":
+		return "提交"
+	case "message":
+		return "提交信息"
+	case "author":
+		return "作者"
+	case "committer":
+		return "提交者"
+	case "pickaxe":
+		return "代码变更"
+	case "ref":
+		return "提交 ID / 引用"
+	case "code":
+		return "版本代码"
+	case "hash":
+		return "提交 ID"
+	case "branch":
+		return "分支或标签"
+	case "path":
+		return "文件路径"
+	case "date":
+		return "日期范围"
+	}
+	return ""
 }
 
 // Identity is the text that finds a person: the address if it is known, and

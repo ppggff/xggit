@@ -223,3 +223,9 @@ func (v *ScopeChange) Targets(before, after feature.LifecycleSummary) (cmdkernel
 	}
 	return target(before, v.before.clone()), target(after, v.after.clone())
 }
+
+func NormalizeScope(out map[string]string) {
+	if out["enabled"] == "" {
+		out["enabled"] = "true"
+	}
+}

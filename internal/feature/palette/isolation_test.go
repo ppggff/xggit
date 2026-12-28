@@ -92,7 +92,7 @@ func TestOpeningRequiresARealTargetAndSelectsOnlyWhenNeeded(t *testing.T) {
 	if _, err := open(h, OpenArgs{}); err != nil {
 		t.Fatal(err)
 	}
-	if open, fromOp := h.proposed.Opening(); !open || fromOp || !h.proposed.changed || h.proposed.Guarded() {
+	if open := h.proposed.Opening(true); open.Panel != "commands" || open.Operation || !h.proposed.changed || h.proposed.Guarded() {
 		t.Fatal(h.proposed)
 	}
 	h.install(t, "")
@@ -164,7 +164,7 @@ func TestUserFormConsultsOnlyThePublishedSchema(t *testing.T) {
 		t.Fatal(h.w.Panel)
 	}
 	h.w.Panel = h.w.Panel.WithVisibility(true, 1)
-	if _, err := form(h, FormArgs{Mode: "edit", Fields: []cmdexec.FormField{{Name: "repository", Value: "b"}}}); err != nil || !h.proposed.BindPage() {
+	if _, err := form(h, FormArgs{Mode: "edit", Fields: []cmdexec.FormField{{Name: "repository", Value: "b"}}}); err != nil || !h.proposed.Native().bind {
 		t.Fatal(err)
 	}
 	h.install(t, "")

@@ -4,6 +4,7 @@ package app
 
 import (
 	"encoding/json"
+	"xggit/internal/feature/palette"
 	"xggit/internal/feature/sequence"
 
 	"xggit/internal/commandschema"
@@ -26,11 +27,11 @@ type commandForm struct {
 	direct, hideVersion, hideTask             bool
 	preferPage                                bool
 	initial, defaults                         formDefaults
-	visible                                   func(*App, string, map[string]string) bool
+	visible                                   palette.Visibility
 	includeEmpty                              func(string) bool
 	extraChoice                               func(string) string
 	normalize                                 func(map[string]string)
-	suggest                                   func(*App, string, string) ([]string, bool)
+	suggest                                   palette.Offer[*App]
 	label                                     func(*App, string) string
 }
 
@@ -70,20 +71,9 @@ func lookupCommandSchema(id string) (commandschema.Spec, bool) {
 	if !ok {
 		return commandschema.Spec{}, false
 	}
-	info := commandDefinitionInfo(d)
-	return commandschema.Spec{Title: d.Title, Parameters: d.Parameters, Version: info.Version,
-		ImplicitPage: commandNeedsPage(d, commandInput{}), Standalone: d.form.standalone, Reversible: info.Kind == "query" || d.form.reversible}, true
+	return palette.Schema(d.UICommandSpec, commandDefinitionInfo(d), commandNeedsPage(d, commandInput{}), d.form.standalone, d.form.reversible), true
 }
 
 func commandNeedsForm(d commandDefinition) bool {
-	if d.form.direct {
-		return false
-	}
-	for _, p := range d.Parameters {
-		if p.Name == "projectionToken" && d.form.hideVersion || p.Name == "taskToken" && d.form.hideTask {
-			continue
-		}
-		return true
-	}
-	return false
+	return palette.NeedsForm(d.Parameters, d.form.direct, d.form.hideVersion, d.form.hideTask)
 }

@@ -35,53 +35,36 @@ type panelOpenIntent struct {
 	catalogClose                *catalog.Change
 }
 
+func (a *App) observedPanel(name string) feature.PanelSummary {
+	p, _ := a.panelAux(name)
+	return *p
+}
+func (a *App) diagnosticJobs() panels.DiagnosticJobs {
+	task, follow := a.logs.Slots()
+	return panels.DiagnosticJobs{Read: task.Seq, Live: follow.Seq, Reading: task.Busy, Following: follow.Busy}
+}
+func (a *App) commandSite() panels.CommandSite {
+	return panels.CommandSite{FromPanel: a.catalog.Stoppable(), Focus: a.versions.State.SeeksQuery(), Open: a.versions.State.Open(), Loaded: a.versions.State.Loaded()}
+}
 func (a *App) panelOpenKey(v *panelOpenIntent) string {
-	panels := []feature.PanelSummary{}
-	for _, name := range append([]string{v.panel}, v.close...) {
-		p, _ := a.panelAux(name)
-		panels = append(panels, *p)
-	}
-	key := struct {
-		Panels                           []feature.PanelSummary
-		Draft, Defaults, Source, Catalog string
-		Revision                         uint64
-		DiagnosticJobs                   string
-	}{Panels: panels}
-	for _, name := range v.close {
-		if name == "diagnostics" {
-			task, follow := a.logs.Slots()
-			key.DiagnosticJobs = cmdkernel.Key(struct {
-				Read, Live         uint64
-				Reading, Following bool
-			}{task.Seq, follow.Seq, task.Busy, follow.Busy})
-		}
-	}
-	switch v.panel {
-	case "settings":
-		key.Draft = a.settings.State.Key(a.tr)
-		key.Defaults = cmdkernel.Key(a.prefs)
-	case "ssh":
-		key.Draft = cmdkernel.Key(a.connections.State.Form())
-	case "commands":
-		key.Revision = a.commandPanel.Revision()
-		key.Catalog = cmdkernel.Key(struct {
-			FromPanel, Focus, Open, Loaded bool
-		}{a.catalog.Stoppable(), a.versions.State.SeeksQuery(), a.versions.State.Open(), a.versions.State.Loaded()})
-		if s := a.current(); s != nil && s.repo != nil {
-			key.Source = fmt.Sprintf("%p:%d:%s", s, s.commandEpoch, cmdkernel.Key(a.liveOpenPageGuard(s, s.current())))
-		}
-	case "updates":
-		key.Defaults = cmdkernel.Key(struct {
-			Manager          string
-			Transaction      selfupdate.Transaction
-			Seq              uint64
-			Busy, Installing bool
-		}{fmt.Sprintf("%p", a.updates.Manager()), a.updates.State.Transaction(), a.updates.Task().Seq, a.updates.Task().Busy, a.updates.State.Installing()})
-	}
+	var store string
 	if v.operationStore != nil {
-		key.Catalog += fmt.Sprintf(":operation-store:%p:%t", v.operationStore, a.actions == v.operationStore)
+		store = fmt.Sprintf("%p", v.operationStore)
 	}
-	return cmdkernel.Key(key)
+	observation := panels.OpenContext{
+		Panel: a.observedPanel, Diagnostic: a.diagnosticJobs,
+		Settings: func() (string, string) { return a.settings.State.Key(a.tr), cmdkernel.Key(a.prefs) },
+		SSH:      func() string { return cmdkernel.Key(a.connections.State.Form()) },
+		Commands: func() (uint64, panels.CommandSite, string) {
+			var source string
+			if s := a.current(); s != nil && s.repo != nil {
+				source = fmt.Sprintf("%p:%d:%s", s, s.commandEpoch, cmdkernel.Key(a.liveOpenPageGuard(s, s.current())))
+			}
+			return a.commandPanel.Revision(), a.commandSite(), source
+		},
+		Updates: func() string { return a.updates.OpeningKey() },
+	}
+	return observation.Key(v.panel, v.close, store, a.actions == v.operationStore)
 }
 
 type panelsHost struct{ featureHost }
@@ -92,18 +75,16 @@ func (h panelsHost) Checking() (program, settings bool) {
 func (h panelsHost) Open(plan panels.Opening) (feature.Intent[panels.Host], error) {
 	a := h.a
 	v := &panelOpenIntent{panel: plan.Panel(), settingsSection: plan.Section(), close: plan.Dismiss()}
+	if plan.FillSettings(a.settings.State.Open()) {
+		values := a.prefs.Values
+		v.settings = &values
+	}
 	switch v.panel {
-	case "settings":
-		if !a.settings.State.Open() {
-			values := a.prefs.Values
-			v.settings = &values
-		}
 	case "ssh":
 		v.ssh = a.connections.State.Prepared()
 	case "updates":
-		v.manager, v.transaction = a.updates.Manager(), a.updates.State.Transaction()
-		// A live download owns its transaction. Opening only observes it.
-		v.loadTransaction = v.manager != nil && !a.updates.Task().Busy && !a.updates.State.Installing()
+		v.manager = a.updates.Manager()
+		v.transaction, v.loadTransaction = a.updates.Opening()
 	}
 	if source := plan.Diagnostic(); source != "" {
 		if reason := a.logs.Unavailable(a.logsHost(), source); reason != "" {
@@ -175,47 +156,26 @@ func (a *App) applyPanelOpen(e *cmdexec.Execution, v *panelOpenIntent) error {
 	if !valid() {
 		return fmt.Errorf("面板目标或草稿已变化，请重新选择")
 	}
-	effects := []cmdkernel.Effect{}
-	if v.catalogClose != nil && v.catalogClose.Stops() {
-		effects = append(effects, panels.RequestCancellation("catalog", a.catalog.Slot().Seq))
+	publication := panels.OpenEffects{Before: *v.before, After: v.after}
+	if v.catalogClose != nil {
+		summary := v.catalogClose.Result()
+		publication.Catalog = &summary
+		publication.StopCatalog = v.catalogClose.Stops()
+		publication.Generation = a.catalog.Slot().Seq
 	}
-	for _, panel := range v.close {
-		if panel == "diagnostics" {
-			task, follow := a.logs.Slots()
-			if task.Busy {
-				effects = append(effects, panels.RequestCancellation("diagnostic-read", task.Seq))
-			}
-			if follow.Busy {
-				effects = append(effects, panels.RequestCancellation("diagnostic-follow", follow.Seq))
-			}
-		}
+	if slices.Contains(v.close, "diagnostics") {
+		publication.Diagnostics = a.diagnosticJobs()
 	}
-	if v.panel == "commands" && a.versions.State.Open() && a.versions.State.Loaded() && !a.versions.State.SeeksQuery() {
-		effects = append(effects, panels.DeferVersionFocus())
+	if v.panel == "commands" {
+		publication.Site = a.commandSite()
 	}
-	if v.form != nil && v.form.changed {
-		effects = append(effects, cmdkernel.Effect{Kind: "command.form.applied", Before: v.form.before, After: v.form.after})
-	}
-	before := *v.before
 	if v.form != nil {
-		before = *feature.PanelFact.In(v.form.after)
+		publication.Form = &cmdkernel.Effect{Kind: "command.form.applied", Before: v.form.before, After: v.form.after}
+		publication.ApplyForm = v.form.changed
 	}
-	if effect, changed := panels.Show(before, v.after); changed {
-		effects = append(effects, effect)
-	}
-	for _, panel := range v.close {
-		current, _ := a.panelAux(panel)
-		var replacement *feature.PanelSummary
-		if panel == "catalog" && v.catalogClose != nil {
-			summary := v.catalogClose.Result()
-			replacement = &summary
-		}
-		if effect, changed := panels.Yield(*current, replacement); changed {
-			effects = append(effects, effect)
-		}
-	}
-	if len(effects) != 0 {
-		if err := e.Kernel.CommitGuard(cmdkernel.Guard{}, cmdkernel.Guard{}, effects, func() cmdkernel.StateToken {
+	plan := publication.Publication(v.close, a.observedPanel)
+	if len(plan.Effects) != 0 {
+		if err := e.Kernel.CommitGuard(cmdkernel.Guard{}, cmdkernel.Guard{}, plan.Effects, func() cmdkernel.StateToken {
 			for _, panel := range v.close {
 				switch panel {
 				case "operations":
@@ -234,11 +194,11 @@ func (a *App) applyPanelOpen(e *cmdexec.Execution, v *panelOpenIntent) error {
 			}
 			switch v.panel {
 			case "commands":
-				if v.form != nil && v.form.changed {
+				if plan.InstallForm {
 					v.form.swap()
 				}
 				a.showCommandPanel(v.after.Session)
-				if a.versions.State.Open() && a.versions.State.Loaded() {
+				if plan.FocusVersions {
 					a.deferVersionFocus()
 				}
 			case "settings":
@@ -262,7 +222,7 @@ func (a *App) applyPanelOpen(e *cmdexec.Execution, v *panelOpenIntent) error {
 	if v.catalogClose != nil {
 		v.catalogClose.Settle(a.catalogHost())
 	}
-	if slices.Contains(v.close, "diagnostics") {
+	if plan.StopDiagnostics {
 		a.logs.StopReading()
 	}
 	if v.panel == "commands" {
@@ -271,7 +231,7 @@ func (a *App) applyPanelOpen(e *cmdexec.Execution, v *panelOpenIntent) error {
 			a.setCommandPanelResult(cmdexec.Result{Version: UICommandSchema, CommandID: id, Status: "completed", BeforeToken: state.Token, AfterToken: state.Token, OriginContext: commandOrigin(state), Data: state})
 		}
 	}
-	if v.panel == "operations" {
+	if plan.RefreshOperations {
 		a.operations.Refresh(a.operationsHost())
 	}
 	return nil

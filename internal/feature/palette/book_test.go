@@ -88,7 +88,7 @@ func TestDefinitionSaveAndStaleVersionAreAtomic(t *testing.T) {
 		t.Fatal("lost key")
 	}
 	h.edit(t, opDiscard, Edit{Target: id})
-	_, removed, _, _ := h.proposed.Native()
+	removed := h.proposed.Native().remove
 	if removed != id {
 		t.Fatal(removed)
 	}

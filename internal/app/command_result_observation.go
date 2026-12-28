@@ -5,37 +5,33 @@ package app
 
 import (
 	"time"
-	"xggit/internal/cmdexec"
+	"xggit/internal/feature/palette"
 )
 
 // Command-result display observes one admitted execution. It neither executes
 // a user intent nor owns a task, and cannot replace a later panel or result.
-type commandPanelObservation struct {
-	run, request string
-	session      uint64
-	result       cmdexec.Result
-}
+type commandPanelObservation = palette.ResultObservation
 
 func (a *App) maintainCommandPanelResult(now time.Time) {
 	p := &a.commandPanel
-	if a.closing || !p.Open() || p.result.Status != "accepted" || p.result.RequestID == "" || now.Sub(p.lastPoll) <= time.Second {
+	observation, due := palette.PollResult(p.State, a.closing, p.result.Status, p.result.RequestID, p.lastPoll, now, a.commandRun)
+	if !due {
 		return
 	}
-	observation := commandPanelObservation{run: a.commandRun(), session: p.Session(), request: p.result.RequestID}
 	p.lastPoll = now
-	result, ok := a.UICommandResult(observation.request)
+	result, ok := a.UICommandResult(observation.Request)
 	if !ok {
 		return
 	}
-	observation.result = result
+	observation.Result = result
 	a.publishCommandPanelObservation(observation)
 }
 
 func (a *App) publishCommandPanelObservation(v commandPanelObservation) bool {
 	p := &a.commandPanel
-	if a.closing || !p.Open() || v.request == "" || a.commandRun() != v.run || p.Session() != v.session || p.result.RequestID != v.request || p.result.Status != "accepted" || v.result.RequestID != v.request {
+	if !v.Current(p.State, a.closing, p.result.Status, p.result.RequestID, a.commandRun) {
 		return false
 	}
-	a.setCommandPanelResult(v.result)
+	a.setCommandPanelResult(v.Result)
 	return true
 }

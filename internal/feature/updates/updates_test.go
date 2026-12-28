@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"xggit/internal/updatesui"
 
 	"xggit/internal/buildinfo"
 	"xggit/internal/cmdexec"
@@ -651,4 +652,54 @@ func TestOnlyTheTaskOfAnInstallationSettlesIt(t *testing.T) {
 		t.Fatal(v.TaskGuard(seq), v.TaskGuard(seq+1))
 	}
 	h.finish()
+}
+
+func TestPanelOpeningRespectsTheLiveTransaction(t *testing.T) {
+	var u Engine
+	if _, load := u.Opening(); load {
+		t.Fatal("no manager")
+	}
+	u.manager = &selfupdate.Manager{}
+	u.State = u.State.WithTransaction(selfupdate.Transaction{ID: "active"})
+	key := u.OpeningKey()
+	if tr, load := u.Opening(); !load || tr.ID != "active" {
+		t.Fatal(load, tr)
+	}
+	u.task.Busy = true
+	if _, load := u.Opening(); load || key == u.OpeningKey() {
+		t.Fatal("download")
+	}
+	u.task.Busy = false
+	u.State = u.State.WithInstalling(true)
+	if _, load := u.Opening(); load || key == u.OpeningKey() {
+		t.Fatal("installation")
+	}
+}
+
+func TestOnlyAButtonOrNativeCloseCanUseAnUpdateFrame(t *testing.T) {
+	h := fixture(t)
+	u := &h.engine
+	u.State = u.State.WithOpen(true, 8)
+	frame := u.Panel(h, Frame{Text: h.Text, Disabled: func(string) string { return "" }})
+	v := frame.Model.Values()
+	a := updatesui.Action{Scene: v.Scene, Source: "internal", Kind: updatesview.Check, Token: v.Token, Key: v.Check.Key}
+	if _, err := frame.ResolveAction(h, a); err == nil {
+		t.Fatal("internal check")
+	}
+	a.Kind = updatesview.Close
+	if cmd, err := frame.ResolveAction(h, a); err != nil || cmd.Command != "panel.close" {
+		t.Fatal(cmd, err)
+	}
+	a.Source = "button"
+	a.Scene = "stale"
+	if _, err := frame.ResolveAction(h, a); err == nil {
+		t.Fatal("stale scene")
+	}
+	failed := u.State.AfterAction(7, cmdexec.Result{Error: &cmdkernel.Error{Message: "old"}})
+	if err := failed.ActionError(); err == nil || err.Error() != "old" || failed.actionSession != 7 || failed.actionError != "old" {
+		t.Fatal(failed, err)
+	}
+	if ok := failed.AfterAction(8, cmdexec.Result{}); ok.ActionError() != nil || ok.actionSession != 8 || ok.actionError != "" {
+		t.Fatal(ok)
+	}
 }

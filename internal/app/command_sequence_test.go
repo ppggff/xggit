@@ -9,9 +9,10 @@ import (
 	"time"
 	"xggit/internal/feature/sequence"
 
-	"github.com/egoist/mygo/ui"
 	"xggit/internal/cmdexec"
 	"xggit/internal/commanddefs"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func saveSequence(t *testing.T, a *App, source string) string {
@@ -101,7 +102,7 @@ func TestSequenceWaitsForAsyncReadsAndUsesFrozenDefinition(t *testing.T) {
 		t.Fatal("definition drift or early task barrier", result, p.timeline.Query().Text)
 	}
 	run := sequenceOf(a.commands.Execution(result.RequestID))
-	if run.plan != nil || run.sources != nil || run.stack != nil || run.active != nil {
+	if !run.driver.Released() || run.barriers != nil || run.active != nil || run.sources != nil || run.pages != nil || run.owner != nil || run.page != nil || run.groupOwner != nil || run.inverse != nil {
 		t.Fatal("terminal run retained plan/binding/page references")
 	}
 }
@@ -367,8 +368,8 @@ func TestSequenceExplicitNewPageBindingAndTerminalCancelAreStable(t *testing.T) 
 func TestSequenceRawInputsDoNotGrowWithHTMLCharacters(t *testing.T) {
 	s := definitionStep{ID: "s", Arguments: []byte(`{}`), Bindings: []definitionBinding{{Argument: "query", Source: "input", Input: "query"}}}
 	value := `"` + strings.Repeat("<", 4000) + `"`
-	f := &sequenceFrame{inputs: map[string]json.RawMessage{"query": json.RawMessage(value)}}
-	raw, err := sequence.Arguments(f.inputs, f.results, s)
+	inputs := map[string]json.RawMessage{"query": json.RawMessage(value)}
+	raw, err := sequence.Arguments(inputs, nil, s)
 	if err != nil || len(raw) > 16<<10 || strings.Contains(string(raw), `\u003c`) {
 		t.Fatal("unnecessary escaping exceeded transport budget", len(raw), err)
 	}
@@ -442,5 +443,18 @@ func TestSequenceNestedCanceledAndInterruptedCausesStayFrozen(t *testing.T) {
 		if data.Cause != cause || !data.HasEffects || nested.CommittedToken == nil {
 			t.Fatal("nested terminal cause or actual effect was lost", cause, nested)
 		}
+	}
+}
+
+func TestSequenceLateFrameCannotFinishAnotherRequest(t *testing.T) {
+	r := &commandSequenceRun{}
+	h := sequenceBridge{r: r}
+	stale := sequence.FrameResult{RequestID: "old"}
+	h.CloseFrame(stale)
+	e := &cmdexec.Execution{Result: cmdexec.Result{RequestID: "new"}}
+	r.barriers = []sequenceBarrier{{execution: e}}
+	h.CloseFrame(stale)
+	if len(r.barriers) != 1 || r.barriers[0].execution != e || e.Result.Data != nil {
+		t.Fatal("stale terminal callback adopted the current frame")
 	}
 }

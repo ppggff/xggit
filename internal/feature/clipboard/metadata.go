@@ -80,9 +80,15 @@ func Metadata(kind, target string, values []Option, repo *gitread.Repo, refs []g
 	return "", fmt.Errorf("复制目标已变化或不可用")
 }
 func Targets(values []Option) []Target {
-	out := make([]Target, 0, min(128, len(values)))
-	for _, v := range values[:min(len(values), 128)] {
-		out = append(out, Target{v.Kind, v.Target, cmdkernel.Key(v.Text)})
+	return targetLists(values, nil)
+}
+func targetLists(first, second []Option) []Target {
+	const limit = 128
+	out := make([]Target, 0, min(limit, len(first)+len(second)))
+	for _, group := range [][]Option{first, second} {
+		for _, v := range group[:min(len(group), limit-len(out))] {
+			out = append(out, Target{v.Kind, v.Target, TextKey(v.Text)})
+		}
 	}
 	return out
 }
@@ -110,3 +116,7 @@ func NeedsPage(_, scope, kind string) bool {
 	}
 	return scope == "page" || scope == ""
 }
+
+// TextKey is the content revision shared with the Markdown index builder
+// and with the command that eventually writes the selected text.
+func TextKey(text string) string { return cmdkernel.Key(text) }

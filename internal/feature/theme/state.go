@@ -129,3 +129,14 @@ func checkpointEditor(v themeedit.State) themeedit.State {
 	v.Draft.Colors = maps.Clone(v.Draft.Colors)
 	return v
 }
+
+func CommandDefaults(v map[string]string, s State, installed string, useDraft bool) {
+	v["target"], v["path"] = installed, ""
+	if s.Open() {
+		var draft string
+		draft, v["name"], v["role"], v["color"] = s.Edited()
+		if useDraft && draft != "" {
+			v["target"] = draft
+		}
+	}
+}

@@ -4,7 +4,6 @@ package clipboard
 
 import (
 	"fmt"
-	"xggit/internal/cmdkernel"
 	"xggit/internal/feature"
 	"xggit/internal/gitread"
 )
@@ -142,7 +141,7 @@ func Resolve(h Host, r Request) (Value, error) {
 	if r.Target != "" && r.Target != target {
 		return Value{}, fmt.Errorf("复制目标已变化，请重新选择")
 	}
-	key := cmdkernel.Key(v.Text)
+	key := TextKey(v.Text)
 	if r.Revision != "" && r.Revision != key {
 		return Value{}, fmt.Errorf("复制内容已变化，请重新查询")
 	}

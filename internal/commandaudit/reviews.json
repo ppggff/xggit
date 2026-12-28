@@ -447,14 +447,14 @@
       "reason": "管理视图按选中分类获取设置或连接组件，沿本次渲染的设置场景处理事件。"
     },
     "internal/app/management_host.go:*App.managementDestination": {
-      "digest": "afd66c527025d98a6db2e10f01cc0ba4259656648a37a57db9af8b75001a9922",
+      "digest": "2391c14795d52513ff46b0da0339e23b92352ac39a1bd407f15a728b893b741a",
       "kind": "execution",
-      "reason": "从管理窗口保存的选择判定当前前台，仍核对正在显示的管理面板。"
+      "reason": "从管理窗口保存的选择判定当前前台，仍核对正在显示的管理面板。 Joins current catalog and settings visibility without reopening or restoring a window."
     },
     "internal/app/management_host.go:*App.consumeManagementReport": {
-      "digest": "9c7cbd9ea6433932be059eccdd2a1fb4c7b9cd31f737a40736bec368ff62cbb6",
+      "digest": "55436285fa55a738127920b6dcc7c28eece4775d54734161639ffe192af2fc3c",
       "kind": "execution",
-      "reason": "原管理交互按同一目标校验结果清理失效草稿，未增加恢复动作。"
+      "reason": "原管理交互按同一目标校验结果清理失效草稿，未增加恢复动作。 Passes only semantic report fields to Decide. Executes a single close, draft restore, collaboration request or stable section command."
     },
     "internal/app/management_host.go:*App.closeManagement": {
       "digest": "35dcc112adf676b583d3f0fcc1cea8178e633478cd54e5bb8179807e1808512b",
@@ -477,9 +477,9 @@
       "reason": "Reviewed command dispatcher/predicate/entry adapter; route classification and compatibility limitations are listed in command-boundary-audit-2026-11-07.md."
     },
     "internal/app/command_metadata.go:commandDefinitionInfo": {
-      "digest": "8e6c3d52b9ffe1d81d39fbcd015b5da1c005e1076d303ee29f2d79b89c39c7ec",
+      "digest": "f3f184dc9f24f134832b1cf3b1c0dd53d1fd5810eee40658bf157417ec4c39e8",
       "kind": "execution",
-      "reason": "G2b2b：现有Kind/target/undo加完整状态/结果合同，均来自声明深脱离值；无按ID推导业务或恢复授权。"
+      "reason": "仅连接声明的需要、处理器种类、撤销策略和状态合同，不读取 ID 或选择执行路径。"
     },
     "internal/app/diff_options.go:*App.configurePageDiff": {
       "digest": "78006789a083008b0d30a2b4e5c4006ccb074d19b8eec6c57443031b53cb8905",
@@ -527,9 +527,9 @@
       "reason": "原页命令集中根据会话和页面给输入副本补地址，继续经统一命令入口。"
     },
     "internal/app/ui_command_execution.go:*App.executeUICommand": {
-      "digest": "f7a43b32a8bd41dfdb395340c4c37f7f32897536b0002fc441113f6e9b01b1e1",
+      "digest": "99045ae301703f349b6c875f7e02024c1f82fd0369717ea8a45864a3ea74022e",
       "kind": "execution",
-      "reason": "查询沿原只读分支返回，动作启动前核对准备所属命令，随后复核请求和内核身份，安装合同并在原上下文内提交和结算。"
+      "reason": "查询沿原只读分支返回，动作启动前核对准备所属命令，随后复核请求和内核身份，安装合同并在原上下文内提交和结算。 Rejects overlapping inverses on the original repository and binds the prepared steps to the existing retained undo entries."
     },
     "internal/app/ui_command_execution.go:*App.trackUICommandTask": {
       "digest": "f184f2da4a35574e49beab1f5009efc6c3256c49f1df68fd4ca0b37d0e6f762f",
@@ -587,19 +587,19 @@
       "reason": "切换文件仍先捕获原位置，只有实际新选择才展开对应目录。"
     },
     "internal/app/panel_coordination.go:*App.closeReplayedSearchRecords": {
-      "digest": "feb13c79cd0b12f5e3b9fc2eb9f2acfb2f8e6ef12d7ed6f0bd8db58279e25f22",
+      "digest": "520a09e616eeffb8ea34fd2f59f11280423fb0bd87041a3c6b691b4559e56211",
       "kind": "execution",
-      "reason": "来源页面仍打开、筛选值和代次均未变化时才请求功能计算关闭后的面板与回执，在原守卫中安装。"
+      "reason": "来源页面仍打开、筛选值和代次均未变化时才请求功能计算关闭后的面板与回执，在原守卫中安装。 Rechecks the replay binding and the live owner guard before the original guarded close publication."
     },
     "internal/app/panel_coordination.go:*App.coordinateCommittedPanels": {
-      "digest": "f868010320dd8f8c3d17a142c69d93e2477942a61aeb1fccfc785e40d5c960c2",
+      "digest": "1513f8be077808bbe4b9d9f11a49ff076076b299106b546a0378df7903245b48",
       "kind": "execution",
-      "reason": "面板协调仅观察原命令已提交的正文就绪状态，未成功读取不能提前触发后续页面动作。"
+      "reason": "面板协调仅观察原命令已提交的正文就绪状态，未成功读取不能提前触发后续页面动作。 Follows committed effects on the active execution, refreshing live session identities after each dismissal and checking navigation readiness against the actual current page."
     },
     "internal/app/panel_coordination.go:*App.preparePanelCoordination": {
-      "digest": "1225d16f22bc61c424566f3b3cac3fed101b360c515a68aecd177cb99383e1ac",
+      "digest": "7c570d491a096422a361f5374f7c5b37ad9996d1cc21f2a484e71ebcfad2f6ff",
       "kind": "execution",
-      "reason": "协调开始只捕获打开状态、输入和版本，关闭动作由实际提交效果决定。"
+      "reason": "协调开始只捕获打开状态、输入和版本，关闭动作由实际提交效果决定。 Binds one panel cursor and optional guarded search source, retains the prior terminal callback and drops all live bindings on termination."
     },
     "internal/app/reader_commands.go:*App.bindReader": {
       "digest": "d8704cc7f4762ac5de0a760cac4064c9cb4b5cb476197c9d5a0bc7ed9ef84d92",
@@ -702,9 +702,9 @@
       "reason": "B2 gate expansion also matches this existing method: clears only pending mode/side pointers owned by this exact transition, and never clears a replacement transition; source unchanged, lifecycle cleanup not a user command. 2026-12-23：仍只撤下本次请求的模式和文件，不影响后来的请求。 2026-12-23：版本侧仍按指针只撤下本次请求，字段移到详情等待目标。"
     },
     "internal/app/ui_command_persistence.go:*App.restoreCommandPanel": {
-      "digest": "0789bac6599a653f4d9a8f85fa29b25b75a073f3674857a44181dccd1e7d855f",
+      "digest": "6d99db81d89cc8b25ddd605a84bc2fd937b2c0216e886429c86020af584c3bd0",
       "kind": "lifecycle",
-      "reason": "恢复表单按声明过滤值，重建只读快照和阅读位置，不重放命令。"
+      "reason": "恢复表单按声明过滤值，重建只读快照和阅读位置，不重放命令。 从已声明字段恢复，打开面板时只捕获新状态，沿原顺序安装结果与保存的阅读位置，不提交原命令。"
     },
     "internal/app/ui_command_persistence.go:*App.snapshotCommandPanel": {
       "digest": "20cd926cc8402bb37a73851fc8cb87c667bc778f9034ab241687b2b8d6cebdfd",
@@ -717,9 +717,9 @@
       "reason": "通知查询只读返回历史数和当前身份，公开错误继续可查。查询不打开、关闭或重发提示。 2026-11-12：公开查询仍返回完整脱离快照，统一委托observeUIState(true)。"
     },
     "internal/app/keyboard_pages.go:*App.workspaceFocusIdentity": {
-      "digest": "fd9ade1083f90ac099c3951cb263e71d453300263a6478222900539dbfab75b6",
+      "digest": "b5640a8c3c956cf4e4ba6d9ec557919e4e431a05bc7882ea811606a5a8f6d1c6",
       "kind": "execution",
-      "reason": "H17: Content focus targets are fenced by canonical document identity and accepted view, so replaced file models cannot consume an old focus request. Reads the same facts from the search state and the slot of the file around a match."
+      "reason": "H17: Content focus targets are fenced by canonical document identity and accepted view, so replaced file models cannot consume an old focus request. Reads the same facts from the search state and the slot of the file around a match. Supplies the mounted source, page incarnation and lazily observed file or search document to the target-specific identity."
     },
     "internal/app/workspace_state.go:*App.workspaceSnapshot": {
       "digest": "b22e7639cc1738cc489fe0f599d0023aedadffe60789637cc069043b3045c4ca",
@@ -732,14 +732,14 @@
       "reason": "查询面板时独立取命令窗口和命令库的会话，继续按实际开关返回摘要。"
     },
     "internal/app/panel_open_commands.go:*App.applyPanelOpen": {
-      "digest": "b86e214eaf1637b5ce933ffa049fe907ed23483b41812e275bf337a2380bfba9",
+      "digest": "fe04258029e78d5b938d9c43111139e8e2819371e01a0ecd3ec72f566e4f7541",
       "kind": "command-entry",
-      "reason": "一次提交按原次序安装让位、表单和打开计划，由各宿主接收所属窗口状态。"
+      "reason": "一次提交按原次序安装让位、表单和打开计划，由各宿主接收所属窗口状态。 Validates the original owners before and after journal loading. The ordered opening effects and window swaps share one guarded commit before cancellation settlement. Uses the publication's coupled form, focus, diagnostic and refresh choices, with the same live owners checked before and after journal access."
     },
     "internal/app/panel_open_commands.go:*App.panelOpenKey": {
-      "digest": "3342cfa257bcb54c2af144654f574bfeb5664fcd11c2146f8dda15e596c6452a",
+      "digest": "70ef7aa49228b25359da1ba7c6413e629ca68234abe5652cc197feaf68991790",
       "kind": "command-entry",
-      "reason": "面板打开令牌保留原窗口会话和命令库状态。"
+      "reason": "面板打开令牌保留原窗口会话和命令库状态。 Binds target and dismissed windows to live task generations, page guards, drafts and the original operation store pointer."
     },
     "internal/app/workspace_state.go:*App.restorePanels": {
       "kind": "command-entry",
@@ -757,9 +757,9 @@
       "reason": "H7：SSHConnection按存在性/endpoint/key值比较，缺事实不等于保存成功；不会从文字或UI变化推断效果。 2026-12-24：逐个事实的比较改由事实自己的比较方式完成，公共字段的比较不变。"
     },
     "internal/app/draft_commands.go:*App.draftFormState": {
-      "digest": "cff3a4e885c600ef0cd949831ae89afee1bec467e76e479318910b224d529069",
+      "digest": "f0b4c363acab1ffaae2c55e8d5b1c359ad438ef09219044b9cebf0837051d879",
       "kind": "execution",
-      "reason": "本地、SSH、目录、主题和配置摘要分别从当前所有者读取，字段表与配置声明共用。"
+      "reason": "本地、SSH、目录、主题和配置摘要分别从当前所有者读取，字段表与配置声明共用。 Resolves one draft through the panel contract using the current registered sources."
     },
     "internal/themeedit/model.go:Clone": {
       "digest": "9909fe490cd8242d765070ceb050743780a8ba0506c25c60aed61e059d9ba769",
@@ -2042,19 +2042,14 @@
       "reason": "F：写其他设置前必须先固化待恢复配对会话；失败拒绝覆盖跨文件证据，正常偏好写入共用原路径。"
     },
     "internal/app/app.go:*App.preferenceData": {
-      "digest": "183f5bf0a1d7a99804a7d34570077d8a85ca8f608c1f6a73ff4d13629d010fe1",
+      "digest": "ea0a4fa3708610778fd49a7edd0582392ef8b49d9d1da7c22927fddeb2dcce6b",
       "kind": "execution",
-      "reason": "F：纯生成与既有workspace分离后的settings字节；收藏逆向使用同一确定序列化计算实际文件hash，不执行保存。"
+      "reason": "F：纯生成与既有workspace分离后的settings字节；收藏逆向使用同一确定序列化计算实际文件hash，不执行保存。 Supplies the original blocked and persisted workspace condition to the byte-compatible file encoder."
     },
     "internal/app/command_sequence_execution.go:*App.stopSequence": {
-      "digest": "9697eaa01cf607661b10d441f6df903eab3031dfb072c3e1fd368b4c5d387d7f",
+      "digest": "c1f9190689a235b6f0abd00f7a4766d97486bbc46266aa399be309a6400d1464",
       "kind": "execution",
-      "reason": "F：组合取消直接停止原子步骤所属job，不再调用临时筛选回滚桥；实际完成前缀按逆向事实保留。 2026-12-24：停止时读取当前子命令的结果改由 executionResult 取得，内容和时机不变。"
-    },
-    "internal/app/command_sequence_undo.go:sequenceStepHasEffects": {
-      "digest": "2eda800687402412eed473e56c2e60addd8f45c683b8dc9a6ea36e731354f25b",
-      "kind": "execution",
-      "reason": "F：逆向组合只认undo.applied/redo.applied真实事实；failed正文或busy/UI变化不计完成前缀，普通组合合同保持。"
+      "reason": "F：组合取消直接停止原子步骤所属job，不再调用临时筛选回滚桥；实际完成前缀按逆向事实保留。 2026-12-24：停止时读取当前子命令的结果改由 executionResult 取得，内容和时机不变。 Directs cancellation to the bound driver and its own coordinator."
     },
     "internal/app/undo.go:*App.undoReady": {
       "digest": "f5eee945be70d63d5f633d127c584b87744af27c910c1d1df021bbed5f41121d",
@@ -2227,9 +2222,9 @@
       "reason": "选择仓库缺少执行合同时先报告再失败返回，不启动选择器。"
     },
     "internal/app/command_sequence_execution.go:*App.newSequenceFrame": {
-      "digest": "23abdfbc38e122d88fac8ff0cfb3d0444c5d8f304b70c8f6342f90558f8a014c",
+      "digest": "e8b969b909efa4a0f885c3586584995d3856034eea56a06623b862154fff0999",
       "kind": "execution",
-      "reason": "为根或嵌套定义创建同一链条内的命令记录和必要任务，保留调用来源、父级和原始修订。"
+      "reason": "为根或嵌套定义创建同一链条内的命令记录和必要任务，保留调用来源、父级和原始修订。 Retains sole authority for the sequence result contract, barrier registration, invocation capture and original operation record."
     },
     "internal/app/history_requests.go:*App.applyHistoryInputs": {
       "kind": "execution",
@@ -2472,24 +2467,19 @@
       "reason": "G2c2：仅写可选记录仓库元数据，独立业务owner由command_steering更新，无记录时亦正确绑定。 2026-12-24：逐项核对：操作记录改用按类型的取值函数读取，条件、写入和先后不变。"
     },
     "internal/app/command_record.go:*App.retainCommandPublication": {
-      "digest": "c51bb48ec16ea6085932485b0d875130ecfa42b4304bbce4691fd7f39e7d4b99",
+      "digest": "c790c4293a3457af8238e17cb690a5d59c66d54d82a6884b106a1a4171c71ed1",
       "kind": "execution",
-      "reason": "到达的回执按既有祖先链传递，持久化快照仍只从实际发布目标生成。"
+      "reason": "到达的回执按既有祖先链传递，持久化快照仍只从实际发布目标生成。 Reads only whether this run has stopped. Traverses the original live task barriers from child to root to attach the actual receipt."
     },
     "internal/app/command_sequence_context.go:*App.captureSequenceContext": {
-      "digest": "e308b84aea561277430a3e44550fb8d500d10da1c1c29804a8e2f44677a31525",
+      "digest": "471c7b1c2da17534a2d9554f0acc9f1f9e87fa7de1749c7c8c4fd31d80d44187",
       "kind": "execution",
-      "reason": "组合步骤从类型化工作区事实中读取实际激活的仓库和页，不用事后前台覆盖已提交的显式目标。"
+      "reason": "组合步骤从类型化工作区事实中读取实际激活的仓库和页，不用事后前台覆盖已提交的显式目标。 Offers the real publication before applying its destination to still-captured sources and fresh page incarnations."
     },
     "internal/app/command_sequence_execution.go:*App.executeSequenceLeaf": {
-      "digest": "79ec9fb50b15949bf3c13699a79116f8f6032c089ad87eeb6eac920d26d37e66",
+      "digest": "4ed391bd761c42704cd683af7bad7ad86ac43e54bf578428f97e190abd775d69",
       "kind": "execution",
-      "reason": "组合步骤先核对逆向计划、组仓库及叶参数，再将同一请求交给执行层临时绑定原来源。"
-    },
-    "internal/app/command_sequence_execution.go:*App.finishSequenceFrame": {
-      "digest": "fb40ec54d8ca8542084275bcdbd9d507f9765024a0074e7e4afe3dee4e788d67",
-      "kind": "execution",
-      "reason": "在原执行仍运行时根据冻结计划裁剪嵌套结果，复制分步错误、输出和提交信息，按原状态关闭任务锚点。"
+      "reason": "组合步骤先核对逆向计划、组仓库及叶参数，再将同一请求交给执行层临时绑定原来源。 Revalidates the inverse and resolved owner before the registered group check and original composite dispatch."
     },
     "internal/app/command_steering.go:*App.bindCommandRepository": {
       "digest": "2b6af59d6f8cf1c9cd00a4e77894b3e575c333fd412a837f608e4af05e1c6202",
@@ -2657,9 +2647,9 @@
       "reason": "H2逐项复核：唯一原生数字原语只收scalar值与稳定field/scene，SDK NumberInputState仅局部副本，候选与reading返回独立值；不持App/Repo/Store、业务指针或callback。 公开单行输入和加减按钮编辑标量副本，无效草稿可读；业务层决定接受或回退。"
     },
     "internal/app/command_sequence_execution.go:*App.startSequencePlan": {
-      "digest": "fac9a780bf956345e87075fbeb601010d27eba4c88c2ccd8d2beb693077eca69",
+      "digest": "d39e87deda306264f70cf113b721c0980172f58da5d4f5a1bc98681266a0d5fa",
       "kind": "execution",
-      "reason": "组合命令与普通命令共用来源名规则，保留原执行根、父请求和步骤。"
+      "reason": "组合命令与普通命令共用来源名规则，保留原执行根、父请求和步骤。 Captures original sources, page epochs and executable bindings, starts one guarded root frame and closes its companion panels before advancement."
     },
     "internal/app/message_commands.go:*App.resolveMessageOpen": {
       "digest": "0fd01f0be88145899fd34e747063c9e36a4c8ffad3ba01c9a9f15d5814b80b24",
@@ -2982,24 +2972,19 @@
       "reason": "H4：纯读取有限正文ID/XY/恢复版本/挂载标志，包含SDK布局后夹紧的最终原生滚动；不返ScrollState/Handle指针，不读写业务或启动任务。"
     },
     "internal/app/clipboard_commands.go:*App.applyClipboard": {
-      "digest": "c553143133f5f712b07592a4cccb3c6ab7850421a3d0c23396a1f01756c982b6",
+      "digest": "e4c1655fa1ef90cb70f796035b76f5ea27c592be45f13f53b80bacd27a8e7536",
       "kind": "execution",
-      "reason": "提交信息补齐后仍按原复制代次、目标摘要和预期内容键核对，过期结果不写剪贴板。"
+      "reason": "提交信息补齐后仍按原复制代次、目标摘要和预期内容键核对，过期结果不写剪贴板。 异步补齐消息后按同一 TextKey 校验预期文本，仍由原命令持有唯一的原生写操作。"
     },
     "internal/app/clipboard_commands.go:*App.clipboardSuggestions": {
-      "digest": "54f708b4dec2285045e15292f7f23f36050c55a52b3a9db4dfb243e2f187e4b8",
+      "digest": "3c2f0e5521424023421494170f1e87904a3a94e0e35d00fec5ee8f659fe6bf98",
       "kind": "execution",
-      "reason": "复制条件的候选使用历史功能生成的同一批目标键，保留原有顺序。"
+      "reason": "读取表单当前字段以及消息、活动、通知和页候选的端口，预览不建立命令守卫或读取后台来源。"
     },
     "internal/app/clipboard_commands.go:*App.newClipboardExecution": {
       "digest": "815409cb3f5ff2b9cd326d6026ce53cb4aeab41c28183b5c36c82abc71c50779",
       "kind": "execution",
       "reason": "沿用已有只复制命令的执行构造，释放与正式复制动作共用同一清理。"
-    },
-    "internal/app/clipboard_commands.go:clipboardKey": {
-      "digest": "a09dd509ecde6cb6cc6a4f5aed8a8e386395cd3489f6ca8915d929f2f8311d7d",
-      "kind": "execution",
-      "reason": "H4：新增整族覆盖；内容摘要仍唯一preferenceKey纯计算，普通代码与Mermaid/实际收据复用，不从日志文本反推成功。"
     },
     "internal/app/markdown_host.go:*App.consumeMarkdownReport": {
       "digest": "1f94a5502e75ac4bc68e35d62f2ca12f56576f7bff4dfddaaf8691487edcf0d3",
@@ -3772,9 +3757,9 @@
       "reason": "H10：已移除原生目标清组件焦点string，组件不存ui.Element跨帧对象。"
     },
     "internal/app/updates_host.go:*App.consumeUpdatesActions": {
-      "digest": "254e79a78716903f07cdcd514341814028db7428002a2bc9d2fc6b302651c72a",
+      "digest": "b449332e89ce6780369fae3923a4ee9653c6f1ac56ee6dd2592f5efeca3cbb92",
       "kind": "execution",
-      "reason": "原会话/原命令确认后显示实际动作失败，反馈局限原更新会话。迟到或未知事件继续拒绝。 The panel of the frame checks run, window, state and key and returns the command. This function checks the source, runs the command and keeps a refusal for the window that caused it."
+      "reason": "原会话/原命令确认后显示实际动作失败，反馈局限原更新会话。迟到或未知事件继续拒绝。 The panel of the frame checks run, window, state and key and returns the command. This function checks the source, runs the command and keeps a refusal for the window that caused it. Resolves the original control before submitting its frozen command and applies the outcome to the captured session."
     },
     "internal/app/updates_host.go:*App.updatesView": {
       "digest": "8629ba0e9a0ff413db964c45adae259b435204d22ef4eda47d4ccae853d66a04",
@@ -3827,9 +3812,9 @@
       "reason": "H11：返回全值版本/进度/固定button描述与primary颜色，不暴露manager/后端/offer/任务或requests map。"
     },
     "internal/app/command_component_reading.go:*App.captureCommandLayout": {
-      "digest": "8dab33b99a1acf85c2cb0eb16a54ae4354668259fb4f37382bb0fc2376ea0b37",
+      "digest": "b01a23062c05aebe5b98ba6ca17417f329f92d78a699c990db113c7d94ed1d0f",
       "kind": "execution",
-      "reason": "组件布局采集仅在原场景吻合时保存面板和命令库的各自滚动位置。"
+      "reason": "在原生界面线程取得表单、列表和详情位置，交给功能按各自版本确认，随后仍捕获两个正文的原生位置。"
     },
     "internal/app/command_component_reading.go:*App.captureCommandNativeReading": {
       "digest": "43d42ad62a7ee93813471c30fad72c231fac135cfd79bfb0fcf7da62931540c8",
@@ -3837,9 +3822,9 @@
       "reason": "H12：只取匹配当前正文的原生pose并交受限安装器；失效或待发布源码不会夹带安装。"
     },
     "internal/app/command_component_reading.go:*App.commandBodyBinding": {
-      "digest": "aea247c4920abbd4230d7e19c7c11a9cd570658976a04503b1ae44d3ab7bb1de",
+      "digest": "bac109136ac6dae191fd5cf7194df8e09fee35907a19686aee92e1162ae9c910",
       "kind": "execution",
-      "reason": "阅读绑定按正在显示的定义或结果取版本与来源。"
+      "reason": "使用对应草稿或输出的阅读版本，宿主只负责挂载正确的阅读器，缺失定义立即返回失败。"
     },
     "internal/app/command_component_reading.go:*App.commandNativeBody": {
       "digest": "816ef440be577cb324a58473405583ffb9e82c0559a0ccbbd518b834d088fc5f",
@@ -3847,19 +3832,14 @@
       "reason": "H25：原lifetime/content identity/唯一ReadingVersion与实际文本匹配后只读UI native pose；删除Core Buffer Version并保留UI InputVersion职责。"
     },
     "internal/app/command_component_reading.go:*App.installCommandComponentReading": {
-      "digest": "1af9f62a8c94d9e7d7dcbb1e115035a61a43327e1f22240cd7ffa7bf68b900ec",
+      "digest": "3f497161e7a3a1bcabc7bdf29799a573df9e263f1b04a0de8bf0b70f836ac71b",
       "kind": "execution",
-      "reason": "命令组件阅读回报按挂载来源写回定义簿或面板，不共享阅读位置。"
+      "reason": "按原文档生命周期、身份、阅读版本、文本四项核对。只从 PlacedReading 接收允许安装的原生位置，查找、折叠与跳转仍归命令。"
     },
     "internal/app/command_component_reading.go:*App.releaseClosedCommandComponents": {
       "digest": "79ee16c71d42de9e9704a8c6db08c4316e971f2dac47a12c988586bc9ff5a76a",
       "kind": "execution",
       "reason": "命令窗口关闭时只释放对应组件，保留另一窗口的阅读位置。"
-    },
-    "internal/app/command_component_reading.go:validCommandScroll": {
-      "digest": "c664768548b01e5d5cfe2a605950d8c41a5664839d25a7de7704ef0ee8e5239c",
-      "kind": "execution",
-      "reason": "H12：只接受同reading版本及有限非负XY，作为明确原生布局例外。"
     },
     "internal/app/command_definition_drafts.go:*App.checkDefinitionDraft": {
       "digest": "da1031443807bfdf557c3d183c92f9d148069e6c69f1e59868e1bce18d755d2a",
@@ -3886,11 +3866,6 @@
       "kind": "execution",
       "reason": "加载定义只在工作区可用时打开原存储，失败仅更新定义簿的不可用状态。"
     },
-    "internal/app/command_definition_drafts.go:*App.userCommandSpecs": {
-      "digest": "6636e587e1ba5235e1fea8aa8b6c08b70cb259709ea3992255e04fe0a52b91c5",
-      "kind": "execution",
-      "reason": "将保存的用户命令投影为独立参数和结果合同，运行可用性由当前组合环境提供，查询不执行用户定义。"
-    },
     "internal/app/command_definition_drafts.go:*definitionRuntime.restoreDrafts": {
       "digest": "464b3b540e34318d8195a6b20d1827ebfbe5645855aeffcc0968e47314dfc82a",
       "kind": "execution",
@@ -3902,9 +3877,9 @@
       "reason": "按功能保存约定取得脱离运行代次、焦点和编辑器的工作区草稿。"
     },
     "internal/app/command_host.go:*App.acceptCommandSource": {
-      "digest": "5ca104d984783f01c656a7874107fc6c5bbc118e126209e000ee3c5996e3b28d",
+      "digest": "4c7538e5a01d94b2bb1146621574f8d98d3c8edb58a7cd3849e9af6249b9a90d",
       "kind": "execution",
-      "reason": "源码编辑核对原草稿和令牌，失败时只记录该定义的拒绝。"
+      "reason": "源码编辑核对原草稿和令牌，失败时只记录该定义的拒绝。 The original mounted identity, text lifetime, draft and epoch are checked around commands.definition.draft. Palette encodes the matching reading and interprets the result."
     },
     "internal/app/command_host.go:*App.commandConsoleView": {
       "digest": "ce6793365f8ec29610ccb71a7250134778009e5a6e08aab7f9dc78b0ce8a36dc",
@@ -3912,9 +3887,9 @@
       "reason": "命令控制台只按面板和命令库开关挂载相应原生组件。"
     },
     "internal/app/command_host.go:*App.commandFrameToken": {
-      "digest": "b6c6d269bcbaeaccfb6b7dcdef4cc42835861f3d98bb0a8741d9a3edc685d5f6",
+      "digest": "a18ca350cf483362c990560028520cd46f23423692c7accd1b0e3c5b7b30e55a",
       "kind": "execution",
-      "reason": "H12：只选择当前面板既有强身份token，无缺合同执行分支。"
+      "reason": "H12：只选择当前面板既有强身份token，无缺合同执行分支。 命令库直接读取 LibraryToken，保留面板与命令库的会话隔离。"
     },
     "internal/app/command_host.go:*App.commandFrameValid": {
       "digest": "422aadc638e2c89490a3a6ded89f9c4fd551a450e3280b8d7303570f213f43c0",
@@ -3932,19 +3907,14 @@
       "reason": "H12：仅委托有界参数与结果装配，旧App参数/结果renderer及隐式ui.state回落已删除。"
     },
     "internal/app/command_host.go:*App.consumeCommandReport": {
-      "digest": "eb0f4faac3cc7541ffd6544b6315f5caba2b233bcc39c54ab9d05622188435a3",
+      "digest": "e4c65a284283062616fa64271aebc1470f60ff46cce521d44275ff0fdab0cdd2",
       "kind": "execution",
-      "reason": "确认焦点前仍验证命令窗口、阅读序号和文档标识。"
+      "reason": "确认焦点前仍验证命令窗口、阅读序号和文档标识。 Rechecks scene, reading, frame token and source before consuming the palette's submitted command. Only accepted edits advance the report's versions."
     },
     "internal/app/command_library.go:*App.commandLibraryState": {
       "digest": "4c9089be413016604722af9fecdf043ca28a4a3b1c96f440c2f0756d48ecef43",
       "kind": "execution",
       "reason": "H12：查询有序匹配ID、选中和token，列表位置是Core接收的native标量；返回新slice，不执行查询草稿。 2026-11-12：观察目录采用动态标量，查询字段仍为原筛选/选中/身份摘要。"
-    },
-    "internal/app/command_library.go:*App.commandLibraryToken": {
-      "digest": "e54642e8298671a1bfa882ea191ffa1b95c162a2c8a8f7da7739dece02690a2c",
-      "kind": "execution",
-      "reason": "以当前窗口、目录身份、筛选和草稿版本构成命令库令牌，不因列表滚动误拒绝。"
     },
     "internal/app/command_projection.go:*App.commandLibraryScene": {
       "digest": "de14ee70b3d209f31bdae77269a4235b8aaf7f8d56660efe941a17ea753d9135",
@@ -3962,29 +3932,24 @@
       "reason": "命令面板场景继续绑定会话、命令及焦点身份。"
     },
     "internal/app/command_projection.go:*App.commandProjection": {
-      "digest": "1999eb0079d36c20ecce0210ba4a2500aafcecdda87783711572614aee4db5bb",
+      "digest": "92208d77caa3dd9ee332e4bdcd79607786af3c5912b59ae0ed68b0ac726a52aa",
       "kind": "execution",
-      "reason": "投影帧继续抓取原定义存储、库选择和面板会话。"
+      "reason": "投影帧继续抓取原定义存储、库选择和面板会话。 Joins theme, native editor lifetimes and the registered icon images to the localized palette views."
     },
     "internal/app/command_projection.go:*App.projectCommandBody": {
-      "digest": "801855a7931a0b490c7c64f2fc39ba6e904d5a0ee1469ce9f5e3f88d23a9b38f",
+      "digest": "743187e20cb62a7908ceaa575541ca7b709678da772925c928d8af2938b7a15f",
       "kind": "execution",
-      "reason": "命令正文投影只读取阅读器专用的目标和选项，保留焦点、版本与重置参数。"
+      "reason": "命令正文投影只读取阅读器专用的目标和选项，保留焦点、版本与重置参数。 Checks the exact mounted document and supplies its reading, lifetime, focus and native theme to ReaderDisplay."
     },
     "internal/app/command_projection.go:*App.projectCommandLibrary": {
       "kind": "execution",
-      "digest": "a50a32178c85f0378815fc973f5fbdeada4737f7aa6727ec8daaadc1d5e0545d",
-      "reason": "命令库从当前定义、草稿、编辑状态与阅读位置生成投影。"
+      "digest": "f1df2ef72752dc6e0914ef68a111750ddb8d103cd4521410509853bd450f7ce3",
+      "reason": "命令库从当前定义、草稿、编辑状态与阅读位置生成投影。 Binds the registry, availability and source mount to the selected palette snapshot without applying edits. Binds the selected document locally during projection and transfers just the resulting mount to the frame."
     },
     "internal/app/command_projection.go:*App.projectCommandPanel": {
-      "digest": "199d957962b947042922d70abe305bc74f6190bf7df6f3d2080a7dd2ffdd82d1",
+      "digest": "95303ca9e2db6d27a6e51d60da48925abe8ab54e71bde888017abc62f964f444",
       "kind": "execution",
-      "reason": "命令面板仍根据原查询、表单与结果生成只读控件。 按面板提供的数量和条目逐项读取命令选择，参数与执行入口保持原位。"
-    },
-    "internal/app/command_projection.go:commandReaderFieldKey": {
-      "digest": "ecb1675e33109b4d20fa0bdc36dbe5d6578a411f5c3e402ef038f3b910bbe2f8",
-      "kind": "execution",
-      "reason": "字段身份继续由同一阅读器来源、页面、侧面和控件类型计算。"
+      "reason": "命令面板仍根据原查询、表单与结果生成只读控件。 按面板提供的数量和条目逐项读取命令选择，参数与执行入口保持原位。 Binds command scope, sequence progress and the captured request to the observed panel fields and output."
     },
     "internal/commandui/body.go:*pane.bodyView": {
       "digest": "080b96e3f3e0b9ff884af4aa1d48553bf2b1a59532fb29180ef1b52a0cae6d2f",
@@ -4222,9 +4187,9 @@
       "reason": "H13：校当前原owner/epoch/当前及primary实例/run/相关token；同ID替换、ref或已应用值变化拒绝。主槽、原页和原实例保持同一份菜单描述的有效条件。"
     },
     "internal/app/navigation_menus.go:*App.navigationReferenceMenu": {
-      "digest": "c85a4f272e733666685719b99cd8fee72f79e32d643a1591603e9ad38b5c759d",
+      "digest": "86c3d431684ef9f7e8d5e3fdb1ae29be332ea6d7b33fc14f54704c95a96aef04",
       "kind": "execution",
-      "reason": "引用菜单沿行目标和原会话生成历史范围、定位、复制和收藏请求。"
+      "reason": "引用菜单沿行目标和原会话生成历史范围、定位、复制和收藏请求。 引用菜单只构造稳定命令，使用中立文本版本计算，未执行复制。"
     },
     "internal/app/sidebar_menus.go:*App.navigationScopeMenu": {
       "digest": "2996ba94db90c24d7a1a1ef71196e04ad93829c7b9d1b32446a9a806d27efff8",
@@ -5372,9 +5337,9 @@
       "reason": "快照正文只在原快照与资源检查失败时报告，未改变安装路径。"
     },
     "internal/app/filebody_surface_projection.go:*App.projectArtifactSurface": {
-      "digest": "0ff6e3349b553c5697f58eb87e69d0f53545877a577f304246ae9070e8ecfff6",
+      "digest": "d226ecc65308750df333da68fb92695dd1ebaa8f91a3844bccd4faf67adc35c4",
       "kind": "execution",
-      "reason": "产物预览的复制和导出采用正文菜单输入，保留原修订条件。"
+      "reason": "产物预览的复制和导出采用正文菜单输入，保留原修订条件。 产物导出继续以已展示的文件文本作版本，只构造原有命令输入。"
     },
     "internal/app/filebody_surface_projection.go:*App.projectFileBodyModule": {
       "digest": "5bef539e45d9053de1ca70a9154240eac7a43984fe2a6243f0034e054fb333bd",
@@ -5383,8 +5348,8 @@
     },
     "internal/app/filebody_surface_projection.go:*App.projectFileBodySurface": {
       "kind": "execution",
-      "digest": "8700869aa5fd3798b8dafb5c49aac7006d7cc9af37d0e2654e3dc8a83cdf4986",
-      "reason": "正文菜单以当前文件及显式侧别生成历史与归因目标，保留无版本和子模块限制。"
+      "digest": "37b03a7e41db895a32afc55da72eb33f29c06fdc3de59cfd4bdfd215010dfbfe",
+      "reason": "正文菜单以当前文件及显式侧别生成历史与归因目标，保留无版本和子模块限制。 路径菜单按原始文本直接派生命令版本，不绕过选择和命令提交。"
     },
     "internal/app/filebody_surface_projection.go:*fileBodyFrame.control": {
       "digest": "648c89b959a0f94d83837d2367381e8c363f0c5c16e9f9c5724591a4f7ff0b82",
@@ -5412,9 +5377,9 @@
       "reason": "恢复的后续读取须继续匹配原快照的制品类型、文件路径、比较目标及原页面。"
     },
     "internal/app/reader_commands.go:readerBinding.fieldKey": {
-      "digest": "31996f059605bcd47ae6231dd15150cdd9226f2dcaa29ffcd235f3164c72910b",
+      "digest": "a5520016b0bc97b6fefbbc7a6b3293aa3d908b962223bd5dfe036bd48467bace",
       "kind": "execution",
-      "reason": "H17: Builds the stable native input identity for an already resolved reader scope and side; the key carries no writable owner."
+      "reason": "H17: Builds the stable native input identity for an already resolved reader scope and side; the key carries no writable owner. Passes the verified mount address and kind to the same reader field identity used by the command window."
     },
     "internal/app/reader_commands.go:readerBinding.send": {
       "digest": "fb058169fe4c9dcbc1760993f78fd1b4b2d699edfc1eabcb203224de8227bf84",
@@ -6962,24 +6927,19 @@
       "reason": "H23：以当前既有语义目标身份注册具体UI kind/scene/document/lifetime；无通用函数参数或隐藏Core对象。 The keyboard package finds the region of a key, which a loop here did before; the region and its identity are the same."
     },
     "internal/app/keyboard_host.go:*App.prepareNativeKeyboardComponents": {
-      "digest": "26b9f7456f1723af747c67233024e2a3dc50bc919c635c07aa3d8e4c69b76bf0",
+      "digest": "71f49d1d09e1e77e2b86c2f9ceea4cb0d9058aead7b7e5dc041bf44f6f94c8f2",
       "kind": "execution",
-      "reason": "预备键盘组件按原面板和命令库显隐分配挂载。"
-    },
-    "internal/app/keyboard_host.go:*App.keyboardCurrent": {
-      "digest": "0ffb78ed4b2a10aec90b0ed7e9dd3ef555b6823f5c364a4a7e092d7b30e2a743",
-      "kind": "execution",
-      "reason": "H23：只读UI最终焦点键，不在Core持有或修改native current。"
+      "reason": "预备键盘组件按原面板和命令库显隐分配挂载。 Registers actual UI components and live scenes for the visible keyboard surfaces and declared page targets."
     },
     "internal/app/keyboard_host.go:*App.keyboardContext": {
-      "digest": "ca3dd0f4090d93a52fa83eddf2ced49d1b5e2f81be2b37bb4daadeb8b58cf221",
+      "digest": "4ee3060d6beb085aebd8218e21f243718a468ccf0d53095fd5170294b9cda80e",
       "kind": "execution",
-      "reason": "H23：只读UI原生overlay所属region，用于快捷键冲突规则；不把编辑器Find抢成历史搜索。"
+      "reason": "H23：只读UI原生overlay所属region，用于快捷键冲突规则；不把编辑器Find抢成历史搜索。 Reads the context from the same native observation used by the focus summary."
     },
     "internal/app/keyboard_host.go:*App.updateKeyboardFocus": {
-      "digest": "558104efe5dc481596caae8ff77a05f795afa8e3b42fbe6c9dbb834abaff9476",
+      "digest": "f7759d1d2e5428248048ab74fad54d0566dd10bcdef5c15c6f8b3a533c04748b",
       "kind": "execution",
-      "reason": "键盘焦点继续核对当前命令窗口和已选定义。"
+      "reason": "键盘焦点继续核对当前命令窗口和已选定义。 Retains the pending restoration while a covered workspace prevents its native delivery. Checked and Done still verify the original identity."
     },
     "internal/app/command_component_reading.go:*App.registerCommandNativeFocus": {
       "digest": "4b6ac6f7de5566a71dc959034822b987773109fbb24ba85eaea8a2ca2a77025d",
@@ -7162,14 +7122,14 @@
       "reason": "H24：只瞬时计算明确阅读操作，返回候选或真实无效goto草稿前缀，不发布/保存/聚焦；原buffer不可变且不向调用者暴露。 从原文字节及语言求阅读候选，查询/克隆保持脱离，命令负责持久化。"
     },
     "internal/app/command_text.go:newCommandText": {
-      "digest": "2d12e001768f8d156200929e9125f5968142faf98435135f71d49791d590250b",
+      "digest": "6ce59afe467c0dd214c04684f1bd3fce75d0a2d3011ad5fb57e77e79a1f789e7",
       "kind": "execution",
-      "reason": "H25：只不可变索引与独立lifetime/content identity；前者保组件Undo寿命，后者拒绝ABA，二者不保存/不建operation根，替代原Buffer地址+版本。"
+      "reason": "H25：只不可变索引与独立lifetime/content identity；前者保组件Undo寿命，后者拒绝ABA，二者不保存/不建operation根，替代原Buffer地址+版本。 先创建文字索引再分配独立的生命周期和内容身份，保留原来顺序。"
     },
     "internal/app/command_text.go:*App.definitionText": {
-      "digest": "6d3c5b3e723843ef86ed6bb1dfc090b4ae6599315f0657da86a7b92c1388c9bb",
+      "digest": "16c06bfa6dcf19ba217c83d52008cf470cb22bcb56b254540740de098a64ffad",
       "kind": "execution",
-      "reason": "定义原生文档缓存只随定义文本变化而替换。"
+      "reason": "首次创建本草稿原生文档，相同文本沿用当前索引，变化时只替换内容身份而不重置编辑器生命期。"
     },
     "internal/readingcontrol/text.go:NewCodeText": {
       "digest": "d54e737f0ed7ab00fa2ee05ede9bdfbbc6760b506c24ffb5a80e6cbdaf8da5c7",
@@ -7182,14 +7142,14 @@
       "reason": "H25：fold/reveal等明确值候选用短寿命计算State，行号/未知mode失败，输出深clone且无Focus/持久State/IO。 从原文字节及语言求阅读候选，查询/克隆保持脱离，命令负责持久化。"
     },
     "internal/app/command_result_observation.go:*App.maintainCommandPanelResult": {
-      "digest": "dd0858cf13fde01d3177182dbe2af0e91e6f5d65d5c40a523655749f1c69c559",
+      "digest": "19736ca8c1b8d0cc146a964bf7478fd9a9a2c5793a134923909f9abb04b03787",
       "kind": "execution",
-      "reason": "观察已接纳的执行仍检查窗口和轮询间隔，不发起新命令。"
+      "reason": "只在轮询到期时查询原请求，保留即使请求不存在也不会立即再查的时间约束。没有调用执行入口或创建任务。"
     },
     "internal/app/command_result_observation.go:*App.publishCommandPanelObservation": {
-      "digest": "9391ae68bbae477a995e1e2faa3ef1b0fe81a016c1a36fb3be1d8238f23ededb",
+      "digest": "e3507754a4e1dac720931978bfd18c474740249ae6fb6a2cebf14aa58c87b3ca",
       "kind": "execution",
-      "reason": "发布观察再次检查原会话、请求与运行，不能替换新面板。"
+      "reason": "必须通过同一会话、请求和运行状态的 Current 检查才发布，迟到观察不覆盖新结果。"
     },
     "internal/app/navigation_reference_projection.go:*App.badgeNavigationItems": {
       "digest": "d857fcc2154f3a11f538fd8a655dd378bf2b2c42d96b92ce9ff2f39b96ba7fae",
@@ -7487,29 +7447,14 @@
       "reason": "只有具体意图和两个回调都存在才构造共享动作，绑定原命令标识和启动时使用的意图，保留原调用上下文。"
     },
     "internal/app/ui_command_panel.go:*App.commandFormDisabled": {
-      "digest": "383977ae5c5de04ecfc7e2384cc793ad4537beb3424bcb768131e6b30efa6988",
+      "digest": "cc8f33e59cc3d6793e4a9d6157cf940984de6518fd103191c695f2efc821949a",
       "kind": "execution",
-      "reason": "使用已查到的登记项决定页面和仓库草稿准入，保留不可用提示与重启期间的拒绝。"
+      "reason": "仍以原声明解码表单和查找目标，功能核对旧页面实例后再借用可用性查询。用户组合仍沿序列可用性处理。"
     },
     "internal/app/command_sequence_context.go:*App.sequenceLeafOwner": {
-      "digest": "5c90d72b092fc0904579a4cdb17955889923bdbf98b54fa0b6428bf31e12f74a",
+      "digest": "51694c56be19a48a0635fc51e3c77f56c14f3a7857def03dc5c7040a12017bcc",
       "kind": "execution",
-      "reason": "组合命令只取已声明的范围、面板和类型判断叶命令的所有者。"
-    },
-    "internal/app/command_sequence_context.go:markSequenceStepEffect": {
-      "digest": "563a629003d8bd2199a24bbc0164b4f78133370bd4064bd49a87483b25e45ed3",
-      "kind": "execution",
-      "reason": " F1b逐项复核：原根/父/步骤身份标记真实effect；同步收据与配对候选共用，嵌套祖先有界，绝不增加Completed/成功状态/receipt/token。"
-    },
-    "internal/app/command_sequence_context.go:sequenceEffects": {
-      "digest": "47267d19ce84bf5f20e2c6771290d466ac373e20448ad6debe23f31324b9ce4a",
-      "kind": "execution",
-      "reason": " F1b逐项复核：扩大覆盖：只展平已给结果的实际receipt.effects供观察，不读日志或执行。"
-    },
-    "internal/app/command_sequence_context.go:sequenceOutputs": {
-      "digest": "cb11e53b520919acbb58ecab6c3ed8e8f1144d9b0caa40e01feae04f976d7938",
-      "kind": "execution",
-      "reason": "仅读取效果中的新工作区事实来填入仓库与页面输出，保留提交和文件字段的原有来源。"
+      "reason": "组合命令只取已声明的范围、面板和类型判断叶命令的所有者。 Supplies live owner, membership, epoch, page identity and command schema checks to the scoped resolver without storing live locators in a summary."
     },
     "internal/app/paired_preferences.go:*App.preparePairedPreferenceSnapshot": {
       "digest": "a3b2fac877defc2abecc244ee1e6fee2280a17b25cc459e943fdda8d1503d5b0",
@@ -7522,9 +7467,9 @@
       "reason": "配对设置写入失败后由工作区标记后续保存受阻，保留恢复快照、回滚和原错误前缀。"
     },
     "internal/app/paired_preferences.go:markPairedSequenceEffect": {
-      "digest": "292f422a09a0f3f2f153f0c8966ef8c2ad38e0d46dddf9a29d79d9117fbf8089",
+      "digest": "d2baf76ab10543f7ef78ccd7e98e2b1c4441f492ee5b869f7b04b359b5c05ded",
       "kind": "execution",
-      "reason": " F1b逐项复核：只在脱离恢复候选按原身份标记外部写入可证明的步骤效果；live仍实际receipt消费，不伪造收据/终态或重放。"
+      "reason": " F1b逐项复核：只在脱离恢复候选按原身份标记外部写入可证明的步骤效果；live仍实际receipt消费，不伪造收据/终态或重放。 Marks only the detached paired snapshot on the two existing favorite write paths. No command or live progress is replayed."
     },
     "internal/cmdkernel/facts.go:Key": {
       "digest": "6bea9be3de58de3705e4090e3d546d5eaea0429ffb0bcdbe82ce902bf7b3302c",
@@ -7538,8 +7483,8 @@
     },
     "internal/app/filetree_projection.go:*App.fileTreeRowMenu": {
       "kind": "execution",
-      "digest": "d5717dc129961ee7d69569b6e9a43b8b76bce13aae1db003449cdd25e40955b9",
-      "reason": "文件树菜单使用行文件和当前侧别，归因仍区分子模块与当前行模块状态。"
+      "digest": "a1462e8f812005985d61f5e71b1fc6382ce6b508289e952d852d94267c95a40b",
+      "reason": "文件树菜单使用行文件和当前侧别，归因仍区分子模块与当前行模块状态。 保留帧、路径与当前行核对，复制菜单按已有文本求相同版本。"
     },
     "internal/app/history_projection.go:*App.historyFrameTokenForMenu": {
       "kind": "execution",
@@ -7553,8 +7498,8 @@
     },
     "internal/app/command_library.go:*App.commandLibraryStateFrom": {
       "kind": "execution",
-      "digest": "38d3435bb0bbe8aeb00b2409f9a5e5c26820f96ba34e01165f0f0e8d94ee88ad",
-      "reason": "2026-11-12：复用一次目录投影计算匹配数量，原token及筛选语义保持。 仅有内置项时从同一组命令定义投影匹配 ID；自定义和草稿的覆盖、排序及准入沿用原路径。 内置项只取紧凑字段，用户定义与草稿按原 ID 覆盖规则处理。总数、来源、归档、类型、查询和选中项仍由一次观测给出，最终按 ID 排序。 状态查询与界面用同一个筛选器，查询关闭标题收集，只返回已排序的匹配 ID、令牌与原选中信息。"
+      "digest": "6054f4ca92ebfda076c55e29bc36fdfc42c4ed898d1e1fc8fef76fdd1bc25287",
+      "reason": "将本轮静态和用户命令按顺序送入当前窗口 Match，摘要不要求标题映射。"
     },
     "internal/app/history_selection.go:hasSelectedHistory": {
       "kind": "execution",
@@ -7578,8 +7523,8 @@
     },
     "internal/app/ui_state_observation.go:*App.commandObservationSpecs": {
       "kind": "execution",
-      "digest": "d32bc5dc2d31212310edcda6124dd4d9a1792f10be577f912feaa604807d00b9",
-      "reason": "绑定内建登记序号、翻译、可用条件、查询种类及动态定义，轻量命令格式交给面板。"
+      "digest": "af94302c00e011924cd2e632d6637fafef44d2a122822241ac091e7a0b441591",
+      "reason": "绑定内建登记序号、翻译、可用条件、查询种类及动态定义，轻量命令格式交给面板。 在同一轮按登记顺序向面板请求全部用户定义摘要，保留动态可用性。"
     },
     "internal/app/ui_state_observation.go:*App.uiStateToken": {
       "kind": "execution",
@@ -8127,9 +8072,9 @@
       "reason": "只在给定帧的行内面板集合内匹配控件返回的原场景。"
     },
     "internal/app/file_content.go:*App.fileReader": {
-      "digest": "3ee9fa61b000010f09f6db59a9a56fb2f85d21980a08c3252e237b47b8dc323e",
+      "digest": "e8c00e9b6f35abb30c1f248e0decf95cd8877ccbc660972827f1397780cfc1e1",
       "kind": "execution",
-      "reason": "将有界内容缓存与预览渲染器交给读取器，工作线程无需取得 App 或导航状态。 It lends the program's one cache and drawing process, and names Markdown blocks with the key that the clipboard command accepts."
+      "reason": "将有界内容缓存与预览渲染器交给读取器，工作线程无需取得 App 或导航状态。 It lends the program's one cache and drawing process, and names Markdown blocks with the key that the clipboard command accepts. Markdown 索引的文本版本回调改由剪贴板功能提供，仍使用相同 Key 且不写入剪贴板。"
     },
     "internal/detailread/payload.go:FileSource": {
       "digest": "df70e3f9b3baba642acb49b1ba66ebf4000727cc982b1423a9b0de4340c7d960",
@@ -9287,9 +9232,9 @@
       "reason": "仅组织关于面板投影和独立渲染器；回传动作由宿主提交正式命令。 是否打开改从 about.State 读取，仍只挂载和转交动作。"
     },
     "internal/app/about_host.go:*App.consumeAboutActions": {
-      "digest": "94d75854b59666b901addca9869a09ad78c12000b9534d12a869771487d92812",
+      "digest": "fd71a6c4d918f85502e2426ea2884c9f17a26014050630f18bf9df2b9cb22478",
       "kind": "command-entry",
-      "reason": "关闭关于面板只携带面板名和显示令牌。"
+      "reason": "关闭关于面板只携带面板名和显示令牌。 Checks the live window before resolving the first offered action and uses only its prepared command and arguments."
     },
     "internal/updatesui/view.go:*Runtime.link": {
       "kind": "component",
@@ -9436,16 +9381,6 @@
       "reason": "观察有效高亮只返回可见行键，不替换保存的请求选择。",
       "digest": "e2cf4b53f5a7be62558f87d1ba0fa9cc0928dcce67d2ae284c3ea6cd92b3a4d0"
     },
-    "internal/app/command_library.go:*App.libraryCommandsByID": {
-      "kind": "execution",
-      "reason": "借助只读窗口值合并内置、用户与草稿标题，保持草稿优先及归档限制。",
-      "digest": "7ac03c4adfaed76addcfd0c70821b58be5fc78362abdaadc45c2de82c6b14a97"
-    },
-    "internal/app/command_metadata.go:*App.localizeCommandParameters": {
-      "kind": "execution",
-      "reason": "只在公开命令已经深复制的参数上递归翻译标题，按原规则输出空枚举，不修改注册目录。",
-      "digest": "fe97501d0c4565ab86dc13c3d60a07b89df7f55595ec8abcaf4c9d715536854b"
-    },
     "internal/app/command_registry.go:builtinCommandExists": {
       "kind": "execution",
       "reason": "仅按原 ID 读取私有索引并返回成员布尔值，不返回定义、路由或容器。",
@@ -9456,11 +9391,6 @@
       "reason": "按注册序号通过既有深复制路径读取单项，参数、嵌套枚举、撤销种类和合同均不借出注册表中的可变集合。",
       "digest": "6ca1a5a7867ea72c79c87c58888f8f002a432f38ee0593ae8d95bedee93c97af"
     },
-    "internal/app/command_library.go:*App.matchCommandLibrary": {
-      "kind": "execution",
-      "reason": "按当前筛选生成匹配项和可选标签，查询与可见命令库共享同一结果顺序。 改为传递面板包的同一份内建列和用户命令，不触发第二次观察。",
-      "digest": "a9c078699e050b49551c8543453a27e8ea2e1b5d8af26a46471a9ad6fc82c304"
-    },
     "internal/app/navigator_sources.go:*App.collectNavigatorSources": {
       "kind": "execution",
       "reason": "导航来源沿定义簿读取用户命令，维持原筛选和顺序。 导航命令迁用共享紧凑列表，保留内建与用户定义的分界。",
@@ -9468,13 +9398,13 @@
     },
     "internal/app/command_projection.go:*App.commandExecutionContext": {
       "kind": "execution",
-      "reason": "面板执行保持原目标语义，完整检查页面、复制目标、工作区评论、进度、新鲜度、用户定义及内置命令可用性。查询和选集改用同一内容指纹，继续排除焦点、展示错误、面板输出及描述性操作记录。仅返回临时校验键和本次命令描述。 What the user has chosen in the history is taken by operations.Engine.Choices, with the same fields as before. 由已观察的命令列重建轻量选择列表，不读取新目录。",
-      "digest": "f986f4285fb64e165781af14ad0e925733e64750a7b8e6996b0c9b8d78b6f8a0"
+      "reason": "面板执行保持原目标语义，完整检查页面、复制目标、工作区评论、进度、新鲜度、用户定义及内置命令可用性。查询和选集改用同一内容指纹，继续排除焦点、展示错误、面板输出及描述性操作记录。仅返回临时校验键和本次命令描述。 What the user has chosen in the history is taken by operations.Engine.Choices, with the same fields as before. 由已观察的命令列重建轻量选择列表，不读取新目录。 Passes one masked observation to palette for both the context key and choice descriptors.",
+      "digest": "106662accaab508360e4194544d049a5d62f467fa285be5264acd9bd47cee47a"
     },
     "internal/app/command_projection.go:*App.commandPanelObservation": {
       "kind": "execution",
-      "reason": "观察面板只读取当前输出和命令状态，保持只读。",
-      "digest": "96a253d0d26cd3aa6bfa4a8355428f7a5f54ccca7b2cbc17e0dcb64d6b27ec58"
+      "reason": "观察面板只读取当前输出和命令状态，保持只读。 Supplies the original native page, run, form, result and session to PanelToken.",
+      "digest": "1562739b1ce61bd73fe35c7df1b3b79e42212b89dd90c15f2f000d706bd2f391"
     },
     "internal/app/ui_state.go:*App.observeState": {
       "kind": "execution",
@@ -10798,8 +10728,8 @@
     },
     "internal/app/ui_command_execution.go:executionResult": {
       "kind": "execution",
-      "digest": "99a06beb78100330829745f4c45c4dda9b10e8f7a074074de9b03d6ad855d7e8",
-      "reason": "从执行取回结果时深复制冻结或活动的组合摘要，不把执行中的可变输出借给调用者。"
+      "digest": "0de76ca8556b54213e98b5c09ea511714a1012824fb9197b19d5d555e64f80ed",
+      "reason": "从执行取回结果时深复制冻结或活动的组合摘要，不把执行中的可变输出借给调用者。 Returns a detached sequence snapshot when terminal data has not yet been installed."
     },
     "internal/cmdexec/arguments.go:*FormField.UnmarshalJSON": {
       "kind": "execution",
@@ -12543,8 +12473,8 @@
     },
     "internal/app/updates_pages.go:*App.captureUpdateStateFiles": {
       "kind": "execution",
-      "digest": "41f78cd4f441f704df9e15ccc81a6d7eba3604d9e2ff95a631cc024dcd5f8273",
-      "reason": "Copies settings, workspace, window, catalog and discussions for an older version, unchanged from before the move. Refuses when the discussions exist but cannot be read. Used by the installation only."
+      "digest": "6e0bece23a453fdaea6e36f65358c042fbdc72b5f523af4429e80198e43ffb2d",
+      "reason": "Copies settings, workspace, window, catalog and discussions for an older version, unchanged from before the move. Refuses when the discussions exist but cannot be read. Used by the installation only. Supplies the ordered workspace, separately encoded preferences, native window and original collaboration backup writer to the admitted update."
     },
     "internal/feature/updates/confirm.go:*Engine.Confirming": {
       "kind": "execution",
@@ -12798,8 +12728,8 @@
     },
     "internal/app/command_domain_route.go:featureCopy": {
       "kind": "execution",
-      "digest": "19358110517f7136f9a0886b00e208a3cf3cb5c1981736cd9ccb99b4aaf4ec19",
-      "reason": "Copies a feature's text with the clipboard command of the application. Size and key follow from the text."
+      "digest": "bddb4ffdcb00d4a9a330ca841ec9e9649876e05ea82bbf7694ab0051e63f672b",
+      "reason": "Copies a feature's text with the clipboard command of the application. Size and key follow from the text. 复制摘要直接使用同一 cmdkernel.Key，保持原执行的可复制字节数与内容版本。"
     },
     "internal/app/feature_work.go:commandAnswer.Cancel": {
       "kind": "execution",
@@ -15568,13 +15498,13 @@
     },
     "internal/app/keyboard_pages.go:*App.keyboardPlace": {
       "kind": "execution",
-      "digest": "0ec65baaaf74d6552feb87090a99afae19b87bd31485e19d98b514ff004a2585",
-      "reason": "键盘上下文只读子集是否非空，原有文件就绪和忙碌条件不变。"
+      "digest": "bbba8615840c5dbad810957100e85073a075f738e90cdd4ec313fa3cdb40449b",
+      "reason": "键盘上下文只读子集是否非空，原有文件就绪和忙碌条件不变。 Supplies page facts and lazy content predicates to the focus eligibility rules without obtaining a submodule copy."
     },
     "internal/app/keyboard_pages.go:*App.keyboardSnapshot": {
       "kind": "execution",
-      "digest": "154ff6ac1fc4921d453f7547391333a36547a786d826c066565ef6545427096d",
-      "reason": "It joins the request, the regions that can take the focus now and what the window reports. It moves nothing."
+      "digest": "79fe11ff41adc7b822e2447992650ce5add7af1f787c6ce6f790c0eb6ab126e8",
+      "reason": "It joins the request, the regions that can take the focus now and what the window reports. It moves nothing. Joins one mounted focus reading with the current workspace eligibility and pending keyboard request."
     },
     "internal/app/keyboard_pages.go:*App.otherWorkspacePanelOpen": {
       "kind": "execution",
@@ -16483,8 +16413,8 @@
     },
     "internal/app/artifact_pages.go:artifactOrigin": {
       "kind": "execution",
-      "digest": "228a11ba6d9676d22f5091327f599c0cef5ffd27461f9c3048179f772d428ad8",
-      "reason": "单提交导出继续排除比较、暂存栈及多选，在页面表统一取得多版本特征。"
+      "digest": "4b304c9ef058df4a7d9c8e4be7299b1056ceaadcb3b743aaffdc2228bab4b4f0",
+      "reason": "单提交导出继续排除比较、暂存栈及多选，在页面表统一取得多版本特征。 Supplies the originating page and a lookup confined to its timeline, without accepting a target from another page."
     },
     "internal/app/artifact_pages.go:artifactTitle": {
       "kind": "execution",
@@ -17243,8 +17173,8 @@
     },
     "internal/app/settings_host.go:*App.settingsCLI": {
       "kind": "execution",
-      "digest": "14db65b468ccb32702067091e6e09bcf0ab118dfc0c23bb320f427b552da2f39",
-      "reason": "Collects what the window says about the connection for xggitctl. It reads and changes nothing. 设置页仍显示当前应用随包路径。"
+      "digest": "a80b7b494e79eee213cfffd9ccbaa3e5a29e2094b5d30ff1107bc066c09bef57",
+      "reason": "Collects what the window says about the connection for xggitctl. It reads and changes nothing. 设置页仍显示当前应用随包路径。 Supplies CLI instance, server state and counts with a lazy report scoped to the active settings session."
     },
     "internal/app/settings_host.go:*App.settingsFrame": {
       "kind": "execution",
@@ -17308,13 +17238,8 @@
     },
     "internal/app/toolbar_use.go:*App.coordinateToolbarUse": {
       "kind": "execution",
-      "digest": "5779ee108223bf2789878531fb50efe54c7fe21e7b7a0895f0d9ce51d3124d38",
-      "reason": "工具栏学习先核对影响并写盘，再在同一回执中安装候选。"
-    },
-    "internal/app/toolbar_use.go:toolbarUseEffect": {
-      "kind": "execution",
-      "digest": "bffaa441466f4f013cd2443f4197e841a25d4207158f1ad2f09e2d6f897ff178",
-      "reason": "Moved from titlebar_commands.go. It accepts the same effects: an opening or a refresh that shows the panel of the opener."
+      "digest": "3e86c5d6a07e20643be5ef15c136507aa766b0b4f8b2af983403157c9c368d9c",
+      "reason": "工具栏学习先核对影响并写盘，再在同一回执中安装候选。 Matches the console observation to this committed receipt, checks execution context, claims once before saving, and publishes the settings effect under guard."
     },
     "internal/feature/avatars/colors.go:Colors": {
       "kind": "execution",
@@ -20028,8 +19953,8 @@
     },
     "internal/searchterm/kind.go:Kind": {
       "kind": "execution",
-      "digest": "5a9a9f07fb1dcd6c18b23d9149e5f38789a518e145e0725a66963ab8a369e9a4",
-      "reason": "The stored name of a kind, or nothing for an unknown one."
+      "digest": "4c3ed6b1e75bead290d1d232c4b51e96e5544ae29f83f404c4c33d093011dbaa",
+      "reason": "The stored name of a kind, or nothing for an unknown one. Preserves every canonical search ID and the empty fallback with a fixed switch instead of constructing a map for every parameter choice."
     },
     "internal/searchterm/kind.go:KindID": {
       "kind": "execution",
@@ -20208,8 +20133,8 @@
     },
     "internal/app/search_records.go:*App.rememberSearch": {
       "kind": "execution",
-      "digest": "9b1c7f866d7226d7caf6886a3a9431a11d643f9b44d4dff73dbb1b4a1d3df7c8",
-      "reason": "搜索值得记录时沿原仓库、查询和时间计算列表，再交给应用安装并保存。"
+      "digest": "722d72cc665127d224495001018f460d5cee62f65038fb50a76ff30fa96fc70f",
+      "reason": "搜索值得记录时沿原仓库、查询和时间计算列表，再交给应用安装并保存。 Preserves the worth check and repository key. The search package decides ordering and retention before saving."
     },
     "internal/app/search_records.go:makeSearchRecord": {
       "kind": "execution",
@@ -32423,8 +32348,8 @@
     },
     "internal/app/ui_summary_app.go:summarizeCommands": {
       "kind": "execution",
-      "digest": "396f9b059ecc700ccdcd42a7094ade2efa5d372672917a544f047b8a3b9cac9d",
-      "reason": "只合并命令列表、组合运行、面板及库摘要，表单值使用面板独立副本。"
+      "digest": "1b885b432e2971c25ba3e8f161f4a020c99d97edad9496923c02577929f4e52d",
+      "reason": "只合并命令列表、组合运行、面板及库摘要，表单值使用面板独立副本。 在同一轮复用命令运行标识，并从对应输出窗口读取令牌。"
     },
     "internal/app/ui_summary_app.go:summarizeConnections": {
       "kind": "execution",
@@ -33401,26 +33326,6 @@
       "digest": "3907726298b26b24735a33bf39bdeff07ed94db30b0754d11809c2cd590d712b",
       "reason": "按既有 UI 查询格式封装状态，只有加载中允许继续等待。"
     },
-    "internal/app/command_definition_drafts.go:*App.definitionIssueLocation": {
-      "kind": "execution",
-      "digest": "3822d95782f87361c878054c1f399297f04bdd23d67ad924cf1cdc83d308babd",
-      "reason": "把草稿问题的步骤位置转换为当前界面的可读标识，仅派生显示文本。"
-    },
-    "internal/app/command_definition_drafts.go:*App.definitionIssueText": {
-      "kind": "execution",
-      "digest": "371effe1fc44e9ae539ca6adbf01bcad94c4bf191bc0b2a67c24f8b81fca738e",
-      "reason": "组合失败提示按原语言和参数位置转换，错误码及未识别文本原样保留。"
-    },
-    "internal/app/command_definition_drafts.go:*App.definitionIssues": {
-      "kind": "execution",
-      "digest": "34d0bf00a17fa5bcd6cd6f96ac8be462d09d79744f2061d12f915737118ca7a9",
-      "reason": "对问题列表的副本逐项本地化，原目录和校验缓存不受显示语言影响。"
-    },
-    "internal/app/command_definition_drafts.go:*App.definitionRunDisabled": {
-      "kind": "execution",
-      "digest": "9535f1355d691cc8808c6d6b2813c4ec7624dfef452e2d493e4eb76707cbf84c",
-      "reason": "结合当前草稿、归档标记和冻结计划的可用性判断运行按钮，不启动任何步骤。"
-    },
     "internal/app/command_definition_drafts.go:*App.savedDefinitionShortcut": {
       "kind": "execution",
       "digest": "e235fc902da07853ac8d029062959ed74eabda275abd0c0afe565397149a4bbc",
@@ -33428,23 +33333,23 @@
     },
     "internal/app/command_definition_shortcuts.go:*App.userShortcutState": {
       "kind": "execution",
-      "digest": "09c8ea28b2bf0ed4bc8dc2521a7fabacf4695fded8f9955c41a4673cf25379d8",
-      "reason": "用户快捷键从同一组可执行定义生成，不改变键位或可用性规则。"
+      "digest": "f03ffad6caa51dbbdbbb6d06f10e9e08a7151b611e3ddd7cb8fb7dbaa5b166b6",
+      "reason": "用户定义只取可用快捷键，键盘整理顺序，映射仅提供 commands.open 入口，不执行命令。 Reads the count and indexed shortcut labels from the same immutable catalog, with the existing keyboard validation and ordering."
     },
     "internal/app/command_form_candidates.go:*App.commandSuggestionLabel": {
       "kind": "execution",
-      "digest": "19960761266c94ef61d56699421eab7b734ab21697c21facc3ed573dcb506b7b",
-      "reason": "建议标签只读登记的显示规则，无专用标签时沿用候选值，不改变选中项。"
+      "digest": "7470f289ee7e24c3b480d5d40863d4942abd276455dbbcb95e8e728d5e25fcf8",
+      "reason": "向已登记的标签格式器提供当前窗口，无格式器时保留候选原文。"
     },
     "internal/app/command_form_candidates.go:*App.commandSuggestions": {
       "kind": "execution",
-      "digest": "bb403f325e29d1640e06da38b9e544439900852800dde71d774df9de7903f9d2",
-      "reason": "请求候选按登记顺序取快照，表单无法更改执行索引。"
+      "digest": "2bf8b95c40e8bab0a2096b3030f565cb24ec820dad438ec92682b3d0e1cf0fa5",
+      "reason": "提供页面、工作区、文件名及回执标识的只读端口，专属候选优先，目标仍来自表单拥有者。"
     },
     "internal/app/command_form_context.go:*App.commandFormDefaults": {
       "kind": "execution",
-      "digest": "e29b90acca994775508a84659429a1405ce373aef355d86e28fca6b0ea346186",
-      "reason": "从目标页面、连接草稿与偏好收集上下文，按登记顺序填充默认值后只保留声明字段。用户参数不继承内置搜索条件。"
+      "digest": "5b0a24a619c17a154fb66bcbd82ba1fc06d109531a0b9b1d15a570a5048cbc76",
+      "reason": "当前窗口绑定仓库、页面、连接草稿、编辑器和命令声明，用户定义仅使用自己的参数，不继承现场凭据。"
     },
     "internal/app/command_form_defaults.go:chain": {
       "kind": "execution",
@@ -33463,53 +33368,38 @@
     },
     "internal/app/command_form_defaults.go:registerDefaults": {
       "kind": "execution",
-      "digest": "ab12d160f7ae41c393f004150022834b97f2e651d7410ce650c3861390d0ba3e",
-      "reason": "注册时分别指定历史与归因的默认值策略，展示时无需按命令 ID 分支。"
+      "digest": "33aa80aca0cddbd76cb5c290f6fdb9250e3479f1167adcd755ba66b9311cd865",
+      "reason": "保持原声明、预填阶段和顺序，读取实际页面、选择版本和各功能值。目录仅同步查询，命令库未选择时取 Save 的默认目标。"
     },
     "internal/app/command_form_fields.go:*App.panelCommandArguments": {
       "kind": "execution",
-      "digest": "a2cd494bb305f4f86dd093920b719aef616d1ef2622443e4438e345f850b88d8",
-      "reason": "命令参数继续从当前表单快照组装，未混入运行记录。"
-    },
-    "internal/app/command_form_fields.go:commandForm.shows": {
-      "kind": "execution",
-      "digest": "e1fada420536602dfe64aff4c16f13b98830e35def3a55d81cbeeecc74ed711d",
-      "reason": "未另行限制时允许声明字段，需要筛选时只读当前表单副本并委托登记规则。"
-    },
-    "internal/app/command_form_fields.go:commandPanelValues": {
-      "kind": "execution",
-      "digest": "ed2677689e3a5df204d45f28e9ec8111d31eab307a5b8de6d207832805b4aa1d",
-      "reason": "无宿主的表单恢复按内置参数筛选，不借用其他窗口的实时草稿。"
-    },
-    "internal/app/command_form_fields.go:commandValuesFor": {
-      "kind": "execution",
-      "digest": "6f910b5031797da7ef8bbc65d0d22ca977ec1cd7d72049914251ffe5e2ea28ca",
-      "reason": "按当前声明筛除多余字段，兼容历史搜索类型及旧侧栏排序。规范化只作用于新建映射。"
+      "digest": "d354c845b6f5a1b9a9bf6f8fac7ff7bc33f30164b4cda3e92e33b83053f5d17c",
+      "reason": "提交使用与投影相同的可见性判断和空值规则，不对隐藏参数生成输入。 Reuses one live list lookup per submission and avoids creating callbacks for a form with no visibility predicate."
     },
     "internal/app/command_form_fields.go:registerFormFields": {
       "kind": "execution",
-      "digest": "d42a414d993d26e7b7c34b3f41bb3989ad0acf480bae51441dbc0ecfadb85837",
-      "reason": "表单按复制声明显示目标字段，保留各领域的字段显隐和空值策略。"
+      "digest": "bc99f9b3e1c28f01c8049407376b6eff8e415f2231cbff6adf6722035ee7bffb",
+      "reason": "同一处登记不同功能的可见性、空字段、附加选项与规范化函数，历史查找和过滤继续用各自 TermField 规则。"
     },
     "internal/app/command_form_suggestions.go:commandForms.offer": {
       "kind": "execution",
-      "digest": "50f3f85fce29aa76310045d6dd885f2b01ded080873f710227194afbb9c4095d",
-      "reason": "仅为指定字段登记专用候选，其他字段沿用已登记来源。显式空列表与未配置来源保持区分。"
+      "digest": "cd9828d51f195379de68b962aed390f9f098b60b14a3275c63af2d81e351d4cb",
+      "reason": "把字段提供者接入对应声明，保留未匹配参数的原规则，未执行相应命令。"
     },
     "internal/app/command_form_suggestions.go:commandForms.ranked": {
       "kind": "execution",
-      "digest": "0a734117890fbccde756e3fa8ebfdc3e93b8d4b82efd0ce6ee1f2ab520c06884",
-      "reason": "表单建议排序仍使用当前字段和命令库状态。"
+      "digest": "fdd1d4a604cffc4b2dcb53d7e6667fd0097ba7fc818d43c738bfd2e003be442a",
+      "reason": "在生成列表时读取该字段当前值，登记阶段只记录来源与排序函数。"
     },
     "internal/app/command_form_suggestions.go:registerSuggestions": {
       "kind": "execution",
-      "digest": "d67907b7aece7a2f1a71f6768a3c5b2a5c2e86a426fec4adcda9a54a398db831",
-      "reason": "最近页面名称通过无身份的投影计算，不登记额外页面。"
+      "digest": "c3e064d7bc9dc912a0107c22eca6e97ce51fcc78e99260f61c0be914cd8f5eb5",
+      "reason": "在登记时绑定历史折叠、引用范围、标签、目录、收藏及最近页面的候选来源，按需要求明确的仓库与页面。"
     },
     "internal/app/command_form_targets.go:registerTargets": {
       "kind": "execution",
-      "digest": "1ee2b53bdbf5f796470da7e6798ef533c413e0d758fc16037ef2320e2f467fbe",
-      "reason": "只在登记处把导航、命令库、编辑入口、取消和组合回放方向关联到对应命令。"
+      "digest": "8bbbd1517274c960803536c2b9bc92cea22324db3f363a0bfca892b611247fc2",
+      "reason": "直接执行、重放、撤销和面板转向保留声明绑定，页依赖改由面板和布局功能的纯判断提供。"
     },
     "internal/app/command_forms.go:buildCommandForms": {
       "kind": "execution",
@@ -33533,48 +33423,28 @@
     },
     "internal/app/command_forms.go:lookupCommandSchema": {
       "kind": "execution",
-      "digest": "268e9d0eb82a54af3a0f689a116634c4092c6d1a2c635e20f78f365a7aa075ea",
-      "reason": "序列查表仍按未提供选择项时的目标策略推断是否默认需要页面。"
+      "digest": "645a0fe5f1cf94dfea50c7f4b5fd0fb735bb39d5658975ad3892e3ee7633ad5a",
+      "reason": "读取已登记的目标与合同，组合能力只来自原声明和查询种类，未获取执行权。"
     },
     "internal/app/command_library.go:*App.formDefinition": {
       "kind": "execution",
-      "digest": "3cdedf17146bb1b2b4dab6b586acee6fada6635dab9cba3f64055fe122b0c29d",
-      "reason": "表单定义沿内建和用户定义的原选择规则解析。"
-    },
-    "internal/app/command_output.go:*App.commandOutputToken": {
-      "kind": "execution",
-      "digest": "23d565293900749f11c1f800fd377f57620c6c290065581efb21a8f9823a068d",
-      "reason": "输出令牌继续使用原生文档身份与运行 ID。"
+      "digest": "953f0245ea94c3983fd36c8688e3013f41291434d456f19771b73829337dd965",
+      "reason": "先查询独立的内置登记副本，未命中时仅由当前 Book 生成用户参数和声明合同，不导出处理器。"
     },
     "internal/app/command_output.go:*App.setCommandPanelResult": {
       "kind": "execution",
-      "digest": "f034bd32e49ea76495bed2ce07838940d7cb598b3b934a641f5e3ecbe57454ba",
-      "reason": "发布命令结果先裁掉自身引用，再按输出变化决定是否替换文档。"
-    },
-    "internal/app/command_sequence_execution.go:*App.driveSequence": {
-      "kind": "execution",
-      "digest": "13ecbf86e8f7848d4695ba1866d71fd7ee4e085a74bf2ae1e8bf96193d058a79",
-      "reason": "组合步骤按子请求编号查找真实执行，保留查询、同步和异步分支。"
+      "digest": "e2f03d520b9e54bdc805ac5d1402323ea355c5db02b275d89b312b14f9572cda",
+      "reason": "记录原结果，剔除观察自身的输出令牌和阅读器，由面板比较完整数据，只有变化才重新挂载本文档。"
     },
     "internal/app/command_sequence_execution.go:*App.executeUserSequence": {
       "kind": "execution",
-      "digest": "7563ed1fba2064afdb556b2c97d82312e252c5227ee9348ec6527274d70b4824",
-      "reason": "执行用户组合从定义簿取原冻结计划，并按独立运行表限制并发。"
+      "digest": "9b609275814ae0e37cbfba93368d8e3d4e2580688258daac59a664fda91c60f3",
+      "reason": "执行用户组合从定义簿取原冻结计划，并按独立运行表限制并发。 Uses the admission result and original issue translation. Only an authorized frozen request proceeds to application binding."
     },
     "internal/app/command_sequence_execution.go:*App.finishSequenceRun": {
       "kind": "execution",
-      "digest": "fec47d3db58db2dbd651b26a81fb81276c608caddc37dcb655e0d19abe644261",
-      "reason": "组合结束仍先移除运行项再把结果写入历史状态。"
-    },
-    "internal/app/command_sequence_execution.go:*App.scheduleSequence": {
-      "kind": "execution",
-      "digest": "83066c1cd1926e6f5d466c835e2c05381d3a58753bb780a582412d0bf365d83d",
-      "reason": "只安排仍在运行且尚未排队的组合回到原界面线程，完成后不再次推进。"
-    },
-    "internal/app/command_sequence_model.go:*App.freezeSequence": {
-      "kind": "execution",
-      "digest": "09ed58c6fb78c24e87be23b5138ab58388784bbf7443a4d675bfa470e6dafeab",
-      "reason": "冻结组合从原定义簿取已就绪条目并保持撤销上限。"
+      "digest": "0a7c70743a308d417c203bc9a8ca0219cb2f85d8da504b1f49e503a8c13a5926",
+      "reason": "组合结束仍先移除运行项再把结果写入历史状态。 Seals only eligible undo groups, stores the terminal history and releases all bindings, active barriers, undo entries and pages."
     },
     "internal/app/command_sequence_model.go:*App.restoreSequences": {
       "kind": "execution",
@@ -33583,18 +33453,18 @@
     },
     "internal/app/command_sequence_model.go:*App.sequenceDisabled": {
       "kind": "execution",
-      "digest": "0f1e700a90ceab0f645ac5f932523d804b6c42d4f9d67106ed94f96beaa6dce7",
-      "reason": "禁用原因继续核对关闭、并发上限和冻结计划。"
+      "digest": "67ffbeb35bdf86985818d5bdc94c34ada9577d7988214a73b48daf8d5ade7b07",
+      "reason": "禁用原因继续核对关闭、并发上限和冻结计划。 Uses the same admission as execution, retaining separate translation of eligibility and definition errors."
     },
     "internal/app/command_sequence_model.go:*App.sequenceResult": {
       "kind": "execution",
-      "digest": "0f84a8e5acb1e47ecaa58ec7a9ce11d86cbd860e13d501794532b4d02d9ca9e2",
-      "reason": "查询组合按原请求 ID 区分进行中快照和历史结果。"
+      "digest": "1fdb8083502b2ca5f10582c6b827f41a83d61213b9cca41ee3d9cd94c3bc51c2",
+      "reason": "查询组合按原请求 ID 区分进行中快照和历史结果。 Returns the driver snapshot or a detached historical result, never an executable."
     },
     "internal/app/command_sequence_model.go:*App.sequenceState": {
       "kind": "execution",
-      "digest": "5acb75b7522e7a683739036918933baa558d6945be1cb040095796fe96732b7d",
-      "reason": "组合状态从活动项和历史生成分离的摘要。"
+      "digest": "e4e84f6e5657e82428949e298f8a56c308494c4dcd2f28c032d8ca7eb30f8640",
+      "reason": "组合状态从活动项和历史生成分离的摘要。 Reports sorted live invocations and completed history through the same cloning path."
     },
     "internal/app/command_sequence_model.go:*App.snapshotSequences": {
       "kind": "execution",
@@ -33613,8 +33483,8 @@
     },
     "internal/app/command_sequence_undo.go:*App.checkSequenceInverse": {
       "kind": "execution",
-      "digest": "d0b6f4baa306a9a7acdfd77aac01a0bffc9f2ec6b1f41b0c343db01d05c8e938",
-      "reason": "撤销重放必须仍指向原仓库和栈顶分组，逐步核对后才更新组合的当前页面，拒绝跨仓或旧栈。"
+      "digest": "b77cb547ff27201e3634740a4bcebed7ca301f62f0dc0bc69a771d157be4fe08",
+      "reason": "撤销重放必须仍指向原仓库和栈顶分组，逐步核对后才更新组合的当前页面，拒绝跨仓或旧栈。 Checks the real undo stack and owner for each inverse leaf before selecting the current repository page."
     },
     "internal/app/command_sequence_undo.go:*App.collectSequenceUndo": {
       "kind": "execution",
@@ -33623,13 +33493,13 @@
     },
     "internal/app/command_sequence_undo.go:*App.sealSequenceUndo": {
       "kind": "execution",
-      "digest": "933624a883d51400e63e8af394f895cdff2294e47833e3818d3e20a18a43ee97",
-      "reason": "组合命令原来的仓库、完整性和请求检查通过后才封组。"
+      "digest": "ccbf145774f07edf23ff3011645c9687e06740ded2fe46b3fb3b28450634c051",
+      "reason": "组合命令原来的仓库、完整性和请求检查通过后才封组。 Seals only a complete retained prefix on the original owner with the completing definition's identity and revision."
     },
     "internal/app/command_sequence_undo.go:*App.sequenceUndoPlan": {
       "kind": "execution",
-      "digest": "6df336d45b8706032e96f37385cd34012fe0f43742b340303e614c46dc103141",
-      "reason": "从现有分组栈生成执行范围内的逆向步骤，使用已存修订和真实载荷顺序，冻结的计划不引用可变目录。"
+      "digest": "4d2ae2ecc59bb414a7989e9e1a56d6e0929b001b24167c1535d9fa980ec90fd8",
+      "reason": "从现有分组栈生成执行范围内的逆向步骤，使用已存修订和真实载荷顺序，冻结的计划不引用可变目录。 Retains the real detached undo payloads and supplies only group metadata to inverse step construction."
     },
     "internal/app/palette_checkpoint.go:decodeAppDefinitionBindingDraft": {
       "kind": "execution",
@@ -33733,13 +33603,13 @@
     },
     "internal/app/palette_host.go:*App.commandWindow": {
       "kind": "execution",
-      "digest": "7fb878ef2efccc66c82ef4d74862efdff36e1b26409d475fa0704bfbf593e153",
-      "reason": "窗口快照在一处组合定义簿、库、面板和存储身份，执行记录不再持有它们。"
+      "digest": "31607e05a2143f82a287775eeb5b0f569b1d33e69d4eda18925746e040a0267b",
+      "reason": "使用同一运行号和输出文档拼装窗口快照，登记表、书库、持久化状态和翻译仅供功能查询。"
     },
     "internal/app/palette_host.go:*App.paletteIntent": {
       "kind": "execution",
-      "digest": "c7592a3d5488526fc8cd87176fe9c396a058e062567f3f2b5e0a937118141110",
-      "reason": "命令面板查找只在原辅助动作交付时登记当前阅读器的焦点。"
+      "digest": "ea7754cb308178de2705edf133f01ef0280b46242b2e808def59fde013491421",
+      "reason": "命令面板查找只在原辅助动作交付时登记当前阅读器的焦点。 Rechecks the window before persistence. Places only the accepted change's component updates after Apply, binding the same page and mounted editor."
     },
     "internal/app/palette_host.go:paletteHost.Arguments": {
       "kind": "execution",
@@ -33753,8 +33623,8 @@
     },
     "internal/app/palette_host.go:paletteHost.Coordinate": {
       "kind": "execution",
-      "digest": "853d06c2d29d461558f17d0639cfc23c532c548a639cfb2ac771be03f7e5f92e",
-      "reason": "命令面板的候选值沿原发布与存储路径进入统一协调，应用级执行标记不变。"
+      "digest": "8979949eed3d03c9b61ac29378bc98353bc924019f6840f81ff53696f0d09e90",
+      "reason": "命令面板的候选值沿原发布与存储路径进入统一协调，应用级执行标记不变。 Binds the operation store and form to the exact opening and dismissal set chosen by the palette."
     },
     "internal/app/palette_host.go:paletteHost.Defaults": {
       "kind": "execution",
@@ -33853,8 +33723,8 @@
     },
     "internal/app/ui_command_panel.go:*App.commandResultCaption": {
       "kind": "execution",
-      "digest": "33b752e798694ed503399dcd4417af9093cae7af6f5914b1aad2d77245793f85",
-      "reason": "组合执行结果标题由回放方向选择原有本地化名称，用户命令仍显示保存名称。"
+      "digest": "9436e7841322deb97da3263b959403bcaaeb5841bdb581bfea262a890058ac98",
+      "reason": "只读取登记标题、原重放方向和语言，结果文字由序列功能生成。"
     },
     "internal/app/ui_command_panel.go:*App.executePanelRequest": {
       "kind": "execution",
@@ -33863,18 +33733,13 @@
     },
     "internal/app/ui_command_panel.go:*App.panelOwnerContext": {
       "kind": "execution",
-      "digest": "99ff2f08379fce40e03b02579a910d29cbe5ea45d3b758d9b487cd25b506088a",
-      "reason": "面板所属仓库从当前表单显式仓库和页面解析。"
+      "digest": "281547d61fead8c83e3b68825ece4c52205bc3646c7f7f2aa6c51e5fd678a88d",
+      "reason": "用表单中实际仓库与页面选择对应的现场，显式页面命中后只创建用于读取的会话视图。"
     },
     "internal/app/ui_command_panel.go:*App.preferencePanelOwner": {
       "kind": "execution",
-      "digest": "a5e5a5c1cd600b25021fc89de83453596a89f2f210e9440eba9b49431e345d03",
-      "reason": "偏好表单沿原作用域解析所属仓库。"
-    },
-    "internal/app/ui_command_panel.go:*App.sequenceCurrentStep": {
-      "kind": "execution",
-      "digest": "1fd9f7eecea2b9a2759b9290e6655e22952eaf3cbc45b686e8bf8ba6c0c43976",
-      "reason": "从活动或失败的组合步骤向登记表只读查找名称，未知步骤跳过，完成后不再显示当前步骤。"
+      "digest": "98adeabac7cf50d934b7b6daca342a490f5339c7661d8f4ba3728b642dc4f86f",
+      "reason": "取声明偏好与当前仓库查询，按显式页面、当前仓库或唯一匹配规则决定候选所有者。"
     },
     "internal/feature/history/sequence.go:CheckReversibleSearch": {
       "kind": "execution",
@@ -34046,11 +33911,6 @@
       "digest": "e7414ce314d2f82b0e791fcf899a65ffe4c7ff706205eb88ae4ca16050f2aefa",
       "reason": "只有有变化的准备结果才作用到当前窗口值，定义修改推进目录版本，表单或命令库不额外修改定义版本。"
     },
-    "internal/feature/palette/change.go:*Change.BindPage": {
-      "kind": "execution",
-      "digest": "f1998650550ccf7aff5882fca8a636741879f4df240d1f91df3d2f3acdf962de",
-      "reason": "公开本次是否应更新页面绑定，不重新解析或执行表单内命令。"
-    },
     "internal/feature/palette/change.go:*Change.Check": {
       "kind": "execution",
       "digest": "407b81fdc6e348000c9833c84194bce57dfd4fe56da21511637d820e7dcbd2ac",
@@ -34068,13 +33928,13 @@
     },
     "internal/feature/palette/change.go:*Change.Native": {
       "kind": "execution",
-      "digest": "8bcef0adb170d68966a2eb0e16a6b2be7807247ab8f172d390b883934dcc5845",
-      "reason": "向原生挂载交出已准备的文档、释放目标与查找焦点说明，查询本身不触碰活动编辑器。"
+      "digest": "fdc13fd36a35acf8923e10b45db261cbd37682098c276c513f00c01cd9740777",
+      "reason": "向原生挂载交出已准备的文档、释放目标与查找焦点说明，查询本身不触碰活动编辑器。 Returns the prepared output and required page, focus and editor changes as a single presentation."
     },
     "internal/feature/palette/change.go:*Change.Opening": {
       "kind": "execution",
-      "digest": "c465654782724d83bf01cf6fd71cf3bb7475ea1ec45be08a94f89023b9591180",
-      "reason": "将命令窗口打开意图及操作记录来源提供给原跨面板协调，未创建第二次命令执行。"
+      "digest": "5286287016ce848ee99ca03db71decacea2ad9385b9e01ca2af3a114d2ef0dc6",
+      "reason": "将命令窗口打开意图及操作记录来源提供给原跨面板协调，未创建第二次命令执行。 Requests dismissal of operations only when the opener was a recorded command and the original panel is visible."
     },
     "internal/feature/palette/change.go:*Change.Persist": {
       "kind": "execution",
@@ -34323,8 +34183,8 @@
     },
     "internal/feature/palette/labels.go:EnumLabel": {
       "kind": "execution",
-      "digest": "6e42e45c8fe2fe5f16112f0bf43b74961ff000fb990724f2758d9cfc2ea06bfa",
-      "reason": "枚举标签读取搜索类型和原有本地化文案，未配置的枚举保留原值。"
+      "digest": "ae7887160bd251b8deb252bed218068b5c5caf4adb12e395f44c773aa565e2e2",
+      "reason": "枚举标签读取搜索类型和原有本地化文案，未配置的枚举保留原值。 Uses fixed cases for the same translated enum values, preserving search-kind precedence and unknown labels."
     },
     "internal/feature/palette/labels.go:ParameterInformation": {
       "kind": "execution",
@@ -35068,8 +34928,8 @@
     },
     "internal/app/command_forms.go:commandNeedsForm": {
       "kind": "execution",
-      "digest": "b5e2b4f221f752d461291a4256582a73d9c53afeba022093ca0fc1997483e8c8",
-      "reason": "打开前只按登记的直接启动、投影版本和任务字段规则决定是否需要参数界面，不在消费处按命令名称选择。"
+      "digest": "319e3ac461920ddf674edf79457a3736180be8265dc1b60d34c3c73873a4c317",
+      "reason": "只传入声明的参数和直接执行、隐藏版本和任务标志，ID 不参与判断。"
     },
     "internal/app/command_domain_route.go:coordinateCancellation": {
       "kind": "execution",
@@ -35186,15 +35046,10 @@
       "digest": "a2cbc976b1802a95991f82b5e952626725e236adc6b1f08d2da060bf03cc0b5b",
       "reason": "在唯一登记桥上连接面板、草稿、通知及目录效果。只有目录关闭和已准备的跨功能步骤使用应用级控制，释放沿原执行进行。"
     },
-    "internal/app/draft_commands.go:*App.draftForm": {
-      "kind": "execution",
-      "digest": "0f3fa50579a8c45eba561a169e4d1ff36769eec02bb3eb8e997fc59a323782d1",
-      "reason": "草稿摘要仍按面板和目标生成版本，并复制可用字段，不暴露草稿对象。"
-    },
     "internal/app/draft_commands.go:*App.draftFormStates": {
       "kind": "execution",
-      "digest": "10826d0d309f3d659cd9c09594cd3581115c665ff5faabd34d2830e76de5fff5",
-      "reason": "将管理页中选中的草稿标识和各自摘要拼成独立观察值，不恢复或提交。"
+      "digest": "86bae7b8a543e16efa296134ead088888186523d3e8314453069742b8bc4cd20",
+      "reason": "将管理页中选中的草稿标识和各自摘要拼成独立观察值，不恢复或提交。 Supplies the shown catalog selection and current connection identity to the same draft projections."
     },
     "internal/app/draft_commands.go:*App.editRepositoryDraft": {
       "kind": "execution",
@@ -35208,8 +35063,8 @@
     },
     "internal/app/draft_commands.go:panelsHost.EditDraft": {
       "kind": "execution",
-      "digest": "15e000ca5d7ca6c4a2a70d0bee1698769bec04d6ec4bc1f44578ff3abf67a370",
-      "reason": "草稿通过面板事实比较后再安装本地路径或 SSH 表单。"
+      "digest": "3398c33211f2d1a5419e96b1fd9cc86c8dfbfa851435faca9abf641ec3673553",
+      "reason": "草稿通过面板事实比较后再安装本地路径或 SSH 表单。 Installs only the prepared local or SSH form on the owning auxiliary command. Preparation errors return before publication."
     },
     "internal/app/management_host.go:*App.managementRestoreFailed": {
       "kind": "execution",
@@ -35258,8 +35113,8 @@
     },
     "internal/app/panel_open_commands.go:panelsHost.Open": {
       "kind": "execution",
-      "digest": "dee7a4517bffa35c2772ef1335f649a17077cec645af70c44f3aee0423b41f30",
-      "reason": "从已解析的打开计划取得窗口、分区与需关闭的面板。仍先观察设置、连接、更新和诊断的真实状态，再绑定原执行。"
+      "digest": "a2c0c51580512737cd2ee67ec7e9592f518d9f4ddbbd4a5d7d59b0cd304da984",
+      "reason": "从已解析的打开计划取得窗口、分区与需关闭的面板。仍先观察设置、连接、更新和诊断的真实状态，再绑定原执行。 Binds the staged SSH or settings value and update journal decision to the current authorized diagnostic source."
     },
     "internal/app/shell_notices.go:*App.dismissNotice": {
       "kind": "execution",
@@ -35303,8 +35158,8 @@
     },
     "internal/app/shell_notices.go:noticeMessage": {
       "kind": "execution",
-      "digest": "9de1ba0067c22daa5ae1a50b651ce2b01e3cfec223fc9fad131c0405f957cded",
-      "reason": "按提示类型本地化展示，未改变用于复制的完整原文。"
+      "digest": "fb6c55be9ef742787d34a5bc8df02e0275a0aa57aa14df9e18905b5c8c8fed40",
+      "reason": "为通知消息提供当前语言格式器，活动提示、历史和复制共用功能内的消息计算。"
     },
     "internal/app/shell_notices.go:panelsHost.Mark": {
       "kind": "execution",
@@ -35623,8 +35478,8 @@
     },
     "internal/app/clipboard_commands.go:*clipboardHost.Notice": {
       "kind": "execution",
-      "digest": "58fb8c6d477800226d54e8fc3777cffa2bc8f3feac229b79d1c10369d228e198",
-      "reason": "按标识查历史，必要时回看同一有效提示；瞬时复制反馈不会变成复制来源。"
+      "digest": "ff12b4248d4c57a5d71629dd4053af123e6e326cfe400ad274ffadb40361dca2",
+      "reason": "按调用当时的时间和语言取得可复制的通知，当前及历史选择规则留在通知功能。"
     },
     "internal/app/clipboard_commands.go:*clipboardHost.Operation": {
       "kind": "execution",
@@ -35678,8 +35533,8 @@
     },
     "internal/app/clipboard_page.go:clipboardPage.Condition": {
       "kind": "execution",
-      "digest": "c5be135914436be8022447abb804013a6435327499eee2e713b7c6872ff2dd48",
-      "reason": "复制内容以键匹配已应用条件并读取本地化标签，不读取输入草稿。"
+      "digest": "e93e3c1b6b5d59cbfc73f9c6055e1232d21790a71b457ed1e9d4ae80ad42a963",
+      "reason": "只借用获准页面的时间线和按当前语言生成的已应用条件，具体文本选择交给 history。"
     },
     "internal/app/clipboard_page.go:clipboardPage.File": {
       "kind": "execution",
@@ -35713,8 +35568,8 @@
     },
     "internal/app/clipboard_page.go:clipboardPage.Tag": {
       "kind": "execution",
-      "digest": "c59e15ded801d46cd47cb253246349cc80cb66efe3f569277f62f200c34533d5",
-      "reason": "在同一标签内容上读取对象或目标，传播原读取错误。"
+      "digest": "048356e87b576f393e043987024701c5823a873f9d5bd6a2116e06c2433e3951",
+      "reason": "对已加载的获准标签调用 CopyID，未再次查询仓库或切换目标。"
     },
     "internal/app/command_domain_route.go:coordinateClipboard": {
       "kind": "execution",
@@ -35723,33 +35578,33 @@
     },
     "internal/app/copy_targets.go:*App.copyHeaderValues": {
       "kind": "execution",
-      "digest": "eb43b47b7ec089c2c915e7df512ec0871bd35230b126451327b5ddd51af6e3f6",
-      "reason": "仅当前可见的差异段落可用于复制，仍核对文件读取和快照状态。"
+      "digest": "da96bca060896877807ecab75e3dcbc18c95c5f8b7055559bef0b6a58744a249",
+      "reason": "绑定正文的当前阅读报告、Diff 选项和已安装段落标题，文档身份仍取自原生挂载对应的正文。"
     },
     "internal/app/copy_targets.go:*App.copyMetadata": {
       "kind": "execution",
-      "digest": "726e0339338b44ee3fe35aca4a716d59978f6c7d3f4e44c96517019ab31ed737",
-      "reason": "从原页面取路径或标题选项，给引用及工作树提供同一仓库的只读数据。"
+      "digest": "e31cc6f07507d66a8db3a02261e12c9ce3b9a8bb116a1017e429e650c4737da0",
+      "reason": "只传递已授权仓库的引用、工作树和本页候选访问器，按元数据类型核对原目标。"
     },
     "internal/app/copy_targets.go:*App.copyTargets": {
       "kind": "execution",
-      "digest": "e04f530ec01625bd4c8ce103ccab6faf4809ac9957de23384785b3c0dc5f5c1c",
-      "reason": "查询只给出限定数量的目标及内容摘要，不含可复制正文。"
+      "digest": "edb1bb5ad4b34f83fe667e4eaa88e4f263612ae8c46da0568cd58b3b068897d8",
+      "reason": "将同一页的路径与已显示标题交给剪贴板按原顺序生成有上限的摘要，不传输正文。"
     },
     "internal/app/copy_targets.go:copyPathKnown": {
       "kind": "execution",
-      "digest": "9a63c1e30a12eacbd8c631f1341514b51e83ddaed0fd3dee63e41b038d307abf",
-      "reason": "路径须属于当前文件、已加载列表或目录，快照读取期间拒绝。"
+      "digest": "e1142472bce3aee78e6f023fa25185f33d950ac59cd310a7217c186318ac58c8",
+      "reason": "文件树菜单沿用原有效路径检查，委托给和复制预览相同的已显示路径值。"
     },
     "internal/app/copy_targets.go:copyPathValues": {
       "kind": "execution",
-      "digest": "b3d679573c267d78837e569d017438bc07ebd40c623079404c2447f0dd48eab2",
-      "reason": "仅对已确认的路径生成候选，传入原目录标记、旧名及本地仓库上下文。"
+      "digest": "7ef46acada280d68432b009b510947fa222c2ca62ff0c647161286af4a245ac2",
+      "reason": "只对已验证的路径请求该仓库可用的复制形式，缺页时无动作。"
     },
     "internal/app/settings_apply.go:connectionSettings.Pending": {
       "kind": "execution",
-      "digest": "7fed67d87799b958c1cd9dab3f960cb927c1cf06b0c0d5478a3d1358bf1234c1",
-      "reason": "设置保存完成后以同一份关窗计划更新窗口与会话代次，初始化阅读选项、写入设置与后续同步次序不变。"
+      "digest": "7585217ce42b67ff59bf8f4e7364268b8fcf12b94a247e059f1783e9241f4c76",
+      "reason": "设置保存完成后以同一份关窗计划更新窗口与会话代次，初始化阅读选项、写入设置与后续同步次序不变。 Obtains the validated form, binds the current preferences, and provides the existing write, reading and window installation callbacks."
     },
     "internal/feature/clipboard/commands.go:Feature": {
       "kind": "execution",
@@ -35758,8 +35613,8 @@
     },
     "internal/feature/clipboard/commands.go:Resolve": {
       "kind": "execution",
-      "digest": "68bb3275ea1febdd01d2520b7743ca2785fa793c9fc2416b57b34befd1ca7ebd",
-      "reason": "区分消息、全局与页面来源。拒绝空值、失效目标和内容版本，异步补齐时只先保存原摘要。"
+      "digest": "93806820c521954125700fa8ce44bd0d5e0f5926206684f5240d3e279e494dc6",
+      "reason": "区分消息、全局与页面来源。拒绝空值、失效目标和内容版本，异步补齐时只先保存原摘要。 解析后对原目标再次执行同一内容版本检查，摘要和实际写入共用 TextKey。"
     },
     "internal/feature/clipboard/commands.go:prepare": {
       "kind": "execution",
@@ -35798,8 +35653,8 @@
     },
     "internal/feature/clipboard/metadata.go:Targets": {
       "kind": "execution",
-      "digest": "003db75c811d2aa8b6715abb5eb6a735438d185b2eabf03038dc02db1cace9ae",
-      "reason": "最多返回 128 个候选摘要，仅保留种类、目标及正文键。"
+      "digest": "e5ca60e1a6ebff6e4d9ef2970590619b07b4700dd8aebe600dcf4282f4a3baee",
+      "reason": "将单个已验证列表投影为仅含类型、目标、版本的有界条目，不包含可复制正文。"
     },
     "internal/feature/clipboard/page.go:Blame": {
       "kind": "execution",
@@ -36768,8 +36623,8 @@
     },
     "internal/app/application_preferences.go:*App.keepSearchRecords": {
       "kind": "execution",
-      "digest": "2d49288f0ac94e89ba3900dcddf84533aecff4a8711d9758c26f1f243970bc8f",
-      "reason": "搜索记录先复制外层索引再替换当前仓库记录，未改其他仓库列表和保存时机。"
+      "digest": "e22e510829f1fda81c37fb1621f20301bec5e52aae7cee8ebcae0ef539474071",
+      "reason": "搜索记录先复制外层索引再替换当前仓库记录，未改其他仓库列表和保存时机。 Installs the updated search list calculated against the latest preferences for one repository."
     },
     "internal/app/application_preferences.go:*App.redirectActiveSource": {
       "kind": "execution",
@@ -38383,8 +38238,8 @@
     },
     "internal/app/command_form_defaults.go:fileDefaults": {
       "kind": "execution",
-      "digest": "ddfecb5f2a0159351fe127fc4aefd940ea8ee8f234667717c0fa5eb2c56360e9",
-      "reason": "文件命令的表单默认值取当前页同一个文件定位器，未打开页面时不填。"
+      "digest": "ec38b7e17321e4df71caab17f29d07ab63599232352951c6ffd9c30cda61052a",
+      "reason": "从同一页取得文件位置与当前侧，历史或 Blame 的来源选择在 pages 包。"
     },
     "internal/app/page_request.go:fileLocation": {
       "kind": "execution",
@@ -38433,13 +38288,13 @@
     },
     "internal/app/page_command_target.go:*App.UICommands": {
       "kind": "execution",
-      "digest": "e59196f79e5d1a3a73d4fa211e1aefd0c0db8333d185fc7d2fce05cfc77ca5b1",
-      "reason": "逐序号取得隔离的内置命令展示，再追加用户组合命令，列表次序不变。"
+      "digest": "98f220de5b07a874d690f5735bae15f623976ab9c07a39824de10be36232b9f9",
+      "reason": "逐序号取得隔离的内置命令展示，再追加用户组合命令，列表次序不变。 按原顺序拼接内置和用户命令，直接提供同一合同与可用性检查给 UserSpecs。"
     },
     "internal/app/page_command_target.go:*App.builtinCommandSpec": {
       "kind": "execution",
-      "digest": "692fe3fc13604c69efad000e5213477120f0996ce4ee6e37da5e4e8b7db6e180",
-      "reason": "展示时仅翻译隔离副本，按原合同和窗口状态计算撤销及禁用信息。"
+      "digest": "9df7230b99abb08f7b3ae89d47f1e4ccd75fc28f42685e83a813a9cd089f16ac",
+      "reason": "展示时仅翻译隔离副本，按原合同和窗口状态计算撤销及禁用信息。 字段翻译改由面板处理，输入仍是独立的参数树副本。"
     },
     "internal/app/page_command_target.go:*App.commandDisabled": {
       "kind": "execution",
@@ -40196,10 +40051,1200 @@
       "digest": "d149dbf111e956e7b20e2fd042e8c022cab8f62b3f0de944e1febfe1fcc136fa",
       "reason": "值接收者只复制加载判断需要的五个标量，未返回任务、取消、命令、回调或绑定。"
     },
+    "internal/app/command_definition_drafts.go:userCommandContract": {
+      "kind": "execution",
+      "digest": "d28747318dd7270c38d326492d64d337c50b1cce59f03b0ffc65aff5bb93be3a",
+      "reason": "按登记的用户组合命令可用性、定义状态和执行结果取得只读合同，未接触实际步骤。"
+    },
+    "internal/feature/keyboard/user_shortcuts.go:UserShortcuts": {
+      "kind": "execution",
+      "digest": "dc40f7164ac507d8c1b7fa3c17a0187754e268ef5f7997dd971b0f39f608aaa8",
+      "reason": "只对受邀的定义解析有效快捷键并按键位排序，结果绑定命令面板打开动作，不自动执行用户定义。 Reads usable labels by index, keeping chord validation, canonical sort and empty-list semantics."
+    },
+    "internal/feature/palette/specification.go:BuiltinInfo": {
+      "kind": "execution",
+      "digest": "029fefac72dce57e53d9ae61f58a840f1e886f2320055abc21df56a50d111e0a",
+      "reason": "内置声明合同、需求与撤销值直接组合，命令类别只由注册处理器给出，入参没有命令 ID。"
+    },
+    "internal/feature/palette/specification.go:FormDefinition": {
+      "kind": "execution",
+      "digest": "9f8c7b75ed7c06b5f7b01b2f3855a719d8318e7c9330b8327ef6259720272c73",
+      "reason": "内置优先，用户记录缺失或不可解码时不得暴露表单。只复制声明的参数和版本，不复制或执行步骤。"
+    },
+    "internal/feature/palette/specification.go:LocalizeParameters": {
+      "kind": "execution",
+      "digest": "60ecc4a9f16048292d66f6ea39bf7eb5fb334c174cdf9eccde0a9105f6c24c0e",
+      "reason": "递归翻译调用者持有的字段副本，将空枚举恢复为 nil，不修改已登记定义。"
+    },
+    "internal/feature/palette/specification.go:NeedsForm": {
+      "kind": "execution",
+      "digest": "c988e52fd2690576d3cb1202c2c2cf8364207ecac8bb69ea456089b98c60c0d4",
+      "reason": "直接命令不需要表单，按声明隐藏内部版本或任务参数后检查是否仍需用户输入。"
+    },
+    "internal/feature/palette/specification.go:Schema": {
+      "kind": "execution",
+      "digest": "6ff94b1dc371a89078cca10d67c2a269015993589c74c5925dcde4e5068ad97a",
+      "reason": "只生成校验所需参数、版本和目标标志，查询或显式支持的命令才允许组合撤销。"
+    },
     "internal/feature/sidebar/preferences.go:appendChoices": {
       "kind": "execution",
       "digest": "9f43370e548149a242a35ce37de1d2ec9146a6f3e9d7751ce672c8386d228a6f",
       "reason": "只向调用者的私有缓冲区追加该组允许的顺序，原选择顺序和未知组空值不变。"
+    },
+    "internal/app/command_form_context.go:formDefaults.bind": {
+      "kind": "execution",
+      "digest": "0ec9de1dc12f472e44e5bfb1cc97e5994f4a548679ef268ed9b9787dbf0bb00b",
+      "reason": "仅在本次表单生成期间把当前宿主和已选声明传给登记的预填函数，空函数保持空值。"
+    },
+    "internal/app/command_form_defaults.go:*App.formPage": {
+      "kind": "execution",
+      "digest": "01708c9ac6866dca4d2c94cc729069be8ab078439f10c438934985783fbf4c10",
+      "reason": "为预填读取前台页，缺少仓库时返回空值，不切页。"
+    },
+    "internal/app/command_form_defaults.go:fixedFields": {
+      "kind": "execution",
+      "digest": "251713b8dca3581e39c2c4b781b07685820cb1559f6e5617cbf4e7a319b54cb0",
+      "reason": "登记的常量只写入本次临时参数表，未保存至用户偏好或复用上次表单。"
+    },
+    "internal/app/command_form_defaults.go:withFormPage": {
+      "kind": "execution",
+      "digest": "5e43b6d41706fd611dfd299d07b2cc7b9e259e295281dccd464d281df447630a",
+      "reason": "没有前台页就不读取相关字段。有前台页只把它借给本次表单的已登记回调。"
+    },
+    "internal/app/command_form_fields.go:*App.panelList": {
+      "kind": "execution",
+      "digest": "017908029a711e2a6f81f34792dcdcd761c5d29285dbba74aad7f6aedc034991",
+      "reason": "只从本表单所属页面的能力读取列表，无所属页时报告 NoList。"
+    },
+    "internal/app/command_form_fields.go:commandForms.visible": {
+      "kind": "execution",
+      "digest": "3778531a691e8f77bad4c03b3a52dffba470b5c57c501b3e9b3a726887da8857",
+      "reason": "将功能的纯字段判断装入声明，不读取窗口状态或执行处理器。"
+    },
+    "internal/feature/body/zoom_field.go:ZoomField": {
+      "kind": "execution",
+      "digest": "c0d5b3989657b67541517f464f3643fe5b50946d8a1959405d7055b3b20480b1",
+      "reason": "只有指定绝对缩放时要求数值，其他字段保持可用。"
+    },
+    "internal/feature/catalog/command_defaults.go:EditDefaults": {
+      "kind": "execution",
+      "digest": "dd5190dff064c80142bf36156ed3dbd5cbe569c173d638532e946987a08e2972",
+      "reason": "目录编辑采用来源名称、分组与收藏状态，清除无关方向、程序及投影字段。"
+    },
+    "internal/feature/catalog/command_defaults.go:EntryDefaults": {
+      "kind": "execution",
+      "digest": "9f72beecaeea5c91ed2d53158a410f3bfcab3ca003c2b0bd6c0f7d895e8c54fc",
+      "reason": "从已选目录项预填本地类型并分离当前读者路径和程序，不改动选中项。"
+    },
+    "internal/feature/catalog/command_defaults.go:ProfileDefaults": {
+      "kind": "execution",
+      "digest": "f826a309317dbff3a66db690ecbae4d9c76de2b035172280e16601c6a2c20b78",
+      "reason": "同类配置才复用原目标，其余以新建草稿开始。根据本地后端和命令用途给出适配器及类型。"
+    },
+    "internal/feature/catalog/command_defaults.go:SourceDefaults": {
+      "kind": "execution",
+      "digest": "06b2b4453dd8eec7e10444ed072d97754a76376ea088feb67845016e25b78c86",
+      "reason": "用同一份目录快照解析来源并读取元数据，清空其他页面或 SSH 草稿的连接、程序与路径，不提交配置。"
+    },
+    "internal/feature/catalog/fields.go:EditChoice": {
+      "kind": "execution",
+      "digest": "0da6f38a12a1fc0315f398c27e663514b3fed5980f81e7d88a1bcad3c5a3b3e4",
+      "reason": "仅为目录方向选择提供编辑属性的空选项标题。"
+    },
+    "internal/feature/catalog/fields.go:EditField": {
+      "kind": "execution",
+      "digest": "ede5e8d29865c3a5d8e9ad01ab39b1dbb74f7c198cd157067eef89a02de2a36e",
+      "reason": "移动时仅保留仓库、方向与投影版本，其余编辑字段不提交。"
+    },
+    "internal/feature/catalog/fields.go:MetadataField": {
+      "kind": "execution",
+      "digest": "cdb02509838c9bab1b01b79d413d19c430b2e037a78453721c59213da112677b",
+      "reason": "只允许名称和分组发送空值以表达清除。"
+    },
+    "internal/feature/history/command_defaults.go:FileDefaults": {
+      "kind": "execution",
+      "digest": "1d2106d18ae187801ef9e8e3667954bdcd1a1c23e434a3f3ca8c774a0a55c1e8",
+      "reason": "将当前单文件与跟随选项转换为表单布尔值，不切换历史范围。"
+    },
+    "internal/feature/history/command_defaults.go:FoldDefaults": {
+      "kind": "execution",
+      "digest": "e13ca6cdc2b696c96f0ac05c700f9d2ce4024c96c3f912abc0dd7fdcff9f88f7",
+      "reason": "预填全部折叠，仅有历史表时请求投影版本，不改变折叠图。"
+    },
+    "internal/feature/history/command_defaults.go:OrderDefault": {
+      "kind": "execution",
+      "digest": "10746195faa3f5b68610bad17fdbaca3a96ec7da37303ff51ce318f372aad22e",
+      "reason": "只为已应用的拓扑排序返回 topo，其余用日期顺序。"
+    },
+    "internal/feature/history/command_defaults.go:ScopeDefaults": {
+      "kind": "execution",
+      "digest": "79dc133bdced27d1bacdad062498eb77e2eaa174a52b0b41d40bc63bb62fcdcd",
+      "reason": "只选择当前本地分支且指向提交的引用，未命中时不虚构目标。"
+    },
+    "internal/feature/history/command_defaults.go:SelectionDefaults": {
+      "kind": "execution",
+      "digest": "36cdec6fef7bedaa28cffbb99569e627df2e7d083380f170cdf1449545537cae",
+      "reason": "预填替换选区，读取同一页投影与选择版本，仅固定提交可以生成提交数组。"
+    },
+    "internal/feature/history/command_defaults.go:TargetDefault": {
+      "kind": "execution",
+      "digest": "d2ec15bd0d7591b8da4277f223eedc6f45620ca4ab112ee1ebdfc24e1e15e0d4",
+      "reason": "当前可见游标优先，越界时保留原提交，不移动选择。"
+    },
+    "internal/feature/history/scope.go:NormalizeScope": {
+      "kind": "execution",
+      "digest": "b5814dba5ab3bb523fe4c19e9cc7ed62b5a538f4c8d23473de0a96bb9384cbd1",
+      "reason": "仅补缺失的启用标记，保留显式关闭。"
+    },
+    "internal/feature/navigator/state.go:InputDefaults": {
+      "kind": "execution",
+      "digest": "22e25d2530a6fe1c28361dcf0d7380d1a63e3f73b3aa9c0a883298cb7f65fd2c",
+      "reason": "从已打开导航器获取查询和类型，投影版本在提交前再核对。"
+    },
+    "internal/feature/operations/state.go:FilterDefaults": {
+      "kind": "execution",
+      "digest": "c7d21b0f04c47b2fe4873f290a035a324a86dcb3facb900594c84cd65c18527f",
+      "reason": "只读现有查询、范围和结果过滤器，未修改操作记录。"
+    },
+    "internal/feature/operations/state.go:TargetDefaults": {
+      "kind": "execution",
+      "digest": "8b3bb2ee0417b56f9f0102e66d8ebf33596ec86a562affafbaf5fd9d13623b2a",
+      "reason": "以正在展开的条目为目标，仅选择动作需要显式显示字段。"
+    },
+    "internal/feature/pages/locations.go:FileDefaults": {
+      "kind": "execution",
+      "digest": "4787bd51a86ba910fee461484f68e2be0bb0913257a29a51e38dfc047413cfc7",
+      "reason": "复用已选文件的历史和 Blame 打开规则，删除文件仍按原侧取版本与路径。"
+    },
+    "internal/feature/pages/locations.go:SideDefault": {
+      "kind": "execution",
+      "digest": "109d9847bf55ac69727765ee220defc92ed1e000241095b66c7e6e58705b1cd3",
+      "reason": "冲突比较使用 ours，其他比较保持旧侧，不执行换侧动作。"
+    },
+    "internal/feature/palette/defaults.go:FormContext.Prefill": {
+      "kind": "execution",
+      "digest": "55af593f5ba9eebc16fbe8a87bc2703ef5ab63eec51254066fd6e786bf1c474a",
+      "reason": "按现场、声明初值、全局以及命令覆盖次序填充临时表，表达式模式开始空条件，最终限定为原参数清单。恢复不重放预填。"
+    },
+    "internal/feature/palette/defaults.go:LibraryDefaults": {
+      "kind": "execution",
+      "digest": "76fb25ab1957f6c137c2bd80513bc87153c9cee0b3f561c40ace281c1773a21b",
+      "reason": "读取命令库现有查询、类型和来源，仅筛选动作清除旧投影版本。"
+    },
+    "internal/feature/palette/fields.go:ByMode": {
+      "kind": "execution",
+      "digest": "95fd8fef58c915e027dc6e3eda58bd24e66bf55f9d276f6836bafddaa204848b",
+      "reason": "用草稿模式调用所属功能的字段规则，未读取外部状态。"
+    },
+    "internal/feature/palette/fields.go:FormField": {
+      "kind": "execution",
+      "digest": "62b5c754364cd9c1fd24d94e266f490e1b95b6c1532a794d59414f45c0b76919",
+      "reason": "表单编辑不向用户暴露内部投影令牌输入。"
+    },
+    "internal/feature/palette/fields.go:FormValues": {
+      "kind": "execution",
+      "digest": "7bbcd3b92bc67345586c43dd2f1dc4bdb29ee6e1db2519b6bbdd30e86be334b5",
+      "reason": "逐参数生成独立副本，仅内置字段转换七类历史查询名称，用户自定义同名参数保持原文。"
+    },
+    "internal/feature/palette/fields.go:KeepEmpty": {
+      "kind": "execution",
+      "digest": "079f06c69076ef356fe1ca6c1a10a166be7095e7215aa7ca732fdb6c4d9e4858",
+      "reason": "已登记的清空类命令保留显式空串。"
+    },
+    "internal/feature/palette/fields.go:NoPage": {
+      "kind": "execution",
+      "digest": "fb1578dad879f132353d420a18cc29631a38b6f5417463e309742b039bce32ae",
+      "reason": "为无需页面上下文的声明总是返回否。"
+    },
+    "internal/feature/palette/fields.go:PageRequired": {
+      "kind": "execution",
+      "digest": "99ab2fb4690bd6cb361c15cf7189d405a7cbbdc19db2f78e858d964acef81a3a",
+      "reason": "为需要当前页面的声明总是返回是，具体页面仍由宿主核对。"
+    },
+    "internal/feature/palette/fields.go:PageScope": {
+      "kind": "execution",
+      "digest": "ecf67018be72b5f723246ff5c4c0b870616444d73591eace013bf5051377a747",
+      "reason": "仅页面级范围需要隐含页，不借用默认设置的页面。"
+    },
+    "internal/feature/palette/fields.go:Visibility.Shows": {
+      "kind": "execution",
+      "digest": "a7678a3527079f06357fa07a6c32657930bce7a6ab572f6c384fb1f92a459bd9",
+      "reason": "无专门规则时显示参数，特殊规则按需读所属页面能力，提交和投影共用。"
+    },
+    "internal/feature/palette/fields.go:When": {
+      "kind": "execution",
+      "digest": "987b3b7e70acf767642beefd6d064a0da64d55ca09b7b9f846e03748e9fc0aae",
+      "reason": "普通字段规则只接收当前的字段名和参数表，忽略宿主列表查询。"
+    },
+    "internal/feature/presentation/fields.go:EditorDefaults": {
+      "kind": "execution",
+      "digest": "af9fa830c9e5cedffc4f173edab27ff729c27b523e874e7f59ced0d49e32e0e3",
+      "reason": "将布局、换行与差异上下文转换为编辑器默认表单，未保存首选项。"
+    },
+    "internal/feature/presentation/fields.go:EditorField": {
+      "kind": "execution",
+      "digest": "c8c8efada81d5b64e65ed7da67d1b3beba28348c98ea7b77c79c9e80bbb6c55a",
+      "reason": "默认设置允许编辑制表符宽度，单页覆盖不提供此字段。"
+    },
+    "internal/feature/presentation/fields.go:PanelNeedsPage": {
+      "kind": "execution",
+      "digest": "d4c73fbc71819050b8ca2ddd75ada88eae1eec5d2910a3a3a4cd258441897dd2",
+      "reason": "全局侧栏与未指定面板无需页面，其他有名面板需要页面。"
+    },
+    "internal/feature/search/view.go:InitialKind": {
+      "kind": "execution",
+      "digest": "679843f2648ce9d9d7a2bbfc24274867b3dac1472189f2a8d8992907757d79e2",
+      "reason": "代码搜索页预填代码条件，其余页保留当前输入种类。"
+    },
+    "internal/feature/search/view.go:InputField": {
+      "kind": "execution",
+      "digest": "be34da88e7264e49f6627e4f58045865e46ce5a251dbd6e8fcb348d0f5def9f7",
+      "reason": "匹配列表隐藏种类，非文本目标隐藏种类与正则字段，无关字段不查页面。"
+    },
+    "internal/feature/search/view.go:RecordDefaults": {
+      "kind": "execution",
+      "digest": "95da5e82d2097b28913726d3679f0ec830e64c460e826362dbe9cf951110cfd8",
+      "reason": "首条记录作为收藏操作初值，空历史保留空目标。"
+    },
+    "internal/feature/search/view.go:SelectionDefaults": {
+      "kind": "execution",
+      "digest": "391509071a584fb8204fbd757d8fb1eb5525e7cb78a5342b307bc2b051bef444",
+      "reason": "只有活动匹配列表才读取结果集及选择版本，不重放选中操作。"
+    },
+    "internal/feature/settings/state.go:FormExecutable": {
+      "kind": "execution",
+      "digest": "8f9acb2889443e1c23de7a74d9c66d68c52001611df6f7f93b5350c30bf5ddcc",
+      "reason": "打开设置时取编辑中的单个可执行文件字段，其余取已安装程序，不复制或交出草稿。"
+    },
+    "internal/feature/sidebar/configure.go:CommandDefaults": {
+      "kind": "execution",
+      "digest": "fbd6f086ffa1e91db23722727613cf684975e16074564e07f71239c0d588966c",
+      "reason": "有页面时采用其顺序、范围、过滤与分组默认值，无页面保留缺省选项。"
+    },
+    "internal/feature/sidebar/configure.go:NormalizeForm": {
+      "kind": "execution",
+      "digest": "d5ae6af17b8d782cff194f3eb75ca119e444eee12cfc410d8a43eaa6068344a4",
+      "reason": "只为根分组拆开目录优先预设，保留指定分组的独立排序。"
+    },
+    "internal/feature/theme/state.go:CommandDefaults": {
+      "kind": "execution",
+      "digest": "95a04abc34c23723bf982d99d35132c1d0ff3039bac55c3c2ba781e3b350f956",
+      "reason": "有编辑器才读取草稿名称、角色与颜色，导出和删除允许选择草稿，其余保持已选主题。"
+    },
+    "internal/app/command_form_candidates.go:formTargets": {
+      "kind": "execution",
+      "digest": "ffd7dc1fe58a01f006bddb67769aaad2da30a2117b082a4a10a2d098991d423a",
+      "reason": "本次同步观察借用引用和提交 ID，区分无页和空列表，不复制或交出提交正文。"
+    },
+    "internal/feature/files/observation.go:SuggestPaths": {
+      "kind": "execution",
+      "digest": "ce454f7cb5ceed605be97628184008b0e2c856180e098ff178fe0f65b0972e98",
+      "reason": "按原始文件输入顺序只交出路径，不暴露文件模型、统计缓存或过滤后的临时排序。"
+    },
+    "internal/feature/history/suggest.go:SuggestScope": {
+      "kind": "execution",
+      "digest": "78d7c3537a1115c32a8b0f4d3f94a89bcde4dc4c446f6add321b9b8af4c422bd",
+      "reason": "仅接收指向提交的引用以及当前启用的包含或隐藏项，回调只接收名称。"
+    },
+    "internal/feature/navigator/recent.go:RecentLabel": {
+      "kind": "execution",
+      "digest": "f7aabe1e53f753c5664872fdac613a45a199fb29d8849cee726f56595d26b32b",
+      "reason": "按历史记录身份格式化一个页面的标签，区分版本化目标、旧记录和正则标记，不恢复页面。"
+    },
+    "internal/feature/sidebar/suggestions.go:SuggestFolders": {
+      "kind": "execution",
+      "digest": "749e0ed800a1dc6fceb8d136e31fb61e4e11640f525e573b9b4fedf944cc14e8",
+      "reason": "仅对标题行和目录行提供键，不提供普通文件行。"
+    },
+    "internal/feature/sidebar/suggestions.go:SuggestGroups": {
+      "kind": "execution",
+      "digest": "5db77e1bb420bc6c0a8403a26f0144bd15348e34d67ce924bd6603fdb029d8bc",
+      "reason": "从同一份分组摘要按显示顺序给出可设置的分组。"
+    },
+    "internal/feature/sidebar/suggestions.go:SuggestModes": {
+      "kind": "execution",
+      "digest": "da78aa519c6bd3f80306fbe33667108e2807aa8ce98ae3fc861b2ca36ec3aa4d",
+      "reason": "提供原表单的三个固定范围候选，未改变当前范围。"
+    },
+    "internal/feature/sidebar/suggestions.go:SuggestOrders": {
+      "kind": "execution",
+      "digest": "45fc17a3ddd1956c9cad8a6f4da511cbe6e4a605142e990472687a48b3bec43a",
+      "reason": "根据分组提供可用顺序，根级保持按名称和最近排序的约定。"
+    },
+    "internal/feature/palette/candidates.go:*Suggestions.FavoritePaths": {
+      "kind": "execution",
+      "digest": "351ea5dee2749d86bdf20b4fb78a86c8844fb2e00b46f215ef4895bd3393aed2",
+      "reason": "只提供种类和目标均命中的收藏路径，未编辑收藏。"
+    },
+    "internal/feature/palette/candidates.go:*Suggestions.Folders": {
+      "kind": "execution",
+      "digest": "3eb2d4915337214bb6c10dd611b276505215c29e8db5e8e139b5f76f2bf85636",
+      "reason": "二选一读取侧栏或文件目录，隐藏列表不参与。"
+    },
+    "internal/feature/palette/candidates.go:*Suggestions.One": {
+      "kind": "execution",
+      "digest": "795f634fc68b530a8bc515d63972621196d47ed67cdb3e84b338ced38c243a42",
+      "reason": "单项回调沿用既有有界排序及去重实现。"
+    },
+    "internal/feature/palette/candidates.go:*Suggestions.Stashes": {
+      "kind": "execution",
+      "digest": "bf34dc53797fe8978f1c057f627089f88cad4ddb5beda63ec86037dfcc325783",
+      "reason": "从已加载暂存条目收集名称和对象 ID，不查询仓库。"
+    },
+    "internal/feature/palette/candidates.go:*Suggestions.Tags": {
+      "kind": "execution",
+      "digest": "acc38dcb74c71e6b323911c90d4408ed8daa7096d76b0843cb85db5cb67d0989",
+      "reason": "仅使用标签引用，修订输入要标签对象 ID，目标输入要名称。"
+    },
+    "internal/feature/palette/candidates.go:*Suggestions.Worktrees": {
+      "kind": "execution",
+      "digest": "24c60c858ec6d35d1c047e2647ec2d08d596f709809935ed0905c622817f567d",
+      "reason": "从调用者提供的工作树摘取路径，不触发工作树切换。"
+    },
+    "internal/feature/palette/candidates.go:BusyJobNames": {
+      "kind": "execution",
+      "digest": "d55c5946e0702faf049f9f3a3a7497ad6ad6dd94b436816e9f25be09c84772ef",
+      "reason": "过滤非忙碌任务，对名称去重和排序，不访问取消或执行对象。"
+    },
+    "internal/feature/palette/candidates.go:CandidateIDs": {
+      "kind": "execution",
+      "digest": "7b4ef15f1d67c05f3a1a1313ec713a337ccddf16f8cdad97b0d7fd15b013d751",
+      "reason": "依次复制指定数量的候选 ID，保持空数组与原注册顺序。"
+    },
+    "internal/feature/palette/candidates.go:EnabledTargets": {
+      "kind": "execution",
+      "digest": "0c57eff0162602ec0f70bb88b0d3ad9f3e6f8d740d4c751ebffd12322a5f34bb",
+      "reason": "跳过带禁用原因的项目，保持最近访问的原相对顺序。"
+    },
+    "internal/feature/palette/candidates.go:Offer[H].Candidates": {
+      "kind": "execution",
+      "digest": "cc20c0e1a3e5d5842502b09172db41c978d3cc77c852c43c185acc9e5f99a3aa",
+      "reason": "先查询声明提供者，只有未覆盖字段才使用当次现场。按参数选择引用、路径、任务或页面，不持有应用服务。 Preserves explicit provider precedence and limits the path callback to the path field so unrelated fields use a local ranking buffer."
+    },
+    "internal/feature/palette/candidates.go:Offer[H].For": {
+      "kind": "execution",
+      "digest": "238924acdc7e51b698210c1695ddcd81d0e2fb9c477ce3d85e18286bafa2fb23",
+      "reason": "按字段覆盖原候选，明确返回空列表不会再使用通用候选。"
+    },
+    "internal/feature/palette/candidates.go:Ranked": {
+      "kind": "execution",
+      "digest": "c34eae2ff5ed4d4485298054eabdb50c5313824f65abca210a10d0ec6d40b7dc",
+      "reason": "用当前查询即时构造一次有界候选集合，既不存储控件也不复用其他字段结果。"
+    },
+    "internal/feature/palette/candidates.go:SuggestionLabel": {
+      "kind": "execution",
+      "digest": "c37a0b00b44fc496d1cbc9c7e63bd87c223f920f6ceb9cb578ae8f20e05167d7",
+      "reason": "优先使用声明的文本格式器，缺失时原样展示标识。"
+    },
+    "internal/feature/palette/candidates.go:TargetChoices.Favorites": {
+      "kind": "execution",
+      "digest": "343b27ae835a891a48b986eb88359b6f5e57c52544f3467ce65923bee33c2cdf",
+      "reason": "移动时仅使用现有收藏，新增时才追加可用引用与同种类提交。"
+    },
+    "internal/feature/palette/candidates.go:TargetChoices.commits": {
+      "kind": "execution",
+      "digest": "991ab54a6cadca8bec14218fccdce98bba7757229c2595be5e4a7847abbdfa4f",
+      "reason": "只读取输入前 100 条提交标识，保留原有候选范围和顺序。"
+    },
+    "internal/app/clipboard_commands.go:*App.clipboardChoices": {
+      "kind": "execution",
+      "digest": "7a9ebfb2821d6ca36ff00fdd04774b9b5f214be9aba445452182e9a78b9c82d1",
+      "reason": "按命令指定仓库和页面取得已加载的引用、工作树、列表及选中内容，候选读取没有 Git、任务或剪贴板写权限。"
+    },
+    "internal/app/copy_targets.go:copyPath": {
+      "kind": "execution",
+      "digest": "d036b396afa1debe5c6a926de345c0955edc1ae45bff89b36702d7fb3ad67fb7",
+      "reason": "对非空页面只按需查询当前可见文件和目录，结果始终限定于本页已有路径。"
+    },
+    "internal/feature/clipboard/metadata.go:TextKey": {
+      "kind": "execution",
+      "digest": "a0143498b37666505df5db3f0be11553d8fadfb9367ff21b3fdcfd76f7a5fff5",
+      "reason": "以既有 Key 为字符串生成版本，Markdown 索引、复制检查与摘要使用同一实现。"
+    },
+    "internal/feature/clipboard/metadata.go:targetLists": {
+      "kind": "execution",
+      "digest": "4296ded4ca8e8201a4d63d634fe275267b658b74cdeb32fb212a70ef17ea4759",
+      "reason": "按原顺序合并两组元数据，最多 128 条，空输入返回空数组，不修改源切片。"
+    },
+    "internal/feature/clipboard/options.go:HeaderOptions": {
+      "kind": "execution",
+      "digest": "914ed32281e5f3d1d1e087e0ebb80090002baacda77536fc2c24322c9b8077bc",
+      "reason": "已装入且非等待中的差异才允许读取，可见范围优先于全量标题，按原段落位置还原上下文。"
+    },
+    "internal/feature/clipboard/options.go:PageTargets": {
+      "kind": "execution",
+      "digest": "608ee899e35572d952457a6209452d4a7669aeb757bd5fc5071f825f73b21659",
+      "reason": "路径在前、段落在后，使用已显示候选生成有限的公开元数据。"
+    },
+    "internal/feature/clipboard/options.go:Path.Known": {
+      "kind": "execution",
+      "digest": "5b81456eac94f6e47a92e426b8d83bc237fab8afc1a35b5985858d90ec3522c5",
+      "reason": "从已判定的目标值检查非空路径，不重新查询文件树。"
+    },
+    "internal/feature/clipboard/options.go:Path.Options": {
+      "kind": "execution",
+      "digest": "9d336a31f0ff1e4b734e1bb5b01a1a97fed86dfe459c3f62f8018f911175e68e",
+      "reason": "仅为已知路径提供文件名、相对路径与满足仓库条件的其他形式。"
+    },
+    "internal/feature/clipboard/options.go:ResolveMetadata": {
+      "kind": "execution",
+      "digest": "de9da964a7ce20b49120a801d47529408d91ec7021c6cd2f4cd5c72826e8422a",
+      "reason": "按请求类型惰性读取路径或标题，引用和工作树仍核对原有来源列表。"
+    },
+    "internal/feature/clipboard/options.go:VisiblePath": {
+      "kind": "execution",
+      "digest": "9300c036d344d74f831ad13dbdf042d56fad2b39bb8aab2682f03ff3b2fbe73b",
+      "reason": "排除加载中、空目标和已不在页面的路径，旧路径只来自当前所列文件。"
+    },
+    "internal/feature/clipboard/suggestions.go:PageChoices.suggestions": {
+      "kind": "execution",
+      "digest": "864e4a25f3bc63e33e4177a385e234180dc7ac09a2a97929a94b72165a9b641e",
+      "reason": "根据类型选择已装入的元数据、正文或提交，去除空值与重复项，满 128 条即停止读取历史或 Blame。"
+    },
+    "internal/feature/clipboard/suggestions.go:SuggestionSource.Suggestions": {
+      "kind": "execution",
+      "digest": "4251bc099f7a65a649e28269b15943c32acd815330ae5af18b106c48624c9fdb",
+      "reason": "先区分内容版本与消息面板，再按命令结果、操作记录、通知或已核对页面提供目标列表。通知仍按新到旧完整列出。"
+    },
+    "internal/feature/history/condition_text.go:ConditionText": {
+      "kind": "execution",
+      "digest": "6d1c4c817b61dcf99900461c86f7447d2815e74af52ccef76662de90e17b2d07",
+      "reason": "表达式与列表定位读取不同输入，其他条件必须仍在应用列表中，包含与隐藏项只复制原引用。"
+    },
+    "internal/feature/panels/message.go:Message": {
+      "kind": "execution",
+      "digest": "063e19288e10c31510715e70f6be8e00c8b97375fc3c6d2975bbaef3da5a5501",
+      "reason": "翻译复制、导出、更新提示，其他消息仍按原文展示，不触发动作。"
+    },
+    "internal/feature/panels/message.go:NoticeText": {
+      "kind": "execution",
+      "digest": "e805c05c31913d65d457db79328adbbaaac34b9fad857240c4713360477974bd",
+      "reason": "历史文字优先，找不到时只允许同一活动通知，不复制瞬时已复制回执。"
+    },
+    "internal/feature/tag/content.go:CopyID": {
+      "kind": "execution",
+      "digest": "6aac21cf1a8151e0618c802069815be94e85a279b41fa9aeabedd94a3d3cf802",
+      "reason": "区分标签对象和所指目标，保留未加载及轻量标签错误，无额外读取。"
+    },
+    "internal/app/command_text.go:mountCommandText": {
+      "kind": "execution",
+      "digest": "2d007238e8748c670276097d43e5e991a94860194821e50882281928f5a12111",
+      "reason": "为已准备的只读索引新建原生挂载和内容标识，不存档或创建命令根。"
+    },
+    "internal/app/palette_host.go:*App.commandOutputWindow": {
+      "kind": "execution",
+      "digest": "3acd08812890b533040c6924d6f00812cfa9db046b81e023d64ff6c111d61770",
+      "reason": "借用指定运行号与同一面板的输出身份和索引，无挂载时提供空值，不发起新运行。"
+    },
+    "internal/app/ui_command_panel.go:*App.panelOwners": {
+      "kind": "execution",
+      "digest": "8c2553682dd4a673be5cf9b63d0aca89b4db651e9af1df961e419e86d4ecd7cf",
+      "reason": "为本次表单同步借用会话下标和目录匹配器，不保存活动页或切换仓库。"
+    },
+    "internal/app/ui_command_panel.go:registeredStepTitle": {
+      "kind": "execution",
+      "digest": "cde08dc888ca75c9a520c5e55fd3e4ebfb702cc1e96af935e5d5c68e34f62498",
+      "reason": "只读取注册标题和命中标志，未把处理器交给序列或用户定义。"
+    },
+    "internal/feature/palette/component_reading.go:BodyBinding": {
+      "kind": "execution",
+      "digest": "33eb6ac9853da98e53e6b72859da5b4e3e70b68a5735d5f24e68cc5b7709bd6a",
+      "reason": "只返回正在编辑的定义身份及其阅读版本，或当前输出阅读版本，无对应草稿则报错。"
+    },
+    "internal/feature/palette/component_reading.go:Library.CaptureScroll": {
+      "kind": "execution",
+      "digest": "bad4d2ecb04059c3daa8fe9f895c50b6f55ace02af4f01dbab0e30a9a2d8af0b",
+      "reason": "命令库只接收同场景报告，列表和详情各自核对滚动版本，一个失败不会覆盖另一个。"
+    },
+    "internal/feature/palette/component_reading.go:PlacedReading": {
+      "kind": "execution",
+      "digest": "8eb12abdfda9b36d96f5e4ebdf9be0e8bbb849dcc29ead3be3f373ff00336d68",
+      "reason": "完整核对原阅读、报告及文本，失败保留旧值，成功只返回阅读器允许的原生位置。"
+    },
+    "internal/feature/palette/component_reading.go:State.CaptureScroll": {
+      "kind": "execution",
+      "digest": "f409ac0ab6cbb0411fb789ba068a99c4cbf8353b75a640aa0564623f980e1fef",
+      "reason": "仅在面板打开、场景相同且滚动报告有效时返回带新位置的状态。"
+    },
+    "internal/feature/palette/component_reading.go:ValidScroll": {
+      "kind": "execution",
+      "digest": "e34afe4dc8d5bf4a6b0b2f097694cc560dcb9cae3ca66322ca814f956bda6ffe",
+      "reason": "拒绝过期版本、负值、无穷与非数值的滚动坐标。"
+    },
+    "internal/feature/palette/publication.go:OutputWindow": {
+      "kind": "execution",
+      "digest": "2f0416c9eb486c58b4ec0f020620172315c55ca8ba998eb36562c7a75bd4c19e",
+      "reason": "把当前面板与已挂载输出的身份和只读索引组成临时值，没有读写历史或持久化权限。"
+    },
+    "internal/feature/palette/publication.go:PollResult": {
+      "kind": "execution",
+      "digest": "9b1254daa0ffb82a1155933af9123a1c161a964dfd19d066337f0216e8b41925",
+      "reason": "仅对已打开面板中受理超过一秒轮询间隔的原请求产生查询标识，未到期不取运行号。"
+    },
+    "internal/feature/palette/publication.go:RebuildOutput": {
+      "kind": "execution",
+      "digest": "85555949dfe73c88bd9e8f555684cefe6629a74522a8fa44fc905fe634ff46aa",
+      "reason": "只有存档要求展开且当前输出受限时重新挂载完整阅读文档。"
+    },
+    "internal/feature/palette/publication.go:RestoredState": {
+      "kind": "execution",
+      "digest": "485f17b35be6fc17fb53927ca4340da1aee2ae48c3f666df89c8a8d717a7b396",
+      "reason": "生成当前快照的只读已完成结果，前后状态令牌相同，不创建请求或回执执行。"
+    },
+    "internal/feature/palette/publication.go:ResultObservation.Current": {
+      "kind": "execution",
+      "digest": "9637b27c21d13c3058004fcc97da2e7bbfc541aff605b4a4ec228a5bcbb50776",
+      "reason": "核对关闭状态、面板会话、运行、原请求及返回编号，已经完成或被替换的结果不再发布。"
+    },
+    "internal/feature/palette/publication.go:SavedFields": {
+      "kind": "execution",
+      "digest": "09d499ccfceb5aa59aec7d08825624d22784f2b4361c40fe885164224a6c9a11",
+      "reason": "丢弃缺失或未知的命令，按新声明过滤已存字段，未调用预填或执行入口。"
+    },
+    "internal/feature/palette/publication.go:State.WithOutput": {
+      "kind": "execution",
+      "digest": "1d4b05092186c3a622ec48c42d8daa073c803268904058881d88f705b7c52801",
+      "reason": "先比较完整结果 JSON，仅内容变化才构造新文档并校正阅读，未调用原生命令。"
+    },
+    "internal/feature/palette/source.go:DefinitionIndex": {
+      "kind": "execution",
+      "digest": "cbe68a947d542787771c7000e9b1721a6a9e30d9c4925f4e2b208d6ec29bbc7d",
+      "reason": "规范化换行后复用相同文本索引，只为发生实际改变的草稿创建新索引。"
+    },
+    "internal/feature/palette/target.go:FormAccess[A].Disabled": {
+      "kind": "execution",
+      "digest": "17d8754b8fb2bbfe0da81e19bacafade8ed3a8abd272f367738b6e7c497f6efa",
+      "reason": "依据声明、重启与命名目标选择可用性查询，解析失败或原页面已替换时立即拒绝。"
+    },
+    "internal/feature/palette/target.go:Owners[O].Context": {
+      "kind": "execution",
+      "digest": "6f71199d1ad43bd7ccc17db7be11e28b891711467a2c543f834aa7e153da40e1",
+      "reason": "优先使用明确页面，必须指定页面时不回退到其他标签，普通仓库取原有顺序的第一项。"
+    },
+    "internal/feature/palette/target.go:Owners[O].Preference": {
+      "kind": "execution",
+      "digest": "a205d2abffb99a9fc5d6167a80829b28c81989fe8638d565184e67d3b8c4fc7a",
+      "reason": "偏好显式页面的命令查询其页面，否则空键用当前仓库，有歧义时拒绝采用任何匹配。"
+    },
+    "internal/feature/sequence/caption.go:ResultCaption": {
+      "kind": "execution",
+      "digest": "3f36427d8336b4e995916a2b827c29749260dc961de9118d92d6a5384aa67cca",
+      "reason": "依据已知命令、重放语义和运行数据生成状态标题，拒绝与未识别状态沿用原文字。"
+    },
+    "internal/feature/palette/actions.go:ActionContext.Plan": {
+      "kind": "execution",
+      "digest": "ce1830b5a5fcdf443a98cda7b216e5b500697fd168f734266b1445bb757ce53c",
+      "reason": "Validates the event origin, draft, observed row or field, output, form and sequence targets. Supplies an explicit submission to the checked native host without dispatching from a component."
+    },
+    "internal/feature/palette/native_report.go:ChangedFolds": {
+      "kind": "execution",
+      "digest": "5e7f6a7708e8d83221d3ec58541ba050e07483b2cf1fc4d59b07b59c7ed21505",
+      "reason": "Distinguishes unchanged folds from an explicit empty list for reader.control."
+    },
+    "internal/feature/palette/native_report.go:InputKeys": {
+      "kind": "execution",
+      "digest": "075bf2c3adc6c21fce1d2c48ea2c805c5cbbc21ed76357432bedef2d27213521",
+      "reason": "Limits native input registration to visible fields in the original panel or library and its loaded reader."
+    },
+    "internal/feature/palette/native_report.go:SourceFields": {
+      "kind": "execution",
+      "digest": "d925e172a9a2f526acbe58dbc87a2046d5c93500884b8c4b0478f6bb490168a7",
+      "reason": "Pairs one source edit with the reading and identity of its original editor in the same command."
+    },
+    "internal/feature/palette/native_report.go:SourceResult": {
+      "kind": "execution",
+      "digest": "2817a5ec9aa997f937a252ef31e0fcf194afbf32e5fd2aee7bc1937a2da8d79f",
+      "reason": "Only a completed result without a command error accepts native input."
+    },
+    "internal/feature/palette/display.go:IconNames": {
+      "kind": "execution",
+      "digest": "3bd432c338eb1d9bfa35ad3b18c2a744eb2c5987eb8fde913602d81c17d0cb7f",
+      "reason": "Lists the icon keys required by command components without retaining host images."
+    },
+    "internal/feature/palette/display.go:Labels": {
+      "kind": "execution",
+      "digest": "75f78d30054ddb690d3eb03cdd212363e5969e13d293286a2a3b3bce31e8c393",
+      "reason": "Builds detached localized captions for the registered command window actions and reader components."
+    },
+    "internal/feature/palette/display.go:PanelToken": {
+      "kind": "execution",
+      "digest": "4466541772331f2fb4f04a85529bd2adbb135df8517297d09c58fc0287b89922",
+      "reason": "Binds the panel scene to its exact session, run, form, result, owner and execution context."
+    },
+    "internal/feature/palette/display.go:ReaderDisplay.Describe": {
+      "kind": "execution",
+      "digest": "cbbbabf5d4f962b84daec8146310b297d607cda37f47c69a8ef268c80a7e317c",
+      "reason": "Uses read-only output styling for results and binds focus only to the matching mounted reader."
+    },
+    "internal/feature/palette/display.go:ReaderDisplay.FieldKey": {
+      "kind": "execution",
+      "digest": "69dd4d2d739235bb75a2819825990b8d20e16bac66ffb2c4a0fb30d91e2875f4",
+      "reason": "Preserves the reader namespace, owner, source, side and input kind in a field identity. Shares the reader identity encoder with log, page and command mounts."
+    },
+    "internal/feature/palette/library_display.go:Window.ProjectLibrary": {
+      "kind": "execution",
+      "digest": "a02fd8f9943c1e78f373bfb98cf430f063f08e78a2ecbd14448227029c3260b4",
+      "reason": "Joins the original library token and catalog with its detached editing draft. Only the selected editor is mounted."
+    },
+    "internal/feature/palette/library_display.go:Window.describeEditor": {
+      "kind": "execution",
+      "digest": "808924f8c6d6981413b59fcdaa5fb51b9f588655451797380d53cd634849d09d",
+      "reason": "Calculates save and run eligibility, line numbers and normalized diagnostic offsets from the same draft and registry."
+    },
+    "internal/feature/palette/library_display.go:Window.describeUser": {
+      "kind": "execution",
+      "digest": "8a1d8175b407b68cf11114e8d70dea9158564473b2771a57e0739399f4205946",
+      "reason": "Derives the archive, restore, copy and open affordances from records, dependents, drafts and availability."
+    },
+    "internal/feature/palette/library_display.go:describeBuiltin": {
+      "kind": "execution",
+      "digest": "a55548e1f212c4be0bbf7890d33a41cee63758b8259d11f8858ed2fc452fe60b",
+      "reason": "Presents the registered schema, context, undo policy and current insertion target without executing a command."
+    },
+    "internal/feature/palette/library_display.go:libraryRows": {
+      "kind": "execution",
+      "digest": "19c4aa6f21fead3a110b4870bc8299b196dde9510306b1930d9b1c2b57061c9d",
+      "reason": "Retains query, reading versions, filters and selected identity on the matched command rows. Reserves the known filter counts without sharing buffers between projections."
+    },
+    "internal/feature/palette/observation.go:ExecutionContext": {
+      "kind": "execution",
+      "digest": "5b110a301408824b7972ab59c77617f46c3310b3d5f3dac7904fc7a9da53b6fc",
+      "reason": "Derives the target fingerprint while retaining the same observation's compact built-ins and dynamic user commands."
+    },
+    "internal/feature/palette/panel_display.go:FormDisplay.Fill": {
+      "kind": "execution",
+      "digest": "f51531ef792b888a701058c137a5a5c2206392ee6ce2f6f083094a0376e0b03d",
+      "reason": "Projects only visible parameters with their native input lifetimes and candidates. An unavailable definition cannot construct a request."
+    },
+    "internal/feature/palette/panel_display.go:PanelDisplay.Describe": {
+      "kind": "execution",
+      "digest": "d28eb09ea67b70d900dfd591ba77346c20028819235e3d3ab32c1167393492ae",
+      "reason": "Formats the current scope, result status, preview limits, reading and choices from the captured command panel."
+    },
+    "internal/feature/sequence/caption.go:Run.PanelProgress": {
+      "kind": "execution",
+      "digest": "153e7f0cb26cd5bc5a2b695dbf71648f64fcdab3a040eef31011e21c0d557067",
+      "reason": "Projects status, step totals and cancel target from one run."
+    },
+    "internal/app/draft_commands.go:*App.draftSources": {
+      "kind": "execution",
+      "digest": "2d969293ba3767b83f7d95d736f962f1d68c17a673099580c6e6daae1d1bb885",
+      "reason": "Binds read-only catalog, theme and connection values without passing controllers or draft writers into the projection. Uses a small synchronous value reader to avoid allocating six closures per workspace observation."
+    },
+    "internal/feature/panels/draft_view.go:DraftSources[S, E].All": {
+      "kind": "execution",
+      "digest": "9db6fe1e4215865384599cdb548760384a89aa2c28349e8e5c8bf125d2290561",
+      "reason": "Reads the five draft contracts through the same per-target projection as command validation."
+    },
+    "internal/feature/panels/draft_view.go:DraftSources[S, E].Read": {
+      "kind": "execution",
+      "digest": "7595cafbbdd8e07589bc9ab2df4ae6adf4c3b2b6f25bef0521ff786803ae6824",
+      "reason": "Resolves the target and field set for each owner, preserving compound profile IDs and the theme's own token."
+    },
+    "internal/feature/panels/draft_view.go:PrepareDraft": {
+      "kind": "execution",
+      "digest": "f042d9251c92050d96b5c8963df6551f6b48caa739064b837096d9271836fd6f",
+      "reason": "Uses the validated path or typed SSH replacement to compute detached before and after facts, including visibility and key equality."
+    },
+    "internal/feature/panels/draft_view.go:draftForm": {
+      "kind": "execution",
+      "digest": "4180a5d90ae1fb76f72a277b82e57761091f08b3c5a8904aa4ce0816e84104b9",
+      "reason": "Derives a draft token and key from the same value and clones the editable field names."
+    },
+    "internal/feature/panels/follow.go:*Follow.DismissActivity": {
+      "kind": "execution",
+      "digest": "8f5f126759b4acdd38a5f3a9b64378d36b0345d166d34c006de1d8b1f720a1d4",
+      "reason": "Requires an opened utility or completed navigation to a ready page. A new activity session cannot inherit the close."
+    },
+    "internal/feature/panels/follow.go:*Follow.DismissNavigator": {
+      "kind": "execution",
+      "digest": "b3d4c5e10d8305152c571f002ccd3b97191c765e16f6995fe0c12eb5f10d7511",
+      "reason": "Consumes only a committed import or export against the original open navigator revision, query and category."
+    },
+    "internal/feature/panels/follow.go:*Follow.DismissSettings": {
+      "kind": "execution",
+      "digest": "d1e2b3ee50bf6a57993b60c11b9ade66737329dc4cd7783e0f8ca4e765d068cc",
+      "reason": "A utility opening spends one dismissal for the same admitted settings session."
+    },
+    "internal/feature/panels/follow.go:*Follow.Next": {
+      "kind": "execution",
+      "digest": "f0b5b21662876130f74913f4f35406ef06cc0340517bb56d402e66baffa8a1dd",
+      "reason": "Advances the execution-local cursor before any nested publication can re-enter it."
+    },
+    "internal/feature/panels/follow.go:Admit": {
+      "kind": "execution",
+      "digest": "b8ba10144c96193314b1aa4ac87f250f862f4f30320eeea6c7b1400abc55b49c",
+      "reason": "Captures visible window identities at admission and arms the navigator only for a dismissing source."
+    },
+    "internal/feature/panels/follow.go:BindReplay": {
+      "kind": "execution",
+      "digest": "5d2ff6811422fa207c43d0ad19c4a17853928a78cd332fe6d78bcbde19ddd9d7",
+      "reason": "Binds filter, revision and page guard from the admitted search."
+    },
+    "internal/feature/panels/follow.go:FollowReplay": {
+      "kind": "execution",
+      "digest": "5883913fdc82be4ffd65e43f7d0c2a9810f6ac22df4f660c200de977fe9ff8b9",
+      "reason": "Limits automatic dismissal of the original search to the registered replay command."
+    },
+    "internal/feature/panels/follow.go:OpenedUtility": {
+      "kind": "execution",
+      "digest": "7d5564fefb0fbf697e7709ed33c512b984e7de94bf39fdadf1a30dfc53e1b379",
+      "reason": "Recognizes committed visible updates or diagnostics including the separate diagnostics console fact."
+    },
+    "internal/feature/panels/follow.go:Replay.Match": {
+      "kind": "execution",
+      "digest": "d6f87bfc8e21334759ad62f7b58960a1f2731af6eec9a0a7f0bdc28c35f18f75",
+      "reason": "Returns the original guard only with an explicit check of the open filter and revision."
+    },
+    "internal/feature/panels/follow.go:ReplayReady": {
+      "kind": "execution",
+      "digest": "f42a81ee060b04492b5f650b0478c9f978d907458dac214a7c8f23b7a43118ba",
+      "reason": "Requires a ready body fact on a body-ready receipt before replay can close the search."
+    },
+    "internal/feature/panels/follow.go:navigationPanelCommand": {
+      "kind": "execution",
+      "digest": "3feb86121e4012bcc653ef21cfd8b1693a4834a5603d5e37054f44d8d85f08ed",
+      "reason": "Enumerates the navigation commands eligible for a subsequent activity dismissal."
+    },
+    "internal/feature/settings/toolbar.go:UseEffect": {
+      "kind": "execution",
+      "digest": "1d16e081dfc900b59f520ee184d9f00a60cc36522fdeefcfbbe3761bb2ae4780",
+      "reason": "Learns only a confirmed opening or refresh of the exact registered opener's visible panel or console."
+    },
+    "internal/app/panel_open_commands.go:*App.commandSite": {
+      "kind": "execution",
+      "digest": "dea6d5f81bde60f82a3bb44f88d9a1b4ce3cb3d73b315f7dd61c2159adb74709",
+      "reason": "Observes catalog cancellation and version query focus without changing their live owners."
+    },
+    "internal/app/panel_open_commands.go:*App.diagnosticJobs": {
+      "kind": "execution",
+      "digest": "b8287a6fd8205353c2fead9e9ceeaec83106a7b3c5421e0088f041ecd6c40e07",
+      "reason": "Copies just the two original diagnostic generations and busy flags."
+    },
+    "internal/app/panel_open_commands.go:*App.observedPanel": {
+      "kind": "execution",
+      "digest": "d605bcebcebda63eb594fb511cc6425ecfdaf2e5bb9f22c215fe42b620d3c158",
+      "reason": "Supplies a detached panel summary for the guarded opening and its companion dismissals."
+    },
+    "internal/feature/palette/change.go:Presentation.Place": {
+      "kind": "execution",
+      "digest": "1caf2b9715255f111b1e608af6063d26a0d5718a4066abbb2fcdb40c78485d61",
+      "reason": "Applies the prepared page, output, removal, edit and find requests in order without retaining a native port."
+    },
+    "internal/feature/panels/opening.go:OpenContext.Key": {
+      "kind": "execution",
+      "digest": "98fef4684850849a4778448462851483f7ca0c12dc523ca7a69e90c047a82e51",
+      "reason": "Includes every dismissal, original store, diagnostic generation and panel-specific owner in the unchanged opening fingerprint."
+    },
+    "internal/feature/panels/opening.go:Opening.FillSettings": {
+      "kind": "execution",
+      "digest": "a5f4b743570debd7948aa5ffd24c9f69e37531025348cec55c58d4515a879b8d",
+      "reason": "Only a newly opened settings panel may start a fresh draft."
+    },
+    "internal/feature/updates/engine.go:*Engine.Opening": {
+      "kind": "execution",
+      "digest": "5b5e7eb330e4927f29d0a9d054fefff8fad4a4402836db7ce8442fe95caf666f",
+      "reason": "Reports the current transaction and permits a journal read only with an idle manager and no running installation."
+    },
+    "internal/feature/updates/engine.go:*Engine.OpeningKey": {
+      "kind": "execution",
+      "digest": "24b5bdea44b8c7e37f6b8c8c0ea7d03ce7ff7fcc99de22543ce98f11f1ad9fde",
+      "reason": "Protects the observed transaction, manager, slot generation and installation state as an opening identity."
+    },
+    "internal/feature/about/actions.go:State.AfterAction": {
+      "kind": "execution",
+      "digest": "4eca263cf0cc7923e59325038b2aa13fec8831eaa65cea8faeae0661ae8cf553",
+      "reason": "Retains the command failure or clears it on success for this window."
+    },
+    "internal/feature/about/actions.go:State.ResolveAction": {
+      "kind": "execution",
+      "digest": "a2ce7ea652da06cc60386c2bdc968de2aa6c354a32fc66cc7f84ce3eeffd58ab",
+      "reason": "Checks open state, scene, run token and offered key with the exact source before constructing an About link or close command."
+    },
+    "internal/feature/panels/management.go:Management.Destination": {
+      "kind": "execution",
+      "digest": "42829ffce7e686d16fbfa975905152d846c63f999cc633c2e9458b72f0c7a2a2",
+      "reason": "Chooses the visible foreground section without adopting another window when the selected owner is gone."
+    },
+    "internal/feature/panels/management_action.go:ManagementEvent.Decide": {
+      "kind": "execution",
+      "digest": "fe63a8a85ba6c32990ab47d92c79d64aead70ae9045826786977150366fd5557",
+      "reason": "Prioritizes closing and section changes. Binds discard and grant changes to the rendered identity and revision and rejects missing or revoked targets."
+    },
+    "internal/feature/updates/backup.go:Backup.StateFiles": {
+      "kind": "execution",
+      "digest": "33e5d9ed1eaa48f04ddb133832af6bf09a8c2ef8d3ff30a848db8c7b50e091cd",
+      "reason": "Builds the five ordered backup entries at the original update checkpoint, preserves normal bounds and opaque catalog bytes, and rejects an unavailable collaboration snapshot."
+    },
+    "internal/feature/updates/view.go:Panel.ResolveAction": {
+      "kind": "execution",
+      "digest": "9f85547e63b1c17d2429998f4e0bde6d89d928eacc966d29a003ca577e09cbae",
+      "reason": "Authorizes the reported source before resolving the original panel, key and transaction token."
+    },
+    "internal/feature/updates/view.go:State.ActionError": {
+      "kind": "execution",
+      "digest": "0e3bf193df4d26487c1ccac6e054b6d5329463fb58aaa409129d65eadaa2aa13",
+      "reason": "Returns the same nonempty failure as the original command report."
+    },
+    "internal/feature/updates/view.go:State.AfterAction": {
+      "kind": "execution",
+      "digest": "4cacf7dfc0d8297ff14ca101a264be664165be825bb8505abc1ce4b697db54bd",
+      "reason": "Binds the action outcome to its source window session even if the command switched the active window."
+    },
+    "internal/feature/connections/submission.go:SubmittedSettings": {
+      "kind": "execution",
+      "digest": "c917a3a9586bd03b08d0be8951c8bfd5ab51b6f4c5374181e1bd12f9e43698f1",
+      "reason": "Applies the submitted form and resolved executable to current preferences. Only a successful write prepares reading, installs the new value and closes the captured settings session before settlement."
+    },
+    "internal/feature/export/artifact.go:OriginFor": {
+      "kind": "execution",
+      "digest": "44d4febb79cf0701cb295aee32811c65e643c4988f6498783ddf5f69ba1a3049",
+      "reason": "Computes reading, single revision and commit-list eligibility and retrieves only the exact target from the offered history."
+    },
+    "internal/feature/search/records.go:RememberAt": {
+      "kind": "execution",
+      "digest": "516e3b92a7b9b727bd12963a729f49153facc9339adc2f190ce7b770bbcfc66c",
+      "reason": "Clones the outer list index and replaces only this repository with the retained and deduplicated records."
+    },
+    "internal/feature/settings/view.go:CLIObservation.Describe": {
+      "kind": "execution",
+      "digest": "bc90dfb6c3e994636975d8cd9605f62a980a0a37632b6a7b3d5f582fdc9751c6",
+      "reason": "Derives localized connection and usage status and reads a preview only when the owning report is visible."
+    },
+    "internal/app/keyboard_host.go:*App.observedFocus": {
+      "kind": "execution",
+      "digest": "d669f4c578c3aa51f4a163f723ec2cecdc3edb3b11489115c2c8401128c9a926",
+      "reason": "Binds only the mounted keyboard reader and the pending workspace restoration key."
+    },
+    "internal/feature/body/state.go:State.HasModule": {
+      "kind": "execution",
+      "digest": "7ca64595d1d93fee04bc2446d57a339fb3afeba2167ed719a0d7296cada76ccc",
+      "reason": "Read-only presence check for keyboard availability without borrowing or copying module data."
+    },
+    "internal/feature/keyboard/components.go:Components.PageTargets": {
+      "kind": "execution",
+      "digest": "4c7b99472f681b03c706531c718af2ba2c2ed38ad0ba4182c1815cfa735e5293",
+      "reason": "Maps list traits and focus to ordered page bindings without retaining native targets."
+    },
+    "internal/feature/keyboard/components.go:Components.Sidebar": {
+      "kind": "execution",
+      "digest": "6ee7a961d30986745dc1357b948d23628c0086d299354a74a3f4bd2420353ff4",
+      "reason": "Requires a visible workspace with an available repository and a visible sidebar."
+    },
+    "internal/feature/keyboard/components.go:VisibleComponents": {
+      "kind": "execution",
+      "digest": "f7b374ec11f147afa3ee41d3beccac508c607a8c1f4262fb952eb8c8c915d57b",
+      "reason": "Selects native component groups independently for the workspace, log detail and command windows."
+    },
+    "internal/feature/keyboard/observation.go:Focus.Restorable": {
+      "kind": "execution",
+      "digest": "6bd5564db97272b01bba5922aa006c37ed174da73a60bc7cc96ed7829650553c",
+      "reason": "Defers only covered page and repository keys and leaves the saved focus unchanged."
+    },
+    "internal/feature/keyboard/observation.go:FocusSite.Identity": {
+      "kind": "execution",
+      "digest": "5b2f83829456016b22a9607b4447172a04fdfbb9b0d7443dcaaef8d1e107bbd8",
+      "reason": "Preserves the original repository, incarnation and document identity for each focus target and rejects absent pages."
+    },
+    "internal/feature/keyboard/observation.go:ObserveFocus": {
+      "kind": "execution",
+      "digest": "bca5ffe05661e21de804b9c8833f65f2fb5dff4b42e9995678ab9eaf66a40db0",
+      "reason": "Pairs key and native context from one read while preserving the separately queued restoration."
+    },
+    "internal/feature/keyboard/observation.go:Place.WithPage": {
+      "kind": "execution",
+      "digest": "1960b7a520814f9654278d3580dd3ffbf1fb3f2c6a61bca3124cdbf294674583",
+      "reason": "Derives focus readiness from displayed list type, selection, restore and read state, with only the selected preview resolved."
+    },
+    "internal/app/command_sequence_context.go:sequenceWorkspace": {
+      "kind": "execution",
+      "digest": "1d042c07f6a1407ece8bfa9155fbe1e7cd87336b2af4ed873ab6faba29070167",
+      "reason": "Reads the committed workspace fact into a detached presence, repository and page identity."
+    },
+    "internal/app/command_sequence_model.go:*App.sequenceAdmission": {
+      "kind": "execution",
+      "digest": "e03e60d1d9cf022598112b28b1921d640cf4ede8c43987ef745995d769318373",
+      "reason": "Supplies the registered schemas and saved catalog together with original closing and live invocation counts."
+    },
+    "internal/app/command_sequence_execution.go:sequenceBridge.Await": {
+      "kind": "execution",
+      "digest": "29258810050c2ba9bcc7297d9e7f3997bec25b6fc701be978b513bc63b80eb0a",
+      "reason": "Retains the actual command for the exact request ID and chains the prior terminal callback before scheduling a wake."
+    },
+    "internal/app/command_sequence_execution.go:sequenceBridge.CancelChild": {
+      "kind": "execution",
+      "digest": "aa35d21ac46f6308a68239199f74027be7796bc199d930ed131388153aa7f0da",
+      "reason": "Stops jobs only for the original active execution, cancels that child and reports its real terminal result."
+    },
+    "internal/app/command_sequence_execution.go:sequenceBridge.CloseFrame": {
+      "kind": "execution",
+      "digest": "68f581baa4096774f9e71ccb41254bf45464ecc5e879bd0e982932825c9916fc",
+      "reason": "Rejects stale frame identifiers before closing the matching anchor, preserving the completed detached result on its own execution."
+    },
+    "internal/app/command_sequence_execution.go:sequenceBridge.Closing": {
+      "kind": "execution",
+      "digest": "151c9129952c072095434d8b31ee2c1a84a4b7d9261d83eae7a4f19852d06ac9",
+      "reason": "Exposes only the application closing flag to the live driver."
+    },
+    "internal/app/command_sequence_execution.go:sequenceBridge.Committed": {
+      "kind": "execution",
+      "digest": "6cba10ee7b8220e195106570050f432d483408d59119fb02a36a62d7421b9b47",
+      "reason": "Copies the actual committed token separately to each original active frame."
+    },
+    "internal/app/command_sequence_execution.go:sequenceBridge.Complete": {
+      "kind": "execution",
+      "digest": "7b426a18eba7f241b8b2d7c91c66abb6fe97b557d14cd7351eb727a48209b938",
+      "reason": "Binds terminal history publication to this invocation and its captured undo owner."
+    },
+    "internal/app/command_sequence_execution.go:sequenceBridge.Invoke": {
+      "kind": "execution",
+      "digest": "45c77d11b99fa91a8e6dc31435c473027e7e10aa351da655007efd96353daad7",
+      "reason": "Passes the prepared leaf solely to the guarded command dispatcher for this run."
+    },
+    "internal/app/command_sequence_execution.go:sequenceBridge.Observe": {
+      "kind": "execution",
+      "digest": "1c80bca82cc5a09a1067c481928b472a29417c67fb72bf7351cb97c5c02cc562",
+      "reason": "Observes one UI token and origin and allocates a fresh identity for a nested invocation."
+    },
+    "internal/app/command_sequence_execution.go:sequenceBridge.OpenFrame": {
+      "kind": "execution",
+      "digest": "502ca3ed20fd4419946810db70f5b91c9e65b452f5c2b4e5711a387ef3ec7934",
+      "reason": "Binds the frame label, action record and live barrier without handing an execution to the feature."
+    },
+    "internal/app/command_sequence_execution.go:sequenceBridge.Post": {
+      "kind": "execution",
+      "digest": "f2f42088151aa09f56de56b71f6814cde0a2b50dbed513b355554727ee6fc828",
+      "reason": "Uses the existing application callback, native update or synchronous fixture to deliver a single scheduled wake."
+    },
+    "internal/app/command_sequence_execution.go:sequenceBridge.Result": {
+      "kind": "execution",
+      "digest": "b3036d856b3f379ff78a0b137615107025f91dc28913122f8ade7ce021be2a00",
+      "reason": "Returns a leaf result only after its tasks terminate and clears the active binding."
+    },
+    "internal/app/command_sequence_execution.go:sequenceBridge.Workspace": {
+      "kind": "execution",
+      "digest": "7d8198e85ead4639542bbe7946b49068c9f2a7addf23912271a555e0cb1da8e2",
+      "reason": "Reads only the committed workspace destination for the current step's outputs."
+    },
+    "internal/feature/sequence/admission.go:Admission.Disabled": {
+      "kind": "execution",
+      "digest": "d91dff1c85f8e07638fa6b9c13a342addb80dd5270d9ba5bd99f7ba80a37a653",
+      "reason": "Uses the shared closing, capacity and definition checks, with distinct translations for eligibility and schema issues."
+    },
+    "internal/feature/sequence/admission.go:Admission.Prepare": {
+      "kind": "execution",
+      "digest": "bfb808a4b2404e9cafd62fda5925016860043d1a3c4d6856cbcc308edab0f530",
+      "reason": "Freezes and validates the complete definition graph including reversibility before parsing typed inputs. Preserves the original rejection codes."
+    },
+    "internal/feature/sequence/admission.go:Admission.blocked": {
+      "kind": "execution",
+      "digest": "2f8a1854d15e3d2e2dcbfff0ae34f889cb2806ab51b1191b0691253ad76f6881",
+      "reason": "Closing takes precedence over the limit on concurrent live sequences."
+    },
+    "internal/feature/sequence/admission.go:Admission.freeze": {
+      "kind": "execution",
+      "digest": "692a724c8a07c645425b2cba4077b9b6be9c856cebb2e2e52abe2d282444f140",
+      "reason": "Uses the registered schemas, saved definitions and current undo capacity to freeze an invocation."
+    },
+    "internal/feature/sequence/admission.go:CheckInverse": {
+      "kind": "execution",
+      "digest": "e9bc74b856845cd802b2b28e56b41b495943681777e3bda92e6bcb7dbf13778b",
+      "reason": "Requires the original owner and matching retained entry at each step and rejects an intervening stack edit."
+    },
+    "internal/feature/sequence/admission.go:InverseSteps": {
+      "kind": "execution",
+      "digest": "6377a4fa9b1b8c58296de2cfeb0e69561f7bd77c976100173496ac83dc8e82b7",
+      "reason": "Builds ordered undo or redo steps from group metadata without importing payloads or replaying the original definition."
+    },
+    "internal/feature/sequence/admission.go:Prepared.Grouped": {
+      "kind": "execution",
+      "digest": "c91272259235beae8ee8be3bbb4d4f12f46dd606614ea356fc5f382f1a039e3f",
+      "reason": "Reads the captured root undo policy before the host binds its owner."
+    },
+    "internal/feature/sequence/admission.go:Prepared.ID": {
+      "kind": "execution",
+      "digest": "7b3de2e498a93e47e6be3cb57d817d7ba3c7077719999d9081f859e0eccc5380",
+      "reason": "Reports only the immutable definition identifier of an admitted plan."
+    },
+    "internal/feature/sequence/effects.go:DestinationOf": {
+      "kind": "execution",
+      "digest": "61fcc6bbee99c565901d03a52df056182606e63ac728eb0d514de1867665ee93",
+      "reason": "Resolves page and repository from the actual destination, lifecycle and explicit workspace facts, preserving owner change conditions."
+    },
+    "internal/feature/sequence/effects.go:MarkPaired": {
+      "kind": "execution",
+      "digest": "a7c67d388eab6aa262aa5950649dc4f5df5c3a40a6d4fd485381af60330bc8e4",
+      "reason": "Updates only a matching detached summary for a paired write with a root request ID."
+    },
+    "internal/feature/sequence/effects.go:hasEffects": {
+      "kind": "execution",
+      "digest": "3bbed661dca84497dc55c3682670d791a5c6d9dd5d9168ec25e48552846cd740",
+      "reason": "Counts only undo or redo publications for inverse groups. Other steps keep the original receipts or committed token rule."
+    },
+    "internal/feature/sequence/effects.go:markStepEffect": {
+      "kind": "execution",
+      "digest": "e9004dea656265c42ed065945c6b6ffc0144081583c322d5fd7f2fff84699857",
+      "reason": "Marks the original step and its bounded parent chain without inventing completion, status or receipts."
+    },
+    "internal/feature/sequence/effects.go:outputs": {
+      "kind": "execution",
+      "digest": "e652090f230241714ebeb0f77ef59916daec5e1b572306c1d3e398210a6e370b",
+      "reason": "Derives outputs in publication order from the actual leaf result and its receipts."
+    },
+    "internal/feature/sequence/effects.go:writeOutputs": {
+      "kind": "execution",
+      "digest": "c9643b40f0307d3cc39b8b9a547b8d689e67bec454e958091feb0f60ae840c9e",
+      "reason": "Preserves workspace precedence, explicit empty owners and cursor or single-object commit identity."
+    },
+    "internal/feature/sequence/target.go:CheckGroup": {
+      "kind": "execution",
+      "digest": "2f0a56ae804d7dafdbe101af68d29cccea3cdc6147d13ba085420b2f4aab031a",
+      "reason": "Checks reversible parameter constraints and disallows a group crossing its original repository."
+    },
+    "internal/feature/sequence/target.go:Owners[R, P, C].Resolve": {
+      "kind": "execution",
+      "digest": "31d72319295a01b1df03d4b352bd505edc6842f155d9dfda6ad91e3a6c691d59",
+      "reason": "Resolves captured owner identities, rejects ambiguity or replacement, and fills only declared fields before enforcing foreground requirements."
+    },
+    "internal/feature/sequence/target.go:Scope.pageScoped": {
+      "kind": "execution",
+      "digest": "434007029d46571feb763dff25b1288d39fde19fa83b2745f30ba6ef93735459",
+      "reason": "Decodes the panel, scope and kind only for the registered page ownership predicate."
+    },
+    "internal/feature/sequence/advance.go:*Driver.Drive": {
+      "kind": "execution",
+      "digest": "ed7e61b97dac0a3aad7690f0547060b57f159c46aad7ca7227327c367fa9bc19",
+      "reason": "Advances the captured stack on the owner thread with stop, reentry, closing and pending task guards."
+    },
+    "internal/feature/sequence/advance.go:*Driver.Schedule": {
+      "kind": "execution",
+      "digest": "24163b903f0f1ce05a0822fa576c0c5a7467ad3fd430ef2989331fdab67706c5",
+      "reason": "Coalesces terminal notifications and ignores stale queued callbacks after a run has stopped."
+    },
+    "internal/feature/sequence/advance.go:*Driver.advance": {
+      "kind": "execution",
+      "digest": "4a55c343cb183b8e4c746f90bc368cd9686e4e244718194febcaf9f85465ff72",
+      "reason": "Resolves typed bindings, admits nested frames or a single leaf, rejects missing retained identities and waits for all required tasks."
+    },
+    "internal/feature/sequence/advance.go:*Driver.pop": {
+      "kind": "execution",
+      "digest": "0cb2379e5f0393d6eda8b1480fb80c323712f6741ace7aa7cdf92f6618394ae9",
+      "reason": "Completes the actual frame, transfers a cloned final output map with its parent identity and advances the waiting parent once."
+    },
+    "internal/feature/sequence/advance.go:*Driver.resume": {
+      "kind": "execution",
+      "digest": "b282ff3e6c09624aaca872c995b382f2c12896de99d0d11a2df7dbe1f7188942",
+      "reason": "Consumes a terminal child only once, propagating status, actual effects, committed token and declared outputs before another step can start."
+    },
+    "internal/feature/sequence/driver.go:*Driver.Capture": {
+      "kind": "execution",
+      "digest": "e90a34ed0887998f6a83c855410c18650096ddb747b80f58e7f00fa6a63a360d",
+      "reason": "At publication marks only real step effects and passes committed tokens to the original barriers through the bound coordinator."
+    },
+    "internal/feature/sequence/driver.go:*Driver.Released": {
+      "kind": "execution",
+      "digest": "49609381e264ec4f3d65064b81851ad51c47128521357e7016b5d8be50ab48a8",
+      "reason": "Reports whether the transient driver has dropped its frozen plan, frames and pending child index."
+    },
+    "internal/feature/sequence/driver.go:*Driver.Snapshot": {
+      "kind": "execution",
+      "digest": "4f3f9f7e17e68b4512e6a73f8356a5e47cd726fd0d01c52c7055ae6e67a2839e",
+      "reason": "Deep-clones the public run, including nested steps, errors, definitions and outputs."
+    },
+    "internal/feature/sequence/driver.go:*Driver.Start": {
+      "kind": "execution",
+      "digest": "514bdc49f96dba2da55edcd6b76709f71ad05d26450d954e31355a990f7708f8",
+      "reason": "Requires the original plan and root request on an unused driver before recording the root frame."
+    },
+    "internal/feature/sequence/driver.go:*Driver.Stopped": {
+      "kind": "execution",
+      "digest": "7f8795a6c357b08845e8e806d9e0579c876e0f165dc8faf098cc2018a8eb1f02",
+      "reason": "Read-only liveness check for attributing a publication to the active ancestors."
+    },
+    "internal/feature/sequence/driver.go:*Driver.newFrame": {
+      "kind": "execution",
+      "digest": "8382d2f595af939c38b80afc49eb78fbf4e7aa71fa697841e8a987149f9ca215",
+      "reason": "Selects root or nested source and replay label, serializes inputs and retains only the resulting request and action IDs."
+    },
+    "internal/feature/sequence/driver.go:Prepared.NewDriver": {
+      "kind": "execution",
+      "digest": "72823f25f95ab0b45e6871e1b2b8d0e9b51784a90483b55ad45b7bded897904e",
+      "reason": "Rechecks the live limit and closing flag, then initializes the timed summary and revisions from the original frozen graph."
+    },
+    "internal/feature/sequence/driver.go:ReportLive": {
+      "kind": "execution",
+      "digest": "148796de3341e59dc5fa070ec25b77c3bb1a696df795ab178589281b0047daca",
+      "reason": "Uses the sorted report builder to clone all live and historical results exactly once."
+    },
+    "internal/feature/sequence/driver.go:State.WithFinished": {
+      "kind": "execution",
+      "digest": "96a344c836ccd1ff14e914a73e24639815a70c74eeda80092bdfeff6418827c5",
+      "reason": "Appends a detached terminal result through the bounded history owner."
+    },
+    "internal/feature/sequence/finish.go:*Driver.Stop": {
+      "kind": "execution",
+      "digest": "6318a3169a7d3122a67bcd1ec76775c2e9b15ebedca365bee610b3440fc7764b",
+      "reason": "Marks stopped before cancellation, incorporates the final child receipt and unwinds partial or interrupted frames from leaf to root once."
+    },
+    "internal/feature/sequence/finish.go:*Driver.finish": {
+      "kind": "execution",
+      "digest": "4c0a4245ad3bd1b2ab2a9eb250c3d53798ff2cc4ba14dfad0ccdbbb00c915a3b",
+      "reason": "Reports the terminal outcome and sealing decision and drops the transient graph, pending index and stack."
+    },
+    "internal/feature/sequence/finish.go:*Driver.finishFrame": {
+      "kind": "execution",
+      "digest": "1399d47e8238e8b9d24e2a399a0b45996c0759f00adde0839319a0f2b131b2de",
+      "reason": "Isolates the subtree, effect and failure cause of each completed frame and submits the terminal summary only to its matching live barrier."
+    },
+    "internal/cmdexec/address.go:ReaderFieldKey": {
+      "kind": "execution",
+      "digest": "5008cd492dea2ac22942467f20a8cf7d86c20b7ea8c3f172c8a20179c83f9f3f",
+      "reason": "Derives the saved reader component identity from the original ordered address and kind. Page fields keep their region suffix, including distinct diff sides."
+    },
+    "internal/feature/panels/opening.go:OpenEffects.Publication": {
+      "kind": "execution",
+      "digest": "08dfc0883eb28eb0abbaef503ea4096819c0edfc35ce1727ceedf6533fc38918",
+      "reason": "Computes cancellations, existing version focus, form, show and dismissal effects and their matching installation choices from the same captured inputs."
+    },
+    "internal/app/draft_commands.go:draftReader.Entry": {
+      "kind": "execution",
+      "digest": "4473a4400e04031bd2e1eda5aeb9282a5e350600593c52957b01478fe6152672",
+      "reason": "Reads the selected catalog draft and its exact key without returning a catalog engine."
+    },
+    "internal/app/draft_commands.go:draftReader.Local": {
+      "kind": "execution",
+      "digest": "494aa72bd6ece8250f23b598a083a160ec275a99ea630afa4c4008c47c0ac0ca",
+      "reason": "Reads only the current repository path from catalog state."
+    },
+    "internal/app/draft_commands.go:draftReader.Profile": {
+      "kind": "execution",
+      "digest": "3794d6b63cb6d8a23e6c9a78c7b0acfa89b1fdcd3ce65c284c4c2f0dcc31febb",
+      "reason": "Resolves the captured connection profile identified by its kind and key."
+    },
+    "internal/app/draft_commands.go:draftReader.Run": {
+      "kind": "execution",
+      "digest": "e9ae82c4674eb5f7ee1e892f3c0e949eb55321e3c0f5e5f9805dbc17f6a32b27",
+      "reason": "Obtains the original command run for draft token construction."
+    },
+    "internal/app/draft_commands.go:draftReader.SSH": {
+      "kind": "execution",
+      "digest": "2feeb7c68d74c23c531481681299ba09e9779d2b49b6988b883c4c27ef7c939c",
+      "reason": "Supplies the current SSH form as a value, without applying it."
+    },
+    "internal/app/draft_commands.go:draftReader.Theme": {
+      "kind": "execution",
+      "digest": "493c814a79521dd787234446f0131c97d3b708806a1fa77b05a68d7f0f2599ce",
+      "reason": "Supplies the theme-owned target, token and key for the draft query."
+    },
+    "internal/feature/palette/candidates.go:pathSuggestions": {
+      "kind": "execution",
+      "digest": "0d2ef82bbf1ed427fe0bcba0cfc6c821d25bb7fcdd4ad2e0fbe47dadb36d00a8",
+      "reason": "Feeds only path values through the existing bounded ranking and exact-match logic."
+    },
+    "internal/feature/palette/specification.go:ShortcutAt": {
+      "kind": "execution",
+      "digest": "3bad41635a02a64f0243ed15b45c82230b84253d63ff123743e0002e3a589f34",
+      "reason": "Returns only the public labels and chord for the indexed usable record. Opaque, archived and invalid records remain unavailable."
     }
   },
   "commands": {

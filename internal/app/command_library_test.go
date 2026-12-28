@@ -158,7 +158,7 @@ func TestCommandLibraryWorkspaceRecoveryPreservesReadingAndDraftWithoutReplay(t 
 	if !reflect.DeepEqual(before, b.commandLibrary.Save()) || b.commandPanel.Value("query") != "unsubmitted search" || b.commandPanel.Open() || b.commands.Len() != 0 || p.primaryJob.Seq != seq {
 		t.Fatal("restore executed or lost state")
 	}
-	if a.commandLibraryToken() == b.commandLibraryToken() {
+	if a.commandWindow().LibraryToken() == b.commandWindow().LibraryToken() {
 		t.Fatal("restored runtime token reused")
 	}
 	// Owner is the application panel, independent of the active repository.

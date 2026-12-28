@@ -68,7 +68,7 @@ func TestOutputUsesTheOriginalResultAndReading(t *testing.T) {
 	}
 	v := h.proposed
 	before, after, kind, changed := v.Effect()
-	_, _, _, doc := v.Native()
+	doc := v.Native().Output
 	b, f := feature.PanelFact.In(before), feature.PanelFact.In(after)
 	if !v.Guarded() || !changed || kind != "command.output.applied" || !b.Visible || b.OutputExpanded || !f.OutputExpanded || f.Key != p.OutputKey() || b.OutputBytes != h.w.Output.Len() || doc == nil || f.OutputBytes != doc.Len() || f.Bytes != len(raw) || h.capture != "command-output" {
 		t.Fatal("facts were detached from the observed document")

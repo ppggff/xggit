@@ -123,7 +123,7 @@ func TestTitlebarUsageSaveFailureKeepsPrimaryFactAndDoesNotRetry(t *testing.T) {
 	}
 	// A later effect/query cannot silently retry the failed companion save.
 	e := a.commands.Execution(r.RequestID)
-	a.coordinateToolbarUse(e, cmdkernel.Effect{Kind: "panel.opened", After: cmdkernel.Target{Facts: cmdkernel.Facts{feature.PanelFact.Of(&feature.PanelSummary{Panel: "operations", Visible: true})}}})
+	a.coordinateToolbarUse(e, cmdkernel.Effect{Kind: "panel.opened", After: cmdkernel.Target{Facts: cmdkernel.Facts{feature.PanelFact.Of(&feature.PanelSummary{Panel: "operations", Visible: true})}}}, false)
 	if len(a.prefs.ToolbarUsage) != 0 || a.commands.Len() != 1 {
 		t.Fatal("terminal callback retried companion")
 	}
@@ -179,12 +179,12 @@ func TestTitlebarUsageIsCountedOncePerCommand(t *testing.T) {
 	r := a.ExecuteUICommand(a.pageCommandRequest("diagnostics.open", `{}`))
 	e := a.commands.Execution(r.RequestID)
 	shown := cmdkernel.Effect{Kind: "log.console.refreshed", After: cmdkernel.Target{Facts: cmdkernel.Facts{logs.ConsoleFact.Of(&logconsole.State{Open: true})}}}
-	a.coordinateToolbarUse(e, shown)
+	a.coordinateToolbarUse(e, shown, true)
 	if r.Status != "accepted" || a.prefs.ToolbarUsage["diagnostics.open"].Count != 1 {
 		t.Fatal(r.Status, a.prefs.ToolbarUsage)
 	}
 	awaitDiagnosticOwner(t, q)()
-	a.coordinateToolbarUse(e, shown)
+	a.coordinateToolbarUse(e, shown, true)
 	if a.prefs.ToolbarUsage["diagnostics.open"].Count != 1 {
 		t.Fatal("a command that has ended was counted")
 	}
@@ -214,7 +214,9 @@ func TestTitlebarUsageNeedsTheWindowThatTheCommandOpens(t *testing.T) {
 		{"diagnostics.open", "log.console.opened", nil, false},
 		{"diagnostics.open", "panel.opened", console(true), false},
 	} {
-		if got := toolbarUseEffect(c.command, cmdkernel.Effect{Kind: c.kind, After: cmdkernel.Target{Facts: c.after}}); got != c.used {
+		effect := cmdkernel.Effect{Kind: c.kind, After: cmdkernel.Target{Facts: c.after}}
+		console := logs.ConsoleFact.In(effect.After)
+		if got := settings.UseEffect(c.command, effect, console != nil && console.Open); got != c.used {
 			t.Error(c.command, c.kind, got)
 		}
 	}

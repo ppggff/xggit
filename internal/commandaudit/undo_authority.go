@@ -410,7 +410,7 @@ func pairedPreferenceSource(r *Report, rel string, file *ast.File) {
 		}
 		ast.Inspect(decl, func(n ast.Node) bool {
 			if id, ok := n.(*ast.Ident); ok {
-				if id.Name == "markSequenceStepEffect" && !(rel == owner && name == "markPairedSequenceEffect" || rel == "internal/app/command_sequence_context.go" && (name == "captureSequenceContext" || name == id.Name)) {
+				if id.Name == "markSequenceStepEffect" || id.Name == "MarkPaired" && !(rel == owner && name == "markPairedSequenceEffect" || rel == "internal/feature/sequence/effects.go" && fn != nil && fn.Name == id) {
 					r.Violations = append(r.Violations, "helper/restore captures sequence effect publisher: "+rel+":"+name)
 				}
 				if id.Name == "pairedPreferenceSnapshot" && !(ownedType || rel == owner && fn != nil && (name == "preparePairedPreferenceSnapshot" || name == "writePairedPreferenceSnapshot")) {

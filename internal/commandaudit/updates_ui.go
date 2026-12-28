@@ -10,6 +10,24 @@ import (
 func updatesUISource(r *Report, rel string, file *ast.File) {
 	view, model, host := strings.HasPrefix(rel, "internal/updatesui/"), strings.HasPrefix(rel, "internal/updatesview/"), rel == "internal/app/updates_host.go"
 	aboutHost := rel == "internal/app/about_host.go"
+	if rel == "internal/feature/about/actions.go" || rel == "internal/feature/updates/view.go" {
+		for _, decl := range file.Decls {
+			fn, ok := decl.(*ast.FuncDecl)
+			if !ok || fn.Name.Name != "ResolveAction" {
+				continue
+			}
+			required := []string{`action.Source != "button"`, `action.Source != "internal"`, "action.Kind != updatesview.Close", "p.Resolve(h, action.Kind, action.Scene, action.Token, action.Key)"}
+			if rel == "internal/feature/about/actions.go" {
+				required = []string{"!s.Open()", "v.Token != s.Token(run)", "action.Scene != v.Scene", "action.Token != v.Token", "action.Kind == v.Project.Kind", "action.Key == v.Project.Key", "action.Kind == v.Releases.Kind", "action.Key == v.Releases.Key", `action.Source == "link"`, "ProjectionToken: v.Token", "Target: action.Key, Token: v.Token"}
+			}
+			for _, text := range required {
+				if !strings.Contains(nodePublicationText(fn.Body), text) {
+					r.Violations = append(r.Violations, "updates action is not tied to its original control: "+rel)
+				}
+			}
+		}
+		return
+	}
 	if !view && !model && !host && !aboutHost {
 		return
 	}
@@ -37,9 +55,8 @@ func updatesUISource(r *Report, rel string, file *ast.File) {
 		fn, _ := decl.(*ast.FuncDecl)
 		if aboutHost && fn != nil {
 			required := map[string][]string{
-				"aboutAppMenu": {"a.invokeCommand(\"app.about\", \"menu\", cmdexec.Empty{})"},
-				"consumeAboutActions": {"v.Token != a.aboutToken()", "action.Scene != v.Scene", "action.Token != v.Token",
-					"action.Key == v.Project.Key", "action.Key == v.Releases.Key", "a.ExecuteUICommand(request)"},
+				"aboutAppMenu":        {"a.invokeCommand(\"app.about\", \"menu\", cmdexec.Empty{})"},
+				"consumeAboutActions": {"a.closing", "a.about.state.ResolveAction(a.commandRun(), frame.Values(), action)", "a.ExecuteUICommand(UICommandRequest{", "ID: command.ID", "Arguments: command.Arguments", "Source: action.Source", "a.about.state.AfterAction(result)"},
 			}
 			for _, text := range required[fn.Name.Name] {
 				if !strings.Contains(nodePublicationText(fn.Body), text) {
@@ -48,7 +65,7 @@ func updatesUISource(r *Report, rel string, file *ast.File) {
 			}
 		}
 		if host && fn != nil && fn.Name.Name == "consumeUpdatesActions" {
-			for _, text := range []string{"chosen, err := p.Resolve(a.updatesHost(), action.Kind, action.Scene, action.Token, action.Key)", "a.ExecuteUICommand(UICommandRequest{", "ID: chosen.Command", "json.RawMessage(chosen.Arguments)"} {
+			for _, text := range []string{"chosen, err := p.ResolveAction(a.updatesHost(), action)", "a.updates.State.AfterAction(session, result)", "Source: action.Source", "a.ExecuteUICommand(UICommandRequest{", "ID: chosen.Command", "json.RawMessage(chosen.Arguments)"} {
 				if !strings.Contains(nodePublicationText(fn.Body), text) {
 					issue("original panel or frozen action guard missing")
 				}

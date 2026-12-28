@@ -25,17 +25,13 @@ func (a *App) keyboardPlace() keyboard.Place {
 	if p == nil {
 		return v
 	}
-	v.Page, v.Kind, v.Restoring = p.id, p.kind, p.restorePending()
-	v.Commits, v.Unchosen, v.Loading = p.hasCommitTable(), hasHistory(p) && p.commit.OID == "", p.loadingSnapshot
-	v.Subset, v.Context = p.search.HasSubset(), p.search.Ready() && !p.searchJob.Busy && p.searchJob.Err == ""
-	v.Readable = !p.fileJob.Busy && !p.fileBody.Large() && p.fileBody.Module() == nil && p.files.Len() > 0 && p.fileJob.Err == ""
-	switch {
-	case p.preview == 0 && p.hasDiff():
-		v.Text = keyboard.Diff
-	case p.preview == 1 && p.hasSource():
-		v.Text = keyboard.Source
-	}
-	return v
+	return v.WithPage(keyboard.PageFacts{
+		ID: p.id, Kind: p.kind, Restoring: p.restorePending(),
+		Commits: p.hasCommitTable(), HasChoice: p.commit.OID != "", Loading: p.loadingSnapshot,
+		Subset: p.search.HasSubset(), ContextReady: p.search.Ready(), SearchBusy: p.searchJob.Busy, SearchFailed: p.searchJob.Err != "",
+		FileBusy: p.fileJob.Busy, Large: p.fileBody.Large(), Module: p.fileBody.HasModule(), HasFiles: p.files.Len() > 0, FileFailed: p.fileJob.Err != "",
+		Preview: p.preview,
+	}, p.hasDiff, p.hasSource)
 }
 
 // This is a mounted native target, independent of layout and caret geometry.
@@ -46,39 +42,19 @@ func (a *App) workspaceFocusIdentity(target, key string) string {
 		return ""
 	}
 	p := s.current()
-	value := struct {
-		Key, Source, Page, Document string
-		Epoch, Incarnation          uint64
-	}{Key: key, Source: s.repo.Identity(), Epoch: s.commandEpoch}
-	if target != "sidebar" && target != "sidebar-filter" {
-		if p == nil {
-			return ""
-		}
-		value.Page, value.Incarnation = p.id, p.commandInstance
-		if target == "content" {
-			doc := struct {
-				Document     string
-				File, Detail uint64
-				Preview      int
-			}{Document: a.fileBodyDocumentIdentity(p), File: p.fileJob.Seq, Detail: p.detailJob.Seq, Preview: p.preview}
-			value.Document = cmdkernel.Key(doc)
-		}
-		if target == "search-context" {
-			value.Document = cmdkernel.Key(struct {
-				Row, File string
-				Seq       uint64
-			}{fmt.Sprint(p.search.Row()), p.currentPath, p.searchJob.Seq})
-		}
+	site := keyboard.FocusSite{Source: s.repo.Identity(), Epoch: s.commandEpoch, HasPage: p != nil}
+	if p != nil {
+		site.Page, site.Incarnation = p.id, p.commandInstance
 	}
-	return cmdkernel.Key(value)
+	return site.Identity(target, key, func() keyboard.Content {
+		return keyboard.Content{Document: a.fileBodyDocumentIdentity(p), File: p.fileJob.Seq, Detail: p.detailJob.Seq, Preview: p.preview}
+	}, func() keyboard.SearchContext {
+		return keyboard.SearchContext{Row: fmt.Sprint(p.search.Row()), File: p.currentPath, Seq: p.searchJob.Seq}
+	})
 }
 
 func (a *App) keyboardSnapshot() keyboard.Summary {
-	focus := keyboard.Focus{Key: a.keyboardCurrent(), Context: a.keyboardContext()}
-	if a.resume != nil {
-		focus.Restoring = a.resume.restoreFocus
-	}
-	return a.keyboard.Summary(a.keyboardPlace(), focus, a.tr)
+	return a.keyboard.Summary(a.keyboardPlace(), a.observedFocus(), a.tr)
 }
 
 func (a *App) cancelKeyboardTransfer() {

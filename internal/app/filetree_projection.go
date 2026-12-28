@@ -121,7 +121,7 @@ func (a *App) fileTreeRowMenu(f fileTreeFrame, target string) ([]filetreeview.Me
 		if folder && value.Kind == "file-old-path" {
 			continue
 		}
-		items = append(items, item(text(value.Label), "clipboard.copy", fileMenuInput{Kind: value.Kind, Target: value.Target, Revision: clipboardKey(value.Text)}, false))
+		items = append(items, item(text(value.Label), "clipboard.copy", fileMenuInput{Kind: value.Kind, Target: value.Target, Revision: cmdkernel.Key(value.Text)}, false))
 	}
 	if folder || !ok {
 		return items, menu

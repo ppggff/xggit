@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"time"
@@ -113,4 +114,15 @@ func Describe(list []Record, id string) *Summary {
 		v.Present, v.Starred = true, list[i].Starred
 	}
 	return v
+}
+
+// RememberAt replaces one repository list without modifying the shared
+// settings value or dropping independent changes to other repositories.
+func RememberAt(lists map[string][]Record, key string, record Record, now time.Time) map[string][]Record {
+	next := maps.Clone(lists)
+	if next == nil {
+		next = map[string][]Record{}
+	}
+	next[key] = Remember(lists[key], record, now)
+	return next
 }

@@ -116,3 +116,13 @@ func (s State) withPosition(at stdwidgets.ListPosition) State {
 	s.position = at
 	return s
 }
+
+func FilterDefaults(v map[string]string, s State) {
+	v["query"], v["scope"], v["result"] = s.Query(), s.Scope(), s.Result()
+}
+func TargetDefaults(v map[string]string, s State, selecting bool) {
+	v["target"] = s.Expanded()
+	if selecting {
+		v["visible"] = "true"
+	}
+}

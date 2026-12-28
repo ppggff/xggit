@@ -9,18 +9,20 @@ import (
 	"xggit/internal/cmdexec"
 	"xggit/internal/feature"
 	"xggit/internal/feature/palette"
-	"xggit/internal/operation"
 )
 
 type paletteHost struct{ featureHost }
 
 func (h paletteHost) Window() palette.Window { return h.a.commandWindow() }
 func (a *App) commandWindow() palette.Window {
-	w := palette.Window{Book: a.commandBook.Book, Library: a.commandLibrary, Panel: a.commandPanel.State, Run: a.commandRun(), Registry: commandSchemas(), Text: a.tr, Stored: a.commandBook.store != nil, Storage: fmt.Sprintf("%p", a.commandBook.store)}
+	w := a.commandOutputWindow(a.commandRun())
+	return palette.Window{Panel: w.Panel, Run: w.Run, OutputID: w.OutputID, Output: w.Output, Book: a.commandBook.Book, Library: a.commandLibrary, Registry: commandSchemas(), Text: a.tr, Stored: a.commandBook.store != nil, Storage: fmt.Sprintf("%p", a.commandBook.store)}
+}
+func (a *App) commandOutputWindow(run string) palette.Window {
 	if doc := a.commandPanel.output; doc != nil {
-		w.OutputID, w.Output = doc.identity, doc.index
+		return palette.OutputWindow(a.commandPanel.State, run, doc.identity, doc.index)
 	}
-	return w
+	return palette.OutputWindow(a.commandPanel.State, run, "", nil)
 }
 func (h paletteHost) Prefill(id string) (string, []cmdexec.FormField, error) {
 	return h.a.recordedCommandForm(id)
@@ -42,15 +44,12 @@ func (h paletteHost) Mount(id string) (palette.SourceReading, error) {
 func (h paletteHost) Coordinate(change *palette.Change) (feature.Intent[palette.Host], error) {
 	a := h.a
 	v := a.paletteIntent(change)
-	if open, operation := change.Opening(); open {
-		plan := &panelOpenIntent{panel: "commands", close: []string{"command-library", "catalog"}}
-		if operation {
+	if open := change.Opening(a.operations.State.Open()); open.Panel != "" {
+		plan := &panelOpenIntent{panel: open.Panel, close: open.Dismiss}
+		if open.Operation {
 			plan.operationStore = a.actions
-			if a.operations.State.Open() {
-				plan.close = append(plan.close, "operations")
-			}
 		}
-		if v.kind != "" {
+		if open.Form {
 			plan.form = v
 		}
 		var err error
@@ -78,30 +77,24 @@ func (a *App) paletteIntent(change *palette.Change) *auxiliaryIntent {
 			return err
 		}
 	}
-	update, remove, find, output := change.Native()
+	presentation := change.Native()
 	var doc *commandText
-	if output != nil {
-		doc = &commandText{index: output, lifetime: operation.Token(), identity: operation.Token()}
+	if presentation.Output != nil {
+		doc = mountCommandText(presentation.Output)
 	}
 	v.swap = func() {
 		a.commandBook.Book, a.commandLibrary, a.commandPanel.State = change.Apply(a.commandBook.Book, a.commandLibrary, a.commandPanel.State, key)
-		if change.BindPage() {
-			a.bindPanelPage()
-		}
-		if doc != nil {
-			a.commandPanel.output = doc
-		}
-		if remove != "" {
-			delete(a.commandBook.texts, remove)
-		}
-		if update != "" {
-			a.definitionText(a.commandBook.Draft(update))
-		}
-		if find {
-			if m, err := a.readerMount(readerInput{Scope: "definition", Source: update, Target: "source"}); err == nil {
-				a.requestReaderFocus(m.identity, "find")
-			}
-		}
+		presentation.Place(palette.Mounts{
+			BindPage:   a.bindPanelPage,
+			ShowOutput: func() { a.commandPanel.output = doc },
+			Remove:     func(id string) { delete(a.commandBook.texts, id) },
+			Update:     func(id string) { a.definitionText(a.commandBook.Draft(id)) },
+			Find: func(id string) {
+				if m, err := a.readerMount(readerInput{Scope: "definition", Source: id, Target: "source"}); err == nil {
+					a.requestReaderFocus(m.identity, "find")
+				}
+			},
+		})
 	}
 	return v
 }

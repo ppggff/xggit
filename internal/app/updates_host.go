@@ -5,7 +5,6 @@ package app
 
 import (
 	"encoding/json"
-	"fmt"
 
 	"github.com/egoist/mygo/ui"
 
@@ -34,24 +33,14 @@ func (a *App) updatesPanel(c *ui.Context) updates.Panel {
 
 func (a *App) consumeUpdatesActions(p updates.Panel, actions []updatesui.Action) error {
 	for _, action := range actions {
-		if action.Source != "button" && (action.Source != "internal" || action.Kind != updatesview.Close) {
-			return fmt.Errorf("未知更新事件来源")
-		}
-		chosen, err := p.Resolve(a.updatesHost(), action.Kind, action.Scene, action.Token, action.Key)
+		chosen, err := p.ResolveAction(a.updatesHost(), action)
 		if err != nil {
 			return err
 		}
 		session := a.updates.State.Session()
 		result := a.ExecuteUICommand(UICommandRequest{Version: UICommandSchema, ID: chosen.Command, Arguments: json.RawMessage(chosen.Arguments), Source: action.Source})
-		message := ""
-		if result.Error != nil {
-			message = result.Error.Message
-		}
-		a.updates.State = a.updates.State.WithActionError(session, message)
-		if message != "" {
-			return fmt.Errorf("%s", message)
-		}
-		return nil
+		a.updates.State = a.updates.State.AfterAction(session, result)
+		return a.updates.State.ActionError()
 	}
 	return nil
 }

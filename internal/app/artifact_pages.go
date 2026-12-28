@@ -13,15 +13,11 @@ import (
 
 // artifactOrigin describes the page that a Diff or Patch is made from.
 func artifactOrigin(p *page, target string) export.Origin {
-	var rows []gitread.Commit
-	if target != "" && hasHistory(p) {
-		if c, ok := p.timeline.Lookup(target); ok {
-			rows = []gitread.Commit{c}
-		}
-	}
-	return export.Origin{Repo: p.repo, Commit: p.commit, Comparison: p.Comparison, Listed: hasHistory(p), Commits: rows,
-		Reading: p.loadingSnapshot || p.fileJob.Busy || p.detailJob.Busy,
-		Single:  !p.kind.Traits().MultipleRevisions && p.timeline.Selected().Len() <= 1}
+	return export.OriginFor(export.SourcePage{
+		Repo: p.repo, Commit: p.commit, Comparison: p.Comparison, Kind: p.kind,
+		Loading: p.loadingSnapshot, FileBusy: p.fileJob.Busy, DetailBusy: p.detailJob.Busy,
+		Selected: p.timeline.Selected().Len(),
+	}, target, func(id string) (gitread.Commit, bool) { return p.timeline.Lookup(id) })
 }
 
 func (a *App) artifactPage(s *session, v *export.Artifact, kind string) {

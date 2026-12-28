@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"xggit/internal/feature/clipboard"
 
 	"xggit/internal/collaboration"
 	"xggit/internal/detailread"
@@ -29,7 +30,7 @@ func readFileLimit(ctx context.Context, r *gitread.Repo, comp gitread.Comparison
 }
 
 func readFilePolicy(ctx context.Context, r *gitread.Repo, comp gitread.Comparison, mode, side int, scope string, f gitread.File, limit int, strict bool, preview ...*App) (*filecontent.Content, error) {
-	reader := filecontent.Reader{Cache: &filecontent.Cache{}, BlockKey: clipboardKey}
+	reader := filecontent.Reader{Cache: &filecontent.Cache{}, BlockKey: clipboard.TextKey}
 	if len(preview) > 0 && preview[0] != nil {
 		reader = preview[0].fileReader()
 	}
@@ -37,7 +38,7 @@ func readFilePolicy(ctx context.Context, r *gitread.Repo, comp gitread.Compariso
 }
 
 func parsedMarkdownTOC(source string) *markdownTOC {
-	return newMarkdownTOC(filecontent.NewOutline(source, clipboardKey))
+	return newMarkdownTOC(filecontent.NewOutline(source, clipboard.TextKey))
 }
 
 // changedFile opens a page on a file whose lines 10 and 30 of 40 were changed

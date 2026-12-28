@@ -4,7 +4,6 @@ package app
 // notification history.
 
 import (
-	"fmt"
 	"time"
 	"xggit/internal/feature"
 	"xggit/internal/feature/panels"
@@ -45,14 +44,5 @@ func (h panelsHost) Mark(plan panels.HistoryChange) (feature.Intent[panels.Host]
 }
 
 func noticeMessage(record notificationRecord, locale string) string {
-	switch record.Kind {
-	case "copied":
-		return localize(locale, "已复制")
-	case "exported":
-		return fmt.Sprintf(localize(locale, "已导出：%s"), record.Message)
-	case updateNoticeKind:
-		return fmt.Sprintf(localize(locale, "xggit %s 可用"), record.Message)
-	default:
-		return record.Message
-	}
+	return panels.Message(record, func(key string) string { return localize(locale, key) })
 }

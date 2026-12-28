@@ -31,7 +31,7 @@ func TestCommandListChoicesMatchPublicCatalogAndKeepDraftsPrivate(t *testing.T) 
 				t.Fatal("command choice changed", i, got.ID)
 			}
 		}
-		byID := a.libraryCommandsByID(commands)
+		byID := a.commandWindow().CommandsByID(commands)
 		for _, filter := range []struct{ source, query string }{
 			{"all", ""}, {"user", ""}, {"archived", "saved"}, {"builtin", "history search"}, {"all", "no-match-xyz"},
 		} {

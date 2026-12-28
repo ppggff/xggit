@@ -14,6 +14,9 @@ func TestOnlyTheOwningLifecycleCanInstallCommandWindowValues(t *testing.T) {
  )
  func(*App) dismissCommandWindow(string,uint64){}
  func(*App) yieldCommandWindow(string){}
+ func(*App) newSequenceFrame(){}
+ func(*App) executeSequenceLeaf(){}
+ func(*App) finishSequenceRun(){}
  func(*App) showCommandPanel(uint64){}
  func(*App) installCommandReading(string,string,int){}
  type uiCommandPanel struct{palette.State}
@@ -25,10 +28,12 @@ func TestOnlyTheOwningLifecycleCanInstallCommandWindowValues(t *testing.T) {
  defs definitionRuntime
  run sequenceRuntime
  change *palette.Change
+ driver *sequence.Driver
  }
  `,
 		[]string{
 			"a.dismissCommandWindow(\"commands\",1)", "a.yieldCommandWindow(\"commands\")",
+			"a.newSequenceFrame()", "a.executeSequenceLeaf()", "a.finishSequenceRun()",
 			"a.showCommandPanel(2)", "f:=a.showCommandPanel; f(2)",
 			"a.installCommandReading(\"definition\",\"x\",0)",
 			"a.panel.State=b.panel.State",
@@ -42,10 +47,11 @@ func TestOnlyTheOwningLifecycleCanInstallCommandWindowValues(t *testing.T) {
 			"p:=&a.defs.Book;_=p",
 			"_=&a.library",
 			"_=&a.run.history",
-			"a.panel.Select()",
+			"a.panel.Select()", "a.panel.CaptureScroll()", "a.library.CaptureScroll()", "a.panel.WithOutput()", "a.panel.WithResult()",
 			"a.defs.WithEntries()", "a.defs.WithDrafts()",
 			"a.library.Restore()",
-			"a.run.history.WithCompleted()",
+			"a.run.history.WithCompleted()", "a.run.history.WithFinished()",
+			"a.driver.Start()", "a.driver.Stop()", "a.driver.Drive()", "a.driver.Capture()", "a.driver.Schedule()", "d:=a.driver;d.Drive()",
 			"a.change.Persist()",
 			"a.change.Apply()",
 		},
@@ -127,4 +133,38 @@ func TestAdmissionAndActivationUseTheRegisteredPolicy(t *testing.T) {
 			t.Error(name, all)
 		}
 	}
+}
+
+func TestSequenceCallbacksStayWithTheAdmittedDriver(t *testing.T) {
+	judgeControllers(t, "internal/app/caller.go", `
+ package app
+ type App struct{bridge sequenceBridge}
+ type sequenceBridge struct{}
+ func(sequenceBridge)CancelChild(){}
+ func(sequenceBridge)Committed(){}
+ func(sequenceBridge)CloseFrame(){}
+ func(sequenceBridge)Invoke(){}
+ `, []string{"a.bridge.CancelChild()", "a.bridge.Committed()", "f:=a.bridge.CloseFrame;f()", "var h interface{Invoke()}=a.bridge;h.Invoke()"}, nil)
+	judgeControllers(t, "internal/feature/sequence/other.go", `
+ package sequence
+ type Coordinator interface{Invoke();CancelChild();CloseFrame();Complete()}
+ type App struct{h Coordinator}
+ `, []string{"a.h.Invoke()", "a.h.CancelChild()", "a.h.CloseFrame()", "f:=a.h.Complete;f()"}, nil)
+}
+
+func TestActiveSequenceCannotBeOverwrittenThroughAnAlias(t *testing.T) {
+	judgeControllers(t, "internal/app/shortcut.go", `
+ package app
+ import "xggit/internal/feature/sequence"
+ type commandSequenceRun struct{ driver *sequence.Driver }
+ type App struct{run *commandSequenceRun}
+ `, []string{
+		"a.run.driver=b.run.driver",
+		"*a.run.driver=sequence.Driver{}",
+		"p:=a.run.driver;*p=*b.run.driver",
+		"type alias=sequence.Driver;var p *alias;*p=alias{}",
+		"p:=&a.run.driver;*p=b.run.driver",
+		"*a.run=commandSequenceRun{}",
+		"a.run=b.run",
+	}, []string{"p:=a.run.driver;_ = p", "a.run.driver.Snapshot()"})
 }

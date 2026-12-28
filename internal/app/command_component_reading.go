@@ -4,26 +4,18 @@ package app
 
 import (
 	"fmt"
-	"math"
 	"xggit/internal/feature/body"
 
 	"xggit/internal/commandui"
-	"xggit/internal/commandview"
 	"xggit/internal/feature/palette"
-	"xggit/internal/readingcontrol"
 )
 
 func (a *App) commandBodyBinding(scope string) (*readerMount, uint64, error) {
-	args := readerInput{Scope: scope, Target: "source"}
-	version := a.commandPanel.ReadingVersion()
-	if scope == "definition" {
-		args.Source = a.commandBook.Editing()
-		draft := a.commandBook.Draft(args.Source)
-		if draft == nil {
-			return nil, 0, fmt.Errorf("定义正文未安装")
-		}
-		version = draft.ReaderEpoch()
+	source, version, err := palette.BodyBinding(scope, a.commandPanel.State, a.commandBook.Book)
+	if err != nil {
+		return nil, 0, err
 	}
+	args := readerInput{Scope: scope, Source: source, Target: "source"}
 	mount, err := a.readerMount(args)
 	return mount, version, err
 }
@@ -48,10 +40,10 @@ func (a *App) installCommandComponentReading(scope string, reading commandui.Bod
 	if reading.Lifetime != lifetime || reading.Identity != mount.identity || reading.ReadingVersion != version || reading.Text != mount.text.String() {
 		return fmt.Errorf("命令正文实例已变化")
 	}
-	if err := palette.ValidateSourceReading(mount.reading, reading.Reading, reading.Text); err != nil {
+	value, err := palette.PlacedReading(mount.reading, reading.Reading, reading.Text)
+	if err != nil {
 		return err
 	}
-	value := readingcontrol.Placed(mount.reading, reading.Reading)
 	if scope == "definition" {
 		a.commandBook.Book = a.commandBook.WithReading(mount.args.Source, value)
 	} else {
@@ -65,26 +57,13 @@ func (a *App) captureCommandNativeReading(scope string) error {
 	}
 	return nil
 }
-func validCommandScroll(value commandview.Reading, version uint64) bool {
-	return value.Version == version && value.X >= 0 && value.Y >= 0 && !math.IsNaN(float64(value.X)) && !math.IsNaN(float64(value.Y)) && !math.IsInf(float64(value.X), 0) && !math.IsInf(float64(value.Y), 0)
-}
 func (a *App) captureCommandLayout() {
 	if a.commandUI == nil {
 		return
 	}
 	panel, library := a.commandUI.Readings()
-	p, l := &a.commandPanel, a.commandLibrary
-	if p.Open() && panel.Scene == a.commandPanelScene() && validCommandScroll(panel.Form, p.ReadingVersion()) {
-		p.State = p.WithScroll(panel.Form)
-	}
-	if l.Open() && library.Scene == a.commandLibraryScene() {
-		if validCommandScroll(library.List, l.ListVersion()) {
-			a.commandLibrary = l.WithList(library.List)
-		}
-		if validCommandScroll(library.Details, l.DetailsVersion()) {
-			a.commandLibrary = a.commandLibrary.WithDetails(library.Details)
-		}
-	}
+	a.commandPanel.State = a.commandPanel.CaptureScroll(panel.Scene, a.commandPanelScene, panel.Form)
+	a.commandLibrary = a.commandLibrary.CaptureScroll(library.Scene, a.commandLibraryScene, library.List, library.Details)
 	_ = a.captureCommandNativeReading("definition")
 	_ = a.captureCommandNativeReading("command-output")
 }

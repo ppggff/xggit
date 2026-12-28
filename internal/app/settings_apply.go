@@ -7,6 +7,7 @@ import (
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature/connections"
 	"xggit/internal/gitread"
+	"xggit/internal/preferences"
 )
 
 // connectionSettings gives the connections the settings they depend on.
@@ -50,20 +51,22 @@ func (s connectionSettings) Pending() (connections.Change, error) {
 	if err != nil {
 		return connections.Change{}, err
 	}
-	return connections.Change{Kind: "settings.applied", Closes: true, Save: func(executable string) (connections.Written, error) {
-		candidate := a.prefs
-		candidate.Values = candidate.With(form)
-		candidate.GitExecutable = executable
-		written, err := connectionSettings{a}.write(candidate)
-		install, closed := written.Install, s.Form().Closed()
-		written.Install = func() {
-			for _, s := range a.sessions.All() {
-				a.initializeSessionReadingOptions(s)
+	return connections.SubmittedSettings(form, connections.SettingsInstall{
+		Current: func() preferences.Values { return a.prefs.Values },
+		Write: func(values preferences.Values) (connections.Written, error) {
+			candidate := a.prefs
+			candidate.Values = values
+			return s.write(candidate)
+		},
+		Form: s.Form,
+		PrepareReading: func() {
+			for _, owner := range a.sessions.All() {
+				a.initializeSessionReadingOptions(owner)
 			}
-			install()
+		},
+		Close: func(closed connections.SettingsForm) {
 			a.settings.State = a.settings.State.WithWindow(closed.Open, closed.Session)
-		}
-		written.Settled = a.syncReadingSettings
-		return written, err
-	}}, nil
+		},
+		Settled: a.syncReadingSettings,
+	}), nil
 }

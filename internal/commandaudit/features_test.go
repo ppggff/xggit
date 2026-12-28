@@ -237,6 +237,9 @@ func TestReviewScopeNamesExistingFunctions(t *testing.T) {
 	declared := map[string]bool{}
 	for _, f := range r.Functions {
 		_, name, _ := strings.Cut(f.Key, ":")
+		// Moved functions must match the exact destination. A same-named
+		// method on another component must not silently satisfy the review.
+		declared[f.Key] = true
 		declared[name] = true
 		if _, method, ok := strings.Cut(name, "."); ok {
 			declared[method] = true

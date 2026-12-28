@@ -8,6 +8,13 @@ import (
 )
 
 func TestCommandFormPolicyTravelsWithTheDeclaration(t *testing.T) {
+	a := &App{prefs: defaults()}
+	for _, id := range []string{"commands.library.open", "commands.library.select"} {
+		if v := a.commandFormDefaults(id); v["target"] != "ui.state" {
+			t.Fatal("empty library lost its default selection", id, v)
+		}
+	}
+
 	for _, id := range []string{"history.search", "history.undo", "history.redo", "clipboard.copy", "navigation.files.open", "reader.control", "commands.output", "theme.cancel", "updates.cancel"} {
 		d, ok := findCommand(id)
 		if !ok {

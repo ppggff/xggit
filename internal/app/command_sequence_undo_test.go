@@ -8,6 +8,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"xggit/internal/feature/sequence"
 )
 
 func favoriteSteps(oid string) string {
@@ -106,17 +107,18 @@ func TestSequenceUndoGroupRejectsNonInverseAndIncompleteSeal(t *testing.T) {
 	// Simulate eviction/interleaving: never claim a partial retained suffix is
 	// the complete generated group.
 	c := s.undo.At(false, 0)
-	runt := &commandSequenceRun{groupOwner: s, groupEntries: []string{"missing", c.id}, view: UISequenceRun{RequestID: r.RequestID, DefinitionID: id, Revision: 1}}
+	runt := &commandSequenceRun{groupOwner: s, groupEntries: []string{"missing", c.id}}
+	info := sequence.Completion{RequestID: r.RequestID, DefinitionID: id, Revision: 1}
 	past := s.undo.Entries(false)
 	past[0].group = nil
 	s.undo = restoredUndoHistory(past, s.undo.Entries(true))
-	a.sealSequenceUndo(runt)
+	a.sealSequenceUndo(runt, info)
 	if s.undo.At(false, 0).group != nil {
 		t.Fatal("incomplete payload set sealed")
 	}
 	runt.groupEntries = []string{c.id}
 	runt.groupIncomplete = true
-	a.sealSequenceUndo(runt)
+	a.sealSequenceUndo(runt, info)
 	if s.undo.At(false, 0).group != nil {
 		t.Fatal("rejected payload sealed")
 	}
@@ -214,10 +216,11 @@ func TestSequenceUndoGroupStopsAtInterveningEntry(t *testing.T) {
 	s := a.current()
 	id := saveSequence(t, a, `{"name":"guard","undo":"group","steps":[`+favoriteSteps(p.commit.OID)+`]}`)
 	a.ExecuteUICommand(a.pageCommandRequest(id, `{}`))
-	plan, root := a.sequenceUndoPlan(false)
+	plan := a.sequenceUndoPlan(false)
+	root := plan.prepared.ID()
 	// Admit an immutable inverse plan, then change the stack before a leaf.
 	expected := s.undo.At(false, s.undo.Len(false)-1)
-	r := &commandSequenceRun{plan: plan, owner: s, page: s.pages.At(0)}
+	r := &commandSequenceRun{inverse: plan.replay, redo: plan.redo, owner: s, page: s.pages.At(0)}
 	s.pushUndo(undoCommand{kind: "favorite"})
 	if err := a.checkSequenceInverse(r, 0); err == nil {
 		t.Fatal("crossed intervening entry", root, expected.id)

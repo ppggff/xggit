@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"xggit/internal/cmdkernel"
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
@@ -27,7 +28,7 @@ func TestCopyMetadataCommandsPreservePageAndRejectUnavailable(t *testing.T) {
 		{"ref-name", "refs/heads/feature/中文", "feature/中文"}, {"ref-full", "refs/heads/feature/中文", "refs/heads/feature/中文"},
 		{"worktree-path", p.repo.Path, p.repo.Path},
 	} {
-		result := copyRun(t, a, copyExample{Kind: test.kind, Target: test.target, Revision: clipboardKey(test.want)})
+		result := copyRun(t, a, copyExample{Kind: test.kind, Target: test.target, Revision: cmdkernel.Key(test.want)})
 		fact := presentationFacts(result, "clipboard.written")[0].After
 		wantPath := ""
 		if strings.HasPrefix(test.kind, "file-") {

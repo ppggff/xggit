@@ -5,6 +5,8 @@ package app
 import (
 	"xggit/internal/feature/clipboard"
 	"xggit/internal/feature/history"
+	"xggit/internal/feature/palette"
+	"xggit/internal/feature/presentation"
 	"xggit/internal/feature/sequence"
 )
 
@@ -18,18 +20,18 @@ func registerTargets(forms commandForms) {
 	forms.register(func(f *commandForm) { f.keepOutput = true }, "commands.output")
 	forms.register(func(f *commandForm) { f.replay = sequence.Undo }, "history.undo")
 	forms.register(func(f *commandForm) { f.replay = sequence.Redo }, "history.redo")
-	forms.register(func(f *commandForm) { f.page = func(string, string, string) bool { return false } }, "navigation.back", "navigation.forward", "history.main", "worktree.activate", "navigation.recent.open")
+	forms.register(func(f *commandForm) { f.page = palette.NoPage }, "navigation.back", "navigation.forward", "history.main", "worktree.activate", "navigation.recent.open")
 	forms.register(func(f *commandForm) {
 		f.explicitContext = true
-		f.page = func(panel, _, _ string) bool { return panel != "" && panel != "sidebar" }
+		f.page = presentation.PanelNeedsPage
 	}, "layout.panel")
 	forms.register(func(f *commandForm) { f.explicitContext = true }, "editor.configure")
-	forms.register(func(f *commandForm) { f.page = func(_, scope, _ string) bool { return scope == "page" } }, "editor.configure", "reader.control")
+	forms.register(func(f *commandForm) { f.page = palette.PageScope }, "editor.configure", "reader.control")
 	forms.register(func(f *commandForm) {
 		f.explicitContext = true
 		f.page = clipboard.NeedsPage
 	}, "clipboard.copy")
-	forms.register(func(f *commandForm) { f.page = func(string, string, string) bool { return true } }, "tree.expand", "history.select", "history.locate", "tag.open", "history.scope", "workspace.open", "sidebar.configure", "sidebar.navigate", "message.open")
+	forms.register(func(f *commandForm) { f.page = palette.PageRequired }, "tree.expand", "history.select", "history.locate", "tag.open", "history.scope", "workspace.open", "sidebar.configure", "sidebar.navigate", "message.open")
 	// Environment and lifetime coordinators do not participate in a sequence.
 	forms.register(func(f *commandForm) { f.standalone = true }, "history.undo", "history.redo", "app.restart", "repo.open", "repo.ssh.open", "catalog.activate", "worktree.activate", "navigation.recent.open", "commands.sequence.cancel", "updates.check", "updates.install", "updates.cancel", "updates.recovery.reveal")
 	forms.register(func(f *commandForm) { f.reversible = true }, "favorite.set", "history.search", "history.scope", "history.filters.clear", "history.filter.add", "history.condition.remove", "page.close")

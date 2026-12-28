@@ -32,3 +32,24 @@ func ManagementFilters(section string, repository, client func() string) (string
 	}
 	return "", ""
 }
+
+func (m Management) Destination(catalog, settings bool) string {
+	switch m.Section() {
+	case "catalog":
+		if catalog {
+			return "catalog"
+		}
+	case "settings", "drafts", "grants":
+		if settings {
+			return m.Section()
+		}
+	default:
+		if catalog {
+			return "catalog"
+		}
+		if settings {
+			return "settings"
+		}
+	}
+	return ""
+}

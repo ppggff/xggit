@@ -7,17 +7,20 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"github.com/egoist/mygo/ui"
-	"strconv"
+	"iter"
 	"time"
 	"xggit/internal/agentguide"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature"
 	"xggit/internal/feature/clipboard"
+	"xggit/internal/feature/panels"
+	"xggit/internal/filecontent"
 	"xggit/internal/gitread"
 	"xggit/internal/pagekind"
 	"xggit/internal/preferences"
+
+	"github.com/egoist/mygo/ui"
 )
 
 // clipboardService is the window service that copies, once a view has been drawn.
@@ -89,19 +92,7 @@ func (h *clipboardHost) Operation(target string) (string, error) {
 }
 func (h *clipboardHost) Notice(target string) string {
 	a := h.a
-	for i := range a.notices.Count() {
-		v := a.notices.At(i)
-		if v.ID == target {
-			if text := noticeMessage(v, a.prefs.Language); text != "" {
-				return text
-			}
-			break
-		}
-	}
-	if active := a.notices.Active(time.Now()); target != "" && active.ID == target && active.Kind != "copied" {
-		return noticeMessage(active, a.prefs.Language)
-	}
-	return ""
+	return panels.NoticeText(a.notices, target, time.Now, func(key string) string { return localize(a.prefs.Language, key) })
 }
 func (h *clipboardHost) Page(repository, id string) (clipboard.Page, error) {
 	s, p, err := h.a.commandOwnerPage(cmdexec.Address{Repository: repository, Page: id}, func(p *page) bool { return p != nil })
@@ -130,7 +121,6 @@ func (a *App) beginClipboard(v *clipboardIntent) (feature.Start, error) {
 		v.target = cmdkernel.Target{}
 	}}, nil
 }
-func clipboardKey(text string) string { return cmdkernel.Key(text) }
 func (a *App) newClipboardExecution(result cmdexec.Result, v *clipboardIntent) (*cmdexec.Execution, error) {
 	plan, err := a.beginClipboard(v)
 	if err != nil {
@@ -156,7 +146,7 @@ func (a *App) applyClipboard(e *cmdexec.Execution) error {
 			}
 			kind := feature.ClipboardFact.In(v.target).Kind
 			text := clipboard.CommitText(co, kind, a.short)
-			key := clipboardKey(text)
+			key := clipboard.TextKey(text)
 			if text == "" && kind != "message" {
 				return fmt.Errorf("复制内容为空")
 			}
@@ -189,101 +179,45 @@ func (a *App) writeClipboardIntent(e *cmdexec.Execution) error {
 // Suggestions inspect existing models only and never initialize command guards,
 // read Git, or borrow candidates from an unrelated foreground owner.
 func (a *App) clipboardSuggestions(field string) []string {
-	if field == "revision" {
-		return nil
-	} // A content digest, never a Git revision.
-	values := a.commandPanel.Values()
-	if values["scope"] == "message-panel" {
-		if a.messagePanel.Open() {
-			return []string{a.messagePanel.Commit().OID}
-		}
-		return nil
+	source := clipboard.SuggestionSource{
+		Message: func() (string, bool) {
+			if !a.messagePanel.Open() {
+				return "", false
+			}
+			return a.messagePanel.Commit().OID, true
+		},
+		Result:     func() string { return a.commandPanel.result.RequestID },
+		Operations: func(limit int) []string { return a.operations.Names(limit) },
+		Notices:    a.notices.Count(), Notice: func(i int) string { return a.notices.At(i).ID },
+		Page: a.clipboardChoices,
 	}
-	switch values["kind"] {
-	case "command-result":
-		if a.commandPanel.result.RequestID != "" {
-			return []string{a.commandPanel.result.RequestID}
-		}
-		return nil
-	case "operation":
-		return a.operations.Names(128)
-	case "notification":
-		out := make([]string, 0, a.notices.Count())
-		for i := a.notices.Count() - 1; i >= 0; i-- {
-			out = append(out, a.notices.At(i).ID)
-		}
-		return out
-	}
-	s, p, err := a.commandOwnerPage(cmdexec.Address{Repository: values["repository"], Page: values["page"]}, func(p *page) bool { return p != nil })
+	return source.Suggestions(field, func(key string) string { return a.commandPanel.Value(key) })
+}
+func (a *App) clipboardChoices(repository, id string) (clipboard.PageChoices, bool) {
+	s, p, err := a.commandOwnerPage(cmdexec.Address{Repository: repository, Page: id}, func(p *page) bool { return p != nil })
 	if err != nil {
-		return nil
+		return clipboard.PageChoices{}, false
 	}
-	out := []string{}
-	seen := map[string]bool{}
-	add := func(v string) {
-		if v != "" && !seen[v] && len(out) < 128 {
-			out = append(out, v)
-			seen[v] = true
-		}
-	}
-	if clipboard.MetadataKind(values["kind"]) {
-		switch values["kind"] {
-		case "ref-name", "ref-full":
-			for _, ref := range s.refs {
-				add(ref.Name)
+	return clipboard.PageChoices{
+		Refs: s.refs, Worktrees: s.worktrees, Worktree: func() string { return p.repo.Path }, Path: p.currentPath, Commit: p.commit.OID,
+		Paths:   func() []string { return p.files.Tree().Keys() },
+		Headers: func() []copyValue { return a.copyHeaderValues(p) },
+		Blocks: func(diagram bool) []filecontent.CodeBlock {
+			outline := p.fileBody.Outline()
+			if outline == nil {
+				return nil
 			}
-		case "worktree-path":
-			add(p.repo.Path)
-			for _, wt := range s.worktrees {
-				add(wt.Path)
+			if diagram {
+				return outline.Diagrams()
 			}
-		case "hunk-header", "hunk-section":
-			for _, value := range a.copyHeaderValues(p) {
-				if value.Kind == values["kind"] {
-					add(value.Target)
-				}
+			return outline.Blocks()
+		},
+		Conditions: func(add func(string)) {
+			for _, c := range historyConditions(p, a.prefs.Language) {
+				add(c.Key)
 			}
-		default:
-			add(p.currentPath)
-			for _, key := range p.files.Tree().Keys() {
-				add(key)
-			}
-		}
-		return out
-	}
-	if values["kind"] == "markdown-code" {
-		if p.fileBody.Outline() != nil {
-			for _, block := range p.fileBody.Outline().Blocks() {
-				if !block.Open {
-					add(strconv.Itoa(block.Index))
-				}
-			}
-		}
-		return out
-	}
-	if values["kind"] == "diagram" {
-		if p.fileBody.Outline() != nil {
-			for _, block := range p.fileBody.Outline().Diagrams() {
-				add(strconv.Itoa(block.Index))
-			}
-		}
-		return out
-	}
-	if values["kind"] == "condition" {
-		for _, c := range historyConditions(p, a.prefs.Language) {
-			add(c.Key)
-		}
-		return out
-	}
-	if p.kind == pagekind.Blame {
-		for line := range p.blame.All() {
-			add(line.OID)
-		}
-		return out
-	}
-	add(p.commit.OID)
-	for _, co := range p.timeline.All() {
-		add(co.OID)
-	}
-	return out
+		},
+		Blame: p.kind == pagekind.Blame, Lines: func() iter.Seq[gitread.BlameLine] { return p.blame.All() },
+		History: p.timeline.Len(), ID: func(i int) string { return p.timeline.ID(i) },
+	}, true
 }

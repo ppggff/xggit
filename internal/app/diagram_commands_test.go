@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"xggit/internal/cmdkernel"
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/colors"
@@ -77,7 +78,7 @@ func TestDiagramClipboardNestedRenderIndicesAndCommandButton(t *testing.T) {
 				t.Fatal("source identity", r)
 			}
 			state := markdownUIState(p)
-			if state.DiagramCount != 1 || len(state.Diagrams) != 1 || state.Diagrams[0].Key != clipboardKey(want) {
+			if state.DiagramCount != 1 || len(state.Diagrams) != 1 || state.Diagrams[0].Key != cmdkernel.Key(want) {
 				t.Fatal("undiscoverable block", state)
 			}
 			state.Diagrams[0].Index = 123

@@ -4,7 +4,7 @@ package app
 // the application thread.
 
 import (
-	"maps"
+	"time"
 	"xggit/internal/bookmark"
 	"xggit/internal/feature/browse"
 	"xggit/internal/feature/search"
@@ -20,13 +20,8 @@ func (a *App) installSearchLists(lists map[string][]search.Record)       { a.pre
 func (a *App) installGraphSpacing(spacing int)                           { a.prefs.GraphLaneSpacing = spacing }
 func (a *App) installSidebarVisibility(hidden bool)                      { a.prefs.SidebarHidden = hidden }
 
-func (a *App) keepSearchRecords(key string, records []search.Record) {
-	lists := maps.Clone(a.prefs.Searches)
-	if lists == nil {
-		lists = map[string][]search.Record{}
-	}
-	lists[key] = records
-	a.prefs.Searches = lists
+func (a *App) keepSearchRecords(key string, record search.Record) {
+	a.prefs.Searches = search.RememberAt(a.prefs.Searches, key, record, time.Now())
 }
 func (a *App) installNavigatorVisit(b navVisit) {
 	a.prefs.NavigatorRecent = a.prefs.NavigatorRecent.Remember(b)

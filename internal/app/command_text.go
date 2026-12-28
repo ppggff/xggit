@@ -4,7 +4,6 @@ package app
 // index.
 
 import (
-	"strings"
 	"xggit/internal/feature/palette"
 	"xggit/internal/operation"
 	"xggit/internal/readingcontrol"
@@ -22,7 +21,10 @@ type commandText struct {
 }
 
 func newCommandText(path, text string) *commandText {
-	return &commandText{index: readingcontrol.NewCodeText(path, text), lifetime: operation.Token(), identity: operation.Token()}
+	return mountCommandText(readingcontrol.NewCodeText(path, text))
+}
+func mountCommandText(index *readingcontrol.Text) *commandText {
+	return &commandText{index: index, lifetime: operation.Token(), identity: operation.Token()}
 }
 
 func (a *App) definitionText(d *definitionDraft) *commandText {
@@ -30,14 +32,13 @@ func (a *App) definitionText(d *definitionDraft) *commandText {
 	if r.texts == nil {
 		r.texts = map[string]*commandText{}
 	}
-	text := palette.Source(d)
-	document := r.texts[d.ID]
-	if document == nil {
-		document = newCommandText("definition.json", text)
-		r.texts[d.ID] = document
-	} else if document.index.String() != strings.ReplaceAll(text, "\r\n", "\n") {
-		document.index = readingcontrol.NewCodeText("definition.json", text)
-		document.identity = operation.Token()
+	doc := r.texts[d.ID]
+	if doc == nil {
+		doc = mountCommandText(palette.DefinitionIndex(d, nil))
+		r.texts[d.ID] = doc
+	} else if index := palette.DefinitionIndex(d, doc.index); index != doc.index {
+		doc.index = index
+		doc.identity = operation.Token()
 	}
-	return document
+	return doc
 }

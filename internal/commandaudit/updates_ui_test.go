@@ -9,6 +9,8 @@ import (
 
 func TestUpdatesBoundaryRejectsBusinessOwnersAndNativeBypasses(t *testing.T) {
 	for _, tc := range []struct{ file, source, want string }{
+		{"internal/feature/about/actions.go", `func ResolveAction(){if action.Scene!=v.Scene{return};open(action.Key)}`, "not tied to its original control"},
+		{"internal/feature/updates/view.go", `func ResolveAction(){p.Resolve(h,action.Kind,action.Scene,action.Token,action.Key)}`, "not tied to its original control"},
 		{"internal/app/updates_host.go", `func(a *App)consumeUpdatesActions(){a.ExecuteUICommand(UICommandRequest{ID: action.Command})}`, "original panel or frozen action guard missing"},
 		{"internal/updatesui/nested/helper.go", `import a "xggit/internal/app";var owner *a.App`, "imports authority"},
 		{"internal/updatesui/helper.go", `import d "xggit/internal/selfupdate";var manager *d.Manager`, "imports authority"},

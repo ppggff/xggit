@@ -4,10 +4,8 @@ package app
 // replace only changed native documents.
 
 import (
-	"encoding/json"
-	"slices"
 	"xggit/internal/cmdexec"
-	"xggit/internal/stdreader"
+	"xggit/internal/feature/body"
 )
 
 func (a *App) setCommandPanelResult(result cmdexec.Result) {
@@ -15,23 +13,11 @@ func (a *App) setCommandPanelResult(result cmdexec.Result) {
 	p.result = result
 	if state, ok := result.Data.(UIStateSnapshot); ok {
 		state.CommandOutput.ProjectionToken = ""
-		state.Readers = slices.DeleteFunc(slices.Clone(state.Readers), func(r UIReaderState) bool { return r.Scope == "command-output" })
+		state.Readers = body.RevisionReaders(state.Readers)
 		result.Data = state
 	}
-
-	data, _ := json.Marshal(result)
-
-	state, changed := p.WithResult(data)
-	if changed {
-		p.output = newCommandText(state.Document())
-		reading := p.output.index.View(stdreader.ReadingState{}).Reading
-		p.State = state.WithReading(&reading)
+	if state, doc := p.WithOutput(result); doc != nil {
+		p.output = mountCommandText(doc)
+		p.State = state
 	}
-}
-func (a *App) commandOutputToken() string {
-	p := &a.commandPanel
-	if p.output == nil {
-		return ""
-	}
-	return p.OutputToken(a.commandRun(), p.output.identity, p.output.index != nil)
 }

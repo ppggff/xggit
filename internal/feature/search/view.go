@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"xggit/internal/pagekind"
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
@@ -346,4 +347,32 @@ type ControlInput struct {
 	Panel           string                   `json:"panel,omitempty"`
 	Visible         *bool                    `json:"visible,omitempty"`
 	Regexp          *bool                    `json:"regexp,omitempty"`
+}
+
+func InputField(field string, v map[string]string, owner func() pagekind.List) bool {
+	if field == "kind" && owner() == pagekind.Matches {
+		return false
+	}
+	if field == "kind" || field == "regexp" {
+		return v["target"] == "" || v["target"] == "text"
+	}
+	return true
+}
+
+func SelectionDefaults(v map[string]string, list pagekind.List, current func() (string, string)) {
+	v["mode"] = "replace"
+	if list == pagekind.Matches {
+		v["projectionToken"], v["selectionToken"] = current()
+	}
+}
+func RecordDefaults(v map[string]string, records []Record) {
+	v["mode"], v["target"] = "star", ""
+	if len(records) > 0 {
+		v["target"] = records[0].ID
+	}
+}
+func InitialKind(v map[string]string, kind pagekind.Kind) {
+	if kind == pagekind.Search {
+		v["kind"] = "code"
+	}
 }

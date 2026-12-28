@@ -12,6 +12,10 @@ import (
 func commandUISource(r *Report, rel string, file *ast.File) {
 	view, model := strings.HasPrefix(rel, "internal/commandui/"), strings.HasPrefix(rel, "internal/commandview/")
 	host, reading := rel == "internal/app/command_host.go", rel == "internal/app/command_component_reading.go"
+	if rel == "internal/feature/palette/component_reading.go" {
+		checkPlacedReading(r, rel, file)
+		return
+	}
 	if !view && !model && !host && !reading {
 		return
 	}
@@ -44,9 +48,9 @@ func commandUISource(r *Report, rel string, file *ast.File) {
 			body := nodePublicationText(fn.Body)
 			required := map[string][]string{
 				"commandFrameValid":              {"a.commandRun() != f.run", "a.commandBook.store != f.store", "a.commandLibrary.Session() == f.session", "a.commandPanel.Session() == f.session"},
-				"consumeCommandReport":           {"a.commandFrameToken(f.library) != token", "action.Scene != scene", "action.Token != token", "a.commandFrameToken(f.library) != expected", "a.acceptCommandSource(f, native)", "a.ExecuteUICommand(UICommandRequest", "request := f.execute"},
-				"acceptCommandSource":            {"!a.commandBook.SameDraft(v.Definition.ID, f.draft)", "body.Identity != original.Identity", "body.ReadingVersion != original.ReadingVersion", "a.invokeCommand(\"commands.definition.draft\"", "InputVersion: body.InputVersion", "a.commandUI.SourceOutcome(outcome)"},
-				"installCommandComponentReading": {"reading.Lifetime != lifetime", "reading.Identity != mount.identity", "reading.ReadingVersion != version", "reading.Text != mount.text.String()", "palette.ValidateSourceReading", "readingcontrol.Placed"},
+				"consumeCommandReport":           {"a.commandFrameToken(f.library) != token", "action.Scene != scene", "action.Token != token", "a.commandFrameToken(f.library) != expected", "a.acceptCommandSource(f, native)", "a.ExecuteUICommand(UICommandRequest", "request := f.execute", "Plan(&v, action)", "palette.ChangedFolds(body.Reading.Folds, native.Reading.Folds)", "palette.InputKeys(f.library, &v, &body)"},
+				"acceptCommandSource":            {"!a.commandBook.SameDraft(v.Definition.ID, f.draft)", "body.Identity != original.Identity", "body.ReadingVersion != original.ReadingVersion", "a.invokeCommand(\"commands.definition.draft\"", "InputVersion: body.InputVersion", "a.commandUI.SourceOutcome(outcome)", "palette.SourceFields(original.Identity, body.Text, body.Reading)", "palette.SourceResult(result)"},
+				"installCommandComponentReading": {"reading.Lifetime != lifetime", "reading.Identity != mount.identity", "reading.ReadingVersion != version", "reading.Text != mount.text.String()", "palette.PlacedReading(mount.reading, reading.Reading, reading.Text)"},
 			}
 			for _, guard := range required[fn.Name.Name] {
 				if !strings.Contains(body, guard) {
@@ -64,7 +68,7 @@ func commandUISource(r *Report, rel string, file *ast.File) {
 							}
 						}
 					case *ast.CallExpr:
-						if !slices.Contains([]string{"a.commandBodyBinding", "fmt.Sprintf", "a.commandRun", "mount.text.String", "fmt.Errorf", "palette.ValidateSourceReading", "readingcontrol.Placed", "a.commandBook.WithReading", "a.commandPanel.WithReading"}, nodePublicationText(x.Fun)) {
+						if !slices.Contains([]string{"a.commandBodyBinding", "fmt.Sprintf", "a.commandRun", "mount.text.String", "fmt.Errorf", "palette.PlacedReading", "a.commandBook.WithReading", "a.commandPanel.WithReading"}, nodePublicationText(x.Fun)) {
 							issue("component installer calls business helper")
 						}
 					}
@@ -212,5 +216,39 @@ func commandUISource(r *Report, rel string, file *ast.File) {
 				}
 			}
 		}
+	}
+}
+
+// The new helper must still validate the exact observed values and may
+// only install native placement. Keep it closed to arbitrary state helpers.
+func checkPlacedReading(r *Report, rel string, file *ast.File) {
+	for _, d := range file.Decls {
+		fn, ok := d.(*ast.FuncDecl)
+		if !ok || fn.Name.Name != "PlacedReading" {
+			continue
+		}
+		bad := func() { r.Violations = append(r.Violations, "command placement guard missing: "+rel) }
+		body := nodePublicationText(fn.Body)
+		for _, part := range []string{"if err := ValidateSourceReading(current, observed, text); err != nil", "return current, err", "return readingcontrol.Placed(current, observed), nil"} {
+			if !strings.Contains(body, part) {
+				bad()
+			}
+		}
+		if len(fn.Body.List) != 2 {
+			bad()
+		}
+		ast.Inspect(fn.Body, func(n ast.Node) bool {
+			switch e := n.(type) {
+			case *ast.AssignStmt:
+				if len(e.Lhs) != 1 || nodePublicationText(e.Lhs[0]) != "err" || e.Tok != token.DEFINE {
+					bad()
+				}
+			case *ast.CallExpr:
+				if !slices.Contains([]string{"ValidateSourceReading", "readingcontrol.Placed"}, nodePublicationText(e.Fun)) {
+					bad()
+				}
+			}
+			return true
+		})
 	}
 }

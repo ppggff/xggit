@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"xggit/internal/feature/sequence"
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/durablefile"
@@ -86,10 +87,5 @@ func (a *App) writePairedPreferenceSnapshot(v *pairedPreferenceSnapshot) error {
 // interrupted, with its real completed prefix, and has no invented receipt or
 // committed token. The live summary is still updated solely by actual receipts.
 func markPairedSequenceEffect(snapshot *workspaceState, request cmdexec.Result) {
-	if request.RootRequestID == "" {
-		return
-	}
-	for i := range snapshot.Panels.CommandSequences {
-		markSequenceStepEffect(&snapshot.Panels.CommandSequences[i], request)
-	}
+	sequence.MarkPaired(snapshot.Panels.CommandSequences, request)
 }

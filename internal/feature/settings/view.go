@@ -503,3 +503,25 @@ func (c *Engine) Order(frame settingsview.Snapshot, updates, expected string, ac
 	}
 	return o, nil
 }
+
+type CLIObservation struct {
+	Path, Instance, Problem       string
+	Running, Recording, Listening bool
+	Calls, Notes                  int
+}
+
+func (o CLIObservation) Describe(status, text func(string) string, visible func() bool, preview func() string) CLI {
+	v := CLI{Path: o.Path, Instance: o.Instance, Status: status("已停用")}
+	if o.Problem != "" {
+		v.Status = o.Problem
+	} else if o.Running {
+		v.Status = status("已启动")
+	}
+	if o.Recording || o.Listening {
+		v.Usage = fmt.Sprintf(text("调用 %d 条 · 反馈 %d 条"), o.Calls, o.Notes)
+		if visible() {
+			v.Report = preview()
+		}
+	}
+	return v
+}

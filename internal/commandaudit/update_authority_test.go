@@ -154,6 +154,7 @@ func TestApplicationTakesStepsOfUpdatesAndRestartsOnlyInTheirPlace(t *testing.T)
 		`func view(){a.prepareApplicationClose()}`:                          outside,
 		`func view(){_ = a.finishWorkspaceStartup}`:                         outside,
 		`func restorePanels(){a.confirmUpdate()}`:                           outside,
+		`func restorePanels(){_, _ = backup.StateFiles(nil,nil)}`:           outside,
 		`func restorePanels(){_, _ = a.captureUpdateStateFiles()}`:          outside,
 		`func workspaceSnapshot(){a.initRestart()}`:                         outside,
 		`var wait = awaitRestartStartup`:                                    outside,

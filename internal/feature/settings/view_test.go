@@ -340,3 +340,19 @@ func TestAFormOfAnOlderVersionShowsTheSettingsInUse(t *testing.T) {
 		t.Error("no region had a font before")
 	}
 }
+
+func TestCLIStatusReadsOnlyVisibleRecordedReports(t *testing.T) {
+	tr := func(s string) string { return "tr:" + s }
+	o := CLIObservation{Instance: "i", Path: "path"}
+	if got := o.Describe(tr, tr, nil, nil); got.Path != "path" || got.Instance != "i" || got.Status != "tr:已停用" || got.Usage != "" || got.Report != "" {
+		t.Fatal(got)
+	}
+	o.Running, o.Recording, o.Calls = true, true, 4
+	if got := o.Describe(tr, tr, func() bool { return false }, nil); got.Status != "tr:已启动" || got.Usage != "tr:调用 4 条 · 反馈 0 条" || got.Report != "" {
+		t.Fatal(got)
+	}
+	o.Recording, o.Listening, o.Notes, o.Problem = false, true, 2, "failed"
+	if got := o.Describe(tr, tr, func() bool { return true }, func() string { return "report" }); got.Status != "failed" || got.Usage != "tr:调用 4 条 · 反馈 2 条" || got.Report != "report" {
+		t.Fatal(got)
+	}
+}

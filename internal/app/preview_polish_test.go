@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"xggit/internal/cmdkernel"
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/feature"
@@ -234,7 +235,7 @@ func TestPreviewPolishPatchKeepsRawBytes(t *testing.T) {
 	}
 	path := filepath.Join(t.TempDir(), "export.patch")
 	a.exportSave = func(mygo.SaveDialogOptions) (string, error) { return path, nil }
-	r := wait(a.ExecuteUICommand(a.pageExportRequest("artifact.export", tabExample{Revision: clipboardKey(string(raw))})))
+	r := wait(a.ExecuteUICommand(a.pageExportRequest("artifact.export", tabExample{Revision: cmdkernel.Key(string(raw))})))
 	data, err := os.ReadFile(path)
 	if err != nil || r.Status != "completed" || !bytes.Equal(raw, data) {
 		t.Fatal("export changed source", r.Status, r.Error, err)

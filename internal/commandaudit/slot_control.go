@@ -95,7 +95,7 @@ var slotController = controllerRule{
 			"app/catalog_reload_commands.go:*App.installCatalogReload",
 			"app/catalog_source_execution.go:*App.installCatalogSource",
 			"app/collaboration_index.go:*page.stopLocationRead",
-			"app/command_sequence_execution.go:*App.stopSequence",
+			"app/command_sequence_execution.go:sequenceBridge.CancelChild",
 			"app/comparison_pages.go:*App.maintainComparisonHistoryRead",
 			"app/comparison_pages.go:*App.stopComparisonHistory",
 			"app/connections_pages.go:*App.stopSSHWindow",

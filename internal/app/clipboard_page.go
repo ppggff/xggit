@@ -3,12 +3,11 @@ package app
 // Cross-feature coordination. Expose only the admitted page to metadata and text selection.
 
 import (
-	"fmt"
-	"strings"
 	"xggit/internal/feature/clipboard"
+	"xggit/internal/feature/history"
+	"xggit/internal/feature/tag"
 	"xggit/internal/gitread"
 	"xggit/internal/pagekind"
-	"xggit/internal/searchterm"
 )
 
 type clipboardPage struct {
@@ -43,29 +42,7 @@ func (v clipboardPage) Metadata(kind, target string) (string, error) {
 }
 func (v clipboardPage) Condition(target string) (string, error) {
 	p := v.page
-	if target == "expression" || target == "locate-expression" {
-		terms := p.timeline.Terms()
-		if target == "locate-expression" {
-			terms = searchterm.Of(p.timeline.Find())
-		}
-		if len(terms) == 0 {
-			return "", fmt.Errorf("没有可复制的条件")
-		}
-		return searchterm.Format(terms), nil
-	}
-	for _, c := range historyConditions(p, v.a.prefs.Language) {
-		if c.Key == target {
-			text := c.Label
-			if strings.HasPrefix(target, "include:") || strings.HasPrefix(target, "hide:") {
-				_, text, _ = strings.Cut(target, ":")
-			}
-			if text != "" {
-				return text, nil
-			}
-			break
-		}
-	}
-	return "", fmt.Errorf("历史条件已变化")
+	return history.ConditionText(p.timeline, target, func() []history.Condition { return historyConditions(p, v.a.prefs.Language) })
 }
 func (v clipboardPage) Artifact() (string, string, bool) {
 	p := v.page
@@ -75,15 +52,6 @@ func (v clipboardPage) Artifact() (string, string, bool) {
 	return p.id, p.fileBody.Text(), true
 }
 func (v clipboardPage) Tag(object bool) (string, string, error) {
-	t := v.page.tagContent
-	id := t.TargetID
-	if object {
-		id = t.TagID
-	}
-	text, err := id()
-	if err != nil {
-		return "", "", err
-	}
-	return t.Info().Name, text, nil
+	return tag.CopyID(v.page.tagContent, object)
 }
 func (v clipboardPage) Module() *gitread.SubmoduleInfo { return v.page.fileBody.Module() }

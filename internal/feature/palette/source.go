@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 	"xggit/internal/commandschema"
+	"xggit/internal/readingcontrol"
 )
 
 // The editable document excludes storage identity and revision metadata. Keep
@@ -229,4 +230,14 @@ func sourceTypeMessage(e *json.UnmarshalTypeError) string {
 		return head + " of type " + prefix + name
 	}
 	return message
+}
+
+// DefinitionIndex preserves the existing text lifetime for an equivalent
+// source, including line ending normalization by the native editor.
+func DefinitionIndex(d *Draft, current *readingcontrol.Text) *readingcontrol.Text {
+	text := Source(d)
+	if current != nil && current.String() == strings.ReplaceAll(text, "\r\n", "\n") {
+		return current
+	}
+	return readingcontrol.NewCodeText("definition.json", text)
 }

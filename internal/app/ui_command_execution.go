@@ -83,12 +83,12 @@ func (a *App) executeUICommand(req UICommandRequest) cmdexec.Result {
 	}
 	if req.sequence == nil && d.contract.result == feature.ResultUndo {
 		for _, run := range a.sequences.live {
-			if run.plan.replay != nil && run.owner == a.current() {
+			if run.inverse != nil && run.owner == a.current() {
 				return reject("unavailable", "组合撤销或重做仍在执行")
 			}
 		}
-		if plan, root := a.sequenceUndoPlan(d.form.replay == sequence.Redo); plan != nil {
-			return a.startSequencePlan(req, result, plan, root, nil)
+		if plan := a.sequenceUndoPlan(d.form.replay == sequence.Redo); plan != nil {
+			return a.startSequencePlan(req, result, plan)
 		}
 	}
 	route := d.formalRoute
@@ -196,7 +196,7 @@ func executionResult(e *cmdexec.Execution) cmdexec.Result {
 	if frozen, ok := v.Data.(UISequenceRun); ok {
 		v.Data = sequence.Clone(frozen)
 	} else if sequenceOf(e) != nil {
-		v.Data = sequence.Clone(sequenceOf(e).view)
+		v.Data = sequenceOf(e).driver.Snapshot()
 	}
 	return v
 }

@@ -3,79 +3,53 @@ package app
 // Cross-feature coordination. Join catalog, connection and theme drafts to the window.
 
 import (
-	"slices"
-	"strings"
 	"xggit/internal/cmdexec"
-	"xggit/internal/cmdkernel"
 	"xggit/internal/connectionform"
 	"xggit/internal/feature"
 	"xggit/internal/feature/catalog"
+	"xggit/internal/feature/connections"
 	"xggit/internal/feature/panels"
 	"xggit/internal/feature/theme"
 )
 
-type UIDraftFormState struct {
-	Target string   `json:"target"`
-	Token  string   `json:"token"`
-	Key    string   `json:"key"`
-	Fields []string `json:"fields"`
-}
+type UIDraftFormState = panels.DraftForm
 
-func (a *App) draftForm(panel, target string, value any, fields []string) UIDraftFormState {
-	return UIDraftFormState{target, feature.DraftToken(a.commandRun(), panel, target, value), cmdkernel.Key(value), slices.Clone(fields)}
+type draftReader struct{ a *App }
+
+func (r draftReader) Run() string                              { return r.a.commandRun() }
+func (r draftReader) Theme() (string, string, string)          { return r.a.themes.Draft(r.a.themeHost()) }
+func (r draftReader) Local() string                            { return r.a.catalog.State.Path() }
+func (r draftReader) SSH() connections.Form                    { return r.a.connections.State.Form() }
+func (r draftReader) Entry(key string) (string, catalog.Draft) { return r.a.catalog.Draft(key) }
+func (r draftReader) Profile(kind, id string) connectionform.Draft {
+	return r.a.catalog.Profile(kind, id)
+}
+func (a *App) draftSources() panels.DraftSources[connections.Form, catalog.Draft] {
+	return panels.DraftSources[connections.Form, catalog.Draft]{DraftReader: draftReader{a}, ThemeFields: theme.Fields, EntryFields: catalog.DraftFields, ProfileFields: catalog.ProfileFields}
 }
 func (a *App) draftFormState(panel, target string) UIDraftFormState {
-	switch panel {
-	case "theme":
-		target, token, key := a.themes.Draft(a.themeHost())
-		return UIDraftFormState{target, token, key, slices.Clone(theme.Fields)}
-	case "repository":
-		return a.draftForm(panel, "local", a.catalog.State.Path(), panels.LocalFields())
-	case "ssh":
-		return a.draftForm(panel, "ssh", a.connections.State.Form(), panels.SSHFields())
-	case "catalog":
-		key, d := a.catalog.Draft(target)
-		return a.draftForm(panel, key, d, catalog.DraftFields)
-	case "profile":
-		kind, id, _ := strings.Cut(target, "/")
-		return a.draftForm(panel, target, a.catalog.Profile(kind, id), catalog.ProfileFields)
-	}
-	return UIDraftFormState{}
+	return a.draftSources().Read(panel, target)
 }
 func (a *App) draftFormStates() map[string]UIDraftFormState {
 	shown := a.catalog.State.Shown()
-	profile := connectionform.Key(shown.Profile())
-	return map[string]UIDraftFormState{
-		"theme": a.draftFormState("theme", ""), "repository": a.draftFormState("repository", ""),
-		"ssh": a.draftFormState("ssh", ""), "catalog": a.draftFormState("catalog", shown.Selected),
-		"profile": a.draftFormState("profile", profile),
-	}
+	return a.draftSources().All(shown.Selected, connectionform.Key(shown.Profile()))
 }
 
 func (h panelsHost) DraftToken(panel string) string { return h.a.draftFormState(panel, "").Token }
 
 func (h panelsHost) EditDraft(args panels.DraftRequest) (feature.Intent[panels.Host], error) {
 	a := h.a
-	var before, after *feature.PanelSummary
-	var swap func()
-	if args.Target == "local" {
-		value := args.Fields[0].Value
-		before = panels.DraftFact("repository", args.Target, a.catalog.State.Path(), a.sessions.Len() == 0)
-		after = panels.DraftFact("repository", args.Target, value, a.sessions.Len() == 0)
-		swap = func() { a.setCatalogPath(value) }
-	} else {
-		form := a.connections.State.Form()
-		next, err := form.With(args.Fields)
-		if err != nil {
-			return nil, err
-		}
-		before = panels.DraftFact("ssh", args.Target, form, next.Open)
-		after = panels.DraftFact("ssh", args.Target, next, next.Open)
-		swap = func() { a.setSSHForm(next) }
+	edit, err := panels.PrepareDraft(args, a.catalog.State.Path(), a.sessions.Len() == 0, a.connections.State.Form(), func(f connections.Form) bool { return f.Open })
+	if err != nil {
+		return nil, err
 	}
-	v := &auxiliaryIntent{kind: "repository.draft.applied", changed: before.Key != after.Key, swap: swap}
-	feature.PanelFact.Set(&v.before, before)
-	feature.PanelFact.Set(&v.after, after)
+	v := &auxiliaryIntent{kind: "repository.draft.applied", changed: edit.Modified, before: edit.Before, after: edit.After, swap: func() {
+		if edit.Local {
+			a.setCatalogPath(edit.Path)
+		} else {
+			a.setSSHForm(edit.Form)
+		}
+	}}
 	return coordinateAuxiliary[panels.Host](a, v), nil
 }
 

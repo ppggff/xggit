@@ -13,6 +13,7 @@ import (
 	"reflect"
 	"testing"
 	"time"
+	"xggit/internal/cmdkernel"
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/feature"
@@ -71,7 +72,7 @@ func TestFileExportArtifactFrozenBytesFactAndPostCommitCancel(t *testing.T) {
 	}
 	cancelCalls := 0
 	a.current().undoRun.cancel = func() { cancelCalls++ }
-	r := a.ExecuteUICommand(a.pageExportRequest("artifact.export", tabExample{Revision: clipboardKey(string(data))}))
+	r := a.ExecuteUICommand(a.pageExportRequest("artifact.export", tabExample{Revision: cmdkernel.Key(string(data))}))
 	if r.Status != "accepted" || len(r.Receipts) != 0 {
 		t.Fatal(r)
 	}

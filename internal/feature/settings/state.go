@@ -243,3 +243,10 @@ func parseLimit(typed string, text func(string) string) (int, bool) {
 	n, err := strconv.Atoi(typed)
 	return n, err == nil && n >= 1 && n <= 1000000000
 }
+
+func FormExecutable(s State, installed string) string {
+	if s.Open() {
+		return s.form.GitExecutable
+	}
+	return installed
+}

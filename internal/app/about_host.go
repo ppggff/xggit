@@ -4,8 +4,6 @@ package app
 // session.
 
 import (
-	"encoding/json"
-
 	"xggit/internal/cmdexec"
 	"xggit/internal/colors"
 	"xggit/internal/feature/about"
@@ -63,31 +61,16 @@ func (a *App) aboutView(c *ui.Context) {
 }
 
 func (a *App) consumeAboutActions(frame updatesview.Snapshot, actions []updatesui.Action) {
-	v := frame.Values()
-	for _, action := range actions {
-		if a.closing || !a.about.state.Open() || v.Token != a.aboutToken() || action.Scene != v.Scene || action.Token != v.Token {
-			return
-		}
-		request := UICommandRequest{Version: UICommandSchema, Source: action.Source}
-		switch {
-		case action.Kind == updatesview.Close && (action.Source == "button" || action.Source == "internal"):
-			request.ID = "panel.close"
-			request.Arguments = cmdexec.EncodeArgs(aboutCloseInput{Panel: "about", ProjectionToken: v.Token})
-		case action.Source == "link" && ((action.Kind == v.Project.Kind && action.Key == v.Project.Key) ||
-			(action.Kind == v.Releases.Kind && action.Key == v.Releases.Key)):
-			request.ID = "about.link"
-			request.Arguments, _ = json.Marshal(about.LinkRequest{Target: action.Key, Token: v.Token})
-		default:
-			return
-		}
-		result := a.ExecuteUICommand(request)
-		failure := ""
-		if result.Error != nil {
-			failure = result.Error.Message
-		}
-		a.about.state = a.about.state.WithFailure(failure)
+	if len(actions) == 0 || a.closing || !a.about.state.Open() {
 		return
 	}
+	action := actions[0]
+	command, ok := a.about.state.ResolveAction(a.commandRun(), frame.Values(), action)
+	if !ok {
+		return
+	}
+	result := a.ExecuteUICommand(UICommandRequest{Version: UICommandSchema, ID: command.ID, Arguments: command.Arguments, Source: action.Source})
+	a.about.state = a.about.state.AfterAction(result)
 }
 
 // aboutHost gives the About package what its Host asks for.
@@ -95,12 +78,6 @@ type aboutHost struct{ featureHost }
 
 func (h aboutHost) About() about.State              { return h.a.about.state }
 func (h aboutHost) Browser() func(url string) error { return h.a.openExternal }
-
-type aboutCloseInput struct {
-	cmdexec.Empty
-	ProjectionToken string `json:"projectionToken,omitempty"`
-	Panel           string `json:"panel,omitempty"`
-}
 
 func (a *App) setAboutWindow(open bool, session uint64) {
 	a.about.state = a.about.state.WithOpen(open, session)

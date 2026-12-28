@@ -44,22 +44,11 @@ func (a *App) settingsFrame(c *ui.Context) settingsFrame {
 
 // settingsCLI is what the window says about the connection for xggitctl.
 func (a *App) settingsCLI(text func(string) string) settings.CLI {
-	v := settings.CLI{Path: cli.Path(), Status: a.tr("已停用")}
-	v.Instance, _ = a.cliInstance()
-	if a.automation.err != "" {
-		v.Status = a.automation.err
-	} else if a.automation.server != nil {
-		v.Status = a.tr("已启动")
-	}
+	instance, _ := a.cliInstance()
 	recording, calls := a.automation.server.UsageState()
 	listening, notes := a.automation.server.FeedbackState()
-	if recording || listening {
-		v.Usage = fmt.Sprintf(text("调用 %d 条 · 反馈 %d 条"), calls, notes)
-		if a.cliReportVisible() {
-			v.Report = a.cliReportPreview()
-		}
-	}
-	return v
+	return settings.CLIObservation{Path: cli.Path(), Instance: instance, Problem: a.automation.err, Running: a.automation.server != nil,
+		Recording: recording, Listening: listening, Calls: calls, Notes: notes}.Describe(a.tr, text, a.cliReportVisible, a.cliReportPreview)
 }
 
 func (a *App) settingsView(c *ui.Context) {

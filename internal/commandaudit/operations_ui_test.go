@@ -10,6 +10,8 @@ import (
 func TestOperationsBoundaryRejectsBusinessOwnersAndNativeBypasses(t *testing.T) {
 	for _, tc := range []struct{ file, source, want string }{
 		{"internal/app/operations_host.go", `func(a *App)consumeOperations(){a.ExecuteUICommand(request)}`, "original owner, reading or inspection guard missing"},
+		{"internal/app/palette_host.go", `func Coordinate(){change.Opening(a.operations.State.Open());plan.operationStore=a.actions}`, "original owner, reading or inspection guard missing"},
+		{"internal/feature/palette/change.go", `func Opening(){o.Dismiss=append(o.Dismiss,"operations")}`, "original owner, reading or inspection guard missing"},
 		{"internal/app/panel_open_commands.go", `func(a *App)panelOpenKey(){return key}`, "original owner, reading or inspection guard missing"},
 		{"internal/operationsui/nested/helper.go", `import a "xggit/internal/app";var owner *a.App`, "imports authority"},
 		{"internal/operationsui/helper.go", `import d "xggit/internal/operation";var records []d.Record`, "imports authority"},

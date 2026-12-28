@@ -2,10 +2,12 @@ package palette
 
 import (
 	"reflect"
+	"slices"
 	"testing"
 	"xggit/internal/cmdexec"
 	"xggit/internal/commandview"
 	"xggit/internal/feature"
+	"xggit/internal/readingcontrol"
 	"xggit/internal/stdreader"
 )
 
@@ -51,8 +53,8 @@ func TestOpenPrefillAndTypedDraft(t *testing.T) {
 	if _, e := open(h, OpenArgs{Operation: "inspect"}); e != nil {
 		t.Fatal(e)
 	}
-	if yes, op := h.proposed.Opening(); !yes || !op || !h.proposed.BindPage() {
-		t.Fatal(yes, op)
+	if open := h.proposed.Opening(true); open.Panel != "commands" || !open.Operation || !h.proposed.Native().bind {
+		t.Fatal(open)
 	}
 	before, after, kind, changed := h.proposed.Effect()
 	if !changed || kind != "command.form.applied" || feature.PanelFact.In(before).CommandID != "" || feature.PanelFact.In(after).CommandID != "custom.action" {
@@ -84,7 +86,7 @@ func TestOpenPrefillAndTypedDraft(t *testing.T) {
 		}
 	}
 	args.ProjectionToken = h.w.Panel.Summary("run").Token
-	if _, e := form(h, args); e != nil || h.proposed.BindPage() {
+	if _, e := form(h, args); e != nil || h.proposed.Native().bind {
 		t.Fatal(e)
 	}
 	h.install(t, "")
@@ -96,7 +98,7 @@ func TestOpenPrefillAndTypedDraft(t *testing.T) {
 	}
 	args.ProjectionToken = ""
 	args.Fields[0].Name = "page"
-	if _, e := form(h, args); e != nil || !h.proposed.BindPage() {
+	if _, e := form(h, args); e != nil || !h.proposed.Native().bind {
 		t.Fatal(e)
 	}
 	h.install(t, "")
@@ -119,5 +121,35 @@ func TestSubmissionFollowsDeclaredFields(t *testing.T) {
 	}
 	if got := UserDefaults([]feature.Parameter{{Type: "string", Name: "choice", Required: true, Enum: []string{"a", "b"}}, {Type: "boolean", Name: "flag"}, {Name: "items", Type: "string[]"}, {Name: "optional", Type: "string", Enum: []string{"x"}}}); !reflect.DeepEqual(got, map[string]string{"choice": "a", "flag": "false", "items": "[]"}) {
 		t.Fatal(got)
+	}
+}
+
+func TestOpeningRetainsOperationOwnerAndNativeOrder(t *testing.T) {
+	c := Change{}
+	if plan := c.Opening(true); plan.Panel != "" || plan.Dismiss != nil {
+		t.Fatal(plan)
+	}
+	c.open, c.operation = true, true
+	if plan := c.Opening(false); !plan.Operation || plan.Form || !slices.Equal(plan.Dismiss, []string{"command-library", "catalog"}) {
+		t.Fatal(plan)
+	}
+	c.kind = "command.form.applied"
+	if plan := c.Opening(true); !plan.Operation || !plan.Form || !slices.Equal(plan.Dismiss, []string{"command-library", "catalog", "operations"}) {
+		t.Fatal(plan)
+	}
+	c.operation = false
+	if plan := c.Opening(true); plan.Operation || len(plan.Dismiss) != 2 {
+		t.Fatal(plan)
+	}
+	var calls []string
+	m := Mounts{BindPage: func() { calls = append(calls, "bind") }, ShowOutput: func() { calls = append(calls, "show") }, Remove: func(id string) { calls = append(calls, "remove "+id) }, Update: func(id string) { calls = append(calls, "update "+id) }, Find: func(id string) { calls = append(calls, "find "+id) }}
+	c.Native().Place(m)
+	if calls != nil {
+		t.Fatal(calls)
+	}
+	c.bind, c.find, c.remove, c.update, c.output = true, true, "old", "current", readingcontrol.NewCodeText("output", "abc")
+	c.Native().Place(m)
+	if !slices.Equal(calls, []string{"bind", "show", "remove old", "update current", "find current"}) {
+		t.Fatal(calls)
 	}
 }

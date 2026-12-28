@@ -17,5 +17,5 @@ func (a *App) commandObservationSpecs() commandObservation {
 	return palette.ObserveCommands(commandObservationCount(), func(i int) (string, string, string, bool) {
 		d := commandObservationDefinition(i)
 		return d.ID, a.tr(d.Title), a.commandDisabled(d), d.handler.query()
-	}, a.userCommandSpecs)
+	}, func() []UICommandSpec { return a.commandWindow().UserSpecs(userCommandContract, a.sequenceDisabled) })
 }

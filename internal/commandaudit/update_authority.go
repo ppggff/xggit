@@ -51,6 +51,7 @@ var updateSteps = map[string]map[string][]string{
 		"ReleaseReveal":        {"reveal.go:*reveal.Start"},
 		"Running":              {"cancel.go:*Engine.cancelable", "cancel.go:*cancel.valid"},
 		"Capture":              {"confirm.go:*Engine.Confirm"},
+		"CollaborationBackup":  {"backup.go:Backup.StateFiles"},
 		"Bind":                 {"confirm.go:*Confirmation.Run"},
 		"Healthy":              {"confirm.go:*Confirmation.Run"},
 		"checker":              {"engine.go:*Backend.UpdateChecker"},
@@ -92,6 +93,7 @@ var updateSteps = map[string]map[string][]string{
 		"finishWorkspaceStartup":  {"session.go:*App.nextOpen"},
 		"confirmUpdate":           {"updates_pages.go:*App.finishWorkspaceStartup"},
 		"captureUpdateStateFiles": {"updates_pages.go:updatesHost.Snapshot"},
+		"StateFiles":              {"updates_pages.go:*App.captureUpdateStateFiles"},
 		"restartTask":             {"restart_pages.go:restartHost.Task"},
 		// Which command work belongs to and how it settles is up to a feature.
 		"runWork":      {"feature_work.go:featureHost.Worker"},

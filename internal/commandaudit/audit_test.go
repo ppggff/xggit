@@ -1249,6 +1249,8 @@ func TestFavoritePairedDataCannotEscapeToHostHelperOrRestore(t *testing.T) {
 		`func helper(){a.saveFavorites(r,s,stored,undo,false)}`,
 		`func helper(){markPairedSequenceEffect(snapshot,result)}`,
 		`func helper(){markSequenceStepEffect(snapshot,result)}`,
+		`func helper(){sequence.MarkPaired(snapshot,result)}`,
+		`var captured=sequence.MarkPaired`,
 		`var captured = markSequenceStepEffect`,
 		`type View struct{Pair *pairedPreferenceSnapshot}`,
 	} {
@@ -1719,6 +1721,8 @@ func TestRecordObserverCannotEscapeOrAcquireBusinessExecution(t *testing.T) {
 		{"command_record.go", `type commandRecord struct{Publish func()}`},
 		{"command_record.go", `func(a *App) finishCommandRecord(){_ = operations.RecordStatus}`},
 		{"command_record.go", `func(a *App) finishCommandRecord(){operations.Publication(receipt)}`},
+		{"command_record.go", `func(a *App) retainCommandPublication(){run.driver.Drive(host)}`},
+		{"command_record.go", `func(a *App) retainCommandPublication(){other.driver.Stopped()}`},
 		{"command_record.go", `func(a *App) beginCommandRecord(){a.ExecuteUICommand(req)}`},
 		{"command_record.go", `func(a *App) finishCommandRecord(){e.Kernel.FinishBody(nil)}`},
 		{"command_record.go", `func(a *App) observeCommandTask(){hiddenExecutor()}`},

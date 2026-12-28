@@ -1,6 +1,7 @@
 package palette
 
 import (
+	"xggit/internal/cmdkernel"
 	"xggit/internal/feature"
 )
 
@@ -62,4 +63,10 @@ func ObservePanel(s State, run, token string) PanelObservation {
 		Form: s.Summary(run), Open: s.Open(), ID: s.ID(), Values: s.Values(),
 		Output: OutputSummary{ProjectionToken: token, Bytes: len(s.JSON()), PreviewLimit: PreviewBytes, Limited: s.Limited(), Expanded: s.Expanded()},
 	}
+}
+
+// ExecutionContext fingerprints the caller's masked workspace while keeping
+// the compact built-in list and user definitions from that exact observation.
+func ExecutionContext(observed any, builtins [][4]string, users []feature.CommandSpec) (string, CommandList) {
+	return cmdkernel.Key(observed), CommandList{Builtins: builtins, Users: users}
 }

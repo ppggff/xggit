@@ -7,13 +7,14 @@ import (
 	"testing"
 	"xggit/internal/feature/palette"
 
-	"github.com/egoist/mygo/ui"
 	"xggit/internal/cmdexec"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func librarySpec(t *testing.T, a *App, id string) UICommandSpec {
 	t.Helper()
-	if s, ok := a.libraryCommandsByID(a.UICommands())[id]; ok {
+	if s, ok := a.commandWindow().CommandsByID(a.UICommands())[id]; ok {
 		return s
 	}
 	t.Fatal("missing library item", id)
@@ -27,7 +28,7 @@ func TestCommandUsabilitySavedDraftAndShortcutProjection(t *testing.T) {
 	if spec.Title != "Saved" || spec.Definition.Origin != "user" || spec.Disabled != "" || spec.Definition.Shortcut != "cmd+alt+shift+j" {
 		t.Fatal("saved definition shadowed by editor buffer", spec)
 	}
-	if a.savedDefinitionShortcut(id) != "⌘⌥⇧J" || a.definitionRunDisabled(a.commandBook.Draft(id)) != "" {
+	if a.savedDefinitionShortcut(id) != "⌘⌥⇧J" || a.commandWindow().RunDisabled(a.commandBook.Draft(id), a.sequenceDisabled) != "" {
 		t.Fatal("saved availability")
 	}
 	saved := a.commandBook.Draft(id)
@@ -35,7 +36,7 @@ func TestCommandUsabilitySavedDraftAndShortcutProjection(t *testing.T) {
 	if spec := librarySpec(t, a, id); spec.Definition.Origin != "draft" || !strings.Contains(spec.Disabled, "保存") {
 		t.Fatal("dirty source looks executable", spec)
 	}
-	if !strings.Contains(a.definitionRunDisabled(saved), "保存") {
+	if !strings.Contains(a.commandWindow().RunDisabled(saved, a.sequenceDisabled), "保存") {
 		t.Fatal("stale editor projection ignored current draft")
 	}
 	// Restore this version's own draft, with the saved executable unchanged.
@@ -107,11 +108,11 @@ func TestCommandUsabilityResultAndFailedStepAreReadable(t *testing.T) {
 		t.Fatal(caption)
 	}
 	run := UISequenceRun{Status: "partial", Steps: []UISequenceStep{{CommandID: "favorite.set", Status: "failed"}}}
-	if text := a.sequenceCurrentStep(run); !strings.Contains(text, "失败步骤") || strings.Contains(text, "favorite.set") {
+	if text := run.CurrentStep(registeredStepTitle, a.tr); !strings.Contains(text, "失败步骤") || strings.Contains(text, "favorite.set") {
 		t.Fatal(text)
 	}
 	run.Status = "completed"
-	if a.sequenceCurrentStep(run) != "" {
+	if run.CurrentStep(registeredStepTitle, a.tr) != "" {
 		t.Fatal("completed view repeats a secondary description")
 	}
 }

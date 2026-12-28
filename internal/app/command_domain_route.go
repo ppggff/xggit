@@ -195,7 +195,7 @@ func (t availabilityContext) readingPage(prepared *preparedCommand) *preparedCom
 }
 
 func featureCopy(c feature.Copy) *clipboardIntent {
-	c.Summary.Bytes, c.Summary.Key = len(c.Text), clipboardKey(c.Text)
+	c.Summary.Bytes, c.Summary.Key = len(c.Text), cmdkernel.Key(c.Text)
 	return &clipboardIntent{text: c.Text, target: cmdkernel.Target{Facts: cmdkernel.Facts{feature.ClipboardFact.Of(&c.Summary)}}}
 }
 

@@ -101,9 +101,9 @@ func (a *App) recordCommandRepository(e *cmdexec.Execution, s *session) {
 
 func (a *App) retainCommandPublication(e *cmdexec.Execution, receipt cmdkernel.Receipt, snapshot []byte) {
 	observers := []*cmdexec.Execution{e}
-	if run := sequenceOwnerOf(e); run != nil && !run.stopped {
-		for i := len(run.stack) - 1; i >= 0; i-- {
-			observers = append(observers, run.stack[i].execution)
+	if run := sequenceOwnerOf(e); run != nil && !run.driver.Stopped() {
+		for i := len(run.barriers) - 1; i >= 0; i-- {
+			observers = append(observers, run.barriers[i].execution)
 		}
 	}
 	var recipient *commandRecord

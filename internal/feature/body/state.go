@@ -64,6 +64,7 @@ func (s State) Text() string                      { return s.raw }
 func (s State) Loaded() bool                      { return s.loaded }
 func (s State) Image() string                     { return s.image }
 func (s State) Headers() *filecontent.DiffHeaders { return s.headers }
+func (s State) HasModule() bool                   { return s.module != nil }
 func (s State) Module() *gitread.SubmoduleInfo    { return copyModule(s.module) }
 func (s State) Large() bool                       { return s.large }
 func (s State) Size() int64                       { return s.size }

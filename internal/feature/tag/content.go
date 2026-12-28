@@ -129,3 +129,16 @@ type Summary struct {
 func Summarize(v Target, c Content, request string) *Summary {
 	return &Summary{Name: v.Name, Revision: v.Object, Loaded: c.loaded, Object: c.Object(), RequestID: request}
 }
+
+// CopyID chooses between the tag object and the object it names.
+func CopyID(t Content, object bool) (string, string, error) {
+	id := t.TargetID
+	if object {
+		id = t.TagID
+	}
+	text, err := id()
+	if err != nil {
+		return "", "", err
+	}
+	return t.Info().Name, text, nil
+}

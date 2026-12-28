@@ -4,67 +4,38 @@ package app
 // page for common fields.
 
 import (
+	"xggit/internal/feature/files"
 	"xggit/internal/feature/palette"
 )
 
 func (a *App) commandSuggestions(id, name string) []string {
-	if source := commandFormFor(id).suggest; source != nil {
-		if values, ok := source(a, id, name); ok {
-			return values
-		}
+	return commandFormFor(id).suggest.Candidates(a, id, name, func(field string) string { return a.commandPanel.Value(field) }, palette.Sources{
+		Repositories: a.sessions.Len(),
+		Repository:   func(i int) string { return a.sessions.At(i).repo.Identity() },
+		Pages:        func(i int) int { return a.sessions.At(i).pages.Len() },
+		Page:         func(i, j int) string { return a.sessions.At(i).pages.At(j).id },
+		Target:       func() palette.TargetChoices { return formTargets(a.panelOwnerContext()) },
+		Paths: func(add func(string)) {
+			if s := a.panelOwnerContext(); s != nil && s.current() != nil {
+				files.SuggestPaths(s.current().files, add)
+			}
+		},
+		Requests: func() []string { return a.commands.RequestIDs() },
+	})
+}
+func formTargets(s *session) palette.TargetChoices {
+	if s == nil {
+		return palette.TargetChoices{}
 	}
-	out := palette.NewSuggestions(a.commandPanel.Value(name))
-	switch name {
-	case "adapter":
-		out.Add("ssh-native", "ssh-helper", "local")
-	case "repository":
-		for _, s := range a.sessions.All() {
-			key := s.repo.Identity()
-			out.Add(key)
-		}
-	case "page":
-		for _, s := range a.sessions.All() {
-			for _, p := range s.pages.All() {
-				out.Add(p.id)
-			}
-		}
-	case "target":
-		if s := a.panelOwnerContext(); s != nil {
-			for _, ref := range s.refs {
-				out.Add(ref.Name)
-			}
-			if p := s.current(); p != nil {
-				for i, c := range p.timeline.All() {
-					if i == 100 {
-						break
-					}
-					out.Add(c.OID)
-				}
-			}
-		}
-	case "path":
-		if s := a.panelOwnerContext(); s != nil && s.current() != nil {
-			for _, file := range s.current().files.Files() {
-				out.Add(file.Path)
-			}
-		}
-	case "revision":
-		if s := a.panelOwnerContext(); s != nil {
-			for _, r := range s.refs {
-				out.Add(r.OID)
-			}
-			if p := s.current(); p != nil {
-				out.Add(p.commit.OID, p.Comparison.Old, p.Comparison.New)
-			}
-		}
-	case "requestId":
-		out.Add(a.commands.RequestIDs()...)
+	v := palette.TargetChoices{Refs: s.refs}
+	if p := s.current(); p != nil {
+		v.HasPage = true
+		v.Count = p.timeline.Len()
+		v.Commit = func(i int) string { return p.timeline.ID(i) }
+		v.Selected, v.Old, v.New = p.commit.OID, p.Comparison.Old, p.Comparison.New
 	}
-	return out.Values()
+	return v
 }
 func (a *App) commandSuggestionLabel(id, value string) string {
-	if label := commandFormFor(id).label; label != nil {
-		return label(a, value)
-	}
-	return value
+	return palette.SuggestionLabel(a, value, commandFormFor(id).label)
 }

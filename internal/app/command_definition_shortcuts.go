@@ -4,22 +4,11 @@ package app
 // commands.
 
 import (
-	"slices"
-	"strings"
 	"xggit/internal/feature/keyboard"
+	"xggit/internal/feature/palette"
 )
 
 func (a *App) userShortcutState() []keyboard.UserShortcut {
-	out := []keyboard.UserShortcut{}
-	for _, e := range a.commandBook.Entries() {
-		if e.Record == nil || e.Record.Archived || len(e.Issues) > 0 {
-			continue
-		}
-		chord, _, err := keyboard.ParseChord(e.Record.Shortcut)
-		if err == nil && chord != "" {
-			out = append(out, keyboard.UserShortcut{Target: e.ID, Name: e.Name, Chord: chord, Command: "commands.open"})
-		}
-	}
-	slices.SortFunc(out, func(x, y keyboard.UserShortcut) int { return strings.Compare(x.Chord, y.Chord) })
-	return out
+	book := a.commandBook.Book
+	return keyboard.UserShortcuts(book.EntryCount(), func(i int) (string, string, string, bool) { return palette.ShortcutAt(book, i) })
 }

@@ -4,35 +4,27 @@ package app
 // this window.
 
 import (
-	"xggit/internal/commandschema"
-	"xggit/internal/feature"
+	"xggit/internal/feature/palette"
 )
 
-func (a *App) commandLibraryToken() string { return a.commandWindow().LibraryToken() }
-func (a *App) libraryCommandsByID(specs []UICommandSpec) map[string]UICommandSpec {
-	return a.commandWindow().CommandsByID(specs)
-}
-func (a *App) matchCommandLibrary(specs commandObservation, withTitles bool) (UICommandLibraryState, map[string]string) {
-	return a.commandWindow().Match(specs.Builtins, specs.Users, withTitles)
-}
 func (a *App) commandLibraryState() UICommandLibraryState {
 	return a.commandLibraryStateFrom(a.commandObservationSpecs())
 }
 
 func (a *App) commandLibraryStateFrom(specs commandObservation) UICommandLibraryState {
-	state, _ := a.matchCommandLibrary(specs, false)
+	state, _ := a.commandWindow().Match(specs.Builtins, specs.Users, false)
 	return state
 }
 
 // Forms receive detached value schemas, never the registry's executable route.
 func (a *App) formDefinition(id string) (UICommandSpec, bool) {
-	if d, ok := findCommand(id); ok {
+	return palette.FormDefinition(a.commandBook.Book, id, func(id string) (UICommandSpec, bool) {
+		d, ok := findCommand(id)
+		if !ok {
+			return UICommandSpec{}, false
+		}
 		spec := d.UICommandSpec
 		spec.Definition = commandDefinitionInfo(d)
 		return spec, true
-	}
-	if e := a.commandBook.Entry(id); e != nil && e.Record != nil {
-		return UICommandSpec{ID: id, Title: e.Record.Name, Parameters: commandschema.Parameters(e.Record.Parameters), Definition: UICommandDefinitionInfo{Version: e.Record.Version, Revision: e.Record.Revision, Kind: e.Kind, Origin: "user", Contract: contract(availableUserSequence, stateDefinitions, feature.ResultSequence).info()}}, true
-	}
-	return UICommandSpec{}, false
+	}, userCommandContract)
 }

@@ -240,3 +240,7 @@ func (n *Model[O, P]) addVersionFilesCandidate(s Context[O], text func(string) s
 	n.results = slices.Insert(n.results, min(1, len(n.results)), Match[O, P]{Item: v})
 	n.total++
 }
+
+func InputDefaults(v map[string]string, query string, category string) {
+	v["query"], v["category"], v["projectionToken"] = query, CategoryID(category), ""
+}

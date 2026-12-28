@@ -12,6 +12,7 @@ import (
 	"xggit/internal/cmdkernel"
 	"xggit/internal/commandschema"
 	"xggit/internal/feature"
+	"xggit/internal/feature/palette"
 	"xggit/internal/feature/sequence"
 	"xggit/internal/feature/undo"
 )
@@ -113,7 +114,7 @@ func (a *App) builtinCommandSpec(d commandDefinition) UICommandSpec {
 	spec.Undoable = spec.Definition.Undo.Mode == "state"
 	spec.Title = a.tr(spec.Title)
 	spec.Disabled = a.commandDisabled(d)
-	a.localizeCommandParameters(spec.Parameters)
+	palette.LocalizeParameters(spec.Parameters, a.tr)
 	return spec
 }
 
@@ -123,7 +124,7 @@ func (a *App) UICommands() []UICommandSpec {
 	for i := range n {
 		out = append(out, a.builtinCommandSpec(commandDefinitionAt(i)))
 	}
-	return append(out, a.userCommandSpecs()...)
+	return append(out, a.commandWindow().UserSpecs(userCommandContract, a.sequenceDisabled)...)
 }
 
 // Validate a submitted request against its declared target before preparing

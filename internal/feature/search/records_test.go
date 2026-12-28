@@ -255,3 +255,12 @@ func TestFinishedRecordChangeReleasesTarget(t *testing.T) {
 		t.Fatal("retained an earlier record")
 	}
 }
+
+func TestRememberAtReplacesOnlyTheSelectedRepository(t *testing.T) {
+	old := RememberAt(nil, "one", Record{Worktree: "a", Starred: true}, time.Unix(1, 0))
+	next := RememberAt(old, "two", Record{Worktree: "b"}, time.Unix(2, 0))
+	last := RememberAt(next, "one", Record{Worktree: "a"}, time.Unix(3, 0))
+	if len(old) != 1 || old["one"][0].Used != 1 || len(last) != 2 || last["one"][0].Used != 3 || !last["one"][0].Starred || last["two"][0].Used != 2 {
+		t.Fatal(old, next, last)
+	}
+}

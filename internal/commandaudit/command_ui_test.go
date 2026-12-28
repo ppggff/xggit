@@ -32,6 +32,7 @@ func TestCommandBoundaryRejectsOwnersCallbacksAndOldExecutionUI(t *testing.T) {
 		{"internal/app/command_host.go", `func(a *App)commandConsoleView(c *Context){ui.Button(c,"x").OnClick(func(){a.invokeCommand(id,source,args)})}`, "assembly captures business closure"},
 		{"internal/app/command_host.go", `func(a *App)consumeCommandReport(){a.ExecuteUICommand(request)}`, "original owner or native edit guard missing"},
 		{"internal/app/command_host.go", `func(a *App)acceptCommandSource(){a.invokeCommand("commands.definition.draft","button",args)}`, "original owner or native edit guard missing"},
+		{"internal/feature/palette/component_reading.go", `func PlacedReading(){return readingcontrol.Placed(current,observed),nil}`, "command placement guard missing"},
 		{"internal/app/command_component_reading.go", `func(a *App)installCommandComponentReading(){draft.Reading=value}`, "original owner or native edit guard missing"},
 		{"internal/app/command_component_reading.go", `func(a *App)installCommandComponentReading(){a.prefs.Theme="hidden";helper(a)}`, "component installer writes business state"},
 		{"internal/app/old.go", `func(a *App)definitionCall(){}`, "retired business text binding"},

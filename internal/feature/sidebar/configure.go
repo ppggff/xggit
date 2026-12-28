@@ -3,6 +3,8 @@ package sidebar
 import (
 	"errors"
 	"fmt"
+	"strconv"
+	"strings"
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
@@ -229,4 +231,19 @@ func Asks(argument string, values map[string]string) bool {
 		return values["reset"] != "true" && RanksFavorites(group)
 	}
 	return false
+}
+
+// A root-level folders-first preset has a separate persisted flag.
+func NormalizeForm(out map[string]string) {
+	if out["group"] == "" && (out["sort"] == "folders-name" || out["sort"] == "folders-recent") {
+		out["sort"], out["foldersFirst"] = strings.TrimPrefix(out["sort"], "folders-"), "true"
+	}
+}
+
+func CommandDefaults(v map[string]string, s State, present bool) {
+	v["group"], v["reset"] = "", "false"
+	if present {
+		v["sort"], v["mode"], v["query"] = s.BaseOrder(), s.ModeID(), s.Filter()
+		v["foldersFirst"] = strconv.FormatBool(s.FoldersFirst())
+	}
 }

@@ -3,12 +3,12 @@ package app
 // Registration. Attach owner-specific sources for ranked and ordered command menus.
 
 import (
-	"sort"
 	"xggit/internal/cmdexec"
+	"xggit/internal/feature/history"
 	"xggit/internal/feature/navigator"
 	"xggit/internal/feature/palette"
 	"xggit/internal/feature/sidebar"
-	"xggit/internal/refname"
+	"xggit/internal/pagekind"
 )
 
 type candidateSource func(*App, *palette.Suggestions)
@@ -17,40 +17,19 @@ type candidateSource func(*App, *palette.Suggestions)
 // parameter keeps its general candidates from the current owner.
 func (r commandForms) offer(field string, source func(*App, string) []string, ids ...string) {
 	r.register(func(f *commandForm) {
-		prior := f.suggest
-		f.suggest = func(a *App, id, name string) ([]string, bool) {
-			if name == field {
-				return source(a, id), true
-			}
-			if prior != nil {
-				return prior(a, id, name)
-			}
-			return nil, false
-		}
+		f.suggest = f.suggest.For(field, source)
 	}, ids...)
 }
 func (r commandForms) ranked(field string, fill candidateSource, ids ...string) {
-	r.offer(field, func(a *App, _ string) []string {
-		out := palette.NewSuggestions(a.commandPanel.Value(field))
-		fill(a, out)
-		return out.Values()
-	}, ids...)
+	r.offer(field, palette.Ranked(func(a *App) string { return a.commandPanel.Value(field) }, fill), ids...)
 }
 
 func registerSuggestions(r commandForms) {
 	r.offer("target", func(a *App, id string) []string {
-		out := make([]string, commandObservationCount())
-		for i := range out {
-			out[i] = commandObservationDefinition(i).ID
-		}
-		return out
+		return palette.CandidateIDs(commandObservationCount(), func(i int) string { return commandObservationDefinition(i).ID })
 	}, "commands.form", "commands.open")
 	r.offer("target", func(a *App, id string) []string {
-		out := []string{}
-		for i := range a.navigator.Count() {
-			out = append(out, a.navigator.Candidate(i).ID)
-		}
-		return out
+		return palette.CandidateIDs(a.navigator.Count(), func(i int) string { return a.navigator.Candidate(i).ID })
 	}, "navigation.select")
 	r.offer("revision", func(a *App, id string) []string {
 		return nil
@@ -68,27 +47,15 @@ func registerSuggestions(r commandForms) {
 		return a.clipboardSuggestions("revision")
 	}, "clipboard.copy")
 	r.offer("job", func(a *App, id string) []string {
-		out := []string{}
-		seen := map[string]bool{}
-		for _, ref := range a.commandJobRefs() {
-			if ref.job.Busy && !seen[ref.name] {
-				out = append(out, ref.name)
-				seen[ref.name] = true
-			}
-		}
-		sort.Strings(out)
-		return out
+		refs := a.commandJobRefs()
+		return palette.BusyJobNames(len(refs), func(i int) (string, bool) { return refs[i].name, refs[i].job.Busy })
 	}, "task.cancel")
 	r.offer("target", func(a *App, id string) []string {
-		out := []string{}
+		var recent []UIRecentPageState
 		if s := a.panelOwnerContext(); s != nil {
-			for _, v := range a.recentPageStates(s) {
-				if v.Disabled == "" {
-					out = append(out, v.ID)
-				}
-			}
+			recent = a.recentPageStates(s)
 		}
-		return out
+		return palette.EnabledTargets(len(recent), func(i int) (string, string) { return recent[i].ID, recent[i].Disabled })
 	}, "navigation.recent.open")
 	r.offer("path", func(a *App, id string) []string {
 		return a.versions.State.Paths()
@@ -103,47 +70,19 @@ func registerSuggestions(r commandForms) {
 	}, "repo.activate", "repo.close", "page.activate", "page.close", "task.cancel")
 	r.ranked("group", func(a *App, out *palette.Suggestions) {
 		if s := a.preferencePanelOwner(); s != nil {
-			for _, g := range sidebar.NewReport(s.current().sidebar, s.referenceLookup().remoteGroups).Groups {
-				out.Add(g.ID)
-			}
+			sidebar.SuggestGroups(s.current().sidebar, s.referenceLookup().remoteGroups, out.One)
 		}
 	}, "sidebar.configure")
 	r.ranked("sort", func(a *App, out *palette.Suggestions) {
-		if group := sidebar.GroupName(a.commandPanel.Value("group")); group != "" {
-			for _, choice := range sidebar.Choices(group) {
-				out.Add(sidebar.OrderID(choice))
-			}
-		} else {
-			out.Add("name", "recent")
-		}
+		sidebar.SuggestOrders(a.commandPanel.Value("group"), out.One)
 	}, "sidebar.configure")
 	r.ranked("mode", func(a *App, out *palette.Suggestions) {
-		out.Add("all", "references", "hidden")
+		sidebar.SuggestModes(out.Add)
 	}, "sidebar.configure")
 	favorites := func(includeAvailable bool) candidateSource {
 		return func(a *App, out *palette.Suggestions) {
 			if s := a.preferencePanelOwner(); s != nil {
-				kind := a.commandPanel.Value("kind")
-				for _, b := range a.prefs.Stars[s.repo.Identity()] {
-					if b.Kind == kind {
-						out.Add(b.Target)
-					}
-				}
-				if includeAvailable {
-					for _, r := range s.refs {
-						if r.Kind == kind {
-							out.Add(r.Name)
-						}
-					}
-					if p := s.current(); p != nil && kind == "commit" {
-						for i, c := range p.timeline.All() {
-							if i == 100 {
-								break
-							}
-							out.Add(c.OID)
-						}
-					}
-				}
+				formTargets(s).Favorites(out, a.prefs.Stars[s.repo.Identity()], a.commandPanel.Value("kind"), includeAvailable)
 			}
 		}
 	}
@@ -156,18 +95,7 @@ func registerSuggestions(r commandForms) {
 	}, "history.fold")
 	r.ranked("target", func(a *App, out *palette.Suggestions) {
 		if s, p, err := a.commandOwnerPage(cmdexec.Address{Repository: a.commandPanel.Value("repository"), Page: a.commandPanel.Value("page")}, func(p *page) bool { return p != nil }); err == nil {
-			for _, ref := range s.refs {
-				if ref.IsCommit() && refname.IsReference(ref.Kind) {
-					out.Add(ref.Name)
-				}
-			}
-			for _, refs := range []map[string]bool{p.timeline.Included(), p.timeline.Hidden()} {
-				for key, on := range refs {
-					if on {
-						out.Add(key)
-					}
-				}
-			}
+			history.SuggestScope(p.timeline, s.refs, out.One)
 		}
 	}, "history.scope")
 	r.ranked("target", func(a *App, out *palette.Suggestions) {
@@ -179,43 +107,30 @@ func registerSuggestions(r commandForms) {
 	}, "search.replay", "search.record.manage")
 	r.ranked("target", func(a *App, out *palette.Suggestions) {
 		if s := a.panelOwnerContext(); s != nil {
-			for _, v := range s.stashes {
-				out.Add(v.Name, v.OID)
-			}
+			out.Stashes(s.stashes)
 		}
 	}, "stash.open")
 	r.ranked("target", func(a *App, out *palette.Suggestions) {
 		if s := a.panelOwnerContext(); s != nil {
-			if a.commandPanel.Value("tree") == "sidebar" {
-				rows, _ := a.sidebarRowsSnapshot(s)
-				for _, row := range rows {
-					if row.Header || row.Folder {
-						out.Add(sidebarRowKey(row))
+			out.Folders(a.commandPanel.Value("tree"),
+				func(add func(string)) { rows, _ := a.sidebarRowsSnapshot(s); sidebar.SuggestFolders(rows, add) },
+				func(add func(string)) {
+					if p := s.current(); p != nil {
+						for k := range p.files.Tree().Folders() {
+							add(k)
+						}
 					}
-				}
-			} else if p := s.current(); p != nil {
-				for k := range p.files.Tree().Folders() {
-					out.Add(k)
-				}
-			}
+				})
 		}
 	}, "tree.expand")
 	r.ranked("target", func(a *App, out *palette.Suggestions) {
 		if s := a.panelOwnerContext(); s != nil {
-			for _, ref := range s.refs {
-				if ref.Kind == "tag" {
-					out.Add(ref.Name)
-				}
-			}
+			out.Tags(s.refs, false)
 		}
 	}, "tag.open")
 	r.ranked("path", func(a *App, out *palette.Suggestions) {
 		if s := a.preferencePanelOwner(); s != nil {
-			for _, b := range a.prefs.Stars[s.repo.Identity()] {
-				if b.Kind == a.commandPanel.Value("kind") && b.Target == a.commandPanel.Value("target") {
-					out.Add(b.Path)
-				}
-			}
+			out.FavoritePaths(a.prefs.Stars[s.repo.Identity()], a.commandPanel.Value("kind"), a.commandPanel.Value("target"))
 		}
 	}, "favorite.set", "favorite.move")
 	r.ranked("path", func(a *App, out *palette.Suggestions) {
@@ -223,39 +138,19 @@ func registerSuggestions(r commandForms) {
 	}, "repo.open")
 	r.ranked("path", func(a *App, out *palette.Suggestions) {
 		if s := a.panelOwnerContext(); s != nil {
-			for _, w := range s.worktrees {
-				out.Add(w.Path)
-			}
+			out.Worktrees(s.worktrees)
 		}
 	}, "worktree.activate")
 	r.ranked("revision", func(a *App, out *palette.Suggestions) {
 		if s := a.panelOwnerContext(); s != nil {
-			for _, ref := range s.refs {
-				if ref.Kind == "tag" {
-					out.Add(ref.ObjectOID)
-				}
-			}
+			out.Tags(s.refs, true)
 		}
 	}, "tag.open")
 	r.register(func(f *commandForm) {
 		f.label = func(a *App, value string) string {
-			for _, v := range a.prefs.NavigatorRecent.All() {
-				if v.Kind == "page" && navigator.RecordID(v) == value {
-					label := a.pageTitle(pageProjection(pageState{}.withKind(v.PageKind).withTitle(v.Label)))
-					if v.PageTarget != nil {
-						if rev := v.PageTarget.Revision; rev != "" {
-							label += " · " + a.short(rev)
-						}
-						if v.PageTarget.Regexp {
-							label += " · " + a.tr("正则表达式")
-						}
-					} else if v.TargetVersion == 0 {
-						label += " · " + a.short(v.Target)
-					}
-					return label
-				}
-			}
-			return value
+			return navigator.RecentLabel(a.prefs.NavigatorRecent, value, func(k pagekind.Kind, title string) string {
+				return a.pageTitle(pageProjection(pageState{}.withKind(k).withTitle(title)))
+			}, a.short, a.tr)
 		}
 	}, "navigation.recent.open")
 }

@@ -12,6 +12,9 @@ import (
 // call site could install later, without the original execution's guard.
 var hostInstallations = map[string][]string{
 	"closeSequencePanels":   {"app/command_sequence_execution.go:*App.startSequencePlan"},
+	"newSequenceFrame":      {"app/command_sequence_execution.go:sequenceBridge.OpenFrame"},
+	"executeSequenceLeaf":   {"app/command_sequence_execution.go:sequenceBridge.Invoke"},
+	"finishSequenceRun":     {"app/command_sequence_execution.go:sequenceBridge.Complete"},
 	"dispatchSequenceStep":  {"app/command_sequence_execution.go:*App.executeSequenceLeaf"},
 	"withLocationBinding":   {"app/history_location_execution.go:*App.applyHistoryLocation", "app/tag_pages.go:tagHost.Read"},
 	"locationCommitTask":    {"app/history_location_execution.go:*App.publishHistoryLocation"},

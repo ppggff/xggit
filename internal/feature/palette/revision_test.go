@@ -3,7 +3,6 @@ package palette
 import (
 	"encoding/json"
 	"fmt"
-	"github.com/egoist/mygo/ui/editor"
 	"reflect"
 	"strings"
 	"testing"
@@ -13,6 +12,8 @@ import (
 	"xggit/internal/feature"
 	"xggit/internal/readingcontrol"
 	"xggit/internal/stdreader"
+
+	"github.com/egoist/mygo/ui/editor"
 )
 
 func TestDefinitionSaveDoesNotBypassTheSavedRevision(t *testing.T) {
@@ -209,7 +210,7 @@ func TestEditorUsesReadingCapturedDuringPreparation(t *testing.T) {
 		t.Fatal(d)
 	}
 	h.edit(t, opEditor, Edit{Target: id, Mode: "reveal", Line: "2"})
-	_, _, find, _ := h.proposed.Native()
+	find := h.proposed.Native().find
 	if find {
 		t.Fatal("line reveal focused find")
 	}

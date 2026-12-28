@@ -309,3 +309,16 @@ func TestTaggerLabelKeepsWhatItCannotRead(t *testing.T) {
 		}
 	}
 }
+
+func TestCopyIDDistinguishesAnnotatedObjectAndTarget(t *testing.T) {
+	c := ContentOf(gitread.TagInfo{OID: first, Target: other, Annotated: true}, name)
+	for object, want := range map[bool]string{true: first, false: other} {
+		n, id, err := CopyID(c, object)
+		if n != name || id != want || err != nil {
+			t.Fatal(n, id, err)
+		}
+	}
+	if _, _, err := CopyID(Content{}, false); err == nil {
+		t.Fatal("unloaded tag")
+	}
+}

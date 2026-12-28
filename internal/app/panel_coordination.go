@@ -6,38 +6,33 @@ package app
 import (
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
-	"xggit/internal/feature"
 	"xggit/internal/feature/logs"
+	"xggit/internal/feature/panels"
 )
 
 // Optional UI consequences are armed at admission. Reopening the panel or
 // editing its input after admission revokes that old dismissal intent.
 type panelCoordination struct {
-	toolbarRecorded   bool
-	navigator         bool
-	navigatorRevision uint64
-	navigatorQuery    string
-	navigatorCategory string
-	through           uint64
-	settings          bool
-	settingsSession   uint64
-	activity          bool
-	activityRevision  uint64
-	sourceOwner       *session
-	source            *page
-	sourceGuard       cmdkernel.Guard
-	sourceRevision    uint64
-	sourceFilter      string
+	follow          panels.Follow
+	toolbarRecorded bool
+	sourceOwner     *session
+	source          *page
+	replay          panels.Replay
 }
 
 func panelsOf(e *cmdexec.Execution) *panelCoordination { return cmdexec.ValueOf[panelCoordination](e) }
 
+func (a *App) observedWindows() panels.Windows {
+	return panels.Windows{Navigator: a.navigator.Open(), NavigatorRevision: a.navigator.Revision(), Query: a.navigator.Query(), Category: a.navigator.Category(), Activity: a.activity.State.Open(), ActivitySession: a.activity.State.Session(), Settings: a.settings.State.Open(), SettingsSession: a.settings.State.Session()}
+}
+
 func (a *App) preparePanelCoordination(e *cmdexec.Execution) {
-	v := &panelCoordination{navigator: e.DismissSource && a.navigator.Open(), navigatorRevision: a.navigator.Revision(), navigatorQuery: a.navigator.Query(), navigatorCategory: a.navigator.Category(), activity: a.activity.State.Open(), activityRevision: a.activity.State.Session(), settings: a.settings.State.Open(), settingsSession: a.settings.State.Session()}
-	if e.Result.CommandID == "search.replay" && lifecycleOf(e) != nil && lifecycleOf(e).origin != nil && lifecycleOf(e).origin.searchPanel.Open() {
-		v.sourceOwner, v.source = lifecycleOf(e).owner, lifecycleOf(e).origin
-		v.sourceGuard = a.historyOwnerGuard(v.sourceOwner, v.source)
-		v.sourceRevision, v.sourceFilter = v.source.searchPanel.Changes(), v.source.searchPanel.Filter()
+	v := &panelCoordination{follow: panels.Admit(a.observedWindows(), e.DismissSource)}
+	if panels.FollowReplay(e.Result.CommandID) {
+		if l := lifecycleOf(e); l != nil && l.origin != nil && l.origin.searchPanel.Open() {
+			v.sourceOwner, v.source = l.owner, l.origin
+			v.replay = panels.BindReplay(a.historyOwnerGuard(v.sourceOwner, v.source), v.source.searchPanel.Changes(), v.source.searchPanel.Filter())
+		}
 	}
 	e.Attach(v)
 	e.Kernel.AfterCommit = func() { a.coordinateCommittedPanels(e) }
@@ -50,14 +45,6 @@ func (a *App) preparePanelCoordination(e *cmdexec.Execution) {
 		v.sourceOwner = nil
 		cmdexec.Detach[panelCoordination](e)
 	}
-}
-
-func navigationPanelCommand(id string) bool {
-	switch id {
-	case "repo.open", "repo.activate", "worktree.activate", "page.activate", "navigation.recent.open", "history.locate", "file.history", "file.blame", "tag.open", "sidebar.navigate":
-		return true
-	}
-	return false
 }
 
 func panelNavigationReady(p *page) bool {
@@ -86,43 +73,33 @@ func (a *App) coordinateCommittedPanels(e *cmdexec.Execution) {
 	if e.Kernel.Result.Error != nil {
 		return
 	}
-	for v.through < uint64(len(e.Kernel.Result.Receipts)) {
-		r := e.Kernel.Result.Receipts[v.through]
-		v.through++
-		for _, effect := range r.Effects {
-			if v.navigator && (effect.Kind == "theme.imported" || effect.Kind == "file.exported") {
-				v.navigator = false
-				if a.navigator.Open() && a.navigator.Revision() == v.navigatorRevision && a.navigator.Query() == v.navigatorQuery && a.navigator.Category() == v.navigatorCategory {
-					a.coordinatePanelClose(e, "navigator")
-				}
+	for {
+		effects, ok := v.follow.Next(e.Kernel.Result.Receipts)
+		if !ok {
+			return
+		}
+		for _, effect := range effects {
+			live := a.observedWindows()
+			if v.follow.DismissNavigator(effect.Kind, live) {
+				a.coordinatePanelClose(e, "navigator")
+				live = a.observedWindows()
 			}
-			openedUtility := feature.PanelFact.In(effect.After) != nil && feature.PanelFact.In(effect.After).Visible && (feature.PanelFact.In(effect.After).Panel == "updates" || feature.PanelFact.In(effect.After).Panel == "diagnostics") || e.Result.CommandID == "diagnostics.open" && logs.ConsoleFact.In(effect.After) != nil && logs.ConsoleFact.In(effect.After).Open
-			if v.settings && openedUtility {
-				v.settings = false
-				if a.settings.State.Open() && a.settings.State.Session() == v.settingsSession {
-					a.coordinatePanelClose(e, "settings")
-				}
+			console := logs.ConsoleFact.In(effect.After)
+			utility := panels.OpenedUtility(e.Result.CommandID, effect.After, console != nil && console.Open)
+			if v.follow.DismissSettings(utility, live) {
+				a.coordinatePanelClose(e, "settings")
+				live = a.observedWindows()
 			}
-			closeActivity := openedUtility
-			if v.activity && navigationPanelCommand(e.Result.CommandID) {
+			if v.follow.DismissActivity(utility, e.Result.CommandID, effect.Kind, live, func() bool {
 				s, p := a.navigationEffectPage(effect.After)
-				if s != nil && s == a.current() && p == s.current() && panelNavigationReady(p) {
-					switch effect.Kind {
-					case "page.activated", "repository.activated", "repository.installed", "worktree.activated", "history.location.applied", "page.body.ready", "tag.loaded":
-						closeActivity = true
-					}
-				}
+				return s != nil && s == a.current() && p == s.current() && panelNavigationReady(p)
+			}) {
+				a.coordinatePanelClose(e, "activity")
 			}
-			if v.activity && closeActivity {
-				v.activity = false
-				if a.activity.State.Open() && a.activity.State.Session() == v.activityRevision {
-					a.coordinatePanelClose(e, "activity")
-				}
-			}
-			if v.source != nil && effect.Kind == "page.body.ready" && feature.BodyFact.In(effect.After) != nil && feature.BodyFact.In(effect.After).Status == "ready" {
+			if v.source != nil && panels.ReplayReady(effect) {
 				a.closeReplayedSearchRecords(e, v)
 			}
-			a.coordinateToolbarUse(e, effect)
+			a.coordinateToolbarUse(e, effect, console != nil && console.Open)
 		}
 	}
 }
@@ -130,15 +107,16 @@ func (a *App) coordinateCommittedPanels(e *cmdexec.Execution) {
 func (a *App) closeReplayedSearchRecords(e *cmdexec.Execution, v *panelCoordination) {
 	p, s := v.source, v.sourceOwner
 	v.source = nil
-	if !p.searchPanel.Open() || p.searchPanel.Changes() != v.sourceRevision || p.searchPanel.Filter() != v.sourceFilter {
+	guard, ok := v.replay.Match(p.searchPanel.Open(), p.searchPanel.Changes(), p.searchPanel.Filter())
+	if !ok {
 		return
 	}
 	live := a.liveHistoryGuard(s, p)
-	if !v.sourceGuard.Matches(live) {
+	if !guard.Matches(live) {
 		return
 	}
-	next, effect := p.searchPanel.CloseAfterReplay(v.sourceGuard.Owner)
-	if err := e.Kernel.CommitGuard(v.sourceGuard, live, []cmdkernel.Effect{effect}, func() cmdkernel.StateToken {
+	next, effect := p.searchPanel.CloseAfterReplay(guard.Owner)
+	if err := e.Kernel.CommitGuard(guard, live, []cmdkernel.Effect{effect}, func() cmdkernel.StateToken {
 		p.installSearchPanel(next)
 		return a.uiStateToken()
 	}); err != nil {

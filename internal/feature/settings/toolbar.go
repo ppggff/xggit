@@ -2,6 +2,7 @@ package settings
 
 import (
 	"slices"
+	"xggit/internal/feature"
 
 	"xggit/internal/cmdkernel"
 	"xggit/internal/preferences"
@@ -114,4 +115,18 @@ func Learn(v preferences.Values, id string) (next preferences.Values, effect cmd
 	effect = cmdkernel.Effect{Kind: "titlebar.usage.saved", Before: target(v.ToolbarUsage), After: target(uses)}
 	v.ToolbarUsage = uses
 	return v, effect, true
+}
+
+// Only an actual eligible opening/refresh publication may request learning.
+// A handler call, acceptance, query, close or restoration is not a use fact.
+func UseEffect(id string, effect cmdkernel.Effect, consoleOpen bool) bool {
+	opener := OpenerOf(id)
+	if opener == nil {
+		return false
+	}
+	if opener.Panel == "diagnostics" {
+		return (effect.Kind == "log.console.opened" || effect.Kind == "log.console.refreshed") && consoleOpen
+	}
+	panel := feature.PanelFact.In(effect.After)
+	return (effect.Kind == "panel.opened" || effect.Kind == "panel.refreshed" || effect.Kind == "catalog.panel.changed") && panel != nil && panel.Panel == opener.Panel && panel.Visible
 }

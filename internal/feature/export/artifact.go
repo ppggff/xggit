@@ -3,6 +3,7 @@ package export
 import (
 	"fmt"
 	"slices"
+	"xggit/internal/pagekind"
 
 	"xggit/internal/gitread"
 )
@@ -102,4 +103,26 @@ func ArtifactName(kind, old, new string) string {
 		ext = "diff"
 	}
 	return fileName(old+"-"+new, ext)
+}
+
+// SourcePage observes a page without retaining an application owner.
+type SourcePage struct {
+	Repo                          *gitread.Repo
+	Commit                        gitread.Commit
+	Comparison                    gitread.Comparison
+	Kind                          pagekind.Kind
+	Loading, FileBusy, DetailBusy bool
+	Selected                      int
+}
+
+func OriginFor(p SourcePage, target string, lookup func(string) (gitread.Commit, bool)) Origin {
+	traits := p.Kind.Traits()
+	o := Origin{Repo: p.Repo, Commit: p.Commit, Comparison: p.Comparison, Listed: traits.List == pagekind.Commits,
+		Reading: p.Loading || p.FileBusy || p.DetailBusy, Single: !traits.MultipleRevisions && p.Selected <= 1}
+	if target != "" && o.Listed {
+		if c, ok := lookup(target); ok {
+			o.Commits = []gitread.Commit{c}
+		}
+	}
+	return o
 }
