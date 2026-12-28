@@ -15,9 +15,12 @@ func TestBlameUIRejectsOwnersExecutorsAndSharedContainers(t *testing.T) {
 		{"internal/blameui/helper.go", `func(r *Runtime)Render(c *ui.Context,owner *App)Report{return Report{}}`, "API leaks writable authority"},
 		{"internal/blameui/helper.go", `import "github.com/egoist/mygo/ui/editor";func helper(){_=editor.NewBuffer("hidden")}`, "acquires native editor business authority"},
 		{"internal/blameui/helper.go", `func helper(c *ui.Context){_=c.Window}`, "executes outside semantic port"},
+		{"internal/blameview/helper.go", `func(s Snapshot)Resolve(key Choice)(*Person,bool){return nil,false}`, "API leaks writable authority"},
+		{"internal/blameview/helper.go", `func(s Snapshot)Resolve(key Choice)(Person,bool){return s.document.person(key.Row,key.Role)}`, "detached container guard missing Resolve"},
+		{"internal/blameview/helper.go", `type Document struct{People map[string]int}`, "projection or report leaks authority"},
 		{"internal/blameview/helper.go", `type Snapshot struct{Owner *App}`, "projection or report leaks authority"},
 		{"internal/blameview/helper.go", `func(d Document)Row(index int)(Row,bool){return d.rows[index],true}`, "detached container guard missing"},
-		{"internal/blameview/helper.go", `func(s Snapshot)Menu(key string)[]MenuItem{return s.menus[0].Items}`, "detached container guard missing"},
+		{"internal/blameview/helper.go", `func(s Snapshot)Menu(row int,role string)[]MenuItem{return s.menu}`, "detached container guard missing"},
 	} {
 		t.Run(tc.want, func(t *testing.T) {
 			root := t.TempDir()

@@ -5,6 +5,7 @@ package blame
 import (
 	"context"
 	"slices"
+	"strings"
 
 	"xggit/internal/blameview"
 	"xggit/internal/gitread"
@@ -18,6 +19,9 @@ import (
 type Content struct {
 	lines    []gitread.BlameLine
 	document blameview.Document
+	// The toolbar needs only the two outer group boundaries. Computing
+	// destinations remains the job of GroupRow when the user moves.
+	firstGroupEnd, lastGroupStart int
 }
 
 // ContentOf prepares the lines for display, which takes long enough to belong to
@@ -30,13 +34,38 @@ func ContentOf(path string, lines []gitread.BlameLine) Content {
 func ownedContent(path string, lines []gitread.BlameLine) Content {
 	colors := tokens(path, lines)
 	rows := make([]blameview.Row, len(lines))
+	// Menu identities and commit validity are shared by all rows of one
+	// commit. Keep the first occurrence, including for uncommitted lines.
+	// Reserve the upper bound so highly fragmented histories do not grow
+	// and rehash this temporary index repeatedly during a read.
+	first := make(map[string]int, len(lines))
+	firstEnd, lastStart := len(lines), 0
 	for i, line := range lines {
-		rows[i] = blameview.Row{Line: line.Line, OID: line.OID, Author: line.Author, Email: line.Email, Committer: line.Committer, CommitterEmail: line.CommitterEmail, Text: line.Text, Navigable: Navigable(line.OID), AuthorMenu: personKey(line.OID, "author"), CommitterMenu: personKey(line.OID, "committer")}
+		if i > 0 && lines[i-1].OID != line.OID {
+			firstEnd = min(firstEnd, i)
+			lastStart = i
+		}
+		row := blameview.Row{Line: line.Line, OID: line.OID, Author: line.Author, Email: line.Email, Committer: line.Committer, CommitterEmail: line.CommitterEmail, Text: line.Text}
+		if j, ok := first[line.OID]; ok {
+			row.PersonRow = j
+			row.Navigable = rows[j].Navigable
+		} else {
+			first[line.OID] = i
+			row.PersonRow = i
+			row.Navigable = Navigable(line.OID)
+			row.NoAuthorSearch = strings.TrimSpace(line.Author) == "" && strings.TrimSpace(line.Email) == ""
+			row.NoCommitterSearch = strings.TrimSpace(line.Committer) == "" && strings.TrimSpace(line.CommitterEmail) == ""
+		}
+		rows[i] = row
 		if i < len(colors) {
 			rows[i].Tokens = colors[i]
 		}
 	}
-	return Content{lines: lines, document: blameview.NewDocument(blameview.DocumentValues{}, rows)}
+	return Content{
+		lines:         lines,
+		document:      blameview.NewDocument(blameview.DocumentValues{}, rows),
+		firstGroupEnd: firstEnd, lastGroupStart: lastStart,
+	}
 }
 
 // Read reads the target. A saved one first has to be found again: its location
@@ -97,9 +126,6 @@ func tokens(path string, lines []gitread.BlameLine) [][]editor.Token {
 	}
 	return out
 }
-
-// personKey names the menu of a line's author or committer.
-func personKey(oid, role string) string { return oid + ":" + role }
 
 // Navigable reports a commit that can be opened, unlike uncommitted lines.
 func Navigable(oid string) bool {

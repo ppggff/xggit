@@ -14,8 +14,9 @@ import (
 )
 
 type Action struct {
-	Scene, DocumentID, Token, Kind, Source, Key, OID string
-	Line                                             int
+	Scene, DocumentID, Token, Kind, Source, OID string
+	Key                                         blameview.Choice
+	Line                                        int
 }
 type Report struct {
 	Scene, DocumentID                string
@@ -145,8 +146,8 @@ func (p *native) send(action Action) {
 	}
 	p.actions = append(p.actions, action)
 }
-func renderMenu(m *ui.Menu, items []blameview.MenuItem) string {
-	chosen := ""
+func renderMenu(m *ui.Menu, items []blameview.MenuItem) blameview.Choice {
+	var chosen blameview.Choice
 	for _, item := range items {
 		if item.Separator {
 			m.Separator()
@@ -154,7 +155,7 @@ func renderMenu(m *ui.Menu, items []blameview.MenuItem) string {
 		}
 		if len(item.Children) > 0 {
 			m.Submenu(item.Label, func(child *ui.Menu) {
-				if key := renderMenu(child, item.Children); key != "" {
+				if key := renderMenu(child, item.Children); key.Slot != "" {
 					chosen = key
 				}
 			})
@@ -166,7 +167,7 @@ func renderMenu(m *ui.Menu, items []blameview.MenuItem) string {
 	}
 	return chosen
 }
-func menuContains(items []blameview.MenuItem, key string) bool {
+func menuContains(items []blameview.MenuItem, key blameview.Choice) bool {
 	for _, item := range items {
 		if item.Key == key && !item.Disabled || menuContains(item.Children, key) {
 			return true
@@ -176,7 +177,7 @@ func menuContains(items []blameview.MenuItem, key string) bool {
 }
 func (p *native) menu(m *ui.Menu, frame blameview.Snapshot, items []blameview.MenuItem) {
 	chosen := renderMenu(m, items)
-	if chosen == "" {
+	if chosen.Slot == "" {
 		p.opening, p.openingItems = frame, items
 		return
 	}
@@ -278,12 +279,13 @@ func (r *Runtime) Render(c *ui.Context, frame blameview.Snapshot) Report {
 			if !ok || column < 0 || column >= len(keys) {
 				return
 			}
+			author := frame.Menu(row.PersonRow, "author")
 			items := []blameview.MenuItem{}
 			if keys[column] == "author" {
-				items = append(items, frame.Menu(row.AuthorMenu)...)
+				items = append(items, author...)
 				items = append(items, blameview.MenuItem{Separator: true})
 			}
-			items = append(items, blameview.MenuItem{Label: frame.Text("search-author"), Children: frame.Menu(row.AuthorMenu)}, blameview.MenuItem{Label: frame.Text("search-committer"), Children: frame.Menu(row.CommitterMenu)})
+			items = append(items, blameview.MenuItem{Label: frame.Text("search-author"), Children: author}, blameview.MenuItem{Label: frame.Text("search-committer"), Children: frame.Menu(row.PersonRow, "committer")})
 			p.menu(m, frame, items)
 		}
 		original := c.Theme()

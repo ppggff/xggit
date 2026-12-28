@@ -50,10 +50,11 @@ func blameUISource(r *Report, rel string, file *ast.File) {
 		contracts = map[string][2][]string{
 			"NewDocument": {{"DocumentValues", "[]Row"}, {"Document"}},
 			"WithValues":  {{"DocumentValues"}, {"Document"}},
+			"Resolve":     {{"Choice"}, {"Person", "bool"}},
 			"Values":      {{}, {"DocumentValues"}}, "Len": {{}, {"int"}}, "Row": {{"int"}, {"Row", "bool"}},
-			"New":     {{"Values", "Options", "Document", "Reading", "[]Label", "[]PersonMenu"}, {"Snapshot"}},
+			"New":     {{"Values", "Options", "Document", "Reading", "[]Label", "[]MenuItem"}, {"Snapshot"}},
 			"Options": {{}, {"Options"}}, "Document": {{}, {"Document"}}, "Reading": {{}, {"Reading"}},
-			"Text": {{"string"}, {"string"}}, "Menu": {{"string"}, {"[]MenuItem"}},
+			"Text": {{"string"}, {"string"}}, "Menu": {{"int", "string"}, {"[]MenuItem"}},
 		}
 	}
 	for _, decl := range file.Decls {
@@ -74,12 +75,12 @@ func blameUISource(r *Report, rel string, file *ast.File) {
 				required := map[string][]string{
 					"NewDocument":  {"slices.Clone(rows)", "slices.Clone(rows[i].Tokens)"},
 					"Row":          {"slices.Clone(row.Tokens)"},
-					"New":          {"cloneReading(reading)", "slices.Clone(labels)", "cloneMenus(menus)"},
+					"New":          {"cloneReading(reading)", "slices.Clone(labels)", "cloneMenu(menu)"},
 					"Reading":      {"cloneReading(s.reading)"},
-					"Menu":         {"cloneMenu(menu.Items)"},
+					"Menu":         {"cloneMenu(s.menu)", "s.document.person(row, role)"},
+					"Resolve":      {"s.Menu(key.Row, key.Role)", "item.Key == key && !item.Disabled && !item.Separator", "s.document.person(key.Row, key.Role)"},
 					"cloneReading": {"slices.Clone(reading.Order)", "slices.Clone(reading.Widths)"},
 					"cloneMenu":    {"slices.Clone(items)", "cloneMenu(items[i].Children)"},
-					"cloneMenus":   {"slices.Clone(menus)", "cloneMenu(menus[i].Items)"},
 				}
 				for _, guard := range required[fn.Name.Name] {
 					if !strings.Contains(nodePublicationText(fn.Body), guard) {
@@ -114,20 +115,19 @@ func blameUISource(r *Report, rel string, file *ast.File) {
 						allowed := slices.Contains([]string{"string", "int", "uint64", "bool", "float32", "stdwidgets.ListPosition"}, typ)
 						if view {
 							allowed = allowed || map[string]map[string]string{
-								"Row":        {"Tokens": "[]editor.Token"},
-								"Document":   {"values": "DocumentValues", "rows": "[]Row"},
-								"Values":     {"Delivery": "Delivery"},
-								"Options":    {"Theme": "editor.Theme", "UpIcon": "*ui.SVG", "DownIcon": "*ui.SVG"},
-								"Reading":    {"Order": "[]string", "Widths": "[]ColumnWidth"},
-								"MenuItem":   {"Children": "[]MenuItem"},
-								"PersonMenu": {"Items": "[]MenuItem"},
-								"Snapshot":   {"values": "Values", "options": "Options", "document": "Document", "reading": "Reading", "labels": "[]Label", "menus": "[]PersonMenu"},
+								"Row":      {"Tokens": "[]editor.Token"},
+								"Document": {"values": "DocumentValues", "rows": "[]Row"},
+								"Values":   {"Delivery": "Delivery"},
+								"Options":  {"Theme": "editor.Theme", "UpIcon": "*ui.SVG", "DownIcon": "*ui.SVG"},
+								"Reading":  {"Order": "[]string", "Widths": "[]ColumnWidth"},
+								"MenuItem": {"Children": "[]MenuItem", "Key": "Choice"},
+								"Snapshot": {"values": "Values", "options": "Options", "document": "Document", "reading": "Reading", "labels": "[]Label", "menu": "[]MenuItem"},
 							}[x.Name.Name][name.Name] == typ
 							if slices.Contains([]string{"Document", "Snapshot"}, x.Name.Name) && name.IsExported() {
 								allowed = false
 							}
 						} else {
-							allowed = allowed || x.Name.Name == "Report" && map[string]string{"Order": "[]string", "Widths": "[]blameview.ColumnWidth", "Actions": "[]Action"}[name.Name] == typ
+							allowed = allowed || x.Name.Name == "Action" && name.Name == "Key" && typ == "blameview.Choice" || x.Name.Name == "Report" && map[string]string{"Order": "[]string", "Widths": "[]blameview.ColumnWidth", "Actions": "[]Action"}[name.Name] == typ
 							if !name.IsExported() {
 								allowed = allowed || x.Name.Name == "Runtime" && name.Name == "panes" && typ == "map[string]*native" || x.Name.Name == "native" && map[string]string{"frame": "blameview.Snapshot", "opening": "blameview.Snapshot", "openingItems": "[]blameview.MenuItem", "list": "ui.ListState", "anchor": "stdwidgets.ListAnchor", "actions": "[]Action"}[name.Name] == typ || x.Name.Name == "Source" && name.Name == "runtime" && typ == "*Runtime"
 							}

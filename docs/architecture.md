@@ -246,7 +246,7 @@ flowchart TD
 - **选中一行。** 准备时核对列表和选择的版本，执行时再核对一次页面，然后在一次提交里装上新的选择和滚动请求。换到别的行时，停下正在打开的那次提交定位。
 - **打开一行的提交。** 功能只给出 `feature.Locate`：哪次提交、从哪里出发、这一行现在还在不在，以及要先选中的行。在历史里找到它、必要时另开页面，由 `app` 用 `history.locate` 的同一个执行完成。
 - **列布局**通过 `feature.Arrange` 共用参数校验、回执和保存步骤。Blame、搜索、文件列表和历史分别给出表格名称和可用列。
-- **画面。** `View` 由状态和 `app` 给的几项情况（字体、标识、列布局）算出组件的快照，同时列出菜单里每一项对应的命令。`Order` 把组件报告的一次操作变成一条命令，仓库和页面由 `app` 从原来那一帧填上。
+- **画面。** `Content` 记录首尾归因段的边界及各提交首次出现的行。每帧 `View` 给出当前文案和一份菜单模板，打开时 `blameview.Snapshot.Menu` 才为指定角色生成独立菜单。组件保留打开时的选择值。宿主校验来源后，`Order` 通过 `Snapshot.Resolve` 核对原帧的身份和可用性，再生成一条命令，仓库和页面由宿主补齐。
 
 「列表里有没有可操作的行」由多个功能各自回答，所以它们可以用同一个可用条件 `feature.AvailableResult`，每个功能只管自己的命令。宿主入口包括 `blame_pages.go`（接口实现与查询）、`blame_checkpoint.go`（工作区记录）、`blame_host.go`（挂载和报告）和 `blame_read_result.go`。
 
@@ -257,7 +257,7 @@ flowchart TD
 - **读取资格**由 `readwait.Wait` 和本次请求的代次共同确定。过期结果不能装上。失败或取消时保留已显示内容及仍需重试的存档目标。
 - **光标所在的文件。** `Unread` 说明还缺哪个文件。同一版本、同一文件里换行时直接用手上的内容，工作区的文件总是重读。读到之前继续显示上一份。
 - **`search.navigate`** 由历史功能登记。宿主的 `resolveSearchStep` 把结果页的操作交给搜索功能，其余页面沿历史选择路径移动提交。
-- **画面。** 与 Blame 相同：`View` 给出快照和每个控件对应的命令，`Order`、`Selected`、`Arranged` 和 `Divided` 把组件报告的操作变成命令。
+- **画面。** `View` 给出快照和每个控件对应的命令，`Order`、`Selected`、`Arranged` 和 `Divided` 把组件报告的操作变成命令。
 
 宿主入口包括 `search_pages.go`（接口实现、选集页和恢复交接）、`search_checkpoint.go`（工作区记录）、`search_host.go`（挂载和报告）、`search_read_result.go` 和 `search_context_result.go`（两种读取的任务和回执），以及 `result_navigation.go`（打开匹配的文件和 `ui.state`）。Blame 和搜索共用的那部分接口在 `page_host.go`。
 

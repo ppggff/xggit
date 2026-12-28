@@ -60,7 +60,7 @@ func blameHostSource(r *Report, rel string, file *ast.File) {
 		}
 		required := map[string][]string{
 			"blameFrameValid":    {"!a.closing", "a.current() == f.owner", "f.owner.current() == f.page", "f.guard.Matches(a.liveOpenPageGuard(f.owner, f.page))", "f.drawn.Document == resultProjectionToken(f.page)", "f.token == a.blameFrameToken(f.owner, f.page)"},
-			"consumeBlameReport": {"scene := f.drawn.Values.Scene", "report.Scene != scene", "report.DocumentID != f.drawn.Document", "!a.blameFrameValid(f)", "action.Scene != scene", "action.DocumentID != f.drawn.Document", "action.Token != original", "blame.Order(f.drawn, f.model, f.actions, action)", "a.runBlameAction(f, order, action.Source)"},
+			"consumeBlameReport": {"scene := f.drawn.Values.Scene", "report.Scene != scene", "report.DocumentID != f.drawn.Document", "!a.blameFrameValid(f)", "action.Scene != scene", "action.DocumentID != f.drawn.Document", "action.Token != original", "blame.Order(f.drawn, f.model, action)", "a.runBlameAction(f, order, action.Source)"},
 			"runBlameAction":     {"args.Repository, args.Page = f.owner.repo.Identity(), f.page.id", "a.ExecuteUICommand"},
 			"loadBlame":          {"lifecycleOf(e) == nil", "p.captureBlameComponentPose()", "a.repositoryTaskResources", "a.beginBlameRead"},
 			"beginBlameRead":     {`operation := "load-blame"`, `operation = "restore-page"`, "a.publishBlameResult(plan, result)", "plan.resources = resources", "if !plan.start(a, parent, next.Location, operation,", "p.blame = p.blame.WithRead(next, plan.generation)", "p.blame = p.blame.WithoutRead(plan.generation)", "blame.Read(ctx, plan.repo, plan.common, plan.next)"},

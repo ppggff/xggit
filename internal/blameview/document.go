@@ -8,11 +8,11 @@ import (
 )
 
 type Row struct {
-	Line                                                int
-	OID, Author, Email, Committer, CommitterEmail, Text string
-	AuthorMenu, CommitterMenu                           string
-	Continued, Navigable                                bool
-	Tokens                                              []editor.Token
+	Line                                                    int
+	OID, Author, Email, Committer, CommitterEmail, Text     string
+	PersonRow                                               int // first row of this commit, for both person menus
+	Continued, Navigable, NoAuthorSearch, NoCommitterSearch bool
+	Tokens                                                  []editor.Token
 }
 type DocumentValues struct{ ID, Path, Revision string }
 type Document struct {
@@ -47,4 +47,25 @@ func (d Document) Row(index int) (Row, bool) {
 	}
 	row.Tokens = slices.Clone(row.Tokens)
 	return row, true
+}
+
+// Person describes the identity behind one menu, without copying the row
+// or its syntax tokens.
+type Person struct {
+	OID, Role, Name, Email string
+	NoSearch               bool
+}
+
+func (d Document) person(index int, role string) (Person, bool) {
+	if index < 0 || index >= len(d.rows) || d.rows[index].PersonRow != index {
+		return Person{}, false
+	}
+	row := d.rows[index]
+	switch role {
+	case "author":
+		return Person{row.OID, role, row.Author, row.Email, row.NoAuthorSearch}, true
+	case "committer":
+		return Person{row.OID, role, row.Committer, row.CommitterEmail, row.NoCommitterSearch}, true
+	}
+	return Person{}, false
 }

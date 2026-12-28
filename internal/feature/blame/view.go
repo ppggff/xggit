@@ -4,12 +4,10 @@ import (
 	"fmt"
 	"path/filepath"
 	"strconv"
-	"strings"
 
 	"xggit/internal/blameui"
 	"xggit/internal/blameview"
 	"xggit/internal/cmdexec"
-	"xggit/internal/cmdkernel"
 	"xggit/internal/feature"
 	"xggit/internal/searchterm"
 	"xggit/internal/tablecolumns"
@@ -37,64 +35,54 @@ type Action struct {
 
 var labels = []struct{ key, text string }{{"previous", "上一归因段"}, {"previous-tip", "上一归因段 · ⌥↑"}, {"next", "下一归因段"}, {"next-tip", "下一归因段 · ⌥↓"}, {"open", "定位归因"}, {"open-tip", "打开选中行的归因提交；也可双击或按回车"}, {"commit", "提交"}, {"author", "作者"}, {"line", "行"}, {"text", "内容"}, {"list", "Blame 列表"}, {"uncommitted", "未提交"}, {"open-commit", "定位到提交 · "}, {"search-author", "搜索作者"}, {"search-committer", "搜索提交者"}, {"author-prefix", "作者："}, {"committer-prefix", "\n提交者："}, {"missing", "未记录"}}
 
-// View describes the page, and the commands of its menus by their keys.
-func View(s State, f Frame) (blameview.Snapshot, map[string]Action) {
+// View translates one menu template. The document supplies its identities,
+// so scrolling never assembles actions for off-screen or unopened menus.
+func View(s State, f Frame) blameview.Snapshot {
 	row := s.row
 	values := f.Values
 	values.Selected, values.Delivery = row, s.delivery
-	values.PreviousDisabled = row < 0 || s.GroupRow(-1) == row
-	values.NextDisabled = len(s.content.lines) == 0 || s.GroupRow(1) == row
+	values.PreviousDisabled = row < s.content.firstGroupEnd
+	values.NextDisabled = s.Count() == 0 || row >= s.content.lastGroupStart && row < s.Count()
 	line, ok := s.Selected()
 	values.OpenDisabled = !ok || !Navigable(line.OID)
 
 	columns := tablecolumns.Of(f.Columns)
 	reading := blameview.Reading{Version: s.version, LayoutVersion: f.ColumnsVersion, Position: s.position, Order: columns.Order, Widths: columns.Widths}
-	texts := []blameview.Label{{Key: "basename", Text: filepath.Base(f.Path)}, {Key: "error", Text: f.Error}}
+	texts := make([]blameview.Label, 0, len(labels)+2)
+	texts = append(texts, blameview.Label{Key: "basename", Text: filepath.Base(f.Path)}, blameview.Label{Key: "error", Text: f.Error})
 	for _, label := range labels {
 		texts = append(texts, blameview.Label{Key: label.key, Text: f.Text(label.text)})
 	}
-	menus, actions := s.menus(f)
-	return blameview.New(values, f.Options, s.Document(blameview.DocumentValues{ID: f.Document, Path: f.Path, Revision: f.Revision}), reading, texts, menus), actions
+	menu := []blameview.MenuItem{
+		{Key: blameview.Choice{Slot: blameview.SearchHere}, Label: f.Text("在当前页筛选此身份"), Disabled: true},
+		{Key: blameview.Choice{Slot: blameview.SearchApart}, Label: f.Text("在新标签页搜索此身份")},
+		{Separator: true},
+		{Key: blameview.Choice{Slot: blameview.CopyName}, Label: f.Text("复制姓名")},
+		{Key: blameview.Choice{Slot: blameview.CopyEmail}, Label: f.Text("复制邮箱")},
+	}
+	return blameview.New(values, f.Options, s.Document(blameview.DocumentValues{ID: f.Document, Path: f.Path, Revision: f.Revision}), reading, texts, menu)
 }
 
-func (s State) menus(f Frame) ([]blameview.PersonMenu, map[string]Action) {
-	menus, actions := []blameview.PersonMenu{}, map[string]Action{}
-	item := func(label, command string, args ControlInput, disabled bool) blameview.MenuItem {
-		key := command + ":" + cmdkernel.Key(args)
-		actions[key] = Action{command, args}
-		return blameview.MenuItem{Key: key, Label: f.Text(label), Disabled: disabled}
+// Bind a choice to the identity from the drawing that offered it. The
+// component only has labels and local keys, never executable arguments.
+func menuAction(view blameview.Snapshot, key blameview.Choice) (Action, bool) {
+	p, ok := view.Resolve(key)
+	if !ok {
+		return Action{}, false
 	}
-	seen := map[string]bool{}
-	for _, line := range s.content.lines {
-		for _, role := range []string{"author", "committer"} {
-			key := personKey(line.OID, role)
-			if seen[key] {
-				continue
-			}
-			seen[key] = true
-			name, email := line.Author, line.Email
-			if role == "committer" {
-				name, email = line.Committer, line.CommitterEmail
-			}
-			search := ControlInput{Kind: role, Query: cmdexec.Text(searchterm.Identity(name, email)), Name: name}
-			here, apart := search, search
-			here.Mode, apart.Mode = "current", "new"
-			menus = append(menus, blameview.PersonMenu{Key: key, Items: []blameview.MenuItem{
-				item("在当前页筛选此身份", "identity.search", here, true),
-				item("在新标签页搜索此身份", "identity.search", apart, strings.TrimSpace(name+email) == ""),
-				{Separator: true},
-				item("复制姓名", "clipboard.copy", ControlInput{Kind: role + "-name", Target: line.OID}, name == ""),
-				item("复制邮箱", "clipboard.copy", ControlInput{Kind: role + "-email", Target: line.OID}, email == ""),
-			}})
-		}
+	switch key.Slot {
+	case blameview.SearchApart:
+		return Action{"identity.search", ControlInput{Kind: p.Role, Query: cmdexec.Text(searchterm.Identity(p.Name, p.Email)), Name: p.Name, Mode: "new"}}, true
+	case blameview.CopyName, blameview.CopyEmail:
+		return Action{"clipboard.copy", ControlInput{Kind: p.Role + "-" + key.Slot, Target: p.OID}}, true
 	}
-	return menus, actions
+	return Action{}, false
 }
 
 // Order is the command that an action of the component asks for. One gesture
 // asks for one command: opening a commit also selects its line. The view and the
-// actions of its menus are those that the component has drawn.
-func Order(f Frame, view blameview.Snapshot, actions map[string]Action, v blameui.Action) (Action, error) {
+// menu choices are those that the component has drawn.
+func Order(f Frame, view blameview.Snapshot, v blameui.Action) (Action, error) {
 	if v.Source != "button" && v.Source != "menu" && v.Source != "shortcut" {
 		return Action{}, fmt.Errorf("未知Blame事件来源")
 	}
@@ -114,7 +102,7 @@ func Order(f Frame, view blameview.Snapshot, actions map[string]Action, v blameu
 		args.ProjectionToken, args.SelectionToken, args.Direction = f.Document, view.Values().SelectionToken, v.Kind
 		return Action{"blame.move", args}, nil
 	case "menu":
-		action, ok := actions[v.Key]
+		action, ok := menuAction(view, v.Key)
 		if !ok {
 			return Action{}, fmt.Errorf("Blame菜单缺少正式合同")
 		}

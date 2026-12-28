@@ -19,13 +19,12 @@ import (
 )
 
 type blameFrame struct {
-	owner   *session
-	page    *page
-	guard   cmdkernel.Guard
-	token   string
-	drawn   blame.Frame
-	model   blameview.Snapshot
-	actions map[string]blame.Action
+	owner *session
+	page  *page
+	guard cmdkernel.Guard
+	token string
+	drawn blame.Frame
+	model blameview.Snapshot
 }
 
 func (a *App) blameScene(s *session, p *page) string { return a.pageMountScene("blame", s, p) }
@@ -51,7 +50,7 @@ func (a *App) projectBlame(c *ui.Context, s *session, p *page) blameFrame {
 		Columns: tablecolumns.Columns(layout.Primary), ColumnsVersion: layout.revision,
 		Text: func(text string) string { return tr(c, text) },
 	}
-	f.model, f.actions = blame.View(p.blame, f.drawn)
+	f.model = blame.View(p.blame, f.drawn)
 	return f
 }
 
@@ -87,7 +86,7 @@ func (a *App) consumeBlameReport(f blameFrame, report blameui.Report) error {
 		if action.Scene != scene || action.DocumentID != f.drawn.Document || action.Token != original || !a.blameFrameValid(f) {
 			return fmt.Errorf("Blame意图已失效")
 		}
-		order, err := blame.Order(f.drawn, f.model, f.actions, action)
+		order, err := blame.Order(f.drawn, f.model, action)
 		if err != nil {
 			return err
 		}

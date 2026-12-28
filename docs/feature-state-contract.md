@@ -393,6 +393,7 @@ HEAD 驱动的工作区比较仍按工作树、范围、模式、路径及侧别
 - 仓库搜索记录沿用 `ui.state.repositories[].searchRecords` 与 `searchRecordCount`。历史和代码搜索共用 `layout.panel` 的 search-records、`search.input`、`search.replay`、`search.record.manage`。弹层的键盘候选和清除确认是临时控件状态，默认未确认，关闭后释放。筛选中隐藏清空入口。菜单确认只提交一次 clear-recent，取消或令牌失效不改变记录。收藏和单条删除仍按记录 ID。
 - 当前页用 `history.search` 提交代码输入，`page.query.retry` 重试原请求，查看 `draft`、`failedQuery` 和 `appliedCodeQuery`。零结果的修改搜索词与搜索记录入口分别使用 `ui.focus` 的 search-input 和 `layout.panel`。操作不自动执行搜索或修改结果区域的比例。
 - `search.select`、`search.navigate`、`results.open`、`results.export` 沿用当前结果身份。查看 `resultNavigation.selectedCount`、`displayedContextPath` 与 `displayedContextLine`。提示文字和当前缩放的可见性只驻留在组件内。Blame 使用 `blame.select`、`blame.move` 和 `resultNavigation.line`，命令输出沿用 `reader.control` 与 `ui.state.commandOutput`。尺寸变化不触发切换匹配或选择命令。
+- Blame 人物菜单默认关闭，只属于当前页面挂载。角色与身份来自当前文档该提交首次出现的行，换页、改选或换文档使旧菜单失效。切回和重启不重放动作，不写设置。继续使用 `identity.search` 和 `clipboard.copy`，以 `resultNavigation.line`、原命令回执及搜索目标核对结果。
 - 版本文件缩写、Blame 页签标题、Git 对象类型是显示值。沿用 `navigation.files.filter`、`navigation.files.activate`、`page.activate`、`tag.open` 和 `clipboard.copy`，从 `ui.state.versionFiles`、页面 `resultNavigation`、`tag` 核对原始身份。完整路径和对象 ID 保持不变。
 
 ## 历史定位与比较展示

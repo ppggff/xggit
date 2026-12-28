@@ -189,7 +189,7 @@ func TestDocumentNamesThePageAndSharesTheRows(t *testing.T) {
 	d := s.Document(one)
 	first, _ := d.Row(0)
 	second, _ := d.Row(1)
-	want := blameview.Row{Line: 1, OID: oid, Author: "A", Email: "a@x", Committer: "C", CommitterEmail: "c@x", Text: "package main", Tokens: tokens("a.go", lines)[0], Navigable: true, AuthorMenu: oid + ":author", CommitterMenu: oid + ":committer"}
+	want := blameview.Row{Line: 1, OID: oid, Author: "A", Email: "a@x", Committer: "C", CommitterEmail: "c@x", Text: "package main", Tokens: tokens("a.go", lines)[0], Navigable: true, PersonRow: 0}
 	if len(want.Tokens) == 0 || d.Values() != one || d.Len() != 2 || !reflect.DeepEqual(first, want) || second.Navigable || len(second.Tokens) != 0 {
 		t.Fatal(d.Values(), first, second)
 	}

@@ -5847,9 +5847,9 @@
       "reason": "归责视图仅在报告消费失败时提交原错误。"
     },
     "internal/app/blame_host.go:*App.consumeBlameReport": {
-      "digest": "860a1f0da4d0a33317c5d0b10f261f3bf9c8f535ba86929a821a245914e4a0c4",
+      "digest": "85e25c5cc86c6c3f6f098d720f9f77d5c26141be669379fee747a2bee2fbc070",
       "kind": "execution",
-      "reason": "先核对原 Blame 挂载，再采纳其错误和阅读反馈。迟到的被动报告不影响新页面。 移除页内取消分派。Blame 的行选择、定位、列位置和菜单仍核对原报告并发布既有命令。 挂载和原帧守卫保持，Blame 放开把手后请求读取共享列令牌。 2026-12-23：滚动请求的核销改由 State.Delivered 按版本判断，仍要求组件回报的正是本帧投递的那次。 The four tables share one rule for column order and widths; the owner check, the layout token and the command are the same. It checks the scene, the document, the frame and the token before it asks the feature which command an action stands for. The columns are arranged first and the token is renewed after them. A delivered scroll request is settled by its version, and only without an action."
+      "reason": "先核对原 Blame 挂载，再采纳其错误和阅读反馈。迟到的被动报告不影响新页面。 移除页内取消分派。Blame 的行选择、定位、列位置和菜单仍核对原报告并发布既有命令。 挂载和原帧守卫保持，Blame 放开把手后请求读取共享列令牌。 2026-12-23：滚动请求的核销改由 State.Delivered 按版本判断，仍要求组件回报的正是本帧投递的那次。 The four tables share one rule for column order and widths; the owner check, the layout token and the command are the same. It checks the scene, the document, the frame and the token before it asks the feature which command an action stands for. The columns are arranged first and the token is renewed after them. A delivered scroll request is settled by its version, and only without an action. 场景、文档、原帧令牌、所有者和选择版本仍逐项核对。菜单的合同由原帧值解出，提交继续只走 runBlameAction。"
     },
     "internal/app/result_projection.go:resultProjection": {
       "digest": "df88ead088207a40753d8772b9a0e997d6ca5175a67054eb8f8650143a92f32f",
@@ -5898,8 +5898,8 @@
     },
     "internal/blameui/runtime.go:*Runtime.Render": {
       "kind": "component",
-      "digest": "7a86535b69a0d065396e325300120162463e6c1a5b645f8d3ccf4537257effca",
-      "reason": "连续归因只省略重复绘制，首个可见行和选中行保留身份，点击及菜单始终绑定实际行号。 排版改变只对原来可见的选中行请求原生滚动。选择与跳转仍由当前行身份和原有指令回报。 The four tables share one rule for column order and widths; the owner check, the layout token and the command are the same."
+      "digest": "20267170b53d1e4c4bab08f5dd98455f1808ea835b2033caaf84b00298966d36",
+      "reason": "连续归因只省略重复绘制，首个可见行和选中行保留身份，点击及菜单始终绑定实际行号。 排版改变只对原来可见的选中行请求原生滚动。选择与跳转仍由当前行身份和原有指令回报。 The four tables share one rule for column order and widths; the owner check, the layout token and the command are the same. 右键从正在绘制的行按首次身份行构造作者和提交者子菜单，作者列的两处入口使用同一次只读投影。"
     },
     "internal/blameui/runtime.go:*Runtime.Source": {
       "digest": "1d20e054e3735d9995154fbeaf2e5b274d070e42520a587864813f23c6fa3549",
@@ -5907,9 +5907,9 @@
       "reason": "H18: Returns opaque read-only posture source without exposing runtime maps or native list."
     },
     "internal/blameui/runtime.go:*native.menu": {
-      "digest": "6b6848f794ba9a5255c3fba2ab36c2f474873c0b452dac156ea1dd4d9c42fb24",
+      "digest": "bd5cba98e8381fffa06539c181fd4d7e1e0e6a74f05d2f55dbe1695a8c4431da",
       "kind": "component",
-      "reason": "H18: SDK menu re-entry consumes the cached first-opening Snapshot and exact allowed item key. Later selection/frame is rejected by send; the callback cannot acquire current business target."
+      "reason": "H18: SDK menu re-entry consumes the cached first-opening Snapshot and exact allowed item key. Later selection/frame is rejected by send; the callback cannot acquire current business target. 保留第一次打开的快照与菜单，后续选择须与其中的行、角色、提交和选项全部相同，仍交给原场景发送。"
     },
     "internal/blameui/runtime.go:*native.mount": {
       "digest": "a6ef9b0b731ec0f4ee099c0c620541352aac5e77dd15490b4dce6f037d9ef297",
@@ -5977,9 +5977,9 @@
       "reason": "H18: Clones rows and every token slice; no App/page/repo/callback/native pointer enters projection."
     },
     "internal/blameview/snapshot.go:New": {
-      "digest": "1a32de8fa52607558d3e9e6078cb627b9a6fd54e5748d93c2f77d93efe748e51",
+      "digest": "6b1f2c866aa03c976aabc60e99e9f9ba33fe3b558c19f5ac4d9f6dfaf83b2a17",
       "kind": "component",
-      "reason": "H18: Clones reading, labels and nested person menus around immutable document; only static icon pointers are allowed graphics."
+      "reason": "H18: Clones reading, labels and nested person menus around immutable document; only static icon pointers are allowed graphics. 复制一套当帧的已翻译菜单模板，保留嵌套项深拷贝。"
     },
     "internal/blameview/snapshot.go:Snapshot.Document": {
       "digest": "c023642f997473870e215cb1d49248e101224c35fda74eb9dbbd1efbd85d9526",
@@ -5987,9 +5987,9 @@
       "reason": "H18: Returns immutable document with private cloned containers."
     },
     "internal/blameview/snapshot.go:Snapshot.Menu": {
-      "digest": "ba4d2df68826b94ca41649ea0a608ce96b7b76b490dbb0b5673bc6b9294ea0ff",
+      "digest": "b56919b2a68b76b9007535ec6928f0eb7d742bd51d5f98533e48a539fc525c1e",
       "kind": "component",
-      "reason": "H18: Clones nested menu tree on access; no shared mutable children or command callback."
+      "reason": "H18: Clones nested menu tree on access; no shared mutable children or command callback. 按文档的首次人物行组装独立副本，以该角色和提交绑定选项，按已投影的身份字段决定禁用状态。"
     },
     "internal/blameview/snapshot.go:Snapshot.Options": {
       "digest": "bbccec1a1d94662776ce35e42cf0c95e35240ae70885fc9dd7feea6449d7ab32",
@@ -6016,25 +6016,20 @@
       "kind": "component",
       "reason": "H18: Recursively clones all menu children to prevent writable nested slice leakage."
     },
-    "internal/blameview/snapshot.go:cloneMenus": {
-      "digest": "608d7be839f4856509575ad579efdeaeb4c813ce4afe77bbae677e60355ff231",
-      "kind": "component",
-      "reason": "H18: Clones outer person menu slice and each nested tree."
-    },
     "internal/blameview/snapshot.go:cloneReading": {
       "digest": "36c7c41dc8ed1246eec144243cb10af33caa582830f37b791445aaf784ce1182",
       "kind": "component",
       "reason": "H18: Clones both order and width slices; no shared column map."
     },
     "internal/blameui/runtime.go:menuContains": {
-      "digest": "a671d18caab3f78a59d6a55af271b71bb55a6e7a42d270c8f1a4df0c168cef77",
+      "digest": "e9828468187ee794935a4fa7318b1ec6368a1c947f89a40ce50fd4a27079b798",
       "kind": "component",
-      "reason": "H18: Checks chosen key against the original immutable menu tree and enabled item before emitting a semantic intent."
+      "reason": "H18: Checks chosen key against the original immutable menu tree and enabled item before emitting a semantic intent. 递归比较完整的值类型选择，忽略禁用项，组件不生成命令参数。"
     },
     "internal/blameui/runtime.go:renderMenu": {
-      "digest": "a4b39e3dcc5a94ac932fd9af7aa80b4756eb77148efd811f5be562beeb664c1e",
+      "digest": "0a8928c3c4d4f2f1d4a6b9d3848fee62d6894f2cdede567ba9ed2bf103431fb3",
       "kind": "component",
-      "reason": "H18: Pure recursive native menu presentation returns only the chosen opaque key; no Core callback or current-frame substitution."
+      "reason": "H18: Pure recursive native menu presentation returns only the chosen opaque key; no Core callback or current-frame substitution. 从原生菜单返回被选中的值，只包含人物所在行、角色、提交和选项，不跨层保留回调。"
     },
     "internal/app/result_navigation.go:resultNavigationState": {
       "kind": "execution",
@@ -20373,8 +20368,8 @@
     },
     "internal/app/blame_host.go:*App.projectBlame": {
       "kind": "execution",
-      "digest": "eb9c6a3f3de028b75dfc8c0102586996cac281c376d1e364c61b388c84095a4a",
-      "reason": "Blame 视图基于页面主任务投影进度和取消请求。"
+      "digest": "cffccaec4c17dac48df62c7770ebb1d8479697a0bb7bc038961cf65d882637bb",
+      "reason": "Blame 视图基于页面主任务投影进度和取消请求。 挂载仍捕获原页面、列、文档与选择身份，菜单改用快照内的只读模板，宿主不再持有可变参数表。"
     },
     "internal/app/blame_host.go:*App.runBlameAction": {
       "kind": "execution",
@@ -20546,11 +20541,6 @@
       "digest": "0b78a63cbfa90fdcd066e6c4ade607679f01d8365d88930d7274cf7887848a47",
       "reason": "后台新读出的行直接交给唯一持有者，仍按原路径区分恢复和普通读取。"
     },
-    "internal/feature/blame/content.go:personKey": {
-      "kind": "execution",
-      "digest": "07c2754aa9fa28bee9da3a225b0a1ec6dca242fe7b4b9b4cb39afaf2face188e",
-      "reason": "It names a menu by its commit and its role."
-    },
     "internal/feature/blame/content.go:tokens": {
       "kind": "execution",
       "digest": "8e9ad5ca05241bea8505d9c638c91ed980dbe87ec41d38afb5daa94c78e84471",
@@ -20698,13 +20688,8 @@
     },
     "internal/feature/blame/view.go:Order": {
       "kind": "execution",
-      "digest": "16cb2118eceba7edbe6bcddab5ff0c1effcab60992f0fc15c2c00f0beb187b83",
-      "reason": "归责视图分派只使用该面板定义的参数，选择和读取令牌仍逐项安装。"
-    },
-    "internal/feature/blame/view.go:State.menus": {
-      "kind": "execution",
-      "digest": "fd2173a6326a4d1b458023262a779dba0e412f7a4461ff02c4269d4adc9141c5",
-      "reason": "归责身份菜单保留姓名邮箱来源及新页参数，复制目标仍为原提交。"
+      "digest": "b82f720707b1a9e53f9208b0f762d833c6b881d499bc717bde14a8c3d8ea85a7",
+      "reason": "归责视图分派只使用该面板定义的参数，选择和读取令牌仍逐项安装。 菜单从被核对过的快照生成单条命令，伪造键和禁用动作在进入宿主前拒绝。"
     },
     "internal/feature/blame/view.go:holds": {
       "kind": "execution",
@@ -20838,8 +20823,8 @@
     },
     "internal/feature/blame/view.go:View": {
       "kind": "execution",
-      "digest": "b272efde405722552bb3b894ccb7563d0bf79edcf9835a6b9ee2b606a53c05ae",
-      "reason": "It describes the page for the component. It changes nothing."
+      "digest": "db4b822ca977b7465db5141d7689611d6597f0785b86e4c48d226fb14cddb099",
+      "reason": "It describes the page for the component. It changes nothing. 读取时算好的首尾分组判断工具栏可用性。生成当帧的四个菜单标签，不在滚动时遍历文件或提前计算指令。"
     },
     "internal/app/command_steering.go:*App.inFront": {
       "kind": "execution",
@@ -38333,8 +38318,8 @@
     },
     "internal/feature/blame/content.go:ownedContent": {
       "kind": "execution",
-      "digest": "c15e20bab0a5363cea0fe5cb88694472b31b6c5633916f5e932685eb02285d30",
-      "reason": "在归因包内为自有行生成相同的着色、人员菜单和可导航判断。"
+      "digest": "f3c1d7a711a92ecae7f7fac4d41745b4e540ef06410ead64f6ecc54d80c85bf2",
+      "reason": "在归因包内为自有行生成相同的着色、人员菜单和可导航判断。 构造文档时记录每个提交的首次人物行和两端分组边界。临时索引只在读取任务中使用，未提交行和重复提交保留首次身份。 按行数预留临时索引，分别检查姓名和邮箱是否空白，避免为每个提交拼接两组身份文本。读取完成不保留该索引。"
     },
     "internal/feature/blame/state.go:State.All": {
       "kind": "execution",
@@ -39145,6 +39130,21 @@
       "kind": "component",
       "digest": "de37e1fb599a408bc251ccb29d0f6c2cd22995d5da8330fc5d1e2dae99fe7822",
       "reason": "只在原锚点未被用户滚动替换且行高足够时安装一次测量后的剩余偏移，过期请求不再保留。"
+    },
+    "internal/blameview/document.go:Document.person": {
+      "kind": "component",
+      "digest": "7955d02008eeb5d014f68124743331c7749578f947fe202d3db440ada1ebe614",
+      "reason": "从私有原行提取作者或提交者的只读字段，拒绝越界、非首行和未知角色，不返回行容器或语法标记。"
+    },
+    "internal/blameview/snapshot.go:Snapshot.Resolve": {
+      "kind": "component",
+      "digest": "4085582337d9b42924209abe93dc8389e81e9774867e5781871b843958136c46",
+      "reason": "选择须精确匹配该帧可用且非分隔符的菜单项，再交出相应人物值。没有动作执行或共享可写数据。"
+    },
+    "internal/feature/blame/view.go:menuAction": {
+      "kind": "execution",
+      "digest": "b91b2e812c37fdfe3fb443ee7443d6a6e27fcb6006b77ed7ac9cdef9fa92fb3a",
+      "reason": "在原快照复核菜单选择后只构造新标签页身份搜索或姓名、邮箱复制的参数。页面目标仍由宿主凭原令牌绑定。"
     }
   },
   "commands": {
