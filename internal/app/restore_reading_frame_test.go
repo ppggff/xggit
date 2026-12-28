@@ -64,7 +64,7 @@ func TestRestoredCodeReadingSurvivesFirstDetailFrames(t *testing.T) {
 			t.Fatal("missing native pose")
 		}
 		first := native.Reading.Code.AnchorLine
-		if first < 40 || got.AnchorLine < 40 || !reflect.DeepEqual(got.Selections, reading.Selections) {
+		if first != reading.AnchorLine || got.AnchorLine != reading.AnchorLine || got.AnchorOffset != reading.AnchorOffset || !reflect.DeepEqual(got.Selections, reading.Selections) {
 			t.Fatalf("first detail frame lost saved reading: first=%d reading=%+v", first, got)
 		}
 	}
@@ -157,7 +157,7 @@ func TestRestoredCodeReadingThroughWorkspaceStartup(t *testing.T) {
 			t.Fatal("missing native pose")
 		}
 		first := native.Reading.Code.AnchorLine
-		if first < 40 || got.AnchorLine < 40 || !reflect.DeepEqual(got.Selections, reading.Selections) {
+		if first != reading.AnchorLine || got.AnchorLine != reading.AnchorLine || got.AnchorOffset != reading.AnchorOffset || !reflect.DeepEqual(got.Selections, reading.Selections) {
 			t.Fatalf("workspace startup lost saved reading: first=%d reading=%+v", first, got)
 		}
 	}

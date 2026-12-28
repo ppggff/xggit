@@ -88,6 +88,7 @@
 ## 正文、文件选择与各处文本阅读
 
 - `file.select`、`file.load` 与 `file.view` 作用于指定页的当前文件。用 `ui.state` 中的 `fileRequest`、`fileState`、`selectedTarget`、`displayedTarget` 和 `content` 核实请求与实际显示状态。文件未就绪时继续显示上一次成功内容，取消和失败不发布新路径。扩大的文件读取上限只对本次操作生效。
+- 源码的顶行与行内偏移随原页面和文件保存，默认在文首。切页、换文件返回或重启时按原文档的行锚点恢复，旧记录没有有效锚点时沿用纵向坐标。显式用 `xggitctl file open --line` 指定的行和 `content.goto.apply` 仍优先。恢复不重放命令，不增加设置。用 `ui.state` 的 `visible.lines` 核对可见行。
 - `diff.context`、`diff.expand`、`diff.navigate`、`image.zoom`、`markdown.toc` 和 `markdown.diagram` 分别由 `diff`、`imageZoom`、`imageFit` 与 `markdown` 反映。上下文默认继承设置，图片默认原尺寸，目录关闭，图表默认显示图形。页面保留显示选项，阅读位置按文档恢复。换文件或重启时先核对文档和块摘要，再安装保存值。
 - `reader.control`、`content.find`、`content.find.move`、`content.find.close`、`content.goto`、`content.goto.apply`、`content.goto.close` 与三条 `diagnostics.find` 系列命令只改变所属文档或面板的阅读状态。用 `readers`、页面 `content` 和日志摘要核实。默认查找和跳行关闭，未提交文本按原草稿规则保存，恢复不触发定位或焦点请求。上述命令均不增加全局设置。
 

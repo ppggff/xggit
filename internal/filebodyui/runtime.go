@@ -220,7 +220,7 @@ func (n *native) mount(frame filebodyview.Snapshot) string {
 		n.forceRestore = false
 		reading := frame.Reading()
 		if n.code != nil {
-			n.code.RestoreReading(reading.Code)
+			n.code.RestoreSource(reading.Code, values.Kind == "source" && reveal)
 		}
 		if n.diff != nil {
 			n.diff.RestoreReading(reading.Diff)
@@ -228,9 +228,6 @@ func (n *native) mount(frame filebodyview.Snapshot) string {
 		n.readingVersion = values.ReadingVersion
 		n.motionPending = reveal
 		n.motionReady = false
-		if n.code != nil && values.Kind == "source" && reveal {
-			n.code.SetSelections(reading.Code.Selections...)
-		}
 	}
 	font := ui.Font{Family: options.FontFamily, Size: options.FontSize}
 	theme := options.Theme

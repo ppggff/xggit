@@ -5558,8 +5558,8 @@
     },
     "internal/filebodyui/runtime.go:*native.mount": {
       "kind": "component",
-      "digest": "df6a497ffe1de6c46c08c4452bfe39174aba86dc6e49544a7af9706176411219",
-      "reason": "在同文档冻结帧中保留已投影的行内呈现。新文档重新安装阅读器和已应用的分隔比例。解冻时恢复正式比例，冻结期间的预览无法通过正式报告。 原生 Diff 挂载复用文档发布时得到的末尾坐标副本。标注仅属于本次阅读器，文档身份、挂载和恢复条件不变。 沿用已发布的行尾标记。只在安装或恢复时清除图像缩放基准，滚动位置来自当前文档。"
+      "digest": "a6d34d93a53c2533c478b7c73443f2214c50b37b2b808dcb20542a4d48228452",
+      "reason": "在同文档冻结帧中保留已投影的行内呈现。新文档重新安装阅读器和已应用的分隔比例。解冻时恢复正式比例，冻结期间的预览无法通过正式报告。 原生 Diff 挂载复用文档发布时得到的末尾坐标副本。标注仅属于本次阅读器，文档身份、挂载和恢复条件不变。 沿用已发布的行尾标记。只在安装或恢复时清除图像缩放基准，滚动位置来自当前文档。 源码安装时把已获准的跳转标志交给阅读器，恢复不再额外设置选区或发出命令。"
     },
     "internal/filebodyui/runtime.go:*native.reading": {
       "digest": "937cbebbfe48948e6bda3432ec43bc3d25eca382883bbae7a3a021e253424336",
@@ -8757,14 +8757,14 @@
       "reason": "原生阅读器拥有焦点和缓冲，快照跨页保存的是脱离的阅读值。"
     },
     "internal/stdreader/state.go:*State.RestoreReading": {
-      "digest": "d22b8f250cc58df9586796da484f6e95d8bcd8712951754c2409e27a19277549",
+      "digest": "a844f82e7f087c2e52f3cc981589c9c7f1968f5e6c453a8ff11cd4e9de70bbe1",
       "kind": "component",
-      "reason": "原生阅读器拥有焦点和缓冲，快照跨页保存的是脱离的阅读值。"
+      "reason": "原生阅读器拥有焦点和缓冲，快照跨页保存的是脱离的阅读值。 每次安装新值先结束旧的待测行内偏移，Diff 仍沿原有滚动路径。"
     },
     "internal/stdreader/state.go:*State.SnapshotReading": {
-      "digest": "f296ea2e5f1e7cbc9081494fe30d431e0eb62be2f9013789a17db3f2378ce15d",
+      "digest": "082294955c9460ccd21fc5e3acf83388f6d621b93442adf44c3c3082ba29acc3",
       "kind": "component",
-      "reason": "原生阅读器拥有焦点和缓冲，快照跨页保存的是脱离的阅读值。"
+      "reason": "原生阅读器拥有焦点和缓冲，快照跨页保存的是脱离的阅读值。 长行首次测量前保留原位置，不把临时行首回报成用户的新滚动位置。"
     },
     "internal/stdreader/state.go:DiffHunkRange.Header": {
       "digest": "c59887df915fe9ec2db2a61c41b135be497750732c8aa7e144f19e10b3f9a7d1",
@@ -8867,9 +8867,9 @@
       "reason": "显式阅读命令只在临时计算控件修改选区和查询，发布由原协调层负责。"
     },
     "internal/stdreader/state.go:View": {
-      "digest": "8fb08e1e08c3bb33dda5a82c7b6b9b4fb31366cf8ec34cba18b35345d8e6f536",
+      "digest": "72ad6b0d27ba81d17e8bcf7029a23cc80dcc39948f05c307d14ff0a0988ea031",
       "kind": "component",
-      "reason": "原生阅读器拥有焦点和缓冲，快照跨页保存的是脱离的阅读值。"
+      "reason": "原生阅读器拥有焦点和缓冲，快照跨页保存的是脱离的阅读值。 构建可见编辑器前完成一次延后的长行偏移，不改变查找、跳转或焦点命令。"
     },
     "internal/stdreader/state.go:clipRect": {
       "digest": "4416ea1d869d4cf3bd9714ba02ccde0693bab01ba9bc2ae8cb0dbdc8da347ecd",
@@ -39135,6 +39135,16 @@
       "kind": "execution",
       "digest": "394ee3827b4b8123d8270183f5d821dd3ed08ed29959ef6e080ea24dec0b7a86",
       "reason": "只将比较查找条件和两端输入复制到给定的平铺记录，不修改运行中的页面或提交命令。"
+    },
+    "internal/stdreader/state.go:*State.RestoreSource": {
+      "kind": "component",
+      "digest": "a6669342a18b7243de1e13a807d62c57f6eb9d877b593c3ad4b5ad33fc8e978b",
+      "reason": "可见文件首次布局使用已保存的行号建立原生锚点，显式跳转优先，隐藏行和缺失锚点沿用原坐标。只安装本地阅读几何。"
+    },
+    "internal/stdreader/state.go:*State.finishSourceOffset": {
+      "kind": "component",
+      "digest": "de37e1fb599a408bc251ccb29d0f6c2cd22995d5da8330fc5d1e2dae99fe7822",
+      "reason": "只在原锚点未被用户滚动替换且行高足够时安装一次测量后的剩余偏移，过期请求不再保留。"
     }
   },
   "commands": {

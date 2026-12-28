@@ -39,14 +39,16 @@ type DiffReadingState struct {
 }
 type State struct {
 	editor.State
-	pose           ReadingState
-	RenderFindBar  func(*ui.Context, ui.Element, *FindBar)
-	RenderGoToLine func(*ui.Context, ui.Element, *GoToLineBar)
-	focus          bool
-	bounds         ui.Rect
+	pose              ReadingState
+	awaitSourceOffset bool
+	RenderFindBar     func(*ui.Context, ui.Element, *FindBar)
+	RenderGoToLine    func(*ui.Context, ui.Element, *GoToLineBar)
+	focus             bool
+	bounds            ui.Rect
 }
 
 func View(c *ui.Context, s *State) ui.Element {
+	s.finishSourceOffset()
 	toolbar{s.RenderFindBar, s.RenderGoToLine}.render(c, s, editor.DiffNew)
 	e := editor.View(c, &s.State)
 	s.bounds = e.Bounds()
@@ -59,12 +61,10 @@ func View(c *ui.Context, s *State) ui.Element {
 func (s *State) RequestFocus() { s.focus = true }
 func (s *State) SnapshotReading() ReadingState {
 	r := s.pose
-	if s.ViewportHeight() > 0 {
-		r.Y = s.ScrollY()
-	}
 	r.Selections = s.Selections()
-	first, _ := s.VisibleLines()
-	if s.ViewportHeight() > 0 {
+	if s.ViewportHeight() > 0 && !s.awaitSourceOffset {
+		first, _ := s.VisibleLines()
+		r.Y = s.ScrollY()
 		r.AnchorLine = first
 		r.AnchorOffset = r.Y - s.LineTop(first)
 	}
@@ -125,6 +125,7 @@ func (s *State) Fold(line int)   { s.State.Fold(line); s.syncFolds() }
 func (s *State) Unfold(line int) { s.State.Unfold(line); s.syncFolds() }
 
 func (s *State) RestoreReading(r ReadingState) {
+	s.awaitSourceOffset = false
 	if r.InSelection && len(r.FindScope) == 0 {
 		r.FindScope = slices.Clone(r.Selections)
 	}
@@ -140,6 +141,52 @@ func (s *State) RestoreReading(r ReadingState) {
 	}
 	s.SetScrollY(r.Y)
 }
+
+// RestoreSource installs a file reading on its own editor. An explicit reveal
+// takes priority. A legacy position without an anchor keeps RestoreReading's Y.
+func (s *State) RestoreSource(r ReadingState, reveal bool) {
+	s.RestoreReading(r)
+	if reveal {
+		s.SetSelections(r.Selections...)
+		return
+	}
+	if s.ViewportHeight() > 0 || r.Y <= 0 || r.AnchorLine == 0 && r.AnchorOffset == 0 ||
+		r.AnchorLine < 0 || r.AnchorLine >= s.Buffer.LineCount() ||
+		r.AnchorOffset < 0 || r.AnchorOffset > r.Y {
+		return
+	}
+	// Before the first layout the SDK interprets Y using its provisional
+	// row height. Anchor to the saved line in that coordinate system so
+	// the SDK keeps the same line when it learns the font and screen scale.
+	for _, fold := range r.Folds {
+		if fold[0] < r.AnchorLine && r.AnchorLine <= fold[1] {
+			return
+		}
+	}
+	top, end := s.LineTop(r.AnchorLine), s.LineTop(r.AnchorLine+1)
+	if r.AnchorOffset < end-top {
+		s.SetScrollY(top + r.AnchorOffset)
+		return
+	}
+	// A tall or wrapped row might not fit its offset until it is measured.
+	s.ScrollTo(r.AnchorLine)
+	s.awaitSourceOffset = true
+}
+
+func (s *State) finishSourceOffset() {
+	if !s.awaitSourceOffset || s.ViewportHeight() <= 0 {
+		return
+	}
+	s.awaitSourceOffset = false
+	line, offset := s.pose.AnchorLine, s.pose.AnchorOffset
+	top := s.LineTop(line)
+	// Never override a newer scroll or walk into the next line if the
+	// wrapping width changed. A subsequent restore clears the pending bit.
+	if s.ScrollY() == top && offset < s.LineTop(line+1)-top {
+		s.SetScrollY(top + offset)
+	}
+}
+
 func (s *State) ReadingControl() ReadingControl { return ReadingControl{s: s} }
 
 type ReadingControl struct {
