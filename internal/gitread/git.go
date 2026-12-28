@@ -412,9 +412,16 @@ func (q Query) LimitLists(filters, ids int) (Query, bool) {
 	return q, complete
 }
 
+// Clone detaches every variable-length part without changing paging or
+// turning a nil exact-match set into an explicitly empty one.
+func (q Query) Clone() Query {
+	q.Tips, q.Exact, q.Filters = slices.Clone(q.Tips), slices.Clone(q.Exact), slices.Clone(q.Filters)
+	return q
+}
+
 // Whole is a copy of its own that starts at the first result and has no limit.
 func (q Query) Whole() Query {
-	q.Tips, q.Exact, q.Filters = slices.Clone(q.Tips), slices.Clone(q.Exact), slices.Clone(q.Filters)
+	q = q.Clone()
 	q.Skip, q.Limit = 0, 0
 	return q
 }

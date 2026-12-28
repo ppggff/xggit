@@ -242,7 +242,7 @@ func TestClipboardDoesNotCancelUndoOrRetargetNamedObjects(t *testing.T) {
 	other := &session{repo: s.repo, pages: workspacenav.Of(newPage(s.repo, "other", "history"))}
 	other.undoRun.cancel = func() { canceled++ }
 	a.sessions.Append(other)
-	before := cloneUIQuery(p.timeline.Query())
+	before := p.timeline.Query().Clone()
 	seq := p.primaryJob.Seq
 	copyRun(t, a, copyExample{Kind: "hash"})
 	if canceled != 0 || !s.undoRun.busy || !reflect.DeepEqual(before, p.timeline.Query()) || seq != p.primaryJob.Seq {

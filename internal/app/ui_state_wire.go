@@ -18,7 +18,9 @@ import (
 	"xggit/internal/feature/files"
 	"xggit/internal/feature/keyboard"
 	"xggit/internal/feature/logs"
+	"xggit/internal/feature/navigator"
 	"xggit/internal/feature/operations"
+	"xggit/internal/feature/palette"
 	"xggit/internal/feature/restart"
 	"xggit/internal/feature/search"
 	"xggit/internal/feature/settings"
@@ -31,23 +33,9 @@ import (
 	"xggit/internal/filecontent"
 	"xggit/internal/gitread"
 	"xggit/internal/preferences"
-	"xggit/internal/workspacesnapshot"
 )
 
-type UIJobState struct {
-	Lifecycle       *feature.LifecycleSummary `json:"lifecycle,omitempty"`
-	Cancel          *UICommandRequest         `json:"cancel,omitempty"`
-	ExecutionID     string                    `json:"executionId,omitempty"`
-	ExecutionTaskID uint64                    `json:"executionTaskId,omitempty"`
-	SourceID        string                    `json:"sourceId,omitempty"`
-	Binding         *gitread.BindingInfo      `json:"executionBinding,omitempty"`
-	Executor        gitread.Executor          `json:"gitExecutor"`
-	Name            string                    `json:"name"`
-	Owner           string                    `json:"owner,omitempty"`
-	Generation      uint64                    `json:"generation"`
-	Loading         bool                      `json:"loading"`
-	Error           string                    `json:"error,omitempty"`
-}
+type UIJobState = activity.JobState[UICommandRequest]
 type UIPageState struct {
 	HistorySearch          *UIHistorySearch         `json:"historySearch,omitempty"`
 	Collaboration          collaborationView        `json:"collaboration"`
@@ -175,50 +163,11 @@ type UIRepositoryState struct {
 	LoadedRefs                int                    `json:"loadedRefCount"`
 	Pages                     []UIPageState          `json:"pages"`
 }
-type UINavState struct {
-	Index   int    `json:"index"`
-	Count   int    `json:"count"`
-	Back    string `json:"back,omitempty"`
-	Forward string `json:"forward,omitempty"`
-}
+type UINavState = navigator.Navigation
 type UIUndoState = undo.Summary
 type UIUndoEntry = undo.Entry
 
-type UILayoutState struct {
-	InterfaceZoom        int                                      `json:"interfaceZoom"`
-	Typefaces            map[string]workspacesnapshot.AppTypeface `json:"typefaces,omitempty"`
-	TitlebarToken        string                                   `json:"titlebarToken"`
-	ToolbarFixedActions  []settings.Shown                         `json:"toolbarFixedActions"`
-	ToolbarRecentActions []settings.Shown                         `json:"toolbarRecentActions"`
-	ToolbarSlots         int                                      `json:"toolbarSlots"`
-	ToolbarActions       []settings.Shown                         `json:"toolbarCandidates"`
-	Font                 string                                   `json:"font"`
-	FontSize             float32                                  `json:"fontSize"`
-	TabSize              int                                      `json:"tabSize"`
-	SidebarVisible       bool                                     `json:"sidebarVisible"`
-	SidebarWidth         float32                                  `json:"sidebarWidth"`
-	HistoryHeight        float32                                  `json:"historyHeight"`
-	GraphLaneSpacing     int                                      `json:"graphLaneSpacing"`
-	FilesWidth           float32                                  `json:"filesWidth"`
-	Theme                string                                   `json:"theme"`
-	Language             string                                   `json:"language"`
-	ListHoverDisabled    []string                                 `json:"listHoverDisabled,omitempty"`
-	DiffMarkerPosition   string                                   `json:"diffMarkerPosition"`
-	AvatarSource         string                                   `json:"avatarSource"`
-	AvatarShape          string                                   `json:"avatarShape"`
-	DiffColumns          int                                      `json:"diffColumns"`
-	Wrap                 bool                                     `json:"wrap"`
-	DiffWrap             bool                                     `json:"diffWrap"`
-	SourceWrap           bool                                     `json:"sourceWrap"`
-	BlameWrap            bool                                     `json:"blameWrap"`
-	SearchContextWrap    bool                                     `json:"searchContextWrap"`
-	MarkdownCodeWrap     bool                                     `json:"markdownCodeWrap"`
-	CommandOutputWrap    bool                                     `json:"commandOutputWrap"`
-	ShowWhitespace       bool                                     `json:"showWhitespace"`
-	DiffContext          string                                   `json:"defaultDiffContext"`
-
-	SidebarPreferredVisible bool `json:"sidebarPreferredVisible"`
-}
+type UILayoutState = settings.Layout
 type UIPanelState struct {
 	CommandLibrary bool `json:"commandLibrary"`
 	Catalog        bool `json:"catalog"`
@@ -252,13 +201,7 @@ type SSHProbeState struct {
 	Loading  bool                  `json:"loading"`
 	Error    string                `json:"error,omitempty"`
 }
-type UICommandOutputState struct {
-	ProjectionToken string `json:"projectionToken,omitempty"`
-	Bytes           int    `json:"bytes"`
-	PreviewLimit    int    `json:"previewLimit"`
-	Limited         bool   `json:"limited"`
-	Expanded        bool   `json:"expanded"`
-}
+type UICommandOutputState = palette.OutputSummary
 type UIStateSnapshot struct {
 	RepositoryBrowser    browse.Report               `json:"repositoryBrowser"`
 	Collaboration        map[string]any              `json:"collaboration"`

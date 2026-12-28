@@ -14,6 +14,8 @@ func TestSlotControlFollowsTheTypedReceiver(t *testing.T) {
  func (s *Slot) Stop(){}
  func (s *Slot) Start() {}
  func (s *Slot) Root() {}
+ func (s *Slot) Info(){s.Busy=false}
+ func(s *Slot) LoadStatus(){s.Busy=true}
  `,
 		"internal/app/drivers.go": `package app
  import tasks "xggit/internal/cmdexec"
@@ -26,6 +28,8 @@ func TestSlotControlFollowsTheTypedReceiver(t *testing.T) {
  func overwrite(x *worker){ a:=&x.slot; *a=job{} }
  func replace(x *worker){ x.slot=job{} }
  func fabricate(){ _=job{Busy:true} }
+ func steal(x *worker){x.slot.LoadStatus()}
+ func snapshot(x *worker){x.slot.Info()}
  func invoke(x *worker){ x.slot.Stop() }
  func indirect(x *worker){ var j interface{ Stop() }=&x.slot; j.Stop() }
  func cancel(x *worker){ f:=x.slot.Cancel; f() }
@@ -39,7 +43,7 @@ func TestSlotControlFollowsTheTypedReceiver(t *testing.T) {
  func mutate(p *cmdexec.Slot){p.Seq=3}
  `,
 	})
-	for _, name := range []string{"write", "bump", "escape", "overwrite", "replace", "fabricate", "invoke", "indirect", "cancel", "*App.runTask", "mutate", "embedded"} {
+	for _, name := range []string{"write", "bump", "escape", "overwrite", "replace", "fabricate", "steal", "*Slot.LoadStatus", "*Slot.Info", "snapshot", "invoke", "indirect", "cancel", "*App.runTask", "mutate", "embedded"} {
 		if !strings.Contains(issues, ":"+name+"\n") {
 			t.Errorf("accepted slot mutation in %s", name)
 		}

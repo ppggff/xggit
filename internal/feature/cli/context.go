@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 	"xggit/internal/automation"
+	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
 )
@@ -149,4 +150,18 @@ func ProjectContext(req automation.Request, v Context, buffer func(string) Text)
 	descriptor["hasMore"] = last < total || truncated
 	descriptor["normalizedLineEndings"] = true
 	return Response(descriptor, true)
+}
+
+func CheckContext(req automation.Request, run func() string) automation.Response {
+	if err := automation.Validate(req); err != nil {
+		return Error("invalid_arguments")
+	}
+	if req.Run != run() {
+		return Error("stale_run")
+	}
+	return automation.Response{}
+}
+
+func ContextReady(selected, loading bool, history, detail, file cmdexec.LoadStatus, restoring func() bool) bool {
+	return !selected && !loading && !history.Busy && !detail.Busy && !file.Busy && history.Err == "" && detail.Err == "" && file.Err == "" && !restoring()
 }

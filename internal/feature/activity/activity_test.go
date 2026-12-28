@@ -278,10 +278,20 @@ func TestControlsBelongToTheDrawnPanel(t *testing.T) {
 }
 
 func TestTasksNameTheFileOnceAndPreserveTheRequest(t *testing.T) {
-	task := Task{Owner: "repo", Context: "project"}
-	got := task.OnPage("id", "files", "main.go")
-	if got.Owner != "id" || got.Context != "project · files · main.go" || task.Owner != "repo" || (Task{}).OnPage("id", "main.go", "main.go").Context != "main.go" {
+	task := Task{Name: "file", Owner: "repo", Context: "project"}
+	file := func() FileTask { return FileTask{Current: "main.go", Status: "running", Requested: "obsolete.go"} }
+	got := task.OnPage("id", "files", file)
+	if got.Owner != "id" || got.Context != "project · files · main.go" || task.Owner != "repo" || (Task{Name: "file"}).OnPage("id", "main.go", file).Context != "main.go" {
 		t.Fatal(got)
+	}
+	got = task.OnPage("id", "files", func() FileTask { return FileTask{Current: "old", Status: "accepted", Requested: "new"} })
+	if got.Context != "project · files · new" || (Task{Name: "detail"}).OnPage("id", "detail", nil).Context != "detail" {
+		t.Fatal(got)
+	}
+	yes := func() bool { return true }
+	no := func() bool { return false }
+	if ShowEnrichment("", nil, nil) || ShowEnrichment("label", no, nil) || ShowEnrichment("label", yes, yes) || !ShowEnrichment("label", yes, no) {
+		t.Fatal("wrong activity readiness")
 	}
 	cancel := &Request{ID: "cancel"}
 	bg := Enrichment("id", 7, "mode", "one", "page", "issue", "label", "action", cancel)

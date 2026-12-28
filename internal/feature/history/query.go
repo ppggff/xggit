@@ -62,5 +62,5 @@ func (s State) FilterKey() FilterKey { return FilterKey{s.appliedFilter} }
 // LimitedQuery detaches only lists the caller can actually keep.
 func (s State) LimitedQuery(filters, ids int) (gitread.Query, bool) {
 	q, ok := s.query.LimitLists(filters, ids)
-	return cloneQuery(q), ok
+	return q.Clone(), ok
 }

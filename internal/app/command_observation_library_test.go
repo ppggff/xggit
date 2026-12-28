@@ -43,11 +43,11 @@ func TestCommandObservationPreservesUserDefinitionsDraftsAndFilters(t *testing.T
 			*p = p.WithFilter(tc.source, tc.kind, tc.query).WithSelected("user.saved")
 			fields := a.commandObservationSpecs()
 			got := a.commandLibraryStateFrom(fields)
-			if got.SelectedMissing || got.Total != len(fields.builtins)+4 || !reflect.DeepEqual(got.Matching, tc.want) {
+			if got.SelectedMissing || got.Total != len(fields.Builtins)+4 || !reflect.DeepEqual(got.Matching, tc.want) {
 				t.Fatalf("%s %s %q total=%d, matching=%v", language, tc.source, tc.query, got.Total, got.Matching)
 			}
 			full := a.UIState()
-			if len(fields.users) != 3 || !reflect.DeepEqual(fields.users, full.Commands[len(fields.builtins):]) || !reflect.DeepEqual(got, full.CommandLibrary) || a.uiStateToken() != full.Token {
+			if len(fields.Users) != 3 || !reflect.DeepEqual(fields.Users, full.Commands[len(fields.Builtins):]) || !reflect.DeepEqual(got, full.CommandLibrary) || a.uiStateToken() != full.Token {
 				t.Fatal("public command state, drafts or compact fingerprint diverged")
 			}
 			if slices.ContainsFunc(full.Commands, func(s UICommandSpec) bool { return s.Definition.Origin == "draft" }) {

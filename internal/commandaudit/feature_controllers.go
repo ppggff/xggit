@@ -94,10 +94,35 @@ var controllerRules = map[string]controllerRule{
 	}},
 
 	cliPackage + ".ReferenceBook": {host: true, steps: map[string][]string{
-		"Sources":   {"app/cli_source.go:*App.cliSources"},
-		"Selection": {"app/cli_ui_state.go:*App.cliUISelection"},
-		"Remember":  {"app/object_git.go:*App.finishObjectGit"},
-		"Reference": {"app/cli_marks.go:*App.cliMarkTarget", "app/cli_ui_show.go:*App.cliShow"},
+		"Sources":         {"app/cli_source.go:*App.cliSources"},
+		"SelectedTargets": {"app/cli_ui_state.go:*App.cliUISelection"},
+		"Remember":        {},
+		"FinishGit":       {"app/object_git.go:*App.finishObjectGit"},
+		"Reference":       {},
+		"MarkTarget":      {"app/cli_marks.go:*App.cliMarkTarget"},
+	}},
+	cliPackage + ".ObjectLog": {host: true, steps: map[string][]string{
+		"Record": {"app/object_ui.go:*App.submitObject"},
+		"Result": {"app/object_ui.go:*App.objectResult"},
+	}},
+	cliPackage + ".ShowLog": {host: true, steps: map[string][]string{
+		"Record":   {"app/cli_ui_show.go:*App.cliShow"},
+		"Result":   {"app/cli_ui_show.go:*App.cliShowResult"},
+		"Contains": {},
+	}},
+	cliPackage + ".ShowTicket": {host: true, steps: map[string][]string{
+		"Arguments":      {"app/cli_ui_show.go:*App.cliShow"},
+		"Executor":       {"app/cli_ui_show.go:*App.prepareShowIntent"},
+		"Current":        {"app/cli_ui_show.go:*App.cliShowCurrent"},
+		"Begin":          {"app/cli_ui_show.go:*App.applyCLIShow"},
+		"ArrivedAtEntry": {"app/cli_ui_show.go:*App.applyCLIShow"},
+		"Rejected":       {"app/cli_ui_show.go:*App.applyCLIShow"},
+		"WithView":       {"app/cli_ui_show.go:*App.applyCLIShow"},
+		"Arrived":        {"app/cli_ui_show.go:*App.revealCLILine", "app/reading_target.go:*App.openPreparedReading"},
+	}},
+	cliPackage + ".ShowRead": {host: true, steps: map[string][]string{
+		"Location": {"app/cli_ui_show.go:*App.applyCLIShow"},
+		"ReadShow": {"app/cli_ui_show.go:readCLIShow"},
 	}},
 	cliPackage + ".SourceRead": {host: true, steps: map[string][]string{
 		"Prepare": {"app/cli_source.go:*App.queryCLISource"},
@@ -120,7 +145,9 @@ var controllerRules = map[string]controllerRule{
 		"Observe": {"app/ui_command_types.go:*App.observeRevision"},
 	}},
 	cliPackage + ".Change": {host: true, free: []string{"Action", "ClearReport", "Effect", "Location", "ReportCurrent", "Settings", "ValidateMark", "CheckShow"}, steps: map[string][]string{
-		"Apply": {"app/cli_commands.go:cliHost.Coordinate"},
+		"Apply":       {"app/cli_commands.go:cliHost.Coordinate"},
+		"Auxiliary":   {"app/cli_commands.go:cliHost.Coordinate"},
+		"ShowCommand": {"app/cli_commands.go:cliHost.show"},
 	}},
 
 	checkpointPackage + ".State": {host: true, free: []string{"Active", "PendingCount", "Pending", "Sessions", "Paths", "First", "ForPath", "Remaining", "Navigated"}, steps: map[string][]string{
@@ -158,6 +185,7 @@ var controllerRules = map[string]controllerRule{
 		"Presentation": {"app/navigation_host.go:*App.prepareNavigatorPresentation"},
 	}},
 	"xggit/internal/feature/navigator.Trail": {free: []string{"Index", "Len", "Can", "At", "All"}, steps: map[string][]string{
+		"Describe":    {"app/ui_summary_repository.go:navState"},
 		"Push":        {"app/navigation.go:pushVisit"},
 		"Replaced":    {"app/navigation.go:replaceVisit", "app/page_visits.go:*App.applyVisit"},
 		"AtIndex":     {"app/page_visits.go:*App.applyVisit"},
@@ -1026,7 +1054,7 @@ func checkFeatureControllers(r *Report, packages []*appsource.Package) {
 					issue := func(what string) {
 						r.Violations = append(r.Violations, "feature controller "+what+": "+owner)
 					}
-					if !strings.HasPrefix(owner, "cmdexec/slot.go:*Slot.") || owner == "cmdexec/slot.go:*Slot.Root" {
+					if !strings.HasPrefix(owner, "cmdexec/slot.go:*Slot.") || owner == "cmdexec/slot.go:*Slot.Root" || owner == "cmdexec/slot.go:*Slot.Info" || owner == "cmdexec/slot.go:*Slot.LoadStatus" {
 						checkSlotControl(pkg.Info, owner, n, stack, issue)
 					}
 					// A pointer identifies a published snapshot. Assigning to a
@@ -1067,7 +1095,7 @@ func checkFeatureControllers(r *Report, packages []*appsource.Package) {
 							return
 						}
 						switch name {
-						case "xggit/internal/feature/files.Directory", "xggit/internal/feature/files.Tree", "xggit/internal/filereading.Model", "xggit/internal/filecontent.DiffHeaders", "xggit/internal/feature/body.Outline", "xggit/internal/feature/history.Matches", "xggit/internal/feature/discussion.Change", "xggit/internal/feature/discussion.Projection", "xggit/internal/feature/navigator.CommitSource", "xggit/internal/feature/sidebar.RefOrder":
+						case cliPackage + ".ShowTicket", cliPackage + ".Admission", cliPackage + ".SearchReceipt", "xggit/internal/feature/files.Directory", "xggit/internal/feature/files.Tree", "xggit/internal/filereading.Model", "xggit/internal/filecontent.DiffHeaders", "xggit/internal/feature/body.Outline", "xggit/internal/feature/history.Matches", "xggit/internal/feature/discussion.Change", "xggit/internal/feature/discussion.Projection", "xggit/internal/feature/navigator.CommitSource", "xggit/internal/feature/sidebar.RefOrder":
 							issue("replaces published content through a pointer")
 						}
 					}
@@ -1103,7 +1131,10 @@ func checkFeatureControllers(r *Report, packages []*appsource.Package) {
 							if name == cliPackage+".ReferenceBook" && owner != "app/cli_source.go:*App.queryCLISource" {
 								issue("shares CLI reference book")
 							}
-							if name == cliPackage+".State" || name == cliPackage+".Revision" {
+							if name == cliPackage+".Admission" && owner != "app/cli_marks.go:*App.submitCLIMark" {
+								issue("shares CLI mark admission")
+							}
+							if name == cliPackage+".ShowTicket" || name == cliPackage+".SearchReceipt" || name == appsource.Path+".cliUIRuntime" || name == cliPackage+".State" || name == cliPackage+".Revision" || name == cliPackage+".ShowLog" || name == cliPackage+".ObjectLog" {
 								issue("shares CLI state or revision")
 							}
 							if name == undoStateType {

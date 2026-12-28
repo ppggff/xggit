@@ -208,7 +208,7 @@ func TestResultsExportAllUsesImmutableIndexAndAppliedQuery(t *testing.T) {
 	if p.historyIndex.Len() != 2 {
 		t.Fatal("fixture history", p.historyIndex.Len())
 	}
-	original := cloneUIQuery(p.timeline.Query())
+	original := p.timeline.Query().Clone()
 	p.timeline = p.timeline.WithCommits(p.timeline.Commits()[:1])
 	p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("unsubmitted draft"))
 	q := fileSelectionQueue(a)

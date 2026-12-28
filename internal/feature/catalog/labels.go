@@ -1,7 +1,6 @@
 package catalog
 
 import (
-	"iter"
 	"path/filepath"
 	"strings"
 	"xggit/internal/gitread"
@@ -35,17 +34,20 @@ func DiscoveredName(repo *gitread.Repo) string {
 }
 
 // Labels are projections of the open roster, never repository identifiers.
-func Labels[K comparable](sessions iter.Seq2[int, K], count int, source func(K) (*gitread.Repo, string, bool)) map[K]string {
+func Labels[K comparable](count int, at func(int) K, source func(K) (*gitread.Repo, string, bool)) map[K]string {
 	labels := make(map[K]string, count)
 	groups := map[string][]K{}
-	for _, s := range sessions {
+	for i := range count {
+		s := at(i)
 		repo, alias, unavailable := source(s)
 		if repo == nil {
 			continue
 		}
 		name := DisplayName(repo, alias, unavailable)
 		labels[s] = name
-		groups[name] = append(groups[name], s)
+		if count > 1 {
+			groups[name] = append(groups[name], s)
+		}
 	}
 	for name, group := range groups {
 		if len(group) < 2 {

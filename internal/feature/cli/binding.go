@@ -55,3 +55,13 @@ func (s Sources) Current(repo string, before SourceBinding) bool {
 	current, err := s.At(repo, before.Ref.SourceID, before.Location)
 	return err == nil && current == before
 }
+
+// Resolve a Git reference against the exact source used to create it.
+// Discussion and saved-item addresses resolve the registered default.
+func (s Sources) forRef(repository, ref string) (SourceBinding, error) {
+	if !IsGitRef(ref) {
+		return s.Default(repository)
+	}
+	v, err := s.references.Reference(ref)
+	return v.Binding, err
+}

@@ -36,7 +36,7 @@ func TestAuxiliaryFormSelectionBatchDraftAndDetachedFacts(t *testing.T) {
 	a.setCommandPanelResult(cmdexec.Result{CommandID: "prior", Status: "completed", Data: "Keep previous output"})
 	output := a.commandPanel.JSON()
 	editor := a.commandPanel.output
-	original := cloneUIQuery(p.timeline.Query())
+	original := p.timeline.Query().Clone()
 	seq := p.primaryJob.Seq
 	fp := viewerFingerprint(t, p.repo.Path)
 	cancelled := 0

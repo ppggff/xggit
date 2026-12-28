@@ -12,16 +12,23 @@ func TestCLIStateAndDispatchStayWithTheirOwners(t *testing.T) {
 		"a.automation.state=other.State{}", "copy:=a;copy.commands.revision=other.Revision{}",
 		"ptr:=&a.automation.state;_=ptr", "ptr:=&a.commands.revision;_=ptr",
 		"var ptr *other.State; *ptr=other.State{}", "var ptr *other.Revision;*ptr=other.Revision{}",
+		"a.automation.objects=other.ObjectLog{}", "ptr:=&a.automation.objects;_=ptr", "a.automation.objects.Record()", "a.automation.objects.Result()", "a.automation.shows=other.ShowLog{}", "ptr:=&a.automation.shows;_=ptr", "a.automation.shows.Record()", "a.automation.shows.Result()", "a.automation.shows.Contains()",
+		"a.automation.ui=cliUIRuntime{}", "a.automation.ui.search=other.SearchReceipt[int]{}",
+		"a.automation.ui.ticket=nil", "p:=&a.automation.ui.ticket;_=p",
+		"var dst,src *other.ShowTicket;*dst=*src", "type alias=other.ShowTicket;var dst *alias;*dst=alias{}",
+		"a.automation.ui.mark=nil", "p:=&a.automation.ui.mark;_=p",
+		"var ticket other.ShowTicket;ticket.Begin()", "var ticket other.ShowTicket;ticket.Arrived()", "var ticket other.ShowTicket;ticket.Rejected()", "var ticket other.ShowTicket;ticket.WithView()", "var read other.ShowRead;read.ReadShow()",
 		"a.automation.refs=other.ReferenceBook{}", "ptr:=&a.automation.refs;_=ptr",
-		"a.automation.refs.Selection()", "f:=a.automation.refs.Remember; f()", "a.automation.refs.Reference()", "a.automation.refs.Sources()",
+		"a.automation.refs.SelectedTargets()", "f:=a.automation.refs.Remember; f()", "a.automation.refs.Reference()", "a.automation.refs.MarkTarget()", "a.automation.refs.FinishGit()", "a.automation.refs.Sources()",
 		"var r other.SourceRead; r.Prepare()", "var r other.SourceRead; r.Read()", "var r other.SourceRead; r.Respond()",
 		"var p other.Excerpts; p.Prepare()", "var p other.Excerpts; p.Read()", "var p other.Excerpts; p.Publish()",
 		"var todo other.Todos;todo.Execute()",
 		"a.automation=automationRuntime{}", "a.commands=uiCommandRuntime{}",
 		"a.automation.state.WithReport()", "alias:=a.automation.state;alias.WithoutContent()",
-		"a.commands.revision.Observe()", "f:=a.change.Apply;f()", "a.change.Apply()",
+		"a.commands.revision.Observe()", "f:=a.change.Apply;f()", "a.change.Apply()", "a.change.ShowCommand()", "a.change.Auxiliary()",
 		"a.observeRevision()", "fn:=a.observeRevision;fn()",
 		"_=observations", "_=&observations.page", "observations=stateSummaries{}",
+		"observations.workspace=other.RegisterWorkspace()", "observations.workspace.Collect()", "observations.workspace.Display()", "var w other.Workspace;w.Collect()", "f:=observations.workspace.Display;f()", "_=&observations.workspace",
 		"observations.page=other.Register()", "observations.page.Fill()", "f:=observations.page.Fill;f()",
 		"automationRoutes=other.NewDispatcher()", "automationRoutes.Read()", "_=&automationRoutes",
 		"automationUI=other.RegisterUI()", "f:=automationUI.Execute;f()", "automationUI.Execute()",
@@ -33,7 +40,8 @@ func TestCLIStateAndDispatchStayWithTheirOwners(t *testing.T) {
 	var code strings.Builder
 	code.WriteString(`package app
  import other "xggit/internal/feature/cli"
- type automationRuntime struct{state other.State; refs other.ReferenceBook}
+ type cliUIRuntime struct{ticket *other.ShowTicket;search other.SearchReceipt[int];mark *other.Admission}
+ type automationRuntime struct{ui cliUIRuntime;state other.State; refs other.ReferenceBook;shows other.ShowLog;objects other.ObjectLog}
  type uiCommandRuntime struct{revision other.Revision}
  type App struct{automation automationRuntime;commands uiCommandRuntime;change other.Change}
  `)
@@ -45,6 +53,12 @@ func TestCLIStateAndDispatchStayWithTheirOwners(t *testing.T) {
 	// inventory. The registry fixture exercises aliases and ownership by object.
 	sources := map[string]string{
 		"internal/feature/cli/records.go": `package cli
+ type SearchReceipt[F comparable] struct{}
+ type Admission struct{}
+ type Workspace struct{}
+ func(Workspace)Collect(){}
+ func(Workspace)Display(){}
+ func RegisterWorkspace()Workspace{return Workspace{}}
  type Table struct{}
  func(Table)Fill(){}
  func Register()Table{return Table{}}
@@ -69,12 +83,12 @@ func TestCLIStateAndDispatchStayWithTheirOwners(t *testing.T) {
  `,
 		"internal/app/ui_summaries.go": `package app
  import protocol "xggit/internal/feature/cli"
- type stateSummaries struct{ page protocol.Table }
+ type stateSummaries struct{ page protocol.Table;workspace protocol.Workspace }
  var observations stateSummaries
- func init(){observations.page=protocol.Register()}
+ func init(){observations.page=protocol.Register();observations.workspace=protocol.RegisterWorkspace()}
  `,
 		"internal/app/ui_state.go": `package app
- func(a *App)observeState(){observations.page.Fill();a.observeRevision()}
+ func(a *App)observeState(){observations.page.Fill();observations.workspace.Collect();a.observeRevision();observations.workspace.Display()}
  `,
 		"internal/app/ui_command_types.go": `package app
  func(a *App)observeRevision(){a.commands.revision.Observe()}
@@ -106,6 +120,10 @@ func TestCLIStateAndDispatchStayWithTheirOwners(t *testing.T) {
 }
 func TestCLIRegistryRejectsEscapesInsideApprovedFunctions(t *testing.T) {
 	const source = `package cli
+ type Workspace struct{}
+ func(Workspace)Collect(){}
+ func(Workspace)Display(){}
+ func RegisterWorkspace()Workspace{return Workspace{}}
  type Table struct{}
  func (Table) Fill(){}
  func Register()Table{return Table{}}

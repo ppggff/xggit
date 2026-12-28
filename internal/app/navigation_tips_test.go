@@ -35,7 +35,7 @@ func TestNavigationFrozenTipsKeepExactQueryAndDetachLiveState(t *testing.T) {
 			nextQuery.Tips = slices.Clone(applied)
 			p.timeline = p.timeline.WithQuery(nextQuery)
 		}
-		p.restoreQueryStatus(&QueryFailure{Query: gitread.Query{Tips: slices.Clone(different)}, Status: "failed"}, &QueryFailure{Query: cloneUIQuery(p.timeline.Query()), Status: "applied"})
+		p.restoreQueryStatus(&QueryFailure{Query: gitread.Query{Tips: slices.Clone(different)}, Status: "failed"}, &QueryFailure{Query: p.timeline.Query().Clone(), Status: "applied"})
 		*n = pushVisit(*n, currentVisit(p))
 	}
 	push(0, tips)
@@ -241,8 +241,8 @@ func TestNavigationColdStopLeavesRestoreSourceUntouched(t *testing.T) {
 	prior := n.At(0).saved.Query.Tips
 	saved := capturePage(p)
 	saved.Commit = p.timeline.ID(1)
-	saved.RequestedQuery = &QueryFailure{Query: cloneUIQuery(saved.Query), Status: "applied"}
-	saved.FailedQuery = &QueryFailure{Query: cloneUIQuery(saved.Query), Status: "failed"}
+	saved.RequestedQuery = &QueryFailure{Query: saved.Query.Clone(), Status: "applied"}
+	saved.FailedQuery = &QueryFailure{Query: saved.Query.Clone(), Status: "failed"}
 	original, requested, failed := &saved.Query.Tips[0], &saved.RequestedQuery.Query.Tips[0], &saved.FailedQuery.Query.Tips[0]
 	p.awaitRestore(&saved)
 	cold := navigationSnapshot(p)

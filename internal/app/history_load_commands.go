@@ -16,11 +16,7 @@ var historyWindowFact = history.HistoryWindowFact
 type historyLoadIntent = history.Load
 
 func historyWindow(p *page) *UIHistoryWindow {
-	if !hasHistory(p) {
-		return nil
-	}
-	v := p.timeline.Window(p.historyIndex)
-	return &v
+	return history.WindowFor(p.kind, p.timeline, p.historyIndex)
 }
 func prepareHistoryLoad(p *page, args history.Plan) (*historyLoadIntent, error) {
 	return p.timeline.PrepareLoad(historyConditionsFor(p), args.Mode, p.historyIndex)

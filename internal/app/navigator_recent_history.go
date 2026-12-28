@@ -23,7 +23,7 @@ func (a *App) recentHistoryPolicy() recentHistoryPolicy {
 }
 
 func readRecentHistoryPage(ctx context.Context, r *gitread.Repo, query gitread.Query, policy recentHistoryPolicy) (func(*page), error) {
-	q := cloneUIQuery(query)
+	q := query.Clone()
 	q.Limit = policy.batch
 	// Validate every frozen root/selection even if the saved predicate matches
 	// nothing. One bounded Git traversal avoids a remote round trip per OID.

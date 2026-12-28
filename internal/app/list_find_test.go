@@ -27,7 +27,7 @@ func TestHistoryListFindRevealsCompleteMatchesAndRestoresWithoutMoving(t *testin
 	a, p, wait := readingFixture(t)
 	s := a.current()
 	readRun(t, a, wait, "history.search", historyMenuInput{Query: cmdexec.Text("")})
-	before := cloneUIQuery(p.timeline.Query())
+	before := p.timeline.Query().Clone()
 	commits := historyReadingRowsToken(p)
 	selection, job := historySelectionToken(p), p.primaryJob.Seq
 	queue := make(chan func(), 32)

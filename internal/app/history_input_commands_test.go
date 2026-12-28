@@ -60,7 +60,7 @@ func TestHistoryInputsFailureCancellationAndReplacementKeepActualPrefix(t *testi
 		t.Run(mode, func(t *testing.T) {
 			a, p, wait := readingFixture(t)
 			s := a.current()
-			applied := cloneUIQuery(p.timeline.Query())
+			applied := p.timeline.Query().Clone()
 			if mode == "failure" {
 				a.prefs.GitExecutable = filepath.Join(t.TempDir(), "missing-git")
 			}

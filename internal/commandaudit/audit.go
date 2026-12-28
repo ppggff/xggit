@@ -104,7 +104,7 @@ var executionAnchors = map[string]bool{
 	"*preparedCommand.readyFor": true, "*preparedCommand.start": true, "*preparedCommand.apply": true,
 	"*App.pageMountScene": true, "*App.commandOwnerPageByID": true,
 	"commandDefinitionAt": true, "builtinCommandExists": true, "localizeCommandParameters": true, "UICommands": true, "commandSuggestions": true,
-	"commandObservation.count": true, "commandObservation.choice": true, "builtinCommandSpec": true, "collectNavigatorSources": true,
+	"CommandList.Count": true, "CommandList.Choice": true, "builtinCommandSpec": true, "collectNavigatorSources": true,
 	"historyProjection": true, "restoreHistoryWindow": true, "revealCommit": true,
 	"*App.executeCLIUI": true, "*App.cliUIState": true, "*App.cliUIFind": true, "*App.cliUIFindView": true,
 	"*App.cliFindGuard": true, "*page.cliHistoryFindToken": true, "*page.historyBackgroundGeneration": true, "*page.backgroundPlan": true, "*historyEnrichment.failed": true,

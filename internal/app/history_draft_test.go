@@ -83,7 +83,7 @@ func TestStoppedHistoryEditKeepsAppliedConditions(t *testing.T) {
 				a, p, wait := draftFixture(t)
 				readRun(t, a, wait, "history.filter.add", historyMenuInput{Path: "README.md"})
 				readRun(t, a, wait, "history.search", historyMenuInput{Kind: "message", Query: cmdexec.Text("First")})
-				applied, conditions := cloneUIQuery(p.timeline.Query()), historyConditions(p)
+				applied, conditions := p.timeline.Query().Clone(), historyConditions(p)
 				id, args := "history.filter.add", historyExample{Path: "deep"}
 				switch edit {
 				case "remove":
@@ -100,7 +100,7 @@ func TestStoppedHistoryEditKeepsAppliedConditions(t *testing.T) {
 				if p.queries.Failed() == nil || reflect.DeepEqual(p.queries.Failed().Query.Filters, applied.Filters) && p.queries.Failed().Query.Text == applied.Text {
 					t.Fatal("the stopped edit cannot be retried", p.queries.Failed())
 				}
-				want := cloneUIQuery(p.queries.Failed().Query)
+				want := p.queries.Failed().Query.Clone()
 				readRun(t, a, wait, "history.order", historyMenuInput{Sort: "topo"})
 				if p.timeline.Query().Text != applied.Text || !reflect.DeepEqual(p.timeline.Query().Filters, applied.Filters) {
 					t.Fatal("a later read applied the stopped edit", p.timeline.Query())

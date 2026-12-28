@@ -4,8 +4,7 @@ package app
 // tab.
 
 import (
-	"fmt"
-	"sort"
+	"xggit/internal/feature/catalog"
 	"xggit/internal/feature/favorites"
 	"xggit/internal/feature/sidebar"
 )
@@ -14,17 +13,10 @@ func summarizeRepositorySource(f *repositorySummary) {
 	a := f.frame.app
 	s := f.owner
 	repo := f.state
-	repo.Endpoint = s.repo.Endpoint
-	repo.Location = s.repo.Location()
-	repo.Head = s.repo.Head
-	repo.Branch = s.repo.Branch
-	repo.ID = s.repo.Identity()
-	repo.Name = repoName(s)
-	repo.Worktree = s.repo.Path
-	repo.Active = s == a.current()
-	repo.Available = !s.unavailable.Present()
-	repo.Error = s.unavailable.Reason()
-	repo.LoadedRefs = len(s.refs)
+	source := catalog.DescribeSource(s.repo, s.displayName, s == a.current(), s.unavailable.Present(), s.unavailable.Reason(), len(s.refs))
+	repo.Endpoint, repo.Location, repo.Head, repo.Branch = source.Endpoint, source.Location, source.Head, source.Branch
+	repo.ID, repo.Name, repo.Worktree = source.ID, source.Name, source.Worktree
+	repo.Active, repo.Available, repo.Error, repo.LoadedRefs = source.Active, source.Available, source.Error, source.LoadedRefs
 }
 
 func summarizeRepositoryFreshness(f *repositorySummary) {
@@ -59,13 +51,10 @@ func summarizeRepositorySidebar(f *repositorySummary) {
 	if p := s.current(); p != nil {
 		f.refs = s.referenceLookup()
 		f.rows = a.cachedSidebarRows(s, f.refs)
-		repo.SidebarPreferences = sidebar.NewReport(p.sidebar, f.refs.remoteGroups)
-		if index := sidebarCursorIndex(f.rows.rows, p.sidebar.Cursor()); index >= 0 {
-			repo.SidebarCursorKey = sidebarRowKey(f.rows.rows[index])
-		}
-		repo.SidebarRequestedCursorKey = p.sidebar.Cursor()
-		repo.Included, repo.Hidden = mapKeys(p.timeline.Included()), mapKeys(p.timeline.Hidden())
-		repo.SidebarFilter, repo.SidebarMode = p.sidebar.Filter(), p.sidebar.Scope()
+		v := sidebar.DescribeSidebar(p.sidebar, f.refs.remoteGroups, f.rows.rows)
+		repo.SidebarPreferences, repo.SidebarCursorKey, repo.SidebarRequestedCursorKey = v.Preferences, v.Cursor, v.Requested
+		repo.Included, repo.Hidden = sidebar.EnabledKeys(p.timeline.Included()), sidebar.EnabledKeys(p.timeline.Hidden())
+		repo.SidebarFilter, repo.SidebarMode = v.Filter, v.Mode
 	}
 }
 
@@ -94,18 +83,7 @@ func summarizeRepositoryCatalog(f *repositorySummary) {
 	s := f.owner
 	repo := f.state
 	v := f.frame.state
-	if c := v.Catalog.Data; c != nil {
-		// Catalog source identity and CLI implementation capabilities are
-		// distinct; neither requires a probe during a UI state query.
-		ref, ok := c.Resolve(s.repo.Identity())
-		if !ok {
-			ref, ok = c.Resolve(s.repo.Location())
-		}
-		if ok {
-			repo.EntryID, repo.SourceID = ref.EntryID, ref.SourceID
-			repo.Provider = string(c.Entries[ref.EntryID].Sources[ref.SourceID].Kind)
-		}
-	}
+	repo.EntryID, repo.SourceID, repo.Provider = catalog.CatalogIdentity(v.Catalog.Data, repo.ID, repo.Location)
 	repo.ProviderInfo = s.repo.ProviderInfo()
 }
 
@@ -122,38 +100,16 @@ func summarizeDirectoryRows(f *repositorySummary) {
 	repo := f.state
 	repo.SidebarDirectories = f.rows.directoryStates()
 	repo.SidebarToken = a.sidebarTokenForRows(s, f.rows.key)
-	repo.SidebarCollapsed, repo.FilteredSidebarCollapsed = mapKeys(f.rows.view.collapsed), mapKeys(f.rows.view.filterCollapsed)
+	repo.SidebarCollapsed, repo.FilteredSidebarCollapsed = sidebar.EnabledKeys(f.rows.view.collapsed), sidebar.EnabledKeys(f.rows.view.filterCollapsed)
 }
 
 func navState(s *session) UINavState {
-	n := s.navigation
-	out := UINavState{Index: n.Index(), Count: n.Len()}
-	key := func(v visit) string {
-		page := ""
-		if v.page != nil {
-			page = v.page.id
-		} else if v.saved != nil {
-			page = v.saved.PageID
+	return s.navigation.Describe(func(p *page) string { return p.id }, func(v visit) string {
+		if v.saved != nil {
+			return v.saved.PageID
 		}
-		return navID(page, v.commit.OID, v.Comparison.Old, v.Comparison.New, fmt.Sprint(v.start))
-	}
-	if n.Can(-1) {
-		out.Back = key(n.At(n.Index() - 1))
-	}
-	if n.Can(1) {
-		out.Forward = key(n.At(n.Index() + 1))
-	}
-	return out
+		return ""
+	})
 }
-func undoState(s *session) UIUndoState { return s.undo.Summary(s.undoRun.busy) }
 
-func mapKeys(m map[string]bool) []string {
-	out := []string{}
-	for key, on := range m {
-		if on {
-			out = append(out, key)
-		}
-	}
-	sort.Strings(out)
-	return out
-}
+func undoState(s *session) UIUndoState { return s.undo.Summary(s.undoRun.busy) }

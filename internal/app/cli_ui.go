@@ -9,13 +9,12 @@ import (
 )
 
 type cliUIRuntime struct {
-	steering       uint64
-	findRevision   uint64
-	search         cliSearchReceipt
-	markAdmission  *cli.Admission
-	showAdmission  *cliShowAdmission
-	operations     map[string]cliShowOperation
-	operationOrder []string
+	steering      uint64
+	findRevision  uint64
+	search        cli.SearchReceipt[navigationFocus]
+	markAdmission *cli.Admission
+	showAdmission *cli.ShowTicket
+	operations    cli.ShowLog
 }
 
 func (a *App) queryCLIUI(ctx context.Context, req automation.Request) automation.Response {

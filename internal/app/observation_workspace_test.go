@@ -23,7 +23,7 @@ func TestObservedHistoryQueryCoversEveryFieldAndNilSlice(t *testing.T) {
 		v := reflect.ValueOf(&q).Elem().Field(i)
 		check := func() {
 			t.Helper()
-			if history.SameQuery(base, q) || history.SameQuery(q, base) || !history.SameQuery(q, cloneUIQuery(q)) {
+			if history.SameQuery(base, q) || history.SameQuery(q, base) || !history.SameQuery(q, q.Clone()) {
 				t.Fatal("untracked field", name)
 			}
 		}
@@ -38,7 +38,7 @@ func TestObservedHistoryQueryCoversEveryFieldAndNilSlice(t *testing.T) {
 			v.Set(reflect.MakeSlice(v.Type(), 0, 0))
 			check()
 			v.Set(reflect.MakeSlice(v.Type(), 2, 2))
-			before := cloneUIQuery(q)
+			before := q.Clone()
 			switch name {
 			case "Filters":
 				q.Filters[1].Until = "tomorrow"

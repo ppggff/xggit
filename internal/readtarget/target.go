@@ -4,6 +4,7 @@ package readtarget
 
 import (
 	"context"
+	"xggit/internal/historyread"
 
 	"xggit/internal/detailread"
 	"xggit/internal/gitread"
@@ -87,3 +88,16 @@ func (t ReadingTarget) WithComparison(next gitread.Comparison) ReadingTarget {
 	return t
 }
 func (t ReadingTarget) WithSide(next int) ReadingTarget { t.Side = next; return t }
+
+// LoadedDiffSource identifies the installed comparison side. An addition
+// or deletion keeps its empty side. HEAD names the pinned working base.
+func (t ReadingTarget) LoadedDiffSource(file gitread.File, currentPath string, old bool) (string, string) {
+	if file.Path == "" {
+		file.Path = currentPath
+	}
+	rev, path := detailread.DiffSource(t.Comparison, file, t.Scope, old)
+	if rev == "HEAD" && historyread.FixedRevision(t.Comparison.Old) {
+		rev = t.Comparison.Old
+	}
+	return rev, path
+}

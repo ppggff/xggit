@@ -201,7 +201,7 @@ func (a *App) prepareHistoryRead(s *session, p *page, execution *cmdexec.Executi
 		p.clearPrimaryTarget()
 	}
 	return &historyReadPlan{owner: s, page: p, repo: r, guard: guard, execution: execution, saved: saved,
-		read:         historyread.WindowRequest{WithinAutoLimit: !more && saved == nil && p.historyIndex.WithinAutoLimit(q, autoLimit), Query: cloneUIQuery(q), All: all, Index: snapshot, AutoLimit: autoLimit, Anchors: anchors, RestoreCount: restoreCount, Folds: folds},
+		read:         historyread.WindowRequest{WithinAutoLimit: !more && saved == nil && p.historyIndex.WithinAutoLimit(q, autoLimit), Query: q.Clone(), All: all, Index: snapshot, AutoLimit: autoLimit, Anchors: anchors, RestoreCount: restoreCount, Folds: folds},
 		observedTips: observedTips,
 		more:         more, draft: p.timeline.Draft(), replaceWindow: replaceWindow, continuing: continuing, refresh: refresh, live: live, record: record, recordPage: recordPage, advance: advance, recordUndo: recordUndo, undoKind: undoKind, requestedFilter: requestedFilter, beforeFilter: beforeFilter, recordValue: intent, selectedID: selectedID, restoredCommit: restoredCommit}, nil
 }

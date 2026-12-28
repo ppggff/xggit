@@ -61,7 +61,7 @@ func (r Inverse) Query(s State, target Filter, tips []string, batch int) gitread
 		q = s.query
 	}
 	q.Tips, q.Skip, q.Limit = tips, 0, batch
-	return cloneQuery(q)
+	return q.Clone()
 }
 
 func (r Inverse) Requested(current, target Filter) Filter {
@@ -80,7 +80,7 @@ func (r Inverse) Install(s State, target Filter) State {
 		s.draft = s.draft.Restore(s.Query(), target.Query)
 		q := target.Query
 		q.Tips, q.Skip, q.Limit = s.query.Tips, s.query.Skip, s.query.Limit
-		s.query = cloneQuery(q)
+		s.query = q.Clone()
 		s.follow = q.Follow
 	}
 	s.included, s.hidden = activeFlags(target.Included), activeFlags(target.Hidden)

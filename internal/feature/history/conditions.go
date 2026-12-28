@@ -135,7 +135,7 @@ func (f Filtering) Status() FilterStatus {
 func ConditionBase(applied gitread.Query, running *gitread.Query, follow bool) gitread.Query {
 	q := applied
 	if running != nil {
-		q = cloneQuery(*running)
+		q = running.Clone()
 	}
 	q.Follow = follow
 	if q.Kind == "" {

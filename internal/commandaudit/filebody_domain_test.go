@@ -21,6 +21,8 @@ func TestFileBodyDomainAndHostRejectRetainedAuthorityAndSnapshotReplay(t *testin
 		{"internal/filereading/helper.go", `import "github.com/egoist/mygo/ui/editor";type native editor.State`, "aliases authority"},
 		{"internal/filereading/helper.go", `type Model struct{hidden []func()}`, "retains callback authority"},
 		{"internal/filereading/helper.go", `import "github.com/egoist/mygo/ui/editor";func(m *Model)Buffer()*editor.Buffer{return m.source}`, "API leaks writable state"},
+		{"internal/filereading/helper.go", `func(m *Model)TextSnapshot(target string)(*editor.Buffer,bool){return m.source,true}`, "API leaks writable state"},
+		{"internal/filereading/helper.go", `func(m *Model)TextSnapshot(target string)(editor.Snapshot,bool){return m.source.Snapshot(),true}`, "detached value guard missing"},
 		{"internal/filereading/helper.go", `func(m *Model)Install(value filebodyview.Reading){m.reading=copyReading(value);helper()}`, "snapshot installation executes actions"},
 		{"internal/filereading/helper.go", `func readerSnapshot(state *stdreader.State) stdreader.ReadingState{return state.SnapshotReading()}`, "detached value guard missing"},
 		{"internal/filereading/helper.go", `func copyReading(reading filebodyview.Reading)filebodyview.Reading{return reading}`, "detached value guard missing"},

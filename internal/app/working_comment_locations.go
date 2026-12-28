@@ -28,7 +28,7 @@ type UIWorkingComments = discussion.UIWorkingComments
 type UIWorkingComment = discussion.UIWorkingComment
 
 func (a *App) workingCommentsUIState(s *session, p *page, full bool) *UIWorkingComments {
-	if p.kind != pagekind.Working || !p.notes.Open() || a.collaboration.store == nil {
+	if !discussion.ObserveWorking(p.kind, p.notes.Open(), a.collaboration.store != nil) {
 		return nil
 	}
 	anchor := a.displayedCollaborationAnchor(s, p)

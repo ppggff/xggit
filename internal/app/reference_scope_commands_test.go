@@ -4,13 +4,14 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"github.com/egoist/mygo/ui"
 	"os"
 	"reflect"
 	"strings"
 	"testing"
 	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func referenceFixture(t *testing.T) (*App, *page, func(cmdexec.Result) cmdexec.Result, string, string) {
@@ -35,7 +36,7 @@ func runScope(t *testing.T, a *App, wait func(cmdexec.Result) cmdexec.Result, mo
 func TestReferenceScopeModesPreserveUnsubmittedInputsAndReadonly(t *testing.T) {
 	a, p, wait, main, topic := referenceFixture(t)
 	s := a.current()
-	applied := cloneUIQuery(p.timeline.Query())
+	applied := p.timeline.Query().Clone()
 	p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("unsubmitted scope draft").WithKind("作者").WithRegexp(true).WithFilter(gitread.HistoryFilter{Path: "unsubmitted/path", Since: "2031-01-01", Until: "2032-01-01"}))
 	draft := captureInputs(p)
 	baseline := viewerFingerprint(t, p.repo.Path)

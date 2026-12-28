@@ -56,7 +56,7 @@ func TestWindowOwnsQueryAndMutableInputs(t *testing.T) {
 		t.Fatal("applied filter was shared or lost its identity", saved)
 	}
 	for _, q := range []gitread.Query{{Tips: []string{}}, {Exact: []string{}}, {Filters: []gitread.HistoryFilter{}}, {Follow: true}, {Regexp: true}, {Limit: 10}, {Skip: 2}, {Order: "date"}, {Kind: "提交"}, {Text: "a"}, {Path: "p"}, {Since: "yesterday"}, {Until: "today"}} {
-		if SameQuery(q, gitread.Query{}) || !SameQuery(q, cloneQuery(q)) {
+		if SameQuery(q, gitread.Query{}) || !SameQuery(q, q.Clone()) {
 			t.Fatalf("incomplete query identity %#v", q)
 		}
 	}

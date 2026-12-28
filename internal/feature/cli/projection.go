@@ -116,3 +116,16 @@ func ProjectResult(req automation.Request, r cmdexec.Result, seq *SequenceProgre
 	}
 	return Response(data, r.Status != "accepted")
 }
+
+// PublicResult reads the original execution only after validating the run. It
+// never triggers a second state observation or exposes unfiltered result data.
+func PublicResult(req automation.Request, run string, lookup func(string) (cmdexec.Result, bool), sequence func(any) *SequenceProgress) automation.Response {
+	if req.Run != run {
+		return Error("stale_run")
+	}
+	r, ok := lookup(req.RequestID)
+	if !ok {
+		return Error("unknown_request")
+	}
+	return ProjectResult(req, r, sequence(r.Data))
+}

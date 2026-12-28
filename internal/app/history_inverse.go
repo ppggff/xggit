@@ -59,7 +59,7 @@ func cloneFilterState(v *filterState) *filterState {
 		return nil
 	}
 	out := *v
-	out.Query = cloneUIQuery(v.Query)
+	out.Query = v.Query.Clone()
 	out.Context = append([]string(nil), v.Context...)
 	out.Included, out.Hidden = cloneFlags(v.Included), cloneFlags(v.Hidden)
 	return &out

@@ -5,103 +5,41 @@ package app
 
 import (
 	"context"
-	"encoding/json"
-	"fmt"
-	"path/filepath"
-	"slices"
 	"xggit/internal/feature/cli"
-
-	"strings"
 
 	"xggit/internal/address"
 	"xggit/internal/automation"
 	"xggit/internal/buildinfo"
-
-	"xggit/internal/collaboration"
-	"xggit/internal/repocatalog"
-	"xggit/internal/sourceaccess"
 )
 
-type objectRepo struct {
-	cli.Repository
-	session *session
-}
+type objectRepo = cli.WindowRepository
 
-func (a *App) objectRepos() []objectRepo {
-	out := []objectRepo{}
-	if a.catalog.Store() == nil {
-		return out
-	}
-	c := a.catalog.Store().Snapshot()
-	names := c.CLINames()
-	sessions := map[string]*session{}
-	for _, s := range a.sessions.All() {
-		if ref, ok := a.catalogRefForSession(s); ok {
-			sessions[ref.SourceID] = s
-		}
-	}
-	for id, e := range c.Entries {
-		if e.Archived {
-			continue
-		}
-		for sid, src := range e.Sources {
-			s := sessions[sid]
-			location := sourceaccess.Location(c, src)
-			if s != nil && s.repo != nil {
-				location = s.repo.Location()
-			}
-			locations := slices.Clone(src.WorktreeLocations)
-			for _, loc := range []string{location, sourceaccess.Location(c, src)} {
-				if !slices.Contains(locations, loc) {
-					locations = append(locations, loc)
+func (a *App) objectRepos() cli.Repositories {
+	return cli.CatalogRepositories(a.catalog.Store(), func(add func(string, cli.OpenSource)) {
+		for i, s := range a.sessions.All() {
+			if ref, ok := a.catalogRefForSession(s); ok {
+				tab := cli.OpenSource{Index: i, Active: s == a.current(), HasRepo: s.repo != nil, HasPage: s.current() != nil}
+				if s.repo != nil {
+					tab.Location = s.repo.Location()
 				}
+				if p := s.current(); p != nil {
+					tab.Page = p.id
+				}
+				add(ref.SourceID, tab)
 			}
-			out = append(out, objectRepo{Repository: cli.Repository{ID: id, Name: e.Name, Alias: names[id], Source: sid, Location: location, Kind: src.Kind, Opened: s != nil, Active: s != nil && s == a.current(), Worktrees: locations, Multiple: len(e.Sources) > 1}, session: s})
 		}
-	}
-	slices.SortFunc(out, func(i, j objectRepo) int {
-		if i.Alias == j.Alias {
-			return strings.Compare(i.Source, j.Source)
-		}
-		return strings.Compare(i.Alias, j.Alias)
 	})
-	return out
 }
 
-func (a *App) objectRepo(key string) (objectRepo, error) {
-	var candidates []objectRepo
-	for _, r := range a.objectRepos() {
-		if key != "" && slices.Contains(r.Worktrees, key) {
-			r.Location = key
-			candidates = append(candidates, r)
-		} else if key == "" && r.Active || key != "" && (key == r.ID || key == r.Source || key == r.Alias) {
-			candidates = append(candidates, r)
-		}
+func (a *App) objectWindow(repo objectRepo) *session {
+	if i, opened := repo.Tab(); opened {
+		return a.sessions.At(i)
 	}
-	if len(candidates) == 1 {
-		return candidates[0], nil
-	}
-	for _, r := range candidates {
-		if r.Active {
-			return r, nil
-		}
-	}
-	if len(candidates) > 1 {
-		return objectRepo{}, fmt.Errorf("multiple sources; specify sourceId from repo list")
-	}
-	return objectRepo{}, fmt.Errorf("no matching repository; run repo list")
+	return nil
 }
-
+func (a *App) objectRepo(key string) (objectRepo, error) { return a.objectRepos().Resolve(key) }
 func (a *App) objectDiscussion(uri, instance string) (string, error) {
-	_, t, err := automation.DecodeObject(cli.MustObjectRead(uri))
-	if err != nil {
-		return "", err
-	}
-	repo, err := a.objectRepo(t.Repo)
-	if err != nil {
-		return "", err
-	}
-	return cli.DiscussionRef(t, repo.ID, instance)
+	return cli.DiscussionTarget(uri, instance, a.objectRepo)
 }
 
 func (a *App) queryObject(ctx context.Context, req automation.Request) automation.Response {
@@ -111,235 +49,36 @@ func (a *App) queryObject(ctx context.Context, req automation.Request) automatio
 	}
 	var plan *cli.GitPlan
 	initial := a.automationOnUI(ctx, func() automation.Response {
-		if !req.Local || !a.prefs.AutomationEnabled {
-			return cli.Error("access_disabled")
-		}
-		if failure := a.cliSourceIdentity(req); failure.Error != nil {
-			return failure
-		}
-		if (r.View != "" || r.Selection != "") && (r.Action != "open" && r.Action != "mark" && r.Action != "select") {
-			if err := a.checkObjectView(r); err != nil {
-				return *err
-			}
-		}
-		if t.Space == "app" {
-			return cli.DescribeResponse(r, t, a.objectApp(req, r, t))
-		}
-		if t.Space == "ui" && t.Path == "result" && r.Action == "result" {
-			return a.objectResult(req, t.Get("id"))
-		}
-		key := t.Repo
-		if sid := t.Get("source"); sid != "" && key != "" {
-			key = sid
-		}
-		repo, err := a.objectRepo(key)
-		if err != nil {
-			if t.Space == "ui" && t.Repo == "" && t.Path == "" && (r.Action == "inspect" || r.Action == "read") {
-				return cli.ObjectOK(cli.Data{"readiness": "unavailable", "reason": "no_active_repo"})
-			}
-			return cli.Failure("repository_unavailable", err)
-		}
-		if t.Get("source") != "" && (repo.Source != t.Get("source") || t.Repo != "" && t.Repo != repo.Alias && t.Repo != repo.ID && t.Repo != repo.Source && t.Repo != repo.Location) {
-			return cli.Error("source_changed")
-		}
-		if location := t.Get("worktree"); location != "" && repo.Location != location {
-			if !slices.Contains(repo.Worktrees, location) || slices.Contains(repo.Worktrees, t.Repo) {
-				return cli.Error("worktree_unavailable")
-			}
-			repo.Location = location
-		}
-		if repo.session != nil && repo.session.repo != nil && repo.session.repo.Location() != repo.Location && (t.Space == "ui" || r.Action == "open" || r.Action == "mark") {
-			return cli.Error("different_worktree")
-		}
-		t.Repo = repo.Alias
-		if repo.Multiple {
-			t = t.With("source", repo.Source)
-		}
-		if len(repo.Worktrees) > 1 && t.Space == "git" {
-			t = t.With("worktree", repo.Location)
-		}
-		s := repo.session
-		if r.Action == "open" || r.Action == "select" || r.Action == "mark" {
-			if s == nil && t.Space == "ui" && t.Path == "repository" {
-				if r.View != "" || r.Selection != "" {
-					if f := a.checkObjectView(r); f != nil {
-						return *f
-					}
-				}
-				if a.workspacePanelOpen() {
-					return cli.Error("modal_open")
-				}
-				return a.submitObject("catalog.activate", objectInput{Repository: repo.Source}, t.String())
-			}
-			if s == nil || s.current() == nil {
-				return cli.Error("repository_not_open")
-			}
-			if s != a.current() && !(t.Space == "ui" && t.Path == "repository") {
-				return cli.Failure("different_repository", fmt.Errorf("switch repository first: repo switch %s", repo.Alias))
-			}
-			if err := a.checkObjectView(r); err != nil {
-				return *err
-			}
-		}
-		switch t.Space {
-		case "ui":
-			if s == nil || s.current() == nil {
-				return cli.Error("repository_not_open")
-			}
-			if t.Path == "history/latest" && (r.Action == "read" || r.Action == "resolve" || r.Action == "inspect") {
-				// A stale or paged main view cannot answer this by inspecting row zero.
-				r.Limit = 1
-				t = t.Child("commits")
-				t.Space = "git"
+		ports := cli.ObjectDispatch{Enabled: a.prefs.AutomationEnabled, Identity: a.cliSourceIdentity, Check: a.checkObjectView, App: a.objectApp,
+			Result: a.objectResult, Repository: a.objectRepo, Panel: a.workspacePanelOpen, Submit: a.submitObject, UI: a.objectUI, Collab: a.objectCollab,
+			Git: func(r automation.ObjectRequest, t address.Address, repo objectRepo) automation.Response {
 				var failure automation.Response
 				plan, failure = a.planObjectGit(r, t, repo)
 				return failure
-			}
-			return cli.DescribeResponse(r, t, a.objectUI(req, r, t, repo))
-		case "collab":
-			return cli.DescribeResponse(r, t, a.objectCollab(req, r, t, repo))
-		case "git":
-			if r.Action != "open" && r.Action != "read" && r.Action != "resolve" && r.Action != "inspect" && r.Action != "mark" {
-				return cli.BadObject("use read, inspect, resolve or open")
-			}
-			var failure automation.Response
-			plan, failure = a.planObjectGit(r, t, repo)
-			return failure
-		}
-		return cli.Error("invalid_target")
+			}}
+		return ports.Dispatch(req, r, t)
 	})
 	if initial.Error != nil || plan == nil {
 		return initial
 	}
 	data, err := plan.Read(ctx)
 	if err != nil {
-		switch err.Error() {
-		case "cursor_expired", "path_unavailable", "source_changed", "lines_unavailable", "source_unavailable", "not_found", "invalid_side", "line_too_large", "offset_out_of_range", "binary_or_non_utf8", "capability_unavailable", "source_too_large":
-			return cli.Failure(err.Error(), err)
-		}
-		return cli.Failure("source_unavailable", err)
+		return cli.ObjectReadFailure(err)
 	}
 	return a.automationOnUI(ctx, func() automation.Response {
-		if !req.Local || !a.prefs.AutomationEnabled {
-			return cli.Error("access_disabled")
-		}
-		if failure := a.cliSourceIdentity(req); failure.Error != nil {
+		if failure := cli.ObjectAccess(req, a.prefs.AutomationEnabled, a.cliSourceIdentity); failure.Error != nil {
 			return failure
 		}
-		response := a.finishObjectGit(req, plan, data)
-		if r.Action != "inspect" {
-			return response
-		}
-		original, _ := address.Parse(r.URI)
-		if original.Space == "ui" {
-			original.Repo = plan.Repo.Alias
-			return cli.DescribeResponse(r, original, response)
-		}
-		return cli.DescribeResponse(r, plan.Target, response)
+		return plan.Describe(a.finishObjectGit(req, plan, data))
 	})
 }
-
 func (a *App) objectApp(req automation.Request, r automation.ObjectRequest, t address.Address) automation.Response {
-	repos := a.objectRepos()
-	if r.Action == "alias" && t.Path == "repositories" {
-		repo, err := a.objectRepo(t.Get("id"))
-		if err != nil {
-			return cli.Failure("repository_unavailable", err)
-		}
-		if a.workspacePanelOpen() || t.Get("id") == "" || !address.Alias(t.Get("name")) {
-			return cli.BadObject("close panels and specify repo alias OLD NEW")
-		}
-		return a.submitObject("catalog.edit", objectInput{Repository: repo.ID, Target: t.Get("name")}, t.String())
-	}
-	if r.Action != "read" && r.Action != "inspect" && r.Action != "resolve" {
-		return cli.BadObject("application objects are read-only")
-	}
-	switch t.Path {
-	case "", "info":
-		v := cli.Data{"appVersion": buildinfo.Version, "build": buildinfo.Build, "channel": buildinfo.Channel, "protocol": automation.CLIProtocol, "instanceId": req.Instance, "runId": req.Run, "address": "xggit://app/info", "actions": []string{"inspect", "read"}}
-		v["usageActive"], _ = a.automation.server.UsageState()
+	return a.objectRepos().Application(req, r, t, cli.Build{Version: buildinfo.Version, Build: buildinfo.Build, Channel: buildinfo.Channel}, a.workspacePanelOpen, func() (bool, bool) {
+		usage, _ := a.automation.server.UsageState()
 		feedback, _ := a.automation.server.FeedbackState()
-		v["feedback"] = cli.Data{"enabled": feedback, "localOnly": true, "help": "feedback --help"}
-		if t.Get("brief") == "" {
-			v["repositories"] = repos
-		}
-		return cli.ObjectOK(v)
-	case "repositories":
-		if key := t.Get("id"); key != "" {
-			one, err := a.objectRepo(key)
-			if err != nil {
-				return cli.Failure("repository_unavailable", err)
-			}
-			return cli.ObjectOK(cli.Data{"repository": one})
-		}
-		if dir := t.Get("path"); dir != "" {
-			var best objectRepo
-			for _, entry := range repos {
-				if entry.Kind != repocatalog.LocalGit {
-					continue
-				}
-				for _, loc := range entry.Worktrees {
-					rel, err := filepath.Rel(loc, dir)
-					if err == nil && (rel == "." || filepath.IsLocal(rel)) && len(loc) > len(best.Location) {
-						best = entry
-						best.Location = loc
-					}
-				}
-			}
-			if best.ID == "" {
-				return cli.Error("repository_unavailable")
-			}
-			return cli.ObjectOK(cli.Data{"repository": best})
-		}
-		if t.Get("opened") == "true" {
-			repos = slices.DeleteFunc(repos, func(v objectRepo) bool { return !v.Opened })
-		}
-		return cli.ObjectOK(cli.Data{"items": repos, "address": t.String(), "complete": true})
-	}
-	return cli.Error("invalid_target")
+		return usage, feedback
+	}, a.submitObject)
 }
 func (a *App) objectCollab(req automation.Request, r automation.ObjectRequest, t address.Address, repo objectRepo) automation.Response {
-	if r.Action != "read" && r.Action != "inspect" && r.Action != "open" && r.Action != "resolve" {
-		return cli.BadObject("unsupported collaboration action")
-	}
-	if t.Get("space") != "" && t.Get("space") != repo.ID || t.Get("instance") != "" && t.Get("instance") != req.Instance {
-		return cli.Error("target_changed")
-	}
-	if t.Path == "authors" && (r.Action == "read" || r.Action == "inspect") {
-		return cli.ObjectOK(cli.Data{"items": a.collaboration.store.MentionableAuthors(repo.ID)})
-	}
-	if t.Path == "receipt" && (r.Action == "read" || r.Action == "inspect") && t.Get("key") != "" {
-		result, ok := a.collaboration.store.LocalReceipt(repo.ID, t.Get("key"))
-		if !ok {
-			return cli.Error("not_found")
-		}
-		return a.cliReadAccess().Receipt(cli.TodoScope{Local: true, Instance: req.Instance, Aliases: map[string]string{repo.ID: repo.Alias}}, collaboration.Request{Repository: repo.ID}, t.Get("key"), result)
-	}
-	args := automation.TodoRequest{Repository: repo.ID, Limit: r.Limit, Cursor: r.Cursor}
-	req.Method = "cli.todo.list"
-	if t.Path != "todos" && t.Path != "threads" {
-		ref, err := cli.DiscussionRef(t, repo.ID, req.Instance)
-		if err != nil {
-			return cli.Failure("invalid_target", err)
-		}
-		if r.Action == "open" {
-			return a.openObjectRef(req, ref)
-		}
-		req.Method = "cli.todo.show"
-		args.Target = ref
-	} else if r.Action == "open" {
-		return a.submitObject("todo.open", objectInput{Page: repo.session.current().id, Repository: repo.Source}, t.String())
-	} else if t.Path == "threads" {
-		args.Kind = "thread"
-	} else {
-		args.Kind = "todo"
-	}
-	req.Arguments, _ = json.Marshal(args)
-	v := a.executeCLITodo(req.Instance, req)
-	if v.Error != nil {
-		return v
-	}
-	out := cli.ObjectMap(v)
-	out["address"] = t.With("instance", req.Instance).With("space", repo.ID).String()
-	return cli.ObjectOK(out)
+	return a.cliReadAccess().Collaboration(req, r, t, repo, a.submitObject, a.openObjectRef, a.executeCLITodo)
 }

@@ -38,11 +38,11 @@ func cloneFailure(v *QueryFailure) *QueryFailure {
 		return nil
 	}
 	out := *v
-	out.Query = cloneQuery(v.Query)
+	out.Query = v.Query.Clone()
 	if f := v.Scope; f != nil {
 		// Query checkpoints historically keep only enabled flags and coalesce
 		// empty context lists to nil. Keep this different from a live Filter.
-		out.Scope = &Filter{ReferenceMode: f.ReferenceMode, Context: append([]string(nil), f.Context...), Query: cloneQuery(f.Query), Included: activeFlags(f.Included), Hidden: activeFlags(f.Hidden)}
+		out.Scope = &Filter{ReferenceMode: f.ReferenceMode, Context: append([]string(nil), f.Context...), Query: f.Query.Clone(), Included: activeFlags(f.Included), Hidden: activeFlags(f.Hidden)}
 	}
 	return &out
 }

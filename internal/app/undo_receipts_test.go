@@ -44,7 +44,7 @@ func TestForwardInversePayloadMissingPublicationContractFailsClosed(t *testing.T
 			} else if id == "history.filter.add" {
 				args = refExample{Path: "other.txt"}
 			}
-			before, oldQuery, pages := saveUndo(s.undo.Entries(false)), cloneUIQuery(p.timeline.Query()), s.pages.Len()
+			before, oldQuery, pages := saveUndo(s.undo.Entries(false)), p.timeline.Query().Clone(), s.pages.Len()
 			stars, applied := cmdkernel.Key(a.prefs.Stars), p.timeline.FilterKey()
 			i := builtinCommandRegistry.byID[id]
 			d := builtinCommandRegistry.definitions[i]

@@ -53,7 +53,7 @@ func (a *App) applyVisit(e *cmdexec.Execution, s *session, next int, v visit, ve
 		repo = verified
 	}
 	if v.needsRestore {
-		v.query = cloneUIQuery(v.saved.Query)
+		v.query = v.saved.Query.Clone()
 		v.restoreTarget(v.saved)
 		v.selected = append([]string(nil), v.saved.Selected...)
 	}
@@ -64,7 +64,7 @@ func (a *App) applyVisit(e *cmdexec.Execution, s *session, next int, v visit, ve
 		if v.saved != nil {
 			snapshot = *v.saved
 		}
-		snapshot.Query = cloneUIQuery(v.query)
+		snapshot.Query = v.query.Clone()
 		snapshot.Commit = v.commit.OID
 		saveTarget(&snapshot, v.ReadingTarget)
 		snapshot.Selected = append([]string(nil), v.selected...)
@@ -244,7 +244,7 @@ func (a *App) stepVisit(e *cmdexec.Execution, s *session, delta int) error {
 func restoreHistoryWindow(p *page, v visit) {
 	p.stopPrimaryRead()
 	p.installTimeline(p.timeline.WithSeries(v.commits))
-	p.installTimeline(p.timeline.WithQuery(cloneUIQuery(v.query)))
+	p.installTimeline(p.timeline.WithQuery(v.query))
 	p.installTimeline(p.timeline.WithStart(v.start))
 	p.installTimeline(p.timeline.WithMore(v.more))
 	p.installTimeline(p.timeline.Rebuilt(p.timeline.Folds()))

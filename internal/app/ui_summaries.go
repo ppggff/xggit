@@ -3,6 +3,7 @@ package app
 // Registration. Ordered application, repository, page and display projections.
 
 import (
+	"xggit/internal/feature/body"
 	"xggit/internal/feature/cli"
 	"xggit/internal/feature/external"
 	"xggit/internal/feature/operations"
@@ -14,7 +15,7 @@ type appSummary struct {
 	mode          cli.Mode
 	commands      commandObservation
 	readerPage    *page
-	readerContent *UIContentState
+	readerContent body.ReaderContent
 	jobs          []commandJobRef
 	// Detached display values that do not participate in the model token.
 	readers     []UIReaderState
@@ -41,15 +42,17 @@ type pageSummary struct {
 	collections pageCollections
 }
 
+type displayTarget struct {
+	target observationTarget
+	state  *UIPageState
+}
+
 type stateSummaries struct {
 	application cli.Table[appSummary]
-	repository  cli.Table[repositorySummary]
-	page        cli.Table[pageSummary]
-	afterPages  cli.Table[repositorySummary]
+	workspace   cli.Workspace[repositorySummary, pageSummary, displayTarget]
 	mask        cli.Table[appSummary]
 	unmask      cli.Table[appSummary]
 	display     cli.Table[appSummary]
-	displayPage cli.Table[pageSummary]
 }
 
 var observations stateSummaries
@@ -89,46 +92,53 @@ func init() {
 		cli.Entry[appSummary]{Owner: "settings-draft", Fill: summarizeSettingsDraft},
 		cli.Entry[appSummary]{Owner: "jobs", Fill: summarizeJobs},
 	)
-	observations.repository = cli.Register(
-		cli.Entry[repositorySummary]{Owner: "source", Fill: summarizeRepositorySource},
-		cli.Entry[repositorySummary]{Owner: "freshness", Fill: summarizeRepositoryFreshness},
-		cli.Entry[repositorySummary]{Owner: "favorites", Fill: summarizeRepositoryFavorites},
-		cli.Entry[repositorySummary]{Owner: "navigation", Fill: summarizeRepositoryNavigation},
-		cli.Entry[repositorySummary]{Owner: "sidebar", Fill: summarizeRepositorySidebar},
-		cli.Entry[repositorySummary]{Owner: "location", Fill: summarizeRepositoryLocation},
-		cli.Entry[repositorySummary]{Owner: "search", Fill: summarizeRepositorySearch},
-		cli.Entry[repositorySummary]{Owner: "scope", Fill: summarizeRepositoryScope},
-		cli.Entry[repositorySummary]{Owner: "catalog", Fill: summarizeRepositoryCatalog},
-		cli.Entry[repositorySummary]{Owner: "recents", Fill: summarizeRepositoryRecents},
-	)
-	observations.page = cli.Register(
-		cli.Entry[pageSummary]{Owner: "workspace", Fill: summarizePageWorkspace},
-		cli.Entry[pageSummary]{Owner: "discussion", Fill: summarizePageDiscussion},
-		cli.Entry[pageSummary]{Owner: "options", Fill: summarizePageOptions},
-		cli.Entry[pageSummary]{Owner: "sidebar", Fill: summarizePageSidebar},
-		cli.Entry[pageSummary]{Owner: "preview", Fill: summarizePagePreview},
-		cli.Entry[pageSummary]{Owner: "history", Fill: summarizePageHistory},
-		cli.Entry[pageSummary]{Owner: "files", Fill: summarizePageFiles},
-		cli.Entry[pageSummary]{Owner: "reading", Fill: summarizePageReading},
-		cli.Entry[pageSummary]{Owner: "body", Fill: summarizePageBody},
-		cli.Entry[pageSummary]{Owner: "queries", Fill: summarizePageQueries},
-		cli.Entry[pageSummary]{Owner: "blame", Fill: summarizePageBlame},
-		cli.Entry[pageSummary]{Owner: "folders", Fill: summarizePageFolders},
-		cli.Entry[pageSummary]{Owner: "detail", Fill: summarizePageDetail},
-		cli.Entry[pageSummary]{Owner: "selection", Fill: summarizePageSelection},
-		cli.Entry[pageSummary]{Owner: "loading", Fill: summarizePageLoading},
-		cli.Entry[pageSummary]{Owner: "file-request", Fill: summarizePageFileRequest},
-		cli.Entry[pageSummary]{Owner: "revision", Fill: summarizePageRevision},
-		cli.Entry[pageSummary]{Owner: "compare", Fill: summarizePageCompare},
-		cli.Entry[pageSummary]{Owner: "directories", Fill: summarizePageDirectories},
-		cli.Entry[pageSummary]{Owner: "tag", Fill: summarizePageTag},
-		cli.Entry[pageSummary]{Owner: "collections", Fill: summarizePageCollections},
-		cli.Entry[pageSummary]{Owner: "comments", Fill: summarizePageComments},
-		cli.Entry[pageSummary]{Owner: "splits", Fill: summarizePageSplits},
-	)
-	observations.afterPages = cli.Register(
-		cli.Entry[repositorySummary]{Owner: "sidebar", Fill: summarizeDirectoryRows},
-	)
+	observations.workspace = cli.RegisterWorkspace(cli.WorkspaceEntries[repositorySummary, pageSummary, displayTarget]{
+		Repository: []cli.Entry[repositorySummary]{
+			{Owner: "source", Fill: summarizeRepositorySource},
+			{Owner: "freshness", Fill: summarizeRepositoryFreshness},
+			{Owner: "favorites", Fill: summarizeRepositoryFavorites},
+			{Owner: "navigation", Fill: summarizeRepositoryNavigation},
+			{Owner: "sidebar", Fill: summarizeRepositorySidebar},
+			{Owner: "location", Fill: summarizeRepositoryLocation},
+			{Owner: "search", Fill: summarizeRepositorySearch},
+			{Owner: "scope", Fill: summarizeRepositoryScope},
+			{Owner: "catalog", Fill: summarizeRepositoryCatalog},
+			{Owner: "recents", Fill: summarizeRepositoryRecents},
+		},
+		Page: []cli.Entry[pageSummary]{
+			{Owner: "workspace", Fill: summarizePageWorkspace},
+			{Owner: "discussion", Fill: summarizePageDiscussion},
+			{Owner: "options", Fill: summarizePageOptions},
+			{Owner: "sidebar", Fill: summarizePageSidebar},
+			{Owner: "preview", Fill: summarizePagePreview},
+			{Owner: "history", Fill: summarizePageHistory},
+			{Owner: "files", Fill: summarizePageFiles},
+			{Owner: "reading", Fill: summarizePageReading},
+			{Owner: "body", Fill: summarizePageBody},
+			{Owner: "queries", Fill: summarizePageQueries},
+			{Owner: "blame", Fill: summarizePageBlame},
+			{Owner: "folders", Fill: summarizePageFolders},
+			{Owner: "detail", Fill: summarizePageDetail},
+			{Owner: "selection", Fill: summarizePageSelection},
+			{Owner: "loading", Fill: summarizePageLoading},
+			{Owner: "file-request", Fill: summarizePageFileRequest},
+			{Owner: "revision", Fill: summarizePageRevision},
+			{Owner: "compare", Fill: summarizePageCompare},
+			{Owner: "directories", Fill: summarizePageDirectories},
+			{Owner: "tag", Fill: summarizePageTag},
+			{Owner: "collections", Fill: summarizePageCollections},
+			{Owner: "comments", Fill: summarizePageComments},
+			{Owner: "splits", Fill: summarizePageSplits},
+		},
+		After: []cli.Entry[repositorySummary]{
+			{Owner: "sidebar", Fill: summarizeDirectoryRows},
+		},
+		Display: []cli.Entry[pageSummary]{
+			{Owner: "targets", Fill: displayPageTargets},
+			{Owner: "comments", Fill: displayPageComments},
+			{Owner: "collections", Fill: displayPageCollections},
+		},
+	})
 	observations.mask = cli.Register(
 		cli.Entry[appSummary]{Owner: "output-reader", Fill: maskOutputReader},
 		cli.Entry[appSummary]{Owner: "operations", Fill: maskOperations},
@@ -144,10 +154,5 @@ func init() {
 	observations.display = cli.Register(
 		cli.Entry[appSummary]{Owner: "progress", Fill: displayProgress},
 		cli.Entry[appSummary]{Owner: "commands", Fill: displayCommands},
-	)
-	observations.displayPage = cli.Register(
-		cli.Entry[pageSummary]{Owner: "targets", Fill: displayPageTargets},
-		cli.Entry[pageSummary]{Owner: "comments", Fill: displayPageComments},
-		cli.Entry[pageSummary]{Owner: "collections", Fill: displayPageCollections},
 	)
 }

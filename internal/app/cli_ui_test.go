@@ -217,8 +217,8 @@ func TestCLIUISourceAndDiffSelectionCoordinates(t *testing.T) {
 	a, p, wait, req, _ := cliUIFixture(t)
 	readRun(t, a, wait, "file.select", fileSelectionInput{Path: "other.txt"})
 	selected := filebodyview.Reading{Diff: stdreader.DiffReadingState{HasSelection: true, Selected: editor.DiffLineRange{Side: editor.DiffOld, Start: 0, End: 0}}}
-	spans := cliUISelections(p, selected)
-	if len(spans) != 1 || spans[0].side != "old" || spans[0].start != 1 || spans[0].end != 1 {
+	spans := p.cliReading().Selections(selected)
+	if len(spans) != 1 || spans[0].Side != "old" || spans[0].Start != 1 || spans[0].End != 1 {
 		t.Fatal(spans)
 	}
 	r, where, ok := cliSelectionReference(p, spans[0])

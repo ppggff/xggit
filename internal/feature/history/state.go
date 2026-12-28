@@ -22,15 +22,11 @@ type Filter struct {
 	Included, Hidden map[string]bool
 }
 
-func cloneQuery(q gitread.Query) gitread.Query {
-	q.Tips, q.Filters, q.Exact = slices.Clone(q.Tips), slices.Clone(q.Filters), slices.Clone(q.Exact)
-	return q
-}
 func cloneFilter(f *Filter) *Filter {
 	if f == nil {
 		return nil
 	}
-	return &Filter{ReferenceMode: f.ReferenceMode, Context: slices.Clone(f.Context), Query: cloneQuery(f.Query), Included: maps.Clone(f.Included), Hidden: maps.Clone(f.Hidden)}
+	return &Filter{ReferenceMode: f.ReferenceMode, Context: slices.Clone(f.Context), Query: f.Query.Clone(), Included: maps.Clone(f.Included), Hidden: maps.Clone(f.Hidden)}
 }
 
 // State is a value. Edits replace just the affected parts, so a pending
@@ -63,8 +59,8 @@ type State struct {
 	historyConditionY float32
 }
 
-func (s State) Query() gitread.Query                           { return cloneQuery(s.query) }
-func (s State) WithQuery(v gitread.Query) State                { s.query = cloneQuery(v); return s }
+func (s State) Query() gitread.Query                           { return s.query.Clone() }
+func (s State) WithQuery(v gitread.Query) State                { s.query = v.Clone(); return s }
 func (s State) Draft() historyread.Draft                       { return s.draft }
 func (s State) WithDraft(v historyread.Draft) State            { s.draft = v; return s }
 func (s State) Follow() bool                                   { return s.follow }

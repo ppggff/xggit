@@ -231,8 +231,8 @@ func (a *App) collectNavigatorSources(mode navigatorCommitScope) navigatorSource
 	}
 
 	choices := a.commandObservationSpecs()
-	for i := range choices.count() {
-		id, title, disabled := choices.choice(i)
+	for i := range choices.Count() {
+		id, title, disabled := choices.Choice(i)
 		if strings.HasPrefix(id, "navigation.files.") && id != "navigation.files.open" && !a.versions.State.Open() {
 			continue
 		}
@@ -243,7 +243,7 @@ func (a *App) collectNavigatorSources(mode navigatorCommitScope) navigatorSource
 			continue
 		}
 		var d commandDefinition
-		if i < len(choices.builtins) {
+		if i < len(choices.Builtins) {
 			d = commandObservationDefinition(i)
 		} else {
 			d, _ = findCommand(id)

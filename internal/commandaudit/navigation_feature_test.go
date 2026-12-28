@@ -27,6 +27,7 @@ func TestNavigationFeatureRejectsForeignInstallAndAlias(t *testing.T) {
  func(Model)Closed(){}
  func(Model)Presentation(){}
  func(Trail)Push(){}
+ func(Trail)Describe(){}
  func(Recents)Remember(){}
  func(Model)Count(){}`,
 		"internal/app/wrong.go": `package app
@@ -42,6 +43,7 @@ func TestNavigationFeatureRejectsForeignInstallAndAlias(t *testing.T) {
  func learn(a *testApp){a.recents.Remember()}
  func bypass(a *testApp){a.nav.Closed()}
  func project(a *testApp){a.nav.Presentation()}
+ func exposeTrail(a *testApp){a.trail.Describe()}
  func jump(a *testApp){a.trail.Push()}
  func move(p *testPage){p.sidebar.WithCursor()}
  func scroll(p *testPage){p.reading.At()}
@@ -58,7 +60,7 @@ func TestNavigationFeatureRejectsForeignInstallAndAlias(t *testing.T) {
 	// replacements through a pointer rather than a syntactic page selector.
 	r := scanned(t, files)
 	issues := strings.Join(r.Violations, "\n") + "\n"
-	for _, name := range []string{"replace", "inject", "alias", "retain", "swap", "learn", "bypass", "project", "jump", "move", "scroll", "finish", "clearPending", "overwriteOrder", "overwriteCommits", "replaceOrder", "leakOrder"} {
+	for _, name := range []string{"replace", "inject", "alias", "retain", "swap", "learn", "bypass", "project", "exposeTrail", "jump", "move", "scroll", "finish", "clearPending", "overwriteOrder", "overwriteCommits", "replaceOrder", "leakOrder"} {
 		if !strings.Contains(issues, "app/wrong.go:"+name+"\n") {
 			t.Errorf("unreviewed navigation writer %s", name)
 		}

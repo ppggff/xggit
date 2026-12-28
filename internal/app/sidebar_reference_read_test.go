@@ -2,9 +2,10 @@ package app
 
 import (
 	"context"
-	"github.com/egoist/mygo/ui"
 	"reflect"
 	"testing"
+
+	"github.com/egoist/mygo/ui"
 
 	"xggit/internal/workspacenav"
 )
@@ -30,7 +31,7 @@ func TestSidebarReferenceReadHasOwnBindingAndActualMembership(t *testing.T) {
 		t.Fatal(readErr)
 	}
 	owner.refs = refs
-	query := cloneUIQuery(p.timeline.Query())
+	query := p.timeline.Query().Clone()
 	query.Skip, query.Limit = 0, 0
 	expected, err := p.repo.HistoryReferences(context.Background(), query, owner.refs)
 	if err != nil {

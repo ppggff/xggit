@@ -4,36 +4,22 @@ package app
 
 import (
 	"fmt"
-	"github.com/egoist/mygo/ui/editor"
 	"xggit/internal/automation"
-	"xggit/internal/detailread"
 	"xggit/internal/feature/cli"
-	"xggit/internal/historyread"
 )
 
 // Contexts are views over already-published UI payloads. This code has no Git,
 // filesystem, renderer, clipboard or command-execution path.
 func contextPageReady(p *page) bool {
-	return p != nil && !p.detail.next.selected && !p.loadingSnapshot && !p.primaryJob.Busy && !p.detailJob.Busy && !p.fileJob.Busy && p.primaryJob.Err == "" && p.detailJob.Err == "" && p.fileJob.Err == "" && !p.restoreUnfinished() && !p.placePending()
+	return p != nil && cli.ContextReady(p.detail.next.selected, p.loadingSnapshot, p.primaryJob.LoadStatus(), p.detailJob.LoadStatus(), p.fileJob.LoadStatus(), func() bool { return p.restoreUnfinished() || p.placePending() })
 }
-func contextBuffer(p *page, kind string) *editor.Buffer {
-	if p.fileBody.Large() || p.fileBody.Module() != nil {
-		return nil
-	}
-	target := map[string]string{"file": "source", "diff-old": "old", "diff-new": "new"}[kind]
-	if target != "" && p.fileBody.Model() != nil {
-		if text, err := p.fileBody.Model().Text(target); err == nil {
-			return editor.NewBuffer(text)
-		}
-	}
-	return nil
+
+func (p *page) cliReading() cli.Reading {
+	return cli.Reading{Model: p.fileBody.Model(), Blocked: p.fileBody.Large() || p.fileBody.Module() != nil, Preview: p.preview, Path: p.sourcePath, Revision: p.sourceRev}
 }
 func (a *App) readAutomationContext(req automation.Request) automation.Response {
-	if err := automation.Validate(req); err != nil {
-		return cli.Error("invalid_arguments")
-	}
-	if req.Run != a.commandRun() {
-		return cli.Error("stale_run")
+	if failure := cli.CheckContext(req, a.commandRun); failure.Error != nil {
+		return failure
 	}
 	var p *page
 	for _, s := range a.sessions.All() {
@@ -59,8 +45,8 @@ func (a *App) readAutomationContext(req automation.Request) automation.Response 
 		Comparison: p.Comparison, Scope: p.Scope, Version: p.bodyDocumentVersion,
 		History: p.primaryJob.Seq, Detail: p.detailJob.Seq, FileGeneration: p.fileJob.Seq,
 	}, func(kind string) cli.Text {
-		if text := contextBuffer(p, kind); text != nil {
-			return text.Snapshot()
+		if text, ok := p.cliReading().Snapshot(kind); ok {
+			return text
 		}
 		return nil
 	})
@@ -70,13 +56,5 @@ func (a *App) readAutomationContext(req automation.Request) automation.Response 
 // Diff deletion/addition empty sides retain the corresponding comparison side;
 // detailread.FileSource intentionally falls back to the surviving side for source viewing.
 func automationDiffSource(p *page, old bool) (string, string) {
-	f := p.file
-	if f.Path == "" {
-		f.Path = p.currentPath
-	}
-	revision, path := detailread.DiffSource(p.Comparison, f, p.Scope, old)
-	if revision == "HEAD" && historyread.FixedRevision(p.Comparison.Old) {
-		revision = p.Comparison.Old
-	}
-	return revision, path
+	return p.ReadingTarget.LoadedDiffSource(p.file, p.currentPath, old)
 }

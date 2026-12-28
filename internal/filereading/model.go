@@ -6,10 +6,11 @@ import (
 	"fmt"
 	"slices"
 
-	"github.com/egoist/mygo/ui/editor"
 	"xggit/internal/filebodyview"
 	"xggit/internal/readingcontrol"
 	"xggit/internal/stdreader"
+
+	"github.com/egoist/mygo/ui/editor"
 )
 
 type DiffOptions struct {
@@ -374,4 +375,14 @@ func (m *Model) PlanHunk(index int, pose filebodyview.Reading) (filebodyview.Rea
 	next := copyReading(pose)
 	next.Diff.Sides[side].Selections = []editor.Selection{{Anchor: offset, Head: offset}}
 	return next, nil
+}
+
+// TextSnapshot reads the frozen text index. A snapshot exposes no mutable
+// editor buffer or component state, and keeps the loaded line coordinates.
+func (m *Model) TextSnapshot(target string) (editor.Snapshot, bool) {
+	b, err := m.buffer(target)
+	if err != nil {
+		return editor.Snapshot{}, false
+	}
+	return b.Snapshot(), true
 }

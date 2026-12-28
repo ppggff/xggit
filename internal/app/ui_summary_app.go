@@ -3,16 +3,14 @@ package app
 // Cross-feature coordination. Project application reports and live task identities.
 
 import (
-	"maps"
-	"slices"
 	"xggit/internal/buildinfo"
 	"xggit/internal/feature"
+	"xggit/internal/feature/activity"
+	"xggit/internal/feature/body"
 	"xggit/internal/feature/connections"
 	"xggit/internal/feature/palette"
+	"xggit/internal/feature/panels"
 	"xggit/internal/feature/settings"
-	"xggit/internal/historyview"
-	"xggit/internal/preferences"
-	"xggit/internal/titlebar"
 )
 
 func summarizeApplication(f *appSummary) {
@@ -50,15 +48,14 @@ func summarizeCommands(f *appSummary) {
 	commands := f.commands
 
 	v.CommandSequences = a.sequenceState()
-	v.CommandForm = a.commandFormState()
-	v.CommandOutput = UICommandOutputState{ProjectionToken: a.commandOutputToken(), Bytes: len(a.commandPanel.JSON()), PreviewLimit: palette.PreviewBytes, Limited: a.commandPanel.Limited(), Expanded: a.commandPanel.Expanded()}
-	v.Commands = commands.users
+	panel := palette.ObservePanel(a.commandPanel.State, a.commandRun(), a.commandOutputToken())
+	v.CommandForm, v.CommandOutput = panel.Form, panel.Output
+	v.Commands = commands.Users
 	v.CommandLibrary = a.commandLibraryStateFrom(commands)
 	v.CommandDefinitions = a.definitionState()
 	v.Panels.CommandLibrary = a.commandLibrary.Open()
-	v.Panels.Commands = a.commandPanel.Open()
-	v.Drafts.CommandID = a.commandPanel.ID()
-	v.Drafts.CommandArguments = maps.Clone(a.commandPanel.Values())
+	v.Panels.Commands = panel.Open
+	v.Drafts.CommandID, v.Drafts.CommandArguments = panel.ID, panel.Values
 }
 
 func summarizeExport(f *appSummary) {
@@ -76,12 +73,10 @@ func summarizeNotifications(f *appSummary) {
 func summarizeLayout(f *appSummary) {
 	a := f.app
 	v := f.state
-	columns := 2
-	if a.prefs.Layout == 1 {
-		columns = 1
-	}
-
-	v.Layout = UILayoutState{InterfaceZoom: preferences.Zoom(a.prefs.InterfaceZoom), Typefaces: maps.Clone(a.prefs.Typefaces), TitlebarToken: settings.TitlebarToken(a.settingsHost()), ToolbarSlots: titlebar.SlotCount(a.prefs.ToolbarSlots), ToolbarActions: settings.Summary(settings.Ranked(a.prefs.Values)), ToolbarFixedActions: settings.Summary(settings.Fixed(a.prefs.Values)), ToolbarRecentActions: settings.Summary(settings.Latest(a.prefs.Values)), Font: a.prefs.Font, FontSize: a.prefs.FontSize, TabSize: a.prefs.TabSize, SidebarVisible: !a.sidebarHidden(), SidebarPreferredVisible: !a.prefs.SidebarHidden, SidebarWidth: a.prefs.Sidebar, HistoryHeight: a.prefs.History, GraphLaneSpacing: historyview.NormalizeGraphLaneSpacing(a.prefs.GraphLaneSpacing), FilesWidth: a.prefs.Files, Theme: a.prefs.Theme, Language: preferences.Language(a.prefs.Language), ListHoverDisabled: slices.Clone(a.prefs.ListHoverDisabled), DiffMarkerPosition: preferences.Markers(a.prefs.DiffMarkerPosition), AvatarSource: a.prefs.Avatars().Known().Source, AvatarShape: a.prefs.Avatars().Known().Shape, DiffColumns: columns, Wrap: a.prefs.Wrap, DiffWrap: a.prefs.Wrap, SourceWrap: preferences.SourceWraps(a.prefs.Wrap, a.prefs.SourceWrap), BlameWrap: a.prefs.BlameWrap, SearchContextWrap: a.prefs.SearchContextWrap, MarkdownCodeWrap: a.prefs.MarkdownCodeWrap, CommandOutputWrap: a.prefs.CommandOutputWrap, ShowWhitespace: a.prefs.ShowWhitespace, DiffContext: preferences.DiffContext(a.prefs.DiffContext)}
+	v.Layout = settings.DescribeLayout(a.prefs.Values, settings.TitlebarToken(a.settingsHost()), settings.PaneLayout{
+		Sidebar: a.prefs.Sidebar, History: a.prefs.History, Files: a.prefs.Files,
+		SidebarHidden: a.sidebarHidden(), PreferredHidden: a.prefs.SidebarHidden,
+	})
 }
 
 func summarizeSettingsSession(f *appSummary) {
@@ -123,12 +118,12 @@ func summarizeAutomation(f *appSummary) {
 func summarizeReaders(f *appSummary) {
 	a := f.app
 	v := f.state
-	// Share the current page's detached observation with the reader list.
 	if current := a.current(); current != nil {
 		f.readerPage = current.current()
-		f.readerContent = a.contentUIState(f.readerPage)
 	}
-	v.Readers = a.readerStates(f.readerPage, f.readerContent)
+	f.readerContent, v.Readers = body.ObserveReaders(f.readerPage != nil,
+		func() *UIContentState { return a.contentUIState(f.readerPage) },
+		func(content *UIContentState) []UIReaderState { return a.readerStates(f.readerPage, content) })
 	v.FilePayloadCache = a.fileCacheUsage()
 }
 
@@ -142,12 +137,7 @@ func summarizeManagement(f *appSummary) {
 	a := f.app
 	v := f.state
 	v.ManagementSection = a.managementDestination()
-	if v.ManagementSection == "drafts" {
-		v.ManagementRepository = a.managementRepoFilter()
-	}
-	if v.ManagementSection == "grants" {
-		v.ManagementClient = a.noteManager.Client()
-	}
+	v.ManagementRepository, v.ManagementClient = panels.ManagementFilters(v.ManagementSection, a.managementRepoFilter, a.noteManager.Client)
 }
 
 func summarizeDrafts(f *appSummary) {
@@ -257,58 +247,36 @@ func summarizeSshDraft(f *appSummary) {
 func summarizeSettingsDraft(f *appSummary) {
 	a := f.app
 	v := f.state
-	if a.settings.State.Open() {
-		draft := a.settings.State.Form()
-		v.Drafts.Settings = &draft
-		v.Drafts.SettingsHistoryLimitText = a.settings.State.LimitText()
-	}
+	v.Drafts.Settings, v.Drafts.SettingsHistoryLimitText = settings.OpenDraft(a.settings.State)
 }
 
 func summarizeJobs(f *appSummary) {
 	a := f.app
 	v := f.state
-	refs := f.jobs
-	// The state projection and the activity list share one ordered set of
-	// owners and generations. Never retain these references across observations.
-	v.Jobs = make([]UIJobState, 0, len(refs))
-	addJob := func(ref commandJobRef) {
-		j := ref.job
-		state := UIJobState{SourceID: j.SourceID, Executor: j.Executor, Name: ref.name, Generation: j.Seq, Loading: j.Busy, Error: j.Err}
+	_, follow := a.logs.Slots()
+	update := a.updates.Task()
+	v.Jobs = activity.JobStates(len(f.jobs), func(i int) (string, bool, bool) {
+		ref := f.jobs[i]
+		return ref.name, ref.owner == nil, ref.job == follow
+	}, func(i int) activity.JobDetails {
+		ref := commandJobRef{job: update}
+		if i >= 0 {
+			ref = f.jobs[i]
+		}
+		info := activity.JobDetails{Slot: ref.job.Info(), Update: ref.job == update}
 		if ref.page != nil {
-			state.Owner = ref.page.id
+			info.Page = ref.page.id
 		} else if ref.owner != nil {
-			state.Owner = ref.owner.repo.Identity()
+			info.Repository = ref.owner.repo.Identity()
 		}
-		if j != a.updates.Task() && j.Busy {
-			state.Cancel = a.taskCancelRequest(ref)
-		}
-		if j.Command != nil {
-			state.ExecutionID = j.Command.Execution.Result.RequestID
-			state.ExecutionTaskID = j.Command.Kernel.State.ID
-			if v := lifecycleOf(j.Command.Execution); v != nil {
-				value := v.state
-				state.Lifecycle = &value
-			} else if v := feature.LifecycleFact.In(j.Command.Execution.Kernel.Result.Target); v != nil {
-				value := *v
-				state.Lifecycle = &value
+		if task := ref.job.Command; task != nil {
+			e := task.Execution
+			if v := lifecycleOf(e); v != nil {
+				info.Current = &v.state
+			} else {
+				info.Initial = feature.LifecycleFact.In(e.Kernel.Result.Target)
 			}
 		}
-		if j.Binding != nil {
-			info := j.Binding.Info()
-			state.Binding = &info
-		}
-		v.Jobs = append(v.Jobs, state)
-	}
-	for len(refs) > 0 && refs[0].owner == nil {
-		if _, follow := a.logs.Slots(); refs[0].job != follow {
-			addJob(refs[0])
-		}
-		refs = refs[1:]
-	}
-	addJob(commandJobRef{job: a.updates.Task(), name: "updates"})
-	for _, ref := range refs {
-		if ref.name != "file-statistics" { // Exposed via filesView.statisticsLoading.
-			addJob(ref)
-		}
-	}
+		return info
+	}, func(i int) *UICommandRequest { return a.taskCancelRequest(f.jobs[i]) })
 }

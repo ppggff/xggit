@@ -34,53 +34,41 @@ func (a *App) observeUIState(full bool) UIStateSnapshot {
 func (a *App) observeState(mode uiObservationMode) uiStateObservation {
 	commands := a.commandObservationSpecs()
 	run := a.commandRun()
-	out := uiStateObservation{Builtins: commands.builtins}
+	out := uiStateObservation{Builtins: commands.Builtins}
 	v := &out.State
 	v.Repositories = make([]UIRepositoryState, 0, a.sessions.Len())
 	frame := appSummary{app: a, state: v, commands: commands, mode: mode}
 	observations.application.Fill(&frame)
-	var count int
-	for _, s := range a.sessions.All() {
-		if s.repo != nil {
-			count += s.pages.Len()
-		}
-	}
-	var targets []observationTarget
-	if count > 0 {
-		out.Collections = make([]pageCollections, 0, count)
-		if mode != observeTokenOnly {
-			targets = make([]observationTarget, 0, count)
-		}
-	}
 	labels := repositoryLabels(a.sessions)
 	var repo repositorySummary
 	var pageView pageSummary
-	for _, s := range a.sessions.All() {
-		if s.repo == nil {
-			continue
-		}
-		v.Repositories = append(v.Repositories, UIRepositoryState{DisplayLabel: labels[s], Pages: make([]UIPageState, 0, s.pages.Len())})
-		r := &v.Repositories[len(v.Repositories)-1]
-		repo = repositorySummary{frame: &frame, owner: s, state: r}
-		observations.repository.Fill(&repo)
-		if r.Active {
-			v.ActiveRepository = r.ID
-		}
-		for _, p := range s.pages.All() {
-			r.Pages = append(r.Pages, UIPageState{})
-			item := &r.Pages[len(r.Pages)-1]
-			pageView = pageSummary{frame: &frame, repository: &repo, target: observationTarget{s, p}, state: item}
-			observations.page.Fill(&pageView)
-			out.Collections = append(out.Collections, pageView.collections)
-			if mode != observeTokenOnly {
-				targets = append(targets, pageView.target)
+	summary := observations.workspace.Collect(mode, cli.WorkspaceSource[repositorySummary, pageSummary, displayTarget]{
+		Repositories: a.sessions.Len(),
+		PageCount: func(i int) int {
+			s := a.sessions.At(i)
+			if s.repo == nil {
+				return -1
 			}
-			if r.Active && item.Active {
-				v.ActivePage = p.id
-			}
-		}
-		observations.afterPages.Fill(&repo)
-	}
+			return s.pages.Len()
+		},
+		Repository: func(i, count int) *repositorySummary {
+			s := a.sessions.At(i)
+			v.Repositories = append(v.Repositories, UIRepositoryState{DisplayLabel: labels[s], Pages: make([]UIPageState, 0, count)})
+			repo = repositorySummary{frame: &frame, owner: s, state: &v.Repositories[len(v.Repositories)-1]}
+			return &repo
+		},
+		Identity: func(r *repositorySummary) (string, bool) { return r.state.ID, r.state.Active },
+		Page: func(i int) *pageSummary {
+			s := repo.owner
+			repo.state.Pages = append(repo.state.Pages, UIPageState{})
+			pageView = pageSummary{frame: &frame, repository: &repo, target: observationTarget{s, s.pages.At(i)}, state: &repo.state.Pages[i]}
+			return &pageView
+		},
+		Result: func(p *pageSummary) (string, bool, pageCollections, displayTarget) {
+			return p.target.page.id, p.state.Active, p.collections, displayTarget{p.target, p.state}
+		},
+	})
+	v.ActiveRepository, v.ActivePage, out.Collections = summary.Repository, summary.Page, summary.Collections
 	observations.mask.Fill(&frame)
 	v.Token = a.observeRevision(run, &out)
 	observations.unmask.Fill(&frame)
@@ -89,14 +77,9 @@ func (a *App) observeState(mode uiObservationMode) uiStateObservation {
 		return out
 	}
 	observations.display.Fill(&frame)
-	index := 0
-	for ri := range v.Repositories {
-		r := &v.Repositories[ri]
-		for pi := range r.Pages {
-			pageView = pageSummary{frame: &frame, target: targets[index], state: &r.Pages[pi]}
-			observations.displayPage.Fill(&pageView)
-			index++
-		}
-	}
+	observations.workspace.Display(summary, func(v displayTarget) *pageSummary {
+		pageView = pageSummary{frame: &frame, target: v.target, state: v.state}
+		return &pageView
+	})
 	return out
 }

@@ -6,9 +6,9 @@ package app
 import (
 	"slices"
 	"time"
+	"xggit/internal/feature/body"
 	"xggit/internal/feature/cli"
 	"xggit/internal/feature/external"
-	"xggit/internal/pagekind"
 )
 
 func maskOutputReader(f *appSummary) {
@@ -16,10 +16,7 @@ func maskOutputReader(f *appSummary) {
 	// The result may be this query itself. The output reader has a
 	// separate document token and must not invalidate the model revision.
 	f.readers = v.Readers
-	isOutput := func(r UIReaderState) bool { return r.Scope == "command-output" }
-	if slices.ContainsFunc(v.Readers, isOutput) {
-		v.Readers = slices.DeleteFunc(slices.Clone(v.Readers), isOutput)
-	}
+	v.Readers = body.RevisionReaders(v.Readers)
 }
 
 func maskOperations(f *appSummary) {
@@ -93,9 +90,7 @@ func displayPageComments(f *pageSummary) {
 	s := f.target.owner
 	p := f.target.page
 	page := f.state
-	if p.kind == pagekind.Working {
-		page.WorkingComments = a.workingCommentsUIState(s, p, true)
-	}
+	page.WorkingComments = a.workingCommentsUIState(s, p, true)
 }
 
 func displayPageCollections(f *pageSummary) {

@@ -77,7 +77,7 @@ func (p State) PrepareInputs(id string, args Plan, c Conditions, baseQuery gitre
 	} else if id != "history.search" || !c.Search || c.Restoring {
 		return nil, fmt.Errorf("当前页面不支持历史筛选")
 	}
-	request := cloneQuery(baseQuery)
+	request := baseQuery.Clone()
 	before := p.inputsFor(request)
 	if id == "history.search" && args.Mode == "" && args.Query != nil && args.Kind == "" && before.Kind == gitread.ExpressionKind {
 		change.Kind, change.KindSet = "提交", true
@@ -116,7 +116,7 @@ func (p State) PrepareInputs(id string, args Plan, c Conditions, baseQuery gitre
 func (v *InputChange) Matches(s State) bool {
 	return s.draft == v.draft && cmdkernel.Key(s.query) == v.applied
 }
-func (v *InputChange) Request() gitread.Query { return cloneQuery(v.request) }
+func (v *InputChange) Request() gitread.Query { return v.request.Clone() }
 func (v *InputChange) Kind() string           { return v.after.Kind }
 func (v *InputChange) Text() string           { return v.after.Text }
 func (v *InputChange) Regexp() bool           { return v.after.Regexp }

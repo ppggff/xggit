@@ -145,3 +145,12 @@ func TestSlotRootTracksTaskAndCommand(t *testing.T) {
 	cancel()
 	check(false, false)
 }
+
+func TestLoadStatusDoesNotTrackSubsequentTaskChanges(t *testing.T) {
+	j := Slot{Seq: 3, Result: "failed", Err: "gone", Completed: true}
+	v := j.LoadStatus()
+	j = Slot{Busy: true, Seq: 4}
+	if v != (LoadStatus{Seq: 3, Result: "failed", Err: "gone", Completed: true}) || j.LoadStatus() != (LoadStatus{Seq: 4, Busy: true}) {
+		t.Fatal(v, j.LoadStatus())
+	}
+}

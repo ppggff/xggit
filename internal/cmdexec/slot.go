@@ -186,3 +186,41 @@ func (j *Slot) SignalCancel() { j.Cancel() }
 // Reset drops a retired slot's resources without allowing a late result
 // from an earlier generation to become current again.
 func (j *Slot) Reset() { *j = Slot{Seq: j.Seq} }
+
+// SlotInfo is the public, detached part of a task slot. It cannot cancel,
+// complete or replace an execution.
+type SlotInfo struct {
+	SourceID    string
+	Executor    gitread.Executor
+	Generation  uint64
+	Busy        bool
+	Error       string
+	ExecutionID string
+	TaskID      uint64
+	Binding     *gitread.BindingInfo
+}
+
+func (j *Slot) Info() SlotInfo {
+	info := SlotInfo{SourceID: j.SourceID, Executor: j.Executor, Generation: j.Seq, Busy: j.Busy, Error: j.Err}
+	if task := j.Command; task != nil {
+		info.ExecutionID = task.Execution.Result.RequestID
+		info.TaskID = task.Kernel.State.ID
+	}
+	if j.Binding != nil {
+		binding := j.Binding.Info()
+		info.Binding = &binding
+	}
+	return info
+}
+
+// LoadStatus is the content readiness view of a slot. It carries neither a
+// cancel callback nor a live task, command or source binding.
+type LoadStatus struct {
+	Seq             uint64
+	Busy, Completed bool
+	Err, Result     string
+}
+
+func (j Slot) LoadStatus() LoadStatus {
+	return LoadStatus{Seq: j.Seq, Busy: j.Busy, Completed: j.Completed, Err: j.Err, Result: j.Result}
+}

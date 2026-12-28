@@ -132,9 +132,9 @@ func (a *App) projectCommandPanel(c *ui.Context, f *commandFrame, values *comman
 			v.Scope += " · " + a.pageTitle(page)
 		}
 	}
-	v.Commands = make([]commandview.Choice, 0, choices.count())
-	for i := range choices.count() {
-		id, title, disabled := choices.choice(i)
+	v.Commands = make([]commandview.Choice, 0, choices.Count())
+	for i := range choices.Count() {
+		id, title, disabled := choices.Choice(i)
 		label := title + " · " + id
 		if disabled != "" {
 			label += " · " + disabled
@@ -331,5 +331,5 @@ func (a *App) commandExecutionContext() (string, commandObservation) {
 	state.CommandOutput = UICommandOutputState{}
 	state.Readers = slices.DeleteFunc(slices.Clone(state.Readers), func(reader UIReaderState) bool { return reader.Scope == "command-output" })
 	state.Operations = a.operations.Choices(state.Operations)
-	return cmdkernel.Key(observed), commandObservation{builtins: observed.Builtins, users: state.Commands}
+	return cmdkernel.Key(observed), commandObservation{Builtins: observed.Builtins, Users: state.Commands}
 }

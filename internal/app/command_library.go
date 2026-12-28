@@ -13,7 +13,7 @@ func (a *App) libraryCommandsByID(specs []UICommandSpec) map[string]UICommandSpe
 	return a.commandWindow().CommandsByID(specs)
 }
 func (a *App) matchCommandLibrary(specs commandObservation, withTitles bool) (UICommandLibraryState, map[string]string) {
-	return a.commandWindow().Match(specs.builtins, specs.users, withTitles)
+	return a.commandWindow().Match(specs.Builtins, specs.Users, withTitles)
 }
 func (a *App) commandLibraryState() UICommandLibraryState {
 	return a.commandLibraryStateFrom(a.commandObservationSpecs())

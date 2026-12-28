@@ -67,7 +67,7 @@ func (t Table[T]) Fill(frame *T) {
 	}
 }
 
-func LoadState(j cmdexec.Slot, loaded, pending bool) string {
+func LoadState(j cmdexec.LoadStatus, loaded, pending bool) string {
 	if j.Busy {
 		return "loading"
 	}

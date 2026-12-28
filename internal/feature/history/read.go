@@ -39,7 +39,7 @@ type Options struct {
 func (s State) PrepareRead(repo *gitread.Repo, req historyread.WindowRequest, v Options) Read {
 	// The caller keeps its request for the publication guard. A worker
 	// cannot observe subsequent edits to filters, anchors or merge choices.
-	req.Query = cloneQuery(req.Query)
+	req.Query = req.Query.Clone()
 	req.Anchors = slices.Clone(req.Anchors)
 	req.Folds = maps.Clone(req.Folds)
 	if v.IncludePrefix {

@@ -47,14 +47,13 @@ func (plan *SourceRead) Prepare(h ReadAccess, req automation.Request, todo autom
 		plan.source = sourceread.Result{Status: "permission_denied", Reason: "content_read_disabled"}
 		return automation.Response{}
 	}
-	var err error
-	if g, _ := automation.DecodeGitRequest(req); !todo.WantsSource() && IsGitRef(g.AtRef) {
-		var ref SourceReference
-		ref, err = h.Sources.references.Reference(g.AtRef)
-		plan.binding = ref.Binding
-	} else {
-		plan.binding, err = h.Sources.Default(plan.repository)
+	var ref string
+	if !todo.WantsSource() {
+		g, _ := automation.DecodeGitRequest(req)
+		ref = g.AtRef
 	}
+	var err error
+	plan.binding, err = h.Sources.forRef(plan.repository, ref)
 	if err == nil && plan.recorded.Identity != "" && plan.recorded.Identity != plan.binding.Identity {
 		plan.source = sourceread.Result{Status: "source_changed"}
 		return automation.Response{}

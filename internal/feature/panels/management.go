@@ -20,3 +20,15 @@ func (m Management) AfterReport(catalog, acted bool, catalogProblem string, err 
 	}
 	return m
 }
+
+// A management destination exposes at most one filter. Resolving a
+// repository for grants or a client for drafts could disclose stale state.
+func ManagementFilters(section string, repository, client func() string) (string, string) {
+	switch section {
+	case "drafts":
+		return repository(), ""
+	case "grants":
+		return "", client()
+	}
+	return "", ""
+}

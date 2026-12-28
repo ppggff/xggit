@@ -65,7 +65,7 @@ func (s State) AppliedConditions(file bool, t func(string) string) []Condition {
 // WithoutConditions returns the query to read next. The applied one
 // keeps describing the displayed list until that read succeeds.
 func WithoutConditions(q gitread.Query, file bool, keys ...string) gitread.Query {
-	q = cloneQuery(q)
+	q = q.Clone()
 	for _, key := range keys {
 		switch key {
 		case "all":

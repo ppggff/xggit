@@ -50,7 +50,6 @@ cli_connection.go cli coordination
 cli_find_guard.go cli coordination
 cli_history_search.go cli coordination
 cli_local.go cli coordination
-cli_mark_projection.go cli coordination
 cli_marks.go cli coordination
 cli_report.go cli coordination
 cli_source.go cli coordination

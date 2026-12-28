@@ -121,12 +121,12 @@ func TestBuiltinObservationFenceFields(t *testing.T) {
 		}
 		fields := a.commandObservationSpecs()
 		full := a.UIState()
-		if len(fields.builtins) == 0 || len(fields.builtins) != commandObservationCount() || len(full.Commands) != len(fields.builtins) || fields.users == nil || len(fields.users) != 0 {
+		if len(fields.Builtins) == 0 || len(fields.Builtins) != commandObservationCount() || len(full.Commands) != len(fields.Builtins) || fields.Users == nil || len(fields.Users) != 0 {
 			t.Fatal("missing builtin or changed empty user array")
 		}
 		for i, spec := range full.Commands {
 			want := [4]string{spec.ID, spec.Title, spec.Definition.Kind, spec.Disabled}
-			if spec.Definition.Origin != "builtin" || fields.builtins[i] != want {
+			if spec.Definition.Origin != "builtin" || fields.Builtins[i] != want {
 				t.Fatalf("builtin observation differs for %s at %d", spec.ID, i)
 			}
 		}

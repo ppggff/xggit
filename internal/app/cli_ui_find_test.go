@@ -7,10 +7,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/egoist/mygo/ui"
 	"xggit/internal/automation"
 	"xggit/internal/cmdexec"
 	"xggit/internal/collaboration"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func TestCLIUIFindSharesHistoryAndTodoListState(t *testing.T) {
@@ -57,7 +58,7 @@ func TestCLIUIFindSharesHistoryAndTodoListState(t *testing.T) {
 	queue := make(chan func(), 32)
 	a.uiPost = func(fn func()) { queue <- fn }
 	t.Cleanup(a.stopHistoryWake)
-	beforeQuery, beforeSelection := cloneUIQuery(history.timeline.Query()), historySelectionToken(history)
+	beforeQuery, beforeSelection := history.timeline.Query().Clone(), historySelectionToken(history)
 	set := find(req, start.Find.ViewToken, "set", cmdexec.Text("Reading Fixture"), "", "")
 	if set.Count != 2 || set.Mode != "locate" || set.Index != 0 || history.timeline.Find().Query != "Reading Fixture" {
 		t.Fatal(set)

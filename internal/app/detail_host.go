@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"xggit/internal/feature/cli"
 	"xggit/internal/feature/discussion"
 
 	"github.com/egoist/mygo/ui"
@@ -85,7 +86,7 @@ func (a *App) projectDetail(c *ui.Context, s *session, p *page, includeCommitInf
 	w := detailview.Workspace{Scene: f.scene, Token: f.token, HasHistory: hasHistory(p) || p.kind == pagekind.Compare && (p.compare.Visiting() || p.comparison().Explicit()), DetailsHidden: p.info.Hidden(), DetailFocus: p.info.Focused(), History: a.prefs.History}
 	w.CompactHistory = p.kind == pagekind.Compare && p.compare.Compact() && !p.compare.Listed() && p.hasComparisonTable()
 	if p.kind == pagekind.Todo {
-		w.MarkLayers = a.cliTodoMarkLayers(s, p)
+		w.MarkLayers = cli.TodoMarkLayers(a.activeCLIMarks(s, p))
 	}
 	if p.notice != "" && !(p.kind == pagekind.Revision && p.notice == "此页显示目标提交及其祖先；原历史筛选条件已保留。") {
 		w.Notice = tr(c, p.notice)

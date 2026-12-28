@@ -43,7 +43,7 @@ func (a *App) pageSidebarState(s *session, p *page, refs *sessionReferences) *UI
 	return &UIPageSidebarState{
 		Token: a.sidebarPageTokenForRows(s, p, projection.key), Filter: p.sidebar.Filter(),
 		Preferences: sidebar.NewReport(p.sidebar, refs.remoteGroups),
-		Collapsed:   mapKeys(p.sidebar.Collapsed()), FilteredCollapsed: mapKeys(p.sidebar.FilterCollapsed()),
+		Collapsed:   sidebar.EnabledKeys(p.sidebar.Collapsed()), FilteredCollapsed: sidebar.EnabledKeys(p.sidebar.FilterCollapsed()),
 		RequestedCursor: p.sidebar.Cursor(), Cursor: sidebarEffectiveCursor(projection.rows, p.sidebar.Cursor()),
 	}
 }

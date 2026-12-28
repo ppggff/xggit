@@ -49,7 +49,7 @@ func TestIdentityMenuIntentPublishesActualQueryAndKeepsSource(t *testing.T) {
 		a, p, wait := readingFixture(t)
 		s := a.current()
 		before := a.commands.Len()
-		oldQuery := cloneUIQuery(p.timeline.Query())
+		oldQuery := p.timeline.Query().Clone()
 		mode := "current"
 		if newTab {
 			mode = "new"

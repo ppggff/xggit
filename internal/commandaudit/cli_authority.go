@@ -10,9 +10,15 @@ import (
 const cliPackage = "xggit/internal/feature/cli"
 
 var cliWriters = map[string][]string{
-	cliPackage + ".ReferenceBook": {"app/automation.go:*App.reconcileAutomation"},
-	cliPackage + ".State":         {"app/automation.go:*App.reconcileAutomation", "app/automation.go:*App.syncCLIUsage", "app/cli_commands.go:cliHost.Coordinate"},
-	cliPackage + ".Revision":      {"app/ui_command_types.go:*App.observeRevision"},
+	cliPackage + ".SearchReceipt":    {"app/cli_ui_find.go:*App.cliUIFind"},
+	cliPackage + ".ShowTicket":       {"app/cli_ui_show.go:*App.cliShow", "app/cli_ui_show.go:*App.applyCLIShow", "app/cli_ui_show.go:*App.revealCLILine", "app/reading_target.go:*App.openPreparedReading"},
+	cliPackage + ".Admission":        {"app/cli_marks.go:*App.submitCLIMark"},
+	appsource.Path + ".cliUIRuntime": {"app/automation.go:*App.reconcileAutomation"},
+	cliPackage + ".ObjectLog":        {"app/automation.go:*App.reconcileAutomation", "app/object_ui.go:*App.submitObject"},
+	cliPackage + ".ShowLog":          {"app/cli_ui_show.go:*App.cliShow"},
+	cliPackage + ".ReferenceBook":    {"app/automation.go:*App.reconcileAutomation"},
+	cliPackage + ".State":            {"app/automation.go:*App.reconcileAutomation", "app/automation.go:*App.syncCLIUsage", "app/cli_commands.go:cliHost.Coordinate"},
+	cliPackage + ".Revision":         {"app/ui_command_types.go:*App.observeRevision"},
 	// A whole-runtime replacement would also replace the guarded value.
 	appsource.Path + ".automationRuntime": {},
 	appsource.Path + ".uiCommandRuntime":  {},
@@ -45,6 +51,17 @@ func synchronousCLIUse(stack []ast.Node) bool {
 	return true
 }
 
+// The workspace owns the repository, page and display passes together.
+// All remaining summary tables keep their original Fill-only contract.
+func summaryRegistry(field string) cliRegistry {
+	if field == "workspace" {
+		return cliRegistry{"app/ui_summaries.go:init", "RegisterWorkspace", map[string]string{
+			"Collect": "app/ui_state.go:*App.observeState", "Display": "app/ui_state.go:*App.observeState",
+		}}
+	}
+	return cliRegistries["observations"]
+}
+
 func cliRegistryUse(pkg *appsource.Package, reg cliRegistry, owner string, id *ast.Ident, stack []ast.Node) bool {
 	if !synchronousCLIUse(stack) {
 		return false
@@ -60,6 +77,7 @@ func cliRegistryUse(pkg *appsource.Package, reg cliRegistry, owner string, id *a
 			return false
 		}
 		target = field
+		reg = summaryRegistry(field.Sel.Name)
 		i--
 	}
 	if i < 0 {
@@ -124,7 +142,7 @@ func checkCLIIdentifier(pkg *appsource.Package, owner string, id *ast.Ident, sta
 	}
 	if recv := fn.Signature().Recv(); recv != nil {
 		switch typeName(recv.Type()) {
-		case cliPackage + ".Table", cliPackage + ".Dispatcher", cliPackage + ".UIRoutes":
+		case cliPackage + ".Workspace", cliPackage + ".Table", cliPackage + ".Dispatcher", cliPackage + ".UIRoutes":
 			// Accept only an expression rooted at the actual registered table.
 			// The identifier check above enforces the method and owner.
 			sel, ok := expr.(*ast.SelectorExpr)
@@ -144,7 +162,7 @@ func checkCLIIdentifier(pkg *appsource.Package, owner string, id *ast.Ident, sta
 		return
 	}
 	switch fn.Name() {
-	case "Register", "RegisterUI", "NewDispatcher":
+	case "Register", "RegisterWorkspace", "RegisterUI", "NewDispatcher":
 		// Only a direct assignment to one of the four package registries
 		// may create a dispatcher. Aliases of the package are immaterial.
 		if i >= 1 {
@@ -152,11 +170,17 @@ func checkCLIIdentifier(pkg *appsource.Package, owner string, id *ast.Ident, sta
 			set, assignment := stack[i-1].(*ast.AssignStmt)
 			if ok && assignment && call.Fun == expr && len(set.Rhs) == 1 && set.Rhs[0] == call && len(set.Lhs) == 1 {
 				target := set.Lhs[0]
+				fieldName := ""
 				if field, ok := target.(*ast.SelectorExpr); ok {
+					fieldName = field.Sel.Name
 					target = field.X
 				}
 				if root, ok := target.(*ast.Ident); ok {
-					if reg, known := cliRegistries[root.Name]; known && reg.initialize == owner && reg.constructor == fn.Name() && pkg.Info.Uses[root] == pkg.Host.Scope().Lookup(root.Name) && synchronousCLIUse(stack) {
+					reg, known := cliRegistries[root.Name]
+					if root.Name == "observations" {
+						reg = summaryRegistry(fieldName)
+					}
+					if known && reg.initialize == owner && reg.constructor == fn.Name() && pkg.Info.Uses[root] == pkg.Host.Scope().Lookup(root.Name) && synchronousCLIUse(stack) {
 						return
 					}
 				}

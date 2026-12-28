@@ -5,6 +5,7 @@ package app
 
 import (
 	"fmt"
+	"xggit/internal/feature/cli"
 	"xggit/internal/feature/history"
 	"xggit/internal/feature/pages"
 
@@ -38,7 +39,7 @@ type readLifecycleIntent struct {
 	recentPage                          *navVisit
 	startFocus                          navigationFocus
 	commentLocation                     *commentLocationIntent
-	cliShow                             *cliShowAdmission
+	cliShow                             *cli.ShowTicket
 	id, location                        string
 	route, sideKey                      string
 	operation                           readOperation

@@ -12,28 +12,18 @@ import (
 )
 
 func (a *App) layoutSize(panel string, p *page) float32 {
-	switch panel {
-	case "sidebar":
-		return a.prefs.Sidebar
-	case "history":
-		return a.prefs.History
-	case "files":
-		return a.prefs.Files
-	case "commit-info":
-		return a.tabLayouts[p.kind].CommitInfoHeight
-	case "search-results":
-		if percent := a.tabLayouts[p.kind].PaneSplit; percent != 0 {
-			return percent
-		}
-		return 60
-	case "diff-sides":
-		if percent := a.tabLayouts[p.kind].DiffSplit; percent != 0 {
-			return percent
-		}
-		return 50
-	}
-	return 0
+	return a.paneSizes(p).Size(panel)
 }
+
+func (a *App) paneSizes(p *page) presentation.PaneSizes {
+	v := presentation.PaneSizes{Sidebar: a.prefs.Sidebar, History: a.prefs.History, Files: a.prefs.Files}
+	if p != nil {
+		tab := a.tabLayouts[p.kind]
+		v.CommitInfoHeight, v.PaneSplit, v.DiffSplit = tab.CommitInfoHeight, tab.PaneSplit, tab.DiffSplit
+	}
+	return v
+}
+
 func (a *App) resetTabPlan(p *page) (before, after feature.PresentationSummary, swap func(), stored *prefs, err error) {
 	if !supportsTabLayout(p) {
 		err = fmt.Errorf("当前页面没有可恢复的标签布局")

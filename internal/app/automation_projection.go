@@ -5,6 +5,7 @@ package app
 
 import (
 	"xggit/internal/automation"
+	"xggit/internal/cmdexec"
 	"xggit/internal/feature/cli"
 )
 
@@ -39,18 +40,16 @@ func (a *App) publicCommands(req automation.Request) automation.Response {
 	return cli.ProjectCommands(a.commandRun(), req.Query, list)
 }
 func (a *App) publicResult(req automation.Request) automation.Response {
-	if req.Run != a.commandRun() {
-		return cli.Error("stale_run")
-	}
-	e := a.commands.Execution(req.RequestID)
-	if e == nil {
-		return cli.Error("unknown_request")
-	}
-	r := executionResult(e)
-
-	var sequence *cli.SequenceProgress
-	if seq, ok := r.Data.(UISequenceRun); ok {
-		sequence = &cli.SequenceProgress{Mode: seq.Mode, Completed: seq.Completed, Total: seq.Total, Cause: seq.Cause}
-	}
-	return cli.ProjectResult(req, r, sequence)
+	return cli.PublicResult(req, a.commandRun(), func(id string) (cmdexec.Result, bool) {
+		e := a.commands.Execution(id)
+		if e == nil {
+			return cmdexec.Result{}, false
+		}
+		return executionResult(e), true
+	}, func(data any) *cli.SequenceProgress {
+		if seq, ok := data.(UISequenceRun); ok {
+			return &cli.SequenceProgress{Mode: seq.Mode, Completed: seq.Completed, Total: seq.Total, Cause: seq.Cause}
+		}
+		return nil
+	})
 }

@@ -20,7 +20,7 @@ func TestUndoReadPreparationDoesNotPublishCandidateState(t *testing.T) {
 		t.Run(kind, func(t *testing.T) {
 			a, s, p, _, _ := makeLinkedUndo(t, kind)
 			before := currentFilter(s, p)
-			query := cloneUIQuery(p.timeline.Query())
+			query := p.timeline.Query().Clone()
 			original := saveUndo(s.undo.Entries(false))
 			q := fileSelectionQueue(a)
 			result := a.ExecuteUICommand(a.pageCommandRequest("history.undo", `{}`))

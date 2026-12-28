@@ -18,7 +18,7 @@ type Range struct {
 
 func (s State) AppliedRange(file bool) Range { return s.traversal(s.query, s.appliedFilter, file) }
 func (s State) RangeFor(q gitread.Query, scope *Filter, file bool) Range {
-	return s.traversal(cloneQuery(q), cloneFilter(scope), file)
+	return s.traversal(q.Clone(), cloneFilter(scope), file)
 }
 func (s State) traversal(q gitread.Query, scope *Filter, file bool) Range {
 	r := Range{q, s.referenceMode, s.included, s.hidden}
@@ -31,13 +31,13 @@ func (s State) traversal(q gitread.Query, scope *Filter, file bool) Range {
 	return r
 }
 func AllReferences() Range                { return Range{mode: "all"} }
-func (r Range) Query() gitread.Query      { return cloneQuery(r.query) }
+func (r Range) Query() gitread.Query      { return r.query.Clone() }
 func (r Range) Mode() string              { return r.mode }
 func (r Range) Included() map[string]bool { return maps.Clone(r.included) }
 func (r Range) Hidden() map[string]bool   { return maps.Clone(r.hidden) }
 func (r Range) Dynamic() bool             { return r.mode == "all" || r.mode == "selected" }
 func (r Range) Starting(q gitread.Query, limit int) Range {
-	r.query = cloneQuery(q)
+	r.query = q.Clone()
 	r.query.Skip, r.query.Limit = 0, limit
 	return r
 }

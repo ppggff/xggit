@@ -57,7 +57,19 @@ type Recent struct {
 // RecentLimit counts places that have a command, not skipped candidates.
 const RecentLimit = 8
 
-func (v Task) OnPage(id, title, path string) Task {
+// FileTask holds the installed path and, if there is one, the path of
+// the original request. Never inspect a file request for other task kinds.
+type FileTask struct{ Current, Requested, Status string }
+
+func (v Task) OnPage(id, title string, file func() FileTask) Task {
+	path := ""
+	if v.Name == "file" {
+		f := file()
+		path = f.Current
+		if f.Status == "accepted" {
+			path = f.Requested
+		}
+	}
 	if path != "" && !strings.Contains(title, path) {
 		title += " · " + path
 	}
@@ -67,4 +79,10 @@ func (v Task) OnPage(id, title, path string) Task {
 
 func Enrichment(page string, generation uint64, mode, repo, title, failure, label, action string, cancel *Request) Task {
 	return Task{Identity: cmdkernel.Key([]any{page, generation, mode}), Icon: "refresh", Name: "history-enrich", Owner: page, Title: label, Context: repo + " · " + title + " " + failure, Generation: generation, Cancel: cancel, Action: action}
+}
+
+// ShowEnrichment checks the cheapest condition first. Checking a history
+// filter can inspect a draft and must be skipped for stale or unnamed work.
+func ShowEnrichment(label string, current, reading func() bool) bool {
+	return label != "" && current() && !reading()
 }

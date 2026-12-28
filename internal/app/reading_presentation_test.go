@@ -71,7 +71,7 @@ func TestReadingPresentationPreferencesPersistAtomicallyAndDetach(t *testing.T) 
 func TestReadingPresentationPagePanelsInputsAndExplicitOwner(t *testing.T) {
 	a, p, wait := readingFixture(t)
 	s := a.current()
-	applied := cloneUIQuery(p.timeline.Query())
+	applied := p.timeline.Query().Clone()
 	readRun(t, a, wait, "search.input", historyMenuInput{Query: cmdexec.Text("unsubmitted"), Kind: "author", Regexp: cmdexec.Bool(true)})
 	readRun(t, a, wait, "search.input", historyMenuInput{Target: "path", Query: cmdexec.Text("draft/path")})
 	readRun(t, a, wait, "layout.panel", panelExample{Panel: "filters", Visible: cmdexec.Bool(true)})
@@ -193,7 +193,7 @@ func TestFileHistoryReadingOptionsKeepAppliedQueryAndDrafts(t *testing.T) {
 	readRun(t, a, wait, "file.history", tabExample{Path: "README.md", Revision: source.Comparison.New})
 	p := a.current().current()
 	p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("unsubmitted history").WithFilter(gitread.HistoryFilter{Path: "unsubmitted/path"}))
-	oldQuery := cloneUIQuery(p.timeline.Query())
+	oldQuery := p.timeline.Query().Clone()
 	r := readRun(t, a, wait, "file.history.configure", historyExample{OnlyFile: cmdexec.Bool(false)})
 	if p.onlyFile || p.timeline.Draft().Text() != "unsubmitted history" || p.timeline.Draft().Filter().Path != "unsubmitted/path" || !reflect.DeepEqual(oldQuery, p.timeline.Query()) || len(presentationFacts(r, "reading.options.applied")) != 1 {
 		t.Fatal("only-file changed query/drafts")

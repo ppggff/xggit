@@ -1,6 +1,7 @@
 package sidebar
 
 import (
+	"maps"
 	"slices"
 	"strings"
 
@@ -57,23 +58,25 @@ func HoldsFolders(group string) bool { return group == Branches || isRemote(grou
 func RanksFavorites(group string) bool { return HoldsReferences(group) || group == Recent }
 
 // Choices lists the orders that a group can have.
-func Choices(group string) []string {
+func Choices(group string) []string { return appendChoices(nil, group) }
+
+func appendChoices(out []string, group string) []string {
 	switch group {
 	case Favorites:
-		return []string{Custom, ByName, ByKind, ByVisit}
+		return append(out, Custom, ByName, ByKind, ByVisit)
 	case Recent:
-		return []string{ByVisit, ByName, ByKind}
+		return append(out, ByVisit, ByName, ByKind)
 	case Worktrees:
-		return []string{Unsorted, ByName, ByPath, CurrentFirst}
+		return append(out, Unsorted, ByName, ByPath, CurrentFirst)
 	case Tags:
-		return []string{ByName, ByUpdate}
+		return append(out, ByName, ByUpdate)
 	case Submodules:
-		return []string{ByPath, ByName}
+		return append(out, ByPath, ByName)
 	}
 	if HoldsReferences(group) {
-		return []string{ByName, ByCommit}
+		return append(out, ByName, ByCommit)
 	}
-	return nil
+	return out
 }
 
 // Group is how a group is sorted: its own order, or the one it follows.
@@ -178,6 +181,10 @@ func (s State) sortID() string {
 
 var groups = map[string]string{"favorites": Favorites, "recent": Recent, "worktrees": Worktrees, "branches": Branches, "tags": Tags, "submodules": Submodules}
 
+// Only fixed group names are shared. Every public report owns its rows
+// and order choices. Dynamic remote IDs are merged and sorted on demand.
+var fixedGroupIDs = slices.Sorted(maps.Keys(groups))
+
 // GroupID is the command ID of a group, or "" when it has no order.
 func GroupID(group string) string {
 	if isRemote(group) {
@@ -281,29 +288,32 @@ const reported = 128
 func NewReport(s State, remotes []string) *Report {
 	summary := Describe(s, "")
 	v := &Report{Sort: summary.Sort, Order: summary.Order, FoldersFirst: summary.FoldersFirst, Mode: summary.Mode, Key: summary.Key}
-	ids := make([]string, 0, len(remotes)+len(groups)+len(s.orders))
-	ids = append(ids, remotes...)
-	for id := range groups {
-		ids = append(ids, id)
-	}
-	for group := range s.orders {
-		if id := GroupID(group); id != "" {
-			ids = append(ids, id)
+	ids := fixedGroupIDs
+	if len(remotes) != 0 || len(s.orders) != 0 {
+		ids = make([]string, 0, len(remotes)+len(groups)+len(s.orders))
+		ids = append(ids, fixedGroupIDs...)
+		ids = append(ids, remotes...)
+		for group := range s.orders {
+			if id := GroupID(group); id != "" {
+				ids = append(ids, id)
+			}
 		}
+		slices.Sort(ids)
+		ids = slices.Compact(ids)
 	}
-	slices.Sort(ids)
-	ids = slices.Compact(ids)
 	v.GroupCount = len(ids)
 	ids = ids[:min(reported, len(ids))]
 	v.Groups = make([]GroupReport, 0, len(ids))
+	// Most groups offer two choices. The fixed ones need a few more.
+	// Clip each row to its length so an append cannot change a neighbor.
+	choices := make([]string, 0, 2*len(ids)+len(groups))
 	for _, id := range ids {
 		group := GroupName(id)
 		o := s.Group(group)
 		_, override := s.orders[group]
-		orders := Choices(group) // its own list, which now holds the IDs
-		if orders == nil {
-			orders = []string{}
-		}
+		start := len(choices)
+		choices = appendChoices(choices, group)
+		orders := choices[start:len(choices):len(choices)]
 		for i, choice := range orders {
 			orders[i] = OrderID(choice)
 		}

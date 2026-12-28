@@ -1,6 +1,7 @@
 package readtarget
 
 import (
+	"strings"
 	"testing"
 
 	"xggit/internal/gitread"
@@ -60,5 +61,19 @@ func TestChangingAFileTargetKeepsThePreviousComparison(t *testing.T) {
 	after := before.WithComparison(fixed).WithSide(1)
 	if before != (ReadingTarget{Comparison: initial, Scope: "staged", SinglePath: "src/a"}) || after != (ReadingTarget{Comparison: fixed, Scope: "staged", SinglePath: "src/a", Side: 1}) {
 		t.Fatal(before, after)
+	}
+}
+
+func TestInstalledDiffSidesKeepTheWorkingBaseAndRename(t *testing.T) {
+	base := strings.Repeat("a", 40)
+	v := ReadingTarget{Scope: "all", Comparison: gitread.Comparison{Old: base}}
+	for _, q := range []struct {
+		old       bool
+		path, rev string
+	}{{true, "before", base}, {false, "after", "WORKTREE"}} {
+		got, path := v.LoadedDiffSource(gitread.File{OldPath: "before"}, "after", q.old)
+		if got != q.rev || path != q.path {
+			t.Fatal(got, path)
+		}
 	}
 }

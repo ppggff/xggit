@@ -4,7 +4,6 @@ package app
 // page read.
 
 import (
-	"fmt"
 	"xggit/internal/automation"
 	"xggit/internal/cmdexec"
 	"xggit/internal/feature"
@@ -26,26 +25,19 @@ func (h cliHost) Context(r automation.Request) automation.Response {
 }
 func (h cliHost) Inputs(action cli.Action) cli.Inputs {
 	a := h.a
-	input := cli.Inputs{State: a.automation.state}
-	switch action {
-	case cli.Configure:
-		input.Saved = cli.Saved{Enabled: a.prefs.AutomationEnabled, ContentRead: a.prefs.AutomationContentRead}
-	case cli.Report:
-		input.Usage, _ = a.automation.server.UsageState()
-		input.Feedback, _ = a.automation.server.FeedbackState()
-		input.Connection = a.settings.State.Shows("connection")
-		input.Session = a.settings.State.Session()
-	case cli.Set, cli.Clear:
-		input.Admission = a.automation.ui.markAdmission
-	}
-	return input
+	return action.Inputs(a.automation.state, cli.Saved{Enabled: a.prefs.AutomationEnabled, ContentRead: a.prefs.AutomationContentRead}, a.automation.ui.markAdmission, func() cli.ReportSession {
+		usage, _ := a.automation.server.UsageState()
+		feedback, _ := a.automation.server.FeedbackState()
+		return cli.ReportSession{Usage: usage, Feedback: feedback, Connection: a.settings.State.Shows("connection"), Session: a.settings.State.Session()}
+	})
 }
+
 func (h cliHost) owner(t cli.Location) (*session, *page, error) {
 	return h.a.commandOwnerPageByID(cmdexec.Address{Repository: t.Repository, Page: t.Page}, func(p *page) bool { return p != nil })
 }
 func (h cliHost) Matches(group cli.MarkGroup, t cli.Location) bool {
 	s, p, err := h.owner(t)
-	return err == nil && h.a.cliMarkMatches(group, s, p) && t.ProjectionToken == h.a.cliViewToken(s, p)
+	return t.Matches(err == nil, func() bool { return h.a.cliMarkMatches(group, s, p) }, func() string { return h.a.cliViewToken(s, p) })
 }
 func (h cliHost) live(group cli.MarkGroup) bool {
 	s := h.a.current()
@@ -58,37 +50,24 @@ func (h cliHost) Coordinate(change cli.Change) (feature.Intent[cli.Host], error)
 	}
 	before, after, kind, changed := change.Effect()
 	v := &auxiliaryIntent{before: before, after: after, kind: kind, changed: changed}
-	v.swap = func() { a.automation.state = change.Apply(a.automation.state, h.live) }
-	switch change.Action() {
-	case cli.Configure:
-		candidate := a.prefs
-		next := change.Settings()
-		candidate.AutomationEnabled, candidate.AutomationContentRead = next.Enabled, next.ContentRead
-		v.persist = func() error { return a.persistPrefs(candidate) }
-		v.swap = func() { a.installPreferences(candidate); a.reconcileAutomation() }
-	case cli.Report:
-		server := a.automation.server
-		v.validate = func() error {
-			if a.automation.server != server || !change.ReportCurrent(a.automation.state, a.settings.State.Shows("connection"), a.settings.State.Session()) {
-				return fmt.Errorf("%s", a.tr("请先打开使用报告"))
-			}
-			return nil
-		}
-		if usage, feedback, clear := change.ClearReport(); clear {
-			v.persist = func() error { return server.ConfigureReports(usage, feedback, true) }
-		}
-	case cli.Set:
-		v.validate = func() error {
-			return change.ValidateMark(h.live, func() int {
-				s := a.current()
-				return len(a.activeCLIMarks(s, s.current()))
-			})
-		}
-	case cli.Clear:
-		// The original location or author was checked during preparation.
-	default:
-		return nil, fmt.Errorf("辅助状态发布缺少准备合同")
+	server := a.automation.server
+	effects, err := change.Auxiliary(cli.CommandBindings{
+		Settings: func(next cli.Saved) (func() error, func()) {
+			candidate := a.prefs
+			candidate.AutomationEnabled, candidate.AutomationContentRead = next.Enabled, next.ContentRead
+			return func() error { return a.persistPrefs(candidate) }, func() { a.installPreferences(candidate); a.reconcileAutomation() }
+		},
+		Report: func() (bool, cli.State, bool, uint64) {
+			return a.automation.server == server, a.automation.state, a.settings.State.Shows("connection"), a.settings.State.Session()
+		},
+		ClearReport: func(usage, feedback bool) error { return server.ConfigureReports(usage, feedback, true) },
+		Live:        h.live, Text: a.tr, Active: func() int { s := a.current(); return len(a.activeCLIMarks(s, s.current())) },
+		Publish: func() { a.automation.state = change.Apply(a.automation.state, h.live) },
+	})
+	if err != nil {
+		return nil, err
 	}
+	v.validate, v.persist, v.swap = effects.Validate, effects.Persist, effects.Install
 	return coordinateAuxiliary[cli.Host](a, v), nil
 }
 
@@ -96,14 +75,11 @@ func (h cliHost) show(change cli.Change) (feature.Intent[cli.Host], error) {
 	a := h.a
 	d := a.automation.ui.showAdmission
 	s, p, err := h.owner(change.Location())
-	original := ""
-	if d != nil {
-		original = d.originalView
-	}
-	if err := change.CheckShow(err == nil && d != nil && a.foregroundPage(s, p), d != nil, original, func() string { return a.cliViewToken(s, p) }); err != nil {
+	command, err := change.ShowCommand(d, err == nil, func() bool { return a.foregroundPage(s, p) }, func() string { return a.cliViewToken(s, p) })
+	if err != nil {
 		return nil, err
 	}
-	v, err := a.prepareShowIntent("ui.show", s, p, d)
+	v, err := a.prepareShowIntent(command, s, p, d)
 	if err != nil {
 		return nil, err
 	}

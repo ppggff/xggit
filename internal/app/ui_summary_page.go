@@ -4,9 +4,12 @@ package app
 
 import (
 	"maps"
-	"sort"
+	"xggit/internal/feature/body"
 	"xggit/internal/feature/cli"
-	"xggit/internal/pagekind"
+	"xggit/internal/feature/detail"
+	"xggit/internal/feature/files"
+	"xggit/internal/feature/history"
+	"xggit/internal/feature/pages"
 )
 
 func summarizePageWorkspace(f *pageSummary) {
@@ -61,13 +64,9 @@ func summarizePageHistory(f *pageSummary) {
 	page := f.state
 	page.Graph = historyGraphState(p)
 	page.HistoryColumns = a.historyColumnsState(p)
-	page.HistoryWindow = historyWindow(p)
-	page.HistorySearch = historySearchState(s, p)
-	page.OnlyFile = p.onlyFile
-	page.Follow = p.timeline.Follow()
-	page.Commit = p.commit.OID
-	page.LoadedCommits = p.timeline.Len()
-	page.More = p.timeline.More()
+	v := history.DescribePage(p.kind, p.timeline, p.historyIndex, p.onlyFile, p.commit.OID)
+	page.HistoryWindow, page.HistorySearch = v.Window, historySearchState(s, p)
+	page.OnlyFile, page.Follow, page.Commit, page.LoadedCommits, page.More = v.OnlyFile, v.Follow, v.Commit, v.Loaded, v.More
 }
 
 func summarizePageFiles(f *pageSummary) {
@@ -75,9 +74,8 @@ func summarizePageFiles(f *pageSummary) {
 	p := f.target.page
 	page := f.state
 	page.FilesColumns = a.filesColumnsState(p)
-	page.LoadedFiles = p.files.Len()
-	page.FilesVisible = !p.files.Hidden()
-	page.TreeCollapsed = p.files.Collapsed()
+	v := files.DescribeList(p.files)
+	page.LoadedFiles, page.FilesVisible, page.TreeCollapsed = v.Count, v.Visible, v.Collapsed
 }
 
 func summarizePageReading(f *pageSummary) {
@@ -93,26 +91,13 @@ func summarizePageBody(f *pageSummary) {
 	a := f.frame.app
 	p := f.target.page
 	page := f.state
-	fileMode := "diff"
-	if p.preview == 1 {
-		fileMode = "source"
-	}
-	if p.preview == 2 {
-		fileMode = "preview"
-	}
-	content := f.frame.readerContent
-	if p != f.frame.readerPage {
-		content = a.contentUIState(p)
-	} else {
-		f.frame.readerPage = nil
-	}
+	page.FileMode = body.FileMode(p.preview)
+	page.Content, f.frame.readerContent = f.frame.readerContent.ForPage(p == f.frame.readerPage, func() *UIContentState { return a.contentUIState(p) })
 	page.ImageZoom = p.fileBody.Zoom()
 	page.ImageFit = p.fileBody.Fit()
 	page.Markdown = markdownUIState(p)
-	page.Content = content
 	page.Diff = a.diffUIState(p)
 	page.File = p.currentPath
-	page.FileMode = fileMode
 }
 
 func summarizePageQueries(f *pageSummary) {
@@ -136,38 +121,16 @@ func summarizePageBlame(f *pageSummary) {
 func summarizePageFolders(f *pageSummary) {
 	p := f.target.page
 	page := f.state
-	directories := []string{}
-	for dir := range p.files.OpenFolders() {
-		directories = append(directories, dir)
-	}
-	sort.Strings(directories)
-
-	page.ExpandedDirectories = directories
+	page.ExpandedDirectories = files.ExpandedFolders(p.files)
 }
 
 func summarizePageDetail(f *pageSummary) {
 	s := f.target.owner
 	p := f.target.page
 	page := f.state
-	detailMode := "changes"
-	if p.mode == 1 {
-		detailMode = "tree"
-	}
-	pendingMode := ""
-	if p.detail.next.mode != nil {
-		pendingMode = "changes"
-		if *p.detail.next.mode == 1 {
-			pendingMode = "tree"
-		}
-	}
-
-	page.InfoOpen = p.info.Info()
-	page.PendingDetailMode = pendingMode
-	page.DetailFocused = p.info.Focused()
-	page.DetailMode = detailMode
-	page.ContentMessage = p.info.Notice()
-	page.DetailsVisible = !p.info.Hidden()
-	page.DetailsAvailable = !s.unavailable.Present() && detailsPanelAvailable(p)
+	v := detail.Describe(p.info, p.mode, p.detail.next.mode, s.unavailable.Present(), func() bool { return detailsPanelAvailable(p) })
+	page.InfoOpen, page.DetailFocused, page.DetailMode, page.PendingDetailMode = v.Info, v.Focused, v.Mode, v.Pending
+	page.ContentMessage, page.DetailsVisible, page.DetailsAvailable = v.Notice, v.Visible, v.Available
 }
 
 func summarizePageSelection(f *pageSummary) {
@@ -182,14 +145,13 @@ func summarizePageSelection(f *pageSummary) {
 func summarizePageLoading(f *pageSummary) {
 	p := f.target.page
 	page := f.state
-	pending := p.restorePending()
-	page.HistoryState = cli.LoadState(p.primaryJob, p.timeline.Loaded() || p.blame.HasContent() || p.search.Shown() || tagShown(p), pending)
-	page.DetailState = cli.LoadState(p.detailJob, p.files.Loaded(), pending)
-	page.FileState = cli.LoadState(p.fileJob, p.hasSource() || p.hasDiff() || p.hasImage() || p.md != nil || p.fileBody.Loaded(), pending)
-	page.TreeState = cli.LoadState(p.treeJob, p.files.Directory() != nil || p.files.Loaded(), pending)
-	if p.fileBody.Large() && !p.fileJob.Busy && p.fileJob.Err == "" {
-		page.FileState = "deferred"
+	content := cli.PageContent{
+		Pending: p.restorePending(), History: p.timeline.Loaded(), Blame: p.blame.HasContent(), Search: p.search.Shown(),
+		Files: p.files.Loaded(), Directory: p.files.Directory() != nil, Source: p.hasSource(), Diff: p.hasDiff(),
+		Image: p.hasImage(), Markdown: p.md != nil, Body: p.fileBody.Loaded(), Large: p.fileBody.Large(),
 	}
+	v := content.Loads(p.primaryJob.LoadStatus(), p.detailJob.LoadStatus(), p.fileJob.LoadStatus(), p.treeJob.LoadStatus(), func() bool { return tagShown(p) })
+	page.HistoryState, page.DetailState, page.FileState, page.TreeState = v.History, v.Detail, v.File, v.Tree
 }
 
 func summarizePageFileRequest(f *pageSummary) {
@@ -204,12 +166,7 @@ func summarizePageFileRequest(f *pageSummary) {
 func summarizePageRevision(f *pageSummary) {
 	p := f.target.page
 	page := f.state
-	if p.kind == pagekind.File && p.timeline.TipCount() == 1 {
-		page.FileHistoryStart = p.timeline.Tip(0)
-	}
-	if p.kind == pagekind.Blame {
-		page.BlameRevision = p.sourceRev
-	}
+	page.FileHistoryStart, page.BlameRevision = pages.Revisions(p.kind, p.sourceRev, p.timeline.TipCount(), p.timeline.Tip)
 }
 
 func summarizePageCompare(f *pageSummary) {
@@ -224,13 +181,9 @@ func summarizePageDirectories(f *pageSummary) {
 	page := f.state
 	page.DirectoryRead = a.folderReadState(p)
 
-	page.DirectoryReadPaused = p.files.Reading().Paused
-	page.FileDirectories = p.files.Folders()
-	page.FileDirectoryCount = p.files.Tree().FolderCount()
-	page.FileDirectoriesOmitted = page.FileDirectoryCount - len(page.FileDirectories)
-	if readingPage(p) {
-		page.FileTreeToken = fileTreeToken(p)
-	}
+	v := files.DescribeDirectories(p.files, p.kind, func() string { return fileTreeToken(p) })
+	page.DirectoryReadPaused, page.FileDirectories, page.FileTreeToken = v.Paused, v.Folders, v.Token
+	page.FileDirectoryCount, page.FileDirectoriesOmitted = v.Count, v.Omitted
 }
 
 func summarizePageTag(f *pageSummary) {
@@ -243,10 +196,7 @@ func summarizePageCollections(f *pageSummary) {
 	p := f.target.page
 	page := f.state
 	queryKey, selectionKey := p.observationKeys()
-	f.collections = pageCollections{Query: queryKey, Selected: selectionKey}
-	if hasHistory(p) {
-		populateHistoryReadingState(page, p)
-	}
+	f.collections = cli.PageCollections(p.kind, queryKey, selectionKey, func() { populateHistoryReadingState(page, p) })
 }
 
 func summarizePageComments(f *pageSummary) {
@@ -261,14 +211,7 @@ func summarizePageSplits(f *pageSummary) {
 	a := f.frame.app
 	p := f.target.page
 	page := f.state
-	if p.kind == pagekind.Search {
-		page.SearchSplitPercent = a.layoutSize("search-results", p)
-	}
-	if p.kind == pagekind.Todo {
-		page.Collaboration.Split = a.tabLayouts[p.kind].PaneSplit
-	}
-	if readingPage(p) {
-		page.DiffSplitPercent = a.layoutSize("diff-sides", p)
-		page.CommitInfoHeight = a.layoutSize("commit-info", p)
-	}
+	v := a.paneSizes(p).Splits(p.kind, page.Collaboration.Split)
+	page.SearchSplitPercent, page.Collaboration.Split = v.Search, v.Todo
+	page.DiffSplitPercent, page.CommitInfoHeight = v.Diff, v.Info
 }

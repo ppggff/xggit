@@ -18,7 +18,7 @@ func (a *App) openPreparedReading(v *readLifecycleIntent, candidate *page, conte
 				return
 			}
 			if a.activateReadingTarget(v, dest, side, line) && v.cliShow != nil {
-				v.cliShow.arrived = dest.id
+				v.cliShow = v.cliShow.Arrived(dest.id)
 			}
 		})
 		return
@@ -40,7 +40,7 @@ func (a *App) openPreparedReading(v *readLifecycleIntent, candidate *page, conte
 		return
 	}
 	if v.cliShow != nil && a.foregroundPage(v.owner, candidate) {
-		v.cliShow.arrived = candidate.id
+		v.cliShow = v.cliShow.Arrived(candidate.id)
 	}
 }
 

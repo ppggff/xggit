@@ -121,7 +121,7 @@ func TestRepositoryPreferenceSearchRecordsManageWithoutReplay(t *testing.T) {
 		a.rememberSearch(p.repo, search.Record{Mode: "history", Worktree: p.repo.Path, Query: gitread.Query{Text: text, Kind: "提交信息", Tips: []string{p.commit.OID}}})
 	}
 	id := a.prefs.Searches[key][1].ID
-	beforeQuery, beforeGeneration, draft := cloneUIQuery(p.timeline.Query()), p.primaryJob.Seq, p.timeline.Draft().Text()
+	beforeQuery, beforeGeneration, draft := p.timeline.Query().Clone(), p.primaryJob.Seq, p.timeline.Draft().Text()
 	r := preferenceRun(t, a, "search.record.manage", preferenceExample{Mode: "star", Target: id})
 	facts := presentationFacts(r, "search.record.applied")
 	if len(facts) != 1 || search.RecordFact.In(facts[0].Before).Starred || !search.RecordFact.In(facts[0].After).Starred {
@@ -158,7 +158,7 @@ func TestRepositoryPreferenceSearchRecordsManageWithoutReplay(t *testing.T) {
 func TestRepositoryPreferenceSidebarOwnerSessionAndFormRestore(t *testing.T) {
 	a, p, _ := readingFixture(t)
 	s := a.current()
-	before := cloneUIQuery(p.timeline.Query())
+	before := p.timeline.Query().Clone()
 	preferenceRun(t, a, "sidebar.configure", preferenceExample{Sort: "folders-recent", Mode: "hidden", Query: cmdexec.Text("draft sidebar")})
 	preferenceRun(t, a, "sidebar.configure", preferenceExample{Group: "branches", Sort: "name", FoldersFirst: cmdexec.Bool(true), StarredFirst: cmdexec.Bool(true)})
 	r := preferenceRun(t, a, "sidebar.configure", preferenceExample{Group: "favorites", Sort: "type"})

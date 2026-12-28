@@ -87,7 +87,7 @@ func repoName(s *session) string {
 }
 
 func repositoryLabels(sessions workspacenav.Tabs[*session]) map[*session]string {
-	return catalog.Labels(sessions.All(), sessions.Len(), func(s *session) (*gitread.Repo, string, bool) {
+	return catalog.Labels(sessions.Len(), sessions.At, func(s *session) (*gitread.Repo, string, bool) {
 		if s == nil {
 			return nil, "", false
 		}

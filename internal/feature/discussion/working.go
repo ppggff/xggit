@@ -3,6 +3,7 @@ package discussion
 import (
 	"fmt"
 	"xggit/internal/collaboration"
+	"xggit/internal/pagekind"
 	"xggit/internal/workingcommentread"
 )
 
@@ -89,4 +90,10 @@ func Origin(anchor collaboration.Anchor, t func(string) string) string {
 		lines += fmt.Sprintf("–%d", anchor.EndLine)
 	}
 	return fmt.Sprintf("%s · %s %s · %s", scope, anchor.Path, lines, t(side))
+}
+
+// ObserveWorking filters both the compact and display passes before they
+// attempt to load an anchor or query the published discussion.
+func ObserveWorking(kind pagekind.Kind, open, connected bool) bool {
+	return kind == pagekind.Working && open && connected
 }

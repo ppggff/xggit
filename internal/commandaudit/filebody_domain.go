@@ -27,7 +27,8 @@ func fileBodyDomainSource(r *Report, rel string, file *ast.File) {
 		"New": {{"filebodyview.Document", "bool"}, {"*Model", "error"}}, "Clone": {{}, {"*Model"}},
 		"Document": {{}, {"filebodyview.Document"}}, "HasSource": {{}, {"bool"}}, "HasPatch": {{}, {"bool"}},
 		"Reading": {{}, {"filebodyview.Reading"}}, "Install": {{"filebodyview.Reading"}, {}},
-		"Text": {{"string"}, {"string", "error"}}, "Length": {{"string"}, {"int", "error"}},
+		"TextSnapshot": {{"string"}, {"editor.Snapshot", "bool"}},
+		"Text":         {{"string"}, {"string", "error"}}, "Length": {{"string"}, {"int", "error"}},
 		"ReaderView":   {{"string", "filebodyview.Reading"}, {"View", "error"}},
 		"PlanPosition": {{"string", "int", "filebodyview.Reading", "DiffOptions"}, {"Position", "error"}},
 		"DiffRow":      {{"filebodyview.Document", "string", "int"}, {"int"}},
@@ -58,6 +59,7 @@ func fileBodyDomainSource(r *Report, rel string, file *ast.File) {
 			}
 			body := nodePublicationText(fn.Body)
 			for _, guard := range map[string][]string{
+				"TextSnapshot":   {"b, err := m.buffer(target)", "return b.Snapshot(), true"},
 				"readerSnapshot": {"state.SnapshotReading()", "readingcontrol.CloneReading(r)"},
 				"ReaderView":     {"readerSnapshot(state)"},
 				"PlanPosition":   {"copyReading(pose)", "m.PlanReader("},

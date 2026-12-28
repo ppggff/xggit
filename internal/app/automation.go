@@ -16,7 +16,7 @@ type automationRuntime struct {
 	err        string
 	references cli.ReferenceBook
 	ui         cliUIRuntime
-	objectOps  map[string]string
+	objectOps  cli.ObjectLog
 }
 
 func automationDirectory() string { p, _ := filepath.Abs(filepath.Dir(prefPath())); return p }
@@ -42,7 +42,7 @@ func (a *App) reconcileAutomation() {
 		a.automation.server = nil
 		a.automation.references = cli.ReferenceBook{}
 		a.automation.ui = cliUIRuntime{}
-		a.automation.objectOps = nil
+		a.automation.objectOps = cli.ObjectLog{}
 		a.automation.err = ""
 		if plan.ClearDiscovery {
 			automation.ClearDiscovery(automationDirectory())
