@@ -181,3 +181,28 @@ func TestHeaderVisitPreservesSnapshotShapeWithoutRetainingRows(t *testing.T) {
 		t.Fatal("a saved visit acquired a page")
 	}
 }
+
+func TestLeavingOnlyChangesTheCurrentFrozenStop(t *testing.T) {
+	first := sampleVisit{Page: 1, Saved: &FrozenTips{Path: "one"}}
+	second := sampleVisit{Page: 2, Saved: &FrozenTips{Path: "two"}, NeedsRestore: true}
+	trail := sampleTrail{}.Push(first).Push(second).Push(first).AtIndex(1)
+	if Leaving(sampleTrail{}, 1, 2, nil).Len() != 0 || Leaving(trail, 0, 1, nil).Len() != 3 ||
+		Leaving(trail, 2, 2, nil).Index() != 1 || Leaving(trail, 1, 3, nil).Index() != 1 ||
+		Leaving(sampleTrail{}.Push(sampleVisit{Page: 2}), 2, 3, nil).At(0).Saved != nil {
+		t.Fatal("foreign, absent or unrecorded departure")
+	}
+	unchanged := Leaving(trail, 2, 3, func(_ int, v *FrozenTips) *FrozenTips { return v })
+	if unchanged.At(1).Saved != second.Saved {
+		t.Fatal("unchanged departure replaced the visit identity")
+	}
+	replaced := Leaving(trail, 2, 1, func(from int, v *FrozenTips) *FrozenTips {
+		if from != 2 || v != second.Saved {
+			t.Fatal("wrong departure")
+		}
+		return &FrozenTips{Path: "placed"}
+	})
+	if replaced.Index() != 1 || replaced.Len() != 3 || replaced.At(0).Saved != first.Saved || replaced.At(2).Saved != first.Saved ||
+		replaced.At(1).Saved.Path != "placed" || !replaced.At(1).NeedsRestore || trail.At(1).Saved != second.Saved {
+		t.Fatal("damaged prior trail, forward stop or restore status")
+	}
+}

@@ -102,3 +102,17 @@ func TestShallowReadAndEmptyHead(t *testing.T) {
 		t.Fatal("failure was silently discarded")
 	}
 }
+
+func TestRefreshKeepsTheReadingOnlyForItsOriginalFileOrScope(t *testing.T) {
+	for _, tc := range []struct {
+		path, scope string
+		keep        bool
+	}{
+		{"a.txt", "", true}, {"", "all", true}, {"", "staged", true}, {"", "", false},
+	} {
+		request := Read{ReadingTarget: readtarget.ReadingTarget{SinglePath: tc.path, Scope: tc.scope}}
+		if request.KeepsReading("page.refresh") != tc.keep || request.KeepsReading("history.select") || request.KeepsReading("comparison.swap") {
+			t.Fatal("borrowed a reading for a different request", tc)
+		}
+	}
+}

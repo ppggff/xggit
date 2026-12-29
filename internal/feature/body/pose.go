@@ -2,8 +2,10 @@ package body
 
 import (
 	"math"
+	"slices"
 
 	"xggit/internal/filebodyview"
+	"xggit/internal/filereading"
 	"xggit/internal/readingcontrol"
 	"xggit/internal/stdreader"
 	"xggit/internal/viewstate"
@@ -72,4 +74,73 @@ func (s State) WithPose(kind string, reading filebodyview.Reading, imageX, image
 		s.pose = &v
 	}
 	return s
+}
+
+// AtViewport takes only the accepted placement from the departing reader.
+// The visit retains its own drafts, folds and revealed ranges.
+func (d Documents) AtViewport(s State) (Documents, bool) {
+	if s.pose == nil {
+		return d, false
+	}
+	return d.placed(documentPositions(s, s.pose))
+}
+
+// Revisit is the reverse operation for an already loaded document. It never
+// replays a reveal or resets the live reader's editing controls.
+func (d Documents) Revisit(s State) filereading.Position {
+	live := s.Reading()
+	next, moved := documentPositions(s, &live).placed(d)
+	if !moved {
+		return filereading.Position{}
+	}
+	if next.Code != nil {
+		live.Code = *next.Code
+	}
+	if next.Diff != nil {
+		live.Diff = *next.Diff
+	}
+	return filereading.Position{Reposition: true, Reading: live}
+}
+
+func documentPositions(s State, reading *filebodyview.Reading) Documents {
+	var d Documents
+	if s.model != nil {
+		d.SourceDigest, d.DiffDigest = s.model.Document().ReadingDigests()
+		if s.model.HasSource() {
+			d.Code = &reading.Code
+		}
+		if s.model.HasPatch() {
+			d.Diff = &reading.Diff
+		}
+	}
+	return d
+}
+
+func (d Documents) placed(seen Documents) (Documents, bool) {
+	moved := false
+	if d.Code != nil && seen.Code != nil && d.SourceDigest == seen.SourceDigest && !samePlacement(*d.Code, *seen.Code) {
+		code := readingcontrol.Placed(*d.Code, *seen.Code)
+		d.Code = &code
+		moved = true
+	}
+	if v, b := d.Diff, seen.Diff; v != nil && b != nil && d.DiffDigest == seen.DiffDigest && !sameDiffPlacement(*v, *b) {
+		diff := *v
+		for i := range diff.Sides {
+			diff.Sides[i] = readingcontrol.Placed(diff.Sides[i], b.Sides[i])
+		}
+		diff.Y, diff.OldActive = b.Y, b.OldActive
+		diff.Selected, diff.HasSelection = b.Selected, b.HasSelection
+		d.Diff = &diff
+		moved = true
+	}
+	return d, moved
+}
+
+func samePlacement(a, b stdreader.ReadingState) bool {
+	return a.X == b.X && a.Y == b.Y && a.AnchorLine == b.AnchorLine && a.AnchorOffset == b.AnchorOffset && slices.Equal(a.Selections, b.Selections)
+}
+
+func sameDiffPlacement(a, b stdreader.DiffReadingState) bool {
+	return a.Y == b.Y && a.OldActive == b.OldActive && a.Selected == b.Selected && a.HasSelection == b.HasSelection &&
+		samePlacement(a.Sides[0], b.Sides[0]) && samePlacement(a.Sides[1], b.Sides[1])
 }

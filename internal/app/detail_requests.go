@@ -21,7 +21,7 @@ func (a *App) readCommandDetail(e *cmdexec.Execution, p *page) {
 		e.Fail("missing_detail_contract", err.Error())
 		return
 	}
-	if _, live := plan.HeadScopedTarget(); live && e.Result.CommandID == "page.refresh" {
+	if plan.KeepsReading(e.Result.CommandID) {
 		saved := capturePage(p)
 		plan.reading = &saved
 	}

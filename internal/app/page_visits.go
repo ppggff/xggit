@@ -94,8 +94,9 @@ func (a *App) applyVisit(e *cmdexec.Execution, s *session, next int, v visit, ve
 		return navigator.SavedLocation{Revision: saved.SourceRev, Comparison: saved.Comparison.New, Path: saved.CurrentPath}
 	})
 	if !a.publishReadLifecycle(e, "navigation.applied", before, after, func() {
+		trail := navigator.Leaving(s.navigation, s.current(), p, departingViewport)
 		opening.install()
-		s.navigation = s.navigation.AtIndex(next)
+		s.navigation = trail.AtIndex(next)
 		if created {
 			s.navigation = s.navigation.Replaced(next, v)
 		}
@@ -115,6 +116,10 @@ func (a *App) applyVisit(e *cmdexec.Execution, s *session, next int, v visit, ve
 			return
 		}
 		if plan.Same {
+			// One loaded page can represent several visits to different lines.
+			if docs, ok := visitDocuments(p, v.Saved); ok {
+				p.installReadingPosition(docs.Revisit(p.fileBody))
+			}
 			return
 		}
 		if plan.BuildWindow {

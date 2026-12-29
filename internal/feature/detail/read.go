@@ -35,6 +35,15 @@ type Read struct {
 	File                gitread.File
 	Endpoints           [2]gitread.Commit
 }
+
+// Refresh replaces a scoped working comparison or a single-file reader in
+// place. Its saved position goes through the same file and digest checks
+// as a restored visit. Other commands may be switching to a new target.
+func (r Read) KeepsReading(command string) bool {
+	_, scope := r.HeadScopedTarget()
+	return command == "page.refresh" && (scope || r.SinglePath != "")
+}
+
 type Result struct {
 	Tree    *detailread.TreeResult
 	Applied readtarget.ReadingTarget

@@ -6937,9 +6937,9 @@
       "reason": "命令详情结果核对失败时拒绝发布并保留诊断。 *App.publishCommandDetailResult 在原提交中通过受限的字段组合更新页面，未放开另一个页面的结果。 输入交接条件由详情功能在提交前给出，原命令或任务仍独占发布权。 核验原命令、页面和任务后，选择对应的详情效果。生命周期只在同次提交成功时更新，发布失败仍归原命令。"
     },
     "internal/app/detail_requests.go:*App.readCommandDetail": {
-      "digest": "ea758e62d6af8e29e8a5ddd91604c96064c0af01deb8f7c894faf39a6289a867",
+      "digest": "e84652b22679cc50e27c98fb6ea3e02caaf57f80970551a35e505c8451237b5e",
       "kind": "execution",
-      "reason": "命令详情只能随原执行读取，缺失执行时直接报告。"
+      "reason": "命令详情只能随原执行读取，缺失执行时直接报告。 显式刷新单文件和工作区比较时，把原页面快照交给原读任务。只有同一请求的发布能按已核验的文件、版本与内容恢复。"
     },
     "internal/app/detail_read_result.go:*App.readFileSide": {
       "digest": "5c438e807abeae17fedde3b0b94952e414e7f3c70d71ea8310b529dd9d3bcc4f",
@@ -7827,9 +7827,9 @@
       "reason": "页面开启动作仍先交付新页继承的阅读选项，原回执控制加入和选择。"
     },
     "internal/app/page_visits.go:*App.applyVisit": {
-      "digest": "920e8e298cfc456b5459094049e57b419bd57f5ff16733c78cafde4edeed45c4",
+      "digest": "68da9a9e3dd776691ab99d0fe1b1144a79766b4adaff23a6ffb2e53f15cc3a71",
       "kind": "execution",
-      "reason": "恢复访问记录时沿用提交中断规则与旧副本优先级，不自动发起重试。 按原位置复制保存和恢复的查询，访问记录与工作区快照互不影响。 访问使用页面功能的阅读选项转换，仍交接原有展示位置。 到访记录只在原导航提交中重设对应的详情目标。 导航继续按访问记录安装本页的详情目标。 *App.applyVisit 按原到访内容选择或核验已装页面，提交时只允许同页种类、模式或提交值。 访问记录只复制启用引用，比较过滤后的查询。 用历史功能解释旧游标并限制回访揭示。 应用协调当前真实页、待恢复页、任务和生命周期提交。到达计划由导航判断，查询、折叠和选择按同一快照安装，用户草稿保留，提交成功才重读。 由宿主先按原顺序停读，再生成分离历史值，只在生命周期核验通过时安装行集；最终选择仍走原显示原语。"
+      "reason": "恢复访问记录时沿用提交中断规则与旧副本优先级，不自动发起重试。 按原位置复制保存和恢复的查询，访问记录与工作区快照互不影响。 访问使用页面功能的阅读选项转换，仍交接原有展示位置。 到访记录只在原导航提交中重设对应的详情目标。 导航继续按访问记录安装本页的详情目标。 *App.applyVisit 按原到访内容选择或核验已装页面，提交时只允许同页种类、模式或提交值。 访问记录只复制启用引用，比较过滤后的查询。 用历史功能解释旧游标并限制回访揭示。 应用协调当前真实页、待恢复页、任务和生命周期提交。到达计划由导航判断，查询、折叠和选择按同一快照安装，用户草稿保留，提交成功才重读。 由宿主先按原顺序停读，再生成分离历史值，只在生命周期核验通过时安装行集；最终选择仍走原显示原语。 在 navigation.applied 接受的同一发布内记录离开的访问。已加载的同一目标只接收经身份核验的阅读位置，未重新执行定位命令。"
     },
     "internal/app/navigation.go:*session.isWorktreeMain": {
       "digest": "0336288767a377b58cb6f68fa509d50b0aa98a105b97cda5d75f1ab93e28d6b8",
@@ -27038,8 +27038,8 @@
     },
     "internal/app/navigation_receipts.go:*App.projectTrail": {
       "kind": "execution",
-      "digest": "99f6ed64f9653bfdd020e7cdda41c63374df82cfa47d637b9b34adc45986ac6d",
-      "reason": "首次有真实动作时补入仍存活的起点，随后安装新轨迹，后台读取不制造访问点。 第一次有效目标才补充仍属同一会话的起点，使用当前页面确认值入栈。"
+      "digest": "767d5ea3be6d40501dfe0891d3b1241fb84e7457854fb4579eae1921d76b7050",
+      "reason": "首次有真实动作时补入仍存活的起点，随后安装新轨迹，后台读取不制造访问点。 第一次有效目标才补充仍属同一会话的起点，使用当前页面确认值入栈。 首次确认目标时，同一会话中仍在册的起点只补上实际离开位置。原有压栈和前进分支规则不变。"
     },
     "internal/app/navigation_receipts.go:*App.reconcileNavigationPage": {
       "kind": "execution",
@@ -47845,6 +47845,56 @@
       "kind": "execution",
       "digest": "0cbd1f3595461bc3529aa82b56025c5dc20d9de23988ab9ea8b177853edf7423",
       "reason": "仅接受操作历史原有的三种事件来源，先拒绝外来事件再由窗口检查撤销目标。"
+    },
+    "internal/app/navigation.go:departingViewport": {
+      "digest": "a77d9b11c6e98e4db989c9ab5fa4fe59455c2212b84c824bdecc8407b959fc5c",
+      "kind": "execution",
+      "reason": "仅将正文已接收的位置交给原访问的分离副本。未移动时保留快照身份，不替换该次访问的输入。"
+    },
+    "internal/app/navigation.go:visitDocuments": {
+      "digest": "83fc5fd9511a8bb567c9d16f0f00a2e951d2f1d0aebdeba8561ac0a0898086bc",
+      "kind": "execution",
+      "reason": "只读核验原页面、仓库、提交和正文目标。恢复中、详情未定和临时查看都不能交接位置。"
+    },
+    "internal/feature/body/pose.go:Documents.AtViewport": {
+      "digest": "066bd01ea76011a443948f54d41855a75f039e6fcfa4e16bbc370d2a0ceefdb7",
+      "kind": "execution",
+      "reason": "从正文已接收的阅读状态取得离开时的位置。没有位置时原样返回，不读取或驱动原生对象。"
+    },
+    "internal/feature/body/pose.go:Documents.Revisit": {
+      "digest": "6623b7617349b83f157ba10992f198031fa6dde6aab97ad5c2588fb0a93edbc5",
+      "kind": "execution",
+      "reason": "在分离的当前阅读值上恢复相同文档的位置，不移动时不创建交付，不生成定位或聚焦请求。"
+    },
+    "internal/feature/body/pose.go:Documents.placed": {
+      "digest": "c8cc685ed3788b659edb7bd2b70e6d6493f7b7d7357d97c3b80b9c9d0770d97f",
+      "kind": "execution",
+      "reason": "源码与补丁分别核对内容摘要，只复制变动的视口与选择。原有查找草稿、折叠和展开区间仍归目标阅读器。"
+    },
+    "internal/feature/body/pose.go:documentPositions": {
+      "digest": "4f4baf5a15a1c146b9d208d404fed02917006a84c981187239f0c30d5b84e8a7",
+      "kind": "execution",
+      "reason": "只在正文包内部按模型能力借用源码及补丁阅读值和现有摘要，不发布或保留外部可写句柄。"
+    },
+    "internal/feature/body/pose.go:sameDiffPlacement": {
+      "digest": "6344f0ee14e1a9853fde734cb854091da5586e7864a63441acb655627924c11e",
+      "kind": "execution",
+      "reason": "只比较两侧位置、补丁滚动、活动侧与行选择，判断是否需要更新。"
+    },
+    "internal/feature/body/pose.go:samePlacement": {
+      "digest": "e097afb0243924111776e3434a256d979c9947bfc540aaa0f00a7f9847eda36d",
+      "kind": "execution",
+      "reason": "逐项比较横纵坐标、锚点、行内偏移和选区。没有取用正文或改动阅读状态。"
+    },
+    "internal/feature/detail/read.go:Read.KeepsReading": {
+      "digest": "300ac5fa9e5be89ef7f6c102b99bcfce623cfc0f0f10363eabbf0e4d41e6be6d",
+      "kind": "execution",
+      "reason": "仅显式刷新工作区范围或限定文件时保留阅读快照。更换目标、切换版本不继承此次请求。"
+    },
+    "internal/feature/navigator/reading_stop.go:Leaving": {
+      "digest": "889cd9c0c177309cabf78807c7a76275840e0eac6431e62b0620705b921148cc",
+      "kind": "execution",
+      "reason": "只有当前游标所指且确实离开的页面可以替换自身快照。保留旧轨迹、访问次序和前进分支。"
     }
   },
   "commands": {

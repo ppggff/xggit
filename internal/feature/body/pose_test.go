@@ -91,3 +91,71 @@ func TestPoseDiffChecksBothSidesAndRetainsExpansion(t *testing.T) {
 		t.Fatal("nonfinite list position")
 	}
 }
+
+func TestVisitViewportMatchesEachDocumentAndKeepsItsOwnControls(t *testing.T) {
+	a := sourceForPlacement(t)
+	first := stdreader.ReadingState{Find: "visit", Folds: [][2]int{{1, 2}}, Selections: []editor.Selection{{Head: 1}}}
+	saved := Documents{Code: &first}
+	if got, moved := saved.AtViewport(a); moved || got.Code != &first {
+		t.Fatal("an unmounted document reset its checkpoint")
+	}
+	live := a.Reading()
+	live.Code.Find = "current"
+	live.Code.X, live.Code.Y, live.Code.AnchorLine, live.Code.AnchorOffset = 3, 22, 1, 1.5
+	live.Code.Selections = []editor.Selection{{Head: 2}}
+	ready := a.WithReading(live).WithPose("source", live, 0, 0)
+	visit, moved := saved.AtViewport(ready)
+	if !moved || visit.Code.Find != "visit" || visit.Code.Y != 22 || visit.Code.AnchorOffset != 1.5 || visit.Code.Selections[0].Head != 2 || !reflect.DeepEqual(visit.Code.Folds, first.Folds) {
+		t.Fatal("source visit", visit.Code)
+	}
+	if _, changed := visit.AtViewport(ready); changed || visit.Revisit(ready).Reposition {
+		t.Fatal("unchanged snapshot moved")
+	}
+	back := saved.Revisit(ready)
+	if !back.Reposition || back.Reveal || back.Reading.Code.Y != 0 || back.Reading.Code.Find != "current" || back.Reading.Code.Selections[0].Head != 1 {
+		t.Fatal("return replayed a command or restored a stale draft", back)
+	}
+	back.Reading.Code.Selections[0].Head = 4
+	visit.Code.Selections[0].Head = 4
+	if first.Selections[0].Head != 1 || ready.Reading().Code.Selections[0].Head != 2 {
+		t.Fatal("reader selection retained a mutable alias")
+	}
+	stale := saved
+	stale.SourceDigest = "another version"
+	if _, moved := stale.AtViewport(ready); moved || stale.Revisit(ready).Reposition || saved.Revisit(State{}).Reposition {
+		t.Fatal("stale source changed position")
+	}
+
+	patch := editor.FilePatch{Hunks: []editor.PatchHunk{{OldStart: 1, NewStart: 1, OldLines: 1, NewLines: 1, Lines: []string{"-x", "+y"}}}}
+	model, err := filereading.New(filebodyview.NewDocument(filebodyview.DocumentValues{HasPatch: true}, patch, nil), false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	current := model.Reading()
+	current.Diff.Y, current.Diff.OldActive, current.Diff.HasSelection = 76, true, true
+	current.Diff.Sides[0].Find = "current"
+	current.Diff.Sides[1].Selections = []editor.Selection{{Head: 1}}
+	compare := New().WithModel(model).WithReading(current)
+	earlier := stdreader.DiffReadingState{Revealed: [][2]int{{2, 4}}}
+	earlier.Sides[0].Find = "saved"
+	d := Documents{Diff: &earlier}
+	changed, ok := d.AtViewport(compare)
+	if !ok || changed.Diff.Y != 76 || !changed.Diff.OldActive || !changed.Diff.HasSelection || changed.Diff.Sides[0].Find != "saved" || !reflect.DeepEqual(changed.Diff.Revealed, earlier.Revealed) {
+		t.Fatal("diff visit", changed.Diff)
+	}
+	if _, ok = changed.AtViewport(compare); ok || changed.Revisit(compare).Reposition {
+		t.Fatal("same diff moved")
+	}
+	restored := d.Revisit(compare)
+	if !restored.Reposition || restored.Reveal || restored.Reading.Diff.Y != 0 || restored.Reading.Diff.Sides[0].Find != "current" {
+		t.Fatal("diff restore", restored)
+	}
+	changed.Diff.Sides[1].Selections[0].Head = 0
+	if compare.Reading().Diff.Sides[1].Selections[0].Head != 1 || earlier.Y != 0 {
+		t.Fatal("shared diff viewport")
+	}
+	d.DiffDigest = "other"
+	if _, ok = d.AtViewport(compare); ok || d.Revisit(compare).Reposition {
+		t.Fatal("changed patch borrowed another visit")
+	}
+}

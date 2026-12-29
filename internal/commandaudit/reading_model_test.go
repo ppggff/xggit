@@ -258,6 +258,16 @@ var readingEdges = map[string][]string{
 	"history/visit_window.go:WithVisitSelection":                   {"Clearing", "WithRow", "WithHiddenCursor", "Adding", "Remapped", "VisitCursor"},
 	"history/visit_window.go:VisitChanged":                         {"FilterQuery", "DeepEqual", "AppliedRange", "Dynamic", "SameScope"},
 	"history/visit_window.go:WithVisitWindow":                      {"WithRowsOf", "WithQuery", "WithStart", "WithMore", "WithCanFold", "WithFolds"},
+	"navigation.go:visitDocuments":                                 {"Model", "restoreUnfinished", "Pending", "Visiting", "ID", "Location", "CommitID", "bodyCheckpointTarget", "readVerifiedDocumentsFields"},
+	"navigation.go:departingViewport":                              {"visitDocuments", "AtViewport", "writeVerifiedDocumentsFields"},
+	"navigation_receipts.go:projectTrail":                          {"FirstDestination", "Contains", "Leaving", "pushVisit", "navigationSnapshot"},
+	"navigator/reading_stop.go:Leaving":                            {"IndexAt", "At", "Replaced"},
+	"body/pose.go:AtViewport":                                      {"placed", "documentPositions"},
+	"body/pose.go:Revisit":                                         {"Reading", "placed", "documentPositions"},
+	"body/pose.go:documentPositions":                               {"ReadingDigests", "HasSource", "HasPatch"},
+	"body/pose.go:placed":                                          {"samePlacement", "sameDiffPlacement", "Placed"},
+	"detail_requests.go:readCommandDetail":                         {"prepareDetailRead", "KeepsReading", "capturePage", "beginDetailRead"},
+	"detail/read.go:KeepsReading":                                  {"HeadScopedTarget"},
 	"navigation.go:freezeVisit":                                    {"Freeze", "Visiting", "capturePage"},
 	"navigation.go:shareVisitTips":                                 {"shareFrozenTips"},
 	"navigation.go:shareWindow":                                    {"ShareWindow", "Series"},
@@ -788,7 +798,7 @@ var readingEdges = map[string][]string{
 	"page_checkpoint.go:captureReadingDestination":          {"persistentTarget", "saveTarget"},
 	"page_checkpoint.go:installReadingDestination":          {"target", "installTarget"},
 	"page_visits.go:currentVisit":                           {"persistentTarget", "WithComparison", "SelectedIDs"},
-	"page_visits.go:applyVisit":                             {"installTarget", "Restored", "Stop", "Return", "InPage", "Outcome", "VisitKind", "WithVisitWindow", "WithVisitSelection", "publishReadLifecycle", "restoreHistoryWindow", "revealVisitedCommit"},
+	"page_visits.go:applyVisit":                             {"installTarget", "Restored", "Stop", "Return", "InPage", "Outcome", "VisitKind", "WithVisitWindow", "WithVisitSelection", "publishReadLifecycle", "restoreHistoryWindow", "revealVisitedCommit", "Leaving", "visitDocuments", "Revisit", "installReadingPosition"},
 	"navigator/trail.go:Same":                               {"SameTarget", "FilterQuery"},
 	"navigator/trail.go:SameTarget":                         {"SameHeadScopedTarget"},
 	"navigator/trail.go:Push":                               {"Stop", "Same", "FilledBy", "Replaced"},
@@ -844,6 +854,9 @@ var readingEdges = map[string][]string{
 func auditReadingFunc(name string, fn *ast.FuncDecl) []string {
 	key := name + ":" + fn.Name.Name
 	var bad []string
+	if key == "page_visits.go:applyVisit" && !visitPlacementInPublication(fn.Body) {
+		bad = append(bad, "reading position outside accepted visit")
+	}
 	if key == "navigation.go:pushVisit" && !strings.Contains(nodePublicationText(fn.Body), "return navigator.PushReading(n, v, freezeVisit, shareWindow)") {
 		bad = append(bad, "visit escapes snapshot and window sharing")
 	}
@@ -997,6 +1010,62 @@ func auditReadingFunc(name string, fn *ast.FuncDecl) []string {
 	}
 	return bad
 }
+
+// The visit route may use the same installation primitive as a line
+// request, but only in the accepted publication and for the verified stop.
+func visitPlacementInPublication(body *ast.BlockStmt) bool {
+	var admitted *ast.BlockStmt
+	installs := 0
+	for n := range ast.Preorder(body) {
+		c, ok := n.(*ast.CallExpr)
+		if !ok {
+			continue
+		}
+		switch callName(c.Fun) {
+		case "p.installReadingPosition":
+			installs++
+		case "a.publishReadLifecycle":
+			if len(c.Args) == 5 && literal(c.Args[1]) == "navigation.applied" {
+				if fn, ok := c.Args[4].(*ast.FuncLit); ok {
+					admitted = fn.Body
+				}
+			}
+		}
+	}
+	if installs != 1 || admitted == nil {
+		return false
+	}
+	for _, stmt := range admitted.List {
+		same, ok := stmt.(*ast.IfStmt)
+		if !ok || nodePublicationText(same.Cond) != "plan.Same" {
+			continue
+		}
+		for _, inner := range same.Body.List {
+			checked, ok := inner.(*ast.IfStmt)
+			if ok && checked.Init != nil && nodePublicationText(checked.Init) == "docs, ok := visitDocuments(p, v.Saved)" && nodePublicationText(checked.Cond) == "ok" &&
+				len(checked.Body.List) == 1 && nodePublicationText(checked.Body.List[0]) == "p.installReadingPosition(docs.Revisit(p.fileBody))" {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func TestVisitPlacementRejectsBypasses(t *testing.T) {
+	const install = "p.installReadingPosition(docs.Revisit(p.fileBody))"
+	const checked = "if plan.Same {if docs,ok:=visitDocuments(p,v.Saved);ok{" + install + "}}"
+	const valid = `a.publishReadLifecycle(e,"navigation.applied",before,after,func(){` + checked + "})"
+	for i, sample := range []string{valid, checked, valid + ";" + install, strings.Replace(valid, "navigation.applied", "page.created", 1), strings.Replace(valid, "v.Saved", "foreign", 1), strings.Replace(valid, install, "go "+install, 1)} {
+		block, err := parser.ParseFile(token.NewFileSet(), "visit.go", "package app\nfunc applyVisit(){"+sample+"}", 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if visitPlacementInPublication(block.Decls[0].(*ast.FuncDecl).Body) != (i == 0) {
+			t.Fatal(sample)
+		}
+	}
+}
+
 func TestReadingArchitecture(t *testing.T) {
 	root, err := FindRoot(".")
 	if err != nil {
@@ -1370,6 +1439,14 @@ func TestReadingArchitectureRejectsBypasses(t *testing.T) {
 		{"sidebar/cursor.go", `func EffectiveCursor(){RowKey(first)}`},
 		{"sidebar/cursor.go", `func CursorIndex(){_ = row.Target==key}`},
 		{"sidebar_commands.go", `func applySidebarInteraction(){e.Kernel.Commit(g,effects,install)}`},
+		{"navigation.go", `func visitDocuments(){p.ID();p.CommitID();readVerifiedDocumentsFields(saved.Reading)}`},
+		{"navigation.go", `func departingViewport(){AtViewport();writeVerifiedDocumentsFields()}`},
+		{"navigation_receipts.go", `func projectTrail(){FirstDestination();Contains();pushVisit();navigationSnapshot()}`},
+		{"navigator/reading_stop.go", `func Leaving(){IndexAt();At();Push()}`},
+		{"body/pose.go", `func Revisit(){Reading();placed()}`},
+		{"body/pose.go", `func documentPositions(){HasSource();HasPatch()}`},
+		{"body/pose.go", `func placed(){samePlacement();Placed()}`},
+		{"detail_requests.go", `func readCommandDetail(){prepareDetailRead();capturePage();beginDetailRead()}`},
 		{"navigation_receipts.go", `func consumeNavigationReceipt(){ switch fact.Kind { case "reading.failed": a.updateNavigationReading(n,s,p) } }`},
 		{"body/selection.go", `func SelectionRead(){v.FileRequest();reader.Select();_ = detailread.FileRequest{}}`},
 	} {

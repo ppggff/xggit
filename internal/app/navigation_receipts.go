@@ -143,8 +143,12 @@ func (a *App) navigationEffectPage(t cmdkernel.Target) (*session, *page) {
 }
 func (a *App) projectTrail(n *navigationProjection, s *session, p *page) {
 	if n.received.FirstDestination() {
-		if s.navigation.Len() == 0 && n.owner == s && n.origin.Page != nil && s.pages.Contains(n.origin.Page) {
-			s.navigation = pushVisit(s.navigation, n.origin)
+		if n.owner == s && n.origin.Page != nil && s.pages.Contains(n.origin.Page) {
+			if s.navigation.Len() == 0 {
+				s.navigation = pushVisit(s.navigation, n.origin)
+			} else {
+				s.navigation = navigator.Leaving(s.navigation, n.origin.Page, p, departingViewport)
+			}
 		}
 	}
 	s.navigation = pushVisit(s.navigation, navigationSnapshot(p))

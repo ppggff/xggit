@@ -4,9 +4,9 @@ package app
 // keep loaded view state alive. Closing a tab removes its trail entries.
 
 import (
-	"xggit/internal/feature/navigator"
-
+	"xggit/internal/feature/body"
 	"xggit/internal/feature/history"
+	"xggit/internal/feature/navigator"
 	"xggit/internal/gitread"
 )
 
@@ -14,6 +14,33 @@ import (
 // this application's page, saved workspace and immutable history series.
 type visit = navigator.ReadingStop[*page, savedPage, history.Series]
 type navigation = navigator.Trail[*page, visit]
+
+// A frozen reading can only move inside the same installed document.
+// Pending transitions still own the identity of their original checkpoint.
+func visitDocuments(p *page, saved *savedPage) (body.Documents, bool) {
+	if saved == nil || saved.Reading == nil || p.repo == nil || p.fileBody.Model() == nil || p.restoreUnfinished() || p.detail.Pending() || p.compare.Visiting() ||
+		p.ID() != saved.PageID || p.repo.Location() != saved.Path || p.CommitID() != saved.Commit || p.bodyCheckpointTarget() != saved.bodyCheckpointTarget() {
+		return body.Documents{}, false
+	}
+	return readVerifiedDocumentsFields(saved.Reading), true
+}
+
+// A line reveal reaches its actual position during layout, after the visit
+// was recorded. The handoff captures the validated pose before losing focus.
+func departingViewport(p *page, saved *savedPage) *savedPage {
+	prior, ok := visitDocuments(p, saved)
+	if !ok {
+		return saved
+	}
+	docs, moved := prior.AtViewport(p.fileBody)
+	if !moved {
+		return saved
+	}
+	next, reading := *saved, *saved.Reading
+	writeVerifiedDocumentsFields(&reading, docs)
+	next.Reading = &reading
+	return &next
+}
 
 // The workspace remains opaque to the trail. Detach request headers
 // before sharing a tip slice on a provisional restore snapshot.

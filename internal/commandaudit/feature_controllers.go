@@ -1219,6 +1219,7 @@ var openings = map[string][]string{
 	"xggit/internal/feature/sidebar.ReferenceOrder":   {"feature/sidebar/references.go:*ReferenceCache.Order"},
 	"xggit/internal/feature/navigator.ReleaseWindows": {"app/navigation.go:releaseSupersededWindows"},
 	"xggit/internal/feature/navigator.ShareWindow":    {"app/navigation.go:shareWindow"},
+	"xggit/internal/feature/navigator.Leaving":        {"app/navigation_receipts.go:*App.projectTrail", "app/page_visits.go:*App.applyVisit"},
 	"xggit/internal/feature/navigator.PushReading":    {"app/navigation.go:pushVisit"},
 	"xggit/internal/feature/navigator.RebindTrail":    {"app/navigator_checkpoint.go:restoreTrail"},
 	"xggit/internal/feature/navigator.NewBuilder":     {"app/navigator_sources.go:*App.collectNavigatorSources"},

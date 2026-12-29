@@ -32,6 +32,26 @@ func (v ReadingStop[O, S, W]) Stop() Stop[O] {
 	return Stop[O]{Page: v.Page, Commit: v.Commit.OID, Target: v.ReadingTarget, Start: v.Start, Query: v.Query}
 }
 
+// Leaving refreshes only the current stop, inside an accepted page switch.
+// Changing a viewport is neither a new visit nor a reason to trim forward history.
+func Leaving[O comparable, S, W any](trail Trail[O, ReadingStop[O, S, W]], from, to O, capture func(O, *S) *S) Trail[O, ReadingStop[O, S, W]] {
+	i, ok := trail.IndexAt(0)
+	var absent O
+	if !ok || from == absent || from == to {
+		return trail
+	}
+	v := trail.At(i)
+	if v.Page != from || v.Saved == nil {
+		return trail
+	}
+	saved := capture(from, v.Saved)
+	if saved == v.Saved {
+		return trail
+	}
+	v.Saved = saved
+	return trail.Replaced(i, v)
+}
+
 type SavedReading struct {
 	Commit, Cursor string
 	Target         readtarget.ReadingTarget

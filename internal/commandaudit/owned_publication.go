@@ -230,5 +230,5 @@ var publicationAccess = map[string]hostAction{
 	"releaseHiddenTag":        {receiver: "App", callers: []string{"app/workspace_frame.go:*App.endWorkspaceFrame"}},
 
 	// Only the checked opening or activation may install a planned position.
-	"installReadingPosition": {receiver: "page", callers: []string{"app/reading_target.go:*App.activateReadingTarget", "app/reading_target.go:*App.openPreparedReading"}},
+	"installReadingPosition": {receiver: "page", callers: []string{"app/reading_target.go:*App.activateReadingTarget", "app/reading_target.go:*App.openPreparedReading", "app/page_visits.go:*App.applyVisit"}},
 }
