@@ -65,3 +65,36 @@ func TestFormVisibilityDoesNotConsultUnrelatedOwners(t *testing.T) {
 		t.Fatal("context")
 	}
 }
+
+// New built-in forms can share field names with unrelated page or editor
+// settings. A draft and a user's explicit choice have separate lifetimes.
+func TestPrefillValidatesNormalizedChoicesWithoutReplacingCommandSeeds(t *testing.T) {
+	c := FormContext{HasPage: true}
+	params := []feature.Parameter{
+		{Name: "kind", Enum: []string{"author"}, Required: true},
+		{Name: "direction", Enum: []string{"next", "previous"}, Required: true},
+		{Name: "panel", Enum: []string{"commands", "settings"}},
+		{Name: "tree", Enum: []string{"sidebar", "files"}},
+		{Name: "context", Enum: []string{"one", "two"}},
+	}
+	got := c.Prefill(params, func(v map[string]string) {
+		v["panel"] = "commands"
+		v["tree"] = ""
+		v["kind"] = "作者"
+	}, func(v map[string]string) { v["context"] = "other" }, func(v map[string]string) {
+		if v["kind"] != "author" || v["context"] != "other" {
+			t.Fatal(v)
+		}
+		v["context"] = "two"
+	})
+	if len(got) != 4 || got["kind"] != "author" || got["panel"] != "commands" || got["tree"] != "" || got["context"] != "two" {
+		t.Fatal("command, normalized or deliberately empty value lost", got)
+	}
+	if _, ok := got["direction"]; ok {
+		t.Fatal("required choice silently selected", got)
+	}
+	got = c.Prefill(params, nil, nil, func(v map[string]string) { v["context"] = "other" })
+	if _, ok := got["context"]; ok || got["tree"] != "sidebar" {
+		t.Fatal("invalid final choice or valid common fallback", got)
+	}
+}

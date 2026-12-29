@@ -37883,8 +37883,8 @@
     },
     "internal/feature/palette/defaults.go:FormContext.Prefill": {
       "kind": "execution",
-      "digest": "55af593f5ba9eebc16fbe8a87bc2703ef5ab63eec51254066fd6e786bf1c474a",
-      "reason": "按现场、声明初值、全局以及命令覆盖次序填充临时表，表达式模式开始空条件，最终限定为原参数清单。恢复不重放预填。"
+      "digest": "6b7ff39c57986be89c19662dd816dab21d06171ccde7c0567ec8b68d02017fb4",
+      "reason": "仅为新开的内置表单生成字段。先读取现场与命令初值，表达式开始空条件。公共选项只填空缺，命令可最终覆盖或清除。限定声明参数并规范化后丢弃越界枚举，不代用户选择。显式编辑仍独立校验，草稿恢复不重放预填。"
     },
     "internal/feature/palette/defaults.go:LibraryDefaults": {
       "kind": "execution",

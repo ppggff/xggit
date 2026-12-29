@@ -6,6 +6,7 @@ import (
 	"slices"
 	"testing"
 
+	"xggit/internal/cmdexec"
 	"xggit/internal/feature"
 	"xggit/internal/feature/sequence"
 )
@@ -131,6 +132,9 @@ func TestDeclaredFormsUseDetachedDefaultsAndSuggestions(t *testing.T) {
 				t.Fatal(d.ID, err)
 			}
 			for _, param := range d.Parameters {
+				if value := fields[param.Name]; value != "" && len(param.Enum) != 0 && !slices.Contains(param.Enum, value) {
+					t.Errorf("%s.%s has invalid default %q", d.ID, param.Name, value)
+				}
 				delete(fields, param.Name)
 				if !d.form.visible.Shows(param.Name, untouched, a.panelList) && submitted[param.Name] != nil {
 					t.Fatalf("%s submits hidden field %s", d.ID, param.Name)
@@ -158,5 +162,65 @@ func TestDeclaredFormsUseDetachedDefaultsAndSuggestions(t *testing.T) {
 				t.Fatal("form changed its defaults, executed a command or switched repository", d.ID)
 			}
 		}
+	}
+}
+
+func TestNewCommandFormsKeepOnlyValidEnumDefaults(t *testing.T) {
+	a, _, _, _ := keyboardFixture(t)
+	for _, tc := range []struct {
+		id, field, old, want, choice string
+		required                     bool
+	}{
+		{"automation.report", "kind", "commit", "", "show", true},
+		{"commands.definition.new", "kind", "commit", "", "preset", true},
+		{"interface.zoom", "direction", "all", "", "in", true},
+		{"theme.role.move", "direction", "all", "", "next", true},
+		{"panel.close", "panel", "sidebar", "commands", "settings", true},
+		{"history.find", "direction", "all", "", "previous", false},
+		{"reader.control", "direction", "all", "", "next", false},
+	} {
+		t.Run(tc.id, func(t *testing.T) {
+			openTestPanel(t, a, "commands.open", formExample{Target: tc.id})
+			d, ok := findCommand(tc.id)
+			if !ok || a.commandPanel.ID() != tc.id || a.commandPanel.Value(tc.field) != tc.want {
+				t.Fatal("new form", a.commandPanel.ID(), a.commandPanel.Values())
+			}
+			submission := func() (any, error) {
+				t.Helper()
+				raw := a.panelCommandArguments(d.UICommandSpec)
+				var args map[string]any
+				if err := json.Unmarshal(raw, &args); err != nil {
+					t.Fatal(err)
+				}
+				_, err := parseCommandArguments(d, raw)
+				return args[tc.field], err
+			}
+			value, err := submission()
+			if tc.required {
+				if value != tc.want || (err != nil) != (tc.want == "") {
+					t.Fatal("required choice must match the form and be filled before execution", value, err)
+				}
+			} else if value != nil {
+				t.Fatal("optional direction should be omitted", value)
+			}
+
+			fields := []cmdexec.FormField{{Name: tc.field, Value: tc.choice}}
+			if tc.id == "reader.control" {
+				fields = append(fields, cmdexec.FormField{Name: "scope", Value: "page"}, cmdexec.FormField{Name: "mode", Value: "find.move"})
+			}
+			auxiliaryRun(t, a, "commands.form", formExample{Mode: "edit", Fields: fields})
+			if value, err = submission(); err != nil || value != tc.choice {
+				t.Fatal("explicit choice", value, err)
+			}
+
+			saved := a.snapshotCommandPanel()
+			saved.Values[tc.field] = tc.old
+			want := maps.Clone(saved.Values)
+			b := &App{prefs: defaults()}
+			b.restoreCommandPanel(saved)
+			if got := b.snapshotCommandPanel(); !got.Open || got.ID != tc.id || !maps.Equal(got.Values, want) || b.commands.Count() != 0 {
+				t.Fatal("restoration changed or replayed the draft", got.Values)
+			}
+		})
 	}
 }

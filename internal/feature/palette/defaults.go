@@ -1,6 +1,7 @@
 package palette
 
 import (
+	"slices"
 	"strconv"
 	"xggit/internal/connectionform"
 	"xggit/internal/feature"
@@ -26,7 +27,8 @@ type FormContext struct {
 // The final command pass may clear unrelated defaults, including credentials
 // for a different source. Restoring a saved form skips both passes.
 func (c FormContext) Prefill(parameters []feature.Parameter, initial, defaults, normalize func(map[string]string)) map[string]string {
-	v := map[string]string{}
+	// A page supplies twenty-two common fields before command defaults.
+	v := make(map[string]string, 22)
 	if c.HasRepository {
 		v["repository"] = c.Repository
 	}
@@ -40,18 +42,45 @@ func (c FormContext) Prefill(parameters []feature.Parameter, initial, defaults, 
 	if initial != nil {
 		initial(v)
 	}
-	if c.HasPage {
-		v["context"] = c.Context
+
+	// Common fields are fallbacks. A command may already have supplied
+	// a more specific value, including an intentionally empty one.
+	fallback := func(name, value string) {
+		if _, set := v[name]; !set {
+			v[name] = value
+		}
 	}
-	v["host"], v["user"], v["port"] = c.Server.Host, c.Server.User, c.Server.Port
-	v["git"], v["python"], v["adapter"] = c.Server.Git, c.Server.Python, c.Server.Adapter
-	v["executable"] = c.Executable
-	v["direction"], v["tabWidth"], v["whitespace"] = "all", strconv.Itoa(c.TabWidth), strconv.FormatBool(c.Whitespace)
-	v["visible"], v["expanded"], v["panel"], v["tree"] = "true", "true", "sidebar", "sidebar"
+	if c.HasPage {
+		fallback("context", c.Context)
+	}
+	fallback("host", c.Server.Host)
+	fallback("user", c.Server.User)
+	fallback("port", c.Server.Port)
+	fallback("git", c.Server.Git)
+	fallback("python", c.Server.Python)
+	fallback("adapter", c.Server.Adapter)
+	fallback("executable", c.Executable)
+	fallback("direction", "all")
+	fallback("tabWidth", strconv.Itoa(c.TabWidth))
+	fallback("whitespace", strconv.FormatBool(c.Whitespace))
+	fallback("visible", "true")
+	fallback("expanded", "true")
+	fallback("panel", "sidebar")
+	fallback("tree", "sidebar")
 	if defaults != nil {
 		defaults(v)
 	}
-	return FormValues(parameters, v, false, normalize)
+	// Names such as "kind" and "direction" have different domains in
+	// different commands. Only a normalized, declared choice may be seeded.
+	out := FormValues(parameters, v, false, normalize)
+	for _, p := range parameters {
+		if len(p.Enum) > 0 {
+			if value := out[p.Name]; value != "" && !slices.Contains(p.Enum, value) {
+				delete(out, p.Name)
+			}
+		}
+	}
+	return out
 }
 
 func LibraryDefaults(v map[string]string, l Library, filter bool) {
