@@ -38,6 +38,8 @@ python3 scripts/test-release-profile.py
 
 准备提交时保留完整的回归检查。分析慢用例时用 `./scripts/go.sh test -count=1 -json` 重新运行，保留 Go 构建缓存。先按顶层用例找出耗时集中的部分，再检查外部进程、等待和样例准备。父子用例不要重复计时。并行子用例可以在父函数返回后执行，比较这类改动时看同一组用例的包耗时。
 
+准备大量文件或长历史的只读 Git 测试时，可参考 `TestLargeMergeStatisticsParityAndValidatedReuse`，在独立临时仓库用 `git fast-import` 一次写入所需提交。需要已展开工作区时，再按同一棵树填充索引和文件。更换准备方式前后可用 `git rev-parse`、`git ls-files -s -z` 和 `git diff --numstat -z` 核对树、索引及含特殊字符的路径。测试 Git 写入过程本身时保留原始写入步骤。
+
 精简测试时，先核对操作、初始状态、故障条件和断言。相同准备可以合并，写入仍使用独立仓库和状态目录。对照两版的测试名、跳过项和原有断言。生产代码没变时，用相同的 `-coverpkg` 范围和 `-covermode=set -coverprofile=文件名` 逐块比较命中位置，防止总百分比掩盖丢失的路径。
 
 提交交互改动前还要运行两项命令边界检查。

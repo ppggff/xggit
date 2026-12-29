@@ -4,6 +4,7 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
+	"go/types"
 	"maps"
 	"os"
 	"path/filepath"
@@ -334,5 +335,27 @@ func TestRewriteTouchesOnlyCarriedEntries(t *testing.T) {
 	}
 	if _, err := rewrite(text, []Carried{{"a:y", "a:z", "9", "2"}}); err == nil {
 		t.Error("accepted an unexpected digest")
+	}
+}
+
+func TestEmbeddedFieldKeysFollowJSONVisibility(t *testing.T) {
+	// A declaration mismatch may stop a package comparison before it reaches
+	// the embedded fields. Exercise those keys independently of traversal order.
+	src := "package p\ntype Detail struct{ Note string }\ntype Label string\ntype private int\ntype item struct { *Detail; Label; private }"
+	fs := token.NewFileSet()
+	file, err := parser.ParseFile(fs, "item.go", src, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	info := &types.Info{Types: make(map[ast.Expr]types.TypeAndValue)}
+	if _, err := new(types.Config).Check("p", fs, []*ast.File{file}, info); err != nil {
+		t.Fatal(err)
+	}
+	s := sources{infos: []*types.Info{info}}
+	fields := file.Decls[3].(*ast.GenDecl).Specs[0].(*ast.TypeSpec).Type.(*ast.StructType).Fields.List
+	for i, want := range []string{"embedded ", "Label,", ""} {
+		if keys := s.jsonKeys(fields[i]); !slices.Equal(keys, []string{want}) {
+			t.Fatalf("field %d: got %q, want %q", i, keys, want)
+		}
 	}
 }

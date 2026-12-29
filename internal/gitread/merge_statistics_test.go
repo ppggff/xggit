@@ -4,34 +4,48 @@ import (
 	"context"
 	"fmt"
 	"os"
-	"path/filepath"
+	"os/exec"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 )
 
 func TestLargeMergeStatisticsParityAndValidatedReuse(t *testing.T) {
 	dir, g := fixture(t)
-	for i := 0; i < 4; i++ {
-		if err := os.Mkdir(filepath.Join(dir, fmt.Sprintf("d%d", i)), 0700); err != nil {
-			t.Fatal(err)
+	// Import both revisions in a single pack. A normal commit can start
+	// detached maintenance that races the next add in this large fixture.
+	var stream strings.Builder
+	writeBlob := func(path, text string) {
+		fmt.Fprintf(&stream, "M 100644 inline %q\ndata %d\n%s\n", path, len(text), text)
+	}
+	for change, message := range []string{"base\n", "changed\n"} {
+		fmt.Fprintf(&stream, "commit refs/heads/main\ncommitter Test <test@example.test> %d +0000\ndata %d\n%s\n", 1700000000+change, len(message), message)
+		extra := ""
+		if change == 1 {
+			extra = "added\n"
 		}
+		for i := range 1030 {
+			writeBlob(fmt.Sprintf("d%d/f%04d", i%4, i), fmt.Sprintf("unique entry %d\n%sunchanged\n", i, extra))
+		}
+		if change == 0 {
+			writeBlob("d0/old\tname", "rename\n")
+			writeBlob("d1/binary", "\x00before")
+		} else {
+			stream.WriteString("R \"d0/old\\tname\" \"d2/new\\nname\"\n")
+			writeBlob("d1/binary", "\x00after")
+		}
+		stream.WriteByte('\n')
 	}
-	for i := 0; i < 1030; i++ {
-		write(t, dir, fmt.Sprintf("d%d/f%04d", i%4, i), fmt.Sprintf("unique entry %d\nunchanged\n", i))
+	importer := exec.CommandContext(t.Context(), "git", "-C", dir, "fast-import", "--quiet")
+	importer.Env = append(os.Environ(), "GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL=/dev/null")
+	importer.Stdin = strings.NewReader(stream.String())
+	if out, err := importer.CombinedOutput(); err != nil {
+		t.Fatalf("import merge fixture: %v %s", err, out)
 	}
-	write(t, dir, "d0/old\tname", "rename\n")
-	write(t, dir, "d1/binary", "\x00before")
-	g("add", ".")
-	g("commit", "-qm", "base")
-	old := g("rev-parse", "HEAD")
-	for i := 0; i < 1030; i++ {
-		write(t, dir, fmt.Sprintf("d%d/f%04d", i%4, i), fmt.Sprintf("unique entry %d\nadded\nunchanged\n", i))
-	}
-	g("mv", "d0/old\tname", "d2/new\nname")
-	write(t, dir, "d1/binary", "\x00after")
-	g("add", ".")
-	g("commit", "-qm", "changed")
+	g("read-tree", "HEAD")
+	g("checkout-index", "--all")
+	old := g("rev-parse", "HEAD^")
 	ctx := context.Background()
 	repo, err := Open(ctx, dir)
 	if err != nil {

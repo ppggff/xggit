@@ -400,19 +400,27 @@ func TestAFolderThatDisappearsLosesItsSelection(t *testing.T) {
 func TestOrder(t *testing.T) {
 	h, _ := shown(t)
 	all := h.engine.listing.entries
-	h.engine.listing.entries = append(all, gitread.RepositoryDirectory{Name: "ALPHA", Modified: 1560000000}, gitread.RepositoryDirectory{Name: "old"})
 	i := slices.IndexFunc(all, func(e gitread.RepositoryDirectory) bool { return e.Name == "link" })
+	if i < 0 {
+		t.Fatal("missing link in test listing")
+	}
 	all[i].Modified = 1700000000
+	h.engine.listing.entries = append(all, gitread.RepositoryDirectory{Name: "ALPHA", Modified: 1560000000}, gitread.RepositoryDirectory{Name: "old"})
 	before, was := h.engine.listing, slices.Clone(h.engine.listing.entries)
-	for order, want := range map[string][]string{
-		"name-asc":      {"ALPHA", "Alpha", "beta", "link", "old"},
-		"name-desc":     {"old", "link", "beta", "Alpha", "ALPHA"},
-		"modified-asc":  {"ALPHA", "Alpha", "beta", "link", "old"},
-		"modified-desc": {"link", "beta", "ALPHA", "Alpha", "old"},
+	// Start each time sort from a known order. An entry without a timestamp
+	// must end up last whether it started at the end or at the front.
+	for _, step := range []struct {
+		order string
+		want  []string
+	}{
+		{"name-asc", []string{"ALPHA", "Alpha", "beta", "link", "old"}},
+		{"modified-asc", []string{"ALPHA", "Alpha", "beta", "link", "old"}},
+		{"name-desc", []string{"old", "link", "beta", "Alpha", "ALPHA"}},
+		{"modified-desc", []string{"link", "beta", "ALPHA", "Alpha", "old"}},
 	} {
-		h.ask(t, "sort", `"target":"`+order+`"`)
-		if r := h.engine.Report(h); !slices.Equal(r.Names, want) || r.Sort != order {
-			t.Error(order, r.Names)
+		h.ask(t, "sort", `"target":"`+step.order+`"`)
+		if r := h.engine.Report(h); !slices.Equal(r.Names, step.want) || r.Sort != step.order {
+			t.Errorf("%s: got %v, want %v", step.order, r.Names, step.want)
 		}
 	}
 	if !slices.Equal(before.entries, was) {

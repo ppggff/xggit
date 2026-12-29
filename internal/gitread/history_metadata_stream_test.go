@@ -185,3 +185,30 @@ func TestHistoryMetadataLiteralScopeAndFallback(t *testing.T) {
 		}
 	}
 }
+
+func TestCombinedHistoryRejectsPartialMatchesOnRefFailure(t *testing.T) {
+	id := strings.Repeat("a", 40)
+	failure := errors.New("refs unavailable")
+	binding := NewBinding(Executor{})
+	binding.runner = fakeGitRunner{
+		stream: func(_ context.Context, q gitQuery, parse func(io.Reader) error) gitResult {
+			if q.Operation != "log" {
+				t.Fatalf("unexpected traversal %s", q.Operation)
+			}
+			return gitResult{Err: parse(strings.NewReader(id + "\x00"))}
+		},
+		run: func(_ context.Context, q gitQuery) gitResult {
+			if q.Operation != "for-each-ref" {
+				t.Fatalf("unexpected read %s", q.Operation)
+			}
+			return gitResult{Err: failure}
+		},
+	}
+	// A commit matched the earlier traversals. A failed reference lookup
+	// must still fail the combined query instead of returning a partial index.
+	query := Query{Tips: []string{id}, Kind: "提交", Text: "needle"}
+	got, err := (&Repo{Head: id}).HistoryIndex(WithBinding(t.Context(), binding), query)
+	if got != nil || !errors.Is(err, failure) {
+		t.Fatalf("got index %v and error %v", got, err)
+	}
+}
