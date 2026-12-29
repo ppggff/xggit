@@ -113,25 +113,18 @@ func (p *page) saveWaitingBlame(v *savedPage) {
 }
 
 func (a *App) blameColumnsState(p *page) *feature.ColumnsState {
-	if p.Kind() != pagekind.Blame {
-		return nil
-	}
-	return feature.NewColumnsState(tablecolumns.Columns(a.tabLayouts[p.Kind()].Primary))
+	return blame.PageColumns(p.Kind(), tablecolumns.Columns(a.tabLayouts[p.Kind()].Primary))
 }
 
 // blameNavigationState is nil for other pages.
 func (a *App) blameNavigationState(p *page) *blame.Navigation {
-	if p.Kind() != pagekind.Blame {
-		return nil
-	}
-	v := p.blame.Navigation(resultProjectionToken(p), resultSelectionToken(p))
-	for _, e := range a.commands.All() {
-		if opensFromBlame(e, p) {
-			v.OpeningCommit, v.OpenRequestID = locateOf(e).oid, e.Result.RequestID
-			break
+	return p.blame.PageNavigation(p.Kind(), func() (string, string) { return resultProjectionToken(p), resultSelectionToken(p) }, func(yield func(string, string) bool) {
+		for _, e := range a.commands.All() {
+			if opensFromBlame(e, p) && !yield(locateOf(e).oid, e.Result.RequestID) {
+				return
+			}
 		}
-	}
-	return v
+	})
 }
 
 func (p *page) installBlameState(next blame.State) { p.blame = next }

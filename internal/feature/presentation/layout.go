@@ -111,3 +111,27 @@ func (v ListAccess) Plan(read func() (feature.PresentationSummary, func())) (bef
 	before, after = Top(at)
 	return before, after, move, nil
 }
+
+// Resize validates the visible divider before updating its raw value. An
+// inherited split remains unset when a different divider is changed.
+func (r ResizeRequest) Resize(v *PaneSizes, parts Parts) (before, after feature.PresentationSummary, err error) {
+	before, after, err = r.Change(v.Size(r.Panel), parts)
+	if err != nil {
+		return
+	}
+	switch r.Panel {
+	case "search-results":
+		v.PaneSplit = after.Size
+	case "diff-sides":
+		v.DiffSplit = after.Size
+	case "commit-info":
+		v.CommitInfoHeight = after.Size
+	case "sidebar":
+		v.Sidebar = after.Size
+	case "history":
+		v.History = after.Size
+	case "files":
+		v.Files = after.Size
+	}
+	return
+}

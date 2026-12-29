@@ -150,7 +150,7 @@ func BenchmarkFrameHistoryToken(b *testing.B) {
 	for i := range tips {
 		tips[i] = fmt.Sprintf("%040x", i)
 	}
-	a.prefs.Searches = map[string][]search.Record{recordKey(p.repo): {
+	a.prefs.Searches = map[string][]search.Record{p.repo.Identity(): {
 		{Query: gitread.Query{Tips: tips, Text: "fix"}},
 		{Query: gitread.Query{Tips: tips, Text: "merge"}},
 	}}

@@ -184,7 +184,7 @@ func TestTaskGitExecutorSnapshotSurvivesConfigurationChangeAndChaining(t *testin
 func TestMarkdownResourceUsesCapturedGitExecutor(t *testing.T) {
 	missing := filepath.Join(t.TempDir(), "missing-git")
 	repo := &gitread.Repo{Path: t.TempDir()}
-	lifetime, err := previewexec.New(repo, gitread.NewBinding(gitread.Executor{Executable: missing}), strings.Repeat("a", 40), "README.md", nil)
+	lifetime, err := previewexec.New(repo, gitread.NewBinding(gitread.Executor{Executable: missing}), previewexec.Document{Revision: strings.Repeat("a", 40), Path: "README.md", HasSource: true}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

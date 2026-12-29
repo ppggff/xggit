@@ -64,3 +64,10 @@ func (s State) LimitedQuery(filters, ids int) (gitread.Query, bool) {
 	q, ok := s.query.LimitLists(filters, ids)
 	return q.Clone(), ok
 }
+
+// ReplayQuery restores both the applied history request and its draft on
+// a new page without issuing an edit or repeating the original submission.
+func (s State) ReplayQuery(q gitread.Query) State {
+	s = s.WithQuery(q)
+	return s.WithDraft(s.Draft().Show(s.Query())).WithFollow(s.Criteria().Follow)
+}

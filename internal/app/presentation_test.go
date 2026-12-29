@@ -150,10 +150,10 @@ func TestMetadataTooltipTimes(t *testing.T) {
 		}
 	}
 	co := gitread.Commit{Author: "Alice", Time: now.Unix() - 3600}.WithIdentity(gitread.CommitIdentity{Email: "a@test", Committer: "Bob", CommitterEmail: "b@test", CommitTime: now.Unix() - 60})
-	if got := personTooltip(co); !strings.Contains(got, "Alice <a@test>") || !strings.Contains(got, "Bob <b@test>") {
+	if got := english.History().Person(co); !strings.Contains(got, "Alice <a@test>") || !strings.Contains(got, "Bob <b@test>") {
 		t.Fatal(got)
 	}
-	if got := dateTooltip(co, now); !strings.Contains(got, "1小时前") || !strings.Contains(got, "1分钟前") {
+	if got := english.History().Date(co, now); !strings.Contains(got, "1小时前") || !strings.Contains(got, "1分钟前") {
 		t.Fatal(got)
 	}
 }
@@ -205,7 +205,7 @@ func TestConditionSummaryGroupsReferenceLabels(t *testing.T) {
 		nextQuery.Kind = "提交信息"
 		p.timeline = p.timeline.WithQuery(nextQuery)
 	}
-	got := history.SummarizeConditions(p.timeline.PageFilters(p.Kind(), localeText(nil)), localeText(nil))
+	got := history.SummarizeConditions(p.timeline.PageFilters(p.Kind(), english.Text(nil)), english.Text(nil))
 	if got != "引用：a、v1 · 隐藏：origin/old · 提交信息：fix" {
 		t.Fatal(got)
 	}
@@ -352,5 +352,5 @@ func markerInkColors(tt *ui.Tester, r ui.Rect) int {
 }
 
 func relativeTime(stamp int64, now time.Time, locale ...string) string {
-	return historyTextFormat(locale...).RelativeTime(stamp, now)
+	return english.History(locale...).RelativeTime(stamp, now)
 }

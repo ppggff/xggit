@@ -6,17 +6,16 @@ package app
 import (
 	"context"
 	"fmt"
-	"slices"
-	"xggit/internal/preferences"
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature"
 	"xggit/internal/feature/history"
+	"xggit/internal/feature/pages"
 	"xggit/internal/feature/search"
 	"xggit/internal/gitread"
 	"xggit/internal/historyread"
-	"xggit/internal/pagekind"
+	"xggit/internal/preferences"
 	"xggit/internal/readtarget"
 	"xggit/internal/stdwidgets"
 
@@ -68,7 +67,7 @@ func (a *App) prepareHistoryRead(s *session, p *page, execution *cmdexec.Executi
 	if p.restorePending() {
 		return nil, fmt.Errorf("请等待页面恢复完成")
 	}
-	origin := history.ReadOrigin{Executing: execution != nil, Foreground: s.current() == p, UndoBusy: s.undoRun.busy, More: more, All: all}
+	origin := history.ReadOrigin{Executing: execution != nil, Foreground: s.current() == p, UndoBusy: s.undoRun.progress.Busy(), More: more, All: all}
 	if execution != nil {
 		origin.Command, origin.Operation = execution.Result.CommandID, execution.OperationKind
 		if live := lifecycleOf(execution); live != nil {
@@ -84,15 +83,14 @@ func (a *App) prepareHistoryRead(s *session, p *page, execution *cmdexec.Executi
 			requested = requestedUndoFilter(undo, requested)
 		}
 	}
-	record, advance := p.recordSearch, p.searchAdvance
-	p.recordSearch, p.searchAdvance = false, false
+	actions := p.nextHistory.TakeSearch()
 	if origin.StopLocation() {
 		p.stopLocationRead()
 		p.reportLocationReadError("")
 	}
 	saved := p.listTarget()
-	input := history.WindowInput{Origin: origin, Kind: p.Kind(), Index: p.historyIndex, PageSize: preferences.HistoryPageSize(a.prefs.HistoryBatch), AutoLimit: a.prefs.AutoHistoryLimit, Ready: p.primaryReady, Advance: advance, RecordSearch: record, Visit: p.recordHistoryVisit, EnteredFile: p.takeReadingVisit(), Before: before, Requested: requested, Applied: applied, Retry: p.retryHistory, Queries: p.queries}
-	p.recordHistoryVisit, p.retryHistory = false, nil
+	input := history.WindowInput{Origin: origin, Kind: p.Kind(), Index: p.historyIndex, PageSize: preferences.HistoryPageSize(a.prefs.HistoryBatch), AutoLimit: a.prefs.AutoHistoryLimit, Ready: p.primaryReady, EnteredFile: p.takeReadingVisit(), Before: before, Requested: requested, Applied: applied, Queries: p.queries}
+	p.nextHistory.TakeTarget(&input, actions)
 	if saved != nil {
 		input.Saved = &history.SavedWindow{Range: p.savedHistoryRange(saved), Applied: saved.AppliedFilter, Loaded: saved.LoadedCount, Top: saved.TopCommit, Commit: saved.Commit, Selected: saved.Selected}
 	}
@@ -149,7 +147,7 @@ func (a *App) readRepositoryHistory(origin *repositorySnapshotRead, s *session, 
 	a.beginHistoryRead(plan, nil)
 }
 func (a *App) beginHistoryRead(plan *historyReadPlan, parent *cmdexec.Task) {
-	if plan == nil || plan.owner == nil || plan.page == nil || plan.repo == nil || plan.guard.PageIncarnation == 0 || plan.guard.SourceEpoch == 0 || (plan.execution == nil) != plan.snapshot || plan.snapshot && parent != nil || plan.resources.binding == nil && plan.resources.err == nil {
+	if plan == nil || plan.owner == nil || plan.page == nil || plan.repo == nil || !pages.ReadAuthority(plan.guard, plan.snapshot, plan.execution != nil, parent != nil) || plan.resources.binding == nil && plan.resources.err == nil {
 		a.reportError("历史读取缺少执行或快照发布合同")
 		return
 	}
@@ -159,9 +157,7 @@ func (a *App) beginHistoryRead(plan *historyReadPlan, parent *cmdexec.Task) {
 	p := plan.page
 	p.enrich.task.Stop()
 	p.invalidateLocateIndex()
-	if plan.window.Expansion == nil {
-		p.historyFindIntent++
-	}
+	p.findVersions.Reading(&plan.window)
 	start := plan.window.Dispatch(plan.saved != nil, plan.snapshot, p.primaryReady, plan.external != nil, p.externalDirty)
 	if e := plan.execution; e != nil {
 		start.Command = e.Result.CommandID
@@ -202,7 +198,7 @@ func (a *App) beginHistoryRead(plan *historyReadPlan, parent *cmdexec.Task) {
 				published = a.publishCommandHistoryResult(plan, result)
 			}
 			p.endPrimary(plan.generation)
-			if next != nil && published && plan.installed && err == nil {
+			if history.ContinueWindow(next, published, plan.installed, err) {
 				fill := *plan
 				fill.installed, fill.saved, fill.queryAttempt = false, nil, history.QueryAttempt{}
 				fill.window = plan.window.Expanded(next, windows != nil, plan.repo.Endpoint.Host != "", p.CommitID(), p.timeline.Selected().Revision())
@@ -285,15 +281,14 @@ func (a *App) publishCommandHistoryResult(plan *historyReadPlan, result historyR
 		configuration = &old
 	}
 	after, effects := publication.Effects(guard.Owner, before, current, next.window, configuration)
+	change, failure := plan.window.FilterChange(publication.Failed, func() bool { return undoProjectionOf(e) == nil })
+	if failure != nil {
+		e.Fail("missing_undo_contract", failure.Error())
+		return false
+	}
 	var forward *undoCommand
-	if result.failure == nil && plan.window.RecordUndo {
-		if undoProjectionOf(e) == nil || !history.ForUndo(plan.window.UndoKind) {
-			e.Fail("missing_undo_contract", "缺少原历史撤销发布合同")
-			return false
-		}
-		if applied, changed := history.ChangedFilter(plan.window.Before, plan.window.Requested, plan.window.Request.Query); changed {
-			forward = &undoCommand{Stored: savedUndo{Kind: plan.window.UndoKind, PageID: p.ID(), Worktree: p.repo.Path, Before: plan.window.Before, After: applied}}
-		}
+	if change != nil {
+		forward = &undoCommand{Stored: savedUndo{Kind: change.Kind, PageID: p.ID(), Worktree: p.repo.Path, Before: change.Before, After: change.After}}
 	}
 	var inverse func()
 	if undoOf(e) != nil && !undoOf(e).applied && result.failure == nil {
@@ -445,48 +440,41 @@ func (a *App) installHistoryResult(plan *historyReadPlan, next historyInstallati
 		p.revealHistoryRow(0, ui.Start)
 		p.clearCommitDetailsState("选择提交查看详情")
 	}
-	if update.Advance {
-		if i, ok := p.timeline.VisibleRow(selectedID); ok {
-			p.timeline = p.timeline.WithRow(i)
-		}
-		return
-	}
+	var checkpoint *history.RowCheckpoint
 	if saved != nil {
-		// Restore the detail and selection cleared above. Keep the query and
-		// filter installed with the index: dynamic tips may have advanced
-		// since the checkpoint, while fixed revisions already kept theirs.
-		p.timeline = p.timeline.RestoredSelection(saved.Selected, saved.Commit)
+		checkpoint = &history.RowCheckpoint{Selected: saved.Selected, Commit: saved.Commit, Top: saved.TopCommit}
+	}
+	var rows history.RowArrival
+	p.timeline, rows = p.timeline.ReceiveRows(update.Advance, len(all), selectedID, p.CommitID(), checkpoint)
+	if rows.Restore {
+		// Keep the query and filter installed with the index. Dynamic tips
+		// may have advanced since this page was saved.
 		p.installPageState(p.WithComparison(saved.Comparison).WithPath(saved.CurrentPath))
 		p.reopenAt(saved)
 		if saved.CurrentPath == "" {
 			p.installPendingDetail(p.detail.DropReading())
 		}
-		if saved.Commit != "" {
-			p.installPageState(p.WithCommit(restoredCommit))
-			if i, ok := p.timeline.VisibleRow(saved.Commit); ok {
-				p.installPageState(p.WithCommit(p.timeline.VisibleCommit(i)))
-				p.timeline = p.timeline.WithRow(i)
-				p.revealHistoryRow(i, ui.Center)
-			}
-			if saved.TopCommit != "" {
-				if i, ok := p.timeline.VisibleRow(saved.TopCommit); ok {
-					p.revealHistoryRow(i, ui.Start)
-				}
-			}
-			follow.needsFiles = true
-			return
-		}
 	}
-	if len(all) == 0 && p.CommitID() == "" {
+	switch rows.Action {
+	case history.RestoreDetails:
+		if rows.Center >= 0 {
+			restoredCommit = p.timeline.VisibleCommit(rows.Center)
+		}
+		p.installPageState(p.WithCommit(restoredCommit))
+		if rows.Center >= 0 {
+			p.revealHistoryRow(rows.Center, ui.Center)
+		}
+		if rows.Top >= 0 {
+			p.revealHistoryRow(rows.Top, ui.Start)
+		}
+		follow.needsFiles = true
+	case history.ClearDetails:
 		p.clearCommitDetailsState("选择提交查看详情")
-	}
-	if len(all) > 0 && p.CommitID() == "" {
-		chosen := p.timeline.InitialCommit(selectedID)
-		p.timeline = p.timeline.Adding(chosen.OID)
-		if i, ok := p.timeline.VisibleRow(chosen.OID); ok {
-			p.timeline = p.timeline.WithRow(i)
-			p.revealHistoryRow(i, ui.Center)
+	case history.ChooseCommit:
+		if rows.Center >= 0 {
+			p.revealHistoryRow(rows.Center, ui.Center)
 		}
+		chosen := rows.Initial
 		a.applySelectedCommitState(p, chosen)
 		follow.chosenRecent, follow.needsFiles = &chosen, history.NeedDetail(next.result.next != nil, chosen.SummaryOnly)
 	}
@@ -495,13 +483,16 @@ func (a *App) installHistoryResult(plan *historyReadPlan, next historyInstallati
 
 func (a *App) installHistoryReading(p *page, next historyInstallation, refresh bool) historyFollowup {
 	chosen, selectedInWindow := p.timeline.Preferred(p.CommitID())
-	ready := detailMatchesSnapshot(p) && !p.detail.Next().Selected && !p.files.Partial() &&
-		(p.Kind() != pagekind.File || !p.timeline.Follow() || slices.Equal(p.timeline.Tips(), p.detail.shown.timeline.Tips()))
+	display := history.DisplayedDetail{Kind: p.Kind(), Matches: detailMatchesSnapshot(p), Pending: p.detail.Next().Selected, Partial: p.files.Partial(), SameSelection: detailFileBelongsToSelection(p)}
+	var prior history.DetailSource
+	if shown := p.detail.shown; shown != nil {
+		prior = shown.timeline.DetailSource()
+	}
 	context := history.ReadingContext{
 		Refresh: refresh, ExplicitPair: refresh && p.comparison().Explicit(), SameParents: p.SameParents(chosen.Parents), Shallow: p.CommitShallow(), Summary: p.SummaryOnly(), Commit: p.CommitID(),
-		SnapshotReady: ready, Busy: p.detailJob.Busy || p.fileJob.Busy || p.statsJob.Busy, Preservable: p.detail.shown != nil && detailFileBelongsToSelection(p) && !p.detail.Next().Selected,
+		Busy: p.detailJob.Busy || p.fileJob.Busy || p.statsJob.Busy,
 	}
-	change := p.timeline.ReadingChange(context, chosen, selectedInWindow)
+	change := p.timeline.ReadingChange(display.WithReading(context, p.timeline.DetailSource(), prior), chosen, selectedInWindow)
 	if change.KeepSelection {
 		p.timeline = p.timeline.ResumeCursor(next.cursor, chosen.OID)
 		restoreHistoryReadingAnchor(p, next)

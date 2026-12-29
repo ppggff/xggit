@@ -77,6 +77,10 @@ func (s State) WithHidden(hidden bool) State {
 	return s
 }
 
+// NeedsWholeTree is shared by the reader and the installed list. A
+// flat list needs every path even with whole-tree mode turned off.
+func (s State) NeedsWholeTree() bool { return s.options.Whole() || s.options.Flat() }
+
 func (s State) Options() filelist.Options { return s.options }
 func (s State) Partial() bool             { return s.partial }
 func (s State) Directory() *Directory     { return s.directory }
@@ -384,7 +388,7 @@ func (s State) Arranged(revision, reveal bool) State {
 		}
 		s.hints = pathlabel.Hints(paths)
 	}
-	if revision && s.directory != nil && !s.options.Whole() && !s.options.Flat() {
+	if revision && s.directory != nil && !s.NeedsWholeTree() {
 		s.rows = folderTree(s.directory, s.options)
 	} else {
 		s.rows = listTree(s.files, s.options)
@@ -603,4 +607,18 @@ func (s State) Shown(place Place) State {
 	s.open, s.place = s.open.Clone(), place
 	s.kept, s.before, s.filtering, s.other, s.reading = nil, nil, false, nil, Reading{}
 	return s
+}
+
+// WithSelectedFolders merges only directories found by this file read.
+// Ask for the native position only if this version of the directory
+// actually gains entries or clears a previous failure.
+func (s State) WithSelectedFolders(folders map[string][]gitread.File, revision bool, displayed func() State) State {
+	if s.directory == nil {
+		return s
+	}
+	next := s.directory.WithFound(folders)
+	if next == s.directory {
+		return s
+	}
+	return displayed().WithDirectory(next, revision)
 }

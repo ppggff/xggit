@@ -2,6 +2,7 @@ package panels
 
 import (
 	"fmt"
+
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature"
 )
@@ -72,14 +73,14 @@ type OpenEffects struct {
 // work they authorize. A focus that is already pending is retained without
 // claiming a second focus effect.
 type Publication struct {
-	Effects                                                        []cmdkernel.Effect
-	InstallForm, FocusVersions, StopDiagnostics, RefreshOperations bool
+	Effects                                                                      []cmdkernel.Effect
+	InstallForm, FocusVersions, StopDiagnostics, RefreshOperations, CheckPreview bool
 }
 
 // Publication records cancellations before the visible transitions. If the form
 // is installed first, the show effect starts at that form's final value.
 func (v OpenEffects) Publication(close []string, current func(string) feature.PanelSummary) Publication {
-	plan := Publication{FocusVersions: v.After.Panel == "commands" && v.Site.Open && v.Site.Loaded,
+	plan := Publication{CheckPreview: v.After.Panel == "commands", FocusVersions: v.After.Panel == "commands" && v.Site.Open && v.Site.Loaded,
 		InstallForm: v.Form != nil && v.ApplyForm, RefreshOperations: v.After.Panel == "operations"}
 	var effects []cmdkernel.Effect
 	if v.StopCatalog {
@@ -120,4 +121,22 @@ func (v OpenEffects) Publication(close []string, current func(string) feature.Pa
 	}
 	plan.Effects = effects
 	return plan
+}
+
+// CheckDismissals checks the original catalog session only when the
+// opening will actually dismiss it. Loading an update journal may follow
+// only after this check.
+func CheckDismissals(close []string, prepared bool, current func() bool) error {
+	for _, id := range close {
+		if id != "catalog" {
+			continue
+		}
+		if !prepared {
+			return fmt.Errorf("缺少目录关闭合同")
+		}
+		if !current() {
+			return fmt.Errorf("目录关闭目标已变化，请重新选择")
+		}
+	}
+	return nil
 }

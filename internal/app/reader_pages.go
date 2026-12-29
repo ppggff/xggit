@@ -7,7 +7,6 @@ import (
 	"fmt"
 
 	"xggit/internal/feature/body"
-	"xggit/internal/filebodyview"
 )
 
 // Reader coordinates the four kinds of mounted text with the shared commands.
@@ -36,8 +35,8 @@ func (h *bodyHost) Reader(r body.ReaderRequest, capture bool) (body.Reader, erro
 	if err != nil {
 		return body.Reader{}, err
 	}
-	r.Source, r.Repository, r.Page = m.args.Source, m.args.Repository, m.args.Page
-	v := body.Reader{Address: r, Identity: m.identity, File: m.file, Text: m.text, Reading: m.reading}
+	v := r.Bound(m.args.Repository, m.args.Page, m.args.Source, m.identity)
+	v.File, v.Text, v.Reading = m.file, m.text, m.reading
 	if m.file != nil {
 		v.Guard = a.liveOpenPageGuard(m.owner, m.page)
 		if capture {
@@ -58,14 +57,7 @@ func (h *bodyHost) InstallReader(r body.ReaderRequest, u body.ReaderUpdate) {
 	case "page":
 		p := m.page
 		p.fileBody = p.fileBody.WithReading(u.Pose)
-		p.bodyReadingVersion++
-		p.bodyDelivery = filebodyview.Delivery{}
-		if u.Reveal {
-			p.bodyDelivery = filebodyview.Delivery{Kind: "reveal", Version: p.bodyReadingVersion}
-		}
-		if u.FocusText {
-			u.Focus = "body"
-		}
+		p.bodyReadingVersion, p.bodyDelivery, u.Focus = u.PageDelivery(p.bodyReadingVersion)
 	case "diagnostic":
 		a.installDiagnosticReading(u.Reading, u.Reveal, u.FocusText)
 	case "definition", "command-output":

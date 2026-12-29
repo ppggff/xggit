@@ -182,3 +182,17 @@ func TestTrailKeepsHeadScopedVisitsAndForwardRemovalStable(t *testing.T) {
 		t.Fatal(count)
 	}
 }
+
+func TestRelativeVisitNeverMovesCursorBeforePublication(t *testing.T) {
+	var n Trail[int, stopFixture]
+	if _, ok := n.IndexAt(0); ok {
+		t.Fatal("empty trail")
+	}
+	n = n.Push(entry(1, "a")).Push(entry(2, "b")).Push(entry(3, "c")).AtIndex(1)
+	for delta := -2; delta <= 2; delta++ {
+		index, ok := n.IndexAt(delta)
+		if ok != (delta >= -1 && delta <= 1) || ok != n.Can(delta) || ok && n.At(index).stop.Page != 2+delta || n.Index() != 1 {
+			t.Fatal(delta, index, ok, n.Index())
+		}
+	}
+}

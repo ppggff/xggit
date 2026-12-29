@@ -21,7 +21,7 @@ func TestCLISourceReadsOldSideOffPageAndRechecksAccess(t *testing.T) {
 	space := a.collaborationSpace(a.current())
 	_, excluded := registerManagementRepo(t, a, p)
 	readRun(t, a, wait, "file.select", fileSelectionInput{Path: "other.txt"})
-	anchor, err := collaborationLineAnchor(p, "old", 1, 1)
+	anchor, err := discussionContent(p).Line("old", 1, 1)
 	if err != nil {
 		t.Fatal(err)
 	}

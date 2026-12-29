@@ -5,7 +5,9 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+
 	"xggit/internal/cmdexec"
+	"xggit/internal/feature/history"
 	"xggit/internal/feature/search"
 	"xggit/internal/gitread"
 	"xggit/internal/pagekind"
@@ -20,7 +22,10 @@ func TestIdentitySearchKeepsAppliedScopeAndUsesLiteralEmail(t *testing.T) {
 	p := s.current()
 	p.timeline = p.timeline.WithQuery(gitread.Query{Tips: []string{strings.Repeat("a", 40)}, Exact: []string{strings.Repeat("b", 40)}, Kind: "提交信息", Text: "old", Path: "src", Since: "2026-01-01", Filters: []gitread.HistoryFilter{{Path: "docs"}}, Regexp: true})
 	co := gitread.Commit{Author: "Same"}.WithIdentity(gitread.CommitIdentity{Email: "a+b@example.test", Committer: "Builder", CommitterEmail: "build@example.test"})
-	q := prepareIdentitySearch(s, p, co, "作者", true)
+	q, author := prepareIdentitySearch(s, p, co, "作者", true, nil)
+	if author.Text != "<a+b@example.test>" || author.Kind != "作者" || author.Regexp {
+		t.Fatal(author)
+	}
 	if q == p || q.timeline.Draft().Text() != "<a+b@example.test>" || q.timeline.Draft().Regexp() || q.timeline.Query().Path != "src" || q.timeline.Query().Since != "2026-01-01" || !reflect.DeepEqual(q.timeline.Query().Exact, p.timeline.Query().Exact) || len(q.timeline.Query().Filters) != 1 {
 		t.Fatal(q)
 	}
@@ -35,8 +40,14 @@ func TestIdentitySearchKeepsAppliedScopeAndUsesLiteralEmail(t *testing.T) {
 	if p.timeline.Query().Tips[0] == "changed" {
 		t.Fatal("shared scope")
 	}
-	q = prepareIdentitySearch(s, p, co, "提交者", false)
-	if q != p || q.timeline.Draft().Text() != "<build@example.test>" || q.timeline.Draft().Kind() != "提交者" || !q.recordSearch {
+	q, committer := prepareIdentitySearch(s, p, co, "提交者", false, nil)
+	if committer.Text != "<build@example.test>" || committer.Kind != "提交者" || committer.Regexp {
+		t.Fatal(committer)
+	}
+	next := q.nextHistory
+	var request history.WindowInput
+	next.TakeTarget(&request, next.TakeSearch())
+	if q != p || q.timeline.Draft().Text() != "<build@example.test>" || q.timeline.Draft().Kind() != "提交者" || !request.RecordSearch {
 		t.Fatal(q)
 	}
 	if searchterm.Identity("Same", "") != "Same" {
@@ -155,7 +166,7 @@ func TestSearchRecordPanelFitsAndSupportsFavoriteAndFilter(t *testing.T) {
 		if err := tt.Click(localize(locale, "收藏搜索")); err != nil {
 			t.Fatal(err)
 		}
-		if !a.prefs.Searches[recordKey(p.repo)][0].Starred {
+		if !a.prefs.Searches[p.repo.Identity()][0].Starred {
 			t.Fatal("favorite not saved")
 		}
 		if err := tt.Click(localize(locale, "筛选搜索记录")); err != nil {

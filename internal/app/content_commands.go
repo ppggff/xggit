@@ -4,8 +4,6 @@ package app
 // positions to commands.
 
 import (
-	"strconv"
-
 	"xggit/internal/feature/body"
 )
 
@@ -15,24 +13,22 @@ func contentAccess(p *page) body.ContentStatus {
 	if p == nil {
 		return body.ContentStatus{}
 	}
-	v := body.ContentStatus{State: p.fileBody, Preview: p.Preview(), Busy: p.fileJob.Busy || p.detailJob.Busy}
-	if !readingPage(p) {
-		return v
+	v := body.ContentInput{Preview: p.Preview(), FileBusy: p.fileJob.Busy, DetailBusy: p.detailJob.Busy, Reading: readingPage(p)}
+	if v.Reading {
+		v.Path, v.Hidden = p.CurrentPath(), p.info.Hidden()
+		v.Pending, v.Restoring = detailTargetPending(p), p.restoreUnfinished()
+		v.Placing, v.Loading = p.detail.PlacePending(), p.loadingSnapshot
+		v.Failed, v.Replacing = p.fileJob.Err != "", historyReadReplacesDetail(p)
 	}
-	v.Path = p.CurrentPath()
-	v.Hidden = p.info.Hidden()
-	v.Pending = detailTargetPending(p) || p.restoreUnfinished() || p.detail.PlacePending() || p.loadingSnapshot || p.fileJob.Err != "" || historyReadReplacesDetail(p)
-	return v
+	return p.fileBody.ContentStatus(v)
 }
 func contentAvailable(p *page) bool { return contentAccess(p).Ready() }
 func (h bodyHost) ContentAccess() body.ContentStatus {
-	v := contentAccess(h.page)
-	v.Covered = h.a.workspaceModalOpen()
-	if h.page != nil {
-		v.Markdown = h.page.md != nil
-		v.DocumentPath = h.page.CurrentPath()
+	p := h.page
+	if p == nil {
+		return body.ContentStatus{Covered: h.a.workspaceModalOpen()}
 	}
-	return v
+	return contentAccess(p).ForCommand(h.a.workspaceModalOpen(), p.md != nil, p.CurrentPath())
 }
 
 type UIContentState = body.UIContentState
@@ -48,23 +44,7 @@ func (a *App) contentUIState(p *page) *UIContentState {
 }
 
 func (a *App) contentPanelValues(values map[string]string) {
-	if a.current() == nil {
-		return
-	}
-	v := a.contentUIState(a.current().current())
-	if v == nil {
-		return
-	}
-	for _, s := range v.Sides {
-		if s.Active {
-			values["target"] = s.Target
-			values["query"] = s.Find.Query
-			values["line"] = s.GoTo.Draft
-			values["direction"] = "next"
-			values["caseSensitive"] = strconv.FormatBool(s.Find.CaseSensitive)
-			values["wholeWord"] = strconv.FormatBool(s.Find.WholeWord)
-			values["regexp"] = strconv.FormatBool(s.Find.Regexp)
-			values["inSelection"] = strconv.FormatBool(s.Find.InSelection)
-		}
+	if s := a.current(); s != nil {
+		a.contentUIState(s.current()).PanelValues(values)
 	}
 }

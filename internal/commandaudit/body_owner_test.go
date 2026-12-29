@@ -67,7 +67,21 @@ func TestPageValuePublisherCannotChangeExtraFieldsOrBinding(t *testing.T) {
 		ok         bool
 	}{
 		{"query_failure.go", `func(p *page)installQueries(next history.Queries){p.queries=next}`, true},
+		{"history_read_result.go", `func installHistoryResult(){p.timeline,rows=p.timeline.ReceiveRows(update.Advance,len(all),selectedID,p.CommitID(),checkpoint)}`, true},
+		{"history_read_result.go", `func installHistoryResult(){p.timeline,rows=q.timeline.ReceiveRows(update.Advance,len(all),selectedID,p.CommitID(),checkpoint)}`, false},
+		{"history_read_result.go", `func installHistoryResult(){p.timeline,rows=p.timeline.ReceiveRows(update.Advance,len(all),selectedID,q.CommitID(),checkpoint)}`, false},
+		{"history_read_result.go", `func installHistoryResult(){q.timeline,rows=p.timeline.ReceiveRows(update.Advance,len(all),selectedID,p.CommitID(),checkpoint)}`, false},
+		{"history_read_result.go", `func installHistoryResult(){p.timeline=p.timeline.WithRow(0)}`, false},
 		{"query_failure.go", `func(p *page)installQueries(next history.Queries){p.queries=q.queries}`, false},
+		// The former caches have moved to their owners. Their old field
+		// spellings must no longer bypass the page writer checks.
+		{"result_projection.go", `func resultProjection(){v.blame=next}`, false},
+		{"collaboration_projection.go", `func listEntries(){c.search=next}`, false},
+		{"collaboration_projection.go", `func collaborationViewState(){c.search=next}`, false},
+		{"other.go", `func alias(){p.historyPageState=other.historyPageState}`, false},
+		{"other.go", `func nested(){p.search.selection=1}`, false},
+		{"other.go", `func steal(){q.copyDisplayedFiles(p)}`, false},
+		{"other.go", `func anonymous(){_=page{1,2}}`, true},
 		{"history_checkpoint.go", `func installRequestedHistory(){p.installQueries(history.RestoreQueries(v.FailedQuery,v.RequestedQuery))}`, true},
 		{"history_checkpoint.go", `func installRequestedHistory(){p.installQueries(history.RestoreQueries(v.RequestedQuery,v.FailedQuery))}`, false},
 		{"history_checkpoint.go", `func installRequestedHistory(){q.installQueries(history.RestoreQueries(v.FailedQuery,v.RequestedQuery))}`, false},

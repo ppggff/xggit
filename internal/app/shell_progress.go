@@ -5,16 +5,10 @@ package app
 
 import (
 	"time"
-	"xggit/internal/cmdexec"
 	"xggit/internal/feature/activity"
 )
 
-const shellProgressDelay = 250 * time.Millisecond
-
-type shellProgressTask struct {
-	ref   commandJobRef
-	label string
-}
+const shellProgressDelay = activity.ProgressDelay
 
 func (a *App) shellProgressCurrent(ref commandJobRef, identity string) bool {
 	if ref.job == nil || !ref.job.Busy || identity != a.jobIdentity(ref) {
@@ -27,70 +21,50 @@ func (a *App) shellProgressCurrent(ref commandJobRef, identity string) bool {
 		(ref.name != "recent-page" || jobBelongsToPage(ref.job, ref.owner.current()))
 }
 
-func (a *App) shellProgress(now time.Time) (shellProgressTask, time.Duration) {
-	tasks := []shellProgressTask{
-		{commandJobRef{job: &a.openJob, name: "open-repository"}, "正在读取仓库…"},
-		{commandJobRef{job: a.exports.Slot(), name: "export"}, "正在导出…"},
+func (a *App) shellProgress(now time.Time) (activity.Visible[commandJobRef], time.Duration) {
+	jobs := activity.Progress[commandJobRef]{
+		Open:   commandJobRef{job: &a.openJob, name: "open-repository"},
+		Export: commandJobRef{job: a.exports.Slot(), name: "export"},
 	}
 	if s := a.current(); s != nil && s.repo != nil {
 		if p := s.current(); p != nil {
-			history := p.Kind().Traits().Loading
-			if p.restoring() {
-				history = "恢复页面"
-			}
 			slots := p.jobRefs(s)
-			// Suppress only the duplicate cancel button. In locate mode
-			// the search bar belongs to the locate operation.
-			if filter := p.historyFilter(); filter.Inline && filter.Action == "cancel" {
-				slots[pageHistorySlot].job = &cmdexec.Slot{}
-			}
-			tasks = append(tasks,
-				shellProgressTask{slots[pageSourceSlot], "读取页面来源"},
-				shellProgressTask{slots[pageLocationSlot], "定位提交"},
-				shellProgressTask{slots[pageDetailSlot], "读取提交详情"},
-				shellProgressTask{slots[pageFileSlot], "读取文件"},
-				shellProgressTask{slots[pageMetadataSlot], "读取完整提交信息"},
-				shellProgressTask{slots[pageHistorySlot], history},
-				shellProgressTask{slots[pageTreeSlot], "读取目录"},
-				shellProgressTask{slots[pageSearchSlot], "读取搜索结果"},
-				shellProgressTask{slots[pageStatisticsSlot], "补全改动文件信息"},
-			)
+			jobs.Source, jobs.Location, jobs.Detail = slots[pageSourceSlot], slots[pageLocationSlot], slots[pageDetailSlot]
+			jobs.File, jobs.Metadata, jobs.History = slots[pageFileSlot], slots[pageMetadataSlot], slots[pageHistorySlot]
+			jobs.Tree, jobs.Search, jobs.Statistics = slots[pageTreeSlot], slots[pageSearchSlot], slots[pageStatisticsSlot]
+			jobs.HistoryLabel, jobs.Restoring = p.Kind().Traits().Loading, p.restoring()
+			filter := p.historyFilter()
+			jobs.InlineCancel = filter.Inline && filter.Action == "cancel"
 			if jobBelongsToPage(s.recentReadSlot(), p) {
-				tasks = append(tasks, shellProgressTask{commandJobRef{s.recentReadSlot(), s, nil, "recent-page"}, "重新打开最近页面"})
+				jobs.Recent = commandJobRef{s.recentReadSlot(), s, nil, "recent-page"}
 			}
 		}
-		tasks = append(tasks,
-			shellProgressTask{commandJobRef{s.locateReadSlot(), s, nil, "locate"}, "定位引用或提交"},
-			shellProgressTask{commandJobRef{s.worktreeReadSlot(), s, nil, "switch-worktree"}, "切换工作区"},
-		)
+		jobs.Locate = commandJobRef{s.locateReadSlot(), s, nil, "locate"}
+		jobs.Worktree = commandJobRef{s.worktreeReadSlot(), s, nil, "switch-worktree"}
 	}
-	var next time.Duration
-	for _, task := range tasks {
-		if !task.ref.job.Busy {
-			continue
+	return jobs.Pick(now, func(ref commandJobRef) (time.Time, bool) {
+		if ref.job == nil {
+			return time.Time{}, false
 		}
-		remaining := task.ref.job.Started.Add(shellProgressDelay).Sub(now)
-		if remaining <= 0 {
-			return task, next
-		}
-		if next == 0 || remaining < next {
-			next = remaining
-		}
-	}
-	return shellProgressTask{}, next
+		return ref.job.Started, ref.job.Busy
+	})
 }
 
 func (a *App) shellProgressUIState(now time.Time) *activity.Job {
 	task, _ := a.shellProgress(now)
-	ref := task.ref
+	ref := task.Ref
 	if ref.job == nil {
 		return nil
 	}
-	owner := ""
+	var page *string
 	if ref.page != nil {
-		owner = ref.page.ID()
-	} else if ref.owner != nil {
-		owner = ref.owner.repo.Identity()
+		id := ref.page.ID()
+		page = &id
 	}
-	return &activity.Job{Identity: a.jobIdentity(ref), Icon: activity.Icon(ref.name), Name: ref.name, Title: a.tr(task.label), Owner: owner, Generation: ref.job.Seq, Cancel: activityRequest(a.taskCancelRequest(ref))}
+	return task.Job(ref.name, a.jobIdentity(ref), page, ref.job.Seq, func() string {
+		if ref.owner == nil {
+			return ""
+		}
+		return ref.owner.repo.Identity()
+	}, a.tr, activityRequest(a.taskCancelRequest(ref)))
 }

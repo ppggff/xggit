@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"xggit/internal/operation"
 
 	"github.com/egoist/mygo/ui"
 
@@ -249,7 +250,7 @@ func TestAnotherGitProgramForgetsTheLastTest(t *testing.T) {
 func TestServerOfARefusedCommitIsNotRemembered(t *testing.T) {
 	a, _, _ := operationFixture(t)
 	begin := func() *cmdexec.Execution {
-		id := newCommandRequestID()
+		id := operation.Token()
 		k, err := cmdkernel.New(context.Background(), cmdkernel.Start{ExecutionID: id, CommandID: "repo.ssh.open"})
 		if err != nil {
 			t.Fatal(err)

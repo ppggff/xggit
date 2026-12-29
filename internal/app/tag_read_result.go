@@ -29,7 +29,7 @@ func (a *App) prepareTagRead(p *page, e *cmdexec.Execution) (*tagRead, error) {
 		return nil, fmt.Errorf("Tag读取缺少原固定对象页面")
 	}
 	p.captureTagComponentPose()
-	return &tagRead{pageRead: a.newPageRead(s, p, p.primaryReadSlot(), e), target: p.shownTag()}, nil
+	return &tagRead{pageRead: a.newPageRead(s, p, p.primaryReadSlot(), e), target: p.tag.DocumentTarget(p.SourceRevision())}, nil
 }
 
 func (a *App) loadTag(p *page, remember ...bool) {
@@ -81,7 +81,7 @@ func (a *App) beginTagRead(plan *tagRead, parent *cmdexec.Task) {
 
 func (a *App) tagReadCurrent(plan *tagRead) bool {
 	p := plan.page
-	return plan.current(a) && readtarget.SameRepository(p.repo, plan.repo) && p.Kind() == pagekind.Tag && p.shownTag() == plan.target
+	return plan.current(a) && readtarget.SameRepository(p.repo, plan.repo) && p.Kind() == pagekind.Tag && p.tag.DocumentTarget(p.SourceRevision()) == plan.target
 }
 
 func (a *App) publishTagResult(plan *tagRead, content tag.Content, failure error) bool {

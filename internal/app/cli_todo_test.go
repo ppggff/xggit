@@ -23,7 +23,7 @@ func TestCLITodoRoundTripFromRealDiffAndConcurrentReplies(t *testing.T) {
 	space := a.collaborationSpace(s)
 	_, excluded := registerManagementRepo(t, a, p)
 	readRun(t, a, wait, "file.select", fileSelectionInput{Path: "other.txt"})
-	anchor, err := collaborationLineAnchor(p, "new", 1, 1)
+	anchor, err := discussionContent(p).Line("new", 1, 1)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -127,7 +127,7 @@ func TestCLITodoRoundTripFromRealDiffAndConcurrentReplies(t *testing.T) {
 	tt.Frame()
 	mount := func() string {
 		for _, m := range a.inlineCommentMounts {
-			if m.publish == "comment.reply" {
+			if m.controls.Publish == "comment.reply" {
 				return m.scene
 			}
 		}

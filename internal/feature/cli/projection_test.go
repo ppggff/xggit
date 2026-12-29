@@ -80,7 +80,7 @@ func TestLoadingStatePrecedenceAndViewReadiness(t *testing.T) {
 		{cmdexec.Slot{Completed: true}, false, false, "loaded"}, {cmdexec.Slot{Result: "canceled"}, true, false, "loaded"},
 		{cmdexec.Slot{Result: "canceled"}, false, false, "canceled"}, {cmdexec.Slot{}, false, false, "unloaded"},
 	} {
-		if got := LoadState(v.slot.LoadStatus(), v.loaded, v.pending); got != v.want {
+		if got := v.slot.LoadStatus().State(v.loaded, v.pending); got != v.want {
 			t.Fatal(got, v.want)
 		}
 	}

@@ -2,10 +2,11 @@ package collaborationui
 
 import (
 	"fmt"
-	"github.com/egoist/mygo/ui"
 	"strings"
 	"xggit/internal/collaboration"
 	"xggit/internal/stdwidgets"
+
+	"github.com/egoist/mygo/ui"
 )
 
 var commentIcons = map[string]*ui.SVG{
@@ -66,7 +67,7 @@ type commentRenderer struct {
 }
 
 func (r *commentRenderer) emit(id string, q Input) {
-	r.actions = append(r.actions, Action{id, q})
+	r.actions = append(r.actions, Action{ID: id, Input: q})
 }
 func (r *commentRenderer) edit(target string) {
 	r.emit("collaboration.view", Input{Kind: "edit", Target: target})
@@ -461,29 +462,7 @@ func RenderInline(c *ui.Context, m Model, inputs ...*InputRuntime) ([]Action, fl
 		})
 	})
 	if m.Expanded && scroll.Y != m.Scroll {
-		actions = append(actions, Action{"collaboration.view", Input{Kind: "scroll", Body: fmt.Sprint(scroll.Y), Status: fmt.Sprint(m.ListScroll)}})
+		actions = append(actions, Action{ID: "collaboration.view", Input: Input{Kind: "scroll", Body: fmt.Sprint(scroll.Y), Status: fmt.Sprint(m.ListScroll)}})
 	}
 	return actions, *height
-}
-
-func DraftLabel(d collaboration.Draft) string {
-	if d.Anchor.Kind != "" {
-		return collaboration.AnchorTag(d.Anchor.Kind)
-	}
-	if strings.HasPrefix(d.Kind, "anchor:") {
-		return "评论草稿"
-	}
-	if strings.HasPrefix(d.Kind, "reply") {
-		return "回复草稿"
-	}
-	if strings.HasPrefix(d.Kind, "comment:") {
-		return "编辑评论"
-	}
-	if strings.HasPrefix(d.Kind, "thread:commit:") {
-		return "提交评论"
-	}
-	if strings.HasPrefix(d.Kind, "thread:todo:") {
-		return "Todo 评论"
-	}
-	return "Todo 草稿"
 }

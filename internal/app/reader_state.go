@@ -10,7 +10,8 @@ import (
 type UIReaderState = body.UIReaderState
 
 func readerState(m *readerMount) (UIReaderState, error) {
-	v := body.Reader{Address: body.ReaderRequest{Scope: m.args.Scope, Source: m.args.Source, Target: m.args.Target}, Identity: m.identity, File: m.file, Text: m.text, Reading: m.reading}
+	v := (body.ReaderRequest{Scope: m.args.Scope, Target: m.args.Target}).Bound("", "", m.args.Source, m.identity)
+	v.File, v.Text, v.Reading = m.file, m.text, m.reading
 	if m.file != nil {
 		v.Pose = m.page.fileBodyReadingValue()
 	}
@@ -20,55 +21,37 @@ func readerState(m *readerMount) (UIReaderState, error) {
 // Use only a mounted side of the same page in this observation. Artifact
 // pages and non-file readers can be mounted without ordinary page content.
 func observedReaderState(m *readerMount, observed *page, content *UIContentState) (UIReaderState, error) {
-	if m.file == nil || m.page != observed || content == nil {
-		return readerState(m)
-	}
-	for _, side := range content.Sides {
-		if side.Target != m.args.Target {
-			continue
+	if m.file != nil && m.page == observed {
+		if v, ok := content.Observed(m.args.Scope, m.args.Source, m.args.Target, m.identity); ok {
+			return v, nil
 		}
-		value := UIReaderState{Scope: m.args.Scope, Source: m.args.Source, Side: side.Target, Token: m.identity, LineCount: side.LineCount, Cursor: side.Cursor, Find: side.Find, GoTo: side.GoTo}
-		// Both public records own their mutable target.
-		if side.GoTo.Target != nil {
-			target := *side.GoTo.Target
-			value.GoTo.Target = &target
-		}
-		return value, nil
 	}
 	return readerState(m)
 }
 
 func (a *App) readerStates(observed *page, content *UIContentState) []UIReaderState {
 	out := []UIReaderState{}
-	// Mount one candidate at a time. The full argument record is large
-	// and its lifetime ends with this synchronous observation.
-	observe := func(args readerInput) {
+	s := a.current()
+	var p *page
+	var owner string
+	if s != nil && acceptsPageReader(s.current()) {
+		p = s.current()
+		owner = a.repositoryCommandKey(s)
+	}
+	r := a.commandBook
+	sources := body.ReaderSources{Page: p != nil, Diagnostic: a.logs.HasText(), Definition: r.texts[r.Editing()] != nil, Editing: r.Editing(), Output: a.commandPanel.output != nil}
+	sources.Each(func(side string) bool { return a.readerSideVisible(p, side) }, func(scope, source, side string) {
+		args := readerInput{Scope: scope, Source: source, Target: side}
+		if scope == "page" {
+			args.Repository, args.Page = owner, p.ID()
+		}
 		m, err := a.readerMount(args)
 		if err != nil {
 			return
 		}
-		if value, err := observedReaderState(m, observed, content); err == nil {
-			out = append(out, value)
+		if v, err := observedReaderState(m, observed, content); err == nil {
+			out = append(out, v)
 		}
-	}
-	if s := a.current(); s != nil && acceptsPageReader(s.current()) {
-		p := s.current()
-		key := a.repositoryCommandKey(s)
-		for _, side := range []string{"source", "old", "new"} {
-			if a.readerSideVisible(p, side) {
-				observe(readerInput{Scope: "page", Repository: key, Page: p.ID(), Target: side})
-			}
-		}
-	}
-	if a.logs.HasText() {
-		observe(readerInput{Scope: "diagnostic", Target: "source"})
-	}
-	r := a.commandBook
-	if r.texts[r.Editing()] != nil {
-		observe(readerInput{Scope: "definition", Source: r.Editing(), Target: "source"})
-	}
-	if a.commandPanel.output != nil {
-		observe(readerInput{Scope: "command-output", Target: "source"})
-	}
+	})
 	return out
 }

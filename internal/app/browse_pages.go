@@ -57,7 +57,7 @@ func (h browseHost) Discover(d browse.Discovery) (feature.Intent[browse.Host], e
 	}
 	id := d.Choice.Command
 	v := &readLifecycleIntent{id: id, route: id, location: d.Choice.Path, application: true, startFocus: a.navigationFocus(),
-		state: feature.LifecycleSummary{Operation: id, Phase: "requested", Location: d.Choice.Path}}
+		state: feature.RequestedReading(id, d.Choice.Path)}
 	return &linkedCommand[browse.Host, readLifecycleIntent]{value: v, start: a.beginReadLifecycle, apply: func(e *cmdexec.Execution) error {
 		return a.applyRepositoryOpen(e, d)
 	}}, nil

@@ -10,15 +10,31 @@ import (
 
 func TestOffersKeepEmptyOverridesAndBoundTheVisibleHistory(t *testing.T) {
 	var offer Offer[int]
-	offer = offer.For("target", Ranked(func(int) string { return "z" }, func(_ int, out *Suggestions) { out.Add("a", "z") })).For("revision", func(int, string) []string { return nil })
-	if got := offer.Candidates(1, "", "revision", nil, Sources{}); got != nil {
+	offer = offer.For("target", 1).For("revision", 2)
+	resolve := func(id int) []string {
+		if id == 2 {
+			return nil
+		}
+		if id != 1 {
+			t.Fatal(id)
+		}
+		return Ranked("z", func(out *Suggestions) { out.Add("a", "z") })
+	}
+	if got := offer.Candidates("revision", resolve, nil, Sources{}); got != nil {
 		t.Fatal(got)
 	}
-	if got := offer.Candidates(1, "", "target", nil, Sources{}); !slices.Equal(got, []string{"a", "z"}) {
+	if got := offer.Candidates("target", resolve, nil, Sources{}); !slices.Equal(got, []string{"a", "z"}) {
 		t.Fatal(got)
 	}
-	if SuggestionLabel(2, "raw", nil) != "raw" || SuggestionLabel(3, "raw", func(int, string) string { return "label" }) != "label" {
+	if SuggestionLabel("raw", false, nil) != "raw" || SuggestionLabel("raw", true, func(string) string { return "label" }) != "label" {
 		t.Fatal("label")
+	}
+	override := offer.For("target", 2)
+	if got := override.Candidates("target", resolve, nil, Sources{}); got != nil {
+		t.Fatal("last provider lost", got)
+	}
+	if id, ok := offer("target"); !ok || id != 1 {
+		t.Fatal("earlier registration mutated", id, ok)
 	}
 	calls := 0
 	site := Sources{
@@ -29,7 +45,7 @@ func TestOffersKeepEmptyOverridesAndBoundTheVisibleHistory(t *testing.T) {
 		},
 	}
 	for name, count := range map[string]int{"target": 101, "revision": 4, "repository": 1, "page": 1, "path": 1, "adapter": 3, "requestId": 1, "other": 0} {
-		got := (Offer[int])(nil).Candidates(0, "", name, func(string) string { return "" }, site)
+		got := (Offer[int])(nil).Candidates(name, nil, func(string) string { return "" }, site)
 		if len(got) != count {
 			t.Fatal(name, len(got))
 		}
@@ -37,7 +53,7 @@ func TestOffersKeepEmptyOverridesAndBoundTheVisibleHistory(t *testing.T) {
 	if calls != 100 {
 		t.Fatal(calls)
 	}
-	if got := offer.Candidates(1, "", "path", func(string) string { return "" }, site); !slices.Equal(got, []string{"path"}) {
+	if got := offer.Candidates("path", nil, func(string) string { return "" }, site); !slices.Equal(got, []string{"path"}) {
 		t.Fatal(got)
 	}
 }

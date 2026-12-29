@@ -146,7 +146,7 @@ func TestUndoRealSSHAllPayloadsFrozenBindingFailureAndCancellation(t *testing.T)
 	run("task.cancel", a.cancelArguments(commandJobRef{job: &p.primaryJob, owner: s, page: p, name: "history"}))
 	receiveProfileCallback(t, q)()
 	canceled, _ := a.UICommandResult(pending.RequestID)
-	if canceled.Status != "canceled" || s.undoRun.busy || s.undoRun.current != nil || !history.SameFilter(before, currentFilter(s, p)) || !reflect.DeepEqual(payload, undostack.SaveEntries(s.undo.Entries(false))) {
+	if canceled.Status != "canceled" || s.undoRun.progress.Busy() || s.undoRun.current != nil || !history.SameFilter(before, currentFilter(s, p)) || !reflect.DeepEqual(payload, undostack.SaveEntries(s.undo.Entries(false))) {
 		t.Fatal("canceled actual SSH inverse changed stack or state", canceled.Status)
 	}
 	for _, pid := range pids {

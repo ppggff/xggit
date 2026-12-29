@@ -8,7 +8,6 @@ import (
 	"xggit/internal/automation"
 	"xggit/internal/cmdexec"
 	"xggit/internal/collaboration"
-	"xggit/internal/collaborationview"
 )
 
 // TodoStore exposes published data and idempotency receipts. The only write
@@ -38,14 +37,6 @@ type Todos struct {
 	ReadAccess
 	Marks  func(string) MarkPage
 	Submit func(collaboration.Actor, string, string, string, json.RawMessage) cmdexec.Result
-}
-
-func MentionAuthors(authors []collaboration.CLIAuthorIdentity) []collaborationview.MentionAuthor {
-	var mentions []collaborationview.MentionAuthor
-	for _, author := range authors {
-		mentions = append(mentions, collaborationview.MentionAuthor{Number: author.Number, Name: author.DisplayName})
-	}
-	return mentions
 }
 
 func (h Todos) Execute(instance string, req automation.Request) automation.Response {

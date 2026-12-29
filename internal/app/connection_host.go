@@ -3,7 +3,6 @@ package app
 // Native mount. Build the Git and SSH forms from the current frame and consume their reports.
 
 import (
-	"encoding/json"
 	"fmt"
 	"slices"
 
@@ -110,76 +109,45 @@ func (a *App) sshOpenView(c *ui.Context) {
 // consumeConnectionReport runs what the controls of a window ask for, as long as
 // they belong to what is there now.
 func (a *App) consumeConnectionReport(f connectionFrame, report connectionui.Report) error {
-	v := f.model.Values()
 	if a.closing || a.commandRun() != f.run {
 		return fmt.Errorf("应用现场已变化")
 	}
-	if err := f.current(); err != nil {
+	events, err := connectionform.Begin(f.model, f.current)
+	if err != nil {
 		return err
 	}
-	keys := slices.Clone(f.inputs)
-	for _, field := range f.model.Fields() {
-		if field.InputKey != "" {
-			keys = append(keys, field.InputKey)
+	if len(report.Inputs) > 0 {
+		keys := connectionform.InputKeys(f.model, f.inputs)
+		for _, input := range report.Inputs {
+			if !slices.Contains(keys, input.Key) {
+				return fmt.Errorf("未知连接输入组件")
+			}
+			a.registerNativeInput(input.Key, input.Element)
 		}
-	}
-	for _, input := range report.Inputs {
-		if !slices.Contains(keys, input.Key) {
-			return fmt.Errorf("未知连接输入组件")
-		}
-		a.registerNativeInput(input.Key, input.Element)
 	}
 	if report.HasReading {
-		if f.reading == nil {
-			return fmt.Errorf("无效仓库管理阅读状态")
-		}
-		if err := f.reading(report.Reading); err != nil {
+		if err := connectionform.RecordReading(report.Reading, f.reading); err != nil {
 			return err
 		}
 	}
-	expected := connectionform.Tokens{Panel: v.PanelToken, Draft: v.DraftToken}
-	selected := "" // once a row is, the editor drawn with it belongs to another entry
 	for _, action := range report.Actions {
-		if action.Scene != v.Scene || action.PanelToken != v.PanelToken || action.DraftToken != v.DraftToken {
-			return fmt.Errorf("连接表单已变化")
-		}
-		source := action.Source
-		if source != "button" && source != "menu" && source != "internal" {
-			return fmt.Errorf("未知连接事件来源")
-		}
-		if now := f.tokens(); now.Panel != expected.Panel {
-			return fmt.Errorf("仓库管理已变化，请重新查询")
-		} else if now.Draft != expected.Draft {
-			return fmt.Errorf("连接草稿已变化，请重新查询")
-		}
-		if selected != "" && (action.Kind != connectionview.ActivateRow || action.Value != selected) {
-			return fmt.Errorf("选择后旧编辑器事件已失效")
-		}
-		if action.Kind == connectionview.CancelJob {
-			return a.cancelConnectionJob(f, action.Value)
-		}
-		order, err := f.order(expected, action)
+		next, err := events.Next(action, f.tokens, f.order)
 		if err != nil {
 			return err
 		}
-		if action.Kind == connectionview.SelectRow {
-			selected = action.Value
+		if next.Cancel {
+			return a.cancelConnectionJob(f, next.Job)
 		}
-		data, err := json.Marshal(order.Arguments)
-		if err != nil {
-			return err
-		}
-		result := a.ExecuteUICommand(UICommandRequest{Version: UICommandSchema, ID: order.Command, Arguments: data, Source: source})
+		result := a.ExecuteUICommand(UICommandRequest{Version: UICommandSchema, ID: next.Command, Arguments: next.Arguments, Source: next.Source})
 		if f.ran != nil {
-			f.ran(order.Command, result)
+			f.ran(next.Command, result)
 		}
 		if result.Error != nil {
 			return fmt.Errorf("%s", result.Error.Message)
 		}
-		if !order.Continues || result.Status != "completed" {
+		if !events.Advance(next, result.Status, f.tokens) {
 			return nil
 		}
-		expected = f.tokens()
 	}
 	return nil
 }

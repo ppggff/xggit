@@ -3,8 +3,8 @@ package app
 // Native mount. Assemble native history rows, theme, input fields and frame identity.
 
 import (
-	"slices"
 	"time"
+	"xggit/internal/feature/tasks"
 	"xggit/internal/graph"
 	"xggit/internal/navigationview"
 
@@ -37,7 +37,7 @@ type historyFrame struct {
 	rows              *historyrow.Document
 }
 
-func (f *historyFrame) tr(key string) string { return localeText([]string{f.locale})(key) }
+func (f *historyFrame) tr(key string) string { return english.Text([]string{f.locale})(key) }
 
 type historyLanePalette [5]ui.Color
 
@@ -59,7 +59,7 @@ func (a *App) historyFrameTokenForMenu(s *session, p *page, menuToken string) st
 	if p.timeline.Find().Enabled && !p.hasComparisonTable() {
 		locate = p.historyLocate()
 	}
-	return cmdkernel.Key([]any{a.historyScene(s, p), menuToken, historyProjectionToken(p), historySelectionToken(p), captureInputs(p), p.queries.Failed(), p.primaryJob.Seq, p.historyFilter().Editable, p.timeline.Draft().Term(), p.timeline.TermSelection().Token(), locate.Status, locate.Failure, p.historyFindRevision, locate.Generation, p.primaryJob.Busy, p.primaryJob.Err, a.exports.Slot().Seq, a.exports.Slot().Busy, a.prefs.HashLength, a.prefs.GraphLaneSpacing, a.prefs.Searches[recordKey(p.repo)], p.searchPanel, p.OnlyFile(), p.timeline.Follow(), p.historyReadingVersion, p.historyGraphReadingVersion, p.historyConditionReadingVersion, a.tabLayouts[p.Kind()].Revision(), p.Comparison(), p.compare.Only(), p.comparison().Observe()})
+	return cmdkernel.Key([]any{a.historyScene(s, p), menuToken, historyProjectionToken(p), historySelectionToken(p), captureInputs(p), p.queries.Failed(), p.primaryJob.Seq, p.historyFilter().Editable, p.timeline.Draft().Term(), p.timeline.TermSelection().Token(), locate.Status, locate.Failure, p.findVersions.Revision(), locate.Generation, p.primaryJob.Busy, p.primaryJob.Err, a.exports.Slot().Seq, a.exports.Slot().Busy, a.prefs.HashLength, a.prefs.GraphLaneSpacing, a.prefs.Searches[p.repo.Identity()], p.searchPanel, p.OnlyFile(), p.timeline.Follow(), p.historyReadingVersion, p.historyGraphReadingVersion, p.historyConditionReadingVersion, a.tabLayouts[p.Kind()].Revision(), p.Comparison(), p.compare.Only(), p.comparison().Observe()})
 }
 
 func (a *App) projectHistory(c *ui.Context, s *session, p *page) historyFrame {
@@ -107,7 +107,7 @@ func (a *App) projectHistory(c *ui.Context, s *session, p *page) historyFrame {
 		Indexed: p.historyIndex != nil, Busy: p.primaryJob.Busy,
 	}, field, func(id string) (int, bool) { return historyProjection(p).Index().Lookup(id) })
 	controls.Loading(&v, p.timeline, history.LoadStatus{Busy: p.primaryJob.Busy, Error: p.primaryJob.Err, Filter: filter},
-		func() bool { return p.comparison().Explicit() }, func(message string) string { return jobErrorLabel(c, message) }, func() string { return jobErrorFor(c, p.primaryReadSlot()) })
+		func() bool { return p.comparison().Explicit() }, func(message string) string { return tasks.ErrorLabel(message, f.tr) }, func() string { return jobErrorFor(c, p.primaryReadSlot()) })
 	palette := a.historyLaneColors(c)
 	a.historyDetails(&f, &v, controls)
 	controls.SearchBar(p.timeline, &v, locate.LocateView, count, filter, func() history.MenuInput {
@@ -122,7 +122,7 @@ func (a *App) projectHistory(c *ui.Context, s *session, p *page) historyFrame {
 	now := time.Now()
 	rowKey := history.RowKey(p.timeline, history.RowVersion{
 		Rows: v.Reading.Rows, Repository: s.repo.Location(), Page: p.repo.Location(), Head: s.repo.Head,
-		References: s.referencesToken(), Branch: s.repo.Branch, HashLength: a.prefs.HashLength, Palette: a.colors.Key(),
+		References: s.referenceLookup().Token(), Branch: s.repo.Branch, HashLength: a.prefs.HashLength, Palette: a.colors.Key(),
 		Dark: c.Theme().Dark, Locale: c.Locale(), Now: now,
 	})
 	source := history.RowSource{Owner: history.RowOwner{Epoch: f.epoch, Instance: f.instance, Comparison: comparing}, Key: rowKey, Cursor: v.Cursor, Generation: p.primaryJob.Seq, Busy: p.primaryJob.Busy, References: len(s.refs)}
@@ -140,7 +140,7 @@ func (a *App) projectHistory(c *ui.Context, s *session, p *page) historyFrame {
 		if display.Fixed && v.ComparisonOpen && p.comparison().Observe().Status == "ready" {
 			sides = history.SideLabels(doc, p.compare.Timeline().Sides(), f.tr)
 		}
-		style := historyview.CommitStyle{Sides: sides, Projection: projection, Head: s.repo.Head, Short: preferences.HashLength(a.prefs.HashLength), Palette: palette, Text: historyTextFormat(c.Locale()), Now: now, Shared: display.Shared}
+		style := historyview.CommitStyle{Sides: sides, Projection: projection, Head: s.repo.Head, Short: preferences.HashLength(a.prefs.HashLength), Palette: palette, Text: english.History(c.Locale()), Now: now, Shared: display.Shared}
 		return historyview.NewCommitRows(doc, style, badges), &doc
 	})
 	f.rows = rows
@@ -179,8 +179,11 @@ func (f *historyFrame) registerHistoryItem(label, id string, args history.MenuIn
 		args.Repository = f.ownerKey
 	}
 	if args.Page == "" {
-		if definition, ok := findCommand(id); ok && (definition.page || slices.ContainsFunc(definition.Parameters, func(parameter feature.Parameter) bool { return parameter.Name == "page" })) {
-			args.Page = f.page.ID()
+		if definition, ok := findCommand(id); ok {
+			_, declared := feature.AddressFields(definition.Parameters)
+			if definition.page || declared {
+				args.Page = f.page.ID()
+			}
 		}
 	}
 	if f.plan.menuPage().Needs(id, args.Page, args.Kind, args.Panel) {

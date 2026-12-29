@@ -21,7 +21,7 @@ func commandObserverOwner(rel, name, capability string) bool {
 	case "finishCommandRecord", "recordCommandRepository", "recordOf", "commandRecord":
 		return rel == "internal/app/command_record.go" && slices.Contains(commandRecordOwners, name) || capability == "recordCommandRepository" && key == "internal/app/command_steering.go:bindCommandRepository"
 	case "ObservePublication":
-		return key == "internal/app/command_record.go:retainCommandPublication"
+		return key == "internal/feature/operations/observation.go:RetainPublication"
 	case "retainCommandPublication", "commandPublicationState":
 		return key == "internal/app/command_record.go:"+capability || key == "internal/app/receipt_persistence.go:captureExecutionReceipts"
 	case "observeCommandTask":
@@ -35,11 +35,17 @@ func commandObserverOwner(rel, name, capability string) bool {
 }
 
 func commandObserverSource(r *Report, rel string, file *ast.File) {
-	projections := map[string]string{
-		"beginCommandRecord":       "operations.CommandSource",
-		"finishCommandRecord":      "operations.RecordStatus",
-		"retainCommandPublication": "operations.Publication",
-		"commandPublicationState":  "operations.ReceiptOwner",
+	recordObservationSource(r, rel, file)
+	// Exact calls only. The native binding supplies live identities and
+	// installs callbacks. Store effects belong to the operation observer.
+	permitted := map[string][]string{
+		"recordOf":                 {"cmdexec.ValueOf[operations.Observation]"},
+		"beginCommandRecord":       {"a.operationStore", "repoName", "owner.repo.Location", "a.operationState", "operations.BeginObservation", "e.Attach", "record.Describe", "r.Settle", "a.finishCommandRecord", "terminal"},
+		"finishCommandRecord":      {"record.Finish", "cmdexec.Detach[operations.Observation]"},
+		"observeCommandTask":       {"record.Track"},
+		"recordCommandRepository":  {"record.Repository", "repoName", "s.repo.Location"},
+		"retainCommandPublication": {"run.driver.Stopped", "len", "append", "operations.RetainPublication"},
+		"commandPublicationState":  {"operations.ReceiptOwner", "operations.PublicationOwner", "a.sessions.All", "s.repo.Identity", "operations.MissingSnapshot", "operations.PublicationPage", "owner.pages.All", "p.ID", "a.operationState"},
 	}
 	if rel == "internal/feature/operations/recipient.go" {
 		sharedSource(r, rel, file, map[string][]string{kernelPackage: {"Receipt", "Owner"}, featurePackage: {"LifecycleFact"}})
@@ -91,33 +97,12 @@ func commandObserverSource(r *Report, rel string, file *ast.File) {
 	}
 	if rel == "internal/app/command_record.go" {
 		for _, imp := range file.Imports {
-			if !slices.Contains([]string{"encoding/json", kernelPackage, executionPackage, featurePackage, operationsFeature, "xggit/internal/operation"}, literal(imp.Path)) || imp.Name != nil {
+			if !slices.Contains([]string{kernelPackage, executionPackage, operationsFeature}, literal(imp.Path)) || imp.Name != nil {
 				r.Violations = append(r.Violations, "record observer imports unrelated capability: "+rel)
 			}
 		}
-		// A projection can be called only by the observer listed below.
-		// Do not let any other consumer retain a function value.
-		direct := map[ast.Node]bool{}
-		ast.Inspect(file, func(n ast.Node) bool {
-			if call, ok := n.(*ast.CallExpr); ok {
-				name := nodePublicationText(call.Fun)
-				for _, projection := range projections {
-					if name == projection {
-						direct[call.Fun] = true
-					}
-				}
-			}
-			if sel, ok := n.(*ast.SelectorExpr); ok && nodePublicationText(sel.X) == "feature" && receiptFacts[sel.Sel.Name] == "" {
-				r.Violations = append(r.Violations, "record observer uses more than receipts: "+rel)
-			}
-			if sel, ok := n.(*ast.SelectorExpr); ok && nodePublicationText(sel.X) == "operations" && sel.Sel.Name != "Snapshot" && !direct[sel] {
-				r.Violations = append(r.Violations, "record observer uses more than snapshots: "+rel)
-			}
-			return true
-		})
 	}
 	capabilities := []string{"prepareCommandSteering", "prepareCommandInvocation", "beginCommandRecord", "finishCommandRecord", "recordCommandRepository", "recordOf", "commandRecord", "retainCommandPublication", "commandPublicationState", "observeCommandTask", "OnTask", "bindCommandRepository", "ObservePublication"}
-	observerCalls := []string{"operationStore", "repoName", "Location", "operationState", "Begin", "Command", "LinkCommand", "Capture", "TaskResult", "finishCommandRecord", "terminal", "Task", "Finish", "Repository", "append", "len", "Marshal", "ObservePublication", "Identity", "catalogSessionMatches"}
 	for _, declaration := range file.Decls {
 		fn, _ := declaration.(*ast.FuncDecl)
 		name := ""
@@ -133,7 +118,22 @@ func commandObserverSource(r *Report, rel string, file *ast.File) {
 				r.Violations = append(r.Violations, "record observer adds unowned helper: "+rel+":"+name)
 			}
 		}
+		allowedRefs := map[ast.Node]bool{}
 		ast.Inspect(declaration, func(n ast.Node) bool {
+			if rel == "internal/app/command_record.go" {
+				if call, ok := n.(*ast.CallExpr); ok && slices.Contains(permitted[name], nodePublicationText(call.Fun)) {
+					allowedRefs[call.Fun] = true
+					if nodePublicationText(call.Fun) == "operations.PublicationOwner" && len(call.Args) == 5 && nodePublicationText(call.Args[4]) == "a.catalogSessionMatches" {
+						allowedRefs[call.Args[4]] = true
+					}
+				}
+				if sel, ok := n.(*ast.SelectorExpr); ok && !allowedRefs[sel] {
+					scope := nodePublicationText(sel.X)
+					if scope == "operations" && sel.Sel.Name != "Observation" && !(name == "beginCommandRecord" && sel.Sel.Name == "Invocation") || sel.Sel.Name == "catalogSessionMatches" {
+						r.Violations = append(r.Violations, "record observer retains unbound feature authority: "+rel+":"+name)
+					}
+				}
+			}
 			if sel, ok := n.(*ast.SelectorExpr); ok && sel.Sel.Name == "OnReceipt" && application(rel) &&
 				!(rel == "internal/cmdkernel/execution.go" && nodePublicationText(sel.X) == "e" && (name == "Terminate" || name == "CommitGuard")) && (name != "captureExecutionReceipts" || rel != "internal/app/receipt_persistence.go") {
 				r.Violations = append(r.Violations, "receipt observer outside execution setup: "+rel)
@@ -204,43 +204,13 @@ func commandObserverSource(r *Report, rel string, file *ast.File) {
 						}
 					}
 				}
-				if call, ok := n.(*ast.CallExpr); ok {
-					callee := ""
-					if id, ok := call.Fun.(*ast.Ident); ok {
-						callee = id.Name
-					}
-					if sel, ok := call.Fun.(*ast.SelectorExpr); ok {
-						callee = sel.Sel.Name
-						if slices.Contains([]string{"Capture", "Begin", "Command", "LinkCommand"}, callee) {
-							if receiver, ok := sel.X.(*ast.Ident); !ok || receiver.Name != "store" || name != "beginCommandRecord" {
-								r.Violations = append(r.Violations, "record observer captures non-record store: "+rel+":"+name+":"+callee)
-							}
-						}
-					}
-					if array, ok := call.Fun.(*ast.ArrayType); ok && array.Len == nil {
-						if id, ok := array.Elt.(*ast.Ident); ok && id.Name == "byte" {
-							callee = "append"
-						}
-					}
-					tabOrderRead := name == "commandPublicationState" && len(call.Args) == 0 && slices.Contains([]string{"a.sessions.All", "owner.pages.All", "candidate.ID", "workspaceOf(e).page.ID"}, nodePublicationText(call.Fun))
-					projection := projections[name]
-					sequencePhase := name == "retainCommandPublication" && nodePublicationText(call.Fun) == "run.driver.Stopped"
-					if !sequencePhase && !(projection != "" && nodePublicationText(call.Fun) == projection) && !tabOrderRead && !executionLookupCall(call) && !receiptFactRead(call) && !slices.Contains(observerCalls, callee) && !slices.Contains([]string{"e.Attach", "cmdexec.Detach[commandRecord]", "cmdexec.ValueOf[commandRecord]"}, nodePublicationText(call.Fun)) {
-						r.Violations = append(r.Violations, "record observer acquires business execution: "+rel+":"+name+":"+callee)
-					}
+				if call, ok := n.(*ast.CallExpr); ok && !executionLookupCall(call) && !slices.Contains(permitted[name], nodePublicationText(call.Fun)) {
+					r.Violations = append(r.Violations, "record observer acquires business execution: "+rel+":"+name+":"+nodePublicationText(call.Fun))
 				}
-				if t, ok := n.(*ast.TypeSpec); ok && t.Name.Name == "commandRecord" {
-					if st, ok := t.Type.(*ast.StructType); ok {
-						for _, field := range st.Fields.List {
-							value := rendered(token.NewFileSet(), field.Type)
-							if len(field.Names) != 1 || ast.IsExported(field.Names[0].Name) || !slices.Contains([]string{"bool", "*operation.Store", "string", "[]byte", "map[uint64]int"}, value) {
-								r.Violations = append(r.Violations, "record observer retains business capability: "+rel)
-							}
-						}
-					} else {
-						r.Violations = append(r.Violations, "record observer hides business capability: "+rel)
-					}
+				if _, ok := n.(*ast.TypeSpec); ok {
+					r.Violations = append(r.Violations, "record observer retains business capability: "+rel)
 				}
+
 			}
 			if t, ok := n.(*ast.TypeSpec); ok && t.Name.Name == "App" {
 				if st, ok := t.Type.(*ast.StructType); ok {
@@ -249,6 +219,87 @@ func commandObserverSource(r *Report, rel string, file *ast.File) {
 							if id.Name == "action" {
 								r.Violations = append(r.Violations, "retired App operation root: "+rel)
 							}
+						}
+					}
+				}
+			}
+			return true
+		})
+	}
+}
+
+// Observation and routing have separate authority. Only the former can
+// retain the record store. Neither may start tasks or retain live owners.
+func recordObservationSource(r *Report, rel string, file *ast.File) {
+	const observer = "internal/feature/operations/observation.go"
+	const destination = "internal/feature/operations/destination.go"
+	var allowed map[string][]string
+	switch rel {
+	case observer:
+		sharedSource(r, rel, file, map[string][]string{
+			"encoding/json": {"RawMessage"}, kernelPackage: {"Receipt", "TaskState"}, "xggit/internal/operation": {"Store"},
+		})
+		allowed = map[string][]string{
+			"BeginObservation":  {"store.Begin"},
+			"Describe":          {"r.store.Command", "CommandSource", "r.store.LinkCommand", "r.store.Capture"},
+			"Track":             {"r.store.Task"},
+			"Settle":            {"r.store.TaskResult"},
+			"Repository":        {"r.store.Repository"},
+			"Finish":            {"RecordStatus", "r.store.Finish"},
+			"RetainPublication": {"append", "[]byte", "recipient.store.ObservePublication", "Publication"},
+		}
+	case destination:
+		sharedSource(r, rel, file, map[string][]string{
+			"encoding/json": {"Marshal"}, kernelPackage: {"Owner"}, "iter": {"Seq2"},
+		})
+		allowed = map[string][]string{
+			"PublicationOwner": {"keys", "matches", "source"},
+			"PublicationPage":  {"key"},
+			"MissingSnapshot":  {"json.Marshal"},
+		}
+	default:
+		return
+	}
+	issue := func(what string) { r.Violations = append(r.Violations, "record observer "+what+": "+rel) }
+	for _, decl := range file.Decls {
+		name := ""
+		if fn, ok := decl.(*ast.FuncDecl); ok {
+			name = fn.Name.Name
+			if _, ok := allowed[name]; !ok {
+				issue("adds unowned helper " + name)
+			}
+		}
+		direct := map[ast.Node]bool{}
+		ast.Inspect(decl, func(n ast.Node) bool {
+			switch v := n.(type) {
+			case *ast.CallExpr:
+				if !slices.Contains(allowed[name], nodePublicationText(v.Fun)) {
+					issue("acquires business execution " + name + " " + nodePublicationText(v.Fun))
+				}
+				direct[v.Fun] = true
+			case *ast.SelectorExpr:
+				if !direct[v] && slices.Contains([]string{"Begin", "Command", "LinkCommand", "Capture", "Task", "TaskResult", "Repository", "Finish", "ObservePublication"}, v.Sel.Name) && nodePublicationText(v) != "v.Command" {
+					issue("retains store method")
+				}
+			case *ast.TypeSpec:
+				st, ok := v.Type.(*ast.StructType)
+				if rel != observer || !ok || v.Name.Name != "Observation" && v.Name.Name != "Invocation" {
+					issue("adds unowned type")
+					return false
+				}
+				for _, field := range st.Fields.List {
+					fieldType := nodePublicationText(field.Type)
+					if len(field.Names) == 0 {
+						issue("embeds an authority")
+					}
+					for _, id := range field.Names {
+						if v.Name.Name == "Observation" {
+							expected := map[string]string{"hasReceipts": "bool", "store": "*operation.Store", "id": "string", "after": "[]byte", "tasks": "map[uint64]int"}
+							if expected[id.Name] != fieldType {
+								issue("retains business capability")
+							}
+						} else if !slices.Contains([]string{"string", "bool", "uint64", "json.RawMessage"}, fieldType) {
+							issue("retains invocation capability")
 						}
 					}
 				}

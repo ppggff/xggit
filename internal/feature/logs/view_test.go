@@ -267,3 +267,30 @@ func TestRepositoryReportAndRecordColors(t *testing.T) {
 		t.Fatal("record colors")
 	}
 }
+
+func TestLogPanelValidatesOwnInputsAndEventSources(t *testing.T) {
+	v := Panel{Model: logview.New(logview.Values{}, logview.Detail{FindKey: "find@A", GoToKey: "goto@A"}, logview.Body{}, nil, nil, nil, nil)}
+	for _, key := range []string{"diagnostic/query", "find@A", "goto@A"} {
+		if err := v.CheckInput(key); err != nil {
+			t.Fatal(key, err)
+		}
+	}
+	for _, key := range []string{"", "find@B", "operations/filter"} {
+		if err := v.CheckInput(key); err == nil || err.Error() != "未知日志输入组件" {
+			t.Fatal(key, err)
+		}
+	}
+	if (Panel{}).CheckInput("") == nil {
+		t.Fatal("hidden reader registered the empty key")
+	}
+	for _, source := range []string{"button", "shortcut", "internal", "menu"} {
+		if err := CheckSource(source); err != nil {
+			t.Fatal(source, err)
+		}
+	}
+	for _, source := range []string{"", "script", "Shortcut"} {
+		if err := CheckSource(source); err == nil || err.Error() != "未知日志事件来源" {
+			t.Fatal(source, err)
+		}
+	}
+}

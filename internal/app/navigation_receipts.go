@@ -5,9 +5,12 @@ package app
 
 import (
 	"iter"
+	"xggit/internal/feature/catalog"
+
 	"xggit/internal/bookmark"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
+	"xggit/internal/feature/body"
 	"xggit/internal/feature/navigator"
 	"xggit/internal/feature/workspace"
 	"xggit/internal/gitread"
@@ -27,7 +30,7 @@ func navigationOf(e *cmdexec.Execution) *navigationProjection {
 }
 
 func (a *App) prepareNavigationProjection(e *cmdexec.Execution) {
-	if !catalogClosureCommand(e.Result.CommandID) && selectionOf(e) == nil && locateOf(e) == nil && lifecycleOf(e) == nil && workspaceOf(e) == nil && tagOf(e) == nil && fileOf(e) == nil && !focusOf(e) && !staysOnPage(e) {
+	if !catalog.ClosureCommand(e.Result.CommandID) && selectionOf(e) == nil && locateOf(e) == nil && lifecycleOf(e) == nil && workspaceOf(e) == nil && tagOf(e) == nil && cmdexec.ValueOf[body.Selection](e) == nil && !focusOf(e) && !commandScope(e).Page {
 		return
 	}
 	n := &navigationProjection{owner: a.current()}
@@ -68,7 +71,7 @@ func (a *App) consumeNavigationReceipt(e *cmdexec.Execution, r cmdkernel.Receipt
 		if location := navigator.InstalledRepository(f); location != "" && a.navigationReadVisible(e) {
 			a.projectRecentRepo(n, location)
 		}
-		if !a.foregroundPage(s, p) || s.undoRun.busy || !a.navigationReadVisible(e) {
+		if !a.foregroundPage(s, p) || s.undoRun.progress.Busy() || !a.navigationReadVisible(e) {
 			continue
 		}
 		life, selection := lifecycleOf(e), selectionOf(e)
@@ -161,7 +164,7 @@ func navigationSnapshot(p *page) visit {
 // An installed side or mode updates the exact visit that admitted it, even
 // if focus moved. An eviction or intervening replacement retires that visit.
 func (a *App) updateNavigationReading(origin *navigationProjection, s *session, p *page) {
-	if s == nil || p == nil || s.undoRun.busy || origin.reading == nil || origin.owner != s ||
+	if s == nil || p == nil || s.undoRun.progress.Busy() || origin.reading == nil || origin.owner != s ||
 		origin.origin.Page != p || p.restorePending() {
 		return
 	}
@@ -227,7 +230,7 @@ func (a *App) rememberExplicitComparison(p *page) {
 		return
 	}
 	for _, s := range a.sessions.All() {
-		if s.current() == p && !s.undoRun.busy {
+		if s.current() == p && !s.undoRun.progress.Busy() {
 			q := a.comparisonVisitPage(p)
 			a.rememberNavigator(navCandidate{Kind: "page", Owner: s, Page: q, Common: p.repo.Identity(), Worktree: p.repo.Path, Title: q.Title()})
 			return

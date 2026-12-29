@@ -38,7 +38,7 @@ func (a *App) submitObject(id string, args cli.ObjectInput, uri string) automati
 }
 
 func (a *App) objectResult(req automation.Request, id string) automation.Response {
-	return a.automation.objectOps.Result(req, id, a.automation.ui.operations, a.executeCLIUI, a.UICommandResult, a.objectCurrent, func(page, commit string) bool {
+	return a.automation.objectOps.Result(req, id, a.automation.ui.Operations(), a.executeCLIUI, a.UICommandResult, a.objectCurrent, func(page, commit string) bool {
 		s := a.current()
 		return s != nil && s.current() != nil && s.current().ID() == page && s.current().CommitID() == commit
 	})
@@ -78,7 +78,7 @@ func (a *App) readObjectPage(s *session, p *page, req automation.Request, r auto
 	if err != nil {
 		return cli.Error("access_disabled")
 	}
-	u := a.cliUIState(req, automation.UIRequest{Page: p.ID(), Include: r.Include}, g, true)
+	u := (cliViewPort{window: a}).cliUIState(req, automation.UIRequest{Page: p.ID(), Include: r.Include}, g, true)
 	if u.Error != nil {
 		return u
 	}
@@ -137,7 +137,7 @@ func (a *App) objectCurrent() cli.Data {
 	p := s.current()
 	repo := a.collaborationSpace(s)
 	instance, _ := a.cliInstance()
-	return cli.CurrentObject(instance, repo, p.ID(), string(p.Kind()), p.CommitID(), a.cliUIState, func() string { return a.displayedFiles(s, p).HighlightedPath })
+	return cli.CurrentObject(instance, repo, p.ID(), string(p.Kind()), p.CommitID(), (cliViewPort{window: a}).cliUIState, func() string { return a.displayedFiles(s, p).HighlightedPath })
 }
 
 func (p *page) mountedViewportRows(side string) []int {

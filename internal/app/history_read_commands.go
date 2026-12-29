@@ -5,6 +5,7 @@ package app
 
 import (
 	"fmt"
+
 	"xggit/internal/cmdexec"
 	"xggit/internal/feature/history"
 	"xggit/internal/feature/pages"
@@ -38,14 +39,16 @@ func (a *App) prepareHistoryCommand(plan history.Plan) (*readLifecycleIntent, er
 			return nil, err
 		}
 		v.referenceScope, err = prepareReferenceScope(id, plan, s, p)
-		if v.referenceScope != nil {
-			v.operation = readValue((*App).applyReferenceScope)
-		} else if id != "history.scope" {
-			v.operation = readValue((*App).applyHistoryConfiguration)
-		} else if err == nil {
-			return nil, fmt.Errorf("missing formal reading execution contract: %s", id)
+		references, err := plan.ScopeOperation(v.referenceScope != nil, err)
+		if err != nil {
+			return nil, err
 		}
-	case history.InputsCommand:
+		if references {
+			v.operation = readValue((*App).applyReferenceScope)
+		} else {
+			v.operation = readValue((*App).applyHistoryConfiguration)
+		}
+	case history.SearchCommand, history.InputsCommand:
 		v.inputs, err = prepareHistoryInputs(id, plan, p)
 		if err == nil && plan.CodeDestination(v.inputs, p.Kind()) {
 			v.route = "code.search"
@@ -54,7 +57,7 @@ func (a *App) prepareHistoryCommand(plan history.Plan) (*readLifecycleIntent, er
 		}
 		v.operation = (*App).applyHistoryInputs
 	case history.StepCommand:
-		if reason := historyResultsDisabled(p, id); reason != "" {
+		if reason := historyConditionsFor(p).Disabled(id, ""); reason != "" {
 			return nil, fmt.Errorf("%s", reason)
 		}
 		v.operation = (*App).applyHistoryStep

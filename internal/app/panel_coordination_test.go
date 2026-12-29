@@ -120,7 +120,7 @@ func TestSearchReplayDismissesOnlyAfterActualSuccess(t *testing.T) {
 				v.Query.Text = "["
 				v.Query.Regexp = true
 			}
-			a.prefs.Searches = map[string][]search.Record{recordKey(p.repo): {v}}
+			a.prefs.Searches = map[string][]search.Record{p.repo.Identity(): {v}}
 			p.searchPanel = p.searchPanel.Showing(true)
 			if mode == "recording-disabled" {
 				a.operationStore().SetEnabled(false)

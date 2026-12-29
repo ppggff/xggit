@@ -196,7 +196,7 @@ func BenchmarkTodoListFindProjection(b *testing.B) {
 	b.ReportAllocs()
 	for b.Loop() {
 		p.todoFindCache = todoFindCache{}
-		p.todoFindResults(projection, rows, v, "")
+		p.todoFindCache.Results(projection, rows, v, p.collaborationIndex, "")
 	}
 }
 

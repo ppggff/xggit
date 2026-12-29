@@ -25,7 +25,7 @@ import (
 
 func TestEnglishCatalogCoversExplicitKeys(t *testing.T) {
 	paths, _ := filepath.Glob("*.go")
-	paths = append(paths, "../feature/history/applied.go", "../feature/sidebar/presentation.go", "../pagekind/title.go")
+	paths = append(paths, "../uitext/catalog.go", "../feature/body/markdown_view.go", "../feature/detail/frame.go", "../feature/detail/controls.go", "../feature/detail/commit_text.go", "../feature/detail/message_view.go", "../feature/compare/controls.go", "../feature/history/applied.go", "../feature/sidebar/presentation.go", "../pagekind/title.go")
 	for _, path := range paths {
 		if strings.HasSuffix(path, "_test.go") {
 			continue
@@ -120,10 +120,10 @@ func TestEnglishNavigationAndRepositoryData(t *testing.T) {
 	if !found {
 		t.Fatal("missing ref")
 	}
-	if got := dateTooltip(gitread.Commit{Author: "作者", Time: 100}.WithIdentity(gitread.CommitIdentity{CommitTime: 100}), time.Unix(3700, 0), "en"); !strings.Contains(got, "1 hour ago") {
+	if got := english.History("en").Date(gitread.Commit{Author: "作者", Time: 100}.WithIdentity(gitread.CommitIdentity{CommitTime: 100}), time.Unix(3700, 0)); !strings.Contains(got, "1 hour ago") {
 		t.Fatal(got)
 	}
-	if got := personTooltip(gitread.Commit{Author: "作者"}.WithIdentity(gitread.CommitIdentity{Email: "a@b"}), "en"); !strings.Contains(got, "Author: 作者 <a@b>") {
+	if got := english.History("en").Person(gitread.Commit{Author: "作者"}.WithIdentity(gitread.CommitIdentity{Email: "a@b"})); !strings.Contains(got, "Author: 作者 <a@b>") {
 		t.Fatal(got)
 	}
 	for _, theme := range []string{"", "gitweb"} {
@@ -163,7 +163,7 @@ func TestEnglishCommitAndInlineComments(t *testing.T) {
 	a, p, wait := collaborationFixture(t)
 	s := a.current()
 	wait(collabRun(t, a, p, "collaboration.view", collaboration.Request{Kind: "toggle"}))
-	line, err := collaborationLineAnchor(p, "new", 1, 1)
+	line, err := discussionContent(p).Line("new", 1, 1)
 	if err != nil {
 		t.Fatal(err)
 	}

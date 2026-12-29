@@ -4,8 +4,8 @@ package app
 
 import (
 	"fmt"
-	"xggit/internal/feature/cli"
 
+	"xggit/internal/feature/cli"
 	"xggit/internal/workspacesnapshot"
 )
 
@@ -27,7 +27,7 @@ func (a *App) cliFindGuard(s *session, p *page, g cli.Scope, registered bool) cl
 	}
 	owner := cli.FindOwner{
 		Source: a.historyOwner(s, p), Scene: a.pageMountScene("cli-find", s, p),
-		Revision: a.automation.ui.findRevision, Steering: a.automation.ui.steering,
+		Revision: a.automation.ui.FindRevision(), Steering: a.automation.ui.Steering(),
 	}
 	if p.notes.HasList() {
 		todo := p.todoListValue()
@@ -43,7 +43,7 @@ func (a *App) cliFindGuard(s *session, p *page, g cli.Scope, registered bool) cl
 	// later delivery of details for that same selection cannot invalidate it.
 	table := cli.CommitFindVersion{
 		Owner: owner, Rows: v.rows.Key, Selection: p.timeline.Selected().Revision(), Commit: p.CommitID(),
-		Cursor: historyGraphCursor(p), Find: v.input, Revision: p.historyFindRevision, Reveal: p.historyRevealSerial,
+		Cursor: historyGraphCursor(p), Find: v.input, Revision: p.findVersions.Revision(), Reveal: p.historyRevealSerial,
 	}
 	if v.rows.Mode != "" {
 		v.token = table.CompareToken(p.compare.Visiting())
@@ -61,6 +61,6 @@ func (p *page) cliHistoryFindToken(table cli.CommitFindVersion, locateStatus str
 		Table: table, Index: fmt.Sprintf("%p", p.historyIndex), Query: p.timeline.NavigationQueryToken(&p.observations().keys), WindowStart: p.timeline.Start(),
 		Draft: p.timeline.InputSnapshot(), Editing: p.timeline.Draft().Term(), Follow: p.timeline.Follow(),
 		Filter: p.historyFilter().Status, Locate: locateStatus,
-		Read: p.primaryJob.Seq, Intent: p.historyFindIntent, Background: p.historyBackgroundGeneration(),
+		Read: p.primaryJob.Seq, Intent: p.findVersions.Intent(), Background: p.historyBackgroundGeneration(),
 	}.Token()
 }

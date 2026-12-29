@@ -191,7 +191,7 @@ func TestDetailModePendingRetainsAppliedReadingAndCancel(t *testing.T) {
 	settleKeyboard(tt)
 	oldPath, oldBody, oldTree := p.CurrentPath(), p.fileBody.Model(), p.files.Tree().Roots()[0]
 	result := a.ExecuteUICommand(a.pageCommandRequest("detail.mode", `{"mode":"tree"}`))
-	if result.Status != "accepted" || requestedDetailMode(p) != 1 || p.Mode() != 0 {
+	if result.Status != "accepted" || p.detail.Next().ModeFor(p.Mode()) != 1 || p.Mode() != 0 {
 		t.Fatal(result, p.Mode())
 	}
 	settleKeyboard(tt)

@@ -2,16 +2,18 @@
 // Diagnostic records/stores, business state and execution requests stay in Core.
 package logview
 
-import "xggit/internal/stdreader"
-
-import "xggit/internal/stdwidgets"
-
 import (
-	"github.com/egoist/mygo/ui"
-	"github.com/egoist/mygo/ui/editor"
 	"maps"
 	"slices"
+	"xggit/internal/stdreader"
+	"xggit/internal/stdwidgets"
+
+	"github.com/egoist/mygo/ui"
+	"github.com/egoist/mygo/ui/editor"
 )
+
+// QueryKey names the same mounted field in a frame, its report and undo scope.
+const QueryKey = "diagnostic/query"
 
 type ActionKind uint8
 

@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 	"xggit/internal/feature/workspace"
+	"xggit/internal/operation"
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/feature"
@@ -70,8 +71,8 @@ func TestMessageOpenExplicitSnapshotFactsAndNoSteering(t *testing.T) {
 			t.Fatal("message aliases page metadata")
 		}
 		for _, args := range []tabExample{{Target: "missing"}, {Target: strings.Repeat("f", width)}, {Target: target, Page: "closed"}} {
-			before := a.commitMessageState()
-			if result := a.ExecuteUICommand(a.pageCommandRequest("message.open", string(cmdexec.EncodeArgs(args)))); result.Status != "rejected" || a.commitMessageState() != before {
+			before := a.messagePanel.Summary()
+			if result := a.ExecuteUICommand(a.pageCommandRequest("message.open", string(cmdexec.EncodeArgs(args)))); result.Status != "rejected" || a.messagePanel.Summary() != before {
 				t.Fatal("invalid target replaced message", result)
 			}
 		}
@@ -126,7 +127,7 @@ func TestMessageOpenRecoveryKeepsSnapshotAndUnsubmittedCommand(t *testing.T) {
 	// No source page needs to survive for the application snapshot to be read.
 	b := &App{prefs: defaults(), resume: &workspaceRuntime{panels: &saved.Panels}}
 	b.restorePanels()
-	if b.commitMessageState() != a.commitMessageState() || b.messagePanel.Y() != 27 || b.commandPanel.Value("target") != p.timeline.ID(0) || b.commands.Count() != 0 {
+	if b.messagePanel.Summary() != a.messagePanel.Summary() || b.messagePanel.Y() != 27 || b.commandPanel.Value("target") != p.timeline.ID(0) || b.commands.Count() != 0 {
 		t.Fatal("restore opened draft target or lost snapshot")
 	}
 	if len(b.operationStore().Snapshot()) != 0 {
@@ -345,7 +346,7 @@ func TestHistorySearchOpenFreezesMessageAtPreparationAndReleasesIt(t *testing.T)
 	if v.message == nil || v.message.after.Revision != p.timeline.ID(0) {
 		t.Fatal("message target not prepared")
 	}
-	e, err := a.newReadLifecycleExecution(cmdexec.Result{RequestID: newCommandRequestID(), CommandID: "search.open"}, v)
+	e, err := a.newReadLifecycleExecution(cmdexec.Result{RequestID: operation.Token(), CommandID: "search.open"}, v)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -375,7 +376,7 @@ func TestPreparedMessageFailureDoesNotDismissCommandSource(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	e, err := a.newAuxiliaryExecution(cmdexec.Result{RequestID: newCommandRequestID(), CommandID: "message.open"}, v)
+	e, err := a.newAuxiliaryExecution(cmdexec.Result{RequestID: operation.Token(), CommandID: "message.open"}, v)
 	if err != nil {
 		t.Fatal(err)
 	}

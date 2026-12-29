@@ -500,3 +500,11 @@ func (s Snapshot) Reframe(values Values, style Style, icons []Icon, labels map[s
 	return s
 }
 func (s Snapshot) Scene() string { return s.values.Scene }
+
+// ReadingIdentity exposes only the tokens used to validate a placement
+// report. Neither the column slices nor the scope and selection menus
+// belong to that operation.
+func (s Snapshot) ReadingIdentity() (string, bool, Reading) {
+	r := s.values.Reading
+	return s.values.Projection, s.values.ComparisonView != "", Reading{Rows: r.Rows, Version: r.Version, GraphVersion: r.GraphVersion, ConditionVersion: r.ConditionVersion}
+}

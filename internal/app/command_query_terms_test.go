@@ -240,7 +240,7 @@ func TestCommandQueryTermRejections(t *testing.T) {
 	reject := func(id string, args termExample, r *automation.UIFindRequest) {
 		t.Helper()
 		token := f.locateState(t).Find.ViewToken
-		roots, saved, receipt, index := a.commands.Len(), queryCheckpoint(p), a.automation.ui.search, p.historyIndex
+		roots, saved, receipt, index := a.commands.Len(), queryCheckpoint(p), a.automation.ui.Search(), p.historyIndex
 		if r != nil {
 			cliUICall(t, a, f.req, "find", automation.UIRequest{View: token, Find: r}, "invalid_arguments")
 		}
@@ -248,7 +248,7 @@ func TestCommandQueryTermRejections(t *testing.T) {
 		if result.Status != "rejected" || result.Error == nil || result.Error.Code != "invalid_arguments" {
 			t.Fatalf("%s %v: %v %v", id, args.Mode, result.Status, result.Error)
 		}
-		if queryCheckpoint(p) != saved || f.locateState(t).Find.ViewToken != token || a.automation.ui.search != receipt || p.historyIndex != index || a.commands.Len() != roots {
+		if queryCheckpoint(p) != saved || f.locateState(t).Find.ViewToken != token || a.automation.ui.Search() != receipt || p.historyIndex != index || a.commands.Len() != roots {
 			t.Fatal("rejected edit changed a command, query, token, index or receipt", args.Mode)
 		}
 	}

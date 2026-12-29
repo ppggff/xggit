@@ -32,9 +32,10 @@ func (a *App) resolveNativeMarkSave(s *session, p *page, command string, r colla
 	return a.cliSources().NativeMark(command, r, func() string { return a.cliViewToken(s, p) }, func() cli.MarkPage { return a.cliMarkPage(s, p) })
 }
 
-func (a *App) queryCLICompositeExcerpt(ctx context.Context, req automation.Request, r automation.TodoRequest) automation.Response {
+func (port cliService) queryCLICompositeExcerpt(ctx context.Context, req automation.Request, r automation.TodoRequest) automation.Response {
+	a := port.window
 	var reads cli.Excerpts
-	prepared := a.automationOnUI(ctx, func() automation.Response {
+	prepared := port.automationOnUI(ctx, func() automation.Response {
 		if failure := a.cliSourceIdentity(req); failure.Error != nil {
 			return failure
 		}
@@ -46,7 +47,7 @@ func (a *App) queryCLICompositeExcerpt(ctx context.Context, req automation.Reque
 	if failure := reads.Read(ctx); failure.Error != nil {
 		return failure
 	}
-	return a.automationOnUI(ctx, func() automation.Response {
+	return port.automationOnUI(ctx, func() automation.Response {
 		if failure := a.cliSourceIdentity(req); failure.Error != nil {
 			return failure
 		}

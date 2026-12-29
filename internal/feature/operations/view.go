@@ -312,3 +312,19 @@ func UndoNotice(notice string, ready func(bool) (string, string)) string {
 	}
 	return ""
 }
+
+func CheckInput(key string) error {
+	if key != operationsview.FilterKey {
+		return fmt.Errorf("未知操作历史输入")
+	}
+	return nil
+}
+
+// Inverse commands have an additional repository guard in the host.
+// Reject foreign event sources before asking for that repository state.
+func CheckSource(source string) error {
+	if !slices.Contains([]string{"button", "menu", "internal"}, source) {
+		return fmt.Errorf("未知操作历史事件来源")
+	}
+	return nil
+}

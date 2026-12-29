@@ -9,6 +9,7 @@ import (
 	"xggit/internal/cmdexec"
 	"xggit/internal/feature"
 	"xggit/internal/feature/keyboard"
+	"xggit/internal/operation"
 	"xggit/internal/stdreader"
 	"xggit/internal/workspacenav"
 
@@ -113,7 +114,7 @@ func TestFocusPreparedExecutionCannotPublishAfterCloseOrCancel(t *testing.T) {
 			t.Fatal(err)
 		}
 		prepared := prepareFeatureIntent("ui.focus", h, v.Intent, commandInvocation{})
-		e, err := prepared.start(cmdexec.Result{RequestID: newCommandRequestID(), CommandID: "ui.focus"})
+		e, err := prepared.start(cmdexec.Result{RequestID: operation.Token(), CommandID: "ui.focus"})
 		if err != nil {
 			t.Fatal(err)
 		}

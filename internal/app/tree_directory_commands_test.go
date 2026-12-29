@@ -210,7 +210,7 @@ func TestDirectoryStateCopiesBulkFormAndTagAction(t *testing.T) {
 	}
 	s := a.current()
 	s.refs = []gitread.Ref{{Name: "refs/tags/blob", Kind: "tag", TargetType: "blob"}}
-	if (navCandidate{Kind: "tag", Target: "refs/tags/blob", Owner: s}).ActionHint(localeText(nil), candidateReferences) != "Enter 查看标签详情" {
+	if (navCandidate{Kind: "tag", Target: "refs/tags/blob", Owner: s}).ActionHint(english.Text(nil), candidateReferences) != "Enter 查看标签详情" {
 		t.Fatal("blob tag falsely advertises commit location")
 	}
 }

@@ -19,11 +19,12 @@ func TestExternalScheduleReleasesRemovedSession(t *testing.T) {
 		t.Run(route, func(t *testing.T) {
 			a, s, p := selectionFixture(t, 1, 40)
 			a.setExternalForeground(false)
-			a.externalWatch = externalWatch{s, a.externalDisplay(), "file"}
+			a.externalWatch = externalWatch{s, external.Watching(a.externalDisplay(), "file")}
+			watched := a.externalWatch
 			stopped := false
 			s.externalJob = cmdexec.Slot{Busy: true, Cancel: func() { stopped = true }}
 			a.workspaceTabs(s).install(a)
-			if a.externalWatch.owner != s || a.externalWatch.path != "file" || stopped {
+			if a.externalWatch != watched || stopped {
 				t.Fatal("live observer was discarded")
 			}
 			if route == "close" {
@@ -117,7 +118,7 @@ func TestExternalScheduleBackoffAndSSHSupport(t *testing.T) {
 	if !a.repositoryFreshness(s).Supported || external.Interval(p.repo) != 15*time.Second {
 		t.Fatal("SSH not scheduled")
 	}
-	a.externalWatch = externalWatch{owner: s, display: a.externalDisplay()}
+	a.externalWatch = externalWatch{owner: s, target: external.Watching(a.externalDisplay(), "")}
 	// Selecting another tab must not bypass a failure backoff.
 	other := newPage(p.repo, "other", "working")
 	s.pages.Append(other)

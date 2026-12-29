@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
+	"xggit/internal/feature/detail"
 	"xggit/internal/pageui"
 	"xggit/internal/pageview"
 	viewstate "xggit/internal/viewstate"
@@ -22,7 +23,7 @@ type messageFrame struct {
 func (a *App) messageScene() string {
 	return fmt.Sprintf("message:%s:%d", a.commandRun(), a.messagePanel.Session())
 }
-func (a *App) messageToken() string { return cmdkernel.Key(a.commitMessageState()) }
+func (a *App) messageToken() string { return cmdkernel.Key(a.messagePanel.Summary()) }
 func (a *App) messageReadingValue() pageview.Reading {
 	if a.pageUI != nil && a.messagePanel.Open() {
 		pose, ok := a.pageUI.MessageReading()
@@ -38,19 +39,13 @@ func (a *App) captureMessageComponentPose() {
 }
 func (a *App) projectMessage(c *ui.Context) messageFrame {
 	f := messageFrame{scene: a.messageScene(), token: a.messageToken(), requests: map[string]UICommandRequest{}}
-	control := func(label, icon, id string, args messageInput) pageview.Control {
+	control := func(label, icon, id string, args detail.MessageInput) pageview.Control {
 		key := id + ":" + cmdkernel.Key(args)
 		f.requests[key] = UICommandRequest{Version: UICommandSchema, ID: id, Arguments: cmdexec.EncodeArgs(args), Source: "button"}
 		color := a.paint(c).Control(icon)
 		return pageview.Control{IconColor: color, Key: key, Label: tr(c, label), Tooltip: tr(c, label), Icon: icon}
 	}
-	co := a.messagePanel.Commit()
-	v := pageview.MessageValues{Scene: f.scene, Token: f.token, Open: a.messagePanel.Open(), OID: co.OID, Message: co.Message, People: personTooltip(co, c.Locale()), Reading: a.messageReadingValue()}
-	v.CopyHash = control("复制完整 hash", "hash", "clipboard.copy", messageInput{Kind: "hash", Target: co.OID, Scope: "message-panel"})
-	v.CopyMessage = control("复制完整 message", "copy", "clipboard.copy", messageInput{Kind: "message", Target: co.OID, Scope: "message-panel"})
-	v.CopyMessage.Tooltip = tr(c, "复制完整 commit message")
-	v.Close = control("关闭", "", "panel.close", messageInput{Panel: "message"})
-	f.model = pageview.NewMessage(v, []pageview.Label{{Key: "title", Text: tr(c, "完整提交信息")}, {Key: "body", Text: tr(c, "提交信息正文")}}, []pageview.Icon{{Name: "hash", SVG: appIcons["hash"]}, {Name: "copy", SVG: appIcons["copy"]}})
+	f.model = a.messagePanel.View(f.scene, f.token, a.messageReadingValue(), english.History(c.Locale()), english.Text([]string{c.Locale()}), control, appIcons)
 	return f
 }
 func (a *App) consumeMessageReport(frame messageFrame, report pageui.Report) error {
@@ -63,11 +58,8 @@ func (a *App) consumeMessageReport(frame messageFrame, report pageui.Report) err
 			return fmt.Errorf("原消息意图已失效")
 		}
 		request, ok := frame.requests[action.Key]
-		if !ok {
-			return fmt.Errorf("消息控件缺少正式命令")
-		}
-		if action.Source == "internal" && request.ID != "panel.close" {
-			return fmt.Errorf("未知消息原生关闭来源")
+		if err := detail.CheckMessageControl(action.Source, request.ID, ok); err != nil {
+			return err
 		}
 		request.Source = action.Source
 		result := a.ExecuteUICommand(request)
@@ -85,12 +77,4 @@ func (a *App) commitMessageView(c *ui.Context) {
 	if err := a.consumeMessageReport(frame, report); err != nil {
 		a.reportError(err.Error())
 	}
-}
-
-type messageInput struct {
-	cmdexec.Empty
-	Scope  string `json:"scope,omitempty"`
-	Target string `json:"target,omitempty"`
-	Kind   string `json:"kind,omitempty"`
-	Panel  string `json:"panel,omitempty"`
 }

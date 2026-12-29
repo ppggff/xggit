@@ -31,7 +31,7 @@ type commandForm struct {
 	includeEmpty                              func(string) bool
 	extraChoice                               func(string) string
 	normalize                                 func(map[string]string)
-	suggest                                   palette.Offer[*App]
+	suggest                                   palette.Offer[suggestionProvider]
 	label                                     func(*App, string) string
 }
 

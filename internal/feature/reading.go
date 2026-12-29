@@ -82,7 +82,7 @@ var SelectionFact = cmdkernel.NewFact[SelectionSummary](300, "resultSelection")
 // ReadingStart is what a command begins with that changes only how a page is
 // read. The facts say what it asks for.
 func ReadingStart(command, location string, guard cmdkernel.Guard, facts ...cmdkernel.FactValue) Start {
-	asked := LifecycleSummary{Operation: command, Phase: "requested", Location: location}
+	asked := RequestedReading(command, location)
 	return Start{Guard: guard, Target: cmdkernel.Target{Owner: guard.Owner, Facts: append(cmdkernel.Facts{LifecycleFact.Of(&asked)}, facts...)}}
 }
 
@@ -101,3 +101,9 @@ var ConfigurationFact = cmdkernel.NewFact[ConfigurationSummary](330, "configurat
 // PageReader is an intent after which the application reads its page anew. What
 // the results still belong to depends on each read, so the application says it.
 type PageReader interface{ ReadsPage() }
+
+// RequestedReading is the original operation, before a nested read can
+// change either the command route or the published location.
+func RequestedReading(command, location string) LifecycleSummary {
+	return LifecycleSummary{Operation: command, Phase: "requested", Location: location}
+}

@@ -64,3 +64,17 @@ func BenchmarkCommandCatalogAccess(b *testing.B) {
 		})
 	}
 }
+
+func TestCommandSummaryMatchesEveryRegisteredDefinition(t *testing.T) {
+	a := navFixture()
+	for i := range commandObservationCount() {
+		d := commandDefinitionAt(i)
+		s := commandObservationDefinition(i)
+		if s.ID != d.ID || s.Title != d.Title || s.navigationWords != d.navigationWords || s.handler != d.handler || s.availability != d.contract.availability || s.repository != d.repository || s.page != d.page || s.async != d.async {
+			t.Fatal("incomplete command summary", d.ID)
+		}
+		if a.summaryDisabled(s, commandInput{}) != a.commandDisabled(d) {
+			t.Fatal("different availability", d.ID)
+		}
+	}
+}

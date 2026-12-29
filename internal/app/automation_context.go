@@ -4,6 +4,7 @@ package app
 
 import (
 	"fmt"
+
 	"xggit/internal/automation"
 	"xggit/internal/feature/cli"
 )
@@ -15,27 +16,22 @@ func contextPageReady(p *page) bool {
 }
 
 func (p *page) cliReading() cli.Reading {
-	return cli.Reading{Model: p.fileBody.Model(), Blocked: p.fileBody.Large() || p.fileBody.Module() != nil, Preview: p.Preview(), Path: p.SourcePath(), Revision: p.SourceRevision()}
+	return cli.Reading{Model: p.fileBody.Model(), Blocked: p.fileBody.TextBlocked(), Preview: p.Preview(), Path: p.SourcePath(), Revision: p.SourceRevision()}
 }
-func (a *App) readAutomationContext(req automation.Request) automation.Response {
+func (port cliService) readAutomationContext(req automation.Request) automation.Response {
+	a := port.window
 	if failure := cli.CheckContext(req, a.commandRun); failure.Error != nil {
 		return failure
 	}
-	var p *page
-	for _, s := range a.sessions.All() {
-		if s.repo != nil && s.repo.Identity() == req.Repository {
-			for _, candidate := range s.pages.All() {
-				if candidate.ID() == req.Page {
-					p = candidate
-					break
-				}
-			}
-			break
-		}
-	}
-	if p == nil {
+	dir := a.cliPageDirectory(func(i int) bool {
+		s := a.sessions.At(i)
+		return s.repo != nil && s.repo.Identity() == req.Repository
+	})
+	i, j := dir.ContextPage(req.Page)
+	if i < 0 {
 		return cli.Error("unknown_page")
 	}
+	p := a.sessions.At(i).pages.At(j)
 	oldRevision, oldPath := automationDiffSource(p, true)
 	newRevision, newPath := automationDiffSource(p, false)
 	return cli.ProjectContext(req, cli.Context{

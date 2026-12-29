@@ -5,6 +5,7 @@ package connections
 import (
 	"fmt"
 	"slices"
+	"xggit/internal/cmdkernel"
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/connectionform"
@@ -185,3 +186,14 @@ func clone[T any](v *T) *T {
 	x := *v
 	return &x
 }
+
+func (s State) ClosedForm() Form {
+	form := s.Form()
+	form.Open = false
+	return form
+}
+
+func (s State) WindowFact() *feature.PanelSummary {
+	return &feature.PanelSummary{Panel: "ssh", Visible: s.Open(), Session: s.Session(), Key: cmdkernel.Key(s.Form())}
+}
+func (s State) ClosedKey() string { return cmdkernel.Key(s.ClosedForm()) }

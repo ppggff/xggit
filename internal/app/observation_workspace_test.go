@@ -95,7 +95,7 @@ func TestSidebarPreferenceGroupsIncludeSavedAndLimitDisplayedOrders(t *testing.T
 		"TAGS":                {Order: "最近更新"},
 		"ignored":             {},
 	})
-	v := sidebar.NewReport(s.current().sidebar, s.referenceLookup().remoteGroups)
+	v := s.referenceLookup().Describe(sidebar.Projection{}, s.current().sidebar).Preferences
 	if v.GroupCount != 19 || len(v.Groups) != 19 || v.GroupsOmitted != 0 {
 		t.Fatal(v.GroupCount, len(v.Groups))
 	}
@@ -114,7 +114,7 @@ func TestSidebarPreferenceGroupsIncludeSavedAndLimitDisplayedOrders(t *testing.T
 	for i := range 200 {
 		p.sidebar = p.sidebar.WithOrder(fmt.Sprintf("REMOTE / extra-%03d", i), sidebar.Order{Order: "名称"})
 	}
-	v = sidebar.NewReport(s.current().sidebar, s.referenceLookup().remoteGroups)
+	v = s.referenceLookup().Describe(sidebar.Projection{}, s.current().sidebar).Preferences
 	if v.GroupCount != 219 || len(v.Groups) != 128 || v.GroupsOmitted != 91 {
 		t.Fatal(v.GroupCount, len(v.Groups), v.GroupsOmitted)
 	}

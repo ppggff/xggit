@@ -5,7 +5,6 @@ package app
 
 import (
 	"fmt"
-	"slices"
 
 	"github.com/egoist/mygo/ui"
 
@@ -22,7 +21,7 @@ func (a *App) logsPanel(c *ui.Context) logs.Panel {
 		Task: func(operation string) string {
 			return operations.Task(operation, func(key string) string { return localize(c.Locale(), key) })
 		},
-		NoRowHover: a.prefs.NoListHover("diagnostics"), QueryLifetime: a.textLifetime("diagnostic/query"),
+		NoRowHover: a.prefs.NoListHover("diagnostics"), QueryLifetime: a.textLifetime(logview.QueryKey),
 		Style: logview.Style{
 			MenuDecorated: paint.Decorated("action.border"), InputDecorated: paint.Decorated("input.border"),
 			MenuBorder: paint.Widget("action.border"), InputBorder: paint.Widget("input.border"),
@@ -50,8 +49,8 @@ func (a *App) consumeLogs(p logs.Panel, report logui.Report, record bool) error 
 		return err
 	}
 	for _, input := range report.Inputs {
-		if input.Key != "diagnostic/query" && (input.Key == "" || input.Key != detail.FindKey && input.Key != detail.GoToKey) {
-			return fmt.Errorf("未知日志输入组件")
+		if err := p.CheckInput(input.Key); err != nil {
+			return err
 		}
 		a.registerNativeInput(input.Key, input.Element)
 	}
@@ -60,8 +59,8 @@ func (a *App) consumeLogs(p logs.Panel, report logui.Report, record bool) error 
 	}
 	a.consumeReaderFocus(report.FocusConsumed, detail.ReaderToken)
 	for _, action := range report.Actions {
-		if !slices.Contains([]string{"button", "menu", "shortcut", "internal"}, action.Source) {
-			return fmt.Errorf("未知日志事件来源")
+		if err := logs.CheckSource(action.Source); err != nil {
+			return err
 		}
 		chosen, err := a.logs.Resolve(h, p, action)
 		if err != nil {

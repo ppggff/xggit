@@ -16,11 +16,11 @@ func installCatalogWindow(a *App, v *savedPanels) {
 }
 
 func captureSourceReadings(a *App, v *workspaceRecord) {
-	v.SourceReadings = a.sourceReadings
+	v.SourceReadings = a.sourceReadings.Capture()
 }
 
 func installSourceReadings(a *App, v *workspaceRecord) {
-	a.sourceReadings = v.SourceReadings
+	a.sourceReadings.Install(v.SourceReadings)
 }
 
 func encodeSourceReadings(v *workspaceRecord, out *workspacesnapshot.State) {

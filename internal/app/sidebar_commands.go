@@ -22,14 +22,14 @@ func (a *App) sidebarRowsSnapshot(s *session) ([]sideRow, sidebar.Folds) {
 
 // A workspace observation supplies the repository snapshot once for all its
 // pages. Independent callers pass nil and check the live refs on every query.
-func (a *App) cachedSidebarRows(s *session, refs *sessionReferences) sidebar.Projection {
+func (a *App) cachedSidebarRows(s *session, refs *sidebar.ReferenceCache) sidebar.Projection {
 	if s == nil || s.current() == nil {
 		return sidebar.Projection{}
 	}
 	if refs == nil {
 		refs = s.referenceLookup()
 	}
-	result := a.sidebarSource(s).Project(s.current().sidebarRowsProjection, refs.token, s.current().repo, a.prefs.HashLength, func() ([]sideRow, sidebar.State) {
+	result := a.sidebarSource(s).Project(s.current().sidebarRowsProjection, refs.Token(), s.current().repo, a.prefs.HashLength, func() ([]sideRow, sidebar.State) {
 		view := detachedSidebarContext(s)
 		rows := a.buildSidebarRows(&view, a.sortedRefs(s))
 		return rows, view.current().sidebar

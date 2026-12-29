@@ -23,7 +23,7 @@ func TestRegisteredContractsRejectMissingLifecycleAndUnknownFamilyIDs(t *testing
 		func(d *commandDefinition) { d.contract.state = "missing" },
 		func(d *commandDefinition) { d.contract.result = "missing" },
 		func(d *commandDefinition) { d.contract.result = feature.ResultObservation },
-		func(d *commandDefinition) { d.handler = featureHandler("ui.state"); d.ID = "ui.state" },
+		func(d *commandDefinition) { d.handler = feature.HandlerFor("ui.state"); d.ID = "ui.state" },
 	} {
 		d := registryTestDefinition()
 		change(&d)
@@ -56,7 +56,7 @@ func TestRegisteredContractQueryIsDetachedAndFieldPathsAreReal(t *testing.T) {
 			t.Fatal("incomplete published contract", original[i].ID)
 		}
 		for _, path := range c.State.Fields {
-			if !commandStateFieldExists(reflect.TypeFor[UIStateSnapshot](), strings.Split(path, ".")) {
+			if !feature.StateFieldExists(reflect.TypeFor[UIStateSnapshot](), strings.Split(path, ".")) {
 				t.Fatal(path)
 			}
 		}

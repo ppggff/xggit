@@ -5,11 +5,11 @@ package app
 
 import (
 	"fmt"
-	"xggit/internal/feature"
-	"xggit/internal/feature/history"
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
+	"xggit/internal/feature"
+	"xggit/internal/feature/history"
 	"xggit/internal/gitread"
 
 	"github.com/egoist/mygo/ui"
@@ -97,7 +97,7 @@ func (a *App) applyHistorySelection(e *cmdexec.Execution, intent *historySelecti
 			p.installPageState(p.WithCommit(intent.chosen[0]).WithMode(0).WithScope("").WithComparison(comparison))
 			p.installComparisonState(p.compare.WithEnds(ends))
 		default:
-			p.clearCommitDetailsState("请选择一个或两个提交")
+			p.clearCommitDetailsState(history.EmptySelection)
 		}
 		if plan.Action != history.CompareCommits {
 			p.installComparisonState(p.compare.WithOnly(false))
@@ -121,12 +121,9 @@ func (a *App) applyHistorySelection(e *cmdexec.Execution, intent *historySelecti
 		return err
 	}
 	if intent.reuse != nil {
-		var task *cmdkernel.Task
-		task, err = e.Kernel.ReuseRead(intent.reuse.Kernel)
+		id, err := cmdexec.ReuseRead(e, intent.reuse, p.repo.Location())
 		if err == nil {
-			info := e.Kernel.Binding.Info()
-			e.Result.Tasks = append(e.Result.Tasks, cmdexec.TaskState{ExecutionID: e.Result.RequestID, ExecutionTaskID: task.State.ID, ReusedExecutionID: intent.reuse.Result.RequestID, Kind: "reused-read", Status: "running", Location: p.repo.Location(), SourceID: e.Kernel.Guard.Owner.SourceID, Binding: &info})
-			a.observeCommandTask(e, task.State.ID, "reused-read", "", 0)
+			a.observeCommandTask(e, id, "reused-read", "", 0)
 		}
 		return err
 	}

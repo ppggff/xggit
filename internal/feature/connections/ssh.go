@@ -3,7 +3,9 @@ package connections
 import (
 	"context"
 	"fmt"
+	"iter"
 	"maps"
+	"slices"
 
 	"xggit/internal/buildinfo"
 	"xggit/internal/cmdexec"
@@ -189,10 +191,10 @@ func Plain(cfg gitread.SSHConfig) gitread.SSHConfig {
 	return connectionform.ServerOf(cfg).Config()
 }
 
-// Remember saves a server that has opened a repository, so that the windows
+// prepareServer saves a server that has opened a repository, so that the windows
 // offer it again. It returns the effect and what installs it, or no effect when
 // nothing changes.
-func Remember(h Host, cfg gitread.SSHConfig) ([]cmdkernel.Effect, func(), error) {
+func prepareServer(h Host, cfg gitread.SSHConfig) ([]cmdkernel.Effect, func(), error) {
 	settings, id := h.Settings(), cfg.ID()
 	old := settings.Servers()
 	servers := maps.Clone(old)
@@ -221,4 +223,58 @@ func Known(servers map[string]gitread.SSHConfig) []gitread.SSHConfig {
 		list = append(list, servers[id])
 	}
 	return list
+}
+
+// Remember persists settings first. Only an actual change goes through the
+// original host publication. Save and publication failures remain distinct.
+func Remember(h Host, cfg gitread.SSHConfig, commit func([]cmdkernel.Effect, func()) error) *feature.Rejection {
+	effects, install, err := prepareServer(h, cfg)
+	if err != nil {
+		return &feature.Rejection{Code: "settings_save_failed", Message: fmt.Sprintf("保存 SSH 连接失败：%v", err)}
+	}
+	if len(effects) == 0 {
+		return nil
+	}
+	if err := commit(effects, install); err != nil {
+		return &feature.Rejection{Code: "publication_failed", Message: err.Error()}
+	}
+	return nil
+}
+
+// OpeningReceipt selects only the page named by the original installation.
+// A later worktree in the same Git repository cannot stand in for it.
+type OpeningReceipt struct{ repository, location, page string }
+
+func OpenedPage(effect cmdkernel.Effect, repository, location string) (OpeningReceipt, bool) {
+	fact := feature.LifecycleFact.In(effect.After)
+	if fact == nil || fact.Repository != repository || fact.Location != location || !slices.Contains([]string{"repository.installed", "repository.activated", "repository.worktree.applied"}, effect.Kind) {
+		return OpeningReceipt{}, false
+	}
+	return OpeningReceipt{repository, location, fact.PageID}, true
+}
+func (v OpeningReceipt) Matches(repo *gitread.Repo) bool {
+	return repo != nil && repo.Identity() == v.repository && repo.Location() == v.location
+}
+func (v OpeningReceipt) Page(id string) bool { return id == v.page }
+
+// OpenedTargets yields the first exact page of each matching session,
+// in workspace order. An earlier tab with the same common Git directory
+// cannot stand in for a different worktree. The host binds each receipt
+// to its actual lifetime, retaining the last one when sessions coincide.
+func OpenedTargets[S, P any](target OpeningReceipt, sessions iter.Seq2[int, S], repo func(S) *gitread.Repo, pages func(S) iter.Seq2[int, P], id func(P) string) iter.Seq2[S, P] {
+	return func(yield func(S, P) bool) {
+		for _, owner := range sessions {
+			if !target.Matches(repo(owner)) {
+				continue
+			}
+			for _, page := range pages(owner) {
+				if target.Page(id(page)) {
+					if !yield(owner, page) {
+						return
+					}
+					break
+				}
+			}
+		}
+	}
 }

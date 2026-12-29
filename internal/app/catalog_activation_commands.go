@@ -5,9 +5,7 @@ package app
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
-	"slices"
 	"xggit/internal/feature/workspace"
 
 	"xggit/internal/cmdexec"
@@ -17,7 +15,6 @@ import (
 	"xggit/internal/gitread"
 	"xggit/internal/historyread"
 	"xggit/internal/pagekind"
-	"xggit/internal/sourceaccess"
 )
 
 type catalogActivationIntent struct {
@@ -34,74 +31,29 @@ type catalogActivationIntent struct {
 	replacedForeground         bool
 }
 
-// Only for the in-memory JSON round trip below. Keep one normally
-// encoded copy of repeated traversal tips; its decoded strings retain
-// JSON's UTF-8 semantics. Never send this shortened value to storage.
-func catalogCloneTrail(t savedTrail) (savedTrail, []int) {
-	var tipOrigins []int // one-based visit containing the encoded IDs
-	var previous map[string]int
-	original := t.Visits
-	for i := range original {
-		p := &original[i]
-		ids := p.Query.Tips
-		// A pending or failed request may have a different traversal.
-		// In that case encode the entire visit exactly as before.
-		if len(ids) < largeVisitTips || p.PageID == "" ||
-			p.RequestedQuery != nil && !slices.Equal(p.RequestedQuery.Query.Tips, ids) {
-			continue
-		}
-		j, known := previous[p.PageID]
-		if !known || original[j].Path != p.Path || !slices.Equal(original[j].Query.Tips, ids) {
-			if previous == nil {
-				previous = make(map[string]int)
+// A shortened trail is local to the copy and never enters the workspace file.
+func catalogReadingCopy() workspace.ReadingCopy[savedSession, savedPage] {
+	return workspace.ReadingCopy[savedSession, savedPage]{
+		Visits:     func(s savedSession) []savedPage { return s.Trail.Visits },
+		WithVisits: func(s savedSession, visits []savedPage) savedSession { s.Trail.Visits = visits; return s },
+		Fields: func(p *savedPage) workspace.VisitFields {
+			return workspace.VisitFields{ID: p.PageID, Path: p.Path, Tips: p.visitTips(), Request: p.RequestedQuery != nil}
+		},
+		Omit: func(p *savedPage, applied bool) {
+			if applied {
+				p.Query.Tips = nil
 			}
-			j = i
-			previous[p.PageID] = i
-			if p.RequestedQuery == nil {
-				continue
+			if p.RequestedQuery != nil {
+				requested := *p.RequestedQuery
+				requested.Query.Tips = nil
+				p.RequestedQuery = &requested
 			}
-		}
-		if tipOrigins == nil {
-			tipOrigins = make([]int, len(original))
-			t.Visits = slices.Clone(original)
-		}
-		tipOrigins[i] = j + 1
-		if j != i {
-			t.Visits[i].Query.Tips = nil
-		}
-		if p.RequestedQuery != nil {
-			request := *p.RequestedQuery
-			request.Query.Tips = nil
-			t.Visits[i].RequestedQuery = &request
-		}
+		},
+		Write: (*savedPage).installVisitTips,
 	}
-	return t, tipOrigins
 }
-
 func cloneCatalogReading(reading savedSession) (savedSession, error) {
-	var tipOrigins []int
-	reading.Trail, tipOrigins = catalogCloneTrail(reading.Trail)
-	raw, err := json.Marshal(reading)
-	if err != nil {
-		return savedSession{}, err
-	}
-	var out savedSession
-	if err := json.Unmarshal(raw, &out); err != nil {
-		return savedSession{}, err
-	}
-	// Restore only from the newly owned data, never from the input.
-	for i, slot := range tipOrigins {
-		if slot == 0 {
-			continue
-		}
-		p := &out.Trail.Visits[i]
-		p.Query.Tips = out.Trail.Visits[slot-1].Query.Tips
-		if p.RequestedQuery != nil {
-			p.RequestedQuery.Query.Tips = p.Query.Tips
-		}
-	}
-	shareDecodedTips(&out.Trail)
-	return out, nil
+	return catalogReadingCopy().Clone(reading)
 }
 
 func (a *App) prepareCatalogActivation(args catalog.EntryRequest, admittedDefault *gitread.Executor) (*catalogActivationIntent, *gitread.Binding, error) {
@@ -115,50 +67,29 @@ func (a *App) prepareCatalogActivation(args catalog.EntryRequest, admittedDefaul
 		v.origin = v.foreground.current()
 	}
 	v.window = a.catalog.Showing()
-	for _, s := range a.sessions.All() {
-		if current, ok := a.catalogRefForSession(s); ok && current == ref {
-			if !s.unavailable.Present() {
-				v.owner, v.page = s, s.current()
-				v.ready = panelNavigationReady(v.page)
-				v.emptySearch = false
-				if v.page.Kind() == pagekind.Search {
-					saved := pageSnapshot(v.page)
-					v.emptySearch = !saved.savedSearch.ShouldRestore(saved.Inputs != nil)
-				}
-			} else {
-				v.placeholder, v.placeholderSnapshot = s, s.unavailable
-				saved, err := cloneCatalogReading(s.unavailable.Snapshot())
-				if err != nil {
-					return nil, nil, err
-				}
-				v.saved = &saved
-				source.Reopen(saved.Path)
-			}
-			break
-		}
+	target, err := catalog.ActivationFor(a.catalogSessions(), ref,
+		func(s *session) savedSession { return s.unavailable.Snapshot() },
+		a.catalogReading, cloneCatalogReading)
+	if err != nil {
+		return nil, nil, err
 	}
-	if v.owner == nil && v.saved == nil {
-		if reading, ok := a.catalogReading(ref); ok {
-			saved, err := cloneCatalogReading(reading)
-			if err != nil {
-				return nil, nil, err
-			}
-			v.saved = &saved
-			source.Reopen(saved.Path)
-		}
+	v.owner, v.placeholder, v.saved = target.Owner, target.Placeholder, target.Saved
+	if v.owner != nil {
+		v.page = v.owner.current()
+		v.ready = panelNavigationReady(v.page)
+		v.emptySearch = emptySearchPage(v.page)
 	}
-	if !v.ready && a.win == nil && a.uiPost == nil {
-		return nil, nil, fmt.Errorf("此命令需要应用窗口")
+	if v.placeholder != nil {
+		v.placeholderSnapshot = v.placeholder.unavailable
+	}
+	if v.saved != nil {
+		source.Reopen(v.saved.Path)
 	}
 	var binding *gitread.Binding
 	if !v.ready {
-		executor, ok := a.catalogExecutor(registered)
-		if admittedDefault != nil {
-			executor, err = sourceaccess.Executor(a.catalog.Snapshot(), ref, *admittedDefault)
-			ok = err == nil
-		}
-		if !ok {
-			return nil, nil, fmt.Errorf("仓库执行合同不完整")
+		executor, resolveErr := catalog.OpeningExecutor(a.catalog.Store(), ref, registered, admittedDefault, a.win != nil || a.uiPost != nil, a.catalogExecutor)
+		if resolveErr != nil {
+			return nil, nil, resolveErr
 		}
 		binding, err = a.bindingForTask(executor)
 		if err != nil {
@@ -187,10 +118,9 @@ func (a *App) catalogActivationValid(v *catalogActivationIntent) bool {
 	if v == nil || !v.source.Holds(a.catalogHost()) {
 		return false
 	}
-	if v.placeholder != nil && !v.installed && (!a.sessions.Contains(v.placeholder) || !v.placeholder.unavailable.SameRecord(v.placeholderSnapshot)) {
-		return false
-	}
-	return v.owner == nil || a.sessions.Contains(v.owner) && v.owner.pages.Contains(v.page) && !v.owner.unavailable.Present()
+	return catalog.ActivationCurrent(v.installed, v.placeholder, v.owner, v.page, a.sessions.Contains,
+		func(s *session) bool { return s.unavailable.SameRecord(v.placeholderSnapshot) },
+		func(s *session, p *page) bool { return s.pages.Contains(p) && !s.unavailable.Present() })
 }
 
 func (a *App) applyCatalogActivation(e *cmdexec.Execution) error {
@@ -244,7 +174,7 @@ func (a *App) installCatalogActivation(e *cmdexec.Execution, prepared historyrea
 	if !a.publishReadLifecycle(e, "repository.discovered", beforeRead, afterRead, func() {}) {
 		return cmdkernel.ErrClosed
 	}
-	found, err := v.source.Observed(e.Result.CommandID, catalogFound(prepared.Repo))
+	found, err := v.source.Observed(e.Result.CommandID, catalog.Discovery(prepared.Repo))
 	if err != nil {
 		return failCatalogWrite(e, err)
 	}
@@ -262,11 +192,7 @@ func (a *App) installCatalogActivation(e *cmdexec.Execution, prepared historyrea
 		a.restoreSession(s, *v.saved)
 	}
 	v.owner, v.page = s, s.current()
-	v.emptySearch = false
-	if v.page.Kind() == pagekind.Search {
-		saved := pageSnapshot(v.page)
-		v.emptySearch = !saved.savedSearch.ShouldRestore(saved.Inputs != nil)
-	}
+	v.emptySearch = emptySearchPage(v.page)
 	before := a.lifecycleValue(nil, nil, nil, "closed")
 	after := a.lifecycleValue(s, v.page, prepared.Repo, "installed")
 	if !a.publishReadLifecycle(e, "repository.installed", before, after, func() {
@@ -395,4 +321,12 @@ func (a *App) observeCatalogActivationSteering(current *cmdexec.Execution, recei
 			v.focusCanceled = true
 		}
 	}
+}
+
+func emptySearchPage(p *page) bool {
+	if p.Kind() != pagekind.Search {
+		return false
+	}
+	saved := pageSnapshot(p)
+	return !saved.savedSearch.ShouldRestore(saved.Inputs != nil)
 }

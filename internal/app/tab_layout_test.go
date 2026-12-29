@@ -172,7 +172,7 @@ func TestTabLayoutSnapshotOmitsDormantPageCopies(t *testing.T) {
 		Columns: ui.TableLayout{Widths: map[string]float32{"graph": 100}}, HistoryColumnVersion: 1, GraphX: 20,
 	}})
 	a.current().pages.Append(dormant)
-	a.sourceReadings = map[string]savedSession{"archived": {Pages: []savedPage{*dormant.parkedReading()}}}
+	a.sourceReadings.Install(map[string]savedSession{"archived": {Pages: []savedPage{*dormant.parkedReading()}}})
 	if err := a.checkpoint(true); err != nil {
 		t.Fatal(err)
 	}
@@ -184,7 +184,7 @@ func TestTabLayoutSnapshotOmitsDormantPageCopies(t *testing.T) {
 		}
 	}
 	if dormant.parkedReading().Reading.Columns.Widths["graph"] != 100 ||
-		a.sourceReadings["archived"].Pages[0].Reading.Columns.Widths["graph"] != 100 ||
+		a.sourceReadings.Capture()["archived"].Pages[0].Reading.Columns.Widths["graph"] != 100 ||
 		saved.TabLayouts["history"].Primary.Widths["graph"] != 120 {
 		t.Fatal("save mutated restore inputs or lost the canonical layout")
 	}

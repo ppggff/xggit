@@ -175,7 +175,7 @@ func TestReferenceScopeInterruptsUndoFromRestoredPrestate(t *testing.T) {
 			runScope(t, a, wait, "include", topic, nil)
 			queue := fileSelectionQueue(a)
 			undo := a.ExecuteUICommand(a.pageCommandRequest("history.undo", `{}`))
-			if !s.undoRun.busy || !s.current().timeline.Included()[topic] {
+			if !s.undoRun.progress.Busy() || !s.current().timeline.Included()[topic] {
 				t.Fatal("undo was not pending")
 			}
 			args := historyMenuInput{Mode: mode, Target: topic}
@@ -202,7 +202,7 @@ func TestReferenceScopeInterruptsUndoFromRestoredPrestate(t *testing.T) {
 				}
 			}
 			undo, _ = a.UICommandResult(undo.RequestID)
-			if undo.Status != "canceled" || s.undoRun.busy || p.primaryJob.Busy {
+			if undo.Status != "canceled" || s.undoRun.progress.Busy() || p.primaryJob.Busy {
 				t.Fatal("old undo still owns work", undo)
 			}
 		})
@@ -231,7 +231,7 @@ func TestReferenceScopeFailureAndCancelDoNotMoveUndo(t *testing.T) {
 	before := history.ActiveFlags(s.undo.At(false, s.undo.Len(false)-1).After.Included)
 	readRun(t, a, waitReadQueue(a, queue, t), "page.cancel", cmdexec.Empty{})
 	r = waitReadLifecycle(t, a, queue, r)
-	if r.Status != "canceled" || s.undoRun.busy || !reflect.DeepEqual(s.current().timeline.Included(), before) {
+	if r.Status != "canceled" || s.undoRun.progress.Busy() || !reflect.DeepEqual(s.current().timeline.Included(), before) {
 		t.Fatal("cancel did not restore range", r)
 	}
 }
@@ -326,7 +326,7 @@ func TestReferenceScopeConditionAllAfterCancelingUndoCanLoseScopeRoute(t *testin
 	runScope(t, a, wait, "all", "", nil)
 	queue := fileSelectionQueue(a)
 	undo := a.ExecuteUICommand(a.pageCommandRequest("history.undo", `{}`))
-	if !s.undoRun.busy || s.current().timeline.Included()[main] {
+	if !s.undoRun.progress.Busy() || s.current().timeline.Included()[main] {
 		t.Fatal("pending Undo changed published input")
 	}
 	r := a.ExecuteUICommand(a.pageCommandRequest("history.condition.remove", `{"target":"all"}`))
@@ -335,7 +335,7 @@ func TestReferenceScopeConditionAllAfterCancelingUndoCanLoseScopeRoute(t *testin
 		t.Fatal(r)
 	}
 	undo, _ = a.UICommandResult(undo.RequestID)
-	if undo.Status != "canceled" || s.undoRun.busy {
+	if undo.Status != "canceled" || s.undoRun.progress.Busy() {
 		t.Fatal("old undo survived")
 	}
 }
@@ -387,7 +387,7 @@ func TestRemoveLastBranchScopeRestoresEntireGitHistory(t *testing.T) {
 		}
 	}, 900, 650)
 	readRun(t, a, wait, "history.condition.remove", historyMenuInput{Target: "include:" + topic})
-	if p.timeline.ReferenceMode() != "all" || len(p.timeline.PageFilters(p.Kind(), localeText(nil))) != 0 || p.timeline.Len() == 0 {
+	if p.timeline.ReferenceMode() != "all" || len(p.timeline.PageFilters(p.Kind(), english.Text(nil))) != 0 || p.timeline.Len() == 0 {
 		t.Fatal("last removal did not clear scope")
 	}
 	found := false

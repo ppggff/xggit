@@ -2,6 +2,7 @@ package panels
 
 import (
 	"testing"
+
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature"
 )
@@ -66,5 +67,26 @@ func TestReplayOnlyDismissesAnUneditedSearch(t *testing.T) {
 	feature.BodyFact.Set(&effect.After, &feature.BodySummary{Status: "ready"})
 	if !ReplayReady(effect) {
 		t.Fatal("ready body missing")
+	}
+}
+
+func TestPaletteDismissalFollowsSuccessfulSubmissionOrReceipt(t *testing.T) {
+	for _, v := range []struct {
+		source                  string
+		opens, dismiss, success bool
+		pending                 int
+		deferred, immediate     bool
+	}{
+		{"button", false, true, true, 0, false, false},
+		{"palette", true, true, true, 0, true, false},
+		{"palette", false, false, false, 0, false, false},
+		{"palette", false, true, true, 1, true, false},
+		{"palette", false, true, true, 0, true, true},
+		{"palette", false, false, true, 1, false, true},
+	} {
+		actual := PlanSubmission(v.source, v.opens, v.dismiss)
+		if actual.DismissSource != v.deferred || actual.CloseAfterApply(v.success, v.pending) != v.immediate {
+			t.Fatal(v, actual)
+		}
 	}
 }

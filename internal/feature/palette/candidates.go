@@ -6,33 +6,33 @@ import (
 	"xggit/internal/gitread"
 )
 
-// Offer is registered once per field. A matching provider that has no
-// candidates suppresses the generic menu just as a non-empty one would.
-type Offer[H any] func(H, string, string) ([]string, bool)
+// Offer selects a registered provider by field. It never receives the
+// live host. A provider may intentionally suppress the generic menu by
+// returning no candidates.
+type Offer[T any] func(field string) (T, bool)
 
-func (previous Offer[H]) For(field string, source func(H, string) []string) Offer[H] {
-	return func(h H, id, name string) ([]string, bool) {
-		if name == field {
-			return source(h, id), true
+func (previous Offer[T]) For(field string, provider T) Offer[T] {
+	return func(name string) (T, bool) {
+		if field == name {
+			return provider, true
 		}
 		if previous != nil {
-			return previous(h, id, name)
+			return previous(name)
 		}
-		return nil, false
+		var zero T
+		return zero, false
 	}
 }
-func Ranked[H any](needle func(H) string, fill func(H, *Suggestions)) func(H, string) []string {
-	return func(h H, _ string) []string {
-		out := NewSuggestions(needle(h))
-		fill(h, out)
-		return out.Values()
-	}
+func Ranked(needle string, fill func(*Suggestions)) []string {
+	out := NewSuggestions(needle)
+	fill(out)
+	return out.Values()
 }
-func SuggestionLabel[H any](h H, value string, label func(H, string) string) string {
-	if label == nil {
+func SuggestionLabel(value string, custom bool, label func(string) string) string {
+	if !custom {
 		return value
 	}
-	return label(h, value)
+	return label(value)
 }
 
 type TargetChoices struct {
@@ -55,10 +55,10 @@ type Sources struct {
 	Requests     func() []string
 }
 
-func (source Offer[H]) Candidates(h H, id, name string, current func(string) string, defaults Sources) []string {
+func (source Offer[T]) Candidates(name string, resolve func(T) []string, current func(string) string, defaults Sources) []string {
 	if source != nil {
-		if values, ok := source(h, id, name); ok {
-			return values
+		if provider, ok := source(name); ok {
+			return resolve(provider)
 		}
 	}
 	needle := current(name)

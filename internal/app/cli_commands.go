@@ -21,11 +21,11 @@ func (h cliHost) Specifications() any                     { return h.a.UICommand
 func (h cliHost) Status() cli.Status                      { return h.a.automationState() }
 func (h cliHost) Result(id string) (cmdexec.Result, bool) { return h.a.UICommandResult(id) }
 func (h cliHost) Context(r automation.Request) automation.Response {
-	return h.a.readAutomationContext(r)
+	return (cliService{window: h.a}).readAutomationContext(r)
 }
 func (h cliHost) Inputs(action cli.Action) cli.Inputs {
 	a := h.a
-	return action.Inputs(a.automation.state, cli.Saved{Enabled: a.prefs.AutomationEnabled, ContentRead: a.prefs.AutomationContentRead}, a.automation.ui.markAdmission, func() cli.ReportSession {
+	return action.Inputs(a.automation.state, cli.Saved{Enabled: a.prefs.AutomationEnabled, ContentRead: a.prefs.AutomationContentRead}, a.automation.ui.MarkAdmission(), func() cli.ReportSession {
 		usage, _ := a.automation.server.UsageState()
 		feedback, _ := a.automation.server.FeedbackState()
 		return cli.ReportSession{Usage: usage, Feedback: feedback, Connection: a.settings.State.Shows("connection"), Session: a.settings.State.Session()}
@@ -73,7 +73,7 @@ func (h cliHost) Coordinate(change cli.Change) (feature.Intent[cli.Host], error)
 
 func (h cliHost) show(change cli.Change) (feature.Intent[cli.Host], error) {
 	a := h.a
-	d := a.automation.ui.showAdmission
+	d := a.automation.ui.ShowAdmission()
 	s, p, err := h.owner(change.Location())
 	command, err := change.ShowCommand(d, err == nil, func() bool { return a.foregroundPage(s, p) }, func() string { return a.cliViewToken(s, p) })
 	if err != nil {

@@ -7,58 +7,23 @@ import (
 	"fmt"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
+	"xggit/internal/feature/catalog"
 	"xggit/internal/gitread"
-	"xggit/internal/sourceaccess"
+	"xggit/internal/operation"
 )
 
 // Independent reading resolves current applied configuration, without borrowing
 // the execution, source or binding of an unrelated owner-thread callback.
 func (a *App) configuredExecutionForLocation(location string) (gitread.Executor, error) {
-	if ref, ok := a.catalogLookup(location); ok {
-		return sourceaccess.Executor(a.catalog.Snapshot(), ref, a.gitExecutor())
-	}
-	executor := a.gitExecutor()
-	executor.SSH = gitread.SSHConfig{}
-	endpoint, _, err := gitread.ParseLocation(location)
-	if err != nil {
-		return gitread.Executor{}, err
-	}
-	if endpoint.Host != "" {
-		if profile, ok := a.prefs.SSHProfiles[endpoint.ID()]; ok {
-			endpoint = profile
-		}
-		executor.SSH = endpoint
-	}
-	return executor, nil
+	config := catalog.LocationConfig{Application: a.gitExecutor(), Profiles: a.prefs.SSHProfiles}
+	return a.catalog.Independent(config, location, a.catalogLookup)
 }
 
 // Select configuration once per task. A continuation on the same endpoint uses
 // its parent snapshot; independent tasks see newly applied preferences.
 func (a *App) executionForLocation(location string) gitread.Executor {
-	executor := a.gitExecutor()
-	if a.taskExecutor != nil {
-		executor = *a.taskExecutor
-	}
-	if location == "" {
-		return executor
-	}
-	if selected, ok := a.catalogExecutor(location); ok {
-		ref, _ := a.catalogLookup(location)
-		if a.taskExecutor != nil && a.taskSourceID != "" && a.taskSourceID == ref.SourceID {
-			return *a.taskExecutor
-		}
-		return selected
-	}
-	executor.SSH = gitread.SSHConfig{}
-	if endpoint, _, err := gitread.ParseLocation(location); err == nil && endpoint.Host != "" {
-		if a.taskExecutor != nil && a.taskExecutor.SSH.Host != "" && a.taskExecutor.SSH.ID() == endpoint.ID() {
-			endpoint = a.taskExecutor.SSH
-		} else if profile, ok := a.prefs.SSHProfiles[endpoint.ID()]; ok {
-			endpoint = profile
-		}
-		executor.SSH = endpoint
-	}
-	return executor
+	config := catalog.LocationConfig{Application: a.gitExecutor(), Profiles: a.prefs.SSHProfiles}
+	return a.catalog.ForTask(config, location, a.taskExecutor, a.taskSourceID, a.catalogLookup)
 }
 func (a *App) bindingForTask(executor gitread.Executor) (*gitread.Binding, error) {
 	if a.taskBinding != nil && a.taskBinding.Executor() == executor {
@@ -99,15 +64,11 @@ func (a *App) dispatchSequenceStep(request UICommandRequest, owner *session, p *
 		a.taskExecutor, a.taskBinding, a.taskSourceID = priorExecutor, priorBinding, priorSource
 	}()
 	if owner != nil {
-		source := request.sequence.run.sources[owner]
-		if source.binding == nil {
-			var err error
-			source.binding, err = a.bindingForTask(source.executor)
-			if err != nil {
-				return cmdexec.Result{RequestID: newCommandRequestID(), CommandID: request.ID, Status: "rejected", Error: &cmdkernel.Error{Code: "execution_unavailable", Message: err.Error()}}
-			}
+		executor, binding, err := request.sequence.run.sources[owner].source.Acquire(a.bindingForTask)
+		if err != nil {
+			return cmdexec.Result{RequestID: operation.Token(), CommandID: request.ID, Status: "rejected", Error: &cmdkernel.Error{Code: "execution_unavailable", Message: err.Error()}}
 		}
-		a.taskExecutor, a.taskBinding, a.taskSourceID = &source.executor, source.binding, a.historyOwner(owner, p).SourceID
+		a.taskExecutor, a.taskBinding, a.taskSourceID = executor, binding, a.historyOwner(owner, p).SourceID
 	} else {
 		a.taskExecutor, a.taskBinding, a.taskSourceID = nil, nil, ""
 	}

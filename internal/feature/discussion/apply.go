@@ -33,10 +33,10 @@ func (v *Change) Scope() Scope {
 	return Scope{v.next.Version != 0, v.changed, len(v.before.Todos), len(v.before.Drafts), len(v.before.Comments), len(v.before.Receipts)}
 }
 
-func (v *Change) VerifyPublish() (collaboration.Anchor, bool) {
+func (v *Change) verifyPublish() (collaboration.Anchor, bool) {
 	return v.request.Anchor, v.id == "thread.create" && v.request.Anchor.Worktree != "" && !v.verified && !v.recovered
 }
-func (v *Change) VerifiedPublish(current Content, scopeOnly bool) bool {
+func (v *Change) verifiedPublish(current Content, scopeOnly bool) bool {
 	expected := v.request.Anchor
 	actual := current.Anchor
 	if expected.Kind == "line" {
@@ -57,7 +57,7 @@ func (v *Change) VerifiedPublish(current Content, scopeOnly bool) bool {
 	v.verified = true
 	return true
 }
-func (v *Change) VerifyDelete() (string, collaboration.Anchor, bool) {
+func (v *Change) verifyDelete() (string, collaboration.Anchor, bool) {
 	if v.id != "thread.delete" || v.verified {
 		return "", collaboration.Anchor{}, false
 	}
@@ -65,7 +65,7 @@ func (v *Change) VerifyDelete() (string, collaboration.Anchor, bool) {
 	anchor := v.before.Threads[id].Anchor
 	return id, anchor, anchor.Worktree != ""
 }
-func (v *Change) VerifiedDelete(current State, status string) bool {
+func (v *Change) verifiedDelete(current State, status string) bool {
 	v.verified = status == "history" && current.HistoryConfirm() == v.request.Target && current.HistoryConfirmRevision() == v.request.ExpectedRevision
 	return v.verified
 }
@@ -91,7 +91,7 @@ func (v *Change) Commit(before cmdkernel.Target) (cmdkernel.Effect, error) {
 	}
 	return effect, nil
 }
-func (v *Change) Unsaved(local Local) (Local, bool) {
+func (v *Change) unsaved(local Local) (Local, bool) {
 	if v.id != "collaboration.draft" {
 		return local, false
 	}
@@ -196,4 +196,14 @@ func (v *Change) AppliedWithoutPage(m Management, local Local) ManagementUpdate 
 // branch / working-tree index. Other writes have no background lane.
 func (v *Change) CanRead() bool {
 	return v.id == "thread.create" || v.id == "thread.delete" || v.id == "collaboration.view"
+}
+
+// PendingDraft describes the local recovery effect when the store rejected
+// a draft. The host still has to win its original page guard to install it.
+func (v *Change) PendingDraft(local Local, before cmdkernel.Target) (Local, cmdkernel.Effect, bool) {
+	next, pending := v.unsaved(local)
+	if !pending {
+		return local, cmdkernel.Effect{}, false
+	}
+	return next, cmdkernel.Effect{Kind: "collaboration.draft.unsaved", Before: before, After: before}, true
 }

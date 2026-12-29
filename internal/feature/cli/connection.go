@@ -132,3 +132,16 @@ func AgentCommand(instance, directory string, err error) (string, error) {
 	}
 	return agentguide.Command(path, directory, instance), nil
 }
+
+// SourceIdentity checks the local instance before probing the current
+// run. Keep an unavailable instance distinct from a replaced connection.
+func SourceIdentity(req automation.Request, instance func() (string, error), run func() string) automation.Response {
+	id, err := instance()
+	if err != nil {
+		return Error("instance_unavailable")
+	}
+	if !Connected(req, id, run) {
+		return Error("connection_changed")
+	}
+	return automation.Response{}
+}

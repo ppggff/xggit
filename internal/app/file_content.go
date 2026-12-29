@@ -4,26 +4,27 @@ package app
 // shared file cache lifetime.
 
 import (
-	"fmt"
+	"xggit/internal/feature/body"
 	"xggit/internal/feature/clipboard"
+	"xggit/internal/filereading"
 
 	"xggit/internal/filebodyview"
 	"xggit/internal/filecontent"
-	"xggit/internal/readingcontrol"
 )
 
 // installFileContent replaces the page's document. Execution and snapshot
 // ports validate the original target before they call it.
 func (a *App) installFileContent(p *page, v *filecontent.Content) {
 	p.bodyDelivery = filebodyview.Delivery{}
+	plan := body.PlanInstallation(v, p.SinglePath(), p.Side())
 	var instance uint64
-	if !v.NoticeOnly && v.Outline != nil {
+	if plan.Outline {
 		instance = historyCommandIdentity.Add(1)
 	}
 	p.fileBody = p.fileBody.WithContent(v, instance)
 	p.bodyDocumentVersion++
 	p.installPageState(p.WithSource(v.Revision, v.Path))
-	if v.NoticeOnly {
+	if plan.NoticeOnly {
 		p.installPreview(1)
 		p.installDetailState(p.info.WithNotice(v.Message))
 		return
@@ -32,21 +33,16 @@ func (a *App) installFileContent(p *page, v *filecontent.Content) {
 	a.configurePageDiff(p)
 	// Freshly reconstructed readers start on the requested file side.
 	// A saved reading pose, when present, is applied below.
-	if p.SinglePath() != "" && p.Side() == 1 && p.hasDiff() {
-		pose := p.fileBody.Reading()
-		pose.Diff.OldActive = true
-		p.fileBody = p.fileBody.WithReading(pose)
-	}
+	p.fileBody = p.fileBody.InitialSide(plan)
 	setLoadedFileStats(p, v.Stats)
 
 	a.installMarkdownRead(p, v.Repo, v.Revision, v.Path, v.Binding)
 	p.installDetailState(p.info.WithNotice(v.Message))
-	if v.Mode == 1 || !p.hasDiff() {
+	if plan.Source {
 		p.installPreview(1)
 	}
-	if p.notes.Line() > 0 && p.hasSource() {
-		after, err := p.fileBody.Model().PlanReader("source", readingcontrol.Request{Mode: "goto.apply", Line: fmt.Sprint(p.notes.Line()), HasLine: true}, p.fileBody.Reading(), a.fileBodyDiffOptions(p))
-		if err == nil {
+	if after, reveal, consume := p.fileBody.SourceLine(p.notes.Line(), func() filereading.DiffOptions { return a.fileBodyDiffOptions(p) }); consume {
+		if reveal {
 			p.fileBody = p.fileBody.WithReading(after)
 			p.bodyReadingVersion++
 			p.bodyDelivery = filebodyview.Delivery{Kind: "reveal", Version: p.bodyReadingVersion}
@@ -54,7 +50,7 @@ func (a *App) installFileContent(p *page, v *filecontent.Content) {
 		p.installDiscussionState(p.notes.WithLine(0))
 	}
 	restoreReadingPreview(p)
-	if anchor := p.notes.Comment(); anchor != nil && anchor.Path == p.CurrentPath() && p.hasDiff() {
+	if anchor := p.notes.Comment(); anchor != nil && p.fileBody.CanRevealComment(anchor.Path, p.CurrentPath()) {
 		a.revealCommentLine(p, anchor.Side, anchor.Line)
 		p.installDiscussionState(p.notes.WithComment(nil))
 	}

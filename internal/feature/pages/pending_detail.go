@@ -94,3 +94,52 @@ func (d PendingDetail[P]) Replace(next DetailTarget[P]) PendingDetail[P] { d.rep
 func (d PendingDetail[P]) Stop(read uint64) PendingDetail[P] { d.stop(read); return d }
 
 func (d PendingDetail[P]) Clear() PendingDetail[P] { d.clear(); return d }
+
+// ModeFor is the requested mode used by an upcoming read. The installed
+// mode stays unchanged until publication.
+func (d DetailTarget[P]) ModeFor(applied int) int {
+	if d.Mode != nil {
+		return *d.Mode
+	}
+	return applied
+}
+
+// Transition preserves only the selected identity and the applicable path.
+// The exact pointer is used to retire just the originating request.
+func (d PendingDetail[P]) Transition(changeMode bool, path string, mode, side *int) PendingDetail[P] {
+	v := DetailTarget[P]{Selected: d.next.Selected, Path: d.next.Path, Side: side}
+	if changeMode {
+		v.Path, v.Mode, v.Side = path, mode, nil
+	}
+	return d.Park(v)
+}
+
+// FailedRequest discards only the pointer owned by a failed transition.
+// An ordinary replacement also withdraws the old selection.
+func (d PendingDetail[P]) FailedRequest(side, mode bool) PendingDetail[P] {
+	switch {
+	case side:
+		d = d.ClearSide()
+	case mode:
+		d = d.Clear()
+	default:
+		d = d.Retarget(false)
+	}
+	return d.ExpectSelection(false)
+}
+
+// ReceivedDetail keeps the viewport needed by the next file installation.
+// A shallow boundary has no file yet and must also remember its path.
+func (d PendingDetail[P]) ReceivedDetail(primary, shallow, hasFile bool) PendingDetail[P] {
+	waiting := d.next
+	if primary {
+		d = d.Clear()
+		if shallow || hasFile {
+			d = d.KeepReading(waiting.Reading)
+		}
+	}
+	if shallow {
+		d = d.KeepPath(waiting.Path)
+	}
+	return d
+}

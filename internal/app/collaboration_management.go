@@ -19,18 +19,7 @@ func (a *App) applyPagelessCollaboration(e *cmdexec.Execution, v *collaborationI
 	err = e.Kernel.CommitGuard(cmdkernel.Guard{}, cmdkernel.Guard{}, []cmdkernel.Effect{effect}, func() cmdkernel.StateToken {
 		applied := v.change.AppliedWithoutPage(a.noteManager, a.collaboration.local)
 		a.noteManager, a.collaboration.local = applied.Management, applied.Local
-		if applied.DiscardID != "" {
-			for _, s := range a.sessions.All() {
-				if a.collaborationSpace(s) != applied.DiscardSpace {
-					continue
-				}
-				for _, p := range s.pages.All() {
-					if p.notes.Editing() != "" && p.ID()+"/"+p.notes.Editing() == applied.DiscardID {
-						p.finishEditor("")
-					}
-				}
-			}
-		}
+		a.discussionWorkspaces().Discarded(applied, func(q *page) string { return q.notes.Editing() }, func(q *page) { q.finishEditor("") })
 		return a.uiStateToken()
 	})
 	if err == nil {

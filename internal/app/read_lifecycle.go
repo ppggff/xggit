@@ -5,15 +5,15 @@ package app
 
 import (
 	"fmt"
-	"xggit/internal/feature/cli"
-	"xggit/internal/feature/history"
-	"xggit/internal/feature/pages"
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature"
 	"xggit/internal/feature/catalog"
+	"xggit/internal/feature/cli"
 	"xggit/internal/feature/export"
+	"xggit/internal/feature/history"
+	"xggit/internal/feature/pages"
 	"xggit/internal/feature/search"
 	"xggit/internal/feature/versions"
 	"xggit/internal/gitread"
@@ -98,17 +98,15 @@ func (a *App) beginReadLifecycle(v *readLifecycleIntent) (feature.Start, error) 
 	return feature.Start{Target: target, Guard: v.guard, Binding: v.binding, Release: func() {
 		if source := v.catalogSource; source != nil {
 			source.change, source.binding = nil, nil
-			for _, owner := range source.owners {
-				owner.owner, owner.active, owner.unavailable = nil, nil, unavailableSession{}
-				owner.pages, owner.workPages, owner.fences = nil, nil, nil
-			}
+			source.owners.Release()
 			source.owners = nil
 			source.foreground, source.owner, source.page = nil, nil, nil
 			v.catalogSource = nil
 		}
 		if reading := v.catalogReload; reading != nil {
 			for _, target := range reading.targets {
-				target.owner, target.page, target.tasks = nil, nil, nil
+				target.owner, target.page = nil, nil
+				target.progress.Release()
 			}
 			reading.route, reading.targets = catalog.Route{}, nil
 			v.catalogReload = nil
@@ -118,7 +116,7 @@ func (a *App) beginReadLifecycle(v *readLifecycleIntent) (feature.Start, error) 
 			w.foreground, w.origin = nil, nil
 			for _, target := range w.reloads {
 				target.owner, target.page = nil, nil
-				target.tasks = nil
+				target.progress.Release()
 			}
 			w.reloads = nil
 			v.catalogWrite = nil
@@ -206,7 +204,7 @@ func (a *App) readLifecycleGuard(e *cmdexec.Execution, j *cmdexec.Slot, generati
 	if v != nil && v.catalogReload != nil {
 		reading := v.catalogReload
 		target := catalogReloadTaskTarget(reading, j)
-		if !a.catalogReloadTargetValid(reading, target) || j == target.owner.worktreeReadSlot() && generation != target.generation {
+		if !a.catalogReloadTargetValid(reading, target) || !target.progress.Owns(j == target.owner.worktreeReadSlot(), generation) {
 			return pages.InvalidGuard()
 		}
 	}
@@ -224,14 +222,7 @@ func (a *App) readLifecycleGuard(e *cmdexec.Execution, j *cmdexec.Slot, generati
 	if v == nil || a.closing || v.reading != nil && !v.reading.matches(v.origin) {
 		return pages.InvalidGuard()
 	}
-	var ref commandJobRef
-	found := false
-	for _, candidate := range a.commandJobRefs() {
-		if candidate.job == j {
-			ref, found = candidate, true
-			break
-		}
-	}
+	ref, found := a.commandJobFor(j)
 	if !found {
 		return pages.InvalidGuard()
 	}

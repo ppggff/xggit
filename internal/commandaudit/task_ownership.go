@@ -8,6 +8,30 @@ import (
 
 func taskOwnershipSource(r *Report, rel string, file *ast.File) {
 	if strings.HasPrefix(rel, "internal/cmdexec/") {
+		if rel == "internal/cmdexec/task_result.go" {
+			allowed := map[string][]string{
+				"TaskPolicyRejection": {},
+				"RunRead":             {"work", "ctx.Err", "gitread.ClassifyDiagnosticError", "finish", "cancel"},
+				"AppliedTaskResult":   {"gitread.ClassifyDiagnosticError"},
+				"ApplyTaskResult":     {"errors.Is", "j.ReportError", "err.Error", "apply"},
+				"FailWork":            {"slot.SetOutcome", "execution.Fail"},
+			}
+			for _, decl := range file.Decls {
+				fn, ok := decl.(*ast.FuncDecl)
+				if !ok {
+					continue
+				}
+				if _, ok := allowed[fn.Name.Name]; !ok {
+					r.Violations = append(r.Violations, "task settlement adds unowned helper: "+rel)
+				}
+				ast.Inspect(fn.Body, func(n ast.Node) bool {
+					if c, ok := n.(*ast.CallExpr); ok && !slices.Contains(allowed[fn.Name.Name], nodePublicationText(c.Fun)) {
+						r.Violations = append(r.Violations, "task settlement calls unbounded owner helper: "+rel+":"+nodePublicationText(c.Fun))
+					}
+					return true
+				})
+			}
+		}
 		checkTaskRegistration(r, rel, file)
 		return
 	}
@@ -141,6 +165,9 @@ func taskOwnershipSource(r *Report, rel string, file *ast.File) {
 		if !ok || !slices.Contains([]string{"runTask", "trackUICommandTask", "taskOwnerAllowed", "gitTaskResources", "completeTask"}, fn.Name.Name) {
 			continue
 		}
+		if fn.Name.Name == "runTask" || fn.Name.Name == "completeTask" {
+			checkTaskPolicyGuard(r, rel, fn)
+		}
 		if fn.Name.Name == "completeTask" {
 			taskCompletionOrigin(r, rel, fn)
 			continue
@@ -167,7 +194,7 @@ func taskOwnershipSource(r *Report, rel string, file *ast.File) {
 		allowed := []string{"execution.Fail", "execution.Kernel.Running", "execution.Typed"}
 		switch fn.Name.Name {
 		case "runTask":
-			allowed = []string{"a.reportError", "append", "read", "post", "a.completeTask", "a.taskOwnerAllowed", "a.trackUICommandTask", "a.uiPost", "a.win.Update", "cancel", "context.Background", "context.WithCancel", "context.WithValue", "ctx.Err", "diagnostic.Default.Begin", "diagnostic.Identity", "diagnostic.WithAction", "execution.Fail", "execution.Kernel.EffectContract.AllowsTask", "filecontent.WithSource", "finish", "gitread.ClassifyDiagnosticError", "gitread.WithBinding", "j.Stop", "j.Start", "j.BindRead", "work"}
+			allowed = []string{"cmdexec.TaskPolicyRejection", "a.reportError", "append", "read", "post", "a.completeTask", "a.taskOwnerAllowed", "a.trackUICommandTask", "a.uiPost", "a.win.Update", "cancel", "context.Background", "context.WithCancel", "cmdexec.RunRead", "diagnostic.Default.Begin", "diagnostic.Identity", "diagnostic.WithAction", "execution.Fail", "execution.Kernel.EffectContract.AllowsTask", "filecontent.WithSource", "finish", "gitread.WithBinding", "j.Stop", "j.Start", "j.BindRead"}
 			if !taskOwnerCheck(fn.Body, 1, "!a.taskOwnerAllowed(execution, parentTask)", "") {
 				r.Violations = append(r.Violations, "task scheduler lacks owner admission before replacing job: "+rel)
 			}
@@ -180,9 +207,8 @@ func taskOwnershipSource(r *Report, rel string, file *ast.File) {
 				r.Violations = append(r.Violations, "task registration lacks owner admission: "+rel)
 			}
 		case "taskOwnerAllowed":
-			allowed = []string{"execution.TaskRejection", "execution.Fail", "a.reportError", "builtinCommandExists", "readsInBackground"}
-			if len(fn.Body.List) == 0 || nodePublicationText(fn.Body.List[0]) != "message := execution.TaskRejection(parent)" ||
-				!strings.Contains(nodePublicationText(fn.Body), "message == \"\" && execution != nil && builtinCommandExists(execution.Result.CommandID) && !readsInBackground(execution)") {
+			allowed = []string{"cmdexec.ValidateTask", "a.reportError"}
+			if len(fn.Body.List) != 3 || nodePublicationText(fn.Body.List[0]) != "ok, message := cmdexec.ValidateTask(execution, parent, builtinCommandExists, readsInBackground)" || nodePublicationText(fn.Body.List[2]) != "return ok" {
 				r.Violations = append(r.Violations, "task owner validation loses root or parent contract: "+rel)
 			}
 		}
@@ -230,14 +256,14 @@ func taskCompletionOrigin(r *Report, rel string, fn *ast.FuncDecl) {
 	capture := statements["prior, priorTask := a.commands.active, a.commands.activeTask"]
 	clear := statements["a.commands.active, a.commands.activeTask = nil, nil"]
 	owned := statements["if command != nil {\n\ta.commands.active, a.commands.activeTask = command.Execution, command\n}"]
-	restore := statements["defer func() {\n\tif command != nil {\n\t\tcommand.Finish(appliedTaskResult(j, id, err))\n\t}\n\ta.commands.active, a.commands.activeTask = prior, priorTask\n}()"]
+	restore := statements["defer func() {\n\tif command != nil {\n\t\tcommand.Finish(cmdexec.AppliedTaskResult(j, id, err))\n\t}\n\ta.commands.active, a.commands.activeTask = prior, priorTask\n}()"]
 	resources := statements[`a.taskExecutor, a.taskBinding, a.taskSourceID = nil, nil, ""`]
 	read := statements["command := j.EndRead(err)"]
 	observer := statements["resultCallback := j.TakeObserver()"]
 	if read <= resources || capture <= read || observer <= restore || clear <= capture || owned <= clear || restore <= owned || resources == 0 || resources >= clear {
 		r.Violations = append(r.Violations, "task completion lacks unconditional origin installation or restoration: "+rel)
 	}
-	allowed := []string{"a.openingRepository", "a.nextOpen", "a.startPreviewResources", "a.settleCatalogReloads", "a.typedTaskGuard", "appliedTaskResult", "applyTaskResult", "command.Execution.Kernel.CheckContext", "command.Finish", "command.Kernel.Guard.Matches", "fmt.Errorf", "j.EndRead", "j.TakeObserver", "j.Stop", "resultCallback"}
+	allowed := []string{"a.openingRepository", "a.nextOpen", "a.startPreviewResources", "a.settleCatalogReloads", "a.typedTaskGuard", "cmdexec.AppliedTaskResult", "cmdexec.ApplyTaskResult", "command.Execution.Kernel.CheckContext", "command.Finish", "command.Kernel.Guard.Matches", "cmdexec.TaskPolicyRejection", "errors.New", "j.EndRead", "j.TakeObserver", "j.Stop", "resultCallback"}
 	for i, stmt := range fn.Body.List {
 		ast.Inspect(stmt, func(n ast.Node) bool {
 			call, ok := n.(*ast.CallExpr)
@@ -257,7 +283,7 @@ func taskCompletionOrigin(r *Report, rel string, fn *ast.FuncDecl) {
 			if _, inline := call.Fun.(*ast.FuncLit); !inline && !slices.Contains(allowed, name) {
 				r.Violations = append(r.Violations, "task completion calls unbounded origin helper: "+rel+":"+name)
 			}
-			if slices.Contains([]string{"resultCallback", "applyTaskResult"}, name) && i+1 <= restore {
+			if slices.Contains([]string{"resultCallback", "cmdexec.ApplyTaskResult"}, name) && i+1 <= restore {
 				r.Violations = append(r.Violations, "task completion invokes callback before origin installation: "+rel)
 			}
 			return true
@@ -270,6 +296,12 @@ func taskCompletionOrigin(r *Report, rel string, fn *ast.FuncDecl) {
 func checkTaskRegistration(r *Report, rel string, file *ast.File) {
 	for _, decl := range file.Decls {
 		fn, ok := decl.(*ast.FuncDecl)
+		if ok && fn.Name.Name == "ValidateTask" {
+			const want = `{ message := execution.TaskRejection(parent) if message == "" && execution != nil && registered(execution.Result.CommandID) && !reads(execution) { message = "a feature's target does not say what its background work may still change" } if message == "" { return true, "" } if execution != nil && execution.Kernel != nil { execution.Fail("missing_task_contract", message) return false, "" } return false, message }`
+			if rel != "internal/cmdexec/invocation.go" || strings.Join(strings.Fields(nodePublicationText(fn.Body)), " ") != want {
+				r.Violations = append(r.Violations, "task owner validation loses root or parent contract: "+rel)
+			}
+		}
 		if !ok || (fn.Name.Name != "TaskRejection" && fn.Name.Name != "RegisterTask") {
 			continue
 		}
@@ -307,5 +339,17 @@ func checkTaskRegistration(r *Report, rel string, file *ast.File) {
 			}
 			return true
 		})
+	}
+}
+
+// An invalid policy must not replace a live slot or apply a worker result.
+// Check the original policy and the actual first branch on both paths.
+func checkTaskPolicyGuard(r *Report, rel string, fn *ast.FuncDecl) {
+	want := `if message := cmdexec.TaskPolicyRejection(policy); message != "" { apply, err = nil, errors.New(message) }`
+	if fn.Name.Name == "runTask" {
+		want = `if message := cmdexec.TaskPolicyRejection(policy); message != "" { if execution != nil && execution.Kernel != nil { execution.Fail("missing_task_contract", message) } else { a.reportError(message) } return }`
+	}
+	if fn.Body == nil || len(fn.Body.List) == 0 || strings.Join(strings.Fields(nodePublicationText(fn.Body.List[0])), " ") != want {
+		r.Violations = append(r.Violations, "task cancellation policy unchecked at "+rel+":"+fn.Name.Name)
 	}
 }

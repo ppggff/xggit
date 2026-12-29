@@ -5,24 +5,19 @@ package app
 
 import (
 	"context"
-	"xggit/internal/feature/pages"
 
 	"xggit/internal/cmdexec"
+	"xggit/internal/feature/pages"
 	"xggit/internal/feature/search"
-	"xggit/internal/gitread"
 	"xggit/internal/pagekind"
 	"xggit/internal/readtarget"
-	"xggit/internal/searchread"
 )
 
 // searchRead is one read of a page of results: a new search, the same one again,
 // or that of a saved page. Only the last may run without an execution.
 type searchRead struct {
 	pageRead
-	revision string
-	subset   []searchread.Target
-	next     search.Target
-	record   *search.Record // to be remembered once it has succeeded
+	search.ReadPlan
 }
 
 type searchReadResult struct {
@@ -46,33 +41,21 @@ func (a *App) searchText(p *page, text string, regexp, record bool) {
 		}
 		return
 	}
-	waiting, saved := p.search.Waiting()
-	if !record && !p.search.Shown() && !saved {
+	next, ok := p.search.StartQuery(search.Query{Text: text, Regexp: regexp}, record, func() search.State { p.captureSearchComponentPose(); return p.search })
+	if !ok {
 		return
-	}
-	p.captureSearchComponentPose()
-	next := search.Target{Query: search.Query{Text: text, Regexp: regexp}}
-	switch {
-	case !record && saved:
-		next = waiting
-	case !record, p.search.Shown() && next.Query == p.search.Query():
-		next = p.search.Again()
 	}
 	plan := a.newSearchRead(s, p, e, next)
 	plan.resources = a.repositoryTaskResources(e, p.primaryReadSlot(), p.repo)
-	query := gitread.Query{Text: next.Query.Text, Kind: "版本代码", Regexp: next.Query.Regexp}
-	if record {
-		v := makeSearchRecord(s, p, query, true)
-		plan.record = &v
-	}
+	plan.ReadPlan = plan.WithRecording(p.repo.Path, record)
 	a.beginSearchRead(plan, a.commands.activeTask)
-	if record {
-		trackQuery(p, QueryFailure{Kind: "code", Query: query, Revision: plan.revision})
+	if query, ok := plan.TrackedQuery(); ok {
+		trackQuery(p, QueryFailure{Kind: "code", Query: query, Revision: plan.Revision})
 	}
 }
 
 func (a *App) newSearchRead(s *session, p *page, e *cmdexec.Execution, next search.Target) *searchRead {
-	return &searchRead{pageRead: a.newPageRead(s, p, p.primaryReadSlot(), e), revision: p.SourceRevision(), subset: p.search.Subset(), next: next}
+	return &searchRead{pageRead: a.newPageRead(s, p, p.primaryReadSlot(), e), ReadPlan: p.search.Freeze(p.SourceRevision(), next)}
 }
 
 // readRestoredSearch runs the search of a saved page whose repository has just
@@ -96,7 +79,7 @@ func (a *App) beginSearchRead(plan *searchRead, parent *cmdexec.Task) {
 	p.searchJob.Stop()
 	if plan.start(a, parent, plan.repo.Location(), "search-code", func(ctx context.Context) (func(), error) {
 		var result searchReadResult
-		result.results, result.failure = search.Read(ctx, plan.repo, plan.revision, plan.next.Query, plan.subset)
+		result.results, result.failure = search.Read(ctx, plan.repo, plan.Revision, plan.Next.Query, plan.Subset)
 		return func() { a.publishSearchResult(plan, result) }, result.failure
 	}) {
 		p.search = p.search.WithRead(plan.generation)
@@ -105,7 +88,7 @@ func (a *App) beginSearchRead(plan *searchRead, parent *cmdexec.Task) {
 
 func (a *App) searchReadCurrent(plan *searchRead) bool {
 	p := plan.page
-	return plan.current(a) && (plan.execution != nil || plan.next.Saved) && p.search.Owns(plan.generation) && p.Kind() == pagekind.Search && readtarget.SameRepository(p.repo, plan.repo) && p.SourceRevision() == plan.revision
+	return plan.current(a) && (plan.execution != nil || plan.Next.Saved) && p.search.Owns(plan.generation) && p.Kind() == pagekind.Search && readtarget.SameRepository(p.repo, plan.repo) && p.SourceRevision() == plan.Revision
 }
 
 func (a *App) publishSearchResult(plan *searchRead, result searchReadResult) bool {
@@ -113,23 +96,19 @@ func (a *App) publishSearchResult(plan *searchRead, result searchReadResult) boo
 		plan.discard()
 		return false
 	}
-	body := bodySummary{Kind: "search", Status: pages.ReadStatus(result.failure), Revision: plan.revision}
-	if result.failure == nil {
-		body.Count = result.results.Len()
-	}
+	delivery := plan.Delivery(result.results, pages.ReadStatus(result.failure), result.failure != nil)
 	p := plan.page
-	if !plan.publish(a, pageReadResult{body: body, install: func() {
+	if !plan.publish(a, pageReadResult{body: delivery.Body, install: func() {
 		p.captureSearchComponentPose()
-		p.showResults(plan.next, result.results)
+		p.showResults(plan.Next, result.results)
 	}}) {
 		return false
 	}
-	if result.failure != nil {
-		return true
+	if delivery.Remember != nil {
+		a.rememberSearch(plan.repo, *delivery.Remember)
 	}
-	if plan.record != nil && len(plan.subset) == 0 {
-		a.rememberSearch(plan.repo, *plan.record)
+	if delivery.Context {
+		a.readNearby(p, plan.execution, plan.resources)
 	}
-	a.readNearby(p, plan.execution, plan.resources)
 	return true
 }

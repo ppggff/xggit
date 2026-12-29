@@ -323,7 +323,7 @@ func TestTabBoundaryFrozenV2Restart(t *testing.T) {
 	b := start()
 	got := b.prefs.OpenSessions
 	if b.startup.Active() != want.ActiveRepo || len(got) != 2 || got[0].Path != want.Sessions[0].Path ||
-		!reflect.DeepEqual(got[1], a.startup.Sessions()[1]) || !reflect.DeepEqual(b.sourceReadings, want.SourceReadings) ||
+		!reflect.DeepEqual(got[1], a.startup.Sessions()[1]) || !reflect.DeepEqual(b.sourceReadings.Capture(), want.SourceReadings) ||
 		b.resume.panels.PathInput != want.Panels.PathInput {
 		t.Fatal("mid-restore checkpoint lost the selected repository, pending B, source reading or panel draft")
 	}

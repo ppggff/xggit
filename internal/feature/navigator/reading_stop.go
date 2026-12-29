@@ -3,6 +3,7 @@ package navigator
 import (
 	"reflect"
 	"slices"
+
 	"xggit/internal/gitread"
 	"xggit/internal/readtarget"
 )
@@ -70,4 +71,17 @@ func (v ReadingStop[O, S, W]) Observed(current Stop[O], sameRows, more bool, gen
 func (v ReadingStop[O, S, W]) withReading(reading SavedReading) ReadingStop[O, S, W] {
 	v.Commit.OID, v.ReadingTarget, v.Parent = reading.Commit, reading.Target, reading.Parent
 	return v
+}
+
+// HeaderIdentity describes the current visit without exposing the
+// saved page, selected slice or the query's backing arrays.
+func (v ReadingStop[O, S, W]) HeaderIdentity(pageID func(O) string) []any {
+	var absent O
+	id := ""
+	if v.Page != absent {
+		id = pageID(v.Page)
+	}
+	q := v.Query
+	query := []any{q.Text, q.Kind, q.Path, q.Since, q.Until, q.Order, q.Regexp, len(q.Tips), len(q.Exact), len(q.Filters)}
+	return []any{id, v.Commit.OID, v.Comparison, query, len(v.Selected), v.Cursor, v.Start, v.HistoryGeneration, v.SelectionRevision}
 }

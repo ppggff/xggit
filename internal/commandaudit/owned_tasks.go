@@ -9,11 +9,13 @@ type hostAction struct {
 }
 
 var taskAccess = map[string]hostAction{
+	"scanCommandJobs":     {receiver: "App", callers: []string{"app/task_cancel_commands.go:*App.commandJobRefs", "app/task_cancel_commands.go:*App.commandJobFor", "app/task_cancel_commands.go:*App.namedTask", "app/task_cancel_commands.go:*App.taskRuns"}},
+	"commandJobFor":       {receiver: "App", callers: []string{"app/task_cancel_commands.go:*App.jobCancelRequest", "app/task_cancel_commands.go:*App.taskCancelGuard", "app/read_lifecycle.go:*App.readLifecycleGuard"}},
 	"supersedeNavigation": {receiver: "App", callers: []string{"app/history_read_commands.go:*App.applyMainHistory", "app/navigator_recent_typed.go:*App.rebuildRecentTypedPage"}},
 	"avatarReadSlot":      {receiver: "page", callers: []string{"app/task_cancel_commands.go:*page.jobRefs"}},
 	"chooserSlot": {receiver: "App", callers: []string{
 		"app/browse_pages.go:browseHost.Slot",
-		"app/task_cancel_commands.go:*App.commandJobRefs",
+		"app/task_cancel_commands.go:*App.scanCommandJobs",
 		"app/theme_host.go:*App.cancelThemeFile",
 		"app/theme_host.go:*App.themeFrame",
 		"app/theme_pages.go:themeFiles.Slot",
@@ -47,7 +49,7 @@ var taskAccess = map[string]hostAction{
 	"invalidateWorktreeRead": {receiver: "session", callers: []string{"app/app.go:*App.switchWorktree"}},
 	"locateReadSlot": {receiver: "session", callers: []string{
 		"app/shell_progress.go:*App.shellProgress",
-		"app/task_cancel_commands.go:*App.commandJobRefs",
+		"app/task_cancel_commands.go:*App.scanCommandJobs",
 		"app/task_targets.go:*taskHost.PageCancellationTarget",
 	}},
 	"locationReadSlot": {receiver: "page", callers: []string{
@@ -61,7 +63,7 @@ var taskAccess = map[string]hostAction{
 		"app/catalog_reload_commands.go:catalogReloadTaskTarget",
 		"app/repository_session.go:*App.loadModules",
 		"app/sidebar_projection.go:*App.sidebarProjection",
-		"app/task_cancel_commands.go:*App.commandJobRefs",
+		"app/task_cancel_commands.go:*App.scanCommandJobs",
 	}},
 	"observePrimaryRead": {receiver: "page", callers: []string{"app/blame_read_result.go:*App.beginBlameRead"}},
 	"primaryReadSlot": {receiver: "page", callers: []string{
@@ -90,7 +92,7 @@ var taskAccess = map[string]hostAction{
 		"app/page_header_host.go:pageHeaderRefreshBusy",
 		"app/read_lifecycle.go:*App.readLifecycleGuard",
 		"app/shell_progress.go:*App.shellProgress",
-		"app/task_cancel_commands.go:*App.commandJobRefs",
+		"app/task_cancel_commands.go:*App.scanCommandJobs",
 		"app/task_targets.go:*taskHost.PageCancellationTarget",
 	}},
 	"referenceReadSlot": {receiver: "page", callers: []string{
@@ -112,7 +114,7 @@ var taskAccess = map[string]hostAction{
 	"repositoryOpenSlot": {receiver: "App", callers: []string{
 		"app/catalog_activation_commands.go:*App.applyCatalogActivation",
 		"app/connection_host.go:*App.sshFrame",
-		"app/task_cancel_commands.go:*App.commandJobRefs",
+		"app/task_cancel_commands.go:*App.scanCommandJobs",
 	}},
 	"searchReadSlot": {receiver: "page", callers: []string{
 		"app/catalog_reload_commands.go:*App.installCatalogReload",
@@ -266,7 +268,7 @@ var taskAccess = map[string]hostAction{
 		"app/history_requests.go:*App.cancelLocationExecution",
 		"app/task_cancel_commands.go:*page.jobRefs",
 	}},
-	"versionFilesReadSlot": {receiver: "session", callers: []string{"app/task_cancel_commands.go:*App.commandJobRefs"}},
+	"versionFilesReadSlot": {receiver: "session", callers: []string{"app/task_cancel_commands.go:*App.scanCommandJobs"}},
 	"worktreeReadSlot": {receiver: "session", callers: []string{
 		"app/app.go:*App.switchWorktree",
 		"app/catalog_reload_commands.go:*App.startCatalogReload",
@@ -274,7 +276,7 @@ var taskAccess = map[string]hostAction{
 		"app/read_lifecycle.go:*App.readLifecycleGuard",
 		"app/shell_progress.go:*App.shellProgress",
 		"app/sidebar_projection.go:*App.sidebarProjection",
-		"app/task_cancel_commands.go:*App.commandJobRefs",
+		"app/task_cancel_commands.go:*App.scanCommandJobs",
 	}},
 }
 

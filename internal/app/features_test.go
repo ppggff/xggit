@@ -9,7 +9,6 @@ import (
 	"maps"
 	"os"
 	"reflect"
-	"slices"
 	"strings"
 	"testing"
 
@@ -94,16 +93,10 @@ func installSample(t *testing.T, f feature.Feature[sampleHost]) {
 	})
 	definitions := buildCommandDefinitions(registeredFeatures())
 	for _, c := range bound.commands {
-		formalCommandRoutes[featureHandler(c.ID)] = c.route
+		formalCommandRoutes[feature.HandlerFor(c.ID)] = c.route
 		definitions = append(definitions, c.command())
 	}
-	commandAvailabilityProfiles = maps.Clone(profiles)
-	for _, rule := range bound.rules {
-		like := profiles["about-link"] // A rule of a real feature, with its place among the checks.
-		like.rules = slices.Clone(like.rules)
-		like.rules[2] = availabilityCheck(rule.unavailable)
-		commandAvailabilityProfiles[rule.id] = like
-	}
+	commandAvailabilityProfiles = buildCommandAvailabilityProfiles(append(registeredFeatures(), bound))
 	builtinCommandRegistry = mustRegisterCommands(definitions)
 }
 
@@ -283,14 +276,14 @@ func TestEveryFeatureCommandIsListedOnce(t *testing.T) {
 				t.Errorf("incomplete state declaration for %s", f.name)
 			}
 			for _, field := range contract.Fields {
-				if !commandStateFieldExists(reflect.TypeFor[UIStateSnapshot](), strings.Split(field, ".")) {
+				if !feature.StateFieldExists(reflect.TypeFor[UIStateSnapshot](), strings.Split(field, ".")) {
 					t.Errorf("unknown state field for %s: %s", f.name, field)
 				}
 			}
 		}
 		for _, c := range f.commands {
 			d, ok := findCommand(c.ID)
-			if !ok || d.handler != featureHandler(c.ID) {
+			if !ok || d.handler != feature.HandlerFor(c.ID) {
 				t.Fatal("the command list leaves out", c.ID)
 			}
 			listed[string(d.handler)] = true

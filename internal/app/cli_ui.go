@@ -4,21 +4,14 @@ package app
 
 import (
 	"context"
+
 	"xggit/internal/automation"
 	"xggit/internal/feature/cli"
 )
 
-type cliUIRuntime struct {
-	steering      uint64
-	findRevision  uint64
-	search        cli.SearchReceipt[navigationFocus]
-	markAdmission *cli.Admission
-	showAdmission *cli.ShowTicket
-	operations    cli.ShowLog
-}
-
-func (a *App) queryCLIUI(ctx context.Context, req automation.Request) automation.Response {
-	return cli.Poll[UIHistoryWindow](ctx, req, a.automationOnUI, a.executeCLIUI)
+func (port cliService) queryCLIUI(ctx context.Context, req automation.Request) automation.Response {
+	a := port.window
+	return cli.Poll[UIHistoryWindow](ctx, req, port.automationOnUI, a.executeCLIUI)
 }
 
 func (a *App) executeCLIUI(req automation.Request, r automation.UIRequest) automation.Response {
@@ -29,6 +22,6 @@ func (a *App) executeCLIUI(req automation.Request, r automation.UIRequest) autom
 	if err != nil {
 		return cli.Error("permission_denied")
 	}
-	request := cli.UIRequest[*App, cli.Scope]{Host: a, Grant: g, Request: req, View: r, Registered: author != nil, Write: g.CanWrite(), Actor: g.Actor(author)}
+	request := cli.UIRequest[cliViewPort, cli.Scope]{Host: cliViewPort{window: a}, Grant: g, Request: req, View: r, Registered: author != nil, Write: g.CanWrite(), Actor: g.Actor(author)}
 	return automationUI.Execute(request)
 }

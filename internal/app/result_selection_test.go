@@ -367,7 +367,7 @@ func TestResultSelectionDigestUsesResultIdentity(t *testing.T) {
 	digest := func(first, second string) string {
 		showMatches(p, search.Query{}, gitread.Match{Path: first, Line: 1}, gitread.Match{Path: second, Line: 2})
 		selectRows(p, 0, 0, 1)
-		return resultProjection(p).value.SelectionKey
+		return resultProjection(p).Summary().SelectionKey
 	}
 	a, b := digest("a", "b"), digest("c", "d")
 	if a == b {

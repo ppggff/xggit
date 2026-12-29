@@ -3,6 +3,8 @@ package workspace
 import (
 	"slices"
 	"testing"
+
+	"xggit/internal/gitread"
 )
 
 func TestQueueStepsRespectActiveWorkAndManualSelection(t *testing.T) {
@@ -78,5 +80,74 @@ func TestPageCaptureChoosesOneBaseAndOneAugmentation(t *testing.T) {
 	dst.KeepViewports(src, func(c *entry) *record { return c.closed }, func(p *record) *bool { return &p.live })
 	if !dst.Pages[0].live || !dst.WorkPages[0].live || !dst.Visits[0].live || dst.Undo[0].closed != nil || !dst.Undo[1].closed.live || !dst.Redo[0].closed.live {
 		t.Fatal(dst)
+	}
+}
+
+func TestStartupArrivalKeepsLaterForegroundAndEquivalentWorktree(t *testing.T) {
+	repo := &gitread.Repo{Path: "/new", Common: "/root"}
+	describe := func(id int) (*gitread.Repo, bool) {
+		if id == 1 {
+			return &gitread.Repo{Path: "/offline", Common: "/root"}, true
+		}
+		if id == 2 {
+			return &gitread.Repo{Path: "/existing", Common: "/root"}, false
+		}
+		return &gitread.Repo{Path: "/other"}, false
+	}
+	active := func(s int) int { return 10 + s }
+	if !StartupFocus(false, true, 2, 2, 12, active) || StartupFocus(true, true, 2, 2, 12, active) || StartupFocus(false, false, 2, 2, 12, active) || StartupFocus(false, true, 2, 2, 10, active) || StartupFocus(false, true, 2, 3, 12, active) {
+		t.Fatal("lost original foreground and page")
+	}
+	if !StartupFocus[int, int](false, true, 0, 0, 0, nil) {
+		t.Fatal("empty startup")
+	}
+	all := slices.All([]int{1, 3, 2})
+	main := func(id int) bool { return id == 2 }
+	d := Discovery[int]{Repo: repo, Describe: describe, Foreground: 3}
+	if got := d.ArrivalFor(false, 2, all, main); got.Existing != 2 || !got.SwitchWorktree || !got.Blocked || got.Activation != nil {
+		t.Fatal(got)
+	}
+	if got := d.ArrivalFor(true, 2, all, main); got.Blocked || !got.SwitchWorktree || got.Activation == nil || got.Activation.Path != "/existing" {
+		t.Fatal(got)
+	}
+	if got := d.ArrivalFor(false, 3, all, main); got.Blocked || got.Existing != 2 || got.Activation != nil {
+		t.Fatal(got)
+	}
+	d.Foreground = 2
+	d.Restoring = true
+	if got := d.ArrivalFor(true, 2, all, nil); got.Existing != 0 {
+		t.Fatal(got)
+	}
+	if d.MergedFocus(false, 2) != 2 || d.MergedFocus(false, 1) != 0 || d.MergedFocus(true, 2) != 0 {
+		t.Fatal("merged focus")
+	}
+	d.Restoring = false
+	if got := d.ArrivalFor(false, 2, slices.All([]int{1, 3}), nil); got.Existing != 0 {
+		t.Fatal(got)
+	}
+	if d.MergedFocus(false, 2) != 0 {
+		t.Fatal("merged on manual open")
+	}
+	d.Repo = &gitread.Repo{Path: "/existing", Common: "/root"}
+	if got := d.ArrivalFor(false, 2, all, nil); got.Activation != d.Repo || got.SwitchWorktree || got.Blocked {
+		t.Fatal(got)
+	}
+}
+
+func TestFocusTargetUsesFirstMatchingTabAfterLastRead(t *testing.T) {
+	tabs := []string{"other", "target", "target"}
+	n := 0
+	name := func(i int) string { n++; return tabs[i] }
+	all := slices.All([]int{0, 1, 2})
+	for _, step := range []Opening{{}, {Read: true, Focus: "target"}} {
+		if _, ok := FocusTarget(step, all, name); ok || n != 0 {
+			t.Fatal(step, n)
+		}
+	}
+	if got, ok := FocusTarget(Opening{Focus: "target"}, all, name); !ok || got != 1 || n != 2 {
+		t.Fatal(got, ok, n)
+	}
+	if _, ok := FocusTarget(Opening{Focus: "absent"}, all, name); ok || n != 5 {
+		t.Fatal(ok, n)
 	}
 }

@@ -181,3 +181,11 @@ func ProfileOrder(v connectionview.Values, draft connectionform.Draft, tokens co
 	}
 	return connectionform.Order{Command: id, Arguments: args}, nil
 }
+
+func ProfileAction(kind connectionview.ActionKind) bool {
+	switch kind {
+	case connectionview.ConfigureProfile, connectionview.ProbeProfile, connectionview.RemoveProfile:
+		return true
+	}
+	return false
+}

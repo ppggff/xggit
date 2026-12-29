@@ -473,3 +473,32 @@ func TestListOwnsInputAndPublishedSnapshots(t *testing.T) {
 		t.Fatal("published counts alias the stored values")
 	}
 }
+
+func TestSelectedFoldersRebuildOnlyOnNewInformation(t *testing.T) {
+	for _, whole := range []bool{false, true} {
+		for _, flat := range []bool{false, true} {
+			s := State{}.WithOptions(options("", whole, flat, filelist.Order{}))
+			if s.NeedsWholeTree() != (whole || flat) {
+				t.Fatal(whole, flat)
+			}
+		}
+	}
+	dirs := map[string][]gitread.File{"b": paths("b/new.go")}
+	if got := (State{}).WithSelectedFolders(dirs, true, nil); got.Directory() != nil {
+		t.Fatal("invented a tree")
+	}
+	s := browsing()
+	pos := stdwidgets.ListPosition{Row: 2, Offset: 3}
+	calls := 0
+	next := s.WithSelectedFolders(dirs, true, func() State { calls++; return s.At(pos, "b", true) })
+	if calls != 1 || s.Directory().Loaded("b") || !next.Directory().Loaded("b") || next.Place().Position != pos || next.Place().Anchor != "b" {
+		t.Fatal(calls, next.Place())
+	}
+	if kept := next.WithSelectedFolders(dirs, true, nil); kept.Directory() != next.Directory() || kept.Generation() != next.Generation() {
+		t.Fatal("unchanged tree was rebuilt")
+	}
+	dirs["b"][0].Path = "changed"
+	if got := next.Directory().Folders()["b"][0].Path; got != "b/new.go" {
+		t.Fatal("retained mutable read", got)
+	}
+}

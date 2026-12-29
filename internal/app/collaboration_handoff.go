@@ -34,13 +34,9 @@ func (a *App) handoffCollaborationInput(s *session, p *page) error {
 	}
 	current.Repository = a.repositoryCommandKey(s)
 	result := a.submitCollaboration("collaboration.draft", current)
-	if result.Error != nil || result.Status != "completed" {
-		return &feature.Rejection{Code: "input_save_failed", Message: "评论输入尚未保存，已保留当前页面；请重试保存草稿"}
-	}
-	if a.current() != s || s.current() != p || p.notes.Editing() != capture.Editing {
-		return &feature.Rejection{Code: "stale_input", Message: "评论输入所属页面已变化，请重试"}
-	}
-	return nil
+	return input.Saved(result.Error == nil && result.Status == "completed", func(editing string) bool {
+		return a.current() == s && s.current() == p && p.notes.Editing() == editing
+	})
 }
 
 // The native observation cannot address a repository, page or draft. Bind it
@@ -64,13 +60,13 @@ func (a *App) captureCollaborationInput(s *session, p *page) (collaborationInput
 		input, ok = a.fileBodyUI.ReadCommentInput(a.fileBodyScene(s, p))
 		mount = commentMountForScene(a.inlineCommentMounts, input.Scene)
 	}
-	if !ok || input.Scene != mount.scene || mount.publish == "" || !mount.live(a) {
+	if !ok || input.Scene != mount.scene || mount.controls.Publish == "" || !mount.live(a) {
 		return collaborationInput{}, false
 	}
-	r := mount.draft
+	r := mount.controls.Draft
 	r.Title, r.Body = input.Title, input.Body
 	return collaborationInput{InputCapture: input, Request: r, Document: mount.document, Repository: mount.repository,
-		Page: p.ID(), Editing: mount.editing, BeforeTitle: mount.draft.Title, BeforeBody: mount.draft.Body}, true
+		Page: p.ID(), Editing: mount.editor.Editing, BeforeTitle: mount.controls.Draft.Title, BeforeBody: mount.controls.Draft.Body}, true
 }
 
 // This explicit list covers only resolved, page-owned navigation. Catalog
@@ -80,53 +76,20 @@ func lifecycleCommentHandoffPage(v *readLifecycleIntent) *page {
 	if v == nil || v.owner == nil || v.origin == nil {
 		return nil
 	}
-	// Todo reuse activates its existing page even for a background origin.
-	// Guard the page it actually replaces; new Todo creation respects activate.
-	target := v.noteTarget
-	locateTodo := v.commentLocation != nil && v.commentLocation.anchor.Kind == "todo"
-	if locateTodo {
-		target = v.commentLocation.anchor.Todo
+	var anchor collaboration.Anchor
+	if v.commentLocation != nil {
+		anchor = v.commentLocation.anchor
 	}
-	if locateTodo || v.route == "todo.open" && !v.newTodo {
-		if dest := v.owner.todoDestination(v.origin); dest != nil {
-			current := v.owner.current()
-			if dest != current || target != "" && (target != dest.notes.List().Selected || dest.notes.Editing() != "") {
-				return current
-			}
-			return nil
-		}
-		if locateTodo && v.activate {
-			return v.origin
-		}
+	if p, handled := discussion.TodoHandoff(v.route, v.noteTarget, v.newTodo, v.activate, anchor, v.origin, v.owner.todoDestination, v.owner.current, func(p *page) discussion.State { return p.notes }); handled {
+		return p
 	}
 	if v.recentPage != nil && recentPageMatch(v.owner, *v.recentPage) != v.owner.current() {
 		return v.owner.current()
 	}
-	if !v.activate {
-		return nil
-	}
-	if v.pageAction.LeavesPage {
+	if v.pageAction.LeavesOrigin(v.activate, v.route, v.historyPlan.Mode, v.owner.navigation.Can, func() bool {
+		return v.owner.pages.Len() > 0 && v.origin != v.owner.pages.At(0)
+	}) {
 		return v.origin
-	}
-	switch v.route {
-	case "todo.open", "history.related.open":
-		return v.origin
-	case "identity.search":
-		if v.historyPlan.Mode == "new" {
-			return v.origin
-		}
-	case "navigation.back":
-		if v.owner.navigation.Can(-1) {
-			return v.origin
-		}
-	case "navigation.forward":
-		if v.owner.navigation.Can(1) {
-			return v.origin
-		}
-	case "history.main":
-		if v.owner.pages.Len() > 0 && v.origin != v.owner.pages.At(0) {
-			return v.origin
-		}
 	}
 	return nil
 }
@@ -134,17 +97,16 @@ func lifecycleCommentHandoffPage(v *readLifecycleIntent) *page {
 // Called outside kernel swaps, on the UI thread, immediately before replacing
 // displayed state. A refused read is settled by its original completion path.
 func (a *App) allowCommentPublication(s *session, p *page) bool {
-	if err := a.handoffCollaborationInput(s, p); err != nil {
-		a.reportError(err.Error())
-		if task := a.commands.activeTask; task != nil {
-			if task.Slot != nil {
-				task.Slot.Invalidate("input_blocked")
-			}
-		}
-		if e := a.commands.active; e != nil {
-			e.Fail("input_blocked", err.Error())
-		}
-		return false
+	blocked := discussion.PublicationFailure(a.handoffCollaborationInput(s, p))
+	if blocked == nil {
+		return true
 	}
-	return true
+	a.reportError(blocked.Message)
+	if task := a.commands.activeTask; task != nil && task.Slot != nil {
+		task.Slot.Invalidate(blocked.Code)
+	}
+	if e := a.commands.active; e != nil {
+		e.Fail(blocked.Code, blocked.Message)
+	}
+	return false
 }

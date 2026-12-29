@@ -195,8 +195,8 @@ func TestEveryPageReadComparesItsTarget(t *testing.T) {
 	wantFound := *found
 	p.search = p.search.WithRead(3)
 	check("search", &found.pageRead, func() bool { return a.searchReadCurrent(found) }, func() { *found = wantFound; p.installPageState(p.WithKind("search")); p.search = p.search.WithRead(3) },
-		change{"revision", func() { found.revision = "other" }}, change{"kind of page", func() { p.installPageState(p.WithKind("commit")) }}, change{"list to wait for", func() { p.search = p.search.WithRead(2) }},
-		change{"owner", func() { found.next.Saved = false }})
+		change{"revision", func() { found.Revision = "other" }}, change{"kind of page", func() { p.installPageState(p.WithKind("commit")) }}, change{"list to wait for", func() { p.search = p.search.WithRead(2) }},
+		change{"owner", func() { found.Next.Saved = false }})
 
 	p = pageOf("search")
 	showMatches(p, search.Query{Text: "text"}, gitread.Match{Path: "README.md", Line: 1, Text: "text"}, gitread.Match{Path: "README.md", Line: 2})

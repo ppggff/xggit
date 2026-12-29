@@ -203,6 +203,8 @@ func TestShowLogBindsReceiptAndReportsOnlyVisibleRows(t *testing.T) {
 		rows   []int
 		want   string
 	}{
+		// An arrived page can still be waiting for its first native viewport.
+		{"p", true, "source", nil, "unverified"},
 		{"p", true, "source", []int{6, 7}, "start_visible"}, {"p", false, "old", []int{9, 10}, "outside"}, {"other", false, "", nil, "unverified"},
 	} {
 		got := project(c.page, c.source, c.side, c.rows)

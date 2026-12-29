@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"xggit/internal/feature/catalog"
 )
 
 func TestWorkspaceDirectDecodeRejectsTrailingBytesBeforeInstallation(t *testing.T) {
@@ -42,7 +43,7 @@ func TestLargeWorkspaceCatalogSnapshotsKeepDraftAndWireBytes(t *testing.T) {
 		t.Fatal(err)
 	}
 	expected, err := json.Marshal(plan.state)
-	saved := plan.state.SourceReadings[catalogSessionKey(ref)]
+	saved := plan.state.SourceReadings[catalog.SessionKey(ref)]
 	if err != nil || !bytes.Equal(expected, plan.data) || len(saved.Pages) != 1 || saved.Pages[0].Inputs.Text != draft || a.current() != s {
 		t.Fatal("closing snapshot changed its source or wire representation", err)
 	}

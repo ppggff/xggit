@@ -79,6 +79,10 @@ func TestUndoHandlersCannotBeCalledByUnrelatedCode(t *testing.T) {
 		"func helper(){s.undoRun.current=v}",
 		"func helper(){p:=&s.undoRun.busy;_=p}",
 		"func helper(){s.undoRun.generation++}",
+		"func helper(){s.undoRun.progress=s.undoRun.progress.Begin()}",
+		"func helper(){p:=&s.undoRun.progress;_=p}",
+		"func applyUndoReplay(){s.undoRun.progress=other.undoRun.progress}",
+		"func prepareUndoMove(){s.undoRun.progress=s.undoRun.progress.Begin()}",
 	} {
 		root := t.TempDir()
 		writeSource(t, root, "undo_commands.go", fixture+"\n"+body)
@@ -100,6 +104,8 @@ func TestInverseRegistryIsBuiltOnceAndQueriedInPlace(t *testing.T) {
 		"func helper(){swap(&inverseRegistry)}",
 		"func helper(){lookup:=inverseRegistry.Lookup; _=lookup}",
 		"func helper(){inverseRegistry.Lookup(kind)}",
+		"func helper(){inverseRegistry.CommandPolicy(id)}",
+		"func helper(){inverseRegistry.AcceptsCommand(id)}",
 		"func helper(){registerInverses(list)}",
 	} {
 		root := t.TempDir()

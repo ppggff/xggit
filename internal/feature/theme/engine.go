@@ -181,3 +181,18 @@ func facts(s Summary) cmdkernel.Facts { return cmdkernel.Facts{EditorFact.Of(&s)
 func applied(kind string, before, after Summary) []cmdkernel.Effect {
 	return []cmdkernel.Effect{{Kind: kind, Before: cmdkernel.Target{Facts: facts(before)}, After: cmdkernel.Target{Facts: facts(after)}}}
 }
+
+// RestoredName handles the legacy default and verifies custom definitions
+// before the window installs its first theme.
+func RestoredName(id string, custom map[string]themeedit.Definition) (string, bool) {
+	if id == "dark" {
+		id = ""
+	}
+	if id == "system" || colors.Known(id) {
+		return id, true
+	}
+	if _, ok := Own(custom, id); ok {
+		return id, true
+	}
+	return "", false
+}

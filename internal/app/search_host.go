@@ -5,6 +5,8 @@ package app
 
 import (
 	"fmt"
+	"xggit/internal/feature"
+	"xggit/internal/gitread"
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
@@ -31,7 +33,7 @@ type searchFrame struct {
 func (a *App) searchScene(s *session, p *page) string { return a.pageMountScene("search", s, p) }
 
 func (a *App) searchFrameToken(s *session, p *page) string {
-	return cmdkernel.Key([]any{a.searchScene(s, p), resultProjectionToken(p), resultSelectionToken(p), p.search.Version(), a.tabLayouts[p.Kind()].Revision(), p.timeline.Draft().Text(), p.timeline.Draft().Regexp(), p.primaryJob.Seq, p.primaryJob.Busy, p.primaryJob.Err, p.queries.Failed(), p.searchPanel, a.exports.Slot().Seq, a.exports.Slot().Busy, p.fileJob.Seq, p.fileJob.Busy, p.fileJob.Err, a.prefs.Searches[recordKey(p.repo)], p.loadingSnapshot, a.prefs.SearchContextWrap})
+	return cmdkernel.Key([]any{a.searchScene(s, p), resultProjectionToken(p), resultSelectionToken(p), p.search.Version(), a.tabLayouts[p.Kind()].Revision(), p.timeline.Draft().Text(), p.timeline.Draft().Regexp(), p.primaryJob.Seq, p.primaryJob.Busy, p.primaryJob.Err, p.queries.Failed(), p.searchPanel, a.exports.Slot().Seq, a.exports.Slot().Busy, p.fileJob.Seq, p.fileJob.Busy, p.fileJob.Err, a.prefs.Searches[p.repo.Identity()], p.loadingSnapshot, a.prefs.SearchContextWrap})
 }
 
 func (a *App) searchFrameValid(f searchFrame) bool {
@@ -46,27 +48,25 @@ func (a *App) projectSearch(c *ui.Context, s *session, p *page) searchFrame {
 		key := pageFocusKey(p, name)
 		return searchview.Field{Key: key, Lifetime: a.textLifetime(key)}
 	}
-	icons := []searchview.Icon{}
-	for _, name := range []string{"close", "clock", "up", "down", "new-tab", "toc", "star", "trash"} {
-		icons = append(icons, searchview.Icon{Name: name, SVG: appIcons[name]})
-	}
 	background, foreground := a.colors.Match(c.Theme().Dark)
 	paint, layout := a.paint(c), a.tabLayouts[p.Kind()]
 	f.drawn = search.Frame{
 		Revision: p.SourceRevision(), Document: document, Typed: search.Query{Text: p.timeline.Draft().Text(), Regexp: p.timeline.Draft().Regexp()},
-		Records: a.prefs.Searches[recordKey(p.repo)], Panel: p.searchPanel, NoRetry: retryQueryDisabled(p) != "", Saving: a.exports.Slot().Busy,
+		Records: a.prefs.Searches[p.repo.Identity()], Panel: p.searchPanel, NoRetry: retryQueryDisabled(p) != "", Saving: a.exports.Slot().Busy,
 		Values: searchview.Values{
 			NoRowHover: a.prefs.NoListHover("search"), NoRecordHover: a.prefs.NoListHover("search-records"), Scene: a.searchScene(s, p), Token: f.token, SelectionToken: resultSelectionToken(p),
-			Disabled: p.loadingSnapshot || p.restoring(), Loading: p.primaryJob.Busy, DetailsHidden: p.info.Hidden(), Query: field("query"), RecordFilter: field("search-records"),
+			Loading: p.primaryJob.Busy, DetailsHidden: p.info.Hidden(),
 			Error: jobErrorFor(c, p.primaryReadSlot()), ContextError: jobErrorFor(c, &p.searchJob), FileError: jobErrorFor(c, p.fileReadSlot()),
 		},
-		Style: searchview.Style{WrapContext: a.prefs.SearchContextWrap, HashLength: preferences.HashLength(a.prefs.HashLength), ContextFont: a.prefs.Font, ContextFontSize: a.prefs.FontSize, InputDecorated: paint.Decorated("input.border"), InputBorder: paint.Widget("input.border"), MatchBackground: background, MatchText: foreground},
-		Icons: icons, Columns: tablecolumns.Columns(layout.Primary), ColumnsVersion: layout.Revision(), Split: a.layoutSize("search-results", p),
+		Style:   searchview.Style{WrapContext: a.prefs.SearchContextWrap, HashLength: preferences.HashLength(a.prefs.HashLength), ContextFont: a.prefs.Font, ContextFontSize: a.prefs.FontSize, InputDecorated: paint.Decorated("input.border"), InputBorder: paint.Widget("input.border"), MatchBackground: background, MatchText: foreground},
+		Columns: tablecolumns.Columns(layout.Primary), ColumnsVersion: layout.Revision(), Split: a.layoutSize("search-results", p),
 		Text: func(text string) string { return tr(c, text) },
 	}
-	if failed := p.queries.Failed(); failed != nil {
-		f.drawn.Failed = &search.Query{Text: failed.Query.Text, Regexp: failed.Query.Regexp}
+	var failed *gitread.Query
+	if last := p.queries.Failed(); last != nil {
+		failed = &last.Query
 	}
+	f.drawn = f.drawn.WithControls(p.loadingSnapshot, p.restoring(), field, appIcons, failed)
 	f.model, f.actions = search.View(p.search, f.drawn)
 	return f
 }
@@ -74,13 +74,12 @@ func (a *App) projectSearch(c *ui.Context, s *session, p *page) searchFrame {
 // addressed names the page among the arguments of a command that takes one.
 func addressed(id string, args search.ControlInput, s *session, p *page) search.ControlInput {
 	d, _ := findCommand(id)
-	for _, parameter := range d.Parameters {
-		switch parameter.Name {
-		case "repository":
-			args.Repository = s.repo.Identity()
-		case "page":
-			args.Page = p.ID()
-		}
+	repository, page := feature.AddressFields(d.Parameters)
+	if repository {
+		args.Repository = s.repo.Identity()
+	}
+	if page {
+		args.Page = p.ID()
 	}
 	return args
 }
@@ -126,10 +125,7 @@ func (p *searchCommandPort) selectIntent(intent searchview.Selection) searchcomm
 	}
 	shown.captureSearchComponentPose()
 	executed := p.app.runSearchAction(p.frame, action, intent.Source)
-	result := searchcommand.SelectionResult{Accepted: executed.Status != "rejected" && resultProjection(shown).value == after}
-	if executed.Error != nil {
-		result.Error = executed.Error.Message
-	}
+	result := search.Acknowledge(executed, func() bool { return resultProjection(shown).Summary() == after })
 	if result.Accepted {
 		p.accept()
 	}
@@ -146,12 +142,9 @@ func (p *searchCommandPort) describeMenu() searchview.MenuSnapshot {
 }
 
 func (p *searchCommandPort) chooseMenu(choice searchcommand.MenuChoice) searchcommand.Result {
-	if p.consumed || choice.Scope == "" || choice.Scope != p.scope || choice.Scope != p.expected || !p.valid() {
-		return searchcommand.Result{Status: "rejected", Error: "原搜索菜单已失效"}
-	}
-	action, ok := p.menu[choice.Key]
-	if !ok {
-		return searchcommand.Result{Status: "rejected", Error: "搜索菜单缺少正式命令"}
+	action, err := search.MenuCommand(p.menu, choice, p.scope, p.expected, p.consumed, p.valid)
+	if err != nil {
+		return searchcommand.Result{Status: "rejected", Error: err.Error()}
 	}
 	// The original projected enabled state is still enforced by the actual formal
 	// command's resolver. Only a known menu key from this scope can reach it.

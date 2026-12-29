@@ -23,6 +23,11 @@ func TestCopyNoticePrefersHistoryAndSkipsTheAcknowledgement(t *testing.T) {
 	if got := NoticeText(s, "two", func() time.Time { return now }, tr); !strings.Contains(got, "v2") {
 		t.Fatal(got)
 	}
+	// The first matching history item wins even when it has no label.
+	s.history = []Record{{ID: "two"}, {ID: "two", Message: "stale text"}}
+	if got := NoticeText(s, "two", func() time.Time { return now }, tr); got != "xggit v2 可用" {
+		t.Fatal(got)
+	}
 	if Message(Record{Message: "unchanged"}, tr) != "unchanged" {
 		t.Fatal("plain notice changed")
 	}

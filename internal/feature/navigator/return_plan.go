@@ -106,21 +106,26 @@ func (v ReadingStop[O, S, W]) CurrentStep(n Trail[O, ReadingStop[O, S, W]], inde
 	return current.Page == v.Page && current.Saved == v.Saved && worktree == v.Page
 }
 
-type VisitRequest struct {
-	Recent bool
-	Delta  int
-}
+// VisitRequest chooses a registered read operation. Only the window
+// binds the two permitted one-step handlers.
+type VisitRequest uint8
+
+const (
+	VisitBack VisitRequest = iota + 1
+	VisitForward
+	VisitRecent
+)
 
 func RequestVisit(id string) (VisitRequest, error) {
 	switch id {
 	case "navigation.back":
-		return VisitRequest{Delta: -1}, nil
+		return VisitBack, nil
 	case "navigation.forward":
-		return VisitRequest{Delta: 1}, nil
+		return VisitForward, nil
 	case "navigation.recent.open":
-		return VisitRequest{Recent: true}, nil
+		return VisitRecent, nil
 	default:
-		return VisitRequest{}, fmt.Errorf("missing formal reading resolver: %s", id)
+		return 0, fmt.Errorf("missing formal reading resolver: %s", id)
 	}
 }
 func (v Record) FixedFile() bool { return v.TargetVersion == 0 && v.PageKind.Traits().ByPath }

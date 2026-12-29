@@ -32,7 +32,7 @@ type UISearchRecordState struct {
 }
 
 func (a *App) searchRecordStates(s *session) ([]UISearchRecordState, int) {
-	items := a.prefs.Searches[recordKey(s.repo)]
+	items := a.prefs.Searches[s.repo.Identity()]
 	out := make([]UISearchRecordState, 0, min(128, len(items)))
 	for _, v := range items[:min(128, len(items))] {
 		out = append(out, UISearchRecordState{ID: v.ID, Worktree: v.Worktree, Revision: v.Revision, Mode: v.Mode, Kind: v.Query.Kind, Text: navigator.BoundedLabel(v.Query.Text), Starred: v.Starred})

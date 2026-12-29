@@ -145,11 +145,11 @@ func TestLogConsoleApplicationIntentDoesNotConsumeRepositoryUndo(t *testing.T) {
 	a := diagnosticCommandFixture(t)
 	s := a.current()
 	canceled := 0
-	s.undoRun.busy = true
+	s.undoRun.progress = s.undoRun.progress.Begin()
 	s.undoRun.cancel = func() { canceled++ }
-	defer func() { s.undoRun.busy = false; s.undoRun.cancel = nil }()
+	defer func() { s.undoRun.progress = s.undoRun.progress.Moved(); s.undoRun.cancel = nil }()
 	r := a.ExecuteUICommand(a.pageCommandRequest("diagnostics.filter", `{"query":"independent log filter"}`))
-	if r.Status != "completed" || a.logs.State.Query() != "independent log filter" || canceled != 0 || !s.undoRun.busy {
+	if r.Status != "completed" || a.logs.State.Query() != "independent log filter" || canceled != 0 || !s.undoRun.progress.Busy() {
 		t.Fatal("application log state consumed an unrelated inverse execution", r.Status, r.Error, canceled)
 	}
 }

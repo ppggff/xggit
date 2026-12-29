@@ -2,7 +2,6 @@ package cli
 
 import (
 	"slices"
-	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 )
 
@@ -65,23 +64,4 @@ func (t Table[T]) Fill(frame *T) {
 	for _, e := range t.entries {
 		e.Fill(frame)
 	}
-}
-
-func LoadState(j cmdexec.LoadStatus, loaded, pending bool) string {
-	if j.Busy {
-		return "loading"
-	}
-	if j.Err != "" {
-		return "error"
-	}
-	if pending {
-		return "unloaded"
-	}
-	if loaded || j.Completed {
-		return "loaded"
-	}
-	if j.Result == "canceled" {
-		return "canceled"
-	}
-	return "unloaded"
 }

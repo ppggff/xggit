@@ -8,6 +8,7 @@ import (
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature"
+	"xggit/internal/operation"
 	"xggit/internal/stdreader"
 	"xggit/internal/workspacenav"
 
@@ -26,7 +27,7 @@ func TestDiffReadingPublishesActualTargetAndDetachedFacts(t *testing.T) {
 		t.Fatal("missing actual diff execution", r)
 	}
 	after := feature.PresentationFact.In(facts[0].After)
-	if after.Path != p.CurrentPath() || after.Revision != p.SourceRevision() || after.TextKey != cmdkernel.Key(diffReadingState(p)) || bodyDiffViewForTest(t, a, p).Regions[0].HiddenLines != region.HiddenLines-20 {
+	if after.Path != p.CurrentPath() || after.Revision != p.SourceRevision() || after.TextKey != cmdkernel.Key(p.fileBody.DiffAt(p.fileBodyReadingValue())) || bodyDiffViewForTest(t, a, p).Regions[0].HiddenLines != region.HiddenLines-20 {
 		t.Fatal("receipt differs from applied expansion", after, p.fileBodyReadingValue().Diff)
 	}
 	if projection.ProjectionToken == a.diffUIState(p).ProjectionToken || projection.Regions[0] != region || cmdkernel.Key(a.prefs) != prefsBefore {
@@ -60,8 +61,8 @@ func TestDiffReadingRejectsStaleExpansionAndReplacedDocument(t *testing.T) {
 	setBodyDiffFixture(p, &stdreader.DiffState{DiffState: editor.DiffState{}})
 	setBodyFullPatchFixture(p, fullDiffFixture(t))
 	a.configurePageDiff(p)
-	state := diffReadingState(p)
-	if r := a.invokeCommand("diff.expand", "test", args); r.Status != "rejected" || len(r.Receipts) != 0 || !reflect.DeepEqual(state, diffReadingState(p)) {
+	state := p.fileBody.DiffAt(p.fileBodyReadingValue())
+	if r := a.invokeCommand("diff.expand", "test", args); r.Status != "rejected" || len(r.Receipts) != 0 || !reflect.DeepEqual(state, p.fileBody.DiffAt(p.fileBodyReadingValue())) {
 		t.Fatal("old document token targeted replacement", r)
 	}
 }
@@ -76,7 +77,7 @@ func TestDiffReadingPreparedExecutionCannotWriteAfterInvalidation(t *testing.T) 
 			if err != nil {
 				t.Fatal(err)
 			}
-			e, err := v.start(cmdexec.Result{RequestID: newCommandRequestID(), CommandID: "diff.context"})
+			e, err := v.start(cmdexec.Result{RequestID: operation.Token(), CommandID: "diff.context"})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -95,8 +96,8 @@ func TestDiffReadingPreparedExecutionCannotWriteAfterInvalidation(t *testing.T) 
 			case "shutdown":
 				a.closing = true
 			}
-			before := diffReadingState(p)
-			if err := v.apply(a, e); err == nil || len(e.Kernel.Snapshot().Receipts) != 0 || !reflect.DeepEqual(before, diffReadingState(p)) {
+			before := p.fileBody.DiffAt(p.fileBodyReadingValue())
+			if err := v.apply(a, e); err == nil || len(e.Kernel.Snapshot().Receipts) != 0 || !reflect.DeepEqual(before, p.fileBody.DiffAt(p.fileBodyReadingValue())) {
 				t.Fatal("invalidated execution published", scenario, err)
 			}
 		})
@@ -156,7 +157,7 @@ func TestDiffReadingExpansionReceiptsMatchNativeState(t *testing.T) {
 					t.Fatal(layout, context, direction, r)
 				}
 				for _, fact := range presentationFacts(r, "reading.diff.applied") {
-					actual := a.diffReadingPresentation(p, diffReadingState(p))
+					actual := a.bodyDescription(p).DiffSummary(p.fileBody.DiffAt(p.fileBodyReadingValue()))
 					if feature.PresentationFact.In(fact.After) == nil || *feature.PresentationFact.In(fact.After) != actual || actual.Visible != p.fileBodyReadingValue().Diff.ExpandUnchanged {
 						t.Fatal("prepared receipt disagrees with installed native state", layout, context, direction, feature.PresentationFact.In(fact.After), actual)
 					}

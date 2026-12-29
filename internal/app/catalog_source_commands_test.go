@@ -28,7 +28,7 @@ func TestCatalogSourcePreparationOwnsParametersAndIgnoresForeignRawDraft(t *test
 	}
 	favorite = false
 	args["git"] = ""
-	if !v.change.FromWindow() || v.binding == nil || v.change.Reference().SourceID != "" || len(v.owners) != 1 || v.owners[0].owner != a.current() || v.owners[0].active != p || !a.catalogSourceOwnersValid(v) {
+	if !v.change.FromWindow() || v.binding == nil || v.change.Reference().SourceID != "" || len(v.owners) != 1 || v.owners[0].Session() != a.current() || v.owners[0].Active() != p || !a.catalogSourceOwnersValid(v) {
 		t.Fatal("preparation borrowed raw state or lost the original target")
 	}
 	if cmdkernel.Key(a.catalog.Store().Snapshot()) != before || a.commands.Count() != roots || a.catalog.Slot().Busy || p.primaryJob.Busy {
@@ -79,12 +79,12 @@ func TestCatalogSourcePreparationSelectUsesSavedLinkedReadingAndStableIdentity(t
 	}
 	// This is an unprobed saved locator; resolving a command must not read it.
 	saved := savedSession{EntryID: ref.EntryID, SourceID: ref.SourceID, Path: p.repo.Path + "/saved-linked-worktree"}
-	a.sourceReadings = map[string]savedSession{catalogSessionKey(ref): saved}
+	a.sourceReadings.Install(map[string]savedSession{catalog.SessionKey(ref): saved})
 	v, err := a.sourceRequest("repo.source.select", map[string]any{"repository": ref.EntryID, "target": ref.SourceID})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if v.change.Reference() != ref || v.change.Expected() != p.repo.Identity() || v.change.Location() != saved.Path || v.change.FromWindow() || len(v.owners) != 1 || v.owners[0].ref != ref {
+	if v.change.Reference() != ref || v.change.Expected() != p.repo.Identity() || v.change.Location() != saved.Path || v.change.FromWindow() || len(v.owners) != 1 || v.owners[0].Reference() != ref {
 		t.Fatal("retained source selected a different identity/reading")
 	}
 	if _, err := a.sourceRequest("repo.source.select", map[string]any{"repository": ref.EntryID, "target": "unknown-other-source"}); err == nil {
@@ -97,12 +97,12 @@ func TestCatalogSourcePreparationFencesRuntimeReplacementAndKeepsBusyUndo(t *tes
 	s := a.current()
 	args := map[string]any{"repository": ref.SourceID, "path": "/owned-source-target"}
 	canceled := 0
-	s.undoRun.busy = true
+	s.undoRun.progress = s.undoRun.progress.Begin()
 	s.undoRun.cancel = func() { canceled++ }
-	if _, err := a.sourceRequest("repo.source.configure", args); err == nil || canceled != 0 || !s.undoRun.busy {
+	if _, err := a.sourceRequest("repo.source.configure", args); err == nil || canceled != 0 || !s.undoRun.progress.Busy() {
 		t.Fatal("source preparation consumed in-flight inverse work")
 	}
-	s.undoRun.busy = false
+	s.undoRun.progress = s.undoRun.progress.Moved()
 	v, err := a.sourceRequest("repo.source.configure", args)
 	if err != nil {
 		t.Fatal(err)
@@ -148,7 +148,7 @@ func TestCatalogSourceObservedPlanRequiresActualValidationAndPreservesOmittedMet
 	if _, err := v.change.Save(); err == nil {
 		t.Fatal("saved what nobody has read")
 	}
-	selected, err := v.change.Observed(catalogFound(r))
+	selected, err := v.change.Observed(catalog.Discovery(r))
 	if err != nil || cmdkernel.Key(a.catalog.Store().Snapshot()) != before {
 		t.Fatal("the plan wrote the catalog", err)
 	}

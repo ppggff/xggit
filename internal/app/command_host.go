@@ -5,6 +5,7 @@ package app
 
 import (
 	"fmt"
+
 	"xggit/internal/cmdexec"
 	"xggit/internal/commandui"
 	"xggit/internal/commandview"
@@ -31,7 +32,7 @@ func (a *App) commandFrameValid(f commandFrame) bool {
 func (a *App) acceptCommandSource(f commandFrame, body commandui.BodyReading) error {
 	v := f.model.Values()
 	original := v.Source
-	if !f.library || !v.Definition.Visible || f.source == nil || !a.commandBook.SameDraft(v.Definition.ID, f.draft) || f.source != a.commandBook.texts[v.Definition.ID] || body.Identity != original.Identity || body.Lifetime != original.Lifetime || body.ReadingVersion != original.ReadingVersion {
+	if !f.library || !v.Definition.Visible || f.source == nil || !a.commandBook.SameDraft(v.Definition.ID, f.draft) || f.source != a.commandBook.texts[v.Definition.ID] || !palette.MatchesEdit(&original, body) {
 		return fmt.Errorf("原定义输入已失效")
 	}
 	fields, err := palette.SourceFields(original.Identity, body.Text, body.Reading)
@@ -57,7 +58,7 @@ func (a *App) acceptCommandSource(f commandFrame, body commandui.BodyReading) er
 		a.commandBook.Book = a.commandBook.WithRejectedEdit(current.ID)
 		current = a.commandBook.Draft(current.ID)
 	}
-	outcome := commandview.SourceOutcome{Scene: v.Library.Scene, Lifetime: body.Lifetime, BeforeIdentity: body.Identity, Identity: mount.identity, Candidate: body.Text, InputVersion: body.InputVersion, Text: ed.index.String(), ReadingVersion: current.ReaderEpoch(), ResetSerial: current.RejectSerial(), Reading: mount.reading, DraftToken: a.definitionDraftToken(current), LibraryToken: a.commandWindow().LibraryToken(), Accepted: accepted}
+	outcome := palette.EditOutcome(body, current, commandview.SourceOutcome{Scene: v.Library.Scene, Identity: mount.identity, Text: ed.index.String(), Reading: mount.reading, DraftToken: a.definitionDraftToken(current), LibraryToken: a.commandWindow().LibraryToken(), Accepted: accepted})
 	a.commandUI.SourceOutcome(outcome)
 	return failure
 }

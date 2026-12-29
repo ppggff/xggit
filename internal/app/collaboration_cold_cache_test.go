@@ -46,7 +46,7 @@ func TestCollaborationColdCachePublication(t *testing.T) {
 					target := "thread:commit:" + p.CommitID()
 					if inline {
 						readRun(t, a, wait, "file.select", fileSelectionInput{Path: "other.txt"})
-						anchor, err := collaborationLineAnchor(p, "new", 1, 1)
+						anchor, err := discussionContent(p).Line("new", 1, 1)
 						if err != nil {
 							t.Fatal(err)
 						}

@@ -115,3 +115,12 @@ func TestFrozenRequestsReadRealFilesAndPatches(t *testing.T) {
 		}
 	}
 }
+
+func TestFileAndArtifactReadsUseSeparateInstallations(t *testing.T) {
+	for _, kind := range []string{"file", "artifact"} {
+		r := Read{Kind: kind}
+		if r.LoadsFile() != (kind == "file") || r.LoadsFile() != (r.Operation() == "load-file") {
+			t.Fatal(kind)
+		}
+	}
+}

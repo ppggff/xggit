@@ -20,15 +20,13 @@ type undoHistory = undo.State[undoCommand]
 // Only the UI thread owns the in-flight execution. These fields never
 // participate in restoration or determine which records can be replayed.
 type undoRuntime struct {
-	busy       bool
-	cancel     func()
-	notice     string
-	current    *undoReplayIntent
-	generation uint64
+	progress undo.Progress
+	current  *undoReplayIntent
+	cancel   func()
 }
 
 func (s *session) pushUndo(cmd undoCommand) bool {
-	if s.undoRun.busy {
+	if s.undoRun.progress.Busy() {
 		return false
 	}
 	if cmd.ID == "" {
@@ -36,10 +34,7 @@ func (s *session) pushUndo(cmd undoCommand) bool {
 	}
 	var accepted bool
 	s.undo, accepted = s.undo.Push(cmd)
-	s.undoRun.notice = ""
-	if !accepted {
-		s.undoRun.notice = "此操作状态过大，未加入撤销历史"
-	}
+	s.undoRun.progress = s.undoRun.progress.Pushed(accepted)
 	return accepted
 }
 
@@ -47,7 +42,7 @@ func (a *App) undoReady(s *session, redo bool) (undoCommand, string) {
 	if s == nil || s.repo == nil {
 		return undoCommand{}, "没有可撤销的操作"
 	}
-	cmd, action, reason := undo.Ready(s.undo, redo, s.undoRun.busy, func(kind string) (inverseAction, bool) { return inverseRegistry.Lookup(kind) })
+	cmd, action, reason := undo.Ready(s.undo, redo, s.undoRun.progress.Busy(), func(kind string) (inverseAction, bool) { return inverseRegistry.Lookup(kind) })
 	if reason != "" {
 		return cmd, reason
 	}

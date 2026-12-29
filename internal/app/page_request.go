@@ -59,7 +59,7 @@ func (h openingSource) Conditions() pages.Conditions {
 	p := h.origin
 	return p.OpeningConditions(pages.OpeningFacts{
 		RestoreUnfinished: p.restoreUnfinished(), RestorePending: p.restorePending(), Reading: p.primaryJob.Busy, Covered: h.a.workspaceModalOpen(),
-		DetailPending: detailTargetPending(p), ModuleBody: p.fileBody.Module() != nil, EmptyTree: p.repo.EmptyTree,
+		DetailPending: detailTargetPending(p), ModuleBody: p.fileBody.HasModule(), EmptyTree: p.repo.EmptyTree,
 		SearchMarks: p.search.Marked().Len(), Row: p.timeline.Row(), Visible: p.timeline.Visible(), Selected: p.timeline.Selected().Len(), Regexp: p.timeline.Draft().Regexp(),
 	}, func() bool { return hasSelectedHistory(p) })
 }
@@ -88,7 +88,7 @@ func (h openingSource) CaptureMessage() error {
 }
 func (h openingSource) CaptureRecord(id string) error {
 	return pages.Capture(h.v != nil, func() (*search.Record, error) {
-		return search.ReplayRecord(h.a.prefs.Searches[recordKey(h.origin.repo)], id)
+		return search.ReplayRecord(h.a.prefs.Searches[h.origin.repo.Identity()], id)
 	}, func(v *search.Record) { h.v.record = v })
 }
 

@@ -42,13 +42,14 @@ func (a *App) objectDiscussion(uri, instance string) (string, error) {
 	return cli.DiscussionTarget(uri, instance, a.objectRepo)
 }
 
-func (a *App) queryObject(ctx context.Context, req automation.Request) automation.Response {
+func (port cliService) queryObject(ctx context.Context, req automation.Request) automation.Response {
+	a := port.window
 	r, t, err := automation.DecodeObject(req.Arguments)
 	if err != nil {
 		return cli.Failure("invalid_arguments", err)
 	}
 	var plan *cli.GitPlan
-	initial := a.automationOnUI(ctx, func() automation.Response {
+	initial := port.automationOnUI(ctx, func() automation.Response {
 		ports := cli.ObjectDispatch{Enabled: a.prefs.AutomationEnabled, Identity: a.cliSourceIdentity, Check: a.checkObjectView, App: a.objectApp,
 			Result: a.objectResult, Repository: a.objectRepo, Panel: a.workspacePanelOpen, Submit: a.submitObject, UI: a.objectUI, Collab: a.objectCollab,
 			Git: func(r automation.ObjectRequest, t address.Address, repo objectRepo) automation.Response {
@@ -65,7 +66,7 @@ func (a *App) queryObject(ctx context.Context, req automation.Request) automatio
 	if err != nil {
 		return cli.ObjectReadFailure(err)
 	}
-	return a.automationOnUI(ctx, func() automation.Response {
+	return port.automationOnUI(ctx, func() automation.Response {
 		if failure := cli.ObjectAccess(req, a.prefs.AutomationEnabled, a.cliSourceIdentity); failure.Error != nil {
 			return failure
 		}

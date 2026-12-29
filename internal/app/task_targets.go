@@ -7,7 +7,6 @@ import (
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature"
 	"xggit/internal/feature/tasks"
-	"xggit/internal/pagekind"
 )
 
 // taskHost keeps the concrete references only for this admission. The feature
@@ -33,42 +32,33 @@ func (h *taskHost) PageCancellationTarget() tasks.Page {
 		return tasks.Page{}
 	}
 	return tasks.Page{
-		ID: p.ID(), Repository: h.a.repositoryCommandKey(s), Tag: p.Kind() == pagekind.Tag,
-		Locate:   s.locateJob.Busy && jobBelongsToPage(s.locateReadSlot(), p),
-		Recent:   s.recentJob.Busy && jobBelongsToPage(s.recentReadSlot(), p),
+		ID: p.ID(), Repository: h.a.repositoryCommandKey(s),
+		Locate:   s.locateJob.Busy,
+		Recent:   s.recentJob.Busy,
 		Location: p.locationJob.Busy, Source: p.sourceJob.Busy, History: p.primaryJob.Busy,
 		Detail: p.detailJob.Busy, File: p.fileJob.Busy, Statistics: p.statsJob.Busy, Tree: p.treeJob.Busy,
-	}
+	}.ForPage(p.Kind(), func() bool { return jobBelongsToPage(s.locateReadSlot(), p) }, func() bool { return jobBelongsToPage(s.recentReadSlot(), p) })
 }
 func (h *taskHost) TaskCandidates(job, repository string) []tasks.Job {
 	h.refs = h.a.commandJobRefs()
-	var jobs []tasks.Job
-	for i, ref := range h.refs {
-		if ref.name != job {
-			continue
-		}
-		v := tasks.Job{Ref: i, Application: ref.owner == nil, Busy: ref.job.Busy, Generation: ref.job.Seq}
-		if ref.owner != nil {
-			v.Front = ref.owner == h.a.current()
-			v.MatchesRepository = repository != "" && h.a.catalogSessionMatches(ref.owner, repository)
-		}
-		if ref.page != nil {
-			v.PageScoped = true
-			v.Page = ref.page.ID()
-		}
-		jobs = append(jobs, v)
-	}
-	return jobs
+	return tasks.Candidates(job, repository, len(h.refs), func(i int) string { return h.refs[i].name },
+		func(i int) tasks.Job {
+			ref := h.refs[i]
+			v := tasks.Job{Application: ref.owner == nil, Busy: ref.job.Busy, Generation: ref.job.Seq, Front: ref.owner != nil && ref.owner == h.a.current()}
+			if ref.page != nil {
+				v.PageScoped, v.Page = true, ref.page.ID()
+			}
+			return v
+		}, func(i int, key string) bool { return h.a.catalogSessionMatches(h.refs[i].owner, key) })
 }
 func (h *taskHost) BindCancellation(choice tasks.Selection) (feature.Intent[tasks.Host], error) {
-	i := choice.Index()
-	if i < 0 || i >= len(h.refs) {
-		return nil, fmt.Errorf("任务目标不唯一或已变化，请重新查询")
-	}
-	ref := h.refs[i]
-	h.refs = nil
-	if !ref.job.Busy || ref.job.Seq != choice.Generation() {
-		return nil, fmt.Errorf("任务已变化，请重新查询")
+	var ref commandJobRef
+	if err := choice.Validate(len(h.refs), func(i int) (bool, uint64) {
+		ref = h.refs[i]
+		h.refs = nil
+		return ref.job.Busy, ref.job.Seq
+	}); err != nil {
+		return nil, err
 	}
 	v := &taskCancelIntent{ref: ref, generation: choice.Generation(), cascade: choice.Cascade()}
 	if ref.owner != nil {

@@ -10,6 +10,7 @@ import (
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/diagnostic"
+	"xggit/internal/operation"
 )
 
 // These isolate task publication and tracing, rather than pretending that a
@@ -22,7 +23,7 @@ func TestTaskCancellationPolicyPreservesActualSettlementAndTrace(t *testing.T) {
 			store, prior := diagnostic.New(), diagnostic.Default
 			diagnostic.Default = store
 			t.Cleanup(func() { diagnostic.Default = prior; store.Close(context.Background()) })
-			e, err := a.newAuxiliaryExecution(cmdexec.Result{Version: 1, RequestID: newCommandRequestID(), CommandID: "producer"}, &auxiliaryIntent{})
+			e, err := a.newAuxiliaryExecution(cmdexec.Result{Version: 1, RequestID: operation.Token(), CommandID: "producer"}, &auxiliaryIntent{})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -132,5 +133,19 @@ func TestTaskMissingCancellationContractRejectsBeforeReplacingExistingJob(t *tes
 	got := executionResult(e)
 	if called || j.Seq != 7 || !j.Busy || got.Status != "failed" || got.Error.Code != "missing_task_contract" {
 		t.Fatal("missing contract started or superseded work", got, j.Seq, j.Busy, called)
+	}
+}
+
+func TestInvalidTaskDeliveryCannotApplyOrReplaceANewerRead(t *testing.T) {
+	a, _, _ := operationFixture(t)
+	j := cmdexec.Slot{Seq: 8, Busy: true}
+	apply := func() { t.Fatal("applied a task without a cancellation contract") }
+	a.completeTask(&j, 7, apply, nil, 255)
+	if !j.Busy || j.Seq != 8 || j.Err != "" {
+		t.Fatal("stale completion touched the live job", j)
+	}
+	a.completeTask(&j, 8, apply, context.Canceled, 255)
+	if j.Busy || j.Seq != 8 || j.Err != "missing task cancellation contract" {
+		t.Fatal("missing contract did not override the worker result", j)
 	}
 }

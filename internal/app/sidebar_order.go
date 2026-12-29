@@ -26,7 +26,7 @@ func (a *App) sidebarSourceFor(s *session, p *page) sidebar.Source {
 }
 func (a *App) sortedRefs(s *session) sidebar.RefOrder {
 	refs := s.referenceLookup()
-	order := sidebar.OrderForPage(s.current().sidebar, s.refs, refs.Index, a.prefs.Stars[s.repo.Identity()], s.current().sidebarRefOrder, refs.sidebarRefOrder, func(order sidebar.RefOrder) { refs.sidebarRefOrder = order })
+	order := refs.Order(s.current().sidebar, s.refs, a.prefs.Stars[s.repo.Identity()], s.current().sidebarRefOrder)
 	s.current().sidebarRefOrder = order
 	return order
 }

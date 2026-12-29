@@ -12,5 +12,5 @@ type UICommandRequirements = feature.CommandRequirements
 type UICommandUndoPolicy = feature.CommandUndoPolicy
 
 func commandDefinitionInfo(d commandDefinition) UICommandDefinitionInfo {
-	return palette.BuiltinInfo(d.contract.info(), UICommandRequirements{Repository: d.repository, Page: d.page, Target: string(d.admission)}, d.undo.info(), d.handler.query())
+	return palette.BuiltinInfo(d.contract.info(), UICommandRequirements{Repository: d.repository, Page: d.page, Target: string(d.admission)}, inverseRegistry.CommandPolicy(d.undo), commandBinding(d.handler).Query)
 }

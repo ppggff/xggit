@@ -470,3 +470,24 @@ func TestWelcome(t *testing.T) {
 		t.Error("a path that is not listed")
 	}
 }
+
+func TestProfileTargetAndFrameGuardMatchOriginalWindow(t *testing.T) {
+	h := newHost(t)
+	engine := &h.engine
+	engine.State.window = Window{Open: true, Section: Connections, ProfileSelected: "connection/server", Query: "q"}
+	target, ok := engine.State.Shown().ProfileTarget()
+	if !ok || !target.Selected || target.Target != "server" || target.Query != "q" {
+		t.Fatal(target)
+	}
+	if _, ok := (Window{}).ProfileTarget(); ok {
+		t.Fatal("non-profile")
+	}
+	check := engine.WindowGuard(engine.State.reading.Version)
+	if err := check(); err != nil {
+		t.Fatal(err)
+	}
+	engine.State.reading.Version++
+	if check() == nil {
+		t.Fatal("stale frame")
+	}
+}

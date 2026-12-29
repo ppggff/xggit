@@ -11,14 +11,11 @@ import (
 	"xggit/internal/feature"
 	"xggit/internal/feature/detail"
 	"xggit/internal/gitread"
-	"xggit/internal/historyread"
 )
 
 // The message is an application snapshot, independent of the active page.
 // Expose identity only; the full text remains in the existing saved panel.
 type UICommitMessageState = detail.Summary
-
-func (a *App) commitMessageState() UICommitMessageState { return a.messagePanel.Summary() }
 
 // MessageSource resolves explicit repository and page IDs without making
 // a background page current. The panel follows its own application lifetime.
@@ -32,11 +29,8 @@ func (h *detailHost) MessageSource(r detail.MessageRequest) (detail.Source, erro
 		return detail.Source{}, fmt.Errorf("页面目标已变化，请重新选择")
 	}
 	h.owner, h.page = s, p
-	if s.unavailable.Present() || p.restorePending() || !historyread.FixedRevision(r.Target) {
-		return detail.Source{Unavailable: true}, nil
-	}
-	co := historyRowForMetadata(p, r.Target)
-	if co.OID == "" {
+	co, ok := r.MessageRow(s.unavailable.Present(), p.restorePending(), func(id string) gitread.Commit { return historyRowForMetadata(p, id) })
+	if !ok {
 		return detail.Source{Unavailable: true}, nil
 	}
 	a.captureMessageComponentPose()
@@ -62,11 +56,7 @@ func (h *detailHost) OpenMessage(e *cmdexec.Execution, opening detail.Opening) e
 // direct request, while keeping the lifecycle of the search command.
 func (a *App) resolveMessageOpen(args detail.MessageRequest) (*auxiliaryIntent, error) {
 	h := &detailHost{pageHost: pageHost{featureHost: featureHost{a}}}
-	src, err := h.MessageSource(args)
-	if err != nil {
-		return nil, err
-	}
-	prepared, err := detail.PrepareMessage(src, args.Target)
+	prepared, err := detail.ResolveMessage(h, args)
 	if err != nil {
 		return nil, err
 	}
@@ -77,14 +67,11 @@ func (h *detailHost) messagePlan(opening detail.Opening) *auxiliaryIntent {
 	before, after, changed := opening.Targets()
 	v := &auxiliaryIntent{before: before, after: after, changed: changed, kind: "message.opened",
 		validate: func() error {
-			if !opening.Matches(a.liveOpenPageGuard(s, p)) {
-				return fmt.Errorf("页面目标已变化，请重新选择")
-			}
-			return nil
+			return opening.Check(a.liveOpenPageGuard(s, p))
 		},
 		swap: func() { a.messagePanel = opening.NewPanel() },
 	}
-	if co := opening.NewPanel().Commit(); co.SummaryOnly {
+	if co, ok := opening.Metadata(); ok {
 		v.messageRead = &historyMetadataRequest{owner: s, page: p, row: co}
 	}
 	return v
@@ -98,7 +85,7 @@ func (a *App) loadMessageIntent(e *cmdexec.Execution, v *auxiliaryIntent) error 
 	request := *v.messageRead
 	session := a.messagePanel.Session()
 	return a.readHistoryMetadata(e, request, func(co gitread.Commit) error {
-		if a.messagePanel.Session() != session || a.commitMessageState().Key != feature.PanelFact.In(v.before).Key {
+		if a.messagePanel.Session() != session || a.messagePanel.Summary().Key != feature.PanelFact.In(v.before).Key {
 			return fmt.Errorf("页面目标已变化，请重新选择")
 		}
 		if err := a.publishAuxiliary(e, a.messageIntent(request.owner, request.page, co)); err != nil {

@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 	"xggit/internal/feature/workspace"
+	"xggit/internal/operation"
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/feature/keyboard"
@@ -289,7 +290,7 @@ func TestRefusedFocusShowsNothing(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	e, err := prepareFeatureIntent("ui.focus", h, v.Intent, commandInvocation{}).start(cmdexec.Result{RequestID: newCommandRequestID(), CommandID: "ui.focus"})
+	e, err := prepareFeatureIntent("ui.focus", h, v.Intent, commandInvocation{}).start(cmdexec.Result{RequestID: operation.Token(), CommandID: "ui.focus"})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -95,7 +95,7 @@ func (a *App) applyWorkspace(e *cmdexec.Execution) error {
 	after := before.Clone()
 	workspace.WorkspaceFact.Set(&after, next.value(a, s, p))
 
-	handoff, err := v.change.Handoff(s.undoRun.busy, func() bool { return undoProjectionOf(e) == nil })
+	handoff, err := v.change.Handoff(s.undoRun.progress.Busy(), func() bool { return undoProjectionOf(e) == nil })
 	if err != nil {
 		return err
 	}

@@ -10,7 +10,7 @@ import (
 )
 
 func registryTestDefinition() commandDefinition {
-	return commandDefinition{contract: contract(availableBase, stateSettingsDraft, feature.ResultAuxiliary), handler: featureHandler("repo.draft"), admission: feature.AdmitResolved, undo: undoNone, UICommandSpec: UICommandSpec{ID: "repo.draft", Title: "Registered", Parameters: []feature.Parameter{{Name: "fields", Title: "Fields", Type: "object[]", Fields: []feature.Parameter{{Name: "name", Title: "Name", Type: "string", Enum: []string{"one", "two"}}, {Name: "value", Title: "Value", Type: "string"}}}}}, action: "settings-draft"}
+	return commandDefinition{contract: contract(availableBase, stateSettingsDraft, feature.ResultAuxiliary), handler: feature.HandlerFor("repo.draft"), admission: feature.AdmitResolved, undo: undoNone, UICommandSpec: UICommandSpec{ID: "repo.draft", Title: "Registered", Parameters: []feature.Parameter{{Name: "fields", Title: "Fields", Type: "object[]", Fields: []feature.Parameter{{Name: "name", Title: "Name", Type: "string", Enum: []string{"one", "two"}}, {Name: "value", Title: "Value", Type: "string"}}}}}, action: "settings-draft"}
 }
 func TestCommandRegistryRejectsMissingHandlerAndMalformedContracts(t *testing.T) {
 	for _, tc := range []struct {
@@ -25,12 +25,12 @@ func TestCommandRegistryRejectsMissingHandlerAndMalformedContracts(t *testing.T)
 		{"unknown-target-contract", func(d *commandDefinition) { d.admission = "unchecked" }},
 		{"missing-undo-contract", func(d *commandDefinition) { d.undo = "" }},
 		{"unknown-undo-contract", func(d *commandDefinition) { d.undo = "replay-log" }},
-		{"query-with-undo", func(d *commandDefinition) { d.handler = featureHandler("ui.state"); d.undo = "favorite" }},
+		{"query-with-undo", func(d *commandDefinition) { d.handler = feature.HandlerFor("ui.state"); d.undo = "favorite" }},
 		{"invalid-id", func(d *commandDefinition) { d.ID = "test..bad" }},
 		{"empty-title", func(d *commandDefinition) { d.Title = " " }},
 		{"missing-operation", func(d *commandDefinition) { d.action = "" }},
 		{"page-without-owner", func(d *commandDefinition) { d.page = true }},
-		{"async-query", func(d *commandDefinition) { d.handler = featureHandler("ui.state"); d.async = true }},
+		{"async-query", func(d *commandDefinition) { d.handler = feature.HandlerFor("ui.state"); d.async = true }},
 		{"missing-decoder", func(d *commandDefinition) { d.Parameters[0].Name = "undeclaredDecoder" }},
 		{"wrong-type", func(d *commandDefinition) { d.Parameters[0].Type = "string" }},
 		{"missing-schema", func(d *commandDefinition) { d.Parameters[0].Fields = nil }},
@@ -135,7 +135,7 @@ func TestQueryKindComesFromRegisteredImplementation(t *testing.T) {
 		t.Fatal("ID name supplied implicit query route")
 	}
 	d.ID = "example.query"
-	d.handler = featureHandler("ui.state")
+	d.handler = feature.HandlerFor("ui.state")
 	if commandDefinitionInfo(d).Kind != "query" {
 		t.Fatal("registered query lost its query property")
 	}
@@ -143,7 +143,7 @@ func TestQueryKindComesFromRegisteredImplementation(t *testing.T) {
 	state := a.UIState()
 	count := len(a.actions.Snapshot())
 	for _, d := range commandDefinitions() {
-		if !d.handler.query() {
+		if !commandBinding(d.handler).Query {
 			continue
 		}
 		args := actionExample{Target: "missing", RequestID: "missing", Run: state.Token.Run, Repository: a.current().repo.Identity(), Page: p.ID(), Mode: "summary"}
@@ -162,7 +162,7 @@ func TestQueryKindComesFromRegisteredImplementation(t *testing.T) {
 		}
 	}
 	for _, d := range commandDefinitions() {
-		if !d.handler.valid() || strings.TrimSpace(d.Title) == "" {
+		if !commandBinding(d.handler).Valid || strings.TrimSpace(d.Title) == "" {
 			t.Fatal("incomplete registered command", d.ID)
 		}
 	}

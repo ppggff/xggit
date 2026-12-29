@@ -5,7 +5,6 @@ package app
 
 import (
 	"fmt"
-	"slices"
 
 	"github.com/egoist/mygo/ui"
 
@@ -26,7 +25,7 @@ func (a *App) operationsPanel(c *ui.Context) operationsFrame {
 	paint, theme := a.paint(c), c.Theme()
 	t := func(key string) string { return localize(c.Locale(), key) }
 	f := operations.Frame{
-		Text: t, NoRowHover: a.prefs.NoListHover("operations"), QueryLifetime: a.textLifetime("operations/filter"),
+		Text: t, NoRowHover: a.prefs.NoListHover("operations"), QueryLifetime: a.textLifetime(operationsview.FilterKey),
 		Style: operations.Style{
 			MenuDecorated: paint.Decorated("action.border"), MenuBorder: paint.Widget("action.border"),
 			InputDecorated: paint.Decorated("input.border"), InputBorder: paint.Widget("input.border"),
@@ -73,7 +72,7 @@ func (a *App) operationsInverse(owner *session, redo bool, text operations.Text)
 
 // undoNotice says why the repository cannot step back or forward.
 func (a *App) undoNotice(owner *session) string {
-	return operations.UndoNotice(owner.undoRun.notice, func(redo bool) (string, string) {
+	return operations.UndoNotice(owner.undoRun.progress.Notice(), func(redo bool) (string, string) {
 		cmd, reason := a.undoReady(owner, redo)
 		return cmd.Kind, reason
 	})
@@ -85,8 +84,8 @@ func (a *App) consumeOperations(f operationsFrame, report operationsui.Report) e
 		return err
 	}
 	for _, input := range report.Inputs {
-		if input.Key != "operations/filter" {
-			return fmt.Errorf("未知操作历史输入")
+		if err := operations.CheckInput(input.Key); err != nil {
+			return err
 		}
 		a.registerNativeInput(input.Key, input.Element)
 	}
@@ -94,8 +93,8 @@ func (a *App) consumeOperations(f operationsFrame, report operationsui.Report) e
 		return err
 	}
 	for _, action := range report.Actions {
-		if !slices.Contains([]string{"button", "menu", "internal"}, action.Source) {
-			return fmt.Errorf("未知操作历史事件来源")
+		if err := operations.CheckSource(action.Source); err != nil {
+			return err
 		}
 		if action.Inverse != "" && (f.owner == nil || a.current() != f.owner || f.owner.commandEpoch != f.epoch || a.undoState(f.owner).Token != action.Inverse) {
 			return fmt.Errorf("原逆向仓库已变化")

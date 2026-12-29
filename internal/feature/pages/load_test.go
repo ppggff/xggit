@@ -27,6 +27,9 @@ func TestLoadUsesTheSameTargetForListContentAndFixedEnds(t *testing.T) {
 		t.Fatal("pin borrowed the page")
 	}
 	v = Load{ReadingTarget: target}
+	if got := v.EmptyChangeNotice(); got != "此范围没有文件改动" {
+		t.Fatal(got)
+	}
 	v.SelectSide(1)
 	content := &filecontent.Content{Path: "renamed"}
 	selectFile := func(_ context.Context, _ *gitread.Repo, sel detailread.Selection, r detailread.FileRequest) filecontent.Selected {
@@ -44,6 +47,9 @@ func TestLoadUsesTheSameTargetForListContentAndFixedEnds(t *testing.T) {
 	}}
 	if err := v.Prepare(ctx, ops, nil, LoadPolicy{ListOnly: true}); err != nil || v.SelectedFile.Path != "renamed" || v.SinglePath != "renamed" || v.Mode != 0 || v.Content != content || v.Endpoints[1].OID != "b" {
 		t.Fatal(v, err)
+	}
+	if v.EmptyChangeNotice() != "" || (Load{Files: v.Files}).EmptyChangeNotice() != "" || (Load{Content: content}).EmptyChangeNotice() != "" {
+		t.Fatal("a populated comparison or unchanged source received an empty notice")
 	}
 	ops.Select = func(_ context.Context, _ *gitread.Repo, sel detailread.Selection, r detailread.FileRequest) filecontent.Selected {
 		if sel.File.Path != "prior" || sel.File.OldPath != "prior" || sel.Changes != nil || r.Mode != 1 || r.Comparison != (gitread.Comparison{Old: "src", New: "src"}) {

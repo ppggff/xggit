@@ -121,7 +121,7 @@ type Navigation struct {
 }
 
 // Navigation is told under the versions of the list and of its selection. The
-// application adds the command that is opening a commit.
+// mounted page supplies the command that is opening a commit.
 func (s State) Navigation(lines, selection string) *Navigation {
 	v := &Navigation{Count: len(s.content.lines), ProjectionToken: lines, SelectionToken: selection}
 	line, ok := s.Selected()

@@ -4,44 +4,24 @@ package app
 // using them.
 
 import (
+	"iter"
+	"xggit/internal/feature/catalog"
 	"xggit/internal/gitread"
 	"xggit/internal/repocatalog"
-	"xggit/internal/sourceaccess"
 )
 
-func catalogSessionKey(ref repocatalog.Reference) string { return ref.EntryID + "/" + ref.SourceID }
-
 func (a *App) catalogLookup(location string) (repocatalog.Reference, bool) {
-	if a.catalog.Store() == nil {
-		return repocatalog.Reference{}, false
-	}
-	if ref, ok := a.catalog.Store().ResolveFirst(location); ok {
-		return ref, true
-	}
-	// A direct mapping takes priority even if one was installed while
-	// finding the session for an unregistered worktree or page.
-	for _, s := range a.sessions.All() {
-		for _, w := range s.worktrees {
-			if s.repo.At(w.Path) == location {
-				return a.catalog.Store().ResolveFirst(location, s.repo.Identity())
-			}
-		}
-		for _, p := range s.pages.All() {
-			if p.repo.Location() == location {
-				return a.catalog.Store().ResolveFirst(location, s.repo.Identity())
-			}
-		}
-	}
-	return repocatalog.Reference{}, false
+	return catalog.Lookup(a.catalog.Store(), location, a.sessions.All(), catalog.Locations[*session, *page]{
+		Repository:     func(s *session) *gitread.Repo { return s.repo },
+		WorktreeCount:  func(s *session) int { return len(s.worktrees) },
+		WorktreePath:   func(s *session, i int) string { return s.worktrees[i].Path },
+		Pages:          func(s *session) iter.Seq2[int, *page] { return s.pages.All() },
+		PageRepository: func(p *page) *gitread.Repo { return p.repo },
+	})
 }
+
 func (a *App) catalogExecutor(location string) (gitread.Executor, bool) {
-	ref, ok := a.catalogLookup(location)
-	if !ok {
-		return gitread.Executor{}, false
-	}
-	c := a.catalog.Store().Snapshot()
-	executor, err := sourceaccess.Executor(c, ref, a.gitExecutor())
-	return executor, err == nil
+	return catalog.ConfiguredExecutor(a.catalog.Store(), location, a.catalogLookup, a.gitExecutor)
 }
 
 func (a *App) syncCatalogNames() {
@@ -50,13 +30,19 @@ func (a *App) syncCatalogNames() {
 	}
 	c := a.catalog.Store().Snapshot()
 	for _, s := range a.sessions.All() {
-		s.installDisplayName("")
-		if ref, ok := c.Resolve(s.repo.Identity()); ok {
-			e := c.Entries[ref.EntryID]
-			if e.Managed {
-				s.installDisplayName(e.Name)
-			}
-		}
+		s.installDisplayName(catalog.ManagedName(c, s.repo.Identity()))
 	}
 	a.invalidateNavigator()
+}
+
+func (s *session) catalogRepository() catalog.Repository {
+	return catalog.Repository{Repo: s.repo, OfflineSource: s.unavailable.Source()}
+}
+
+func (a *App) catalogSessions() catalog.LiveSessions[*session] {
+	return catalog.LiveSessions[*session]{
+		All: a.sessions.All(), Reference: a.catalogRefForSession,
+		Offline:  func(s *session) bool { return s.unavailable.Present() },
+		UndoBusy: func(s *session) bool { return s.undoRun.progress.Busy() },
+	}
 }

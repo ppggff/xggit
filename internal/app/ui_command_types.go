@@ -44,7 +44,6 @@ func (a *App) invokeRawCommand(id, source string, args json.RawMessage) cmdexec.
 	}
 	return result
 }
-func newCommandRequestID() string { return operation.Token() }
 
 func (a *App) commandRun() string {
 	if a.commands.run == "" {

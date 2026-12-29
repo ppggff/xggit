@@ -224,7 +224,7 @@ func TestDiscoveryReferenceFocus(t *testing.T) {
 func TestDiscoveryInlineDraftUsesSpace(t *testing.T) {
 	a, p, wait := collaborationFixture(t)
 	readRun(t, a, wait, "file.select", fileSelectionInput{Path: "other.txt"})
-	anchor, err := collaborationLineAnchor(p, "new", 1, 1)
+	anchor, err := discussionContent(p).Line("new", 1, 1)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -150,7 +150,7 @@ func TestCollaborationIndexRefreshRejectsHeldResult(t *testing.T) {
 	old := receive()
 	oldKey := p.collaborationIndex.Key()
 	a.refreshPage(nil, s, p)
-	if p.collaborationIndexEpoch == 0 || a.collaborationIndexKey(s, p) == oldKey {
+	if p.collaborationIndexEpoch == 0 || a.collaborationIndexKeyForProjection(s, p, nil) == oldKey {
 		t.Fatal("refresh did not advance identity")
 	}
 	old()
@@ -162,9 +162,9 @@ func TestCollaborationIndexRefreshRejectsHeldResult(t *testing.T) {
 	if !p.collaborationIndex.Ready() {
 		t.Fatal("fresh result missing")
 	}
-	key := a.collaborationIndexKey(s, p)
+	key := a.collaborationIndexKeyForProjection(s, p, nil)
 	a.prefs.GitExecutable = "/different/git"
-	if a.collaborationIndexKey(s, p) == key {
+	if a.collaborationIndexKeyForProjection(s, p, nil) == key {
 		t.Fatal("execution configuration absent from identity")
 	}
 }

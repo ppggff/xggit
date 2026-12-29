@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"xggit/internal/pagekind"
 
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature"
@@ -412,6 +413,24 @@ func TestReadingARealRepository(t *testing.T) {
 		t.Fatal(err)
 	}
 	rev := git("rev-parse", "HEAD")
+	code := NewRecord(repo.Path, rev, pagekind.Search, gitread.Query{Text: "target"}, true, nil)
+	if code.Page().Kind != pagekind.Search || !code.Source(repo).Current || code.Revision != rev {
+		t.Fatal(code)
+	}
+	file := NewRecord(repo.Path, rev, pagekind.File, gitread.Query{Text: "file", Tips: []string{rev, "b", "c"}}, false, []gitread.Ref{{OID: rev, Name: "refs/heads/main"}})
+	if file.Page().Kind != pagekind.File || !strings.HasSuffix(file.Scope, " +1") || !strings.Contains(file.Scope, "main @") {
+		t.Fatal(file)
+	}
+	other := gitread.Repo{Common: repo.Common, Endpoint: repo.Endpoint, Path: "other"}
+	source := file.Source(&other)
+	if got, err := source.Reopen(t.Context()); err != nil || got.Identity() != repo.Identity() {
+		t.Fatal(got, err)
+	}
+	source.Common = "different"
+	if _, err := source.Reopen(t.Context()); err == nil {
+		t.Fatal("accepted different repository")
+	}
+
 	all, err := Read(t.Context(), repo, rev, Query{Text: "target"}, nil)
 	if err != nil || all.Query().Text != "target" || len(all.Matches()) < 2 || all.document.Len() != len(all.Matches()) {
 		t.Fatal(err, all.Matches())

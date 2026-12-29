@@ -12,6 +12,30 @@ const connectionsHostFile = "internal/app/connections_pages.go"
 // sshOpeningSource keeps what follows an opened SSH repository in one place:
 // saving the server and closing the window that asked for it.
 func sshOpeningSource(r *Report, rel string, file *ast.File) {
+	if rel == "internal/feature/connections/ssh.go" {
+		methods := map[string][]string{
+			"OpenedPage":    {"feature.LifecycleFact.In(effect.After)", "fact.Repository != repository", "fact.Location != location", "repository.installed", "repository.activated", "repository.worktree.applied", "fact.PageID"},
+			"OpenedTargets": {"for _, owner := range sessions", "if !target.Matches(repo(owner))", "for _, page := range pages(owner)", "if target.Page(id(page))", "if !yield(owner, page)", "break"},
+			"Matches":       {"repo.Identity() == v.repository", "repo.Location() == v.location"},
+			"Page":          {"id == v.page"},
+			"Remember":      {"prepareServer(h, cfg)", "settings_save_failed", "commit(effects, install)", "publication_failed"},
+			"prepareServer": {"settings.SaveServers(servers)", "ssh.connection.saved"},
+		}
+		for _, d := range file.Decls {
+			if fn, ok := d.(*ast.FuncDecl); ok {
+				for _, required := range methods[fn.Name.Name] {
+					if !strings.Contains(nodePublicationText(fn.Body), required) {
+						r.Violations = append(r.Violations, "SSH opening loses original target/persistence guard: "+rel+":"+fn.Name.Name)
+					}
+				}
+				delete(methods, fn.Name.Name)
+			}
+		}
+		if len(methods) > 0 {
+			r.Violations = append(r.Violations, "SSH opening loses original target/persistence guard: "+rel)
+		}
+		return
+	}
 	if !application(rel) {
 		return
 	}
@@ -67,7 +91,7 @@ func sshOpeningSource(r *Report, rel string, file *ast.File) {
 		for _, required := range map[string][]string{
 			"noteSSHOpening":       {"a.connections.State = a.connections.State.WithOpening(a.openJob.Seq)"},
 			"coordinateSSHOpening": {"a.openJob.Seq != v.generation", "a.openJob.Location != v.requested", "v.guard.Matches", "a.rememberSSHServer(e, v.config)", "s.Session() == v.session", "a.coordinatePanelClose(e, \"ssh\")"},
-			"findSSHPage":          {"fact.Repository != v.repository", "fact.Location != v.location", "repository.worktree.applied"},
+			"findSSHPage":          {"connections.OpenedPage(effect, v.repository, v.location)", "connections.OpenedTargets(target, a.sessions.All(),", "return s.repo", "return s.pages.All()", "(*page).ID", "v.owner, v.page = s, p", "v.guard = a.historyOwnerGuard(s, p)"},
 			"rememberSSHServer":    {"connections.Remember(", "e.Kernel.CommitGuard("},
 		}[fn.Name.Name] {
 			if !strings.Contains(body, required) {

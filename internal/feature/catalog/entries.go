@@ -38,3 +38,23 @@ func Entries(c repocatalog.Catalog, query, mode string) []repocatalog.Entry {
 	})
 	return out
 }
+
+// OpenChoices uses one snapshot for both ordering and disambiguation.
+func (c *Engine) OpenChoices(add func(source, label string)) {
+	if c.store == nil {
+		return
+	}
+	snapshot := c.store.Snapshot()
+	entries := Entries(snapshot, "", "normal")
+	names := make(map[string]int, len(entries))
+	for _, entry := range entries {
+		names[entry.Label()]++
+	}
+	for _, entry := range entries {
+		label := entry.Label()
+		if names[label] > 1 {
+			label += " · " + snapshot.SourceDisplay(entry.Sources[entry.DefaultSourceID])
+		}
+		add(entry.DefaultSourceID, label)
+	}
+}

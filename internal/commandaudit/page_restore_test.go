@@ -48,3 +48,21 @@ func TestPageRestoreRejectsPartialChecksAcrossPackages(t *testing.T) {
 		}
 	}
 }
+
+func TestLocationSelectionCannotBorrowAnAmbientTask(t *testing.T) {
+	for _, src := range []string{
+		"func Independent(){c.ForTask()}", "func Independent(){c.endpoint(location,prior)}",
+		"func endpoint(){app.Read()}", "func extra(){c.endpoint(location,nil)}",
+	} {
+		const name = "internal/feature/catalog/execution.go"
+		f, err := parser.ParseFile(token.NewFileSet(), name, "package catalog\n"+src, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var r Report
+		pageRestoreSource(&r, name, f)
+		if len(r.Violations) == 0 {
+			t.Fatal("unaudited dependency", src)
+		}
+	}
+}

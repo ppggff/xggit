@@ -133,10 +133,32 @@ func (u *Engine) LatestCheck() updatecheck.Summary { return u.checks.Latest() }
 
 func configured() bool { return buildinfo.Feed != "" && buildinfo.PublicKey != "" }
 
-// Opening a window may reload the journal only when no running transaction
-// owns it. The caller still holds and verifies the original manager.
-func (u *Engine) Opening() (selfupdate.Transaction, bool) {
-	return u.State.Transaction(), u.manager != nil && !u.task.Busy && !u.State.Installing()
+// WindowRead freezes the exact journal selected during preparation. A
+// busy manager belongs to its running transaction and cannot be reloaded.
+type WindowRead struct {
+	current selfupdate.Transaction
+	manager *selfupdate.Manager
+}
+
+func (u *Engine) Opening() WindowRead {
+	plan := WindowRead{current: u.State.Transaction()}
+	if !u.task.Busy && !u.State.Installing() {
+		plan.manager = u.manager
+	}
+	return plan
+}
+
+// ReadTransaction runs between the two live opening-key checks on the owner thread.
+// Loading a journal is observational. It never resumes an installation.
+func (v WindowRead) ReadTransaction(key string) (selfupdate.Transaction, string, error) {
+	if v.manager == nil {
+		return v.current, key, nil
+	}
+	t, err := v.manager.Load()
+	if err != nil {
+		return selfupdate.Transaction{}, key, fmt.Errorf("更新恢复记录无法读取：%w", err)
+	}
+	return t, cmdkernel.Key(t), nil
 }
 func (u *Engine) OpeningKey() string {
 	return cmdkernel.Key(struct {

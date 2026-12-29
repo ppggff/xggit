@@ -4,7 +4,6 @@ package app
 // search records and comparison panels.
 
 import (
-	"fmt"
 	"xggit/internal/feature"
 	"xggit/internal/feature/compare"
 	"xggit/internal/feature/presentation"
@@ -12,69 +11,29 @@ import (
 )
 
 func (a *App) panelPlan(p *page, args presentation.PanelRequest) (before, after feature.PresentationSummary, swap func(), stored *prefs, err error) {
-	swap = func() {}
-	fail := func(message string) (feature.PresentationSummary, feature.PresentationSummary, func(), *prefs, error) {
-		return before, after, swap, nil, fmt.Errorf("%s", message)
-	}
-	if args.Panel == "sidebar" {
-		before = feature.PresentationSummary{Kind: "panel", Field: "sidebar", Visible: !a.prefs.SidebarHidden}
-		after = args.Apply(before)
+	if args.Sidebar() {
 		candidate := a.prefs
-		candidate.SidebarHidden = !*args.Visible
+		before, after, candidate.SidebarHidden = args.SidebarChange(a.prefs.SidebarHidden)
 		stored = &candidate
 		swap = func() { a.installPreferences(candidate) }
 		return
 	}
-	if p == nil || p.restoreUnfinished() {
-		return fail("请等待页面恢复完成")
+	var state presentation.PanelState
+	if p != nil && !p.restoreUnfinished() {
+		state = presentation.PanelState{Ready: true, DetailsVisible: !p.info.Hidden(), FilesVisible: !p.files.Hidden(), Focused: p.info.Focused(),
+			Details: args.Panel == "details" && detailsPanelAvailable(p), History: hasHistory(p), Search: p.Kind() == pagekind.Search, Reading: readingPage(p),
+			Commit: p.CommitID() != "", Explicit: args.Panel == "commit-info" && p.comparison().Explicit(), Info: p.info.Info(), Conditions: !p.timeline.ConditionsHidden(), Filters: p.timeline.FiltersOpen(), Records: p.searchPanel.Open()}
 	}
-	before = feature.PresentationSummary{Kind: "panel", Field: args.Panel, DetailsVisible: !p.info.Hidden(), FilesVisible: !p.files.Hidden(), Focused: p.info.Focused()}
 	var shown compare.State
-	listed := args.Panel == compare.Between || args.Panel == compare.Shared || args.Panel == compare.OfFile
-	switch args.Panel {
-	case "details":
-		if !detailsPanelAvailable(p) {
-			return fail("当前页面没有可切换的列表和详情")
-		}
-		before.Visible = !p.info.Hidden()
-	case "files":
-		before.Visible = !p.files.Hidden()
-	case "conditions":
-		if !hasHistory(p) {
-			return fail("当前页面不支持历史筛选")
-		}
-		before.Visible = !p.timeline.ConditionsHidden()
-	case "filters":
-		if !hasHistory(p) {
-			return fail("当前页面不支持历史筛选")
-		}
-		before.Visible = p.timeline.FiltersOpen()
-	case "search-records":
-		if !hasHistory(p) && p.Kind() != pagekind.Search {
-			return fail("当前页面没有搜索输入")
-		}
-		before.Visible = p.searchPanel.Open()
-	case "commit-info":
-		if !readingPage(p) || p.CommitID() == "" && !p.comparison().Explicit() {
-			return fail("请先选择提交")
-		}
-		before.Visible = p.info.Info()
-	case compare.Metadata, compare.Compact, compare.Items, compare.Between, compare.Shared, compare.OfFile:
-		next, err := p.comparisonReading().Showing(args.Panel, *args.Visible)
-		if err != nil {
-			return fail(err.Error())
-		}
-		shown = next
-		before.Visible = p.compare.Shows(args.Panel)
-		if listed {
-			before = p.compare.Describe(before)
-		}
-	default:
-		return fail("当前页面不支持此面板")
-	}
-	after = args.Apply(before)
-	if listed {
-		after = shown.Describe(after)
+	before, after, err = args.PlanPanel(state, func(v feature.PresentationSummary) (feature.PresentationSummary, feature.PresentationSummary, error) {
+		var next feature.PresentationSummary
+		var e error
+		v, next, shown, e = p.comparisonReading().PlanPanel(args.Panel, *args.Visible, v)
+		return v, next, e
+	})
+	if err != nil {
+		swap = func() {}
+		return
 	}
 	swap = func() {
 		switch args.Panel {

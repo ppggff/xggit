@@ -51,12 +51,11 @@ func (p *page) historyLocateAction(args history.Plan, focus navigationFocus, aft
 			if plan.Cancel {
 				p.scan.tracking = history.Canceled(plan.Key)
 			}
-			p.historyFindIntent++
-			p.historyFindRevision++
+			p.findVersions.Requested(plan.Reset)
 			p.clearFindReveal()
 			return
 		}
-		p.historyFindIntent++
+		p.findVersions.Requested(plan.Reset)
 		p.applyLocateMove(plan.Move, focus)
 	}, nil
 }
@@ -71,16 +70,15 @@ func (p *page) applyLocateMove(move history.Move, focus navigationFocus) {
 	d := move.Delivery()
 	if d.Queue {
 		p.ensureLocateScan(p.resolveLocate(p.timeline.Find()))
-		p.scan.tracking, p.scan.moveFocus = p.scan.tracking.WithStep(d.Direction), focus
 	} else if d.Replace {
 		p.dropLocateMove()
-		if d.Read {
-			p.scan.tracking, p.scan.moveFocus = p.scan.tracking.WithTarget(d.ID), focus
-		}
-		if d.Reveal {
-			p.revealFindHit(d.ID, d.Row)
-			return
-		}
+	}
+	if next, pending := d.Pending(p.scan.tracking); pending {
+		p.scan.tracking, p.scan.moveFocus = next, focus
+	}
+	if d.Reveal {
+		p.revealFindHit(d.ID, d.Row)
+		return
 	}
 	p.clearFindReveal()
 }

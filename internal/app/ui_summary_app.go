@@ -20,7 +20,7 @@ func summarizeApplication(f *appSummary) {
 	v.Build = buildinfo.Build
 	v.Channel = buildinfo.Channel
 	v.Version = UICommandSchema
-	v.Error = a.applicationError()
+	v.Error = a.notices.ApplicationError(a.error)
 }
 
 func summarizeDiscussion(f *appSummary) {
@@ -165,7 +165,7 @@ func summarizeMessage(f *appSummary) {
 	a := f.app
 	v := f.state
 	v.Panels.CommitMessage = a.messagePanel.Open()
-	v.CommitMessage = a.commitMessageState()
+	v.CommitMessage = a.messagePanel.Summary()
 }
 
 func summarizeSettingsNumbers(f *appSummary) {

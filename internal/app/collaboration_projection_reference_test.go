@@ -4,9 +4,10 @@ import (
 	"fmt"
 	"sort"
 	"strings"
+
 	"xggit/internal/collaboration"
 	"xggit/internal/collaborationui"
-	"xggit/internal/feature/cli"
+	"xggit/internal/collaborationview"
 	"xggit/internal/feature/discussion"
 	"xggit/internal/historyread"
 )
@@ -49,7 +50,7 @@ func (a *App) legacyCollaborationModel(s *session, p *page, compact bool, overri
 	m.Entries = collaboration.FilterEntries(entries, m.Query, m.Filter, m.Tag)
 	if !compact && m.Branch != "" {
 		cache := p.collaborationIndex
-		if !cache.Ready() || cache.Key() != a.collaborationIndexKey(s, p) {
+		if !cache.Ready() || cache.Key() != a.collaborationIndexKeyForProjection(s, p, nil) {
 			m.Entries = []collaboration.Entry{}
 			m.FilterNotice = "正在检查分支归属…"
 			if cache.Issue() != "" {
@@ -206,7 +207,9 @@ func (a *App) legacyCollaborationModel(s *session, p *page, compact bool, overri
 				m.RecoveryCurrent = strings.TrimSpace(fresh.Title + "\n" + fresh.Body)
 			}
 			m.Publish = cmd
-			m.MentionAuthors = cli.MentionAuthors(a.collaboration.store.MentionableAuthors(space))
+			for _, author := range a.collaboration.store.MentionableAuthors(space) {
+				m.MentionAuthors = append(m.MentionAuthors, collaborationview.MentionAuthor{Number: author.Number, Name: author.DisplayName})
+			}
 			m.EditorLabel = discussion.EditorLabel(cmd)
 			if r.Parent != "" {
 				parent := state.Comments[r.Parent]

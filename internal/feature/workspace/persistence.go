@@ -95,3 +95,9 @@ func CheckpointDelay(window, closing, available, scheduled bool) time.Duration {
 	}
 	return time.Second
 }
+
+// OwnsSessions is true only when the separate workspace has a durable
+// snapshot. Blocked recovery must never remove the settings file's mirror.
+func OwnsSessions(blocked, persisted bool, written func() bool) bool {
+	return !blocked && (persisted || written())
+}

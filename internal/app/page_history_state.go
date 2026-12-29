@@ -14,15 +14,17 @@ import (
 
 type historyPageState struct {
 	timeline       history.State
+	nextHistory    history.NextRead
 	filterProgress *gitread.HistoryProgress
 	filterRunning  bool
 
-	enrich                                                    historyEnrichment
-	scan                                                      historyScan
-	locateConditions                                          *historyLocateConditions
-	historyFindCache                                          historyFindCache
-	historyFindReveal, historyFindRevision, historyFindIntent uint64
-	historyMatchers                                           history.MatchCache
+	enrich            historyEnrichment
+	scan              historyScan
+	locateConditions  *historyLocateConditions
+	historyFindCache  historyFindCache
+	historyFindReveal uint64
+	findVersions      history.FindVersions
+	historyMatchers   history.MatchCache
 
 	historyIndex      *gitread.HistoryIndex
 	loadedFilter      *historyread.LoadedFilter

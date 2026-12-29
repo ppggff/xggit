@@ -19,6 +19,8 @@ python3 scripts/test-release-profile.py
 ./scripts/go.sh test ./internal/app -run '^TestRecorded(PageRestore|OldWorkspace)$'
 ```
 
+一种实用的顺序是先用功能包测试固定规则和失败条件，再用少量宿主测试覆盖接线、迟到交付和恢复。例如改动历史窗口时可先跑 `./scripts/go.sh test ./internal/feature/history -run 'Test(ReceiveRows|WindowUpdate)'`，再跑 `./scripts/go.sh test ./internal/app -run 'Test(HistoryWindow|HistorySelection|HistoryRestore)'`。涉及真实 Git、跨包接线、并发或持久化时补相应的集成、竞态和旧存档检查。合入前做完整回归和命令门禁。
+
 ### 本地完整回归
 
 普通开发先测改动的功能及其宿主入口。要覆盖整个应用包，使用 `python3 scripts/test-app.py`。要同时运行仓库内其余 Go 包，使用 `python3 scripts/test-app.py --all`。这两条命令只编译一份应用测试程序，使用系统构建缓存，默认启动三个隔离的应用测试进程，枚举并核对所有顶层名称。子测试跟随父测试。每个进程使用 `GOMAXPROCS=2`，其余包最多同时运行两个。机器繁忙时可加 `-j 2` 或 `-j 1`。计时不使用测试结果缓存。
@@ -60,9 +62,15 @@ python3 scripts/test-release-profile.py
 
 搬走的字段改名后，JSON 里的键必须不变：原来不导出的字段导出时带 `json:"-"`，原来导出的字段改名时写明旧键。一个声明在新旧两处都存在时直接报错。
 
+### 拆分后的维护
+
+- 在功能包中决定命令是否允许、状态如何变化、哪些字段进入存档和如何产生摘要。跨多个功能时由窗口绑定实际的仓库、页面、任务和组件。复查新增回调和长函数时，逐项核对还留在窗口里的分支、循环和字段修改。更新归属表不能替代这一步。
+- 移动代码时同时核对原用例名称、命中分支和断言。移到独立包的用例要计入原总数。先补对应的错误、取消、空值和旧目标反例，再移除已不需要的宿主入口。开发时优先复用已有夹具，纯规则直接使用值构造，减少重复建库与等待。
+- 用相同的 Go 工具链、系统缓存和输入交替测量两个版本。`BenchmarkOpenLargeRepository` 测首次打开，`BenchmarkLargeRepository` 测刷新和滚动。记录轮次、每次操作时间、字节和分配次数，避免把测试轮询、构建和真实帧耗时混在一起。原生可见行要在 QA 窗口就绪后核实。
+
 ### 功能包和宿主
 
-在 `internal/feature/<名称>` 编写功能，用唯一的 `Feature()` 接到 `internal/app/features.go` 的 `registeredFeatures`。声明和准备函数可以分文件，准备函数必须是同一个包内有实现的具名函数。用 `feature.NewQuery` 登记查询，其他命令按需要选用 `NewCommand`、`NewCopy`、`NewExport` 或 `NewLocate`。新增声明同时核对公开顺序、参数、可用策略和状态合同。查询只读，不登记撤销。
+在 `internal/feature/<名称>` 编写功能，用唯一的 `Feature()` 接到 `internal/app/features.go` 的 `registeredFeatures`。声明和准备函数可以分文件，准备函数必须是同一个包内有实现的具名函数。用 `feature.NewQuery` 登记查询，其他命令按需要选用 `NewCommand`、`NewCopy`、`NewExport` 或 `NewLocate`。新增声明同时核对 `internal/feature/order.go` 中的 `PublicOrder`、参数、可用策略和状态合同。查询只读，不登记撤销。
 
 - 功能不能导入 `app` 或其他功能。把共用的计算移到中立包，需要协调多个功能的动作留给窗口。
 - 在 [files.txt](../internal/structure/files.txt) 登记每个宿主生产文件，文件头说明原生挂载、跨功能协调或登记的具体职责。归属使用功能包名或共享的 `app`、`kernel`、`page`、`text`。功能留在窗口的代码以及所有登记文件都逐函数审查。

@@ -83,7 +83,7 @@ func summarizePageReading(f *pageSummary) {
 	page := f.state
 	reading := readingValue(p)
 	page.Reading = &reading
-	page.AvailableFileSides = availableFileSides(p)
+	page.AvailableFileSides = detail.AvailableSides(p.ReadingTarget())
 	page.AvailableFileViews = availableReadingViews(p)
 }
 

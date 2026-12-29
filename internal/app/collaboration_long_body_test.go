@@ -32,7 +32,7 @@ func TestCollaborationLongBodyCopiesAcrossHosts(t *testing.T) {
 		}
 	}
 
-	anchor, err := collaborationLineAnchor(history, "new", 3, 3)
+	anchor, err := discussionContent(history).Line("new", 3, 3)
 	if err != nil {
 		t.Fatal(err)
 	}

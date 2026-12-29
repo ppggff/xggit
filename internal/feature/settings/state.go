@@ -6,6 +6,7 @@ import (
 	"math"
 	"strconv"
 	"strings"
+	"xggit/internal/feature"
 
 	"xggit/internal/cmdkernel"
 	"xggit/internal/historyview"
@@ -249,4 +250,8 @@ func FormExecutable(s State, installed string) string {
 		return s.form.GitExecutable
 	}
 	return installed
+}
+
+func (s State) WindowFact(section string, text func(string) string, generation uint64, running bool) *feature.PanelSummary {
+	return &feature.PanelSummary{Panel: "settings", Visible: s.Open(), Mode: section, Key: s.Key(text), SettingsSession: s.Session(), ProbeGeneration: generation, ProbeRunning: running}
 }

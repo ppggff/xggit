@@ -5,32 +5,18 @@ package app
 
 import (
 	"xggit/internal/feature/detail"
-	"xggit/internal/pagekind"
-	"xggit/internal/repopath"
 )
 
 func readingPage(p *page) bool {
 	return p != nil && p.Kind().Traits().Reading
 }
 func detailConditions(p *page) detail.Conditions {
-	if !readingPage(p) {
+	if p == nil {
 		return detail.Conditions{}
 	}
-	return detail.Conditions{Readable: true, Restoring: p.restoreUnfinished(), NeedsCommit: hasHistory(p) && p.CommitID() == "", Focused: p.info.Focused(), Working: p.Kind() == pagekind.Working, HasFile: p.CurrentPath() != "", HasSides: p.Scope() == "conflicts" || p.Comparison().Old != "", Notice: p.fileBody.Large() || p.fileBody.Module() != nil, Busy: p.primaryJob.Busy || p.detailJob.Busy, FileBusy: p.fileJob.Busy}
+	return (detail.Availability{Kind: p.Kind(), Target: p.ReadingTarget(), Commit: p.CommitID(), Path: p.CurrentPath(), Restoring: p.restoreUnfinished(), History: hasHistory(p), Focused: p.info.Focused(), Large: p.fileBody.Large(), Module: p.fileBody.HasModule(), Primary: p.primaryJob.Busy, Detail: p.detailJob.Busy, File: p.fileJob.Busy}).Conditions()
 }
-func readingPageDisabled(p *page, id string) string { return detailConditions(p).Disabled(id) }
-func validateReadingPath(name string) error         { return repopath.Validate(name) }
 
 func availableReadingViews(p *page) []string {
-	out := []string{}
-	if p.hasDiff() {
-		out = append(out, "diff")
-	}
-	if p.hasSource() {
-		out = append(out, "source")
-	}
-	if p.fileBody.CanPreview(p.CurrentPath(), p.md != nil) {
-		out = append(out, "preview")
-	}
-	return out
+	return p.fileBody.Views(p.CurrentPath(), p.md != nil)
 }

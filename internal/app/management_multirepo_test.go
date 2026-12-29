@@ -77,7 +77,7 @@ func TestManagementClientKeyScopeAndLifecycle(t *testing.T) {
 		t.Fatal(err)
 	}
 	query := automation.Request{Method: "collaboration", Run: a.commandRun(), Command: "todo.list", Grant: oldKey, Arguments: raw}
-	if got := a.executeCollaborationAutomation(query); got.Error != nil {
+	if got := (cliService{window: a}).executeCollaborationAutomation(query); got.Error != nil {
 		t.Fatalf("same key failed through collaboration endpoint: %v", got.Error)
 	}
 	// Invalid selectors, callers and stale revisions may not change a scope.
@@ -90,13 +90,13 @@ func TestManagementClientKeyScopeAndLifecycle(t *testing.T) {
 		}
 	}
 	req := automation.Request{Method: "collaboration", Run: a.commandRun(), Command: "collaboration.client", Grant: oldKey}
-	if a.executeCollaborationAutomation(req).Error == nil {
+	if (cliService{window: a}).executeCollaborationAutomation(req).Error == nil {
 		t.Fatal("AI changed client authorization")
 	}
 	managementRun(t, a, "collaboration.client", collaboration.Request{Kind: "disable", Target: old.ID, ExpectedRevision: 1})
 	check(original, oldKey, false, false)
 	check(future, oldKey, false, false)
-	if got := a.executeCollaborationAutomation(query); got.Error == nil {
+	if got := (cliService{window: a}).executeCollaborationAutomation(query); got.Error == nil {
 		t.Fatal("previously accepted endpoint request bypassed disabled key")
 	}
 	managementRun(t, a, "collaboration.client", collaboration.Request{Kind: "enable", Target: old.ID, ExpectedRevision: 2})

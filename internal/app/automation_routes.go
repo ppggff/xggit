@@ -6,9 +6,15 @@ import (
 	"xggit/internal/feature/cli"
 )
 
-var automationRoutes cli.Dispatcher[*App]
+// Dispatch passes only opaque receivers to the registered method
+// expressions. Neither port embeds App or has any exported methods. A
+// handler cannot use type assertions to acquire other window operations.
+type cliService struct{ window *App }
+type cliViewPort struct{ window *App }
 
-var automationUI cli.UIRoutes[*App, cli.Scope]
+var automationRoutes cli.Dispatcher[cliService]
+
+var automationUI cli.UIRoutes[cliViewPort, cli.Scope]
 var cliViewSummaries cli.Table[cliViewFrame]
 
 func init() {
@@ -26,14 +32,14 @@ func init() {
 		cli.Entry[cliViewFrame]{Owner: "marks", Fill: cliViewMarks},
 	)
 
-	automationUI = cli.RegisterUI(cli.UIHandlers[*App, cli.Scope]{
-		State: (*App).cliUIState, Find: (*App).cliUIFind, FindResult: (*App).cliUIFindResult,
-		Show: (*App).cliShow, Result: (*App).cliShowResult, Mark: (*App).cliMark,
+	automationUI = cli.RegisterUI(cli.UIHandlers[cliViewPort, cli.Scope]{
+		State: cliViewPort.cliUIState, Find: cliViewPort.cliUIFind, FindResult: cliViewPort.cliUIFindResult,
+		Show: cliViewPort.cliShow, Result: cliViewPort.cliShowResult, Mark: cliViewPort.cliMark,
 	})
-	automationRoutes = cli.NewDispatcher(cli.Ports[*App]{
-		OnUI: (*App).automationOnUI, Local: (*App).prepareLocalRequest,
-		Object: (*App).queryObject, UI: (*App).queryCLIUI, Source: (*App).queryCLISource, Excerpt: (*App).queryCLICompositeExcerpt,
-		CLI: (*App).executeCLI, Collaboration: (*App).executeCollaborationAutomation, Context: (*App).readAutomationContext,
-		State: (*App).publicState, Commands: (*App).publicCommands, Result: (*App).publicResult,
+	automationRoutes = cli.NewDispatcher(cli.Ports[cliService]{
+		OnUI: cliService.automationOnUI, Local: cliService.prepareLocalRequest,
+		Object: cliService.queryObject, UI: cliService.queryCLIUI, Source: cliService.queryCLISource, Excerpt: cliService.queryCLICompositeExcerpt,
+		CLI: cliService.executeCLI, Collaboration: cliService.executeCollaborationAutomation, Context: cliService.readAutomationContext,
+		State: cliService.publicState, Commands: cliService.publicCommands, Result: cliService.publicResult,
 	})
 }

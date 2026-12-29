@@ -35,7 +35,6 @@ var preferenceInstallations = map[string][]string{
 	"installSidebarVisibility": {"app/keyboard_pages.go:keyboardHost.Show"},
 	"keepSearchRecords":        {"app/search_records.go:*App.rememberSearch"},
 	"installOpenReadings":      {"app/session.go:*App.captureSessions", "app/workspace_checkpoint.go:installOpenSessions", "app/catalog_closing_snapshot.go:*App.installCatalogClosingSnapshot", "app/catalog_source_execution.go:*App.installCatalogSource", "app/catalog_persistence.go:*App.catalogPrepareRestore"},
-	"redirectActiveSource":     {"app/catalog_persistence.go:*App.catalogPrepareRestore"},
 }
 
 func checkHostInstallation(pkg *appsource.Package, owner string, sel *ast.SelectorExpr, s *types.Selection, stack []ast.Node, issue func(string)) {

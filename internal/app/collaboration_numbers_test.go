@@ -17,7 +17,7 @@ func TestCollaborationNumbersUseSamePublishedObjectsInTodoAndDiff(t *testing.T) 
 	s := a.current()
 	repository := a.repositoryCommandKey(s)
 	readRun(t, a, wait, "file.select", fileSelectionInput{Path: "other.txt"})
-	anchor, err := collaborationLineAnchor(p, "new", 1, 1)
+	anchor, err := discussionContent(p).Line("new", 1, 1)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"path"
 	"strings"
+
 	"xggit/internal/cmdexec"
 	"xggit/internal/feature"
 	"xggit/internal/gitread"
@@ -143,13 +144,30 @@ func HeaderNavigation(v pageview.HeaderValues, index int, back, forward, busy bo
 	return v
 }
 func (args HeaderInput) Addressed(parameters []feature.Parameter, repository, page string) HeaderInput {
-	for _, parameter := range parameters {
-		if parameter.Name == "repository" && args.Repository == "" {
-			args.Repository = repository
-		}
-		if parameter.Name == "page" && args.Page == "" {
-			args.Page = page
-		}
+	hasRepository, hasPage := feature.AddressFields(parameters)
+	if hasRepository && args.Repository == "" {
+		args.Repository = repository
+	}
+	if hasPage && args.Page == "" {
+		args.Page = page
 	}
 	return args
+}
+
+// TabIdentity is the tab's part of the original header token. Keep
+// non-file tabs short and preserve the legacy field order and types.
+func (s State) TabIdentity(instance uint64, name, revision string) []any {
+	n := 7
+	if name != "" {
+		n += 2
+	}
+	fields := make([]any, n)
+	fields[0], fields[1], fields[2] = s.ID(), instance, s.Title()
+	fields[3], fields[4] = s.Scope(), s.Notice()
+	comparison := s.Comparison()
+	fields[5], fields[6] = comparison.Old, comparison.New
+	if name != "" {
+		fields[7], fields[8] = name, revision
+	}
+	return fields
 }

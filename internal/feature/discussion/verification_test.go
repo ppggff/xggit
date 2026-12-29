@@ -20,39 +20,39 @@ func TestVerifyTiesPublicationToFrozenWorktreeAndConfirmation(t *testing.T) {
 	}
 	s := discussionData()
 	v := Change{id: "thread.create", request: collaboration.Request{Anchor: a}, changed: true, before: s, next: collaboration.Clone(s), result: collaboration.Result{ID: "t"}}
-	if target, ok := v.VerifyPublish(); !ok || target != a {
+	if target, ok := v.verifyPublish(); !ok || target != a {
 		t.Fatal("verification skipped")
 	}
 	changed := c
 	changed.Path = "other"
-	if v.VerifiedPublish(changed, true) || v.verified || v.next.Threads["t"].Anchor.ScopeOnly {
+	if v.verifiedPublish(changed, true) || v.verified || v.next.Threads["t"].Anchor.ScopeOnly {
 		t.Fatal("published for another file")
 	}
-	if v.VerifiedPublish(Content{}, true) {
+	if v.verifiedPublish(Content{}, true) {
 		t.Fatal("published without a patch")
 	}
-	if !v.VerifiedPublish(c, true) || !v.next.Threads["t"].Anchor.ScopeOnly || s.Threads["t"].Anchor.ScopeOnly {
+	if !v.verifiedPublish(c, true) || !v.next.Threads["t"].Anchor.ScopeOnly || s.Threads["t"].Anchor.ScopeOnly {
 		t.Fatal("scope-only verification did not isolate candidate")
 	}
-	if _, ok := v.VerifyPublish(); ok {
+	if _, ok := v.verifyPublish(); ok {
 		t.Fatal("verified twice")
 	}
 	v.verified, v.recovered = false, true
-	if _, ok := v.VerifyPublish(); ok {
+	if _, ok := v.verifyPublish(); ok {
 		t.Fatal("recovered draft started verification")
 	}
 	d := Change{id: "thread.delete", before: s, request: collaboration.Request{Target: "t", ExpectedRevision: 4}}
-	if id, anchor, ok := d.VerifyDelete(); !ok || id != "t" || anchor != s.Threads["t"].Anchor {
+	if id, anchor, ok := d.verifyDelete(); !ok || id != "t" || anchor != s.Threads["t"].Anchor {
 		t.Fatal("wrong delete anchor")
 	}
 	current := State{}.WithView(View{HistoryConfirm: "t", HistoryConfirmRevision: 4})
-	if d.VerifiedDelete(current, "legacy") || d.VerifiedDelete(current, "current") || d.VerifiedDelete(State{}, "history") || d.VerifiedDelete(current.WithView(View{HistoryConfirm: "t", HistoryConfirmRevision: 5}), "history") {
+	if d.verifiedDelete(current, "legacy") || d.verifiedDelete(current, "current") || d.verifiedDelete(State{}, "history") || d.verifiedDelete(current.WithView(View{HistoryConfirm: "t", HistoryConfirmRevision: 5}), "history") {
 		t.Fatal("invalidated confirmation accepted")
 	}
-	if !d.VerifiedDelete(current, "history") {
+	if !d.verifiedDelete(current, "history") {
 		t.Fatal("lost confirmation")
 	}
-	if _, _, ok := d.VerifyDelete(); ok {
+	if _, _, ok := d.verifyDelete(); ok {
 		t.Fatal("duplicate removal verification")
 	}
 }
@@ -143,5 +143,57 @@ func TestGitBranchReadRetainsPreparedEntriesAndReportsMissingCommit(t *testing.T
 	}
 	if read.Read(t.Context(), repo, key, "refs/heads/other").Matches(id) {
 		t.Fatal("wrong branch")
+	}
+}
+
+func TestVerificationRejectsStaleResultsAndKeepsRetryCodes(t *testing.T) {
+	s := discussionData()
+	c := lineContent()
+	c.Anchor.Worktree = "work"
+	a, err := c.Line("new", 8, 9)
+	if err != nil {
+		t.Fatal(err)
+	}
+	v := Change{id: "thread.create", request: collaboration.Request{Anchor: a}}
+	publish, ok := v.Verification()
+	if !ok || publish.Task() != "verify-comment-location" || publish.FailureCode() != "comment_publish_failed" {
+		t.Fatal(publish)
+	}
+	if failed := v.Accept(Evidence{check: publish}, true, State{}, func() Content { return Content{} }); failed == nil || failed.Code != "stale_comment_anchor" {
+		t.Fatal(failed)
+	}
+	if failed := v.Accept(Evidence{check: publish}, true, State{}, func() Content { return c }); failed != nil {
+		t.Fatal(failed)
+	}
+	if _, ok := v.Verification(); ok {
+		t.Fatal("duplicate request")
+	}
+	d := Change{id: "thread.delete", before: s, request: collaboration.Request{Target: "t", ExpectedRevision: 4}}
+	check, ok := d.Verification()
+	if !ok || check.Task() != "verify-historical-comment" || check.FailureCode() != "comment_delete_failed" {
+		t.Fatal(check)
+	}
+	notes := State{}.WithView(View{HistoryConfirm: "t", HistoryConfirmRevision: 4})
+	response := Evidence{check: check, status: "history"}
+	if err := d.Accept(response, false, notes, nil); err == nil || err.Code != "comment_location_changed" {
+		t.Fatal(err)
+	}
+	if err := d.Accept(Evidence{check: publish}, true, notes, nil); err == nil || err.Code != "stale_comment_anchor" {
+		t.Fatal(err)
+	}
+	if err := d.Accept(response, true, notes, nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := d.Accept(response, true, notes, nil); err == nil {
+		t.Fatal("duplicate")
+	}
+	if _, _, ok := d.PendingDraft(Local{}, d.Target()); ok {
+		t.Fatal("delete retained as draft")
+	}
+	draft := Change{id: "collaboration.draft", next: s, request: collaboration.Request{DraftID: "p/new"}}
+	s.Drafts["p/new"] = collaboration.Draft{ID: "p/new", Body: "pending"}
+	local, effect, ok := draft.PendingDraft(Local{}, draft.Target())
+	if pending, found := local.Pending("p/new"); !ok || !found || pending.Body != "pending" || effect.Kind != "collaboration.draft.unsaved" || effect.Before.Path != effect.After.Path {
+		t.Fatal(effect, pending)
 	}
 }

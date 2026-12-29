@@ -5,6 +5,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"testing"
+	"xggit/internal/historyread"
 
 	"xggit/internal/gitread"
 )
@@ -49,5 +50,27 @@ func TestReadingASavedPageFindsItsRepositoryAgain(t *testing.T) {
 	}
 	if _, content, err = Read(t.Context(), nil, other.Identity(), target); err == nil || content.Lines() != nil {
 		t.Fatal("the location belongs to another repository now", content.Lines(), err)
+	}
+}
+
+func TestTakeFixedTransfersOnlyTheBlameResult(t *testing.T) {
+	result := historyread.FixedFileResult{Repo: &gitread.Repo{Path: "checked"}, Lines: []gitread.BlameLine{{Line: 1, Text: "first"}}}
+	request := historyread.FixedFileRequest{Kind: "file", Location: "request", Revision: "rev", Path: "path"}
+	if _, _, ok := TakeFixed(request, &result); ok || len(result.Lines) != 1 {
+		t.Fatal(ok, result.Lines)
+	}
+	request.Kind = "blame"
+	first := &result.Lines[0]
+	target, data, ok := TakeFixed(request, &result)
+	if !ok || result.Lines != nil || data.Len() != 1 || &data.lines[0] != first || target.Location != "checked" || target.Path != "path" || target.Revision != "rev" || target.Row != -1 {
+		t.Fatal(ok, target, data.Len())
+	}
+	exported := data.Lines()
+	exported[0].Text = "edit"
+	if data.Lines()[0].Text != "first" {
+		t.Fatal("mutable view of the transferred document")
+	}
+	if _, empty, ok := TakeFixed(request, &result); !ok || empty.Len() != 0 {
+		t.Fatal(ok, empty.Len())
 	}
 }

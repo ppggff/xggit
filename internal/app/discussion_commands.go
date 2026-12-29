@@ -30,37 +30,22 @@ func (h *discussionHost) Page(command string, r collaboration.Request) (discussi
 	}
 	h.owner, h.page = s, p
 	space := h.a.collaborationSpace(s)
-	var mark *collaboration.TodoItem
-	if r.MarkNumber != 0 && space != "" {
-		r.Repository = space
-		item, err := h.a.resolveNativeMarkSave(s, p, command, r)
-		if err != nil {
-			return discussion.Page{}, err
-		}
-		mark = &item
+	mark, err := discussion.ResolveMark(space, r, func(r collaboration.Request) (collaboration.TodoItem, error) {
+		return h.a.resolveNativeMarkSave(s, p, command, r)
+	})
+	if err != nil {
+		return discussion.Page{}, err
 	}
 	return discussion.Page{ID: p.ID(), Space: space, Mark: mark, Location: p.repo.Location(), Kind: p.Kind(), Notes: p.notes, Content: discussionContent(p), Refs: s.refs, Commits: p.timeline.All(), Commit: p.CommitID(), FindSerial: h.a.todoFindSerial}, nil
 }
 func (h *discussionHost) Editors(space string) iter.Seq[discussion.Editor] {
-	return func(yield func(discussion.Editor) bool) {
-		a := h.a
-		for _, s := range a.sessions.All() {
-			if a.collaborationSpace(s) != space {
-				continue
-			}
-			for _, p := range s.pages.All() {
-				editor := discussion.Editor{Page: p.ID(), Editing: p.notes.Editing(), SameSource: s == h.owner, Target: p == h.page, Active: a.current() == s && s.current() == p}
-				if editor.Active {
-					if input, ok := a.captureCollaborationInput(s, p); ok {
-						editor.Input = &discussion.Input{Request: input.Request, Editing: input.Editing, BeforeBody: input.BeforeBody, BeforeTitle: input.BeforeTitle, Composing: input.Composing, Queued: input.Queued}
-					}
-				}
-				if !yield(editor) {
-					return
-				}
-			}
+	return h.a.discussionWorkspaces().Editors(space, h.owner, h.page, h.a.foregroundPage, func(p *page) string { return p.notes.Editing() }, func(s *session, p *page) *discussion.Input {
+		input, ok := h.a.captureCollaborationInput(s, p)
+		if !ok {
+			return nil
 		}
-	}
+		return &discussion.Input{Request: input.Request, Editing: input.Editing, BeforeBody: input.BeforeBody, BeforeTitle: input.BeforeTitle, Composing: input.Composing, Queued: input.Queued}
+	})
 }
 func (h *discussionHost) Lookup(id string, r collaboration.Request) discussion.Observation {
 	a := h.a
@@ -68,18 +53,13 @@ func (h *discussionHost) Lookup(id string, r collaboration.Request) discussion.O
 	if err != nil || a.collaboration.store == nil {
 		return discussion.Observation{}
 	}
-	out := discussion.Observation{Ready: true, Space: a.collaborationSpace(owner), External: a.collaboration.actor != nil}
-	if id == "todo.get" || id == "thread.get" {
-		out.State = a.collaboration.store.ObjectContext(out.Space, id, r.Target)
-	} else {
-		out.State = a.collaboration.store.NumberedSnapshot()
-	}
-	return out
+	return discussion.Observe(a.collaboration.store, a.collaborationSpace(owner), a.collaboration.actor != nil, id, r.Target)
 }
 func (h *discussionHost) FindHits(v discussion.List) discussion.Matches {
 	projection, indexKey := h.a.todoFindProjection(h.owner, h.page, v)
-	rows, _ := h.page.todoListRows(projection, v, indexKey)
-	return h.page.todoFindResults(projection, rows, v, indexKey)
+	p := h.page
+	_, hits := p.todoFindCache.FindRows(projection, &p.collaborationRows, v, p.collaborationIndex, indexKey)
+	return hits
 }
 func (h *discussionHost) Panel(target string) discussion.PanelReading {
 	a, s, p := h.a, h.owner, h.page
@@ -109,4 +89,9 @@ func (h *discussionHost) Coordinate(plan discussion.Plan) (feature.Intent[discus
 func (h *discussionHost) bind(change *discussion.Change) feature.Intent[discussion.Host] {
 	v := &collaborationIntent{change: change, owner: h.owner, page: h.page}
 	return coordinateDiscussion[discussion.Host](h.a, v)
+}
+
+// Only the discussion adapter passes page caches to the projection.
+func (p *page) todoPosition(projection *collaborationProjection, indexKey, current string) discussion.FindPosition {
+	return p.todoFindCache.Position(projection, &p.collaborationRows, p.todoListValue(), p.collaborationIndex, indexKey, current)
 }

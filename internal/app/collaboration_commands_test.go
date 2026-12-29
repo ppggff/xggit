@@ -87,16 +87,16 @@ func TestCollaborationExternalAuthorization(t *testing.T) {
 	a.prefs.AutomationEnabled = true
 	raw, _ := json.Marshal(collaboration.Request{Repository: a.repositoryCommandKey(a.current()), Page: p.ID(), Title: "AI task", RequestID: "retry"})
 	req := automation.Request{Method: "collaboration", Run: a.commandRun(), Command: "todo.create", Grant: "invalid", Arguments: raw}
-	if a.executeCollaborationAutomation(req).Error == nil {
+	if (cliService{window: a}).executeCollaborationAutomation(req).Error == nil {
 		t.Fatal("missing grant accepted")
 	}
 	collabRun(t, a, p, "collaboration.grant", collaboration.Request{Title: "Test agent"})
 	req.Grant = a.collaboration.local.Secret()
-	v := a.executeCollaborationAutomation(req)
+	v := (cliService{window: a}).executeCollaborationAutomation(req)
 	if v.Error != nil {
 		t.Fatal(v.Error)
 	}
-	v = a.executeCollaborationAutomation(req)
+	v = (cliService{window: a}).executeCollaborationAutomation(req)
 	if v.Error != nil {
 		t.Fatal(v.Error)
 	}
@@ -110,14 +110,14 @@ func TestCollaborationExternalAuthorization(t *testing.T) {
 		}
 	}
 	req.Command = "repo.close"
-	if a.executeCollaborationAutomation(req).Error == nil {
+	if (cliService{window: a}).executeCollaborationAutomation(req).Error == nil {
 		t.Fatal("arbitrary execution")
 	}
 	for _, g := range s.Grants {
 		collabRun(t, a, p, "collaboration.revoke", collaboration.Request{Target: g.ID})
 	}
 	req.Command = "todo.create"
-	if a.executeCollaborationAutomation(req).Error == nil {
+	if (cliService{window: a}).executeCollaborationAutomation(req).Error == nil {
 		t.Fatal("revoked allowed")
 	}
 }
@@ -135,7 +135,7 @@ func TestCollaborationAIKeepsUserDraftAndRetryView(t *testing.T) {
 	raw, _ := json.Marshal(collaboration.Request{Repository: p.repo.Identity(), Page: p.ID(), Title: "AI created", RequestID: "ai-1"})
 	req := automation.Request{Method: "collaboration", Run: a.commandRun(), Command: "todo.create", Grant: a.collaboration.local.Secret(), Arguments: raw}
 	for range 2 {
-		res := a.executeCollaborationAutomation(req)
+		res := (cliService{window: a}).executeCollaborationAutomation(req)
 		if res.Error != nil {
 			t.Fatal(res.Error)
 		}

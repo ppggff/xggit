@@ -263,7 +263,7 @@ func TestKeyboardSidebarButtonEnterAndOtherInputRestoration(t *testing.T) {
 	var label string
 	for _, r := range s.current().sidebarRows.All() {
 		if r.Header && r.Target == "BRANCHES" {
-			label = r.DisplayLabel(localeText(nil))
+			label = r.DisplayLabel(english.Text(nil))
 		}
 	}
 	if err := tt.Click(label); err != nil {

@@ -3,6 +3,7 @@ package cli
 import (
 	"slices"
 	"testing"
+
 	"xggit/internal/automation"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
@@ -147,5 +148,24 @@ func TestViewGrantKeepsSearchSummarySeparateFromFind(t *testing.T) {
 	v.ProjectJobs([]string{"jobs"}, false, true, nil, func() (*int, string) { return window(), "result" }, jobs)
 	if v.HistoryWindow == nil || v.HistoryResult != "result" {
 		t.Fatal(v)
+	}
+}
+
+func TestContextDoesNotFallThroughDuplicateRepositoryIdentity(t *testing.T) {
+	d := PageDirectory{Repositories: 3, Allowed: func(i int) bool { return i != 0 }, Count: func(i int) int {
+		if i != 1 {
+			t.Fatal("inspected unrelated repository", i)
+		}
+		return 2
+	}, ID: func(i, j int) string { return []string{"a", "b"}[j] }}
+	if i, j := d.ContextPage("b"); i != 1 || j != 1 {
+		t.Fatal(i, j)
+	}
+	if i, j := d.ContextPage("missing"); i != -1 || j != -1 {
+		t.Fatal(i, j)
+	}
+	d.Allowed = func(i int) bool { return false }
+	if i, j := d.ContextPage("a"); i != -1 || j != -1 {
+		t.Fatal(i, j)
 	}
 }

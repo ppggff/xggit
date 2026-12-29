@@ -7,7 +7,7 @@ import (
 )
 
 // An execution keeps its prepared target and coordination values by type. Each
-// is read through one function beside its type, which does nothing else, so
+// is read through a single lookup or an exact typed read at a named site, so
 // other rules treat such a call as reading a field.
 var executionLookups = map[string]string{
 	"auxiliaryOf":      "internal/app/auxiliary_commands.go",
@@ -17,7 +17,6 @@ var executionLookups = map[string]string{
 	"domainOwnerOf":    "internal/app/command_steering.go",
 	"exportOf":         "internal/app/export_pages.go",
 	"transitionOf":     "internal/app/reading_transition.go",
-	"fileOf":           "internal/app/file_selection_execution.go",
 	"lifecycleOf":      "internal/app/read_lifecycle.go",
 	"locateOf":         "internal/app/history_location_execution.go",
 	"navigationOf":     "internal/app/navigation_receipts.go",
@@ -50,14 +49,38 @@ var executionAttachers = []string{
 
 // Where a feature's own guard of its background reads is found, and whether it
 // keeps a command out of the history.
-var executionReaders = []string{"internal/app/task_guard.go:typedTaskGuard", "internal/app/command_domain_route.go:readsInBackground", "internal/app/command_domain_route.go:transientCommand"}
+var executionReaders = []string{"internal/app/task_guard.go:typedTaskGuard"}
 
 var executionLookup = regexp.MustCompile(`^\{\s*return cmdexec\.ValueOf\[[\w.]+\]\(e\)\s*\}$`)
 
 const sequenceOwnerLookup = "{\n\tif v := cmdexec.ValueOf[sequenceParent](e); v != nil {\n\t\treturn v.run\n\t}\n\treturn nil\n}"
 
+// Only these host operations consume a prepared file choice. Require an
+// immediate call on the named execution, never an escaped lookup function.
+func fileSelectionRead(call *ast.CallExpr) *ast.SelectorExpr {
+	index, ok := call.Fun.(*ast.IndexExpr)
+	if !ok || len(call.Args) != 1 || call.Ellipsis.IsValid() {
+		return nil
+	}
+	sel, ok := index.X.(*ast.SelectorExpr)
+	if !ok || nodePublicationText(sel) != "cmdexec.ValueOf" || nodePublicationText(index.Index) != "body.Selection" {
+		return nil
+	}
+	return sel
+}
+
+var selectionReaders = map[string]string{
+	"internal/app/ui_command_execution.go:executeUICommand":           "execution",
+	"internal/app/navigation_receipts.go:prepareNavigationProjection": "e",
+	"internal/app/file_selection_execution.go:commitFileSelection":    "e",
+	"internal/app/file_selection_execution.go:fileRequestState":       "e",
+}
+
 // executionLookupCall reports a lookup on a plain name or field path.
 func executionLookupCall(call *ast.CallExpr) bool {
+	if fileSelectionRead(call) != nil {
+		return plainPath(call.Args[0])
+	}
 	id, ok := call.Fun.(*ast.Ident)
 	return ok && executionLookups[id.Name] != "" && len(call.Args) == 1 && plainPath(call.Args[0])
 }
@@ -91,9 +114,20 @@ func executionValueSource(r *Report, rel string, file *ast.File) {
 				continue
 			}
 		}
+		var read *ast.SelectorExpr
+		arg := selectionReaders[rel+":"+name]
 		ast.Inspect(decl, func(n ast.Node) bool {
 			switch v := n.(type) {
+			case *ast.CallExpr:
+				if arg != "" {
+					if s := fileSelectionRead(v); s != nil && nodePublicationText(v.Args[0]) == arg {
+						read = s
+					}
+				}
 			case *ast.SelectorExpr:
+				if v == read {
+					return true
+				}
 				text := nodePublicationText(v)
 				if text == "cmdexec.ValueOf" || text == "cmdexec.IntentAs" && !slices.Contains(executionReaders, rel+":"+name) {
 					r.Violations = append(r.Violations, "execution value read outside its lookup: "+rel+":"+name)

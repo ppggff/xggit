@@ -6,13 +6,13 @@ package app
 import (
 	"context"
 	"path"
-	"xggit/internal/feature/cli"
-	"xggit/internal/feature/pages"
 
 	"xggit/internal/automation"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/collaboration"
 	"xggit/internal/feature"
+	"xggit/internal/feature/cli"
+	"xggit/internal/feature/pages"
 	"xggit/internal/filecontent"
 	"xggit/internal/gitread"
 	"xggit/internal/pagekind"
@@ -22,7 +22,8 @@ func (a *App) cliShowAvailability(g cli.Scope, registered bool) string {
 	return g.ShowAvailability(registered, a.workspaceModalOpen)
 }
 
-func (a *App) cliShow(req automation.Request, r automation.UIRequest, g cli.Scope, actor collaboration.Actor) automation.Response {
+func (port cliViewPort) cliShow(req automation.Request, r automation.UIRequest, g cli.Scope, actor collaboration.Actor) automation.Response {
+	a := port.window
 	s, p, _ := a.cliUIPage(g, "")
 	if p == nil {
 		return cli.Error("permission_denied")
@@ -34,19 +35,18 @@ func (a *App) cliShow(req automation.Request, r automation.UIRequest, g cli.Scop
 	if failure.Error != nil {
 		return failure
 	}
-	a.automation.ui.showAdmission = plan
-	defer func() { a.automation.ui.showAdmission = nil }()
+	release := a.automation.ui.BeginShow(plan)
+	defer release()
 	result := a.ExecuteUICommand(UICommandRequest{Version: UICommandSchema, ID: "ui.show", Source: "automation", Arguments: plan.Arguments(a.repositoryCommandKey(s), p.ID())})
-	ops, failure := a.automation.ui.operations.Record(result)
-	if failure.Error != nil {
+	if failure := a.automation.ui.RecordShow(result); failure.Error != nil {
 		return failure
 	}
-	a.automation.ui.operations = ops
-	return a.cliShowResult(result.RequestID, g, actor)
+	return port.cliShowResult(result.RequestID, g, actor)
 }
 
-func (a *App) cliShowResult(id string, g cli.Scope, actor collaboration.Actor) automation.Response {
-	return a.automation.ui.operations.Result(id, func(id string) *cli.ShowTicket {
+func (port cliViewPort) cliShowResult(id string, g cli.Scope, actor collaboration.Actor) automation.Response {
+	a := port.window
+	return a.automation.ui.Operations().Result(id, func(id string) *cli.ShowTicket {
 		if e := a.commands.Execution(id); e != nil {
 			if plan := lifecycleOf(e); plan != nil {
 				return plan.cliShow
@@ -71,7 +71,7 @@ func (a *App) prepareShowIntent(command string, s *session, p *page, d *cli.Show
 	guard := a.historyOwnerGuard(s, p)
 	v := &readLifecycleIntent{operation: readValue((*App).applyCLIShow), id: command, route: command, cliShow: d, owner: s, origin: p,
 		focus: p, activate: true, guard: guard, originGuard: guard, startFocus: a.navigationFocus(), location: p.repo.Location(),
-		state: feature.LifecycleSummary{Operation: command, Phase: "requested", Location: p.repo.Location()}}
+		state: feature.RequestedReading(command, p.repo.Location())}
 	if executor, needed := d.Executor(); needed {
 		binding, err := a.newExecutionBinding(executor)
 		if err != nil {
@@ -93,7 +93,7 @@ func (a *App) applyCLIShow(v *readLifecycleIntent) error {
 	if !a.cliShowCurrent(v) {
 		return &feature.Rejection{Code: "view_changed", Message: "前台现场已变化"}
 	}
-	a.automation.ui.steering++
+	a.automation.ui.Steer()
 	v.cliShow = d.WithView(a.cliViewToken(s, p))
 	route, err := v.cliShow.Begin(p.Kind() == pagekind.Todo)
 	if err != nil {

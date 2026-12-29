@@ -9,6 +9,7 @@ import (
 	"xggit/internal/collaboration"
 	"xggit/internal/gitread"
 	"xggit/internal/historyread"
+	"xggit/internal/operation"
 	"xggit/internal/workspacenav"
 )
 
@@ -239,7 +240,7 @@ func TestCommandRestoreMissingSnapshotDoesNotReplaceExistingRead(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	e, err := a.newReadLifecycleExecution(cmdexec.Result{RequestID: newCommandRequestID(), CommandID: "page.refresh"}, v)
+	e, err := a.newReadLifecycleExecution(cmdexec.Result{RequestID: operation.Token(), CommandID: "page.refresh"}, v)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -5,31 +5,27 @@ package app
 import (
 	"context"
 	"fmt"
-	"strings"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/collaboration"
-	"xggit/internal/feature/cli"
 	"xggit/internal/feature/discussion"
 	"xggit/internal/feature/pages"
 	"xggit/internal/filecontent"
 	"xggit/internal/gitread"
-	"xggit/internal/historyread"
 	"xggit/internal/pagekind"
 )
 
-func (a *App) collaborationIndexKey(s *session, p *page) string {
-	if a.collaboration.store == nil {
-		return ""
-	}
-	_, projection := a.collaborationViewState(s)
-	return a.collaborationIndexKeyForProjection(s, p, projection)
-}
 func (a *App) collaborationIndexKeyForProjection(s *session, p *page, projection *collaborationProjection) string {
+	if projection == nil {
+		if a.collaboration.store == nil {
+			return ""
+		}
+		_, projection = a.collaborationViewState(s)
+	}
 	anchorKey := projection.IndexKey()
 	executor, err := a.configuredExecutionForLocation(p.repo.Location())
 	ref, _ := a.catalogLookup(p.repo.Location())
-	return cmdkernel.Key([]any{p.notes.List().Branch, s.refs, anchorKey, p.repo.Location(), p.repo.Identity(), ref.SourceID, executor, fmt.Sprint(err), p.collaborationIndexEpoch})
+	return discussion.BranchKey(p.notes.List().Branch, s.refs, anchorKey, p.repo, ref.SourceID, executor, err, p.collaborationIndexEpoch)
 }
 
 // Materializes a derived Git-read cache. It never changes saved view intent or
@@ -65,7 +61,7 @@ func (a *App) maintainCollaborationIndex(s *session, p *page) {
 		}
 		index := input.Read(ctx, repo, key, branch)
 		return func() {
-			if !guard.Matches(a.liveOpenPageGuard(s, p)) || key != a.collaborationIndexKey(s, p) {
+			if !guard.Matches(a.liveOpenPageGuard(s, p)) || key != a.collaborationIndexKeyForProjection(s, p, nil) {
 				return
 			}
 			p.collaborationIndex = index
@@ -87,15 +83,11 @@ func (a *App) prepareCommentLocation(s *session, p *page, target string) (*comme
 	if err != nil {
 		return nil, err
 	}
-	if discussion.Working(anchor) && anchor.Worktree != "" && anchor.Worktree != p.repo.Location() {
-		for _, candidate := range s.pages.All() {
-			if candidate.repo.Location() == anchor.Worktree {
-				return &commentLocationIntent{candidate, candidate.repo, anchor}, nil
-			}
-		}
-		return nil, fmt.Errorf("请先打开评论所属的工作区")
+	page, err := discussion.LocationPage(anchor, p, s.pages.All(), func(q *page) string { return q.repo.Location() })
+	if err != nil {
+		return nil, err
 	}
-	return &commentLocationIntent{p, p.repo, anchor}, nil
+	return &commentLocationIntent{page, page.repo, anchor}, nil
 }
 
 func (a *App) openCollaborationLocation(v *readLifecycleIntent) error {
@@ -104,29 +96,24 @@ func (a *App) openCollaborationLocation(v *readLifecycleIntent) error {
 	if loc == nil || loc.page.repo != loc.repo || !v.guard.Matches(a.liveOpenPageGuard(s, loc.page)) {
 		return fmt.Errorf("评论所属工作区已变化，请重新选择")
 	}
-	anchor := loc.anchor
-	if anchor.Kind == "todo" {
-		return a.openTodoPage(s, p, anchor.Todo, false)
+	dest, err := discussion.Locate(loc.anchor, target)
+	if err != nil {
+		return err
 	}
-	if anchor.Kind == "repo" {
+	anchor := dest.Anchor
+	switch dest.Route {
+	case discussion.TodoRoute:
+		return a.openTodoPage(s, p, anchor.Todo, false)
+	case discussion.RepositoryRoute:
 		before := a.lifecycleValue(s, p, p.repo, "reading")
 		after := before
 		a.publishReadLifecycle(a.commands.active, "page.activated", before, after, func() {
-			view := p.collaborationValue()
-			view.Thread = strings.TrimPrefix(target, "thread:")
-			p.installCollaborationView(view)
+			p.installCollaborationView(dest.ThreadView(p.collaborationValue()))
 		})
 		return nil
-	}
-	if discussion.Working(anchor) {
+	case discussion.WorkingRoute:
 		a.openWorkingCommentLocation(v)
 		return nil
-	}
-	if (anchor.Kind == "comparison" || anchor.Kind == "line") && historyread.FixedRevision(anchor.New) {
-		anchor.OID = anchor.New
-	}
-	if anchor.OID == "" {
-		return fmt.Errorf("该条目没有关联提交")
 	}
 	if a.reuseCommentPage(v, anchor) {
 		return nil
@@ -138,56 +125,30 @@ func (a *App) openCollaborationLocation(v *readLifecycleIntent) error {
 			return nil, err
 		}
 		return func() {
-			q := newPage(repo, "评论位置 · "+a.short(anchor.OID), pagekind.History)
+			q := newPage(repo, dest.Title(a.short), pagekind.History)
 			restorePageSidebar(q, capturePageSidebar(p))
 			if !a.addPage(s, q) {
 				return
 			}
-			fileLine := anchor.Kind == "line" && anchor.Old == anchor.New
-			if anchor.Kind == "line" && !fileLine {
+			plan := dest.CommitPage(commit, repo.EmptyTree)
+			if plan.DiffLine {
 				q.installBodyState(q.fileBody.WithFull(true))
 			}
 			saved := capturePage(q)
-			saved.Commit, saved.TopCommit = anchor.OID, anchor.OID
-			saved.Selected = []string{anchor.OID}
-			saved.Comparison.New = anchor.OID
-			saved.Comparison.Old = repo.EmptyTree
-			if len(commit.Parents) > 0 {
-				saved.Comparison.Old = commit.Parents[0]
+			saved.Commit, saved.TopCommit, saved.Selected = plan.Commit, plan.Commit, plan.Selected
+			saved.Comparison.Old, saved.Comparison.New = plan.Old, plan.New
+			saved.CurrentPath = plan.Path
+			if plan.Parent >= 0 {
+				q.installDetailState(q.info.WithParent(plan.Parent))
+				saved.Parent = plan.Parent
 			}
-			if anchor.Kind == "commit" && anchor.New == anchor.OID {
-				for i, parent := range commit.Parents {
-					if anchor.Old == parent {
-						q.installDetailState(q.info.WithParent(i))
-						saved.Parent = i
-						saved.Comparison.Old = parent
-						break
-					}
-				}
-			}
-			if anchor.Kind == "comparison" || anchor.Kind == "line" {
-				saved.Comparison.Old = anchor.Old
-				saved.Comparison.New = anchor.New
-			}
-			saved.CurrentPath = anchor.Path
-			if anchor.Kind == "comparison" || anchor.Kind == "line" && !fileLine {
-				saved.Selected = []string{anchor.Old, anchor.New}
-			}
-			if fileLine {
+			if plan.SourceLine {
 				q.installPageState(q.WithMode(1))
 				saved.Mode = 1
-				q.installDiscussionState(q.notes.WithLine(anchor.Line))
-			} else if anchor.Kind == "line" {
-				frozen := anchor
-				q.notes = q.notes.WithComment(&frozen)
 			}
-
+			q.installDiscussionState(q.notes.AtCommit(dest, plan))
 			saved.Query.Tips = s.tips(q)
-			view := q.collaborationValue()
-			view.Open = anchor.Kind != "line"
-			view.Expanded = map[string]bool{anchorEditor(anchor): true}
-			view.Thread = strings.TrimPrefix(target, "thread:")
-			q.installCollaborationView(view)
+			q.installCollaborationView(dest.OpenView(q.collaborationValue()))
 			saved.Collaboration = q.savedCollaborationView()
 			q.awaitList(&saved)
 			a.history(s, q, false)
@@ -213,21 +174,11 @@ func (a *App) reuseCommentPage(v *readLifecycleIntent, location collaboration.An
 		if saved == nil {
 			saved = q.detail.Next().Reading
 		}
-		if saved == nil || location.Worktree != "" {
+		if saved == nil {
 			return false
 		}
-		switch location.Kind {
-		case "commit":
-			return hasHistory(q) && saved.Commit == location.OID && len(saved.Selected) <= 1
-		case "comparison":
-			return (q.Kind() == pagekind.Compare || len(saved.Selected) == 2) && saved.Comparison.Old == location.Old && saved.Comparison.New == location.New
-		case "line":
-			if location.Old == location.New {
-				return saved.Mode == 1 && saved.CurrentPath == location.Path && saved.SourceRev == location.New
-			}
-			return saved.CurrentPath == location.Path && saved.Comparison.Old == location.Old && saved.Comparison.New == location.New && saved.Preview == 0
-		}
-		return false
+		candidate := discussion.PendingLocation{Kind: q.Kind(), Commit: saved.Commit, Path: saved.CurrentPath, SourceRev: saved.SourceRev, Selected: len(saved.Selected), Mode: saved.Mode, Preview: saved.Preview, Comparison: saved.Comparison}
+		return candidate.Matches(location)
 	})
 	if dest == nil {
 		return false
@@ -237,53 +188,20 @@ func (a *App) reuseCommentPage(v *readLifecycleIntent, location collaboration.An
 			a.commands.active.Fail("source_changed", a.tr("原代码版本已变化"))
 			return
 		}
-		side, line := "", 0
-		if location.Kind == "line" {
-			side, line = location.Side, location.Line
-			if location.Old == location.New && location.Worktree == "" {
-				side = "source"
-			}
-		}
+		side, line := discussion.DestinationLine(location)
 		a.activateReadingTarget(v, dest, side, line)
 	})
 	return true
 }
 
 func matchesCommentContent(q *page, location collaboration.Anchor) bool {
-	if location.Kind != "line" {
-		return discussion.SameAnchor(collaborationAnchor(q), location)
-	}
-	if location.Worktree == "" && location.Old == location.New && historyread.FixedRevision(location.New) {
-		return q.Preview() == 1 && q.hasSource() && q.SourceRevision() == location.New && q.SourcePath() == location.Path && location.Context != "" &&
-			cli.LineHash(q.bodyDocumentValue().Values().Source, location.Line, location.EndLine) == location.Context
-	}
-	if q.Preview() != 0 || !q.hasDiff() || q.CurrentPath() != location.Path {
-		return false
-	}
-	fresh, err := collaborationLineAnchor(q, location.Side, location.Line, location.EndLine)
-	if err != nil {
-		return false
-	}
-	if location.Worktree != "" {
-		return fresh.Worktree == location.Worktree && fresh.Source == location.Source && fresh.Context == location.Context
-	}
-	return discussion.SameAnchor(fresh, location)
+	v := discussion.VisibleLocation{Preview: q.Preview(), HasSource: q.hasSource(), HasDiff: q.hasDiff(), Path: q.CurrentPath(), Source: q.SourcePath(), Revision: q.SourceRevision(), Text: func() string { return q.bodyDocumentValue().Values().Source }}
+	return v.Matches(location, func() discussion.Content { return discussionContent(q) })
 }
 
 // Install discussion state inside the same page.activated receipt as the cursor.
 func installReadingComment(v *readLifecycleIntent, dest *page) {
-	anchor := v.commentLocation.anchor
-	view := dest.collaborationValue()
-	view.Thread = strings.TrimPrefix(v.noteTarget, "thread:")
-	if anchor.Kind == "line" {
-		if view.Expanded == nil {
-			view.Expanded = make(map[string]bool)
-		}
-		view.Expanded[anchorEditor(anchor)] = true
-	} else {
-		view.Open = true
-	}
-	dest.installCollaborationView(view)
+	dest.installDiscussionState(dest.notes.AtReading(v.commentLocation.anchor, v.noteTarget))
 }
 
 func (p *page) reportLocationReadError(message string) { p.locationJob.ReportError(message) }

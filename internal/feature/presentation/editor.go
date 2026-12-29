@@ -69,3 +69,27 @@ func (args EditorRequest) Edit(value Editor, pending bool) (Editor, error) {
 
 	return candidate, nil
 }
+
+func (r EditorRequest) Defaults() bool { return r.Scope == "defaults" }
+
+// PlanEditor merges only the fields owned by the requested scope. Keep the
+// exact persisted source-wrap override when the user did not edit wrapping.
+func (args EditorRequest) PlanEditor(candidate *preferences.Values, pending bool, current func() Editor) (before, after feature.PresentationSummary, err error) {
+	if args.Scope == "page" && !pending {
+		value := current()
+		candidate.Layout, candidate.Wrap, candidate.ShowWhitespace, candidate.DiffContext = value.Layout, value.Wrap, value.ShowWhitespace, value.DiffContext
+		candidate.SourceWrap = preferences.SourceWrap(value.Wrap, value.SourceWrap)
+	}
+	value := Editor{Layout: candidate.Layout, TabSize: candidate.TabSize, Wrap: candidate.Wrap, SourceWrap: preferences.SourceWraps(candidate.Wrap, candidate.SourceWrap), ShowWhitespace: candidate.ShowWhitespace, DiffContext: candidate.DiffContext}
+	updated, e := args.Edit(value, pending)
+	if e != nil {
+		err = e
+		return
+	}
+	before, after = value.Summary(), updated.Summary()
+	candidate.Layout, candidate.TabSize, candidate.Wrap, candidate.ShowWhitespace, candidate.DiffContext = updated.Layout, updated.TabSize, updated.Wrap, updated.ShowWhitespace, updated.DiffContext
+	if args.Wrap != nil {
+		candidate.SourceWrap = preferences.SourceWrap(updated.Wrap, updated.SourceWrap)
+	}
+	return
+}

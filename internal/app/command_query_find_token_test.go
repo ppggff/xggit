@@ -17,12 +17,12 @@ func (f queryFixture) rejectFindToken(t *testing.T, token string) {
 	t.Helper()
 	a, p := f.app, f.page
 	before, roots := queryCheckpoint(p), a.commands.Len()
-	revision, receipt := a.automation.ui.findRevision, a.automation.ui.search
+	revision, receipt := a.automation.ui.FindRevision(), a.automation.ui.Search()
 	cliUICall(t, a, f.req, "find", automation.UIRequest{
 		View: token, Find: &automation.UIFindRequest{Action: "set", Query: cmdexec.Text("stale")},
 	}, "view_changed")
 	if queryCheckpoint(p) != before || a.commands.Len() != roots ||
-		a.automation.ui.findRevision != revision || a.automation.ui.search != receipt {
+		a.automation.ui.FindRevision() != revision || a.automation.ui.Search() != receipt {
 		t.Fatal("a stale guard changed the page, commands or find receipt")
 	}
 }
@@ -147,7 +147,7 @@ func TestCommandQueryFindTokenHistoryLifetime(t *testing.T) {
 	req := f.req
 	req.Method = "cli.ui.find"
 	req.Arguments = mustJSON(automation.UIRequest{Find: &automation.UIFindRequest{Action: "next"}})
-	if failure := a.prepareLocalRequest(&req); failure.Error != nil {
+	if failure := (cliService{window: a}).prepareLocalRequest(&req); failure.Error != nil {
 		t.Fatal(failure.Error)
 	}
 	frozen, err := automation.DecodeUIRequest(req)
@@ -331,7 +331,7 @@ func TestCommandQueryFindTokenPreparationSkipsPreview(t *testing.T) {
 	req := f.req
 	req.Method = "cli.ui.find"
 	req.Arguments = mustJSON(automation.UIRequest{Find: &automation.UIFindRequest{Action: "next"}})
-	if failure := a.prepareLocalRequest(&req); failure.Error != nil {
+	if failure := (cliService{window: a}).prepareLocalRequest(&req); failure.Error != nil {
 		t.Fatal(failure.Error)
 	}
 	edit, err := automation.DecodeUIRequest(req)

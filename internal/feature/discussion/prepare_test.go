@@ -80,7 +80,7 @@ func TestResolveStoreRevisionAndDraftHandoff(t *testing.T) {
 	if _, err := v.Commit(v.Target()); !errors.Is(err, collaboration.ErrConflict) {
 		t.Fatal("stale candidate", err)
 	}
-	if _, ok := v.Unsaved(Local{}); ok {
+	if _, ok := v.unsaved(Local{}); ok {
 		t.Fatal("ordinary write treated as draft")
 	}
 	published, p := Current(nil, store, "s", Local{})
@@ -100,7 +100,7 @@ func TestResolveStoreRevisionAndDraftHandoff(t *testing.T) {
 	r.Title = "my title"
 	r.RequestID = "draft"
 	draft := resolve(t, h, "collaboration.draft", r)
-	pending, ok := draft.Unsaved(Local{})
+	pending, ok := draft.unsaved(Local{})
 	if !ok || pending.Draft(r.DraftID).Title != "my title" {
 		t.Fatal("save failure lost input")
 	}

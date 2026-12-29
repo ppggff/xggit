@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 	"xggit/internal/feature"
+	"xggit/internal/pagekind"
 
 	"github.com/egoist/mygo/ui"
 
@@ -297,5 +298,14 @@ func TestTasksNameTheFileOnceAndPreserveTheRequest(t *testing.T) {
 	bg := Enrichment("id", 7, "mode", "one", "page", "issue", "label", "action", cancel)
 	if bg.Identity == "" || bg.Owner != "id" || bg.Generation != 7 || bg.Context != "one · page issue" || bg.Cancel != cancel || bg.Title != "label" || bg.Name != "history-enrich" || bg.Identity == Enrichment("id", 8, "mode", "one", "page", "issue", "label", "action", cancel).Identity {
 		t.Fatal(bg)
+	}
+}
+
+func TestPageTitleResolvesOnlyWorkingScope(t *testing.T) {
+	if title := PageTitle(pagekind.Working, "raw", func() string { return "translated" }); title != "translated" {
+		t.Fatal(title)
+	}
+	if title := PageTitle(pagekind.Artifact, "raw", nil); title != "raw" {
+		t.Fatal(title)
 	}
 }

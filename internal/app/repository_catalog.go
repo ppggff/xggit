@@ -4,17 +4,13 @@ package app
 // preferences and backup snapshots.
 
 import (
-	"encoding/json"
-	"errors"
-	"fmt"
-	"io"
-	"os"
+	"iter"
+	"maps"
 	"path/filepath"
-	"sort"
-	"xggit/internal/feature/workspace"
 
 	"xggit/internal/feature/catalog"
 	"xggit/internal/feature/connections"
+	"xggit/internal/feature/workspace"
 	"xggit/internal/gitread"
 	"xggit/internal/repocatalog"
 	"xggit/internal/sessionstate"
@@ -26,7 +22,7 @@ func (a *App) loadCatalog() {
 		a.catalog.MarkBroken("会话状态不可用，仓库目录迁移未执行")
 		return
 	}
-	backups, err := catalogLegacyFiles()
+	backups, err := catalog.LegacyFiles(prefPath(), workspace.Directory(prefPath()), sessionstate.MaxBytes)
 	if err != nil {
 		a.catalogFailure(err)
 		return
@@ -43,31 +39,6 @@ func (a *App) loadCatalog() {
 	}
 }
 
-// Read-only copies are collected before any legacy settings/checkpoint writes.
-// They are not logged or exposed by UI state.
-func catalogLegacyFiles() (map[string][]byte, error) {
-	files := map[string][]byte{}
-	for name, source := range map[string]string{"settings.json": prefPath(), "session.json": filepath.Join(workspace.Directory(prefPath()), "session.json")} {
-		f, err := os.Open(source)
-		if errors.Is(err, os.ErrNotExist) {
-			continue
-		}
-		if err != nil {
-			return nil, err
-		}
-		data, err := io.ReadAll(io.LimitReader(f, sessionstate.MaxBytes+1))
-		f.Close()
-		if err != nil {
-			return nil, err
-		}
-		if len(data) > sessionstate.MaxBytes || !json.Valid(data) {
-			return nil, fmt.Errorf("legacy %s is invalid or too large; migration stopped", name)
-		}
-		files[name] = data
-	}
-	return files, nil
-}
-
 func (a *App) syncCatalog(observed *gitread.Repo, requested ...string) {
 	if a.catalog.Store() != nil {
 		a.syncCatalogWithBackup(observed, nil, requested...)
@@ -79,25 +50,7 @@ func (a *App) syncCatalogWithBackup(observed *gitread.Repo, backups map[string][
 	}
 	input, err := a.catalogLegacySnapshot(observed, requested...)
 	if err == nil {
-		c := a.catalog.Store().Snapshot()
-		err = a.catalog.Store().Update(c.Revision, backups, func(next *repocatalog.Catalog) error {
-			if err := next.ImportLegacy(input); err != nil {
-				return err
-			}
-			if !next.Managed {
-				for i, location := range a.prefs.RecentRepos {
-					if ref, ok := next.Resolve(location); ok {
-						e := next.Entries[ref.EntryID]
-						if e.LastOpened == 0 {
-							e.LastOpened = int64(len(a.prefs.RecentRepos) - i)
-							next.Entries[e.ID] = e
-						}
-					}
-				}
-				next.Managed = true
-			}
-			return nil
-		})
+		err = catalog.Import(a.catalog.Store(), input, backups, a.prefs.RecentRepos)
 	}
 	if err != nil {
 		a.catalogFailure(err)
@@ -111,125 +64,35 @@ func (a *App) syncCatalogWithBackup(observed *gitread.Repo, backups map[string][
 // The compatibility adapter is the only catalog code aware of old prefs/UI
 // types. It does not alter them or interpret a pathname using the local FS.
 func (a *App) catalogLegacySnapshot(observed *gitread.Repo, requested ...string) (repocatalog.LegacySnapshot, error) {
-	git, err := gitread.NormalizeExecutable(a.prefs.GitExecutable)
-	if err != nil {
-		return repocatalog.LegacySnapshot{}, err
-	}
-	input := repocatalog.LegacySnapshot{GitExecutable: git}
-	connections := map[string]gitread.SSHConfig{}
-	for id, cfg := range a.prefs.SSHProfiles {
-		if err := cfg.Validate(); err != nil || cfg.ID() != id {
-			return input, fmt.Errorf("invalid legacy SSH profile")
-		}
-		connections[id] = cfg
-	}
-	repos := map[string]repocatalog.LegacyRepository{}
-	add := func(location, identity string, known bool) error {
-		if location == "" {
-			return nil
-		}
-		ep, target, err := gitread.ParseLocation(location)
-		if err != nil {
-			return fmt.Errorf("invalid legacy repository: %w", err)
-		}
-		repo := repos[location]
-		if repo.Location == "" {
-			repo.IdentityOnly = identity != "" && identity == location && !known
-		}
-		if known || identity == "" {
-			repo.IdentityOnly = false
-		}
-		repo.Location, repo.Path = location, target
-		if identity != "" {
-			if repo.Identity != "" && repo.Identity != identity {
-				return fmt.Errorf("conflicting legacy repository identity")
-			}
-			repo.Identity, repo.Observed = identity, repo.Observed || known
-		}
-		if ep.Host != "" {
-			repo.Endpoint = ep.ID()
-			if _, ok := connections[ep.ID()]; !ok {
-				connections[ep.ID()] = ep
-			}
-		}
-		repos[location] = repo
-		return nil
-	}
 	locations := append([]string{a.prefs.ActiveRepo}, a.prefs.RecentRepos...)
-	for _, saved := range a.prefs.OpenSessions {
-		locations = append(locations, saved.Path)
-		for _, page := range append(append([]savedPage(nil), saved.Pages...), saved.WorkPages...) {
-			locations = append(locations, page.Path)
+	for _, s := range a.prefs.OpenSessions {
+		locations = append(locations, s.Path)
+		for _, p := range s.Pages {
+			locations = append(locations, p.Path)
+		}
+		for _, p := range s.WorkPages {
+			locations = append(locations, p.Path)
 		}
 	}
-	for _, location := range locations {
-		if err := add(location, "", false); err != nil {
-			return input, err
-		}
-	}
-	identities := map[string]bool{}
-	for key := range a.prefs.Stars {
-		identities[key] = true
-	}
-	for key := range a.prefs.Recent {
-		identities[key] = true
-	}
-	for key := range a.prefs.Searches {
-		identities[key] = true
-	}
-	for _, visit := range a.prefs.NavigatorRecent.All() {
-		identities[visit.Common] = true
-	}
-	for key := range identities {
-		if err := add(key, key, false); err != nil {
-			return input, err
-		}
-	}
-	for _, s := range a.sessions.All() {
-		if s.repo != nil && !s.unavailable.Present() {
-			if err := add(s.repo.Location(), s.repo.Identity(), s.repo.Common != ""); err != nil {
-				return input, err
+	visits := func(yield func(string) bool) {
+		for _, visit := range a.prefs.NavigatorRecent.All() {
+			if !yield(visit.Common) {
+				return
 			}
 		}
 	}
-	if observed != nil {
-		if err := add(observed.Location(), observed.Identity(), observed.Common != ""); err != nil {
-			return input, err
-		}
-		if observed.Endpoint.Host != "" {
-			connections[observed.Endpoint.ID()] = observed.Endpoint
-		}
-		// Git may resolve symlinks (/var -> /private/var on macOS). Preserve the
-		// exact successfully opened locator as an alias without guessing on startup.
-		for _, location := range requested {
-			if err := add(location, observed.Identity(), observed.Common != ""); err != nil {
-				return input, err
+	legacy := catalog.LegacyInput{
+		GitExecutable: a.prefs.GitExecutable, Profiles: a.prefs.SSHProfiles, Locations: locations,
+		Identities: []iter.Seq[string]{maps.Keys(a.prefs.Stars), maps.Keys(a.prefs.Recent), maps.Keys(a.prefs.Searches), visits},
+		Open: func(yield func(*gitread.Repo) bool) {
+			for _, s := range a.sessions.All() {
+				if s.repo != nil && !s.unavailable.Present() && !yield(s.repo) {
+					return
+				}
 			}
-			if location != "" {
-				v := repos[location]
-				v.Path = observed.Path
-				repos[location] = v
-			}
-		}
+		},
 	}
-	keys := make([]string, 0, len(connections))
-	for key := range connections {
-		keys = append(keys, key)
-	}
-	sort.Strings(keys)
-	for _, key := range keys {
-		cfg := connections[key]
-		input.Connections = append(input.Connections, repocatalog.LegacyConnection{Endpoint: key, Profile: repocatalog.ConnectionProfile{Name: cfg.Host, Host: cfg.Host, User: cfg.User, Port: cfg.Port}, Git: cfg.Git, Python: cfg.Python})
-	}
-	keys = keys[:0]
-	for key := range repos {
-		keys = append(keys, key)
-	}
-	sort.Strings(keys)
-	for _, key := range keys {
-		input.Repositories = append(input.Repositories, repos[key])
-	}
-	return input, nil
+	return legacy.Snapshot(observed, requested...)
 }
 
 // M1 adds queryable identities, not a new management interaction. Existing
@@ -246,7 +109,7 @@ type UICatalogState struct {
 }
 
 func (a *App) catalogUIState() UICatalogState {
-	v := UICatalogState{InteractionError: a.catalogProblem(), Token: a.catalogToken(), Available: a.catalog.Available(), Error: a.catalog.Broken(), Panel: a.catalog.Saved(a.catalogHost()).Catalog, SavedSources: a.savedCatalogSources(), Check: a.connections.State.Check()}
+	v := UICatalogState{InteractionError: a.catalogProblem(), Token: a.catalogToken(), Available: a.catalog.Available(), Error: a.catalog.Broken(), Panel: a.catalog.Saved(a.catalogHost()).Catalog, SavedSources: a.sourceReadings.Keys(), Check: a.connections.State.Check()}
 	if a.catalog.Store() != nil {
 		c := a.catalog.Store().Snapshot()
 		v.Data = &c

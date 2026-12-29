@@ -3,6 +3,7 @@ package pages
 import (
 	"context"
 	"fmt"
+	"iter"
 	"path/filepath"
 	"xggit/internal/bookmark"
 	"xggit/internal/cmdexec"
@@ -87,4 +88,28 @@ type StashOpening struct {
 // first comparison and keep all parts available for navigation.
 func OpenStash(id string, parts []gitread.Comparison, short func(string) string) StashOpening {
 	return StashOpening{Title: "Stash · " + short(id), Initial: parts[0]}
+}
+
+type WorkingPage[P any] struct {
+	Existing     *P
+	Title, Scope string
+}
+
+// OpenWorking reuses a working tab of this exact checkout only when
+// activation is still allowed. A background request needs its own page.
+func OpenWorking[P any](repo *gitread.Repo, source *P, active func() bool, tabs iter.Seq2[int, *P], describe func(*P) (pagekind.Kind, *gitread.Repo)) (WorkingPage[P], error) {
+	if err := repo.Require(gitread.CapWorkingTree); err != nil {
+		return WorkingPage[P]{}, err
+	}
+	if active() {
+		if kind, _ := describe(source); kind == pagekind.Working {
+			return WorkingPage[P]{Existing: source}, nil
+		}
+		for _, p := range tabs {
+			if kind, other := describe(p); kind == pagekind.Working && other.Location() == repo.Location() {
+				return WorkingPage[P]{Existing: p}, nil
+			}
+		}
+	}
+	return WorkingPage[P]{Title: "未提交 · " + filepath.Base(repo.Path), Scope: "unstaged"}, nil
 }

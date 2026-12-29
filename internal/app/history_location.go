@@ -37,7 +37,7 @@ func (a *App) resolveHistoryLocation(args history.Plan) (*historyLocationIntent,
 }
 
 func (a *App) resolveSearchLocation(args history.Plan) (*historyLocationIntent, error) {
-	if args.Mode != "" {
+	if !args.MayLocate() {
 		return nil, nil
 	}
 	s, p, err := a.commandOwnerPage(cmdexec.Address{Repository: args.Repository, Page: args.Page}, func(p *page) bool { return p != nil })

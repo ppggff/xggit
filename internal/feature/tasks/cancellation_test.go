@@ -56,10 +56,16 @@ func TestCancellationSelectsOneJobAndTheExactCascade(t *testing.T) {
 		}
 	}
 	check := func(i int) (string, bool) { return "name", i > 1 }
-	if i, ok := Named("name", []int{1, 2, 3}, check); i != 2 || !ok {
+	q := Named("name", check)
+	if q.Add([]int{1}) || !q.Add([]int{2, 3}) {
+		t.Fatal("stopped at an idle job or missed the first busy job")
+	}
+	if i, ok := q.Match(); i != 2 || !ok {
 		t.Fatal(i, ok)
 	}
-	if _, ok := Named("other", []int{1, 2, 3}, check); ok {
+	q = Named("other", check)
+	q.Add([]int{1, 2, 3})
+	if _, ok := q.Match(); ok {
 		t.Fatal("another job")
 	}
 }

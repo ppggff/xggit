@@ -95,3 +95,12 @@ func (p Page) Restored(v Saved) State {
 // A visit keeps the comparison open. Only rebuild its presentation
 // when the page isn't already showing one of the two commits.
 func (s State) HasDetails(page func() Page) bool { return s.Visiting() || page().Explicit() }
+
+// ExplicitCommits returns the endpoints for this detail read. An
+// inspection of one endpoint must not restart the underlying comparison.
+func (p Page) ExplicitCommits() ([2]gitread.Commit, bool) {
+	if !p.Explicit() {
+		return [2]gitread.Commit{}, false
+	}
+	return p.Commits(), true
+}

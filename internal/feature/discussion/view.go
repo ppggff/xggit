@@ -234,7 +234,7 @@ func (v *Change) transform(h Host, access Environment, p Page, view *View) error
 		view.Open = !view.Open
 	case "select":
 		if strings.HasPrefix(r.Target, "thread:") {
-			th, ok := before.Threads[strings.TrimPrefix(r.Target, "thread:")]
+			th, ok := before.Threads[ThreadID(r.Target)]
 			if !ok || th.Space != space {
 				return fmt.Errorf("讨论不属于该仓库")
 			}

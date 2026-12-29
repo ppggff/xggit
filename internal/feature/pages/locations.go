@@ -76,3 +76,9 @@ func (s State) FileNavigationSide(patch bool) int {
 func (s State) NavigationFile(repo *gitread.Repo, patch bool) FileLocation {
 	return s.LocationFor(repo, s.File(), s.FileNavigationSide(patch))
 }
+
+// RestoresFile distinguishes rebuilding the same saved file from a new
+// selection. In particular, changing sides may need to reveal the path.
+func (s State) RestoresFile(path, saved string, comparison gitread.Comparison, mode, side int, scope string) bool {
+	return comparison == s.Comparison() && saved == path && mode == s.Mode() && side == s.Side() && scope == s.Scope()
+}

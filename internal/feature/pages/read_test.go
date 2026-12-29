@@ -241,3 +241,20 @@ func TestFileRequestUsesResolvedPair(t *testing.T) {
 		}
 	}
 }
+
+func TestLeavesOriginOnlyForResolvedForegroundReading(t *testing.T) {
+	if (Step{LeavesPage: true}).LeavesOrigin(false, "todo.open", "", nil, nil) || !(Step{LeavesPage: true}).LeavesOrigin(true, "other", "", nil, nil) {
+		t.Fatal("activation")
+	}
+	for _, v := range []struct {
+		route, mode string
+		want        bool
+	}{
+		{"todo.open", "", true}, {"history.related.open", "", true}, {"identity.search", "new", true}, {"identity.search", "reuse", false}, {"navigation.back", "", true}, {"navigation.forward", "", false}, {"history.main", "", true}, {"other", "", false},
+	} {
+		got := Step{}.LeavesOrigin(true, v.route, v.mode, func(delta int) bool { return delta == -1 }, func() bool { return true })
+		if got != v.want {
+			t.Fatal(v, got)
+		}
+	}
+}

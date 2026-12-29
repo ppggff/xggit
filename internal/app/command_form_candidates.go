@@ -9,7 +9,7 @@ import (
 )
 
 func (a *App) commandSuggestions(id, name string) []string {
-	return commandFormFor(id).suggest.Candidates(a, id, name, func(field string) string { return a.commandPanel.Value(field) }, palette.Sources{
+	return commandFormFor(id).suggest.Candidates(name, func(source suggestionProvider) []string { return source(a, id, name) }, a.commandPanel.Value, palette.Sources{
 		Repositories: a.sessions.Len(),
 		Repository:   func(i int) string { return a.sessions.At(i).repo.Identity() },
 		Pages:        func(i int) int { return a.sessions.At(i).pages.Len() },
@@ -37,5 +37,6 @@ func formTargets(s *session) palette.TargetChoices {
 	return v
 }
 func (a *App) commandSuggestionLabel(id, value string) string {
-	return palette.SuggestionLabel(a, value, commandFormFor(id).label)
+	label := commandFormFor(id).label
+	return palette.SuggestionLabel(value, label != nil, func(key string) string { return label(a, key) })
 }

@@ -53,7 +53,7 @@ func (h undoHost) Replay(redo bool, args undo.Request) (feature.Intent[undo.Host
 }
 
 func (a *App) undoState(s *session) UIUndoState {
-	return undoState(s).WithToken(a.commands.run, s.repo.Identity(), s.commandEpoch, s.undoRun.generation)
+	return undoState(s).WithToken(a.commands.run, s.repo.Identity(), s.commandEpoch, s.undoRun.progress.Generation())
 }
 func (v *undoReplayIntent) businessTarget(a *App) cmdkernel.Target {
 	t := undo.Target(v.owner.repo.Identity(), v.command)
@@ -137,10 +137,8 @@ func (a *App) beginUndoReplay(v *undoReplayIntent) (feature.Start, error) {
 }
 func (v *undoReplayIntent) release(e *cmdexec.Execution) {
 	if s := v.owner; s != nil && s.undoRun.current == v {
-		s.undoRun.current, s.undoRun.cancel, s.undoRun.busy = nil, nil, false
-		if e.Kernel.Result.Status != "completed" {
-			s.undoRun.notice = "逆向执行未完成，已发布的实际效果已保留"
-		}
+		s.undoRun.current, s.undoRun.cancel = nil, nil
+		s.undoRun.progress = s.undoRun.progress.Finished(e.Kernel.Result.Status)
 	}
 	v.owner, v.page, v.workspace, v.store, v.binding = nil, nil, nil, nil, nil
 
@@ -180,7 +178,8 @@ func (a *App) prepareUndoMove(e *cmdexec.Execution, after cmdkernel.Target, swap
 		swap()
 		s.undo = next
 		v.command, v.applied = c, true
-		s.undoRun.busy, s.undoRun.cancel, s.undoRun.notice = false, nil, ""
+		s.undoRun.cancel = nil
+		s.undoRun.progress = s.undoRun.progress.Moved()
 	}
 	return effect, move, nil
 }
@@ -203,9 +202,9 @@ func (a *App) applyUndoReplay(e *cmdexec.Execution) error {
 		return fmt.Errorf("缺少正式逆向执行合同")
 	}
 	s := v.owner
-	s.undoRun.generation++
-	v.generation = s.undoRun.generation
-	s.undoRun.current, s.undoRun.busy, s.undoRun.notice = v, true, ""
+	s.undoRun.progress = s.undoRun.progress.Begin()
+	v.generation = s.undoRun.progress.Generation()
+	s.undoRun.current = v
 	return v.plan.applyInverse(a, e, v)
 }
 

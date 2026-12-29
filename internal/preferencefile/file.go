@@ -144,12 +144,19 @@ func (p File[Search, Session, Visit, Recents]) MarshalJSON() ([]byte, error) {
 	})
 }
 
+// WithoutLegacySessions drops the settings mirror after the workspace has
+// taken ownership. The caller still owns the original in-memory preferences.
+func (p File[Search, Session, Visit, Recents]) WithoutLegacySessions() File[Search, Session, Visit, Recents] {
+	p.OpenSessions = nil
+	p.ActiveRepo = ""
+	return p
+}
+
 // Encode writes legacy session fields only while the workspace has no
 // separate durable session. An update backup always includes that session.
 func (p File[Search, Session, Visit, Recents]) Encode(separateWorkspace bool) ([]byte, error) {
 	if separateWorkspace {
-		p.OpenSessions = nil
-		p.ActiveRepo = ""
+		p = p.WithoutLegacySessions()
 	}
 	return json.MarshalIndent(p, "", "  ")
 }

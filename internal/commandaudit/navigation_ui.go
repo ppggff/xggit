@@ -167,13 +167,13 @@ func navigationUISource(r *Report, rel string, file *ast.File) {
 					"captureSidebarComponentReading": {"owner.current().sideReading"},
 				}
 				calls := map[string][]string{
-					"prepareNavigatorPresentation":   {"a.navigator.Presentation", "navigatorContext", "a.navigator.Context", "localeText"},
+					"prepareNavigatorPresentation":   {"a.navigator.Presentation", "navigatorContext", "a.navigator.Context", "english.Text"},
 					"navigationSource":               {"a.collectNavigatorSources"},
 					"prepareSidebarPresentation":     {"rows.CursorIndex", "owner.current", "owner.current().sidebar.Cursor", "owner.current().sideReading.Showing"},
 					"captureSidebarComponentReading": {"owner.current", "a.navigationUI.SidebarReading", "a.sidebarScene", "reading.Reading.Valid", "owner.current().sideReading.Version", "owner.current().sideReading.At"},
 				}
 				beforeAfter := map[string]string{
-					"prepareNavigatorPresentation":   "a.navigator.Presentation(navigatorContext(a.navigator.Context()), localeText([]string{a.prefs.Language}), a.navigationSource)",
+					"prepareNavigatorPresentation":   "a.navigator.Presentation(navigatorContext(a.navigator.Context()), english.Text([]string{a.prefs.Language}), a.navigationSource)",
 					"prepareSidebarPresentation":     "owner.current().sideReading.Showing(rows.CursorIndex(owner.current().sidebar.Cursor()))",
 					"captureSidebarComponentReading": "owner.current().sideReading.At(reading.Reading.Position)",
 				}

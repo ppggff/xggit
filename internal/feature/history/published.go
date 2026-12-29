@@ -119,3 +119,24 @@ func (s Series) SameEndpoints(other Series) bool {
 
 // SharesStart also recognizes shorter prefixes of the installed history.
 func (s Series) SharesStart(other Series) bool { return s.Key() == other.Key() }
+
+// FixedWindow installs a detached file traversal and selects its first
+// commit before the host schedules the corresponding detail read.
+func (s State) FixedWindow(v historyread.FixedFileResult) State {
+	s = s.Accept(v.Commits, v.Layout).WithMore(v.More).WithCanFold(v.CanFold)
+	if s.Len() > 0 {
+		s = s.WithRow(0).Adding(s.ID(0))
+	}
+	return s
+}
+
+// DisplayedDetail keeps only the previous selection and the query fields
+// used by the still visible detail. Build its private set once. Each row
+// still advances the detached revision exactly as a separate insertion did.
+func (s State) DisplayedDetail() State {
+	shown := State{follow: s.follow, query: gitread.Query{Path: s.query.Path, Tips: s.Tips()}}
+	for id := range s.selected.All() {
+		shown.selected.Add(id)
+	}
+	return shown
+}

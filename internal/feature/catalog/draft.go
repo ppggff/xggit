@@ -217,3 +217,21 @@ func (d Draft) Profiles(c *repocatalog.Catalog, executor gitread.Executor) (exec
 	}
 	return execution, connection, nil
 }
+
+// FolderFields preserves custom Git and Python choices when the selected
+// folder is still on the same kind of backend.
+func (d Draft) FolderFields(path, profile string, server gitread.SSHConfig) Fields {
+	kind, connection, port := "local-git", "", ""
+	if server.Host != "" {
+		kind, connection = "ssh-git", profile
+		if server.Port != 0 {
+			port = strconv.Itoa(server.Port)
+		}
+	}
+	fields := Fields{Kind: &kind, Path: &path, Host: &server.Host, User: &server.User, Port: &port, Connection: &connection}
+	if kind != d.Kind {
+		fields.Git, fields.Python = &server.Git, &server.Python
+	}
+
+	return fields
+}

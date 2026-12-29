@@ -49,7 +49,7 @@ type SelectionHost interface {
 	FilePage(path string) FilePage
 	HandoffFileInput() error
 	BindFile() (*gitread.Binding, error)
-	BeginFile(*cmdexec.Execution, string, bool) error
+	BeginFile(*cmdexec.Execution, *Selection) error
 }
 
 // DocumentHost serves the active reader and its find, goto and load requests.
@@ -350,13 +350,13 @@ func (p Page) Hunk(r HunkRequest) (change, error) {
 }
 
 func (s State) Diff() diffreading.State {
-	return diffreading.State{Context: s.context, Full: s.full, Revealed: s.Reading().Diff.Revealed}
+	return s.DiffAt(s.Reading())
 }
 func (p Page) DiffSummary(s diffreading.State) feature.PresentationSummary {
 	context := s.EffectiveContext(p.DefaultContext)
 	return feature.PresentationSummary{Kind: "diff-reading", Field: p.DiffID, Path: p.Path, Revision: p.Revision, Value: context, Visible: context == "full", TextKey: cmdkernel.Key(s), Target: len(s.Revealed)}
 }
-func (p Page) DiffToken() string { return "diff:" + cmdkernel.Key(p.DiffSummary(p.State.Diff())) }
+func (p Page) DiffToken() string { return p.DiffTokenAt(p.State.Reading()) }
 func (p Page) diff(req diffreading.Request, token string, context bool) (change, error) {
 	if !p.State.model.HasPatch() || p.Preview != 0 || p.Busy || p.Restoring {
 		return change{}, fmt.Errorf("请先打开文本Diff并等待读取完成")

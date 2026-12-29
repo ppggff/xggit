@@ -15,7 +15,7 @@ func ReadContext(store *collaboration.Store, id string, r collaboration.Request,
 		case "split", "scroll", "filter", "tag", "expand", "toggle", "new", "close", "thread", "branch", "history-toggle", "history-cancel", "find-mode", "find-query", "find-move":
 			return store.Context(nil, nil)
 		case "select", "collapse", "history-thread", "history-confirm":
-			return store.Context([]string{strings.TrimPrefix(r.Target, "thread:")}, nil)
+			return store.Context([]string{ThreadID(r.Target)}, nil)
 		case "edit":
 			if r.Target == "" || r.Target == "drafts" || r.Target == "grants" {
 				return store.Context(nil, nil)

@@ -50,3 +50,18 @@ func (r Registry[T]) Origin(kind string) string {
 	}
 	return ""
 }
+
+// AcceptsCommand distinguishes a declared lack of undo from an unknown policy.
+func (r Registry[T]) AcceptsCommand(id feature.Undo) bool {
+	return id == "none" || r.HasPolicy(id)
+}
+
+func (r Registry[T]) CommandPolicy(id feature.Undo) feature.CommandUndoPolicy {
+	if id == "none" {
+		return feature.CommandUndoPolicy{Mode: "none"}
+	}
+	if policy, ok := r.Policy(id); ok {
+		return feature.CommandUndoPolicy{Mode: "state", Kinds: policy.Kinds, Condition: policy.Condition}
+	}
+	return feature.CommandUndoPolicy{}
+}

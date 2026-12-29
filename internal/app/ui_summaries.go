@@ -29,7 +29,7 @@ type repositorySummary struct {
 	owner *session
 	state *UIRepositoryState
 	rows  sidebar.Projection
-	refs  *sessionReferences
+	refs  *sidebar.ReferenceCache
 }
 type observationTarget struct {
 	owner *session

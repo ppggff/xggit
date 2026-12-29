@@ -5,11 +5,13 @@ import (
 	"reflect"
 	"testing"
 	"time"
-	"xggit/internal/feature/detail"
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/detailread"
+	"xggit/internal/feature/detail"
+	"xggit/internal/feature/history"
 	"xggit/internal/gitread"
+	"xggit/internal/pagekind"
 )
 
 func TestWorkspaceReadMissingExecutionPreservesExistingWork(t *testing.T) {
@@ -43,7 +45,10 @@ func TestHistorySnapshotDiscardsRuntimeIntentWithoutReplayOrMRU(t *testing.T) {
 	before, _ := json.Marshal([]any{a.prefs.NavigatorRecent, a.prefs.Recent, a.prefs.Searches})
 	roots, visits, index := a.commands.Len(), owner.navigation.Len(), owner.navigation.Index()
 	// Runtime continuation intent is never saved or resumed with a reading.
-	p.searchAdvance, p.recordSearch, p.recordReadingVisit, p.recordHistoryVisit = true, true, true, true
+	p.nextHistory.Advance()
+	p.nextHistory.RecordSearch(true)
+	p.nextHistory.Opened(pagekind.Revision)
+	p.recordReadingVisit = true
 	p.awaitRestore(&saved)
 	q := fileSelectionQueue(a)
 	a.readRestoredPage(owner, p)
@@ -57,7 +62,7 @@ func TestHistorySnapshotDiscardsRuntimeIntentWithoutReplayOrMRU(t *testing.T) {
 		}
 	}
 	after, _ := json.Marshal([]any{a.prefs.NavigatorRecent, a.prefs.Recent, a.prefs.Searches})
-	if a.commands.Len() != roots || !reflect.DeepEqual(before, after) || owner.navigation.Len() != visits || owner.navigation.Index() != index || p.CommitID() != saved.Commit || p.CurrentPath() != saved.CurrentPath || p.listTarget() != nil || p.timeline.Draft().Text() != "unsubmitted restored draft" || p.timeline.Draft().Filter().Path != "unsubmitted/path" || p.searchAdvance {
+	if a.commands.Len() != roots || !reflect.DeepEqual(before, after) || owner.navigation.Len() != visits || owner.navigation.Index() != index || p.CommitID() != saved.Commit || p.CurrentPath() != saved.CurrentPath || p.listTarget() != nil || p.timeline.Draft().Text() != "unsubmitted restored draft" || p.timeline.Draft().Filter().Path != "unsubmitted/path" || p.nextHistory != (history.NextRead{}) {
 		t.Fatal("snapshot continued an old intent, lost reading/draft, or recorded a new visit", a.error, p.CommitID(), p.CurrentPath())
 	}
 }

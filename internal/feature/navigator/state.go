@@ -244,3 +244,9 @@ func (n *Model[O, P]) addVersionFilesCandidate(s Context[O], text func(string) s
 func InputDefaults(v map[string]string, query string, category string) {
 	v["query"], v["category"], v["projectionToken"] = query, CategoryID(category), ""
 }
+
+// WindowFact is the minimal identity for a companion open or close.
+// Full panel projections may include unrelated selection or display data.
+func (n Model[O, P]) WindowFact() *feature.PanelSummary {
+	return &feature.PanelSummary{Panel: "navigator", Visible: n.Open()}
+}

@@ -78,8 +78,7 @@ func (a *App) retryQuery(s *session, p *page) error {
 	if f.CodeSearch() {
 		a.searchText(p, f.Query.Text, f.Query.Regexp, true)
 	} else {
-		p.retryHistory = f
-		p.recordSearch = true
+		p.nextHistory.Retry(f)
 		a.historyMode(s, p, false, f.All)
 	}
 	return nil
@@ -100,9 +99,7 @@ func (a *App) applyHistoryInputs(e *cmdexec.Execution) error {
 		if !a.publishReadModel(e, "history.inputs.applied", b, z, func() {
 			convert := route.Convert
 			p.timeline = p.timeline.EditedInputs(v.inputs, convert)
-			if convert {
-				p.historyFindRevision++
-			}
+			p.findVersions.Converted(route)
 		}) {
 			return fmt.Errorf("历史输入发布已失效")
 		}
@@ -118,7 +115,7 @@ func (a *App) applyHistoryInputs(e *cmdexec.Execution) error {
 		a.search(p)
 		return nil
 	}
-	p.recordSearch = route.Record
+	p.nextHistory.RecordSearch(route.Record)
 	a.readHistoryQuery(v.owner, p, v.inputs.Request())
 	return nil
 }
@@ -166,4 +163,4 @@ func historyRowForMetadata(p *page, id string) gitread.Commit {
 	return p.timeline.MetadataRow(id, p.historyIndex, p.enrich.state)
 }
 
-func (p *page) requestSearchRecord() { p.recordSearch = true }
+func (p *page) requestSearchRecord() { p.nextHistory.RecordSearch(true) }

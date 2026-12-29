@@ -39,6 +39,7 @@ func TestHistoryBoundaryRejectsWritableProjectionCallbacksAndReceiptBypass(t *te
 		{"internal/historyui/helper.go", `func(p *pane)f(){_=p.list.Window().Services()}`, "executes outside semantic port"},
 		{"internal/historyview/helper.go", `type Values struct{Owner *App}`, "projection or report leaks authority field"},
 		{"internal/historyview/helper.go", `func(s Snapshot)Values()Values{return s.values}`, "projection clone missing"},
+		{"internal/historyview/snapshot.go", `func(s Snapshot)ReadingIdentity()(string,bool,Reading){return "",false,s.values.Reading}`, "reading identity exposes mutable projection"},
 		{"internal/historyview/find.go", `import "regexp";func(s Snapshot)WithFind(m *regexp.Regexp)Snapshot{return s}`, "API permits hidden authority"},
 		{"internal/historyview/find.go", `import "xggit/internal/viewui";func f(){_=viewui.TextInput}`, "find model uses unreviewed view primitive"},
 		{"internal/historycommand/helper.go", `func Execute(id string,args any)Result{return Result{}}`, "command port exposes generic execution"},
@@ -93,10 +94,15 @@ func TestHistoryWorkerChangesRequireTheOriginalOwner(t *testing.T) {
 		"internal/feature/history/suspension.go": "package history\ntype Suspension struct{}",
 		"internal/app/helper.go": `package app
  import "xggit/internal/feature/history"
- type page struct {scan history.Tracker;messages history.Enrichment;pause history.Suspension}
+ type page struct {scan history.Tracker;messages history.Enrichment;pause history.Suspension;next history.NextRead;versions history.FindVersions}
  func replace(p *page){p.scan=history.Tracker{}}
  func replaceAlias(s *history.Suspension){*s=history.Suspension{}}
  func leak(p *page)*history.Enrichment{return &p.messages}
+ func fakeIntent(p *page){p.versions.Requested()}
+ func wipeVersion(p *page){p.versions=history.FindVersions{}}
+ func advanceNext(p *page){p.next.Advance()}
+ func replaceNext(p *page){p.next=history.NextRead{}}
+ func leakNext(p *page)*history.NextRead{return &p.next}
  func requeue(p *page){p.scan.WithStep()}
  func interrupt(p *page){p.messages.Interrupted()}
  func bypass(){history.Canceled()}`,
@@ -104,7 +110,7 @@ func TestHistoryWorkerChangesRequireTheOriginalOwner(t *testing.T) {
 	var r Report
 	checkFeatureControllers(&r, packages)
 	got := strings.Join(r.Violations, "\n") + "\n"
-	for _, fn := range []string{"replace", "replaceAlias", "leak", "requeue", "interrupt", "bypass"} {
+	for _, fn := range []string{"replace", "replaceAlias", "leak", "fakeIntent", "wipeVersion", "advanceNext", "replaceNext", "leakNext", "requeue", "interrupt", "bypass"} {
 		if !strings.Contains(got, ":"+fn+"\n") {
 			t.Errorf("unprotected worker operation %s: %s", fn, got)
 		}
@@ -114,6 +120,8 @@ func TestHistoryWorkerChangesRequireTheOriginalOwner(t *testing.T) {
 func TestHistoryPoseGuardsFollowTheVersionedValues(t *testing.T) {
 	for _, sample := range []string{
 		`func(v ReadingVersions) Accept(){_ = reading.Position}`,
+		`func(s State) AcceptFrame(){return current.Versions.Accept(model,reading,count,comparing,viewport,current.FindReveal,current.RevealSerial)}`,
+		`func(s State) WithLivePose()State{if accepted.List{s=s.WithPosition(reading.Position)};if accepted.Graph{s=s.WithGraphX(reading.GraphX)};if accepted.Conditions{s=s.WithQuery(q)};return s}`,
 		`func(s State) WithFinalPose(){s=s.WithQuery(q)}`,
 		`func(s State) WithFinalPose() State { if native.Version==versions.List{s=s.WithPosition(native.Position)};if native.GraphVersion==versions.Graph{s=s.WithGraphX(native.GraphX)};if native.ConditionVersion==versions.Conditions{s=s.WithQuery(q)};return s }`,
 	} {

@@ -5,6 +5,7 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"xggit/internal/detailread"
 
 	"xggit/internal/gitread"
 )
@@ -192,3 +193,13 @@ func (d *Directory) files(whole bool) []gitread.File {
 	}
 	return out
 }
+
+// ReadDirectory detaches the tree result while still on the worker. Its
+// identity must match the requested revision again at publication.
+func ReadDirectory(key string, comparison gitread.Comparison, tree *detailread.TreeResult) *Directory {
+	if tree == nil {
+		return nil
+	}
+	return NewDirectory(Read{Key: key, Comparison: comparison, Changes: tree.Changes, StatisticsError: tree.StatisticsError, Folders: tree.Dirs, All: tree.Full, Whole: tree.FullLoaded})
+}
+func (d *Directory) MatchesKey(key string) bool { return d != nil && d.key == key }

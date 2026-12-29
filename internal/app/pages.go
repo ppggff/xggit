@@ -59,7 +59,7 @@ func (a *App) refreshPage(e *cmdexec.Execution, s *session, p *page) {
 			}) {
 				return
 			}
-			if s.repo.Path == fresh.Path {
+			if prepared.SameWorktree(s.repo) {
 				a.loadModules(s)
 			}
 			p.behavior().refresh(a, s, p)

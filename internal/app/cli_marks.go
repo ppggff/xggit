@@ -27,7 +27,8 @@ func (a *App) cliMarkSetAvailability(s *session, p *page, registered bool) strin
 	return cli.MarkAvailability(registered, s != nil && !s.unavailable.Present(), func() bool { return contextPageReady(p) }, a.workspaceModalOpen)
 }
 
-func (a *App) cliMark(req automation.Request, r automation.UIRequest, g cli.Scope, actor collaboration.Actor) automation.Response {
+func (port cliViewPort) cliMark(req automation.Request, r automation.UIRequest, g cli.Scope, actor collaboration.Actor) automation.Response {
+	a := port.window
 	s, p := a.current(), (*page)(nil)
 	if s != nil {
 		p = s.current()
@@ -62,8 +63,8 @@ func (a *App) cliMark(req automation.Request, r automation.UIRequest, g cli.Scop
 }
 
 func (a *App) submitCLIMark(plan cli.MarkPlan) automation.Response {
-	a.automation.ui.markAdmission = &plan.Admission
-	defer func() { a.automation.ui.markAdmission = nil }()
+	release := a.automation.ui.BeginMark(&plan.Admission)
+	defer release()
 	res := a.ExecuteUICommand(UICommandRequest{Version: UICommandSchema, ID: plan.Command, Arguments: plan.Arguments(), Source: "automation"})
 	return plan.Result(res, func(group cli.MarkGroup) automation.Response {
 		s := a.current()
@@ -80,7 +81,7 @@ func (a *App) cliMarkTarget(instance, repo, view string, p *page, ref string) (c
 		Revision: p.SourceRevision(), Path: p.SourcePath(), Old: p.Comparison().Old, New: p.Comparison().New,
 		Text: func() string { return p.bodyDocumentValue().Values().Source },
 		SameLine: func(anchor collaboration.Anchor) bool {
-			fresh, err := collaborationLineAnchor(p, anchor.Side, anchor.Line, anchor.EndLine)
+			fresh, err := discussionContent(p).Line(anchor.Side, anchor.Line, anchor.EndLine)
 			return err == nil && discussion.SameAnchor(fresh, anchor)
 		},
 	})

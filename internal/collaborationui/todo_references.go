@@ -6,9 +6,10 @@ import (
 	"strings"
 	"xggit/internal/viewui"
 
-	"github.com/egoist/mygo/ui"
 	"xggit/internal/collaboration"
 	"xggit/internal/collaborationview"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func hasTodoReferences(m Model) bool {
@@ -189,7 +190,7 @@ func renderTodoReference(c *ui.Context, m Model, index int) []Action {
 				ui.Text(c, title).Bold().FillWidth().MinWidth(0).SingleLine().Ellipsis("…")
 			})
 			if link.Clicked() {
-				actions = append(actions, Action{"todo.item.open", Input{Target: item.ID, Source: todo.ID, ExpectedRevision: todo.Revision}})
+				actions = append(actions, Action{ID: "todo.item.open", Input: Input{Target: item.ID, Source: todo.ID, ExpectedRevision: todo.Revision}})
 			}
 			ui.Text(c, fmt.Sprintf(m.Text("引用 #%d"), item.Number)).FontSize(10).TextColor(c.Theme().TextMuted).Shrink(0)
 			if !todo.Archived {
@@ -204,7 +205,7 @@ func renderTodoReference(c *ui.Context, m Model, index int) []Action {
 						actions = append(actions, referenceUpdate(m, collaborationview.ReferenceEdit{Action: "move", ID: item.ID, Position: index + 2}))
 					}
 					if menu.Item(m.Text("编辑说明")).Chosen() && sameRevision {
-						actions = append(actions, Action{"collaboration.view", Input{Kind: "edit", Target: "item-note:" + todo.ID + ":" + item.ID}})
+						actions = append(actions, Action{ID: "collaboration.view", Input: Input{Kind: "edit", Target: "item-note:" + todo.ID + ":" + item.ID}})
 					}
 					if menu.Item(m.Text("移除引用")).Chosen() && sameRevision {
 						actions = append(actions, referenceUpdate(m, collaborationview.ReferenceEdit{Action: "remove", ID: item.ID}))
@@ -228,5 +229,5 @@ func renderTodoReference(c *ui.Context, m Model, index int) []Action {
 }
 
 func referenceUpdate(m Model, edit collaborationview.ReferenceEdit) Action {
-	return Action{"todo.update", Input{Target: m.SelectedTodo.ID, ExpectedRevision: m.SelectedTodo.Revision, ItemChange: &edit}}
+	return Action{ID: "todo.update", Input: Input{Target: m.SelectedTodo.ID, ExpectedRevision: m.SelectedTodo.Revision, ItemChange: &edit}}
 }

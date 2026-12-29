@@ -20,11 +20,11 @@ var pageReads = map[string]struct {
 	target                                           []string
 }{
 	tagReadFile: {"prepareTagRead", "beginTagRead", "tagReadCurrent", "publishTagResult", "", "tagContent",
-		[]string{"readtarget.SameRepository(p.repo, plan.repo)", "p.Kind() == pagekind.Tag", "p.shownTag() == plan.target"}},
+		[]string{"readtarget.SameRepository(p.repo, plan.repo)", "p.Kind() == pagekind.Tag", "p.tag.DocumentTarget(p.SourceRevision()) == plan.target"}},
 	"internal/app/blame_read_result.go": {"beginBlameRead", "beginBlameRead", "blameReadCurrent", "publishBlameResult", "showBlame", "",
 		[]string{"(plan.execution != nil || plan.next.Unverified)", "p.Kind() == pagekind.Blame", "readtarget.SameRepository(p.repo, plan.repo)", "p.SourceRevision() == plan.next.Revision", "p.CurrentPath() == plan.next.Path"}},
 	"internal/app/search_read_result.go": {"newSearchRead", "beginSearchRead", "searchReadCurrent", "publishSearchResult", "showResults", "",
-		[]string{"(plan.execution != nil || plan.next.Saved)", "p.search.Owns(plan.generation)", "readtarget.SameRepository(p.repo, plan.repo)", "p.Kind() == pagekind.Search", "p.SourceRevision() == plan.revision"}},
+		[]string{"(plan.execution != nil || plan.Next.Saved)", "p.search.Owns(plan.generation)", "readtarget.SameRepository(p.repo, plan.repo)", "p.Kind() == pagekind.Search", "p.SourceRevision() == plan.Revision"}},
 	"internal/app/search_context_result.go": {"readNearby", "beginNearbyRead", "nearbyCurrent", "publishNearby", "WithNearby", "",
 		[]string{"readtarget.SameRepository(p.repo, plan.repo)", "p.SourceRevision() == plan.revision", "resultProjectionToken(p) == plan.projection", "p.search.Asks(plan.wanted)"}},
 	"internal/app/filebody_result.go": {"prepareFileBodyRead", "beginFileBodyRead", "fileBodyReadCurrent", "publishFileBody", "installFileBodyResult", "",

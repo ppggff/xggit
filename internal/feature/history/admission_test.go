@@ -6,6 +6,7 @@ import (
 	"reflect"
 	"slices"
 	"testing"
+
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature"
 	"xggit/internal/gitread"
@@ -169,4 +170,75 @@ func TestHistoryPublicationReportsSuccessWithoutInventingScopeChanges(t *testing
 	if _, changed := ChangedFilter(Filter{}, Filter{}, gitread.Query{Text: "new"}); !changed || !ForUndo("scope") || ForUndo("other") {
 		t.Fatal("inverse")
 	}
+}
+
+func TestPreparedFilterChangesOnlyRecordAcceptedEdits(t *testing.T) {
+	w := PreparedWindow{}
+	if c, err := w.FilterChange(false, nil); err != nil || c != nil {
+		t.Fatal("no recording")
+	}
+	w.RecordUndo = true
+	if c, err := w.FilterChange(true, nil); err != nil || c != nil {
+		t.Fatal("failed read")
+	}
+	present := func() bool { return false }
+	if _, err := w.FilterChange(false, present); err == nil {
+		t.Fatal("unknown undo kind")
+	}
+	w.UndoKind = "filter"
+	if _, err := w.FilterChange(false, func() bool { return true }); err == nil {
+		t.Fatal("no projection")
+	}
+	w.Before = InstalledFilter(w.Request.Query, w.Requested)
+	if c, err := w.FilterChange(false, present); err != nil || c != nil {
+		t.Fatal("unchanged filter")
+	}
+	w.Request.Query.Text = "new"
+	if c, err := w.FilterChange(false, present); err != nil || c == nil || c.Kind != "filter" || c.Before.Query.Text != "" || c.After.Query.Text != "new" {
+		t.Fatal(c, err)
+	}
+}
+
+func TestHistoryScopeEditsKeepTheirOriginAndError(t *testing.T) {
+	p := Plan{Command: "history.scope"}
+	if _, err := p.ScopeOperation(false, nil); err == nil {
+		t.Fatal("missing reference operation")
+	}
+	failure := errors.New("original")
+	for _, prepared := range []bool{false, true} {
+		if refs, err := p.ScopeOperation(prepared, failure); refs != prepared || err != failure {
+			t.Fatal(refs, err)
+		}
+	}
+	p.Command = "history.condition.remove"
+	if refs, err := p.ScopeOperation(false, nil); refs || err != nil {
+		t.Fatal(refs, err)
+	}
+	if (State{}).ReferenceInput() || !(State{}).WithDraft((historyread.Draft{}).WithKind("提交 ID / 引用")).ReferenceInput() {
+		t.Fatal("reference draft")
+	}
+}
+
+func TestHistoryDetailRequiresMatchingFollowedFileTips(t *testing.T) {
+	a := State{}.WithQuery(gitread.Query{Tips: []string{"one", "two"}}).WithFollow(true)
+	b := State{}.WithQuery(gitread.Query{Tips: []string{"two", "one"}})
+	d := DisplayedDetail{Kind: pagekind.File, Matches: true, SameSelection: true}
+	check := func(other DetailSource, ready, remember bool) {
+		t.Helper()
+		c := d.WithReading(ReadingContext{Commit: "id", Busy: true}, a.DetailSource(), other)
+		if c.SnapshotReady != ready || c.Preservable != remember || !c.Busy || c.Commit != "id" {
+			t.Fatal(d, c)
+		}
+	}
+	check(DetailSource{}, false, false)
+	check(a.DetailSource(), true, true)
+	check(b.DetailSource(), false, true)
+	d.Kind = pagekind.History
+	check(b.DetailSource(), true, true)
+	d.Partial = true
+	check(b.DetailSource(), false, true)
+	d.Partial, d.Pending = false, true
+	check(b.DetailSource(), false, false)
+	d.Pending, d.SameSelection = false, false
+	check(a.DetailSource(), true, false)
 }

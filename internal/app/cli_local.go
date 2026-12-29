@@ -16,7 +16,8 @@ func (a *App) cliActorLive(actor collaboration.Actor, repo string, revision uint
 }
 
 // Freeze shorthand before the first asynchronous handoff.
-func (a *App) prepareLocalRequest(req *automation.Request) automation.Response {
+func (port cliService) prepareLocalRequest(req *automation.Request) automation.Response {
+	a := port.window
 	if failure := a.cliSourceIdentity(*req); failure.Error != nil {
 		return failure
 	}

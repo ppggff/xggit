@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"testing"
+	"xggit/internal/operation"
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
@@ -174,7 +175,7 @@ func TestPanelPreparedOpenRejectsChangedDraftSourceCancelAndShutdown(t *testing.
 		if err != nil {
 			t.Fatal(err)
 		}
-		e, err := v.start(cmdexec.Result{RequestID: newCommandRequestID(), CommandID: id})
+		e, err := v.start(cmdexec.Result{RequestID: operation.Token(), CommandID: id})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -278,7 +279,7 @@ func TestPanelCancellationDoesNotReachReplacementGeneration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	e, err := v.start(cmdexec.Result{RequestID: newCommandRequestID(), CommandID: "commands.open"})
+	e, err := v.start(cmdexec.Result{RequestID: operation.Token(), CommandID: "commands.open"})
 	if err != nil {
 		t.Fatal(err)
 	}

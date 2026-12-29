@@ -10,6 +10,33 @@ import (
 // Workspace reads carry concrete data to one command publication or one
 // installed-snapshot port. No arbitrary apply closure or ambient nil fallback.
 func workspaceResultSource(r *Report, rel string, file *ast.File) {
+	// Follow each gate to its concrete implementation. Calling a helper
+	// with the right arguments is not sufficient if its checks are removed.
+	if rel == "internal/feature/pages/admission.go" || rel == "internal/feature/history/window_dispatch.go" || rel == "internal/feature/detail/delivery.go" || rel == "internal/feature/detail/prepare.go" {
+		for _, decl := range file.Decls {
+			fn, ok := decl.(*ast.FuncDecl)
+			if !ok {
+				continue
+			}
+			want := map[string]string{
+				"ReadAuthority":  "{ return guard.PageIncarnation != 0 && guard.SourceEpoch != 0 && snapshot != command && (!snapshot || !parent) }",
+				"ContinueWindow": "{ return next != nil && published && installed && err == nil }",
+				"ContinueMerge":  "{ return published && pending != nil && r.Failure == nil && r.ContentError == nil }",
+				"CanBegin":       "{ return plan.Kind >= Changes && plan.Kind <= Shallow && (bound || setup != nil || !snapshot && plan.Kind == Shallow) }",
+				"RetryHead":      "{ return external && errors.Is(err, gitread.ErrReadHeadChanged) && current() }",
+			}[fn.Name.Name]
+			if want != "" && (fn.Body == nil || strings.Join(strings.Fields(nodePublicationText(fn.Body)), " ") != want) {
+				r.Violations = append(r.Violations, "workspace result loses read ownership or continuation guard: "+rel+":"+fn.Name.Name)
+			}
+		}
+	}
+	if rel == "internal/historyread/discover.go" {
+		for _, decl := range file.Decls {
+			if fn, ok := decl.(*ast.FuncDecl); ok && fn.Name.Name == "SameWorktree" && nodePublicationText(fn.Body) != "{\n\treturn current.Path == fresh.Repo.Path\n}" {
+				r.Violations = append(r.Violations, "workspace result replaces metadata for another worktree: "+rel)
+			}
+		}
+	}
 	app := application(rel)
 	if strings.HasPrefix(rel, "internal/feature/history/") {
 		historyReadBoundary(r, rel, file)
@@ -191,7 +218,7 @@ func workspaceResultSource(r *Report, rel string, file *ast.File) {
 				issue("file publisher declared outside owner")
 			}
 			body := nodePublicationText(fn.Body)
-			for _, term := range []string{"e == nil || fileOf(e) == nil || a.commands.active != e", "task.Execution == e", "task.Slot == &p.fileJob", "task.Generation == p.fileJob.Seq", "a.taskBinding == e.Kernel.Binding", "fileOf(e).CheckSelection(e.Kernel.Result.Target, e.Kernel.Binding, p.CurrentPath(), result, task != nil, valid, tree != nil && tree.Key() == treeKey(p))", "task.Kernel.Commit", "e.Kernel.Commit"} {
+			for _, term := range []string{"e == nil || cmdexec.ValueOf[body.Selection](e) == nil || a.commands.active != e", "task.Execution == e", "task.Slot == &p.fileJob", "task.Generation == p.fileJob.Seq", "a.taskBinding == e.Kernel.Binding", "cmdexec.ValueOf[body.Selection](e).CheckSelection(e.Kernel.Result.Target, e.Kernel.Binding, p.CurrentPath(), result, task != nil, valid, tree != nil && tree.Key() == treeKey(p))", "task.Kernel.Commit", "e.Kernel.Commit"} {
 				if !strings.Contains(body, term) {
 					issue("file publication loses original target: " + term)
 				}
@@ -260,23 +287,23 @@ func workspaceResultSource(r *Report, rel string, file *ast.File) {
 		body := nodePublicationText(fn.Body)
 		guards := map[string][]string{
 			"historyMode":                   {"execution == nil", "!history.CommandRead(lifecycleOf(execution) != nil, undoOf(execution) != nil)", "!a.taskOwnerAllowed(execution, a.commands.activeTask)", "missing_history_contract"},
-			"beginHistoryRead":              {"(plan.execution == nil) != plan.snapshot", "plan.snapshot && parent != nil", "plan.resources", "cmdkernel.DiscardCanceledRead", "next != nil && published && plan.installed && err == nil", "a.beginHistoryRead(&fill, plan.task)", "p.timeline.PrepareRead(plan.repo, plan.window.Request, opts)", "worker.Load(ctx)", "start.WorkerPlan(plan.window.Request.Query, p.historyIndex, len(plan.owner.refs))", "fill.window = plan.window.Expanded(next, windows != nil, plan.repo.Endpoint.Host != \"\", p.CommitID(), p.timeline.Selected().Revision())"},
+			"beginHistoryRead":              {"!pages.ReadAuthority(plan.guard, plan.snapshot, plan.execution != nil, parent != nil)", "plan.resources", "cmdkernel.DiscardCanceledRead", "history.ContinueWindow(next, published, plan.installed, err)", "a.beginHistoryRead(&fill, plan.task)", "p.timeline.PrepareRead(plan.repo, plan.window.Request, opts)", "worker.Load(ctx)", "start.WorkerPlan(plan.window.Request.Query, p.historyIndex, len(plan.owner.refs))", "fill.window = plan.window.Expanded(next, windows != nil, plan.repo.Endpoint.Host != \"\", p.CommitID(), p.timeline.Selected().Revision())"},
 			"sourceCurrent":                 {"readtarget.SameRepository(plan.page.repo, plan.repo)", "check := plan.window.SourceCheck()", "plan.page.timeline.AcceptsSource(check, plan.page.Kind(), plan.page.historyIndex, plan.page.repo, plan.owner.refs, plan.owner.worktrees)"},
 			"prepareHistoryRead":            {"a.liveOpenPageGuard(s, p)", "p.restorePending()", "p.timeline.ReadFilters(origin, p.filterOwner(), p.queries)", "p.timeline.PrepareWindow(input, p.repo, s.refs, s.worktrees)", "window.StopDetail()"},
 			"installHistoryRange":           {"history.InstalledFilter(q, scope)", "p.timeline, p.historyIndex = p.timeline.Installed(q, applied, started), index"},
 			"installPlaceholder":            {`s.pages = workspacenav.Of(newPage(s.repo, "历史", pagekind.History))`},
-			"receivePageMetadata":           {"s.repo.Path == fresh.Repo.Path", "s.repo = fresh.Repo", "s.installReferences(fresh)"},
+			"receivePageMetadata":           {"fresh.SameWorktree(s.repo)", "s.repo = fresh.Repo", "s.installReferences(fresh)"},
 			"installReferences":             {"s.refs, s.worktrees, s.stashes = fresh.Refs, fresh.Worktrees, fresh.Stashes"},
 			"installPageMetadata":           {"s.receivePageMetadata(fresh)", "page.invalidateMembership()", "p.bindPageRepository(fresh.Repo)"},
 			"historyReadCurrent":            {"plan.installed", "a.closing", "plan.sourceCurrent()", "plan.guard.Matches(a.liveOpenPageGuard(plan.owner, p))", "p.primaryJob.Seq == plan.generation", "p.primary.Owns(plan.generation)", "a.commands.active == plan.execution", "a.commands.activeTask == plan.task", "a.taskBinding == plan.resources.binding"},
 			"readRestoredHistory":           {"!a.pageRestoreContinuationCurrent(origin)", "plan.resources = origin.resources"},
 			"readRepositoryHistory":         {"origin.generation != a.openJob.Seq", "a.taskBinding != origin.resources.binding", "s.pages.At(0) != p", "plan.snapshot = true"},
-			"publishCommandHistoryResult":   {"!history.ValidResult(result.failure, result.data.Index, plan.repo, plan.window.Request.Query)", "publication.Effects(", "history.ChangedFilter(", "!a.historyReadCurrent(plan)", "plan.snapshot", "plan.task == nil", "plan.task.Kernel.Commit", "a.prepareUndoHistoryPublication", "a.persistUndoPublication"},
+			"publishCommandHistoryResult":   {"!history.ValidResult(result.failure, result.data.Index, plan.repo, plan.window.Request.Query)", "publication.Effects(", "plan.window.FilterChange(publication.Failed,", "undoProjectionOf(e) == nil", "!a.historyReadCurrent(plan)", "plan.snapshot", "plan.task == nil", "plan.task.Kernel.Commit", "a.prepareUndoHistoryPublication", "a.persistUndoPublication"},
 			"installSnapshotHistoryResult":  {"history.SnapshotResult(result.failure, result.data.Index, plan.repo, plan.window.Request.Query, plan.external != nil)", "history.InvalidSnapshot", "!a.historyReadCurrent(plan)", "!plan.snapshot", "plan.execution != nil", "plan.task != nil", "a.installHistoryResult"},
 			"continueCommandHistoryResult":  {"plan.snapshot", "plan.execution == nil", "a.commands.active != plan.execution"},
 			"continueSnapshotHistoryResult": {"plan.snapshot", "plan.execution == nil", "a.readSnapshotHistoryDetail"},
 			"readCommandDetail":             {"e == nil", "lifecycleOf(e) == nil && selectionOf(e) == nil && undoOf(e) == nil", "a.commands.active != e", "missing_detail_contract"},
-			"beginDetailRead":               {"(plan.execution == nil) != plan.snapshot", "plan.snapshot && parent != nil", "cmdkernel.DiscardCanceledRead", "published && pending != nil && result.Failure == nil && result.ContentError == nil", "fill.job = &p.statsJob", "a.beginDetailRead(&fill, plan.task)", "mergeSelection = plan.execution.Kernel.Ctx", "input.Load(ctx, repo, reader, selected, mergeSelection)", "result.Verified(ctx, repo)"},
+			"beginDetailRead":               {"!pages.ReadAuthority(plan.guard, plan.snapshot, plan.execution != nil, parent != nil)", "cmdkernel.DiscardCanceledRead", "result.ContinueMerge(published, pending)", "!plan.Read.CanBegin(plan.snapshot, plan.resources.binding != nil, plan.resources.err)", "detail.RetryHead(plan.external != nil, err,", "fill.job = &p.statsJob", "a.beginDetailRead(&fill, plan.task)", "mergeSelection = plan.execution.Kernel.Ctx", "input.Load(ctx, repo, reader, selected, mergeSelection)", "result.Verified(ctx, repo)"},
 			"detailReadCurrent":             {"plan.installed", "a.closing", "readtarget.SameComparison(p.repo, plan.repo, plan.Comparison, plan.Scope)", "plan.guard.Matches(a.liveOpenPageGuard(plan.owner, p))", "plan.job.Seq == plan.generation", "fileBodyPoseKey(p) == plan.sourceKey", "p.timeline.Selected().Revision() == plan.selection", "p.detail.Next().Mode == plan.pendingMode", "plan.job != &p.detailJob || p.detail.Owns(plan.generation)", "return owned && ", "p.detail.Next().Side == plan.pendingSide", "a.commands.active == plan.execution", "a.commands.activeTask == plan.task", "direct || a.taskBinding == plan.resources.binding"},
 			"readRestoredDetail":            {"!a.pageRestoreContinuationCurrent(origin)", "plan.resources = origin.resources"},
 			"readSnapshotHistoryDetail":     {"!origin.sourceCurrent()", "!origin.snapshot", "!origin.installed", "origin.execution != nil", "origin.task != nil", "origin.page.primaryJob.Seq != origin.generation", "origin.guard.Matches(a.liveOpenPageGuard(origin.owner, origin.page))"},

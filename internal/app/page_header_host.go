@@ -46,19 +46,12 @@ func (a *App) pageHeaderToken(s *session, p *page) string {
 func (a *App) headerSnapshot(s *session, p *page) (string, []cli.MarkGroup, []collaboration.Todo) {
 	tabs := make([]any, 0, s.pages.Len())
 	for _, tab := range s.pages.All() {
-		identity := []any{tab.ID(), tab.commandInstance, tab.Title(), tab.Scope(), tab.Notice(), tab.Comparison().Old, tab.Comparison().New}
-		if name, revision := tabFileTarget(tab); name != "" {
-			identity = append(identity, name, revision)
-		}
-		tabs = append(tabs, identity)
+		name, revision := tabFileTarget(tab)
+		tabs = append(tabs, tab.TabIdentity(tab.commandInstance, name, revision))
 	}
 	trail := make([]any, 0, s.navigation.Len())
 	for _, visit := range s.navigation.All() {
-		id := ""
-		if visit.Page != nil {
-			id = visit.Page.ID()
-		}
-		trail = append(trail, []any{id, visit.Commit.OID, visit.Comparison, []any{visit.Query.Text, visit.Query.Kind, visit.Query.Path, visit.Query.Since, visit.Query.Until, visit.Query.Order, visit.Query.Regexp, len(visit.Query.Tips), len(visit.Query.Exact), len(visit.Query.Filters)}, len(visit.Selected), visit.Cursor, visit.Start, visit.HistoryGeneration, visit.SelectionRevision})
+		trail = append(trail, visit.HeaderIdentity((*page).ID))
 	}
 	focus := a.navigationFocus()
 	marks := a.activeCLIMarks(s, p)

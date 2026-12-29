@@ -1001,6 +1001,8 @@ func TestTaskSettlementCannotBecomeUIHelperOrRestoredExecution(t *testing.T) {
 		`func restorePanels(){_ = a.runTask}`,
 		`func (a *App) runTask(c *u.Context){_ = a.completeTask}`,
 		`func helper(){_ = applyTaskResult}`,
+		`func helper(){_ = cmdexec.ApplyTaskResult}`,
+		`func helper(){_ = cmdexec.RunRead}`,
 		`func helper(){_ = cmdkernel.SettleCanceledTransaction}`,
 	} {
 		root := t.TempDir()
@@ -1589,6 +1591,9 @@ func TestRegistryMetadataCannotAcquireBusinessAuthorityOrEscape(t *testing.T) {
 		`func commandDefinitionAt(i int) commandDefinition { return readAndRun(i) }`,
 		`func builtinCommandExists(id string) bool { return a.ExecuteUICommand(id) }`,
 		`func newHelper(){execute()}`,
+		`type commandSummary struct{parameters []string}`,
+		`type commandSummary struct{execute func()}`,
+		`type commandSummary = commandDefinition`,
 		`var root=*owner`,
 	} {
 		root := t.TempDir()
@@ -2110,7 +2115,7 @@ command:=j.EndRead(err)
 prior,priorTask:=a.commands.active,a.commands.activeTask
 a.commands.active,a.commands.activeTask=nil,nil
 if command!=nil { a.commands.active,a.commands.activeTask=command.Execution,command }
-defer func(){if command!=nil{command.Finish(appliedTaskResult(j,id,err))};a.commands.active,a.commands.activeTask=prior,priorTask}()
+defer func(){if command!=nil{command.Finish(cmdexec.AppliedTaskResult(j,id,err))};a.commands.active,a.commands.activeTask=prior,priorTask}()
 resultCallback:=j.TakeObserver()
 `+tc.after+`
 }`)
@@ -2130,6 +2135,11 @@ func TestExecutionValuesHaveOneLookupAndNamedWriters(t *testing.T) {
 		{"auxiliary_commands.go", `func auxiliaryOf(e *cmdexec.Execution) *auxiliaryIntent { return cmdexec.ValueOf[auxiliaryIntent](e) }`, ""},
 		{"helper.go", `func auxiliaryOf(e *cmdexec.Execution) *auxiliaryIntent { return cmdexec.ValueOf[auxiliaryIntent](e) }`, "lookup does more than read"},
 		{"auxiliary_commands.go", `func auxiliaryOf(e *cmdexec.Execution) *auxiliaryIntent { run(e); return cmdexec.ValueOf[auxiliaryIntent](e) }`, "lookup does more than read"},
+		{"file_selection_execution.go", `func (a *App)fileRequestState(){_=cmdexec.ValueOf[body.Selection](e)}`, ""},
+		{"file_selection_execution.go", `func (a *App)fileRequestState(){_=cmdexec.ValueOf[body.Selection](other)}`, "read outside its lookup"},
+		{"file_selection_execution.go", `func (a *App)fileRequestState(){_=cmdexec.ValueOf[body.Selection]}`, "read outside its lookup"},
+		{"file_selection_execution.go", `func (a *App)fileRequestState(){_=cmdexec.ValueOf[other.Selection](e)}`, "read outside its lookup"},
+		{"file_selection_execution.go", `func (a *App)helper(){_=cmdexec.ValueOf[body.Selection](e)}`, "read outside its lookup"},
 		{"helper.go", `func helper(e *cmdexec.Execution) { _ = cmdexec.ValueOf[auxiliaryIntent](e) }`, "read outside its lookup"},
 		{"helper.go", `func helper(e *cmdexec.Execution) { e.Attach(&auxiliaryIntent{}) }`, "changed outside its owner"},
 		{"helper.go", `func helper(e *cmdexec.Execution) { keep := e.Attach; keep(nil) }`, "changed outside its owner"},

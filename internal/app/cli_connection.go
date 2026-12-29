@@ -17,7 +17,8 @@ func (a *App) cliInstance() (string, error) {
 	return a.collaboration.store.PublicIdentity()
 }
 
-func (a *App) executeCLI(req automation.Request) automation.Response {
+func (port cliService) executeCLI(req automation.Request) automation.Response {
+	a := port.window
 	instance, err := a.cliInstance()
 	if err != nil {
 		return cli.Failure("instance_unavailable", err)

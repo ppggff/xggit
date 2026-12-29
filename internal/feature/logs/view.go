@@ -434,3 +434,20 @@ func RecordColor(darkTheme bool, kind string) string {
 	}
 	return colors[kind]
 }
+
+// CheckInput allows the query and only the two reader inputs carried by
+// this particular frame. A hidden reader has no valid empty input key.
+func (p Panel) CheckInput(key string) error {
+	d := p.Model.Detail()
+	if key == logview.QueryKey || key != "" && (key == d.FindKey || key == d.GoToKey) {
+		return nil
+	}
+	return fmt.Errorf("未知日志输入组件")
+}
+
+func CheckSource(source string) error {
+	if !slices.Contains([]string{"button", "menu", "shortcut", "internal"}, source) {
+		return fmt.Errorf("未知日志事件来源")
+	}
+	return nil
+}

@@ -5,7 +5,6 @@ package app
 
 import (
 	"fmt"
-	"slices"
 
 	"github.com/egoist/mygo/ui"
 
@@ -55,8 +54,6 @@ func (a *App) welcomeFrame(c *ui.Context) connectionFrame {
 	return f
 }
 
-var profileActions = []connectionview.ActionKind{connectionview.ConfigureProfile, connectionview.ProbeProfile, connectionview.RemoveProfile}
-
 // catalogFrame draws the management window: one section for the repositories and
 // two for the shared profiles, which belong to the connections.
 func (a *App) catalogFrame(c *ui.Context) connectionFrame {
@@ -66,34 +63,26 @@ func (a *App) catalogFrame(c *ui.Context) connectionFrame {
 	v.Reading, v.InteractionError = a.catalog.Reading(a.catalogHost()), a.catalogProblem()
 	v.QueryLifetime = a.textLifetime("catalog/query")
 	v.Job = a.connectionJob(c, &f, "catalog-management", a.catalog.Slot())
-	shown, session, store := a.catalog.State.Shown(), a.catalog.State.Session(), a.catalog.Store()
+	f.current = a.catalog.WindowGuard(v.Reading.Version)
 	draftToken := func() string { return a.catalog.DraftToken(f.run, v.Target) }
-	servers := connections.Known(a.prefs.SSHProfiles)
 	var drawing catalog.Drawing
-	if shown.ListsProfiles() {
-		kind, target := shown.Profile()
-		key := connectionform.Key(kind, target)
-		draftToken = func() string { return a.draftFormState("profile", key).Token }
+	if profile, ok := a.catalog.State.Shown().ProfileTarget(); ok {
+		kind, target := profile.Kind, profile.Target
+		draftToken = func() string { return a.draftFormState("profile", profile.Key).Token }
 		editor := a.connections.Profiles(b, &v, a.catalog.Snapshot(), connections.ProfileInput{
 			Kind: kind, Target: target, Draft: a.catalog.Profile(kind, target), Saved: a.catalog.FreshProfile(kind, target),
-			Token: draftToken(), Query: shown.Query, Selected: shown.ProfileSelected == key,
+			Token: draftToken(), Query: profile.Query, Selected: profile.Selected,
 		})
 		drawing = catalog.Profiles(editor.Rows, editor.Sources)
 	} else {
-		drawing = a.catalog.Editor(b, &v, f.run, catalog.WindowInput{Opened: a.openSources(), Servers: servers})
+		drawing = a.catalog.Editor(b, &v, f.run, catalog.WindowInput{Opened: a.openSources(), Servers: connections.Known(a.prefs.SSHProfiles)})
 	}
 	drawing, f.model = drawing.Frame(b, v, a.connectionIcons(c))
-	f.current = func() error {
-		if !a.catalog.Current(session, store, v.Reading.Version) {
-			return fmt.Errorf("仓库管理窗口已变化")
-		}
-		return nil
-	}
 	f.tokens = func() connectionform.Tokens {
 		return connectionform.Tokens{Panel: a.catalogToken(), Draft: draftToken()}
 	}
 	f.order = func(tokens connectionform.Tokens, action connectionui.Action) (connectionform.Order, error) {
-		if slices.Contains(profileActions, action.Kind) {
+		if connections.ProfileAction(action.Kind) {
 			return connections.ProfileOrder(v, a.catalog.Profile(v.ProfileKind, v.Target), tokens, action)
 		}
 		return a.catalog.Order(drawing, tokens, action)

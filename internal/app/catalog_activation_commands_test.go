@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"xggit/internal/feature/catalog"
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
@@ -164,7 +165,9 @@ func TestCatalogActivationPrimaryFailureRetainsActualInstallAndPanel(t *testing.
 	reading.Pages[0].Kind = "blame"
 	reading.Pages[0].SourceRev = p.repo.Head
 	reading.Pages[0].CurrentPath = "file-that-does-not-exist"
-	a.sourceReadings[catalogSessionKey(ref)] = reading
+	inactive := a.sourceReadings.Capture()
+	inactive[catalog.SessionKey(ref)] = reading
+	a.sourceReadings.Install(inactive)
 	openCatalogWindow(t, a)
 	q := fileSelectionQueue(a)
 	r := waitReadLifecycle(t, a, q, a.ExecuteUICommand(a.pageCommandRequest("catalog.activate", `{"repository":"`+ref.SourceID+`"}`)))
@@ -406,7 +409,9 @@ func TestCatalogActivationSearchIdentityIsNotAppliedSearchSuccess(t *testing.T) 
 			if mode == "unapplied" {
 				page.SearchApplied, page.AppliedSearch = false, ""
 			}
-			a.sourceReadings[catalogSessionKey(ref)] = saved
+			inactive := a.sourceReadings.Capture()
+			inactive[catalog.SessionKey(ref)] = saved
+			a.sourceReadings.Install(inactive)
 			openCatalogWindow(t, a)
 			q := fileSelectionQueue(a)
 			r := a.ExecuteUICommand(a.pageCommandRequest("catalog.activate", `{"repository":"`+ref.SourceID+`"}`))

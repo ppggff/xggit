@@ -278,7 +278,7 @@ func TestASourceOpensWhereItWasReadLast(t *testing.T) {
 		t.Error("remembers what nobody has closed", at, reading)
 	}
 	ref, _ := a.catalog.Snapshot().Resolve(source)
-	a.sourceReadings = map[string]savedSession{catalogSessionKey(ref): saved}
+	a.sourceReadings.Install(map[string]savedSession{catalog.SessionKey(ref): saved})
 	if at, reading := opens(); at != linked || !reading {
 		t.Error("leaves the worktree of a source that was closed", at, reading)
 	}

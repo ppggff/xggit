@@ -165,7 +165,7 @@ func testCLIHistorySearchRoundTrip(t *testing.T, frames bool) {
 		if !p.scan.tracking.Stopped() || stop.Status != "canceled" || stop.Index != 0 || stop.Target != nil || literal && stop.Count != 1 {
 			t.Fatal("missing canceled state", stop)
 		}
-		original, serial, row, receipt, roots := p.timeline.Find(), p.historyRevealSerial, p.historyRevealIndex, a.automation.ui.search, a.commands.Len()
+		original, serial, row, receipt, roots := p.timeline.Find(), p.historyRevealSerial, p.historyRevealIndex, a.automation.ui.Search(), a.commands.Len()
 		for _, direction := range []string{"next", "previous"} {
 			for _, ms := range []int{0, 5000} {
 				call("cli.ui.find", automation.UIRequest{View: stop.ViewToken, Find: &automation.UIFindRequest{Action: direction}}, ms, "search_canceled")
@@ -175,7 +175,7 @@ func testCLIHistorySearchRoundTrip(t *testing.T, frames bool) {
 				t.Fatal("direct movement was not rejected", r.Status, r.Error)
 			}
 		}
-		if p.timeline.Find() != original || p.historyRevealSerial != serial || p.historyRevealIndex != row || a.automation.ui.search != receipt || a.commands.Len() != roots || a.historyWake != nil || p.scan.task.Busy {
+		if p.timeline.Find() != original || p.historyRevealSerial != serial || p.historyRevealIndex != row || a.automation.ui.Search() != receipt || a.commands.Len() != roots || a.historyWake != nil || p.scan.task.Busy {
 			t.Fatal("rejected navigation changed the cursor, scroll, receipt or task")
 		}
 		retry := run("", "retry", "", "", "")
@@ -216,11 +216,11 @@ func testCLIHistorySearchRoundTrip(t *testing.T, frames bool) {
 	if !bad.Ready || !strings.Contains(string(bad.Data), `"status":"failed"`) || !strings.Contains(string(bad.Data), `"canRetry":true`) {
 		t.Fatal("failed scan", string(bad.Data))
 	}
-	failedReceipt := a.automation.ui.search
+	failedReceipt := a.automation.ui.Search()
 	for _, direction := range []string{"previous", "next"} {
 		call("cli.ui.find", automation.UIRequest{Find: &automation.UIFindRequest{Action: direction}}, 5000, "search_failed")
 	}
-	if a.automation.ui.search != failedReceipt || p.historyLocate().Status != "failed" {
+	if a.automation.ui.Search() != failedReceipt || p.historyLocate().Status != "failed" {
 		t.Fatal("movement replaced failed search")
 	}
 	run("", "set", "/message First", "", "")
@@ -502,13 +502,13 @@ func TestCLIInvalidLocatePreservesScrolledView(t *testing.T) {
 	if find.Query != "/message Sample OR" || find.Current == "" || pos.Row == 0 || p.historyLocate().Status != "invalid" {
 		t.Fatal(find, pos)
 	}
-	serial, intent, count := p.historyRevealSerial, p.historyFindIntent, a.commands.Len()
-	revision, receipt := a.automation.ui.findRevision, a.automation.ui.search
+	serial, intent, count := p.historyRevealSerial, p.findVersions.Intent(), a.commands.Len()
+	revision, receipt := a.automation.ui.FindRevision(), a.automation.ui.Search()
 	assertStill := func() {
 		t.Helper()
 		tt.Frame()
-		if p.timeline.Find() != find || p.historyViewportPosition() != pos || p.historyRevealSerial != serial || p.historyFindIntent != intent ||
-			a.commands.Len() != count || a.automation.ui.findRevision != revision || a.automation.ui.search != receipt {
+		if p.timeline.Find() != find || p.historyViewportPosition() != pos || p.historyRevealSerial != serial || p.findVersions.Intent() != intent ||
+			a.commands.Len() != count || a.automation.ui.FindRevision() != revision || a.automation.ui.Search() != receipt {
 			t.Fatalf("invalid movement changed view: row %d to %d, reveal %d to %d", pos.Row, p.historyViewportPosition().Row, serial, p.historyRevealSerial)
 		}
 	}

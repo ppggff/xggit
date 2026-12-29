@@ -123,7 +123,7 @@ func (v *Selection) Apply(h Host, e *cmdexec.Execution) error {
 	if !v.guard.Matches(v.live()) {
 		return fmt.Errorf("历史目标已失效")
 	}
-	return h.FileSelection().BeginFile(e, v.path, v.ready)
+	return h.FileSelection().BeginFile(e, v)
 }
 
 // SelectionInput contains the read-only list and Git services used by one task.

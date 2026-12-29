@@ -9,37 +9,33 @@ import (
 	"xggit/internal/pagekind"
 )
 
-func prepareIdentitySearch(s *session, source *page, co gitread.Commit, kind string, newTab bool) *page {
-	if !newTab {
-		_, text := history.Identity(co, kind)
-		showIdentitySearch(source, kind, text)
-		return source
+func prepareIdentitySearch(s *session, source *page, co gitread.Commit, kind string, newTab bool, submitted *string) (*page, gitread.Query) {
+	p := source
+	var text string
+	if newTab {
+		tab := source.timeline.IdentityTab(co, kind, source.Kind(), source.repo, s.refs, s.worktrees, func() string { return codeSearchRevision(s, source) })
+		p = newPage(source.repo, tab.Title, pagekind.Revision)
+		p.timeline = p.timeline.ForIdentity(tab.Scope, tab.Tips)
+		if tab.File {
+			p.installPageState(p.WithKind(pagekind.File).WithPath(tab.Path).WithRevision(source.SourceRevision()))
+		}
+		text = tab.Text
+	} else {
+		_, text = history.Identity(co, kind)
 	}
-	tab := source.timeline.IdentityTab(co, kind, source.Kind(), source.repo, s.refs, s.worktrees, func() string { return codeSearchRevision(s, source) })
-	p := newPage(source.repo, tab.Title, pagekind.Revision)
-	p.timeline = p.timeline.ForIdentity(tab.Scope, tab.Tips)
-	if tab.File {
-		p.installPageState(p.WithKind(pagekind.File).WithPath(tab.Path).WithRevision(source.SourceRevision()))
-	}
-	showIdentitySearch(p, kind, tab.Text)
-	return p
+	draft, q := history.IdentityInputs(p.timeline.Draft(), p.conditionBase(), kind, text, submitted)
+	p.timeline = p.timeline.WithDraft(draft)
+	p.requestSearchRecord()
+	return p, q
 }
 
-// showIdentitySearch fills the search field and returns the query to read.
-func showIdentitySearch(p *page, kind, text string) gitread.Query {
-	q := history.IdentityQuery(p.conditionBase(), kind, text)
-	p.timeline = p.timeline.WithDraft(p.timeline.Draft().Show(q))
-	p.recordSearch = true
-	return q
-}
 func (a *App) applyIdentitySearch(s *session, source *page, args history.Plan) {
 	kind, co, newTab := args.IdentityRequest()
 	var p *page
 	var q gitread.Query
 	if newTab {
-		p = prepareIdentitySearch(s, source, co, kind, true)
-		q = showIdentitySearch(p, kind, *args.Query)
-		p.recordHistoryVisit = p.Kind() == pagekind.Revision
+		p, q = prepareIdentitySearch(s, source, co, kind, true, args.Query)
+		p.nextHistory.Opened(p.Kind())
 		if !a.addPage(s, p) {
 			return
 		}
@@ -48,8 +44,7 @@ func (a *App) applyIdentitySearch(s *session, source *page, args history.Plan) {
 		after := before
 		after.Phase = "identity-search-requested"
 		if !a.publishReadLifecycle(a.commands.active, "history.inputs.applied", before, after, func() {
-			p = prepareIdentitySearch(s, source, co, kind, false)
-			q = showIdentitySearch(p, kind, *args.Query)
+			p, q = prepareIdentitySearch(s, source, co, kind, false, args.Query)
 		}) {
 			return
 		}

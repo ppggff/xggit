@@ -2,6 +2,7 @@ package app
 
 import (
 	"testing"
+	"xggit/internal/operation"
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/feature/catalog"
@@ -51,7 +52,7 @@ func openCatalogWindow(t *testing.T, a *App) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	e, err := prepared.start(cmdexec.Result{Version: UICommandSchema, RequestID: newCommandRequestID(), CommandID: catalog.OpenCommand})
+	e, err := prepared.start(cmdexec.Result{Version: UICommandSchema, RequestID: operation.Token(), CommandID: catalog.OpenCommand})
 	if err != nil {
 		t.Fatal(err)
 	}

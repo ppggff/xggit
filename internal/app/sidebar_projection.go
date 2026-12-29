@@ -50,7 +50,7 @@ func (a *App) sidebarProjection(c *ui.Context, owner *session) sidebarFrame {
 		Owner: owner.repo, Page: f.page.repo, State: f.page.sidebar, Reading: f.page.sideReading,
 		Locale: c.Locale(), Scope: scope, Explanation: explanation, Dynamic: f.page.dynamicReferences(),
 		Stars: a.prefs.Stars[owner.repo.Identity()],
-	}, sidebar.Decoration{Text: localeText([]string{c.Locale()}), Includes: func(name string) bool { return page.timeline.Includes(name) },
+	}, sidebar.Decoration{Text: english.Text([]string{c.Locale()}), Includes: func(name string) bool { return page.timeline.Includes(name) },
 		Excludes: func(name string) bool { return page.timeline.Excludes(name) },
 	}, func(v navigationview.Sidebar) navigationview.Snapshot {
 		return a.navigationModel(c, navigationview.Values{Sidebar: v})

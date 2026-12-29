@@ -11,9 +11,9 @@ import (
 func validateHistoryConfiguration(id string, args history.Plan, s *session, p *page) error {
 	if p == nil {
 		var kind pagekind.Kind
-		return (history.State{}).ValidateConfiguration(id, args.Target, kind, false, localeText(nil))
+		return (history.State{}).ValidateConfiguration(id, args.Target, kind, false, english.Text(nil))
 	}
-	return p.timeline.ValidateConfiguration(id, args.Target, p.Kind(), p.restoreUnfinished(), localeText(nil))
+	return p.timeline.ValidateConfiguration(id, args.Target, p.Kind(), p.restoreUnfinished(), english.Text(nil))
 }
 
 func (a *App) applyHistoryConfiguration(v *readLifecycleIntent) error {

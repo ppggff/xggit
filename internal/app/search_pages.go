@@ -4,8 +4,6 @@ package app
 // position to the target page.
 
 import (
-	"fmt"
-
 	"xggit/internal/feature/history"
 
 	"xggit/internal/cmdexec"
@@ -101,19 +99,11 @@ func (p *page) captureSearchComponentPose() {
 
 // savedSearchTarget is what a saved page searches for, and where it was read.
 func savedSearchTarget(v *savedPage) search.Target {
-	text, regexp := v.AppliedSearch, v.AppliedSearchRegexp
-	if v.Inputs == nil {
-		text, regexp = v.SearchText, v.SearchRegexp
-		if text == "" {
-			text = v.Query.Text
-		}
-	}
-	target := search.Target{Query: search.Query{Text: text, Regexp: regexp}}
+	var place *search.Saved
 	if v.Reading != nil {
-		place := v.Reading.savedMatches
-		target.Place = &place
+		place = &v.Reading.savedMatches
 	}
-	return target
+	return v.savedSearch.RestoredTarget(v.Inputs != nil, search.Query{Text: v.SearchText, Regexp: v.SearchRegexp}, v.Query.Text, place)
 }
 
 // saveWaitingSearch keeps that a page was saved without a place, so that it
@@ -133,18 +123,15 @@ func (a *App) searchColumnsState(p *page) *feature.ColumnsState {
 
 // selectedSearchTab shows the selected matches on a page of their own.
 func (a *App) selectedSearchTab(s *session, p *page) {
-	hits, query := p.search.MarkedMatches(), p.search.Query()
-	if len(hits) == 0 {
+	subset, results, ok := p.search.SelectedResults()
+	if !ok {
 		return
 	}
-	subset := make([]searchread.Target, 0, len(hits))
-	for _, hit := range hits {
-		subset = append(subset, searchread.Target{Path: hit.Path, Line: hit.Line})
-	}
+	query := results.Query()
 	q := newPage(p.repo, "", pagekind.Search)
 	q.installPageState(q.WithRevision(p.SourceRevision()))
 	q.installTimeline(q.timeline.WithDraft(q.timeline.Draft().WithText(query.Text).WithRegexp(query.Regexp)))
-	q.fillResults(subset, search.ResultsOf(query, searchread.Result{Hits: hits, Index: searchread.Index(hits)}))
+	q.fillResults(subset, results)
 	if !a.addPage(s, q) {
 		return
 	}
@@ -169,14 +156,12 @@ func (a *App) resolveSearchStep(args history.Plan) (*session, search.Host, featu
 	if err != nil || target.page == nil || target.page.Kind() != pagekind.Search {
 		return nil, nil, nil, nil
 	}
-	if a.workspaceModalOpen() {
-		return nil, nil, nil, fmt.Errorf("请先关闭当前面板")
-	}
-	if a.closing {
-		return nil, nil, nil, fmt.Errorf("应用正在关闭")
+	step, err := search.ResultStep(a.workspaceModalOpen(), a.closing, args.Direction, args.ProjectionToken, args.SelectionToken)
+	if err != nil {
+		return nil, nil, nil, err
 	}
 	h := target.searchHost()
-	intent, err := search.Step(h, search.StepRequest{Previous: args.Direction == "previous", ProjectionToken: args.ProjectionToken, SelectionToken: args.SelectionToken})
+	intent, err := search.Step(h, step)
 	return target.owner, h, intent, err
 }
 

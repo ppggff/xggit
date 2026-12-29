@@ -30,7 +30,7 @@ func TestUndoCoordinatorBindsOnlyTheExpectedTaskOwner(t *testing.T) {
 					continue
 				}
 				r := wait(a.ExecuteUICommand(a.pageCommandRequest(id, "{}")))
-				if r.Status != "completed" || s.undoRun.current != nil || s.undoRun.busy || s.undoRun.cancel != nil || s.undo.Len(true) != 1 {
+				if r.Status != "completed" || s.undoRun.current != nil || s.undoRun.progress.Busy() || s.undoRun.cancel != nil || s.undo.Len(true) != 1 {
 					t.Fatal("ownership outlived command", r.Status, r.Error)
 				}
 			}

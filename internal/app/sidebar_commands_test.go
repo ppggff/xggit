@@ -161,7 +161,7 @@ func TestSidebarIntentRejectsReplacedOwnersAndChangedProjection(t *testing.T) {
 				t.Fatal(err)
 			}
 			prepared := prepareFeatureIntent("tree.expand", availabilityContext{App: a, owner: s, page: s.current()}.sidebarHost(), intent, commandInvocation{})
-			e, err := prepared.start(cmdexec.Result{Version: 1, RequestID: newCommandRequestID(), CommandID: "tree.expand"})
+			e, err := prepared.start(cmdexec.Result{Version: 1, RequestID: operation.Token(), CommandID: "tree.expand"})
 			if err != nil {
 				t.Fatal(err)
 			}

@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"xggit/internal/feature/catalog"
 
 	"xggit/internal/cmdkernel"
 	"xggit/internal/workspacenav"
@@ -75,10 +76,10 @@ func TestCatalogClosingSnapshotPersistsBeforePublicationAndRestart(t *testing.T)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if a.sessions.Len() != 1 || cmdkernel.Key(a.prefs) != before || len(a.sourceReadings) != 0 {
+	if a.sessions.Len() != 1 || cmdkernel.Key(a.prefs) != before || len(a.sourceReadings.Capture()) != 0 {
 		t.Fatal("close preparation published state")
 	}
-	if len(plan.state.Sessions) != 0 || plan.state.ActiveRepo != "" || plan.state.SourceReadings[catalogSessionKey(ref)].Pages[0].Inputs.Text != p.timeline.Draft().Text() {
+	if len(plan.state.Sessions) != 0 || plan.state.ActiveRepo != "" || plan.state.SourceReadings[catalog.SessionKey(ref)].Pages[0].Inputs.Text != p.timeline.Draft().Text() {
 		t.Fatal("close snapshot lost source reading")
 	}
 	if err = a.persistCatalogClosingSnapshot(plan); err != nil {
@@ -89,7 +90,7 @@ func TestCatalogClosingSnapshotPersistsBeforePublicationAndRestart(t *testing.T)
 	}
 	a.installCatalogClosingSnapshot(plan)
 	releaseCatalogClosedSessions(plan)
-	if a.sessions.Len() != 0 || a.prefs.ActiveRepo != "" || a.sourceReadings[catalogSessionKey(ref)].Pages[0].Inputs.Text != p.timeline.Draft().Text() {
+	if a.sessions.Len() != 0 || a.prefs.ActiveRepo != "" || a.sourceReadings.Capture()[catalog.SessionKey(ref)].Pages[0].Inputs.Text != p.timeline.Draft().Text() {
 		t.Fatal("close model did not consume prepared snapshot")
 	}
 	a.catalog.Store().Close()
@@ -98,7 +99,7 @@ func TestCatalogClosingSnapshotPersistsBeforePublicationAndRestart(t *testing.T)
 	b.load()
 	catalogLoadForTest(t, b)
 	b.restorePanels()
-	if len(b.prefs.OpenSessions) != 0 || b.commands.Count() != 0 || b.catalog.Slot().Busy || b.openJob.Busy || b.sourceReadings[catalogSessionKey(ref)].Pages[0].Inputs.Text != "closed but unsent reading" {
+	if len(b.prefs.OpenSessions) != 0 || b.commands.Count() != 0 || b.catalog.Slot().Busy || b.openJob.Busy || b.sourceReadings.Capture()[catalog.SessionKey(ref)].Pages[0].Inputs.Text != "closed but unsent reading" {
 		t.Fatal("closed reading restarted as a pending action or was lost")
 	}
 }
@@ -138,7 +139,7 @@ func TestCatalogClosingSnapshotSaveFailuresKeepOpenScene(t *testing.T) {
 			before := cmdkernel.Key(a.prefs)
 			err = a.persistCatalogClosingSnapshot(plan)
 			failure, ok := err.(*configurationWriteError)
-			if !ok || failure.code != expected || a.sessions.Len() != 1 || a.current() != s || cmdkernel.Key(a.prefs) != before || len(a.sourceReadings) != 0 {
+			if !ok || failure.code != expected || a.sessions.Len() != 1 || a.current() != s || cmdkernel.Key(a.prefs) != before || len(a.sourceReadings.Capture()) != 0 {
 				t.Fatal("failed close changed the live scene", err)
 			}
 			// Restore the last-good file and prove it still describes the open scene.

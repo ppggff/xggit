@@ -205,11 +205,9 @@ page.avatars avatars content -
 page.avatarJob avatars runtime -
 page.historySource history runtime -
 page.referenceJob history runtime -
-page.retryHistory history runtime -
 page.queries page state FailedQuery,RequestedQuery
 page.historyPageState history runtime -
 page.inputsRestored history state -
-page.recordHistoryVisit history state -
 page.relatedOrigin history state RelatedOrigin
 page.commandInstance page runtime -
 page.primaryJob page runtime -
@@ -220,13 +218,11 @@ page.primaryReady page runtime -
 page.refreshPending page runtime -
 page.sourceJob page runtime -
 page.pageState page state -
-page.recordSearch history state -
-page.resultIdentity app derived -
+page.resultIdentity pages derived -
 page.search search state SearchApplied,AppliedSearch,AppliedSearchRegexp,SearchSubset,Reading.Matches,Reading.MatchesAnchor,Reading.MatchRow,Reading.MatchTarget,Reading.MatchSelected,Reading.MatchSelectedTargets,Reading.SearchX,Reading.SearchY
 page.searchJob search runtime -
 page.searchPanel search state Inputs.SearchRecordsOpen,Inputs.SearchRecordsFilter
 page.searchSource search runtime -
-page.searchAdvance history state -
 page.sidebarRefOrder sidebar derived -
 page.sidebarRows sidebar derived -
 page.sidebarRowsProjection sidebar derived -
@@ -252,6 +248,7 @@ pageState.repo page state Path
 pageState.State.notice page state Notice
 pageState.State.title page state Title
 historyPageState.timeline history state SearchKind,SearchText,SearchRegexp,Inputs.Text,Inputs.Kind,Inputs.Regexp,Inputs.EditingTerm,Inputs.FilterDraft,Inputs.Follow,Query,Inputs.Path,Inputs.Since,Inputs.Until,Inputs.Filters,LoadedCount,Selected,TopCommit,AppliedFilter,Inputs.ConditionsHidden,Inputs.FiltersOpen,Folds,Included,Hidden,ReferenceMode,Inputs.Find,Reading.HistoryCursor,Reading.History,Reading.GraphX,Reading.ConditionX,Reading.ConditionY
+historyPageState.nextHistory history runtime -
 historyPageState.filterProgress history runtime -
 historyPageState.historyIndex history runtime -
 historyPageState.loadedFilter history derived -
@@ -262,7 +259,7 @@ historyPageState.filterRunning history runtime -
 historyPageState.graphViewport history runtime -
 historyPageState.historyConditionReadingVersion history runtime -
 historyPageState.historyFindReveal history runtime -
-historyPageState.historyFindRevision history runtime -
+historyPageState.findVersions history runtime -
 historyPageState.historyMatchers history derived -
 historyPageState.historyFocusSerial history runtime -
 historyPageState.historyGraphReadingVersion history runtime -
@@ -271,7 +268,6 @@ historyPageState.historyRevealAlign history runtime -
 historyPageState.historyRevealIndex history runtime -
 historyPageState.historyRevealSerial history runtime -
 historyPageState.scan history runtime -
-historyPageState.historyFindIntent history runtime -
 historyPageState.locateConditions history derived -
 detailSlot.shown detail derived -
 detailSlot.PendingDetail detail runtime -

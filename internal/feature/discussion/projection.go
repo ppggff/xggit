@@ -111,7 +111,7 @@ type ListCache struct {
 }
 
 // Copy mutable collections at the UI boundary, never lend the cached model to UI.
-func copyCollaborationList(dst *collaborationview.Model, src collaborationview.Model) {
+func copyCollaborationList(dst, src *collaborationview.Model) {
 	dst.Entries = slices.Clone(src.Entries)
 	dst.Todos = slices.Clone(src.Todos)
 	for i := range dst.Todos {

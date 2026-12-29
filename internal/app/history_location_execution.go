@@ -6,7 +6,6 @@ package app
 import (
 	"context"
 	"fmt"
-	"xggit/internal/preferences"
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
@@ -14,6 +13,7 @@ import (
 	"xggit/internal/feature/history"
 	"xggit/internal/gitread"
 	"xggit/internal/pagekind"
+	"xggit/internal/preferences"
 
 	"github.com/egoist/mygo/ui"
 )
@@ -240,7 +240,7 @@ func (a *App) publishHistoryLocation(e *cmdexec.Execution, prepared history.Loca
 				v.focus = a.navigationFocus()
 			}
 			if outside {
-				destination.installPageState(destination.WithNotice("此页显示目标提交及其祖先；原历史筛选条件已保留。"))
+				destination.installPageState(destination.WithNotice(history.OutsideNotice))
 			}
 			if !prepared.KeepWindow {
 				if metadata != nil {

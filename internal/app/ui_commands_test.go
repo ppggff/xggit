@@ -9,6 +9,7 @@ import (
 	"unicode"
 	"xggit/internal/feature/pages"
 	undostack "xggit/internal/feature/undo"
+	"xggit/internal/operation"
 
 	"xggit/internal/bookmark"
 	"xggit/internal/cmdexec"
@@ -29,7 +30,7 @@ func testUICommandExecution(t *testing.T, id string) *cmdexec.Execution {
 
 func testCommandWithIntent(t *testing.T, id string, intent any) *cmdexec.Execution {
 	t.Helper()
-	result := cmdexec.Result{Version: 1, RequestID: newCommandRequestID(), CommandID: id}
+	result := cmdexec.Result{Version: 1, RequestID: operation.Token(), CommandID: id}
 	k, err := cmdkernel.New(context.Background(), cmdkernel.Start{ExecutionID: result.RequestID, CommandID: id})
 	if err != nil {
 		t.Fatal(err)

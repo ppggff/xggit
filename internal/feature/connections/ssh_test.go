@@ -2,13 +2,16 @@ package connections
 
 import (
 	"errors"
+	"iter"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/connectionform"
+	"xggit/internal/connectionview"
 	"xggit/internal/feature"
 	"xggit/internal/featuretest"
 	"xggit/internal/gitread"
@@ -206,7 +209,7 @@ func TestGuideOpensForTheWindowThatAsked(t *testing.T) {
 func TestOpenedServerIsRememberedOnce(t *testing.T) {
 	h := newHost(t)
 	alpha := gitread.SSHConfig{Host: "alpha", Git: "git"}
-	changes, install, err := Remember(h, alpha)
+	changes, install, err := prepareServer(h, alpha)
 	if err != nil || len(changes) != 1 || len(h.settings.servers) != 0 {
 		t.Fatal(changes, err, h.settings.servers)
 	}
@@ -218,12 +221,12 @@ func TestOpenedServerIsRememberedOnce(t *testing.T) {
 	if !sameServers(h.settings.servers, map[string]gitread.SSHConfig{alpha.ID(): alpha}) {
 		t.Error(h.settings.servers)
 	}
-	if changes, install, err = Remember(h, alpha); changes != nil || install != nil || err != nil || h.settings.writes != 1 {
+	if changes, install, err = prepareServer(h, alpha); changes != nil || install != nil || err != nil || h.settings.writes != 1 {
 		t.Error("saved what is saved", changes, err)
 	}
 	old := h.settings.servers
 	h.settings.refuses = errDisk
-	if changes, _, err = Remember(h, gitread.SSHConfig{Host: "beta"}); err == nil || changes != nil || !reflect.DeepEqual(old, h.settings.servers) || len(old) != 1 {
+	if changes, _, err = prepareServer(h, gitread.SSHConfig{Host: "beta"}); err == nil || changes != nil || !reflect.DeepEqual(old, h.settings.servers) || len(old) != 1 {
 		t.Error("changed the servers in use", changes, err)
 	}
 	var hosts []string
@@ -302,5 +305,79 @@ func TestTestOfAServerRunsWithItsConfiguration(t *testing.T) {
 	s.Release()
 	if c := v.(*connecting); c.binding != nil || c.config != (gitread.SSHConfig{}) {
 		t.Error("kept", c.binding, c.config)
+	}
+}
+
+func TestOpenedTargetAndSavedPublicationRemainBound(t *testing.T) {
+	fact := feature.LifecycleSummary{Repository: "/repo", Location: "/tree", PageID: "p"}
+	effect := cmdkernel.Effect{Kind: "repository.worktree.applied", After: cmdkernel.Target{Facts: cmdkernel.Facts{feature.LifecycleFact.Of(&fact)}}}
+	v, ok := OpenedPage(effect, "/repo", "/tree")
+	if !ok || v.Page("other") || !v.Page("p") || v.Matches(nil) || v.Matches(&gitread.Repo{Common: "/repo", Path: "/other"}) || !v.Matches(&gitread.Repo{Common: "/repo", Path: "/tree"}) {
+		t.Fatal("lost repository, worktree or page")
+	}
+	if _, ok := OpenedPage(effect, "/repo", "/other"); ok {
+		t.Fatal("wrong tree")
+	}
+	if _, ok := OpenedPage(effect, "/other", "/tree"); ok {
+		t.Fatal("wrong repo")
+	}
+	effect.Kind = "repository.started"
+	if _, ok := OpenedPage(effect, "/repo", "/tree"); ok {
+		t.Fatal("not installed")
+	}
+	h := newHost(t)
+	cfg := gitread.SSHConfig{Host: "alpha", Git: "git"}
+	h.settings.refuses = errDisk
+	if fail := Remember(h, cfg, nil); fail == nil || fail.Code != "settings_save_failed" {
+		t.Fatal(fail)
+	}
+	h.settings.refuses = nil
+	if fail := Remember(h, cfg, func([]cmdkernel.Effect, func()) error { return errDisk }); fail == nil || fail.Code != "publication_failed" || len(h.settings.servers) > 0 {
+		t.Fatal(fail)
+	}
+	if fail := Remember(h, cfg, func(effects []cmdkernel.Effect, install func()) error {
+		if len(effects) != 1 || len(h.settings.servers) > 0 {
+			t.Fatal("premature install")
+		}
+		install()
+		return nil
+	}); fail != nil || len(h.settings.servers) != 1 {
+		t.Fatal(fail)
+	}
+	if fail := Remember(h, cfg, nil); fail != nil {
+		t.Fatal(fail)
+	}
+	if !ProfileAction(connectionview.ConfigureProfile) || !ProfileAction(connectionview.ProbeProfile) || !ProfileAction(connectionview.RemoveProfile) || ProfileAction(connectionview.SelectRow) {
+		t.Fatal("route")
+	}
+}
+
+func TestOpenedTargetsRespectWorktreesAndWorkspaceOrder(t *testing.T) {
+	receipt := OpeningReceipt{repository: "/repo", location: "/work", page: "wanted"}
+	repo := &gitread.Repo{Common: "/repo", Path: "/work"}
+	repos := []*gitread.Repo{nil, {Common: "/repo", Path: "/other"}, repo, repo, repo}
+	pages := [][]int{nil, nil, {1, 2, 3}, {1}, {3}}
+	match := OpenedTargets(receipt, slices.All([]int{0, 1, 2, 3, 4}), func(i int) *gitread.Repo { return repos[i] }, func(i int) iter.Seq2[int, int] {
+		if i < 2 {
+			t.Fatal("inspected another worktree", i)
+		}
+		return slices.All(pages[i])
+	}, func(page int) string {
+		if page == 1 {
+			return "another"
+		}
+		return "wanted"
+	})
+	var got [][2]int
+	for owner, page := range match {
+		got = append(got, [2]int{owner, page})
+	}
+	if !slices.Equal(got, [][2]int{{2, 2}, {4, 3}}) {
+		t.Fatal(got)
+	}
+	calls := 0
+	match(func(s, p int) bool { calls++; return false })
+	if calls != 1 {
+		t.Fatal(calls)
 	}
 }

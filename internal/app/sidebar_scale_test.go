@@ -36,7 +36,7 @@ func BenchmarkSidebarReferencePages(b *testing.B) {
 		a, s := sidebarScaleFixture(8)
 		b.ReportAllocs()
 		for b.Loop() {
-			s.references = sessionReferences{}
+			s.references = sidebar.ReferenceCache{}
 			for _, p := range s.pages.All() {
 				p.sidebarRefOrder = sidebarRefOrder{}
 				p.sidebarRowsProjection = sidebar.Projection{}

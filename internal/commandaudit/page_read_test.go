@@ -48,9 +48,9 @@ func TestPageReadsShareOneStartCheckAndPublication(t *testing.T) {
 		{context, "	if !wanted.Known() {\n", "	p.search = p.search.WithNearby(wanted, nil)\n	if !wanted.Known() {\n", "installs outside its publication in readNearby"},
 		{results, "", "", ""},
 		{results, "p.search.Owns(plan.generation) && ", "", "guard missing searchReadCurrent: p.search.Owns(plan.generation)"},
-		{results, "(plan.execution != nil || plan.next.Saved) && ", "", "guard missing searchReadCurrent: (plan.execution != nil || plan.next.Saved)"},
+		{results, "(plan.execution != nil || plan.Next.Saved) && ", "", "guard missing searchReadCurrent: (plan.execution != nil || plan.Next.Saved)"},
 		{results, "		plan.discard()\n", "		plan.discard()\n		p := plan.page\n		p.search = search.New()\n", "publication acts before its admission in publishSearchResult"},
-		{results, "	if record {\n		v := makeSearchRecord", "	p.showResults(next, search.Results{})\n	if record {\n		v := makeSearchRecord", "installs outside its publication in searchText"},
+		{results, "	plan.ReadPlan = plan.WithRecording", "	p.showResults(next, search.Results{})\n	plan.ReadPlan = plan.WithRecording", "installs outside its publication in searchText"},
 		{body, "", "", ""},
 		{body, "&& !plan.input.Matches(plan.repo, plan.resources.binding, result)", "&& false", "source or result guard missing"},
 		{"internal/app/other.go", "", "package app\nfunc helper(){a.newPageRead(s, p, slot, nil)}", "is prepared outside a listed read"},
@@ -132,6 +132,8 @@ func TestPageReadsCannotGoAroundTheSharedStartAndIdentity(t *testing.T) {
 		{"plan.generation++", identity},
 		{"(plan).generation += 1", identity},
 		{"plan.guard.owner = 1", identity},
+		{"plan.guard.retarget()", identity},
+		{"write:=plan.guard.retarget;write()", identity},
 		{"n := &plan.generation; *n = 1", identity},
 		{"plan.pageRead = pageRead{}", identity},
 		{"*plan = tagRead{}", identity},
@@ -146,6 +148,8 @@ func TestPageReadsCannotGoAroundTheSharedStartAndIdentity(t *testing.T) {
 		"plan.page.count++",
 		"plan.resources = 1",
 		"copied := plan.guard; copied.owner = 1",
+		"_ = plan.guard.observed()",
+		"copied:=plan.guard;copied.retarget()",
 		"_ = &plan.name",
 		"next := *plan.page; plan.page.count = next.count",
 	}
@@ -167,6 +171,8 @@ import "xggit/internal/cmdkernel"
 type App struct{}
 type execution struct{ Kernel *cmdkernel.Execution }
 type guard struct{ owner int }
+func(g *guard)retarget(){g.owner++}
+func(g guard)observed()int{return g.owner}
 type slot struct{ err string }
 type page struct{ count int }
 type pageRead struct { page *page; slot *slot; guard guard; task *execution; generation int; resources int }

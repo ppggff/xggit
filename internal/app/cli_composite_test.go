@@ -58,7 +58,7 @@ func TestCLICompositeReferencesAndIndependentReplies(t *testing.T) {
 		return compositeAPICall(t, a, req, "cli.todo."+verb, r, want)
 	}
 	readRun(t, a, wait, "file.select", fileSelectionInput{Path: "other.txt"})
-	anchor, err := collaborationLineAnchor(p, "old", 1, 1)
+	anchor, err := discussionContent(p).Line("old", 1, 1)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -62,3 +62,12 @@ func TestFormDefinitionUsesOnlyTheSelectedParameters(t *testing.T) {
 		t.Fatal(calls)
 	}
 }
+
+func TestBuiltinSpecLocalizesDetachedMetadata(t *testing.T) {
+	spec := feature.CommandSpec{Title: "Action", Parameters: []feature.Parameter{{Name: "value", Title: "Value"}}}
+	info := feature.CommandDefinitionInfo{Undo: feature.CommandUndoPolicy{Mode: "state", Condition: "if available"}}
+	got := BuiltinSpec(spec, info, "not ready", func(s string) string { return "!" + s })
+	if !got.Undoable || got.Title != "!Action" || got.Disabled != "not ready" || got.Parameters[0].Title != "!Value" || got.Definition.Undo.Condition != "!if available" || info.Undo.Condition != "if available" {
+		t.Fatal(got)
+	}
+}

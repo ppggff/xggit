@@ -4,8 +4,10 @@ package app
 // that supplies its text.
 
 import (
-	"fmt"
-	"strings"
+	"iter"
+	"maps"
+
+	"xggit/internal/feature/presentation"
 )
 
 // Saved caret keys identify the semantic field; native clients additionally
@@ -13,71 +15,38 @@ import (
 // deliver an old pending native edit to the replacement page.
 func (a *App) textLifetime(key string) string {
 	run := a.commandRun()
-	if strings.HasPrefix(key, "page/") {
-		id, _, _ := strings.Cut(strings.TrimPrefix(key, "page/"), "/")
-		owners := append([]*session{a.current()}, a.sessions.Snapshot()...)
-		for _, s := range owners {
-			if s == nil {
-				continue
-			}
-			pages := s.pages.Snapshot()
-			for _, p := range s.workPages {
-				pages = append(pages, p)
-			}
-			for _, p := range pages {
-				if p != nil && p.ID() == id {
-					scene := uint64(0)
-					if strings.HasSuffix(key, "/search-records") {
-						scene = p.searchPanel.Input()
-					}
-					if strings.HasSuffix(key, "/toc") && p.fileBody.Outline() != nil {
-						scene = p.fileBody.Outline().Instance()
-					}
-					return fmt.Sprintf("%s:%d:%d:%d", run, s.commandEpoch, p.commandInstance, scene)
-				}
-			}
-		}
-		return run + ":unmounted-page"
+	source := presentation.FieldSources{
+		Page: a.textPage,
+		Repository: func(id string) (uint64, bool) {
+			_, epoch, ok := presentation.FieldOwner(a.current(), a.sessions.Len(), a.sessions.At, func(s *session) (uint64, bool) {
+				return s.commandEpoch, s.repo != nil && s.repo.Identity() == id
+			})
+			return epoch, ok
+		},
+		Theme:       func(run, key string) string { return a.themes.State.Field(run, key) },
+		Catalog:     func(run string) string { return a.catalog.State.Lifetime(run) },
+		Versions:    func(run string) string { return a.versions.State.Lifetime(run) },
+		Settings:    func(run string) string { return a.settings.State.Lifetime(run) },
+		Form:        func() (uint64, string) { return a.commandPanel.InputSession(), a.commandPanel.ID() },
+		Library:     func() uint64 { return a.commandLibrary.Session() },
+		Operations:  func() uint64 { return a.operations.State.Session() },
+		Diagnostic:  func() uint64 { return a.logs.State.Session() },
+		Navigator:   func() uint64 { return a.navigator.InputSession() },
+		Connections: func() uint64 { return a.connections.State.Session() },
 	}
-	if strings.HasPrefix(key, "repo/") {
-		for _, s := range append([]*session{a.current()}, a.sessions.Snapshot()...) {
-			if s == nil {
-				continue
-			}
-			if s.repo != nil && key == "repo/"+s.repo.Identity()+"/sidebar" {
-				return fmt.Sprintf("%s:%d", run, s.commandEpoch)
-			}
-		}
+	return source.Lifetime(run, key)
+}
+
+func (a *App) textPage(id string) (presentation.FieldPage, bool) {
+	s, p, ok := presentation.FieldOwner(a.current(), a.sessions.Len(), a.sessions.At, func(s *session) (*page, bool) {
+		return presentation.FieldTarget(id, s.pages.Len(), s.pages.At, func() iter.Seq2[string, *page] { return maps.All(s.workPages) }, (*page).ID)
+	})
+	if !ok {
+		return presentation.FieldPage{}, false
 	}
-	if strings.HasPrefix(key, "theme/") {
-		return a.themes.State.Field(run, key)
+	v := presentation.FieldPage{Repository: s.commandEpoch, Page: p.commandInstance, Records: p.searchPanel.Input()}
+	if o := p.fileBody.Outline(); o != nil {
+		v.Outline = o.Instance()
 	}
-	if strings.HasPrefix(key, "catalog/") || strings.HasPrefix(key, "profile/") {
-		return a.catalog.State.Lifetime(run)
-	}
-	if strings.HasPrefix(key, "version-files/") {
-		return a.versions.State.Lifetime(run)
-	}
-	if strings.HasPrefix(key, "commands/argument/") {
-		return fmt.Sprintf("%s:form:%d:%s", run, a.commandPanel.InputSession(), a.commandPanel.ID())
-	}
-	if key == "command-library/query" {
-		return fmt.Sprintf("%s:command-library:%d", run, a.commandLibrary.Session())
-	}
-	if key == "operations/filter" {
-		return fmt.Sprintf("%s:operations:%d", run, a.operations.State.Session())
-	}
-	if key == "diagnostic/query" {
-		return fmt.Sprintf("%s:diagnostic:%d", run, a.logs.State.Session())
-	}
-	if key == "navigator" {
-		return fmt.Sprintf("%s:navigator:%d", run, a.navigator.InputSession())
-	}
-	if strings.HasPrefix(key, "settings/") {
-		return a.settings.State.Lifetime(run)
-	}
-	if strings.HasPrefix(key, "ssh/") {
-		return fmt.Sprintf("%s:%d", run, a.connections.State.Session())
-	}
-	return run
+	return v, true
 }

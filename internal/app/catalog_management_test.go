@@ -164,7 +164,7 @@ func TestCatalogRealGitRegistrationConfigFailureAndReopen(t *testing.T) {
 	p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("keep reopening"))
 	catalogRun(t, a, "catalog.close", map[string]any{"repository": ref.EntryID})
 	result = run("catalog.activate", map[string]any{"repository": ref.EntryID})
-	if result.Status != "completed" || a.current().current().timeline.Draft().Text() != "keep reopening" || len(a.sourceReadings) != 0 {
+	if result.Status != "completed" || a.current().current().timeline.Draft().Text() != "keep reopening" || len(a.sourceReadings.Capture()) != 0 {
 		t.Fatal("reading reopen failed", result)
 	}
 	catalogRun(t, a, "catalog.close", map[string]any{"repository": ref.EntryID})

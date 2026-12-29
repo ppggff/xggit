@@ -28,6 +28,14 @@ func previewResourceSource(r *Report, rel string, file *ast.File) {
 		if fn != nil {
 			key += fn.Name.Name
 		}
+		if key == "internal/cmdexec/invocation.go:AdmitAction" {
+			// No query, untyped intent or foreign execution may open a resource
+			// lifecycle. Check the guard at its implementation as well as its call.
+			const want = `{ if execution.IdentityMismatch(requestID, commandID) { return &cmdkernel.Error{Code: "missing_contract", Message: "正式准备返回了其它执行身份"} } if execution == nil || execution.Kernel == nil || execution.Observation || !execution.Typed() { if execution != nil && execution.Kernel != nil { execution.Kernel.Cancel("missing_contract", "missing formal command intent") } return &cmdkernel.Error{Code: "missing_contract", Message: "命令缺少正式执行合同"} } return nil }`
+			if fn.Body == nil || strings.Join(strings.Fields(nodePublicationText(fn.Body)), " ") != want {
+				r.Violations = append(r.Violations, "resource admission loses typed execution check: "+key)
+			}
+		}
 		if app && rel == "internal/app/markdown_preview.go" {
 			ast.Inspect(decl, func(n ast.Node) bool {
 				if spec, ok := n.(*ast.TypeSpec); ok && spec.Name.Name == "diagramPreview" {
@@ -162,17 +170,19 @@ func previewResourceSource(r *Report, rel string, file *ast.File) {
 		})
 		if app {
 			if fn != nil && slices.Contains([]string{"startPreviewResources", "stopPreviewResources", "stopAllPreviewResources"}, fn.Name.Name) {
-				allowed := map[string][]string{"startPreviewResources": {"p.previewResources.Start", "lifetime.Close", "a.sessions.All", "s.pages.All", "s.navigation.All"}, "stopPreviewResources": {"p.previewResources.Close"}, "stopAllPreviewResources": {"lifetime.Close"}}[fn.Name.Name]
+				allowed := map[string][]string{"startPreviewResources": {"live.Keep", "live.CloseRemoved", "a.sessions.All", "s.pages.All", "s.navigation.All"}, "stopPreviewResources": {"p.previewResources.Close"}, "stopAllPreviewResources": {"lifetime.Close"}}[fn.Name.Name]
 				ast.Inspect(fn.Body, func(n ast.Node) bool {
 					if call, ok := n.(*ast.CallExpr); ok && !slices.Contains(allowed, nodePublicationText(call.Fun)) {
 						r.Violations = append(r.Violations, "resource lifecycle calls unbounded coordinator: "+key)
 					}
+					if call, ok := n.(*ast.CallExpr); ok && fn.Name.Name == "startPreviewResources" {
+						if expected, found := map[string]string{"live.Keep": "live.Keep(p.previewResources)", "live.CloseRemoved": "live.CloseRemoved(a.previewResources)"}[nodePublicationText(call.Fun)]; found && nodePublicationText(call) != expected {
+							r.Violations = append(r.Violations, "resource lifecycle uses another page: "+key)
+						}
+					}
 					if write, ok := n.(*ast.AssignStmt); ok {
 						for _, lhs := range write.Lhs {
 							if _, local := lhs.(*ast.Ident); local && write.Tok == token.DEFINE {
-								continue
-							}
-							if index, ok := lhs.(*ast.IndexExpr); ok && nodePublicationText(index.X) == "live" {
 								continue
 							}
 							if nodePublicationText(lhs) != "a.previewResources" && nodePublicationText(lhs) != "p.previewResources" {
@@ -186,8 +196,8 @@ func previewResourceSource(r *Report, rel string, file *ast.File) {
 			if fn != nil && fn.Name.Name == "executeUICommand" && fn.Body != nil {
 				admitted := false
 				for _, stmt := range fn.Body.List {
-					if guard, ok := stmt.(*ast.IfStmt); ok && nodePublicationText(guard.Cond) == "execution == nil || execution.Kernel == nil || execution.Observation || !execution.Typed()" && len(guard.Body.List) > 0 {
-						_, admitted = guard.Body.List[len(guard.Body.List)-1].(*ast.ReturnStmt)
+					if guard, ok := stmt.(*ast.IfStmt); ok && aliases["cmdexec"] == executionPackage && guard.Init != nil && nodePublicationText(guard.Init) == "failure := cmdexec.AdmitAction(execution, result.RequestID, req.ID)" && nodePublicationText(guard.Cond) == "failure != nil" && len(guard.Body.List) == 1 && nodePublicationText(guard.Body.List[0]) == "return reject(failure.Code, failure.Message)" && guard.Else == nil {
+						admitted = true
 					}
 					ast.Inspect(stmt, func(n ast.Node) bool {
 						if sel, ok := n.(*ast.SelectorExpr); ok && sel.Sel.Name == "startPreviewResources" && !admitted {

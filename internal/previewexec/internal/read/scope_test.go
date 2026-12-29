@@ -121,3 +121,33 @@ func TestInFlightResourceStopsWithItsCallerOrViewport(t *testing.T) {
 		})
 	}
 }
+
+// An unbuffered reply with no consumer removes the scheduling race
+// between a successful send and cancellation after the reader has gone.
+func TestAbandonedResourceReplyDoesNotBlockShutdown(t *testing.T) {
+	for _, shutdown := range []bool{true, false} {
+		s, err := New(&gitread.Repo{Path: t.TempDir()}, gitread.NewBinding(gitread.Executor{Executable: "/must-not-run/git"}), "HEAD", "doc.md", nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		canceled := make(chan struct{})
+		if shutdown {
+			s.Close()
+		} else {
+			close(canceled)
+		}
+		done := make(chan struct{})
+		go func() {
+			defer close(done)
+			s.serve(previewresource.Request{Deadline: time.Now().Add(-time.Second).UnixNano(), Canceled: canceled, Reply: make(chan previewresource.Response)})
+		}()
+		select {
+		case <-done:
+		case <-time.After(3 * time.Second):
+			s.Close()
+			t.Fatal("abandoned reply held resource worker", shutdown)
+		}
+		s.Close()
+		<-s.Done()
+	}
+}

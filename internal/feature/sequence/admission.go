@@ -3,6 +3,7 @@ package sequence
 import (
 	"encoding/json"
 	"fmt"
+
 	"xggit/internal/cmdkernel"
 	"xggit/internal/commandschema"
 )
@@ -85,4 +86,15 @@ func CheckInverse(available bool, index, count int, matches func() bool) error {
 		return fmt.Errorf("组合撤销栈已变化")
 	}
 	return nil
+}
+
+// InverseBusy only fences undo/redo in the workspace that owns the
+// running inverse. Other workspaces remain independently editable.
+func InverseBusy[R any, S comparable](runs map[string]R, current S, describe func(R) (S, bool)) bool {
+	for _, run := range runs {
+		if owner, inverse := describe(run); inverse && owner == current {
+			return true
+		}
+	}
+	return false
 }

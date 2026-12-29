@@ -45,3 +45,50 @@ func RevisionReaders(readers []UIReaderState) []UIReaderState {
 	}
 	return slices.DeleteFunc(slices.Clone(readers), output)
 }
+
+// Observed returns a detached side from this observation only. An
+// artifact or any missing side still needs its own mounted reading.
+func (content *UIContentState) Observed(scope, source, target, identity string) (UIReaderState, bool) {
+	if content == nil {
+		return UIReaderState{}, false
+	}
+	for _, side := range content.Sides {
+		if side.Target != target {
+			continue
+		}
+		value := UIReaderState{Scope: scope, Source: source, Side: side.Target, Token: identity, LineCount: side.LineCount, Cursor: side.Cursor, Find: side.Find, GoTo: side.GoTo}
+		// Both public records own their mutable target.
+		if side.GoTo.Target != nil {
+			target := *side.GoTo.Target
+			value.GoTo.Target = &target
+		}
+		return value, true
+	}
+	return UIReaderState{}, false
+}
+
+type ReaderSources struct {
+	Page, Diagnostic, Definition, Output bool
+	Editing                              string
+}
+
+// Each candidate is resolved synchronously in the same public order as
+// reader.control. Do not retain editing inputs between observations.
+func (s ReaderSources) Each(visible func(string) bool, yield func(scope, source, side string)) {
+	if s.Page {
+		for _, side := range [...]string{"source", "old", "new"} {
+			if visible(side) {
+				yield("page", "", side)
+			}
+		}
+	}
+	if s.Diagnostic {
+		yield("diagnostic", "", "source")
+	}
+	if s.Definition {
+		yield("definition", s.Editing, "source")
+	}
+	if s.Output {
+		yield("command-output", "", "source")
+	}
+}

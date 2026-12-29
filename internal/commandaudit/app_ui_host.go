@@ -146,7 +146,7 @@ func appUIHostSource(r *Report, rel string, file *ast.File) {
 			if !ok {
 				return true
 			}
-			highlightSpan := rel == "internal/app/detail_host.go" && name == "projectCommitInfo" && sel.Sel.Name == "Span"
+			highlightSpan := rel == "internal/feature/detail/commit_text.go" && name == "Info" && sel.Sel.Name == "Span" && fn.Recv != nil && len(fn.Recv.List) == 1 && nodePublicationText(fn.Recv.List[0].Type) == "*CommitText"
 			if id, ok := sel.X.(*ast.Ident); ok && aliases[id.Name] && !highlightSpan && !slices.Contains(values, sel.Sel.Name) {
 				issue("creates or captures native widget capability " + sel.Sel.Name)
 			}
@@ -200,9 +200,9 @@ func appHostValueMember(rel, fn, member string) bool {
 
 	file := strings.TrimPrefix(rel, "internal/app/")
 	fields := map[string][]string{
-		"filetree_projection.go":   {"node.Menu"},
-		"shell_header_host.go":     {"v.Menu"},
-		"navigation_projection.go": {"row.Menu"},
+		"filetree_projection.go":                  {"node.Menu"},
+		"internal/feature/presentation/header.go": {"v.Menu"},
+		"navigation_projection.go":                {"row.Menu"},
 
 		"internal/feature/palette/drafts.go":  {"d.Shortcut"},
 		"internal/feature/palette/edits.go":   {"doc.Shortcut"},

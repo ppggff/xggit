@@ -249,7 +249,7 @@ func TestExternalWorkingCommentResultKeepsOriginalDisplay(t *testing.T) {
 	readRun(t, a, wait, "workspace.open", cmdexec.Empty{})
 	s := a.current()
 	p := s.current()
-	anchor, err := collaborationLineAnchor(p, "new", 1, 1)
+	anchor, err := discussionContent(p).Line("new", 1, 1)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -270,14 +270,14 @@ func TestExternalWorkingCommentResultKeepsOriginalDisplay(t *testing.T) {
 	late := receiveProfileCallback(t, q)
 	readRun(t, a, wait, "page.activate", cmdexec.Address{Page: history.ID()})
 	readRun(t, a, wait, "page.activate", cmdexec.Address{Page: p.ID()})
-	visits, generation, focus := workspaceVisits(t, a), p.workingCommentLocations.revision, a.navigationFocus()
+	visits, generation, focus := workspaceVisits(t, a), p.workingCommentLocations.Revision(), a.navigationFocus()
 	late()
-	if p.workingCommentLocations.revision != generation || workspaceVisits(t, a) != visits {
+	if p.workingCommentLocations.Revision() != generation || workspaceVisits(t, a) != visits {
 		t.Fatal("old comment-location display was applied")
 	}
 	a.maintainWorkingCommentLocations(s, p)
 	fileSelectionApply(t, q)
-	if len(p.workingCommentLocations.rows) != 1 || p.workingCommentLocations.revision != generation+1 || workspaceVisits(t, a) != visits || focus != a.navigationFocus() {
+	if p.workingCommentLocations.Count() != 1 || p.workingCommentLocations.Revision() != generation+1 || workspaceVisits(t, a) != visits || focus != a.navigationFocus() {
 		t.Fatal("fresh display failed to install comment location")
 	}
 }

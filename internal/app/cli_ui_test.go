@@ -118,7 +118,7 @@ func TestCLIUIReadsLoadingAndShowsWithoutStealingForeground(t *testing.T) {
 	if done := wait(r); done.Status != "completed" {
 		t.Fatal(done)
 	}
-	span, err := collaborationLineAnchor(p, "old", 1, 1)
+	span, err := discussionContent(p).Line("old", 1, 1)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -165,7 +165,7 @@ func TestCLIUIReadsLoadingAndShowsWithoutStealingForeground(t *testing.T) {
 func TestCLIUIAuthorsMarkSameDiffAndClearIndependently(t *testing.T) {
 	a, p, wait, first, second := cliUIFixture(t)
 	readRun(t, a, wait, "file.select", fileSelectionInput{Path: "other.txt"})
-	anchor, err := collaborationLineAnchor(p, "new", 1, 1)
+	anchor, err := discussionContent(p).Line("new", 1, 1)
 	if err != nil {
 		t.Fatal(err)
 	}

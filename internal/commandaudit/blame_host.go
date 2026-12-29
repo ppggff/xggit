@@ -42,7 +42,7 @@ func blameHostSource(r *Report, rel string, file *ast.File) {
 			if id, ok := n.(*ast.Ident); ok && id.Name == "blameList" {
 				issue("Core retains native Blame list")
 			}
-			if ts, ok := n.(*ast.TypeSpec); ok && ts.Name.Name == "resultProjectionIdentity" {
+			if ts, ok := n.(*ast.TypeSpec); ok && (ts.Name.Name == "resultProjectionIdentity" || featureName(rel) == "pages" && (ts.Name.Name == "ResultCache" || ts.Name.Name == "ResultIdentity" || ts.Name.Name == "ResultRows")) {
 				if st, ok := ts.Type.(*ast.StructType); ok {
 					for _, field := range st.Fields.List {
 						t := nodePublicationText(field.Type)

@@ -9,6 +9,8 @@ import (
 	"time"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
+	"xggit/internal/feature/activity"
+	"xggit/internal/feature/panels"
 	"xggit/internal/navigationui"
 	"xggit/internal/shellui"
 	"xggit/internal/shellview"
@@ -31,14 +33,13 @@ func (a *App) shellStatusToken() string {
 func (a *App) projectShellStatus(c *ui.Context) shellStatusFrame {
 	f := shellStatusFrame{scene: a.shellScene(), token: a.shellStatusToken(), requests: map[string]UICommandRequest{}}
 	now := c.Now()
-	active := a.notices.Active(now)
 	v := shellview.Status{Scene: f.scene, Token: f.token, CloseIcon: appIcons["close"]}
 	task, wake := a.shellProgress(now)
-	f.progress, f.wake = task.ref, wake
-	if task.ref.job != nil {
-		v.ProgressLabel = tr(c, task.label)
-		if request := a.taskCancelRequest(task.ref); request != nil {
-			key := a.jobIdentity(task.ref)
+	f.progress, f.wake = task.Ref, wake
+	if task.Ref.job != nil {
+		v.ProgressLabel = tr(c, task.Label)
+		if request := a.taskCancelRequest(task.Ref); request != nil {
+			key := a.jobIdentity(task.Ref)
 			f.requests[key] = *request
 			v.Cancel = shellview.Control{Key: key, Label: tr(c, "取消"), Tooltip: tr(c, "取消") + " · " + v.ProgressLabel}
 		}
@@ -48,11 +49,9 @@ func (a *App) projectShellStatus(c *ui.Context) shellStatusFrame {
 		enrichment := p.enrich.state
 		if !enrichment.Hidden() && enrichment.Current(p.historyIndex) && !p.historyFilter().Reading {
 			if label, action, mode := p.backgroundStatus(s, now, c.Locale()); label != "" {
-				if d := shellProgressDelay - now.Sub(enrichment.Progress().Started); d > 0 {
-					if f.wake == 0 || f.wake > d {
-						f.wake = d
-					}
-				} else {
+				var show bool
+				f.wake, show = activity.WaitForProgress(now, enrichment.Progress().Started, f.wake)
+				if show {
 					v.ProgressLabel = label
 					v.Background = shellview.Control{Key: "enrichment", Label: action, Tooltip: enrichment.Progress().Failure}
 					v.HideProgress = shellview.Control{Key: "hide-enrichment", Label: "×", Tooltip: tr(c, "隐藏进度，保留后台任务")}
@@ -65,71 +64,13 @@ func (a *App) projectShellStatus(c *ui.Context) shellStatusFrame {
 	v.BellIcon = appIcons["bell"]
 	v.CopyIcon = appIcons["copy"]
 	v.DetailsClosedIcon, v.DetailsOpenIcon = appIcons["forward"], appIcons["down"]
-	v.DetailsText = tr(c, "原始详情")
-	unread, unreadError := a.notices.Unread()
-	v.UnreadError = unreadError
-	v.HistoryLabel, v.EmptyLabel = tr(c, "历史记录"), tr(c, "暂无通知记录")
-	v.DetailsLabel, v.HideDetailsLabel = tr(c, "查看原始详情"), tr(c, "收起原始详情")
-	v.Title = tr(c, "通知记录")
-	v.Summary = tr(c, "通知记录")
-	if v.UnreadError {
-		v.Summary = tr(c, "通知：有未读错误")
-	}
-	v.Collapse = tr(c, "收起通知")
-	historyAction := func(key, mode, label string) shellview.Control {
-		f.requests[key] = UICommandRequest{Version: UICommandSchema, ID: "notification.history", Arguments: cmdexec.EncodeArgs(shellInput{Mode: mode, ProjectionToken: a.noticeHistoryToken()}), Source: "button"}
-		return shellview.Control{Key: key, Label: label}
-	}
-	if unread > 0 {
-		v.ReadHistory = historyAction("read-history", "read", "")
-	}
-	if unread < a.notices.Count() {
-		v.ClearRead = historyAction("clear-read", "clear-read", tr(c, "清除已读"))
-	}
-	paint := a.paint(c)
-	copyNotice := func(entry notificationRecord, key string) shellview.Control {
-		label := tr(c, "复制通知内容")
-		f.requests[key] = UICommandRequest{Version: UICommandSchema, ID: "clipboard.copy", Arguments: cmdexec.EncodeArgs(shellInput{Kind: "notification", Target: entry.ID}), Source: "button"}
-		return shellview.Control{Key: key, Label: label, Tooltip: label, Color: paint.Icon("copy")}
-	}
-	updateAction := func(entry notificationRecord) shellview.Control {
-		if entry.Kind != updateNoticeKind {
-			return shellview.Control{}
-		}
-		key, label := "update:"+entry.ID, tr(c, "查看更新")
-		f.requests[key] = UICommandRequest{Version: UICommandSchema, ID: "app.updates", Source: "button"}
-		return shellview.Control{Key: key, Label: label}
-	}
-	for i := range a.notices.Count() {
-		entry := a.notices.At(i)
-		if entry.Unread && entry.Kind == updateNoticeKind {
-			v.Unread = true
-			if !v.UnreadError {
-				v.Summary = tr(c, "通知：有未读消息")
-			}
-		}
-		summary := ""
-		if entry.Message == "无效历史组件阅读位置" || entry.Message == "无效侧栏阅读位置" {
-			summary = tr(c, "阅读位置校验提示")
-		}
-		v.History = append(v.History, shellview.Notice{ID: entry.ID, Message: noticeMessage(entry, c.Locale()), Summary: summary, Date: entry.At.Local().Format("01-02 15:04"), Copy: copyNotice(entry, "copy:"+entry.ID), Action: updateAction(entry)})
-	}
-	if active.ID != "" {
-		failure := active.IsError()
-		v.Active = shellview.Notice{ID: active.ID, Message: noticeMessage(active, c.Locale()), Failure: failure, Action: updateAction(active)}
-		if active.Kind != "copied" {
-			v.Active.Copy = copyNotice(active, "copy-active")
-		}
-		if !failure {
-			v.Seconds = float32(active.At.Add(noticeDuration).Sub(now).Seconds())
-		}
-		label, panel := tr(c, "关闭通知"), "notification"
-		if active.Kind == "exported" {
-			label, panel = tr(c, "关闭导出提示"), "export-notice"
-		}
-		v.Close = shellview.Control{Key: "close-notice", Label: label, Tooltip: label, Color: paint.Icon("close")}
-		f.requests[v.Close.Key] = UICommandRequest{Version: UICommandSchema, ID: "panel.close", Arguments: cmdexec.EncodeArgs(shellInput{Panel: panel, ProjectionToken: active.ID}), Source: "button"}
-	}
+	a.notices.Status(&v, now, panels.StatusControls{
+		Text: func(key string) string { return tr(c, key) }, Icon: a.paint(c).Icon,
+		Token: a.noticeHistoryToken,
+		Bind: func(key, id string, args []byte) {
+			f.requests[key] = UICommandRequest{Version: UICommandSchema, ID: id, Arguments: args, Source: "button"}
+		},
+	})
 	f.model = v
 	return f
 }
@@ -187,16 +128,8 @@ func (a *App) shellLayoutToken() string {
 func (a *App) projectShellLayout(c *ui.Context) shellLayoutFrame {
 	f := shellLayoutFrame{owner: a.current(), scene: a.shellScene(), token: a.shellLayoutToken(), requests: map[string]UICommandRequest{}}
 	v := shellview.Layout{Scene: f.scene, Token: f.token, HasRepository: f.owner != nil, Sidebar: a.prefs.Sidebar, SidebarHidden: a.sidebarHidden()}
-	if s := f.owner; s != nil && s.unavailable.Present() {
-		v.Unavailable = true
-		v.UnavailableTitle = tr(c, "仓库暂不可用")
-		v.Hint = tr(c, "检查仓库是否仍在原位置，以及当前连接是否可用。")
-		v.Path = s.repo.Path
-		v.Error = s.unavailable.Reason()
-		v.Retry = shellview.Control{Key: "retry", Label: tr(c, "重试"), Disabled: a.openJob.Busy}
-		if !v.Retry.Disabled {
-			f.requests["retry"] = UICommandRequest{Version: UICommandSchema, ID: "repo.open", Arguments: cmdexec.EncodeArgs(shellInput{Path: s.repo.Location()}), Source: "button"}
-		}
+	if s := f.owner; s != nil && s.unavailable.ShowUnavailable(&v, s.repo, a.openJob.Busy, func(k string) string { return tr(c, k) }) {
+		f.requests[v.Retry.Key] = UICommandRequest{Version: UICommandSchema, ID: "repo.open", Arguments: cmdexec.EncodeArgs(shellInput{Path: s.repo.Location()}), Source: "button"}
 	}
 	f.model = v
 	return f
@@ -299,11 +232,7 @@ func (a *App) shellView(c *ui.Context) {
 
 type shellInput struct {
 	cmdexec.Empty
-	Value           string `json:"value,omitempty"`
-	ProjectionToken string `json:"projectionToken,omitempty"`
-	Mode            string `json:"mode,omitempty"`
-	Target          string `json:"target,omitempty"`
-	Path            string `json:"path,omitempty"`
-	Kind            string `json:"kind,omitempty"`
-	Panel           string `json:"panel,omitempty"`
+	Value string `json:"value,omitempty"`
+	Path  string `json:"path,omitempty"`
+	Panel string `json:"panel,omitempty"`
 }

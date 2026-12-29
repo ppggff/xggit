@@ -1,6 +1,8 @@
 package commandaudit
 
 import (
+	"go/parser"
+	"go/token"
 	"os"
 	"path/filepath"
 	"strings"
@@ -145,6 +147,44 @@ func TestHistoryExpansionGuardsStayWithThePreparedWindow(t *testing.T) {
 		}
 		if !strings.Contains(strings.Join(Check(r, reviewed(r)), "\n"), "history read guard missing window_dispatch.go") {
 			t.Fatal(source)
+		}
+	}
+}
+
+func TestMetadataGuardCannotBeRelaxedToRepositoryIdentity(t *testing.T) {
+	for _, v := range []struct{ file, code string }{
+		{"internal/historyread/discover.go", "func(fresh Repository)SameWorktree(current *Repo)bool{return current.Common==fresh.Repo.Common}"},
+		{"internal/app/repository_session.go", "func(s *session)receivePageMetadata(fresh historyread.Repository){s.repo=fresh.Repo;s.installReferences(fresh)}"},
+	} {
+		file, err := parser.ParseFile(token.NewFileSet(), v.file, "package sample\n"+v.code, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var report Report
+		workspaceResultSource(&report, v.file, file)
+		if len(report.Violations) == 0 {
+			t.Fatal(v)
+		}
+	}
+}
+
+func TestWorkspaceResultRequiresBothOriginAndSuccessfulPriorDelivery(t *testing.T) {
+	for _, sample := range []struct{ file, source string }{
+		{"pages/admission", "func ReadAuthority()bool{return true}"},
+		{"history/window_dispatch", "func ContinueWindow()bool{return next!=nil}"},
+		{"detail/delivery", "func ContinueMerge()bool{return published}"},
+		{"detail/prepare", "func CanBegin()bool{return true}"},
+		{"detail/prepare", "func RetryHead()bool{return external}"},
+	} {
+		path := "internal/feature/" + sample.file + ".go"
+		file, err := parser.ParseFile(token.NewFileSet(), path, "package sample\n"+sample.source, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var report Report
+		workspaceResultSource(&report, path, file)
+		if !strings.Contains(strings.Join(report.Violations, "\n"), "loses read ownership or continuation guard") {
+			t.Fatal(sample)
 		}
 	}
 }

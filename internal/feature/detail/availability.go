@@ -1,5 +1,10 @@
 package detail
 
+import (
+	"xggit/internal/pagekind"
+	"xggit/internal/readtarget"
+)
+
 // Conditions separates the applied selection from work in flight. A new
 // file selection may replace a pending one; zooming the layout needs no read.
 type Conditions struct {
@@ -33,3 +38,19 @@ func (c Conditions) Disabled(id string) string {
 	}
 	return ""
 }
+
+// Availability describes the applied page, never the proposed mode.
+type Availability struct {
+	Kind                                                              pagekind.Kind
+	Target                                                            readtarget.ReadingTarget
+	Commit, Path                                                      string
+	Restoring, History, Focused, Large, Module, Primary, Detail, File bool
+}
+
+func (a Availability) Conditions() Conditions {
+	if !a.Kind.Traits().Reading {
+		return Conditions{}
+	}
+	return Conditions{Readable: true, Restoring: a.Restoring, NeedsCommit: a.History && a.Commit == "", Focused: a.Focused, Working: a.Kind == pagekind.Working, HasFile: a.Path != "", HasSides: a.Target.Scope == "conflicts" || a.Target.Comparison.Old != "", Notice: a.Large || a.Module, Busy: a.Primary || a.Detail, FileBusy: a.File}
+}
+func AvailableSides(t readtarget.ReadingTarget) []string { return Sides(t.Scope, t.Comparison.Old) }

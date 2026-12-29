@@ -1,30 +1,19 @@
 // Package collaborationui renders detached collaboration values and proposes commands.
 package collaborationui
 
-import "xggit/internal/stdwidgets"
-
 import (
 	"fmt"
-	"github.com/egoist/mygo/ui"
 	"strings"
 	"xggit/internal/collaboration"
 	"xggit/internal/collaborationview"
+	"xggit/internal/stdwidgets"
 	"xggit/internal/viewui"
+
+	"github.com/egoist/mygo/ui"
 )
 
-type Action struct {
-	ID    string
-	Input Input
-}
-
-// Input contains only an interaction with the rendered surface. The host
-// supplies the source, page, composer, document and persistence identities.
-type Input struct {
-	Kind, Target, Title, Body, Status, Source string
-	ExpectedRevision                          uint64
-	Reading                                   *collaboration.DiscussionAnchor
-	ItemChange                                *collaborationview.ReferenceEdit
-}
+type Action = collaborationview.Action
+type Input = collaborationview.Input
 type Model = collaborationview.Model
 
 type todoListReading struct {
@@ -38,7 +27,7 @@ func Render(c *ui.Context, m Model, inputs ...*InputRuntime) []Action {
 	inputRuntime.begin(m)
 	actions := []Action{}
 	emit := func(id string, r Input) {
-		actions = append(actions, Action{id, r})
+		actions = append(actions, Action{ID: id, Input: r})
 	}
 	view := func(kind, target string) {
 		emit("collaboration.view", Input{Kind: kind, Target: target})
@@ -407,7 +396,7 @@ func Render(c *ui.Context, m Model, inputs ...*InputRuntime) []Action {
 }
 
 func discussionScrollAction(reading collaboration.DiscussionPosition, listY float32) Action {
-	return Action{"collaboration.view", Input{
+	return Action{ID: "collaboration.view", Input: Input{
 		Kind: "scroll",
 		Body: fmt.Sprint(reading.Offset), Status: fmt.Sprint(listY),
 		Reading: &collaboration.DiscussionAnchor{RowKey: reading.RowKey, Ordinal: reading.Ordinal},
@@ -426,7 +415,7 @@ func statusAction(e collaboration.Entry, done bool) Action {
 			cmd = "thread.resolve"
 		}
 	}
-	return Action{cmd, Input{Target: target, Status: status, ExpectedRevision: e.Revision}}
+	return Action{ID: cmd, Input: Input{Target: target, Status: status, ExpectedRevision: e.Revision}}
 }
 
 type todoFilterOption struct{ value, label string }
@@ -471,7 +460,7 @@ func renderComposer(c *ui.Context, m Model, inputRuntime *InputRuntime) []Action
 	}
 	actions := []Action{}
 	emit := func(id string, r Input) {
-		actions = append(actions, Action{id, r})
+		actions = append(actions, Action{ID: id, Input: r})
 	}
 	view := func(kind, target string) {
 		emit("collaboration.view", Input{Kind: kind, Target: target})

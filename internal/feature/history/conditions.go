@@ -46,8 +46,12 @@ func (r LocateRequest) Resolve(path, head string, refs []gitread.Ref) (Destinati
 	return v, nil
 }
 
+// MayLocate keeps explicit search modes out of reference navigation.
+// Decide before asking the window for a draft or resolving an owner.
+func (p Plan) MayLocate() bool { return p.Mode == "" }
+
 func (p Plan) SearchDestination(draft historyread.Draft) (string, bool) {
-	if p.Mode != "" {
+	if !p.MayLocate() {
 		return "", false
 	}
 	kind := searchterm.Kind(p.Kind)

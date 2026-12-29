@@ -38,6 +38,11 @@ func TestResourceClientAndLifecycleCannotHideExecutionInUI(t *testing.T) {
 		{"internal/app/markdown_preview.go", `func(a *App) mermaidViewWithCopier(){go func(){client.RenderDiagram(source,dark);workerHelper()}()}`, "worker calls unbounded helper"},
 		{"internal/app/markdown_preview.go", `func(a *App) markdownOptionsWithBinding(){}`, "retired command dispatch"},
 		{"internal/app/ui_command_execution.go", `func(a *App) executeUICommand(){a.startPreviewResources()}`, "query or unadmitted root starts"},
+		{"internal/app/ui_command_execution.go", `import "xggit/internal/cmdexec";func(a *App)executeUICommand(){if failure:=cmdexec.AdmitAction(execution,result.RequestID,req.ID);failure==nil{return reject(failure.Code,failure.Message)};a.startPreviewResources()}`, "query or unadmitted root starts"},
+		{"internal/app/ui_command_execution.go", `import "xggit/internal/cmdexec";func(a *App)executeUICommand(){if failure:=cmdexec.AdmitAction(execution,result.RequestID,req.ID);failure!=nil{log(failure)};a.startPreviewResources()}`, "query or unadmitted root starts"},
+		{"internal/cmdexec/invocation.go", `func AdmitAction(){return nil}`, "resource admission loses typed execution"},
+		{"internal/app/markdown_preview.go", `func(a *App) startPreviewResources(){live.Keep(other.previewResources)}`, "resource lifecycle uses another page"},
+		{"internal/app/markdown_preview.go", `func(a *App) startPreviewResources(){live.CloseRemoved(other.previewResources)}`, "resource lifecycle uses another page"},
 		{"internal/app/markdown_preview.go", `func(a *App) startPreviewResources(){a.reload()}`, "lifecycle calls unbounded"},
 		{"internal/app/markdown_preview.go", `func(a *App) stopAllPreviewResources(){a.settings=true}`, "lifecycle writes unrelated"},
 	} {

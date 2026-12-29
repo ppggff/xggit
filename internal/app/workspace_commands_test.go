@@ -36,7 +36,7 @@ func TestWorkspaceStableActivationCloseAndBackgroundTargets(t *testing.T) {
 	other.locateJob = cmdexec.Slot{Busy: true}
 	other.workJob = cmdexec.Slot{Busy: true}
 	unrelatedUndoCanceled := false
-	other.undoRun.busy = true
+	other.undoRun.progress = other.undoRun.progress.Begin()
 	other.undoRun.cancel = func() { unrelatedUndoCanceled = true }
 	r = readRun(t, a, wait, "page.close", cmdexec.Address{Page: q.ID()})
 

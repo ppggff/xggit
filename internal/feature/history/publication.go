@@ -1,6 +1,8 @@
 package history
 
 import (
+	"fmt"
+
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature"
 	"xggit/internal/gitread"
@@ -75,4 +77,25 @@ func SnapshotResult(err error, index *gitread.HistoryIndex, repo *gitread.Repo, 
 		return RetryExternal
 	}
 	return InstallExternal
+}
+
+// FilterChange is a successful, reversible edit. A read that failed
+// or never requested history recording cannot create an undo entry.
+type FilterChange struct {
+	Kind          string
+	Before, After Filter
+}
+
+func (w *PreparedWindow) FilterChange(failed bool, missingUndo func() bool) (*FilterChange, error) {
+	if failed || !w.RecordUndo {
+		return nil, nil
+	}
+	if missingUndo() || !ForUndo(w.UndoKind) {
+		return nil, fmt.Errorf("缺少原历史撤销发布合同")
+	}
+	applied, changed := ChangedFilter(w.Before, w.Requested, w.Request.Query)
+	if !changed {
+		return nil, nil
+	}
+	return &FilterChange{Kind: w.UndoKind, Before: w.Before, After: applied}, nil
 }

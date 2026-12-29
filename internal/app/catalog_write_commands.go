@@ -6,7 +6,6 @@ package app
 import (
 	"context"
 	"errors"
-	"fmt"
 	"xggit/internal/feature/pages"
 
 	"xggit/internal/cmdexec"
@@ -15,7 +14,6 @@ import (
 	"xggit/internal/feature/catalog"
 	"xggit/internal/gitread"
 	"xggit/internal/repocatalog"
-	"xggit/internal/sourceaccess"
 )
 
 // catalogWriteIntent is a command that saves a repository in the catalog. The
@@ -35,17 +33,7 @@ type catalogWriteIntent struct {
 	result            catalogWriteResult
 }
 
-type catalogWriteResult struct {
-	EntryID        string `json:"entryId"`
-	SourceID       string `json:"sourceId"`
-	Validated      bool   `json:"validated"`
-	CatalogChanged bool   `json:"catalogChanged"`
-	ReloadTotal    int    `json:"reloadTotal"`
-	Reloaded       int    `json:"reloaded"`
-	Opened         bool   `json:"opened"`
-	ReadingReady   bool   `json:"readingReady"`
-	Activated      bool   `json:"activated"`
-}
+type catalogWriteResult = catalog.WriteResult
 
 func (h catalogHost) SaveCatalogEntry(change *catalog.Saving, open bool) (feature.Intent[catalog.Host], error) {
 	v, err := h.a.resolveCatalogWrite(change, open)
@@ -61,63 +49,36 @@ func (a *App) resolveCatalogWrite(change *catalog.Saving, open bool) (*readLifec
 	if v.foreground != nil {
 		v.origin = v.foreground.current()
 	}
-	var err error
-	if v.saving.Verifies() {
-		if v.reloads, err = a.catalogReloads(v.saving.Reference()); err != nil {
+	if change.Verifies() {
+		reloads, err := a.catalogReloads(change.Reference())
+		if err != nil {
 			return nil, err
 		}
-		if a.win == nil && a.uiPost == nil {
-			return nil, fmt.Errorf("此命令需要应用窗口")
-		}
-		v.defaultExecutor = a.gitExecutor()
-		if err := v.saving.Reach(v.defaultExecutor); err != nil {
-			return nil, err
-		}
-		if v.validationBinding, err = a.bindingForTask(v.saving.Executor()); err != nil {
+		v.reloads = reloads
+	}
+	plan, err := change.Plan(len(v.reloads), a.win != nil || a.uiPost != nil, a.gitExecutor)
+	if err != nil {
+		return nil, err
+	}
+	v.result, v.defaultExecutor = plan.Result, plan.Default
+	if plan.Verify {
+		v.validationBinding, err = a.bindingForTask(plan.Validation)
+		if err != nil {
 			return nil, err
 		}
 	}
-	ref := v.saving.Reference()
-	v.result = catalogWriteResult{EntryID: ref.EntryID, SourceID: ref.SourceID, ReloadTotal: len(v.reloads)}
-	// Verifying the repository and reading its pages may run different programs,
-	// so the command itself names none.
-	return &readLifecycleIntent{operation: (*App).applyCatalogWrite, id: id, route: id, application: true, location: v.saving.Location(), catalogWrite: v, state: feature.LifecycleSummary{Operation: id, Phase: "prepared", SourceID: ref.SourceID, Location: v.saving.Location(), Repository: v.saving.Expected()}}, nil
+	return &readLifecycleIntent{operation: (*App).applyCatalogWrite, id: id, route: id, application: true, location: plan.State.Location, catalogWrite: v, state: plan.State}, nil
 }
 
 // catalogReloads are the open pages that show a source.
 func (a *App) catalogReloads(ref repocatalog.Reference) ([]*catalogReloadTarget, error) {
-	var out []*catalogReloadTarget
-	for _, s := range a.sessions.All() {
-		if actual, ok := a.catalogRefForSession(s); !ok || actual != ref || s.unavailable.Present() {
-			continue
-		}
-		if s.undoRun.busy {
-			return nil, fmt.Errorf("请等待撤销或重做结束，原页面已保留")
-		}
-		p := s.current()
-		if p == nil {
-			return nil, fmt.Errorf("仓库页面合同不完整")
-		}
-		out = append(out, &catalogReloadTarget{owner: s, page: p, guard: a.historyOwnerGuard(s, p), selection: p.timeline.Selected().Revision(), queryKey: cmdkernel.Key(p.timeline.Query())})
-	}
-	return out, nil
+	return catalog.Reloads(a.catalogSessions(), ref, (*session).current, func(s *session, p *page) *catalogReloadTarget {
+		return &catalogReloadTarget{owner: s, page: p, guard: a.historyOwnerGuard(s, p), selection: p.timeline.Selected().Revision(), queryKey: cmdkernel.Key(p.timeline.Query())}
+	})
 }
 
 func (a *App) catalogWriteValid(v *catalogWriteIntent) error {
-	if err := v.saving.Valid(a.catalogHost()); err != nil || v.saving.Saved() {
-		return err
-	}
-	for _, target := range v.reloads {
-		if target.owner.undoRun.busy {
-			return fmt.Errorf("请等待撤销或重做结束，原页面已保留")
-		}
-	}
-	return nil
-}
-
-// catalogFound is what reading a repository tells the catalog about it.
-func catalogFound(r *gitread.Repo) catalog.Found {
-	return catalog.Found{Identity: r.Identity(), Path: r.Path, Location: r.Location(), Name: catalog.DiscoveredName(r)}
+	return catalog.CheckWrite(v.saving, a.catalogHost(), v.reloads, func(t *catalogReloadTarget) bool { return t.owner.undoRun.progress.Busy() })
 }
 
 func (a *App) publishCatalogWrite(e *cmdexec.Execution) error {
@@ -204,7 +165,7 @@ func (a *App) applyCatalogWrite(e *cmdexec.Execution) error {
 			}) {
 				return
 			}
-			err := saving.Observed(catalogFound(r))
+			err := saving.Observed(catalog.Discovery(r))
 			if err == nil {
 				err = a.publishCatalogWrite(e)
 			}
@@ -223,9 +184,12 @@ func (a *App) applyCatalogWrite(e *cmdexec.Execution) error {
 // from what was read to verify it.
 func (a *App) continueCatalogWrite(e *cmdexec.Execution) error {
 	v := lifecycleOf(e).catalogWrite
-	ref := v.saving.Reference()
-	if v.opens {
-		activation, binding, err := a.prepareCatalogActivation(catalog.EntryRequest{Repository: ref.SourceID}, &v.defaultExecutor)
+	next, err := v.saving.AfterWrite(a.catalogHost(), v.opens, len(v.reloads), v.defaultExecutor)
+	if err != nil {
+		return err
+	}
+	if next.Open != nil {
+		activation, binding, err := a.prepareCatalogActivation(*next.Open, &v.defaultExecutor)
 		if err != nil {
 			return err
 		}
@@ -235,27 +199,17 @@ func (a *App) continueCatalogWrite(e *cmdexec.Execution) error {
 		lifecycleOf(e).catalogActivation, lifecycleOf(e).binding = activation, binding
 		return a.applyCatalogActivation(e)
 	}
-	if len(v.reloads) == 0 {
+	if !next.Reload {
 		return nil
 	}
-	route, err := a.catalog.RouteTo(ref)
-	if err != nil {
-		return fmt.Errorf("目录已保存，来源读取合同不完整")
-	}
-	executor, err := sourceaccess.Executor(a.catalog.Snapshot(), ref, v.defaultExecutor)
-	if err != nil {
-		return err
-	}
 	binding := v.validationBinding
-	// A bound transport holds private handles, so only the configuration tells
-	// whether the saved source is reached the same way.
-	if binding == nil || cmdkernel.Key(binding.Executor()) != cmdkernel.Key(executor) {
-		binding, err = a.bindingForTask(executor)
+	if binding == nil || !next.Reuses(binding.Executor()) {
+		binding, err = a.bindingForTask(next.Executor)
 		if err != nil {
 			return err
 		}
 	}
-	return a.startCatalogReload(e, &catalogReloadIntent{route: route, targets: v.reloads}, binding)
+	return a.startCatalogReload(e, &catalogReloadIntent{route: next.Route, targets: v.reloads}, binding)
 }
 
 func (a *App) coordinateCatalogWrite(e *cmdexec.Execution) {
@@ -267,14 +221,7 @@ func (a *App) coordinateCatalogWrite(e *cmdexec.Execution) {
 		v.result.Reloaded = reading.completed
 	}
 	if activation := lifecycleOf(e).catalogActivation; activation != nil {
-		v.result.Opened, v.result.ReadingReady = activation.installed, activation.ready
-		for _, receipt := range e.Kernel.Result.Receipts {
-			for _, effect := range receipt.Effects {
-				if effect.Kind == "repository.activated" {
-					v.result.Activated = true
-				}
-			}
-		}
+		v.result = v.result.WithActivation(activation.installed, activation.ready, e.Kernel.Result.Receipts)
 	}
 	e.Result.Data = v.result
 }

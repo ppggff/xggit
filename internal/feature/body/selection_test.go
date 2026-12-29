@@ -36,8 +36,8 @@ func (h *fixture) commands() featuretest.Commands[Host] {
 func (h *fixture) FilePage(string) FilePage            { return h.file }
 func (h *fixture) HandoffFileInput() error             { return h.handoff }
 func (h *fixture) BindFile() (*gitread.Binding, error) { return h.binding, h.bind }
-func (h *fixture) BeginFile(e *cmdexec.Execution, name string, ready bool) error {
-	h.selected, h.ready = name, ready
+func (h *fixture) BeginFile(e *cmdexec.Execution, v *Selection) error {
+	h.selected, h.ready = v.path, v.ready
 	return nil
 }
 func (h *fixture) Place() (string, cmdkernel.Guard) { return "here", h.file.Guard }

@@ -33,4 +33,3 @@ func (a *App) installNavigatorVisit(b navVisit) {
 func (a *App) installOpenReadings(sessions []savedSession, active string) {
 	a.prefs.OpenSessions, a.prefs.ActiveRepo = sessions, active
 }
-func (a *App) redirectActiveSource(path string) { a.prefs.ActiveRepo = path }

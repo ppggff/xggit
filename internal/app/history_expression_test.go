@@ -53,7 +53,7 @@ func TestHistoryExpressionCommands(t *testing.T) {
 	if p.timeline.Len() != 1 {
 		t.Fatal("hash")
 	}
-	rec := a.prefs.Searches[recordKey(p.repo)][0]
+	rec := a.prefs.Searches[p.repo.Identity()][0]
 	if prepareRecordedSearch(p.repo, rec).timeline.Query().Text != p.timeline.Query().Text {
 		t.Fatal("record")
 	}

@@ -243,16 +243,6 @@ func (r Row) Bookmark() bookmark.Bookmark {
 func (r Row) Starred(list []bookmark.Bookmark) bool { return bookmark.Index(list, r.Bookmark()) >= 0 }
 func (s State) ArrangedFavorites() State            { s.orders = OrderedFavorites(s.orders); return s }
 
-// OrderForPage publishes a repository sort only when neither the page
-// order nor the shared order is valid for the current reference list.
-func OrderForPage(state State, live []gitread.Ref, index *refname.Index, favorites []bookmark.Bookmark, cached, shared RefOrder, publish func(RefOrder)) RefOrder {
-	order, replace := ReferenceOrder(state, live, index, favorites, cached, shared)
-	if replace {
-		publish(order)
-	}
-	return order
-}
-
 // OrderedFavorites is the settings image of the same change that is
 // installed in the live page only after the paired write succeeds.
 func OrderedFavorites(orders map[string]Order) map[string]Order {

@@ -49,7 +49,13 @@ func (c *Engine) storeKey(run string) string {
 
 // RowsToken changes with the entries that a window lists.
 func (c *Engine) RowsToken(run string) string {
-	return fmt.Sprintf("%s:%d", c.storeKey(run), c.Snapshot().Revision)
+	var revision uint64
+	if c.store != nil {
+		revision = c.store.Revision()
+	} else {
+		revision = repocatalog.New().Revision
+	}
+	return fmt.Sprintf("%s:%d", c.storeKey(run), revision)
 }
 
 // Describe fills in what the window shows in every section.
@@ -266,4 +272,31 @@ func (c *Engine) Welcome(b *connectionform.Builder, v connectionview.Values, run
 	}
 	out.values = v
 	return out, b.Snapshot(v, out.rows, icons)
+}
+
+// ProfileTarget is the shared-profile portion of this particular catalog
+// window. The host supplies the other feature's editor and draft token.
+type ProfileTarget struct {
+	Kind, Target, Key, Query string
+	Selected                 bool
+}
+
+func (w Window) ProfileTarget() (ProfileTarget, bool) {
+	if !w.ListsProfiles() {
+		return ProfileTarget{}, false
+	}
+	kind, target := w.Profile()
+	key := connectionform.Key(kind, target)
+	return ProfileTarget{Kind: kind, Target: target, Key: key, Query: w.Query, Selected: w.ProfileSelected == key}, true
+}
+
+// WindowGuard checks session, store and reading together before any report.
+func (c *Engine) WindowGuard(reading uint64) func() error {
+	session, store := c.State.Session(), c.store
+	return func() error {
+		if !c.Current(session, store, reading) {
+			return fmt.Errorf("仓库管理窗口已变化")
+		}
+		return nil
+	}
 }

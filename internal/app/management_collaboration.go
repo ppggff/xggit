@@ -4,29 +4,20 @@ package app
 
 import (
 	"fmt"
-	"slices"
-	"strconv"
-	"strings"
-	"time"
 	"xggit/internal/cmdexec"
-	"xggit/internal/cmdkernel"
 	"xggit/internal/collaboration"
-	"xggit/internal/collaborationui"
 	"xggit/internal/feature/discussion"
 	"xggit/internal/managementui"
 	"xggit/internal/pagekind"
-	"xggit/internal/repocatalog"
-	"xggit/internal/sourceaccess"
 )
 
 func (a *App) managementRepoFilter() string {
-	if space, ok := a.noteManager.Space(); ok {
-		return space
-	}
-	if s := a.current(); s != nil {
-		return a.collaborationSpace(s)
-	}
-	return ""
+	return a.noteManager.RepoFilter(func() string {
+		if s := a.current(); s != nil {
+			return a.collaborationSpace(s)
+		}
+		return ""
+	})
 }
 
 func (a *App) visibleManagementClient(state collaboration.State) string {
@@ -39,86 +30,24 @@ func (a *App) projectManagementCollaboration(m *managementui.Model) collaboratio
 		return collaboration.State{}
 	}
 	catalog := a.catalog.Store().Snapshot()
-	m.OwnerKey = strconv.FormatUint(a.settings.State.Session(), 10)
 	state := a.collaboration.store.Management()
-	for _, entry := range catalog.Entries {
-		source, ok := entry.Sources[entry.DefaultSourceID]
-		if !ok {
-			continue
-		}
-		location := sourceaccess.Location(catalog, source)
-		m.Repositories = append(m.Repositories, managementui.RepositoryRow{ID: entry.ID, Name: entry.Name, Location: location})
+	source := discussion.ManagementSource{
+		Session: a.settings.State.Session(), Section: m.Section, Local: a.collaboration.local,
+		Filter: a.managementRepoFilter, Translate: a.tr, Short: a.short,
+		Origins: func() map[string]string {
+			return a.discussionWorkspaces().Origins(func(p *page) string { return p.Title() })
+		},
 	}
-	slices.SortFunc(m.Repositories, func(a, b managementui.RepositoryRow) int {
-		if cmp := strings.Compare(a.Name, b.Name); cmp != 0 {
-			return cmp
-		}
-		if cmp := strings.Compare(a.Location, b.Location); cmp != 0 {
-			return cmp
-		}
-		return strings.Compare(a.ID, b.ID)
-	})
-	if m.Section == "drafts" {
-		for id, d := range a.collaboration.local.Drafts() {
-			state.Drafts[id] = d
-		}
-		m.RepoFilter = a.managementRepoFilter()
-		if m.RepoFilter != "" {
-			m.Labels.NoDrafts = a.tr("当前仓库暂无草稿")
-		}
-		m.Drafts = a.managementDraftRows(state.Drafts, catalog, m.RepoFilter)
-	} else {
-		m.SelectedClient = a.visibleManagementClient(state)
-		for _, grant := range discussion.VisibleGrants(state) {
-			m.Grants = append(m.Grants, managementui.GrantRow{ID: grant.ID, Name: grant.Name, Mode: grant.Mode, CLIAccess: grant.Permission, Repositories: grant.Repositories, Version: strconv.FormatUint(grant.Revision, 10), Disabled: grant.Disabled})
-		}
-		m.Secret = a.collaboration.local.DisplayedSecret(m.SelectedClient)
+	view := source.Project(a.noteManager, state, catalog)
+	m.OwnerKey, m.MenuToken, m.Repositories = view.OwnerKey, view.MenuToken, view.Repositories
+	m.RepoFilter, m.Drafts, m.SelectedClient, m.Grants = view.RepoFilter, view.Drafts, view.SelectedClient, view.Grants
+	if view.NoDrafts != "" {
+		m.Labels.NoDrafts = view.NoDrafts
 	}
-	// Native menus are rebuilt when chosen. Bind the visible order and current target.
-	m.MenuToken = cmdkernel.Key([]any{m.OwnerKey, m.Section, m.RepoFilter, m.Repositories, m.SelectedClient, m.Grants})
+	if view.ShowCredential {
+		m.Secret = a.collaboration.local.DisplayedSecret(view.SelectedClient)
+	}
 	return state
-}
-
-func (a *App) managementDraftRows(drafts map[string]collaboration.Draft, catalog repocatalog.Catalog, filter string) []managementui.DraftRow {
-	items := discussion.OrderedDrafts(drafts, filter)
-	origins := make(map[string]string)
-	for _, s := range a.sessions.All() {
-		space := a.collaborationSpace(s)
-		for _, p := range s.pages.All() {
-			origins[space+"\x00"+p.ID()] = p.Title()
-		}
-	}
-	rows := make([]managementui.DraftRow, 0, len(items))
-	for _, d := range items {
-		origin := origins[d.Space+"\x00"+d.Page]
-		if origin == "" {
-			origin = a.tr("页面已关闭")
-		}
-		entry := catalog.Entries[d.Space]
-		repo, location := entry.Name, entry.Name
-		if repo == "" {
-			repo, location = d.Space, d.Space
-		}
-		if source, ok := entry.Sources[entry.DefaultSourceID]; ok {
-			location += " · " + sourceaccess.Location(catalog, source)
-		}
-		target := d.Anchor.Path
-		if d.Anchor.Line > 0 && target != "" {
-			target += fmt.Sprintf(":%d", d.Anchor.Line)
-		}
-		if d.Anchor.OID != "" {
-			if target != "" {
-				target += " · "
-			}
-			target += a.short(d.Anchor.OID)
-		}
-		if target == "" {
-			target = a.tr(collaborationui.DraftLabel(d))
-		}
-		rows = append(rows, managementui.DraftRow{ID: d.ID, Target: target, Origin: origin, RepoName: repo, RepoLocation: location,
-			Title: strings.TrimSpace(d.Title), Body: strings.TrimSpace(d.Body), Preview: strings.TrimSpace(d.Title + " " + d.Body), Updated: time.UnixMilli(d.Updated).Format("01-02 15:04"), Version: strconv.FormatInt(d.Updated, 10)})
-	}
-	return rows
 }
 
 func (a *App) beginManagementDraftRestore(d collaboration.Draft) error {
@@ -138,38 +67,24 @@ func (a *App) beginManagementDraftRestore(d collaboration.Draft) error {
 }
 
 func (a *App) settleManagementDraftRestore() {
-	pending := a.noteManager.Opening()
+	next, pending, err := a.noteManager.Settle(a.managementDestination, func(id string) (string, bool, error) {
+		result, ok := a.UICommandResult(id)
+		return result.Status, ok, managementCommandError(result)
+	})
+	a.noteManager = next
+	if err != nil {
+		a.managementRestoreFailed(err.Error())
+		return
+	}
 	if pending == nil {
 		return
 	}
-	if a.managementDestination() != "drafts" {
-		a.noteManager = a.noteManager.Cleared()
-		return
-	}
-	result, ok := a.UICommandResult(pending.Request)
-	if ok && (result.Status == "pending" || result.Status == "running" || result.Status == "accepted") {
-		return
-	}
-	a.noteManager = a.noteManager.Cleared()
-	if !ok || result.Status != "completed" {
-		if err := managementCommandError(result); err != nil {
-			a.managementRestoreFailed(err.Error())
-		} else {
-			a.managementRestoreFailed("仓库未能打开，草稿仍在")
-		}
-		return
-	}
 	current := a.current()
-	if current == nil || current.unavailable.Present() || a.collaborationSpace(current) != pending.Draft.Space {
-		a.managementRestoreFailed("当前仓库已变化，未恢复草稿")
-		return
+	d, err := pending.Resume(current != nil && !current.unavailable.Present(), func() string { return a.collaborationSpace(current) }, func() collaboration.State { return a.collaboration.store.Management() }, a.collaboration.local)
+	if err == nil {
+		err = a.restoreManagementDraft(current, d)
 	}
-	d, exists := pending.LiveDraft(a.collaboration.store.Management(), a.collaboration.local)
-	if !exists {
-		a.managementRestoreFailed("草稿已变化，请重新确认")
-		return
-	}
-	if err := a.restoreManagementDraft(current, d); err != nil {
+	if err != nil {
 		a.managementRestoreFailed(err.Error())
 	}
 }

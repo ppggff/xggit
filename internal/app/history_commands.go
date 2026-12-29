@@ -108,23 +108,22 @@ func (s *codeStep) TaskGuard(generation uint64) cmdkernel.Guard {
 
 func (h *historyHost) Coordinate(plan history.Plan) (feature.Intent[history.Host], error) {
 	a := h.a
-	switch plan.CommandPath() {
-	case history.DisplayCommand:
-		return h.display(plan)
+	path := plan.CommandPath()
+	switch path {
+	case history.FindDisplay, history.BackgroundDisplay, history.ColumnsDisplay:
+		return h.display(path, plan)
 	case history.LocationCommand:
 		return h.location(plan.Command, plan)
-	case history.InputsCommand:
-		if plan.Command == "history.search" {
-			location, err := a.resolveSearchLocation(plan)
-			if err != nil {
-				return nil, err
-			}
-			if location != nil {
-				return coordinateLocation[history.Host](a, location), nil
-			}
-			if err := h.page.timeline.CheckSearch(plan, h.Conditions()); err != nil {
-				return nil, err
-			}
+	case history.SearchCommand:
+		location, err := a.resolveSearchLocation(plan)
+		if err != nil {
+			return nil, err
+		}
+		if location != nil {
+			return coordinateLocation[history.Host](a, location), nil
+		}
+		if err := h.page.timeline.CheckSearch(plan, h.Conditions()); err != nil {
+			return nil, err
 		}
 	case history.StepCommand:
 		_, source, step, err := a.resolveSearchStep(plan)

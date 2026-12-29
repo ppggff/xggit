@@ -8,15 +8,8 @@ import (
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature"
+	"xggit/internal/feature/pages"
 )
-
-// featureAlone reports a feature's command that leaves the pages and their undo
-// alone: it needs no repository and does not read a page anew.
-func featureAlone(e *cmdexec.Execution) bool {
-	id := e.Result.CommandID
-	d, ok := findCommand(id)
-	return ok && !d.repository && workspaceOf(e) == nil && lifecycleOf(e) == nil && selectionOf(e) == nil
-}
 
 // readsInBackground reports a feature's command that says what its results
 // still belong to, or whose commit the application locates under its own guards.
@@ -35,14 +28,7 @@ func readsInBackground(e *cmdexec.Execution) bool {
 	if locateOf(e) != nil || lifecycleOf(e) != nil || selectionOf(e) != nil {
 		return true
 	}
-	_, ok := cmdexec.IntentAs[feature.Reader](e)
-	return ok
-}
-
-// transientCommand reports a command its feature keeps out of the history.
-func transientCommand(e *cmdexec.Execution) bool {
-	v, ok := cmdexec.IntentAs[feature.Transient](e)
-	return ok && v.Transient()
+	return e.HasReader()
 }
 
 // registeredFeature binds one feature to this window host.
@@ -58,7 +44,7 @@ type registeredFeature struct {
 
 type featureRule struct {
 	id               feature.AvailabilityID
-	unavailable      func(availabilityContext, commandDefinition) string
+	unavailable      func(availabilityContext, commandSummary) string
 	windowless       bool
 	allowUnavailable bool
 	first            bool
@@ -74,10 +60,8 @@ func (c featureCommand) command() commandDefinition {
 	if c.Undo != "" {
 		undo = commandUndo(c.Undo)
 	}
-	return commandDefinition{handler: featureHandler(c.ID), pageForm: c.PageForm, argumentLimit: c.ArgumentLimit, contract: contract(c.Availability, c.State, c.Result), admission: c.Admission, undo: undo, async: c.Async, UICommandSpec: UICommandSpec{ID: c.ID, Title: c.Title, Parameters: c.Parameters}, repository: c.Needs != feature.NeedsNothing, page: c.Needs == feature.NeedsPage, action: c.Action}
+	return commandDefinition{handler: feature.HandlerFor(c.ID), pageForm: c.PageForm, argumentLimit: c.ArgumentLimit, contract: contract(c.Availability, c.State, c.Result), admission: c.Admission, undo: undo, async: c.Async, UICommandSpec: UICommandSpec{ID: c.ID, Title: c.Title, Parameters: c.Parameters}, repository: c.Needs != feature.NeedsNothing, page: c.Needs == feature.NeedsPage, action: c.Action}
 }
-
-func featureHandler(id string) commandHandler { return commandHandler("feature:" + id) }
 
 // bindFeature gives the feature's functions their host. The host is made for the
 // repository and page that a command names, or for the ones in front.
@@ -87,7 +71,7 @@ func bindFeature[H feature.Host](f feature.Feature[H], host func(availabilityCon
 		if rule.Unavailable == nil {
 			panic("availability rule without a condition: " + string(rule.ID))
 		}
-		out.rules = append(out.rules, featureRule{rule.ID, func(a availabilityContext, d commandDefinition) string {
+		out.rules = append(out.rules, featureRule{rule.ID, func(a availabilityContext, d commandSummary) string {
 			return rule.Unavailable(host(a), feature.Question{Command: d.ID, Arguments: a.args.DomainRaw})
 		}, rule.Windowless, rule.AllowUnavailable, rule.First})
 	}
@@ -163,7 +147,7 @@ func (t availabilityContext) readingPage(prepared *preparedCommand) *preparedCom
 	s, p := t.owner, t.page
 	v := &readLifecycleIntent{
 		id: id, route: id, location: p.repo.Location(), owner: s, origin: p, startFocus: t.navigationFocus(),
-		activate: t.current() == s && (t.args.Page == "" || s.current() == p),
+		activate: pages.ReadOwner{Foreground: t.current() == s, Focused: s != nil && s.current() == p}.WantsFocus(t.args.Address()),
 	}
 	prepared.begin = func(result cmdexec.Result) (*cmdexec.Execution, error) {
 		e, err := begin(result)
@@ -175,7 +159,7 @@ func (t availabilityContext) readingPage(prepared *preparedCommand) *preparedCom
 		}
 		v.guard = e.Kernel.Guard
 		v.originGuard = v.guard
-		v.state = feature.LifecycleSummary{Operation: id, Phase: "requested", Location: v.location}
+		v.state = feature.RequestedReading(id, v.location)
 		e.Attach(v)
 		released := e.Kernel.OnTerminal
 		e.Kernel.OnTerminal = func() {
@@ -225,16 +209,15 @@ func prepareFeatureIntent[H feature.Host](id string, h H, intent feature.Intent[
 			if err != nil {
 				return nil, err
 			}
-			k, err := cmdexec.StartKernel(result, cmdkernel.Start{Target: v.Target, Guard: v.Guard, Binding: v.Binding})
+			e, err := cmdexec.StartPrepared(result, cmdkernel.Start{Target: v.Target, Guard: v.Guard, Binding: v.Binding}, v.Release, func() any {
+				if f, ok := intent.(interface{ executionIntent() any }); ok {
+					return f.executionIntent()
+				}
+				return intent
+			})
 			if err != nil {
 				return nil, err
 			}
-			k.OnTerminal = v.Release
-			var target any = intent
-			if f, ok := intent.(interface{ executionIntent() any }); ok {
-				target = f.executionIntent()
-			}
-			e := cmdexec.New(result, k, target)
 			if coordinated {
 				work.bindExecution(e)
 			}
@@ -249,24 +232,10 @@ func prepareFeatureIntent[H feature.Host](id string, h H, intent feature.Intent[
 // arguments name, or the foreground. Only a command that needs one names it
 // there; for others these arguments mean something of their own.
 func (a *App) commandTarget(needs bool, args commandInput) (availabilityContext, error) {
-	if !needs || args.Page == "" && args.Repository == "" {
-		target := availabilityContext{App: a, owner: a.current(), args: args}
-		if target.owner != nil {
-			target.page = target.owner.current()
-		}
-		return target, nil
+	owner, page, err := pages.CommandTarget(needs, args.Address(), a.current, (*session).current, a.commandOwner, a.commandOwnerPageByID)
+	if err != nil && needs && args.Page == "" {
+		return availabilityContext{}, err
 	}
-	if args.Page == "" {
-		owner, err := a.commandOwner(args.Repository)
-		if err == nil && owner == nil {
-			err = fmt.Errorf("目标仓库或页面已关闭，请重新选择")
-		}
-		if err != nil {
-			return availabilityContext{}, err
-		}
-		return availabilityContext{App: a, owner: owner, page: owner.current(), args: args}, nil
-	}
-	owner, page, err := a.commandOwnerPageByID(args.address(), func(*page) bool { return true })
 	return availabilityContext{App: a, owner: owner, page: page, args: args}, err
 }
 

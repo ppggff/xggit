@@ -9,7 +9,6 @@ import (
 	"slices"
 	"testing"
 	"time"
-	"xggit/internal/workspacecodec"
 
 	"xggit/internal/avatar"
 	"xggit/internal/cmdexec"
@@ -18,7 +17,9 @@ import (
 	"xggit/internal/feature/settings"
 	"xggit/internal/gitread"
 	"xggit/internal/settingsview"
+	"xggit/internal/stdwidgets"
 	"xggit/internal/viewui"
+	"xggit/internal/workspacecodec"
 
 	"github.com/egoist/mygo/ui"
 )
@@ -182,4 +183,43 @@ func TestAvatarLettersFollowTheThemeAndStayReadable(t *testing.T) {
 		color := ui.RGB(gray, gray, gray)
 		check("custom", &ui.Theme{Background: color}, historyLanePalette{color, color, color, color, color})
 	}
+}
+
+// The avatar request made during render needs the just-scrolled native
+// row, but a superseded frame must not replace a restored position.
+func TestAvatarViewportUsesTheSameLiveRowAsTheSavedReading(t *testing.T) {
+	a, s, p := selectionFixture(t, 200, 40)
+	check := func() {
+		t.Helper()
+		if got, want := p.historyViewportPosition(), captureReading(p).History; got != want {
+			t.Fatal(got, want)
+		}
+	}
+	check()
+	tt := ui.NewTester(func(c *ui.Context) { a.historyView(c, s, p) }, 1100, 720)
+	tt.Frame()
+	list, ok := tt.Find("历史列表")
+	if !ok {
+		t.Fatal("history table missing")
+	}
+	start := p.historyViewportPosition()
+	for range 4 {
+		tt.Scroll(list.X+list.W/2, list.Y+list.H/2, 0, 120)
+		tt.Frame()
+		check()
+	}
+	if got := p.historyViewportPosition(); got.Row <= start.Row {
+		t.Fatal("no visible row change", start, got)
+	}
+	if _, ok := p.historyComponentPose(); !ok {
+		t.Fatal("no live report")
+	}
+	restored := stdwidgets.ListPosition{Row: 55, Offset: 4}
+	p.restoreHistoryPosition(restored)
+	check()
+	if got := p.historyViewportPosition(); got != restored {
+		t.Fatal("old frame replaced a restored row", got)
+	}
+	p.historySource.owner = nil
+	check()
 }

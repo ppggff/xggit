@@ -18,6 +18,10 @@ GUI 使用 MyGo。`App` 的状态只在 UI 线程读写。后台 goroutine 不�
 flowchart TD
     CLI["cmd/xggitctl"] -->|本机连接| AUTO["automation"]
     MAIN["main.go"] --> APP["app"]
+    APP --> FEATURES["feature/* 功能规则、状态与投影"]
+    APP --> EXEC["cmdexec 执行协调"]
+    FEATURES --> EXEC
+    EXEC --> KERNEL["cmdkernel 命令内核"]
     APP --> AUTO
     APP --> UI["*ui 原生组件"]
     UI --> VIEW["*view 显示值"]
@@ -32,14 +36,14 @@ flowchart TD
 
 | 分组 | 包 | 职责 |
 | --- | --- | --- |
-| 宿主 | `app` | 持有应用、仓库、页面状态，注册并执行命令，管理任务，把状态投影给组件 |
+| 宿主 | `app` | 绑定窗口、仓库、页面和原生组件，登记各功能的命令与状态，在窗口线程协调读取、保存和发布 |
 | Git 读取 | `gitread` | 通过已绑定的执行环境只读访问本地或 SSH 仓库 |
 | 读取准备 | `historyread`、`detailread`、`searchread`、`sourceread`、`workingcommentread` | 把 Git 数据整理成页面、CLI 或评论需要的结果，不依赖 `app` |
 | 命令内核 | `cmdkernel` | 命令的执行、任务、守卫、提交和回执，只在 UI 线程上修改 |
-| 命令执行 | `cmdexec` | 执行身份、已准备的目标、任务槽、任务、回执结果与有界查询记录。只依赖 `cmdkernel` 和 `gitread` |
+| 命令执行 | `cmdexec` | 核对请求、执行身份、任务归属和取消策略，管理任务槽、准备结果及有界执行记录 |
 | 显示值 | `*view`、`historyrow`、`pathlabel` | 与宿主状态分离的显示数据。`pathlabel` 把同名文件区分开，并把过长的名称截成可缩短的头和保留的尾 |
 | 原生组件 | `*ui`、`stdwidgets`、`stdreader`、`viewui` | 绘制、布局和临时手势，向宿主报告用户意图 |
-| 语义动作 | `historycommand`、`filetreecommand`、`navigationcommand`、`searchcommand`、`keyboardcommand` | 组件可以提出的有限动作，由宿主解析成稳定命令 |
+| 语义动作 | `historycommand`、`filetreecommand`、`navigationcommand`、`searchcommand`、`keyboardcommand` | 定义组件能提出的动作。功能决定意图，宿主绑定真实目标并提交稳定命令 |
 | 阅读计算 | `filereading`、`diffreading`、`readingcontrol`、`patchread`、`graph`、`fuzzymatch` | 查找、折叠、补丁解析、提交图和候选排序 |
 | 阅读目标 | `readtarget` | 一次改动阅读看的是哪个比较、哪个范围、哪个文件和哪一侧。是可以直接比较的值，页面、访问记录、读取计划和文件选择共用，并由它生成文件列表与正文的读取请求。两次读取是不是同一个目标、目标会不会随工作区变化，也在这里判断 |
 | 列表的部件 | `rowset`、`tablecolumns` | `rowset.Set` 是一组选中的键和它的版本号，历史、搜索、文件树共用。`tablecolumns` 是表格的列：哪些列显示、什么顺序、多宽，以及存档内容怎样归到认识的范围 |
@@ -63,6 +67,10 @@ flowchart TD
 | 颜色与字体 | `colors`、`typeface` | `colors` 有内置主题、每个可改的颜色角色及其默认值，以及正在使用的调色板 `Palette`：它由一个主题算出，不可变，绘制代码按含义向它要颜色。`typeface` 是界面各区域的字体设置。不依赖 `app` |
 | 主题编辑 | `themeedit`、`themeview`、`themeui` | 编辑一步的规则和主题文件的格式，以及编辑窗口的显示值和绘制 |
 | 作者头像 | `avatar` | 头像的设置项和取值规则；在后台读取本地图片或下载头像并缓存，只向宿主交付解码后的图片 |
+| 设置文件 | `preferencefile` | 按原字段顺序读写设置。独立工作区已持久化后，从待写的副本移除旧会话镜像 |
+| 仓库目录 | `feature/catalog` | 来源解析、打开与归档条件、关闭计划、来源切换和各来源的阅读记录 |
+| 界面文案 | `uitext` | 按当前语言解析内置文案并为历史视图提供格式化函数 |
+| 堆内存 | `desktopheap` | 根据仓库打开和关闭情况调整 Go 堆回收策略，尊重显式运行参数 |
 | 应用设置 | `preferences` | 设置的内容、每项的范围和默认值，以及设置窗口里编辑的表单 `Form`。`Values.Known` 把旧版或手改过的值归到认识的范围。不依赖 `app` |
 | 书签 | `bookmark` | 收藏和最近访问共用的一条：种类、目标、路径和显示名称。显示名称不参与比较 |
 | 页面类型 | `pagekind` | 页面有哪几种，以及每种的主列表、名称、图标、标题前缀、分隔条范围等固定特征，写成一张表。类型的文字值进入存档和回执，不能改 |
@@ -98,7 +106,7 @@ flowchart TD
 
 - 功能包负责状态、读取的内容、命令和显示模型。`tag.Host` 列出查找和建立页面、发布打开结果、启动读取、记入最近访问等服务。直接测试用替身执行这些操作，无须创建 `App`。
 - `tag_checkpoint.go` 连接标签位置与工作区。`tag_pages.go` 实现 `Host`，从侧栏打开标签时把光标的改动追加到同一份回执。`tag_read_result.go` 把读取接到共用的 `pageRead`。`tag_host.go` 把显示模型交给原生组件并核对报告。
-- 页面仍持有 `tag.State` 和 `tag.Content` 两个值。对象标识是各种页面共用的 `sourceRev`，所以标签的目标由两者合成（`shownTag`）。标签页从创建起只对应一个目标，不会等待另一个，因此不需要 `readwait`。
+- 页面仍持有 `tag.State` 和 `tag.Content` 两个值。对象标识是各种页面共用的 `sourceRev`，所以标签功能通过 `tag.State.DocumentTarget` 组合名称与源版本。标签页从创建起只对应一个目标，不会等待另一个，因此不需要 `readwait`。
 
 ### 共享功能
 
@@ -307,13 +315,13 @@ flowchart LR
     D --> C
 ```
 
-1. **定义**由各功能声明。`command_registry.go` 将每条内置命令绑定到唯一的请求类型、处理器和结果合同。`ui_commands.go` 列出稳定顺序，登记时检查重复、漏项、参数和合同。
-2. **准入**由 `executeUICommand` 检查版本、命令、是否正在重启和期望状态。`admitCommandInput` 依次校验参数、页面目标、可用性和逆向栈令牌。被拒请求不创建任务。
+1. **定义**由各功能声明。`feature.PublicOrder` 给出内置命令的公开顺序。`ui_commands.go` 把顺序和参数绑定到本次安装，`command_registry.go` 核对唯一性、参数、准备入口和结果合同。`feature.AddressFields` 统一判断是否声明仓库和页面参数，表单和菜单各自保留显式目标的处理规则。
+2. **准入**从 `executeUICommand` 开始。`cmdexec.Result.CheckRequest` 检查版本、命令、重启和期望状态。`feature.ParseCommandInput` 解析参数，`admitCommandInput` 依次核对目标、可用性与撤销令牌。被拒请求不创建任务。
 3. **准备与执行**复用原请求身份。`prepare` 解析目标并保留登记时的命令标识。`preparedCommand` 持有同一个 `preparedAction`，其中记录标识、回调和本次执行。`start` 核对标识，先收回启动入口再调用宿主。启动失败可以重试，成功后只允许提交一次。`apply` 必须拿到刚才启动的同一个执行对象。核对请求、命令、内核和意图后，先收回提交入口，再应用改动或启动读取。
-4. **任务**由 `runTask` 在替换同槽旧任务时固定 Git 绑定。`cmdexec.Slot.RegisterTask` 绑定任务、父子关系和代次。`completeTask` 在窗口线程核对交付条件，丢弃过期读取。事务按实际结果结算。
+4. **任务**用 `cmdexec.TaskPolicyRejection` 在调度与交付时核对取消策略。`runTask` 在替换同槽旧任务前检查原执行和父任务，`cmdexec.Slot.RegisterTask` 固定代次与绑定。`cmdexec.RunRead` 区分可丢弃的读取与必须结算的事务。`completeTask` 在窗口线程复核原命令、绑定和当前代次，交付后还原原执行上下文。`tasks.Inventory` 允许点查在首次命中时结束，需要停止多个任务时先取得完整快照。
 5. **发布**时，`Commit`（`internal/cmdkernel/execution.go`）核对来源、仓库、工作树、页面实例和请求代次，以及效果是否在结果合同内，再一次性替换状态并留下回执。
 
-`commandschema` 校验原始 JSON 的字段、类型和大小。`commandInput` 只保留原文、字段是否出现、仓库和页面地址，以及判定页面要求的 `panel`、`scope` 和 `kind`。登记的请求类型负责业务参数。`cmdexec.Payload` 为内部提交提供共同的类型约束。表单和组合调用通过登记的策略取得默认值、候选、目标要求和预览范围。
+`commandschema` 校验原始 JSON 的字段、类型和大小。`feature.CommandInput` 只保留原文、字段是否出现、仓库和页面地址，以及判定页面要求的 `panel`、`scope` 和 `kind`。登记的请求类型负责业务参数。`cmdexec.Payload` 为内部提交提供共同的类型约束。表单和组合调用通过登记的策略取得默认值、候选、目标要求和预览范围。
 
 `cmdexec.Execution` 持有已准备的意图。操作记录、面板交接、撤销和导航投影按类型附加到这次执行。`executionResult` 从通用结果生成带组合进度的查询值。任务、回调和未提交的执行都不写入工作区。
 
@@ -466,9 +474,18 @@ tag、Blame、代码搜索、搜索上下文和单独读文件这五种读取共
 - `sidebar.Projection` 把行和折叠状态与活动光标分开。菜单打开时按原始仓库、页面和投影登记请求，选择时复核登记、命令准入及任务代次。收藏变更、引用排序与工作树替换分别由所属功能准备。宿主在执行时绑定原始对象。
 - 导航轨迹在同步编码中可以复用同一份不可变提交列表的 JSON 片段。编码器在调用结束时释放对源列表的引用，输出不与缓冲区共享。超限数据和出错的编码器不再复用，v2 的输出字段、顺序和转义规则保持不变。
 
+### 正文、详情和讨论
+
+- `body.SurfaceInput.Observe` 按当前文档、差异和工作区过滤条件准备正文。`detail.Frame.Project` 把已显示详情与正在请求的目标分开，生成提交信息、文件列表和按钮。窗口提供当次可用的组件、语言和命令入口。报告必须匹配原帧和原页面，调整大小也要校验实际目标。
+- `history.State.ReceiveRows` 从交付时的待恢复项计算选择、居中行和顶部锚点。窗口只能把结果装回同一页，按顺序提交原生定位请求。`pages.ResultCache` 按当前结果版本生成摘要、投影和选择令牌，缓存不会进入工作区存档。
+- `discussion.State.AtReading` 在复用的页面保留已有的展开项和编辑现场。`AtWorking` 使用核验后的工作树位置，仍按原始锚点找到编辑器。历史位置不会被当成当前行。`discussion.DisplayedWorkingLine` 按需读取当前文档，核对来源、路径、侧别和行上下文。
+- `catalog.Readings` 管理每个来源的阅读记录。仓库来源和工作树的实际切换保留在窗口。切换前交接未提交的编辑并保存旧现场，切换后再安装已核验的仓库与页面。恢复时仅安装状态和启动必要的读取。
+
 ### 绘制与组件
 
 `App.view` 每帧先调用 `beginWorkspaceFrame`，再绘制，最后调用 `endWorkspaceFrame`。宿主把状态投影成 `*view` 值交给 `*ui`。组件只保留焦点、滚动和手势等临时状态。七个阅读组件用 `readingMount` 记录当前挂载的页面，切页或隐藏时先取回阅读位置，再释放原生场景。
+
+`presentation.FieldSources` 按当前仓库、页面实例和原生场景生成编辑生存期。原生输入优先匹配前台仓库和已打开页，未找到才查停放的工作树。日志和操作历史分别校验自己的查询字段与事件来源。绑定消息面板的原生关闭事件只能提交已登记的 `panel.close`。
 
 源码正文由 `filebodyui` 把文档对应的阅读值和显式定位标志交给 `stdreader`。新编辑器先用临时行高定位已存行，布局完成后再检查所有非零行内偏移。原偏移不再落在原行内时留在该行行首。等待标志只属于该次原生挂载，测量完成、替换阅读值或用户另行滚动后不再补写。
 
@@ -500,7 +517,7 @@ Git 子进程正常退出后会读完全部输出。取消时等待 250 毫秒�
 
 | 目标 | 起点 |
 | --- | --- |
-| 新增命令 | 在所属功能的 `Feature()` 声明参数和准备逻辑，在 `ui_commands.go` 的 `order` 确定公开位置。接入已有规则或声明新规则，再核对状态、结果与撤销合同，补直接测试，更新命令审查和合同文档 |
+| 新增命令 | 在所属功能的 `Feature()` 声明参数和准备逻辑，在 `internal/feature/order.go` 的 `PublicOrder` 确定公开位置。接入已有规则或声明新规则，再核对状态、结果与撤销合同，补直接测试，更新命令审查和合同文档 |
 | 新增文件列表显示选项 | `filelist` 的值与修改规则、`workspacesnapshot` 的存档分组、`feature/files/commands.go` 的请求与定义、`feature/files/view.go` 的控件，以及使用它的列表代码 |
 | 新增组件 | `*view` 的显示值、`*ui` 的绘制、`app` 中的 `*_projection.go` 与 `*_host.go`。阅读组件的挂载使用 `readingMount` |
 | 新增 Git 读取 | `gitread` 的命令，按需在 `*read` 整理结果，由 `app` 的任务安装 |

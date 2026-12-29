@@ -5,13 +5,12 @@ package app
 
 import (
 	"fmt"
+
 	"xggit/internal/cmdexec"
-	"xggit/internal/cmdkernel"
 	"xggit/internal/feature"
 	"xggit/internal/feature/body"
 	"xggit/internal/filebodyview"
 	"xggit/internal/filereading"
-	"xggit/internal/preferences"
 )
 
 // bodyHost coordinates a document command with the selected page and its
@@ -22,11 +21,8 @@ type bodyHost struct {
 }
 
 func (h bodyHost) CaptureBody() error {
-	if h.owner == nil || h.page == nil || !h.owner.pages.Contains(h.page) {
-		return fmt.Errorf("目标仓库或页面已关闭，请重新选择")
-	}
-	if h.owner.unavailable.Present() {
-		return fmt.Errorf("仓库暂不可用，请重试")
+	if reason := h.availability().Reason(); reason != "" {
+		return fmt.Errorf("%s", reason)
 	}
 	h.page.captureBodyComponentPose()
 	return nil
@@ -36,33 +32,27 @@ func (a *App) bodyDescription(p *page) body.Page {
 	if p == nil {
 		return body.Page{}
 	}
-	return body.Page{State: p.fileBody, Path: p.CurrentPath(), Revision: p.SourceRevision(), Preview: p.Preview(), Restoring: p.restoreUnfinished(), Busy: p.fileJob.Busy || p.detailJob.Busy, PrimaryBusy: p.primaryJob.Busy,
-		Markdown: p.md != nil, Focused: p.info.Focused(), Hidden: p.info.Hidden(), ViewBlocked: readingPageDisabled(p, "file.view"),
-		DiffID: a.diffReadingIdentity(p), DefaultContext: preferences.DiffContext(a.prefs.DiffContext), Options: a.fileBodyDiffOptions(p)}
+	return p.fileBody.Describe(body.PageInput{Key: a.bodyKey(p), ID: p.ID(), Preview: p.Preview(),
+		Restoring: p.restoreUnfinished(), FileBusy: p.fileJob.Busy, DetailBusy: p.detailJob.Busy, PrimaryBusy: p.primaryJob.Busy,
+		FileGeneration: p.fileJob.Seq, DetailGeneration: p.detailJob.Seq, Markdown: p.md != nil,
+		Focused: p.info.Focused(), Hidden: p.info.Hidden(), ViewBlocked: detailConditions(p).Disabled("file.view"),
+		DefaultContext: a.prefs.DiffContext, Options: a.fileBodyDiffOptions(p),
+	})
 }
 func (h bodyHost) BodyPage() body.Page {
-	p := h.page
-	v := h.a.bodyDescription(p)
-	v.Window = h.a.win != nil || h.a.uiPost != nil
-	if h.owner == nil || p == nil || !h.owner.pages.Contains(p) {
-		v.Unavailable = "目标仓库或页面已关闭，请重新选择"
-	} else if h.owner.unavailable.Present() {
-		v.Unavailable = "仓库暂不可用，请重试"
-	}
-	if p != nil && p.fileBody.Fit() {
-		if report, ok := p.fileBodyComponentPose(); ok {
-			v.FittedZoom = report.FittedZoom
-		}
-	}
-	return v
+	return h.a.bodyDescription(h.page).AtWindow(h.availability(), func() (float32, bool) {
+		report, ok := h.page.fileBodyComponentPose()
+		return report.FittedZoom, ok
+	})
 }
 func (h bodyHost) PublishBody(e *cmdexec.Execution, kind string, before, after feature.PresentationSummary, u body.Update) bool {
-	return h.a.publishReadModel(e, kind, cmdkernel.Target{Facts: cmdkernel.Facts{feature.PresentationFact.Of(&before)}}, cmdkernel.Target{Facts: cmdkernel.Facts{feature.PresentationFact.Of(&after)}}, func() {
+	prior, next := body.Presentations(before, after)
+	return h.a.publishReadModel(e, kind, prior, next, func() {
 		p := h.page
 		p.fileBody = u.State
 		if u.Show {
 			h.a.cancelKeyboardTransfer()
-			if u.Preview != p.Preview() {
+			if u.ChangesPreview(p.Preview()) {
 				p.captureBodyComponentPose()
 				p.bodyReadingVersion++
 				p.bodyDelivery = filebodyview.Delivery{}
@@ -71,17 +61,8 @@ func (h bodyHost) PublishBody(e *cmdexec.Execution, kind string, before, after f
 			p.installDetailState(p.info.WithHidden(false))
 			rememberDetail(p)
 		}
-		if u.Reveal {
-			p.bodyReadingVersion++
-			p.bodyDelivery = filebodyview.Delivery{Kind: "reveal", Version: p.bodyReadingVersion}
-		}
+		p.bodyReadingVersion, p.bodyDelivery = u.Delivery(p.bodyReadingVersion, p.bodyDelivery)
 		if u.Configure {
-			from := p.bodyReadingVersion
-			p.bodyReadingVersion++
-			p.bodyDelivery = filebodyview.Delivery{}
-			if u.Edge != "" {
-				p.bodyDelivery = filebodyview.Delivery{Kind: "expand", FromVersion: from, Version: p.bodyReadingVersion, Region: u.Region, Direction: u.Direction, Edge: u.Edge}
-			}
 			h.a.configurePageDiff(p)
 		}
 	})
@@ -115,15 +96,12 @@ func (p *page) takeReadingVisit() bool {
 }
 
 func (dest *page) installReadingPosition(p filereading.Position) {
-	if !p.Reposition {
+	version, delivery, move := body.ReadingDelivery(p, dest.bodyReadingVersion)
+	if !move {
 		return
 	}
 	dest.installBodyState(dest.fileBody.WithReading(p.Reading))
-	dest.bodyReadingVersion++
-	dest.bodyDelivery = filebodyview.Delivery{}
-	if p.Reveal {
-		dest.bodyDelivery = filebodyview.Delivery{Kind: "reveal", Version: dest.bodyReadingVersion}
-	}
+	dest.bodyReadingVersion, dest.bodyDelivery = version, delivery
 }
 
 // A new document invalidates any queued reveal or expansion from the old
@@ -136,3 +114,13 @@ func (p *page) clearBodyDocument() {
 
 func (h *bodyHost) FileSelection() body.SelectionHost { return h }
 func (h *bodyHost) Document() body.DocumentHost       { return h }
+
+func (a *App) bodyKey(p *page) body.DocumentKey {
+	return body.DocumentKey{Run: a.commandRun(), Path: p.CurrentPath(), Revision: p.SourceRevision(),
+		Version: p.bodyDocumentVersion, Comparison: p.Comparison(), Mode: p.Mode(), Side: p.Side()}
+}
+
+func (h bodyHost) availability() body.Availability {
+	present := h.owner != nil && h.page != nil && h.owner.pages.Contains(h.page)
+	return body.Availability{Present: present, Offline: present && h.owner.unavailable.Present(), Window: h.a != nil && (h.a.win != nil || h.a.uiPost != nil)}
+}

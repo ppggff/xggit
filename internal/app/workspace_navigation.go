@@ -35,11 +35,7 @@ func (p *savedPage) shareFrozenTips(previous []string) {
 	p.installVisitTips(p.visitTips().Shared(previous))
 }
 func shareDecodedTips(t *savedTrail) {
-	var pool workspace.TipPool
-	for i := range t.Visits {
-		p := &t.Visits[i]
-		p.installVisitTips(pool.Share(p.PageID, p.Path, p.visitTips()))
-	}
+	catalogReadingCopy().RestoreTips(t.Visits, nil)
 }
 
 // These lifetimes distinguish a continuous selection from a return to the

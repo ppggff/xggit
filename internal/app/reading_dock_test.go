@@ -105,7 +105,7 @@ func TestReadingDockNarrowLayout(t *testing.T) {
 								}
 							}
 							for _, s := range []string{"查找文本", "关闭文件内查找", "区分大小写", "全词匹配", "正则表达式", "仅选中范围", "上一个匹配", "下一个匹配"} {
-								r, ok := tt.Find(localeText([]string{locale})(s))
+								r, ok := tt.Find(english.Text([]string{locale})(s))
 								contained := false
 								for _, panel := range panels {
 									contained = contained || r.X >= panel.X && r.Y >= panel.Y && r.X+r.W <= panel.X+panel.W+.1 && r.Y+r.H <= panel.Y+panel.H+.1

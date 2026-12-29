@@ -4,9 +4,8 @@ package app
 // receipts.
 
 import (
-	"xggit/internal/feature/cli"
-
 	"xggit/internal/automation"
+	"xggit/internal/feature/cli"
 )
 
 type cliUIFindView = cli.FindView[UIHistoryWindow]
@@ -32,13 +31,10 @@ func (a *App) cliUIFindView(instance string, s *session, p *page, g cli.Scope, r
 	return v.WithPosition(instance, p.ID(), find, p.notes.HasList(), guard.rows.Mode != "", guard.locate.cliLocate(),
 		func() (int, int) { return p.findInHistoryList(guard.rows, find).Position(find.Current) },
 		func() cli.FindHits {
-			todo := p.todoListValue()
-			rows, _ := p.todoListRows(guard.todos, todo, guard.indexKey)
-			results := p.todoFindResults(guard.todos, rows, todo, guard.indexKey)
-			var hits cli.FindHits
-			hits.Index, hits.Count = results.Count(find.Current)
+			position := p.todoPosition(guard.todos, guard.indexKey, find.Current)
+			hits := cli.FindHits{Index: position.Index, Count: position.Count}
 			if hits.Index > 0 {
-				hits.Current = (cli.TodoScope{}).Row(rows[results.Row(hits.Index-1)], a.collaborationSpace(s))
+				hits.Current = (cli.TodoScope{}).Row(position.Current, a.collaborationSpace(s))
 			}
 			return hits
 		})
@@ -48,7 +44,8 @@ func (a *App) cliListSearchInputPending(s *session, p *page) bool {
 	return (cli.FindSite{Todo: p.notes.HasList()}).InputPending(func() bool { return a.pendingDiscussionSearch(p) }, func() bool { return a.historyUI.QueryPending(a.historyScene(s, p)) })
 }
 
-func (a *App) cliUIFind(req automation.Request, r automation.UIRequest, g cli.Scope) automation.Response {
+func (port cliViewPort) cliUIFind(req automation.Request, r automation.UIRequest, g cli.Scope) automation.Response {
+	a := port.window
 	if !g.CanWrite() {
 		return cli.Error("permission_denied")
 	}
@@ -70,8 +67,7 @@ func (a *App) cliUIFind(req automation.Request, r automation.UIRequest, g cli.Sc
 	if failure := cli.FindFailure(result); failure.Error != nil {
 		return failure
 	}
-	a.automation.ui.findRevision++
-	a.automation.ui.search = cli.AcceptedSearch(req.Local, r, hasHistory(p), p.hasComparisonTable(), p.commandInstance, p.historyFindIntent, a.navigationFocus)
+	a.automation.ui.AcceptFind(req.Local, r, hasHistory(p), p.hasComparisonTable(), p.commandInstance, p.findVersions.Intent(), a.navigationFocus)
 	return a.cliSearchResponse(req, s, p, g, r.Find)
 }
 
@@ -81,8 +77,9 @@ func (a *App) cliSearchResponse(req automation.Request, s *session, p *page, g c
 		func() cli.FilterView[UIHistoryWindow] { return cliFilter(p.historyFilter(), p) }, func() cli.LocateView { return p.historyLocate().cliLocate() })
 }
 
-func (a *App) cliUIFindResult(req automation.Request, id string, g cli.Scope) automation.Response {
-	original := a.automation.ui.search
+func (port cliViewPort) cliUIFindResult(req automation.Request, id string, g cli.Scope) automation.Response {
+	a := port.window
+	original := a.automation.ui.Search()
 	if !original.Accepts(req.Local, g.CanWrite(), id) {
 		return cli.Error("view_changed")
 	}
@@ -90,7 +87,7 @@ func (a *App) cliUIFindResult(req automation.Request, id string, g cli.Scope) au
 	if p == nil {
 		return cli.Error("permission_denied")
 	}
-	find, ok := original.Result(p.commandInstance, p.historyFindIntent, a.navigationFocus(), hasHistory(p), p.hasComparisonTable())
+	find, ok := original.Result(p.commandInstance, p.findVersions.Intent(), a.navigationFocus(), hasHistory(p), p.hasComparisonTable())
 	if !ok {
 		return cli.Error("view_changed")
 	}

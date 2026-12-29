@@ -227,13 +227,19 @@ func TestSearchPoseCountsOnlyForWhatIsDrawnNow(t *testing.T) {
 		t.Fatal("the pose of a page that is drawn is refused")
 	}
 	for name, change := range map[string]func(){
-		"page":       func() { p.searchSource.owner = newPage(p.repo, "other", pagekind.Search) },
-		"scene":      func() { p.searchSource.scene = "other" },
-		"document":   func() { p.searchSource.document = "other" },
-		"component":  func() { p.searchSource.native = searchui.Source{} },
-		"version":    func() { p.search = p.search.MovedTo(stdwidgets.ListPosition{}) },
-		"projection": func() { p.resultIdentity.projection++ },
-		"unpainted":  func() { p.search = p.search.RevealedTo(2) },
+		"page":      func() { p.searchSource.owner = newPage(p.repo, "other", pagekind.Search) },
+		"scene":     func() { p.searchSource.scene = "other" },
+		"document":  func() { p.searchSource.document = "other" },
+		"component": func() { p.searchSource.native = searchui.Source{} },
+		"version":   func() { p.search = p.search.MovedTo(stdwidgets.ListPosition{}) },
+		"projection": func() {
+			// Observe a different result generation, then put the slot back.
+			// The old component may not regain its previous document token.
+			p.primaryJob.Seq++
+			resultProjection(p)
+			p.primaryJob.Seq--
+		},
+		"unpainted": func() { p.search = p.search.RevealedTo(2) },
 	} {
 		identity := p.resultIdentity
 		change()

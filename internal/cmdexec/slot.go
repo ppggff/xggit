@@ -224,3 +224,25 @@ type LoadStatus struct {
 func (j Slot) LoadStatus() LoadStatus {
 	return LoadStatus{Seq: j.Seq, Busy: j.Busy, Completed: j.Completed, Err: j.Err, Result: j.Result}
 }
+
+// State describes installed content independently of whether its task
+// has finished. Both command observation and search navigation use this
+// order, including a canceled refresh of content that remains visible.
+func (j LoadStatus) State(loaded, pending bool) string {
+	if j.Busy {
+		return "loading"
+	}
+	if j.Err != "" {
+		return "error"
+	}
+	if pending {
+		return "unloaded"
+	}
+	if loaded || j.Completed {
+		return "loaded"
+	}
+	if j.Result == "canceled" {
+		return "canceled"
+	}
+	return "unloaded"
+}

@@ -4,13 +4,10 @@ package app
 // SSH page opening.
 
 import (
-	"fmt"
-	"slices"
+	"iter"
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
-
-	"xggit/internal/feature"
 	"xggit/internal/feature/connections"
 	"xggit/internal/gitread"
 )
@@ -108,38 +105,25 @@ func (a *App) coordinateSSHOpening(e *cmdexec.Execution) {
 }
 
 func (a *App) findSSHPage(v *sshOpening, effect cmdkernel.Effect) {
-	fact := feature.LifecycleFact.In(effect.After)
-	if fact == nil || fact.Repository != v.repository || fact.Location != v.location || !slices.Contains([]string{"repository.installed", "repository.activated", "repository.worktree.applied"}, effect.Kind) {
+	target, ok := connections.OpenedPage(effect, v.repository, v.location)
+	if !ok {
 		return
 	}
-	for _, s := range a.sessions.All() {
-		if s.repo == nil || s.repo.Identity() != v.repository || s.repo.Location() != v.location {
-			continue
-		}
-		for _, p := range s.pages.All() {
-			if p.ID() == fact.PageID {
-				v.owner, v.page = s, p
-				v.guard = a.historyOwnerGuard(s, p)
-				break
-			}
-		}
+	for s, p := range connections.OpenedTargets(target, a.sessions.All(), func(s *session) *gitread.Repo { return s.repo }, func(s *session) iter.Seq2[int, *page] { return s.pages.All() }, (*page).ID) {
+		v.owner, v.page = s, p
+		v.guard = a.historyOwnerGuard(s, p)
 	}
 }
 
 func (a *App) rememberSSHServer(e *cmdexec.Execution, cfg gitread.SSHConfig) bool {
-	effects, install, err := connections.Remember(a.connectionsHost(), cfg)
-	if err != nil {
-		e.Fail("settings_save_failed", fmt.Sprintf("保存 SSH 连接失败：%v", err))
-		return false
-	}
-	if len(effects) == 0 {
-		return true
-	}
-	if err := e.Kernel.CommitGuard(cmdkernel.Guard{}, cmdkernel.Guard{}, effects, func() cmdkernel.StateToken {
-		install()
-		return a.uiStateToken()
-	}); err != nil {
-		e.Fail("publication_failed", err.Error())
+	failed := connections.Remember(a.connectionsHost(), cfg, func(effects []cmdkernel.Effect, install func()) error {
+		return e.Kernel.CommitGuard(cmdkernel.Guard{}, cmdkernel.Guard{}, effects, func() cmdkernel.StateToken {
+			install()
+			return a.uiStateToken()
+		})
+	})
+	if failed != nil {
+		e.Fail(failed.Code, failed.Message)
 		return false
 	}
 	return true

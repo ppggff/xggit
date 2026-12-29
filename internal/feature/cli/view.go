@@ -2,6 +2,7 @@ package cli
 
 import (
 	"slices"
+
 	"xggit/internal/automation"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
@@ -157,4 +158,21 @@ func (v *View[W]) ProjectFocus(include []string, focus func() string) {
 	if slices.Contains(include, "focus") && v.View != "" {
 		v.Focus = focus()
 	}
+}
+
+// ContextPage uses the first repository with this exact identity. A
+// context ticket cannot fall through to the same page ID in another tab.
+func (d PageDirectory) ContextPage(id string) (int, int) {
+	for i := range d.Repositories {
+		if !d.Allowed(i) {
+			continue
+		}
+		for j := range d.Count(i) {
+			if d.ID(i, j) == id {
+				return i, j
+			}
+		}
+		break
+	}
+	return -1, -1
 }

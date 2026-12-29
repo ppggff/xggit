@@ -47,6 +47,7 @@ func TestBlameHostRejectsNativeOwnersAndMissingLifecycleFences(t *testing.T) {
 	for _, tc := range []struct{ file, source, want string }{
 		{"internal/app/owner.go", `type page struct{blameList ui.ListState}`, "Core retains native Blame list"},
 		{"internal/app/owner.go", `type resultProjectionIdentity struct{candidate ui.Selection[int]}`, "result identity retains native candidate"},
+		{"internal/feature/pages/results.go", `type ResultCache struct{candidate ui.Selection[int]}`, "result identity retains native candidate"},
 		{"internal/app/blame_host.go", `func(a *App)consumeBlameReport(f blameFrame,r blameui.Report)error{ui.Table(nil,nil,nil,0,nil);return nil}`, "host renders or writes business state"},
 		{"internal/app/helper.go", `func helper(p *page){p.blame=p.blame.WithContent(next,content)}`, "changes outside its owner"},
 		{"internal/app/helper.go", `func helper(p *page){p.blame=blame.New()}`, "changes outside its owner"},

@@ -67,7 +67,7 @@ func TestMessageNativePoseSnapshotAndOldPressCannotCloseReopenedPanel(t *testing
 	b := &App{prefs: defaults(), resume: &workspaceRuntime{panels: &saved.Panels}}
 	b.restorePanels()
 	ui.NewTester(b.commitMessageView, 900, 600).Frame()
-	if b.messageReadingValue().Y != wanted || b.commitMessageState() != a.commitMessageState() || b.commands.Len() != 0 {
+	if b.messageReadingValue().Y != wanted || b.messagePanel.Summary() != a.messagePanel.Summary() || b.commands.Len() != 0 {
 		t.Fatal("message snapshot replayed or lost reading", b.messageReadingValue(), wanted, b.error)
 	}
 }

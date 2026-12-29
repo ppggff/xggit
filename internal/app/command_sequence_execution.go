@@ -10,6 +10,7 @@ import (
 	"xggit/internal/feature"
 	"xggit/internal/feature/operations"
 	"xggit/internal/feature/sequence"
+	"xggit/internal/operation"
 )
 
 func (a *App) executeUserSequence(req UICommandRequest, result cmdexec.Result) cmdexec.Result {
@@ -43,7 +44,7 @@ func (a *App) startSequencePlan(req UICommandRequest, result cmdexec.Result, pla
 		if s.current() != nil {
 			a.historyOwnerGuard(s, s.current())
 		}
-		r.sources[s] = &sequenceSource{owner: s, page: s.current(), epoch: s.commandEpoch, executor: a.executionForLocation(s.repo.Location())}
+		r.sources[s] = &sequenceSource{owner: s, page: s.current(), epoch: s.commandEpoch, source: cmdexec.CaptureSource(a.executionForLocation(s.repo.Location()))}
 		for _, p := range s.pages.All() {
 			a.historyOwnerGuard(s, p)
 			r.pages[p] = p.commandInstance
@@ -89,7 +90,7 @@ func (h sequenceBridge) Workspace(t cmdkernel.Target) sequence.WorkspaceChange {
 }
 func (h sequenceBridge) Observe() sequence.Observation {
 	state := h.a.UIState()
-	return sequence.Observation{Version: UICommandSchema, RequestID: newCommandRequestID(), Token: state.Token, Origin: commandOrigin(state)}
+	return sequence.Observation{Version: UICommandSchema, RequestID: operation.Token(), Token: state.Token, Origin: commandOrigin(&state)}
 }
 func (h sequenceBridge) OpenFrame(result cmdexec.Result, call sequence.Invocation) (string, error) {
 	if call.Prefix != "" {
@@ -138,7 +139,7 @@ func (h sequenceBridge) Invoke(step sequence.Leaf) cmdexec.Result {
 }
 func (a *App) executeSequenceLeaf(r *commandSequenceRun, step sequence.Leaf) cmdexec.Result {
 	if err := a.checkSequenceInverse(r, step.Index); err != nil {
-		return cmdexec.Result{RequestID: newCommandRequestID(), CommandID: step.Command, Status: "rejected", Error: &cmdkernel.Error{Code: "undo_changed", Message: a.tr(err.Error())}}
+		return cmdexec.Result{RequestID: operation.Token(), CommandID: step.Command, Status: "rejected", Error: &cmdkernel.Error{Code: "undo_changed", Message: a.tr(err.Error())}}
 	}
 	def, _ := findCommand(step.Command)
 	var values map[string]json.RawMessage
@@ -149,7 +150,7 @@ func (a *App) executeSequenceLeaf(r *commandSequenceRun, step sequence.Leaf) cmd
 		err = sequence.CheckGroup(r.groupOwner, owner, values, def.form.checkGroup)
 	}
 	if err != nil {
-		return cmdexec.Result{RequestID: newCommandRequestID(), CommandID: step.Command, Status: "rejected", Error: &cmdkernel.Error{Code: "context_changed", Message: a.tr(err.Error())}}
+		return cmdexec.Result{RequestID: operation.Token(), CommandID: step.Command, Status: "rejected", Error: &cmdkernel.Error{Code: "context_changed", Message: a.tr(err.Error())}}
 	}
 	raw, _ := sequence.JSON(values)
 	return a.dispatchSequenceStep(UICommandRequest{Version: UICommandSchema, ID: step.Command, Arguments: raw, Source: "composite", sequence: &sequenceInvocation{run: r, parent: step.Parent, root: step.Root, step: step.ID}}, owner, p)

@@ -26,28 +26,20 @@ type readingTransitionIntent struct {
 	nextMode, nextSide int
 }
 
-func detailModeName(mode int) string             { return detail.ModeName(mode) }
-func fileSideName(scope string, side int) string { return detail.SideName(scope, side) }
-func availableFileSides(p *page) []string        { return detail.Sides(p.Scope(), p.Comparison().Old) }
 func detailPosition(p *page) detail.Position {
-	return detail.Position{Comparison: p.Comparison(), Scope: p.Scope(), Path: p.CurrentPath(), Revision: p.SourceRevision(), SourcePath: p.SourcePath(), Mode: p.Mode(), Side: p.Side(), Full: p.fileBody.Full(), Selection: p.timeline.Selected().Revision()}
+	return detail.PositionOf(p.ReadingTarget(), p.CurrentPath(), p.SourceRevision(), p.SourcePath(), p.Mode(), p.fileBody.Full(), p.timeline.Selected().Revision())
 }
 func describedDetail(p *page) detail.Page {
-	return detail.Page{State: p.info, Position: detailPosition(p), PendingMode: p.detail.Next().Mode, PendingSide: p.detail.Next().Side, Preview: p.Preview()}
+	next := p.detail.Next()
+	return detailPosition(p).Page(p.info, next.Mode, next.Side, p.Preview())
 }
 func readingValue(p *page) readingSummary { return describedDetail(p).Reading() }
 func (h *detailHost) DetailPage() detail.Page {
 	p := h.page
 	if h.owner == nil || p == nil || !h.owner.pages.Contains(p) {
-		return detail.Page{Unavailable: "目标仓库或页面已关闭，请重新选择"}
+		return detail.ClosedPage()
 	}
-	v := describedDetail(p)
-	if h.owner.unavailable.Present() {
-		v.Unavailable = "仓库暂不可用，请重试"
-	}
-	v.Window = h.a.win != nil || h.a.uiPost != nil
-	v.Conditions = detailConditions(p)
-	return v
+	return describedDetail(p).WithAvailability(h.owner.unavailable.Present(), h.a.win != nil || h.a.uiPost != nil, detailConditions(p))
 }
 func (h *detailHost) CaptureDetail() { h.page.captureBodyComponentPose() }
 
@@ -80,18 +72,15 @@ func (h *detailHost) BeginTransition(e *cmdexec.Execution, change *detail.Transi
 		return false
 	}
 	v := l.reading
+	changeMode := change.ModeChange()
 	a.cancelKeyboardTransfer()
 	if !a.publishReadModel(e, "reading.requested", cmdkernel.Target{Facts: cmdkernel.Facts{readingFact.Of(&before)}}, cmdkernel.Target{Facts: cmdkernel.Facts{readingFact.Of(&after)}}, func() {
 		p.info = p.info.WithHidden(false)
-		next := detailTarget{Selected: p.detail.Next().Selected, Path: p.detail.Next().Path, Side: &v.nextSide}
-		if change.ModeChange() {
-			next.Path, next.Mode, next.Side = p.CurrentPath(), &v.nextMode, nil
-		}
-		p.installPendingDetail(p.detail.Park(next))
+		p.installPendingDetail(p.detail.Transition(changeMode, p.CurrentPath(), &v.nextMode, &v.nextSide))
 	}) {
 		return false
 	}
-	if change.ModeChange() {
+	if changeMode {
 		a.readCommandDetail(e, p)
 	} else {
 		a.readFileSide(e, p, v)

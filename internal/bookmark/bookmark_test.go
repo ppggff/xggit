@@ -11,3 +11,16 @@ func TestIndexIgnoresTheLabel(t *testing.T) {
 		t.Fatal(Index(list, other), Index(list[:3], file))
 	}
 }
+
+func TestVisitDeduplicatesByKeyAndCapsHistory(t *testing.T) {
+	before := []Bookmark{{Kind: "file", Target: "a", Path: "p", Label: "old"}, {Kind: "file", Target: "a", Path: "q"}}
+	latest := before[0]
+	latest.Label = "new"
+	got := Visit(before, latest)
+	if len(got) != 2 || got[0] != latest || got[1] != before[1] || before[0].Label != "old" {
+		t.Fatal(before, got)
+	}
+	if got := Visit(make([]Bookmark, 40), latest); len(got) != 30 || got[0] != latest {
+		t.Fatal(got)
+	}
+}

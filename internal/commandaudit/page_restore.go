@@ -7,6 +7,41 @@ import (
 )
 
 func pageRestoreSource(r *Report, rel string, file *ast.File) {
+	if rel == "internal/feature/catalog/execution.go" {
+		sharedSource(r, rel, file, map[string][]string{
+			"xggit/internal/gitread":     {"Executor", "SSHConfig", "ParseLocation"},
+			"xggit/internal/repocatalog": {"Reference", "Catalog"}, "xggit/internal/sourceaccess": {"Executor"},
+		})
+		for _, decl := range file.Decls {
+			fn, ok := decl.(*ast.FuncDecl)
+			if !ok {
+				continue
+			}
+			allowed := map[string][]string{
+				"Independent": {"lookup", "e.Snapshot", "sourceaccess.Executor", "c.endpoint"},
+				"ForTask":     {"lookup", "e.Snapshot", "sourceaccess.Executor", "c.endpoint"},
+				"endpoint":    {"gitread.ParseLocation", "parent.SSH.ID", "endpoint.ID"},
+			}
+			if _, ok := allowed[fn.Name.Name]; !ok {
+				r.Violations = append(r.Violations, "page restore executor adds authority: "+rel)
+			}
+			ast.Inspect(fn, func(n ast.Node) bool {
+				if call, ok := n.(*ast.CallExpr); ok && !slices.Contains(allowed[fn.Name.Name], nodePublicationText(call.Fun)) {
+					r.Violations = append(r.Violations, "page restore executor invokes unowned helper: "+rel+":"+nodePublicationText(call.Fun))
+				}
+				if fn.Name.Name == "Independent" {
+					if id, ok := n.(*ast.Ident); ok && slices.Contains([]string{"parent", "taskExecutor", "taskSourceID", "taskBinding", "ForTask"}, id.Name) {
+						r.Violations = append(r.Violations, "page restore preparation borrows ambient execution: "+rel)
+					}
+					if call, ok := n.(*ast.CallExpr); ok && nodePublicationText(call.Fun) == "c.endpoint" && (len(call.Args) != 2 || nodePublicationText(call.Args[1]) != "nil") {
+						r.Violations = append(r.Violations, "page restore preparation borrows ambient execution: "+rel)
+					}
+				}
+				return true
+			})
+		}
+		return
+	}
 	if rel == "internal/feature/pages/restore.go" {
 		checkRestoreIdentity(r, file)
 		return
@@ -38,7 +73,7 @@ func pageRestoreSource(r *Report, rel string, file *ast.File) {
 		"newExecutionBinding":            {owner + ":snapshotReadResources", "internal/app/execution_binding.go:bindingForTask", "internal/app/sidebar_reference_read.go:maintainSidebarReferenceReads", "internal/app/cli_source.go:queryCLISource", "internal/app/object_git.go:planObjectGit", "internal/app/cli_ui_show.go:prepareShowIntent", "internal/app/cli_composite.go:queryCLICompositeExcerpt"},
 	}
 	helperCalls := map[string][]string{
-		"configuredExecutionForLocation": {"a.catalogLookup", "a.catalog.Snapshot", "a.gitExecutor", "sourceaccess.Executor", "gitread.ParseLocation", "endpoint.ID"},
+		"configuredExecutionForLocation": {"a.gitExecutor", "a.catalog.Independent"},
 		"newExecutionBinding":            {"gitread.NewBindingFactory", "a.bindingFactory.Bind", "a.bindingFactory.Transport"},
 		"snapshotReadResources":          {"a.catalogLookup", "a.configuredExecutionForLocation", "a.newExecutionBinding", "r.binding.Executor"},
 		"readRestoredPage":               {"a.beginPageRestore", "a.snapshotReadResources", "err.Error", "a.reportError", "pages.MayRestoreSnapshot", "p.restoreLocation"},

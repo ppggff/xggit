@@ -149,7 +149,11 @@ func shellHostSource(r *Report, rel string, file *ast.File) {
 				issue("original target guard missing " + fn.Name.Name)
 			}
 		}
-		if !slices.Contains([]string{"internal/app/shell_host.go", "internal/app/shell_header_host.go"}, rel) {
+		projection := slices.Contains([]string{
+			"internal/feature/presentation/header.go", "internal/feature/panels/status.go",
+			"internal/feature/activity/progress.go", "internal/feature/workspace/unavailable.go",
+		}, rel)
+		if !projection && !slices.Contains([]string{"internal/app/shell_host.go", "internal/app/shell_header_host.go"}, rel) {
 			continue
 		}
 		parents := map[ast.Node]ast.Node{}
@@ -182,7 +186,7 @@ func shellHostSource(r *Report, rel string, file *ast.File) {
 				if strings.HasPrefix(name, "ui.") {
 					issue("host renders native UI")
 				}
-				if strings.HasPrefix(fn.Name.Name, "project") && slices.Contains([]string{"a.ExecuteUICommand", "a.invokeCommand", "a.persistPrefs", "a.runTask"}, name) {
+				if (projection || strings.HasPrefix(fn.Name.Name, "project")) && slices.Contains([]string{"ExecuteUICommand", "invokeCommand", "persistPrefs", "runTask"}, name[strings.LastIndexByte(name, '.')+1:]) {
 					issue("projection executes business")
 				}
 				if strings.HasSuffix(name, ".Children") {

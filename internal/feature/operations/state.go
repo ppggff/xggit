@@ -126,3 +126,9 @@ func TargetDefaults(v map[string]string, s State, selecting bool) {
 		v["visible"] = "true"
 	}
 }
+
+// WindowFact is the minimal identity for a companion open or close.
+// Full panel projections may include unrelated selection or display data.
+func (s State) WindowFact() *feature.PanelSummary {
+	return &feature.PanelSummary{Panel: "operations", Visible: s.open, Session: s.session}
+}

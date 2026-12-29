@@ -2,6 +2,8 @@ package discussion
 
 import (
 	"context"
+	"fmt"
+	"xggit/internal/cmdkernel"
 	"xggit/internal/collaboration"
 	"xggit/internal/gitread"
 )
@@ -47,4 +49,10 @@ func (input BranchRead) Read(ctx context.Context, repo *gitread.Repo, key, branc
 		}
 	}
 	return BranchIndex{key: key, ready: true, err: issue, matches: matches}
+}
+
+// BranchKey names the exact displayed entries, repository and configured
+// reader. It carries no task binding and performs no Git operation.
+func BranchKey(branch string, refs []gitread.Ref, anchor string, repo *gitread.Repo, source string, executor gitread.Executor, err error, epoch uint64) string {
+	return cmdkernel.Key([]any{branch, refs, anchor, repo.Location(), repo.Identity(), source, executor, fmt.Sprint(err), epoch})
 }

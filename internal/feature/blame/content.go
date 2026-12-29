@@ -141,3 +141,16 @@ func Navigable(oid string) bool {
 	}
 	return nonzero
 }
+
+// TakeFixed transfers a successful fixed-file read into the immutable
+// blame document on the worker. The published history result no longer
+// holds a second reference to the backing slice.
+func TakeFixed(req historyread.FixedFileRequest, result *historyread.FixedFileResult) (Target, Content, bool) {
+	if req.Kind != "blame" {
+		return Target{}, Content{}, false
+	}
+	target := Target{Location: result.Repo.Location(), Revision: req.Revision, Path: req.Path, Row: -1}
+	lines := result.Lines
+	result.Lines = nil
+	return target, ownedContent(req.Path, lines), true
+}

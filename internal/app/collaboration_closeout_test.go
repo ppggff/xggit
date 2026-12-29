@@ -139,7 +139,7 @@ func TestCollaborationIncompleteCachesRetrySameKey(t *testing.T) {
 		v.Branch = "refs/heads/main"
 		q.installCollaborationView(v)
 	}
-	q.collaborationIndex = discussion.PendingIndex(a.collaborationIndexKey(a.current(), q))
+	q.collaborationIndex = discussion.PendingIndex(a.collaborationIndexKeyForProjection(a.current(), q, nil))
 	seq := q.sourceJob.Seq
 	a.maintainCollaborationIndex(a.current(), q)
 	if q.sourceJob.Seq <= seq {
@@ -151,7 +151,7 @@ func TestCollaborationIncompleteCachesRetrySameKey(t *testing.T) {
 func TestCollaborationResumeLineOpensOnlyItsPanel(t *testing.T) {
 	a, p, wait := collaborationFixture(t)
 	readRun(t, a, wait, "file.select", fileSelectionInput{Path: "other.txt"})
-	anchor, err := collaborationLineAnchor(p, "new", 1, 1)
+	anchor, err := discussionContent(p).Line("new", 1, 1)
 	if err != nil {
 		t.Fatal(err)
 	}

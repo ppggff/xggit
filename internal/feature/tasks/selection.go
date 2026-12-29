@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature"
+	"xggit/internal/pagekind"
 )
 
 // Job describes one matching command slot. Ref is meaningful only in the
@@ -99,4 +100,39 @@ func Effects(target cmdkernel.Target, owner cmdkernel.Owner) ([]cmdkernel.Effect
 		return cmdkernel.Target{Owner: owner, Facts: cmdkernel.Facts{feature.TaskFact.Of(task)}}
 	}
 	return []cmdkernel.Effect{{Kind: "task.cancel.requested", Before: fact(&before), After: fact(&after)}}, nil
+}
+
+// ForPage keeps repository-wide work off another page's cancel control.
+func (p Page) ForPage(kind pagekind.Kind, ownsLocate, ownsRecent func() bool) Page {
+	p.Tag = kind == pagekind.Tag
+	p.Locate = p.Locate && ownsLocate()
+	p.Recent = p.Recent && ownsRecent()
+	return p
+}
+
+// Candidates returns values only. Ref always refers to the unfiltered
+// snapshot of live handles, even when a name occurs in several repositories.
+func Candidates(job, repository string, n int, name func(int) string, describe func(int) Job, matches func(int, string) bool) []Job {
+	var jobs []Job
+	for i := range n {
+		if name(i) != job {
+			continue
+		}
+		v := describe(i)
+		v.Ref = i
+		v.MatchesRepository = !v.Application && repository != "" && matches(i, repository)
+		jobs = append(jobs, v)
+	}
+	return jobs
+}
+
+func (v Selection) Validate(count int, witness func(int) (bool, uint64)) error {
+	if v.ref < 0 || v.ref >= count {
+		return fmt.Errorf("任务目标不唯一或已变化，请重新查询")
+	}
+	busy, generation := witness(v.ref)
+	if !busy || generation != v.generation {
+		return fmt.Errorf("任务已变化，请重新查询")
+	}
+	return nil
 }

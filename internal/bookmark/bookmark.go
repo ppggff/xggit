@@ -17,3 +17,20 @@ func Index(list []Bookmark, b Bookmark) int {
 	key := b.Key()
 	return slices.IndexFunc(list, func(v Bookmark) bool { return v.Key() == key })
 }
+
+// Visit records the latest label for a location without changing a prior
+// settings snapshot. Only the kind, target and path identify the visit.
+func Visit(prior []Bookmark, latest Bookmark) []Bookmark {
+	next := make([]Bookmark, 1, min(len(prior)+1, 30))
+	next[0] = latest
+	key := latest.Key()
+	for _, v := range prior {
+		if len(next) == 30 {
+			break
+		}
+		if v.Key() != key {
+			next = append(next, v)
+		}
+	}
+	return next
+}

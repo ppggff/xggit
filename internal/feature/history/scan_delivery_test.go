@@ -4,6 +4,7 @@ import (
 	"errors"
 	"testing"
 	"time"
+
 	"xggit/internal/feature"
 	"xggit/internal/gitread"
 	"xggit/internal/pagekind"
@@ -147,5 +148,16 @@ func TestBatchOutcomeRejectsOldFailuresAndKeepsCacheOnRetry(t *testing.T) {
 	}
 	if next, got := e.Deliver(idx, idx, Suspended(false), []gitread.Commit{{OID: mid}}, true, nil, nil); !got.Accepted || !got.InvalidateFind || got.ClearError || next.Progress().Done != 1 {
 		t.Fatal(got)
+	}
+}
+
+func TestJumpRowUsesFinalProjection(t *testing.T) {
+	rows := linear().RowIndex()
+	var initial Tracker
+	if v, row, ok := initial.JumpRow(rows, mid); !ok || row != 1 || v.Failure() != "" {
+		t.Fatal(v, row, ok)
+	}
+	if v, _, ok := initial.JumpRow(rows, "missing"); ok || v.Failure() != MissingHit || initial.Failure() != "" {
+		t.Fatal(v, ok)
 	}
 }

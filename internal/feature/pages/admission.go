@@ -2,6 +2,7 @@ package pages
 
 import (
 	"errors"
+
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature"
@@ -30,7 +31,11 @@ func (v ReadOwner) Activate(command string, address cmdexec.Address) (bool, erro
 	if v.Unavailable && command != "page.refresh" {
 		return false, errors.New("仓库暂不可用，请重试")
 	}
-	return v.Foreground && (address.Page == "" || v.Focused), nil
+	return v.WantsFocus(address), nil
+}
+
+func (v ReadOwner) WantsFocus(address cmdexec.Address) bool {
+	return v.Foreground && (address.Page == "" || v.Focused)
 }
 
 // A saved cross-worktree page can still be backed by a placeholder.
@@ -72,5 +77,30 @@ func (w ReadWindow) Request(command, location string, handoff func() error) (fea
 	if err := handoff(); err != nil {
 		return feature.LifecycleSummary{}, err
 	}
-	return feature.LifecycleSummary{Operation: command, Phase: "requested", Location: location}, nil
+	return feature.RequestedReading(command, location), nil
+}
+
+// StartDisplay applies workspace modal priority before capturing focus.
+// The same preparation applies to defaults and page-local changes.
+func StartDisplay[F any](command string, modal, closing bool, focus func() F) (ReadStart[F], error) {
+	if modal {
+		return ReadStart[F]{}, errors.New("请先关闭当前面板")
+	}
+	return StartRead(command, closing, focus)
+}
+
+// AdmitNewPage checks the original owner before asking whether the
+// newly created page may also become the current one.
+func AdmitNewPage(same bool, origin cmdkernel.Guard, live func() cmdkernel.Guard, mayActivate func() bool) (bool, error) {
+	if !same || !origin.Matches(live()) {
+		return false, errors.New("目标仓库或页面已关闭，请重新选择")
+	}
+	return mayActivate(), nil
+}
+
+// ReadAuthority separates installed-snapshot reads from command reads.
+// Both require a live page and source. A snapshot must have neither a
+// command nor a parent task. A command may also start a root read.
+func ReadAuthority(guard cmdkernel.Guard, snapshot, command, parent bool) bool {
+	return guard.PageIncarnation != 0 && guard.SourceEpoch != 0 && snapshot != command && (!snapshot || !parent)
 }

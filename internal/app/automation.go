@@ -6,6 +6,7 @@ import (
 	"context"
 	"path/filepath"
 	"time"
+
 	"xggit/internal/automation"
 	"xggit/internal/feature/cli"
 )
@@ -15,7 +16,7 @@ type automationRuntime struct {
 	server     *automation.Server
 	err        string
 	references cli.ReferenceBook
-	ui         cliUIRuntime
+	ui         cli.Interaction[navigationFocus]
 	objectOps  cli.ObjectLog
 }
 
@@ -41,7 +42,7 @@ func (a *App) reconcileAutomation() {
 		a.automation.server.Close()
 		a.automation.server = nil
 		a.automation.references = cli.ReferenceBook{}
-		a.automation.ui = cliUIRuntime{}
+		a.automation.ui.Reset()
 		a.automation.objectOps = cli.ObjectLog{}
 		a.automation.err = ""
 		if plan.ClearDiscovery {
@@ -86,10 +87,11 @@ func (a *App) syncCLIUsage() {
 // The network goroutine never reads mutable application state. Pending callbacks
 // expire without work; cancellation ends only observation, not an app job.
 func (a *App) queryAutomation(ctx context.Context, req automation.Request) automation.Response {
-	return automationRoutes.Query(ctx, a, req)
+	return automationRoutes.Query(ctx, cliService{window: a}, req)
 }
 
-func (a *App) automationOnUI(ctx context.Context, read func() automation.Response) automation.Response {
+func (port cliService) automationOnUI(ctx context.Context, read func() automation.Response) automation.Response {
+	a := port.window
 	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
 	defer cancel()
 	result := make(chan automation.Response, 1)
@@ -121,5 +123,5 @@ func (a *App) automationOnUI(ctx context.Context, read func() automation.Respons
 // Allowlist projections, deliberately independent of the broad internal ui.state
 // and ui.result documents: no drafts, raw result Data, credentials or bodies.
 func (a *App) readAutomation(req automation.Request) automation.Response {
-	return automationRoutes.Read(a, req)
+	return automationRoutes.Read(cliService{window: a}, req)
 }

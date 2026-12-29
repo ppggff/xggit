@@ -162,3 +162,15 @@ func Summary(store *collaboration.Store, failure string) map[string]any {
 	}
 	return out
 }
+
+// Observe bounds object lookups to the requested context. Collection queries
+// require public numbers assigned over the full snapshot.
+func Observe(store *collaboration.Store, space string, external bool, id, target string) Observation {
+	out := Observation{Ready: true, Space: space, External: external}
+	if id == "todo.get" || id == "thread.get" {
+		out.State = store.ObjectContext(space, id, target)
+	} else {
+		out.State = store.NumberedSnapshot()
+	}
+	return out
+}

@@ -56,7 +56,7 @@ func logUISource(r *Report, rel string, file *ast.File) {
 				})
 			}
 			if fn != nil && fn.Name.Name == "consumeLogs" {
-				for _, guard := range []string{"a.logs.Check(h, p, record)", "未知日志输入组件", "未知日志事件来源", "a.logs.Resolve(h, p, action)", "ID: chosen.Command, Arguments: chosen.Arguments", "a.logs.Next(h, &p)"} {
+				for _, guard := range []string{"a.logs.Check(h, p, record)", "p.CheckInput(input.Key)", "logs.CheckSource(action.Source)", "a.logs.Resolve(h, p, action)", "ID: chosen.Command, Arguments: chosen.Arguments", "a.logs.Next(h, &p)"} {
 					if !strings.Contains(nodePublicationText(fn.Body), guard) {
 						issue("report runs without its original panel")
 					}

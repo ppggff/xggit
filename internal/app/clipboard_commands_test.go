@@ -240,7 +240,7 @@ func TestClipboardDoesNotCancelUndoOrRetargetNamedObjects(t *testing.T) {
 	a, p, tt := clipboardFixture(t)
 	s := a.current()
 	canceled := 0
-	s.undoRun.busy = true
+	s.undoRun.progress = s.undoRun.progress.Begin()
 	s.undoRun.cancel = func() {
 		canceled++
 		q := p.timeline.Query()
@@ -253,7 +253,7 @@ func TestClipboardDoesNotCancelUndoOrRetargetNamedObjects(t *testing.T) {
 	before := p.timeline.Query().Clone()
 	seq := p.primaryJob.Seq
 	copyRun(t, a, copyExample{Kind: "hash"})
-	if canceled != 0 || !s.undoRun.busy || !reflect.DeepEqual(before, p.timeline.Query()) || seq != p.primaryJob.Seq {
+	if canceled != 0 || !s.undoRun.progress.Busy() || !reflect.DeepEqual(before, p.timeline.Query()) || seq != p.primaryJob.Seq {
 		t.Fatal("copy canceled pending undo")
 	}
 	old := tt.Clipboard()
@@ -265,7 +265,7 @@ func TestClipboardDoesNotCancelUndoOrRetargetNamedObjects(t *testing.T) {
 	}
 	s.undoRun.cancel = nil
 	other.undoRun.cancel = nil
-	s.undoRun.busy = false
+	s.undoRun.progress = s.undoRun.progress.Moved()
 }
 
 func TestClipboardFormSuggestionsUseSelectedOwnerAndContentSemantics(t *testing.T) {

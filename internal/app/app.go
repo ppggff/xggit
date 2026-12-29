@@ -5,20 +5,12 @@ package app
 
 import (
 	"context"
-	"encoding/json"
-	"xggit/internal/feature/pages"
-	"xggit/internal/feature/workspace"
-	"xggit/internal/preferencefile"
-	"xggit/internal/sessionstate"
-
 	"fmt"
 	"os"
 	"path/filepath"
 	"runtime"
 	"sync"
 	"time"
-	"xggit/internal/feature/discussion"
-	"xggit/internal/feature/panels"
 
 	"xggit/assets"
 	"xggit/internal/activityui"
@@ -32,9 +24,9 @@ import (
 	"xggit/internal/colors"
 	"xggit/internal/commandui"
 	"xggit/internal/connectionui"
+	"xggit/internal/desktopheap"
 	"xggit/internal/detailui"
 	"xggit/internal/diagnostic"
-
 	"xggit/internal/feature/activity"
 	"xggit/internal/feature/avatars"
 	"xggit/internal/feature/blame"
@@ -44,6 +36,7 @@ import (
 	"xggit/internal/feature/compare"
 	"xggit/internal/feature/connections"
 	"xggit/internal/feature/detail"
+	"xggit/internal/feature/discussion"
 	"xggit/internal/feature/export"
 	"xggit/internal/feature/external"
 	"xggit/internal/feature/files"
@@ -51,6 +44,8 @@ import (
 	"xggit/internal/feature/keyboard"
 	"xggit/internal/feature/logs"
 	"xggit/internal/feature/operations"
+	"xggit/internal/feature/pages"
+	"xggit/internal/feature/panels"
 	"xggit/internal/feature/restart"
 	"xggit/internal/feature/search"
 	"xggit/internal/feature/settings"
@@ -59,6 +54,7 @@ import (
 	"xggit/internal/feature/theme"
 	"xggit/internal/feature/updates"
 	"xggit/internal/feature/versions"
+	"xggit/internal/feature/workspace"
 	"xggit/internal/filebodyui"
 	"xggit/internal/filebodyview"
 	"xggit/internal/filecontent"
@@ -75,10 +71,12 @@ import (
 	"xggit/internal/operationsui"
 	"xggit/internal/pagekind"
 	"xggit/internal/pageui"
+	"xggit/internal/preferencefile"
 	"xggit/internal/preferences"
 	"xggit/internal/previewexec"
 	"xggit/internal/previewrender"
 	"xggit/internal/searchui"
+	"xggit/internal/sessionstate"
 	"xggit/internal/settingsui"
 	"xggit/internal/shellui"
 	"xggit/internal/themeui"
@@ -145,7 +143,7 @@ type App struct {
 	taskBinding                                      *gitread.Binding
 	taskSourceID                                     string
 	catalog                                          catalog.Engine
-	sourceReadings                                   map[string]savedSession
+	sourceReadings                                   catalog.Readings[savedSession]
 	keyboard                                         keyboard.State
 	sshTransport                                     *gitread.SSHTransport
 	connections                                      connections.Engine
@@ -176,7 +174,7 @@ type App struct {
 	openQueue                                        []string
 	startup                                          startupState
 
-	heap             desktopHeap
+	heap             desktopheap.Policy
 	externalWindow   external.Window
 	externalWatch    externalWatch
 	win              *mygo.Window
@@ -227,7 +225,7 @@ type session struct {
 	refs, stashes           []gitread.Ref
 	worktrees               []gitread.Worktree
 	pages                   workspacenav.Tabs[*page]
-	references              sessionReferences
+	references              sidebar.ReferenceCache
 	workPages               map[string]*page
 	temporary               string
 }
@@ -279,7 +277,6 @@ type page struct {
 	primaryReady                       bool // Actual primary history data, including a valid empty result; runtime only.
 	commandInstance                    uint64
 	recordReadingVisit                 bool // explicit file/history/blame entry, runtime only
-	retryHistory                       *QueryFailure
 
 	info               detail.State
 	infoReadingVersion uint64
@@ -304,17 +301,13 @@ type page struct {
 	previewResources     *previewexec.Lifetime
 	previewResourceError string
 
-	blame              blame.State
-	blameSource        pageSource[blameui.Source]
-	resultIdentity     resultProjectionIdentity
-	search             search.State
-	searchPanel        search.Panel
-	searchJob          cmdexec.Slot // reads the file around a match
-	searchSource       pageSource[searchui.Source]
-	searchAdvance      bool
-	recordSearch       bool
-	recordHistoryVisit bool // explicit new revision-page read; never persisted
-
+	blame          blame.State
+	blameSource    pageSource[blameui.Source]
+	resultIdentity pages.ResultCache
+	search         search.State
+	searchPanel    search.Panel
+	searchJob      cmdexec.Slot // reads the file around a match
+	searchSource   pageSource[searchui.Source]
 }
 
 func newPage(r *gitread.Repo, title string, kind pagekind.Kind) *page {
@@ -336,61 +329,21 @@ func newPage(r *gitread.Repo, title string, kind pagekind.Kind) *page {
 	return p
 }
 func defaults() prefs {
-	v := prefs{Values: preferences.Defaults(), Sidebar: 235, History: 290, Files: 270, Stars: map[string][]bookmark.Bookmark{}, Recent: map[string][]bookmark.Bookmark{}}
-	v.ToolbarOrder = settings.OpenerIDs()
-	return v
+	return preferencefile.Defaults[search.Record, savedSession, browse.Visit, navRecents](settings.OpenerIDs())
 }
 func prefPath() string {
-	if d := buildinfo.FixedStateDirectory; d != "" {
-		return filepath.Join(d, "settings.json")
-	}
-	if d := os.Getenv("XGGIT_STATE_DIR"); d != "" {
-		return filepath.Join(d, "settings.json")
-	}
-	if d := buildinfo.StateDirectory; d != "" {
-		return filepath.Join(d, "settings.json")
-	}
-	d, e := os.UserConfigDir()
-	if e != nil {
-		return ""
-	}
-	return filepath.Join(d, "xggit", "settings.json")
+	return preferencefile.Path(buildinfo.FixedStateDirectory, buildinfo.StateDirectory)
 }
 func (a *App) load() {
-	a.prefs = defaults()
-	// Missing order is migrated in memory; the next normal settings save persists it.
-	a.prefs.ToolbarOrder = nil
-	b, e := os.ReadFile(prefPath())
-	if e == nil {
-		if e = json.Unmarshal(b, &a.prefs); e != nil {
-			a.prefs = defaults()
-			a.reportError("设置文件无法解析，使用默认值：" + e.Error())
-		}
+	loaded, err := preferencefile.Read(prefPath(), defaults)
+	a.prefs = loaded
+	if err != nil {
+		a.reportError("设置文件无法解析，使用默认值：" + err.Error())
 	}
-	if a.prefs.Stars == nil {
-		a.prefs.Stars = map[string][]bookmark.Bookmark{}
-	}
-	if a.prefs.Recent == nil {
-		a.prefs.Recent = map[string][]bookmark.Bookmark{}
-	}
-	if a.prefs.Theme == "dark" {
-		a.prefs.Theme = ""
-	}
-	if a.prefs.Theme != "system" && !colors.Known(a.prefs.Theme) {
-		if _, ok := theme.Own(a.prefs.CustomThemes, a.prefs.Theme); !ok {
-			a.prefs.Theme = ""
-			a.reportError(a.tr("主题不可用，已回退到默认主题"))
-		}
-	}
-	a.prefs.Values = a.prefs.Known(settings.OpenerIDs())
-	if a.prefs.Sidebar < 100 {
-		a.prefs.Sidebar = 235
-	}
-	if a.prefs.History < 100 {
-		a.prefs.History = 290
-	}
-	if a.prefs.Files < 100 {
-		a.prefs.Files = 270
+	name, valid := theme.RestoredName(a.prefs.Theme, a.prefs.CustomThemes)
+	a.prefs.Theme = name
+	if !valid {
+		a.reportError(a.tr("主题不可用，已回退到默认主题"))
 	}
 }
 func (a *App) save() {
@@ -399,7 +352,9 @@ func (a *App) save() {
 	}
 }
 func (a *App) preferenceData(stored prefs) ([]byte, error) {
-	return stored.Encode(a.resume != nil && !a.resume.blocked && (a.resume.persisted || a.resume.store != nil && a.resume.store.Persisted()))
+	r := a.resume
+	separate := r != nil && workspace.OwnsSessions(r.blocked, r.persisted, func() bool { return r.store != nil && r.store.Persisted() })
+	return stored.Encode(separate)
 }
 
 func (a *App) persistPrefs(stored prefs) error {
@@ -453,24 +408,25 @@ func (a *App) gitTaskResources(e *cmdexec.Execution, j *cmdexec.Slot, path strin
 	} else if path == "" {
 		r.sourceID = a.taskSourceID
 	}
-	if explicit != nil {
-		r.executor = *explicit
-	}
-	if e != nil && undoOf(e) != nil && undoOf(e).binding != nil {
-		r.binding, r.sourceID = undoOf(e).binding, undoOf(e).guard.Owner.SourceID
-	} else if e != nil && selectionOf(e) != nil && e.Kernel.Binding != nil {
-		r.binding, r.sourceID = e.Kernel.Binding, e.Kernel.Guard.Owner.SourceID
-	} else if e != nil && lifecycleOf(e) != nil && lifecycleOf(e).binding != nil && j != &a.chooseJob {
-		// Catalog registration must not redirect an admitted continuation.
-		r.binding = lifecycleOf(e).binding
-	} else {
-		r.binding, r.err = a.bindingForTask(r.executor)
-	}
-	if r.err == nil {
-		r.executor = r.binding.Executor()
-		if e != nil && lifecycleOf(e) != nil && j != &a.chooseJob {
-			lifecycleOf(e).binding = r.binding
+	var choices cmdexec.TaskBindings
+	var reading *readLifecycleIntent
+	if e != nil {
+		if v := undoOf(e); v != nil {
+			choices.Replay, choices.ReplaySource = v.binding, v.guard.Owner.SourceID
 		}
+		if selectionOf(e) != nil && e.Kernel != nil {
+			choices.Selection, choices.SelectionSource = e.Kernel.Binding, e.Kernel.Guard.Owner.SourceID
+		}
+		if j != &a.chooseJob {
+			reading = lifecycleOf(e)
+			if reading != nil {
+				choices.Reading = reading.binding
+			}
+		}
+	}
+	r.executor, r.binding, r.sourceID, r.err = choices.Resolve(r.executor, explicit, r.sourceID, a.bindingForTask)
+	if r.err == nil && reading != nil {
+		reading.binding = r.binding
 	}
 	return r
 }
@@ -488,11 +444,11 @@ func (a *App) fileTask(j *cmdexec.Slot, operation string, work func(context.Cont
 }
 
 func (a *App) runTask(execution *cmdexec.Execution, parentTask *cmdexec.Task, j *cmdexec.Slot, path, operation string, resources taskResources, policy cmdkernel.TaskCancellationPolicy, work func(context.Context) (func(), error)) {
-	if policy != cmdkernel.DiscardCanceledRead && policy != cmdkernel.SettleCanceledTransaction {
+	if message := cmdexec.TaskPolicyRejection(policy); message != "" {
 		if execution != nil && execution.Kernel != nil {
-			execution.Fail("missing_task_contract", "missing task cancellation contract")
+			execution.Fail("missing_task_contract", message)
 		} else {
-			a.reportError("missing task cancellation contract")
+			a.reportError(message)
 		}
 		return
 	}
@@ -529,26 +485,7 @@ func (a *App) runTask(execution *cmdexec.Execution, parentTask *cmdexec.Task, j 
 		return
 	}
 	read := func() func() {
-		var apply func()
-		err := bindErr
-		if err == nil {
-			apply, err = work(ctx)
-		}
-		traceErr := err
-		if canceled := ctx.Err(); canceled != nil {
-			// A settling transaction's returned outcome is authoritative. A
-			// canceled work context cannot relabel an installed application.
-			if policy == cmdkernel.DiscardCanceledRead {
-				traceErr = canceled
-				if err == nil {
-					apply = nil // A worker that ignored cancellation is not a failure cleanup.
-				}
-				err = canceled
-			}
-		}
-		result, code := gitread.ClassifyDiagnosticError(traceErr)
-		finish(result, code)
-		cancel()
+		apply, err := cmdexec.RunRead(ctx, bindErr, policy, work, finish, cancel)
 		return func() { a.completeTask(j, id, apply, err, policy) }
 	}
 	if execution != nil && execution.LocalReadCompletions != nil {
@@ -749,12 +686,14 @@ func (a *App) choose(e *cmdexec.Execution) {
 		}
 		return
 	}
-	if a.browse.State.Open() || a.chooseJob.Busy || a.exports.Slot().Busy || a.closing {
+	start, ok := browse.InitialFolder(a.browse.State.Open(), a.chooseJob.Busy, a.exports.Slot().Busy, a.closing, func() (string, bool) {
+		if s := a.current(); s != nil {
+			return s.repo.Path, s.repo.Endpoint.Host == ""
+		}
+		return "", false
+	})
+	if !ok {
 		return
-	}
-	start := ""
-	if s := a.current(); s != nil && s.repo.Endpoint.Host == "" {
-		start = filepath.Dir(s.repo.Path)
 	}
 	a.browse.Open(a.browseHost(), e, start)
 }
@@ -767,13 +706,7 @@ func (a *App) openConfigured(e *cmdexec.Execution, path string, endpoint *gitrea
 		}
 		return
 	}
-	expectedIdentity := ""
-	archived := false
-	if ref, ok := a.catalogLookup(path); ok {
-		c := a.catalog.Store().Snapshot()
-		expectedIdentity = c.Entries[ref.EntryID].Sources[ref.SourceID].CanonicalIdentity
-		archived = c.Entries[ref.EntryID].Archived
-	}
+	source := catalog.CaptureOpening(a.catalog.Store(), path, a.catalogLookup)
 	dialogOpen := a.connections.State.Open() && endpoint != nil
 	dialogSession := a.connections.State.Session()
 	foreground := a.current()
@@ -781,55 +714,21 @@ func (a *App) openConfigured(e *cmdexec.Execution, path string, endpoint *gitrea
 	if foreground != nil {
 		foregroundPage = foreground.current()
 	}
-	restoring := a.startup.Pending(path)
-	// Startup recovery reconstructs the saved workspace, not a new visit. Keep
-	// its recent-repository order and catalog timestamps unchanged; an explicit
-	// reopen (including retrying an unavailable repository) still records a visit.
-	automaticRestore := restoring
-	if !restoring {
-		if ref, ok := a.catalogLookup(path); ok {
-			if saved, found := a.catalogReading(ref); found {
-				a.upsertCatalogRestore(saved)
-			}
+	if ref, ok := source.ClosedReading(a.startup.Pending(path)); ok {
+		if saved, found := a.catalogReading(ref); found {
+			a.upsertCatalogRestore(saved)
 		}
 	}
-	var saved *savedSession
-	if snapshot, ok := a.startup.First(path); ok {
-		saved = &snapshot
-	}
-	for _, s := range a.sessions.All() {
-		if s.unavailable.Present() && s.repo.Location() == path {
-			copy := s.unavailable.Snapshot()
-			saved = &copy
-			restoring = true
-			break
-		}
-	}
-	installFailure := func(err error) {
-		// A failed discovery retains its unavailable snapshot without stealing
-		// focus from an existing editor (including a newer foreground).
-		unavailable := a.addUnavailable(*saved, err, a.current() == nil)
+	reading := workspace.RequestedReading(a.startup, path, a.sessions.All(), func(s *session) (*gitread.Repo, unavailableSession) { return s.repo, s.unavailable })
+	gone := func() bool { return a.sshWindowGone(dialogOpen, dialogSession) }
+	installFailure := func(saved savedSession, err error) {
+		// Preserve a newer foreground editor when discovery failed.
+		unavailable := a.addUnavailable(saved, err, a.current() == nil)
 		if a.current() == unavailable {
 			a.openJob.ReportError("")
 		} else {
 			a.openJob.ReportError(err.Error())
 		}
-	}
-	failure := func(err error) (func(), error) {
-		if dialogOpen {
-			return func() {
-				if a.sshWindowGone(dialogOpen, dialogSession) {
-					return
-				}
-				if saved != nil {
-					installFailure(err)
-				}
-			}, err
-		}
-		if saved == nil {
-			return nil, err
-		}
-		return func() { installFailure(err) }, err
 	}
 	executor := a.executionForLocation(path)
 	if endpoint != nil {
@@ -837,39 +736,36 @@ func (a *App) openConfigured(e *cmdexec.Execution, path string, endpoint *gitrea
 	}
 	completion := a.beginSSHOpening(e, path, executor.SSH, dialogOpen, dialogSession)
 	a.taskWithExecutor(&a.openJob, path, "open-repository", &executor, func(ctx context.Context) (func(), error) {
-		if archived {
-			return nil, fmt.Errorf("请先恢复已归档条目")
-		}
-		prepared, err := historyread.Discover(ctx, path, expectedIdentity)
+		expected, err := source.ExpectedIdentity()
 		if err != nil {
-			return failure(err)
+			return nil, err
 		}
-		r, refs, ws, st := prepared.Repo, prepared.Refs, prepared.Worktrees, prepared.Stashes
+		prepared, err := historyread.Discover(ctx, path, expected)
+		if err != nil {
+			return reading.Failure(err, dialogOpen, gone, installFailure)
+		}
+		r := prepared.Repo
 		return func() {
-			if a.sshWindowGone(dialogOpen, dialogSession) {
+			if gone() {
 				return
 			}
-			if ref, ok := a.catalogLookup(path); ok {
-				entry := a.catalog.Store().Snapshot().Entries[ref.EntryID]
-				if entry.Archived || expectedIdentity != "" && entry.Sources[ref.SourceID].CanonicalIdentity != expectedIdentity {
-					a.openJob.SetOutcome("canceled", a.openJob.Completed, "仓库来源已变化，请重新选择")
-					return
-				}
-			}
-			activate := a.navigationFocus() == lifecycleOf(e).startFocus && a.current() == foreground && (foreground == nil || foreground.current() == foregroundPage)
-			refreshPlaceholder := lifecycleOf(e).id == "page.refresh"
-			if refreshPlaceholder {
-				// A page-addressed retry restores its placeholder even from another repo.
-				activate = a.foregroundPage(lifecycleOf(e).owner, lifecycleOf(e).origin) && a.navigationReadVisible(e)
-			}
-			// Discovery may finish after more native input. A same-repository
-			// metadata refresh keeps the editor; actual activation/replacement does not.
-			keepsForeground := !restoring && foreground != nil && !foreground.unavailable.Present() && foreground.repo.Identity() == r.Identity() && foreground.repo.Path == r.Path
-			if activate && !keepsForeground && !a.allowCommentPublication(foreground, foregroundPage) {
+			if err := source.Check(a.catalog.Store(), a.catalogLookup); err != nil {
+				a.openJob.SetOutcome("canceled", a.openJob.Completed, err.Error())
 				return
 			}
 			previous := a.current()
-			if restoring && !activate && previous != nil && !previous.unavailable.Present() && previous.repo.Identity() == r.Identity() && !a.allowCommentPublication(previous, previous.current()) {
+			discovery := workspace.Discovery[*session]{Repo: r, Restoring: reading.Restoring, Foreground: foreground, Describe: func(s *session) (*gitread.Repo, bool) { return s.repo, s.unavailable.Present() }}
+			request := lifecycleOf(e)
+			samePage := foreground == nil || foreground.current() == foregroundPage
+			activate, handoff := discovery.CommandFocus(request.id, previous, a.navigationFocus() == request.startFocus, samePage, func() bool {
+				return a.foregroundPage(request.owner, request.origin) && a.navigationReadVisible(e)
+			})
+			if handoff && !a.allowCommentPublication(foreground, foregroundPage) {
+				return
+			}
+			previous = a.current()
+			mergedFocus := discovery.MergedFocus(activate, previous)
+			if mergedFocus != nil && !a.allowCommentPublication(mergedFocus, mergedFocus.current()) {
 				return
 			}
 			if completion != nil {
@@ -888,62 +784,54 @@ func (a *App) openConfigured(e *cmdexec.Execution, path string, endpoint *gitrea
 					return
 				}
 			}
-			for _, s := range a.sessions.All() {
-				if !restoring && !s.unavailable.Present() && s.repo.Identity() == r.Identity() {
+			previous = a.current()
+			plan := discovery.ArrivalFor(activate, previous, a.sessions.All(), func(s *session) bool { return s.current() == s.pages.At(0) })
+			if plan.Blocked {
+				a.openJob.Invalidate("canceled")
+				return
+			}
+			if s := plan.Existing; s != nil {
+				// A checkout change has its own read transaction. Only publish its
+				// activation here if the original request still controls the foreground.
+				if plan.Activation != nil {
 					before := a.lifecycleValue(s, s.current(), s.repo, "open")
-					after := a.lifecycleValue(s, s.current(), r, "activated")
-					after.References, after.Worktrees, after.Stashes = len(refs), len(ws), len(st)
-					if s.repo.Path == r.Path {
-						// Keep the source-open receipt and its recorded repository even for
-						// background discovery. Only the original focus may project a visit.
-						if !a.publishReadLifecycle(a.commands.active, "repository.activated", before, after, func() {
-							if activate {
-								a.selectRepository(s)
-								lifecycleOf(e).startFocus = a.navigationFocus()
-							}
-							s.updateWorktreeRepository(r)
-							s.refs, s.worktrees, s.stashes = refs, ws, st
-						}) {
-							return
-						}
-					} else {
-						if !activate && s.current() == s.pages.At(0) && (foreground == s || a.current() == s) {
-							a.openJob.Invalidate("canceled")
-							return
-						}
-						if activate {
-							after = a.lifecycleValue(s, s.current(), s.repo, "activated")
-							if !a.publishReadLifecycle(e, "repository.activated", before, after, func() {
-								a.selectRepository(s)
-								lifecycleOf(e).startFocus = a.navigationFocus()
-							}) {
-								return
-							}
-						}
-						a.switchWorktree(s, r.Path, activate)
+					execution := a.commands.active
+					if plan.SwitchWorktree {
+						execution = e
 					}
-					a.bindCommandRepository(s)
-					return
+					after := a.lifecycleValue(s, s.current(), plan.Activation, "activated")
+					if !plan.SwitchWorktree {
+						after.References, after.Worktrees, after.Stashes = len(prepared.Refs), len(prepared.Worktrees), len(prepared.Stashes)
+					}
+					if !a.publishReadLifecycle(execution, "repository.activated", before, after, func() {
+						if activate {
+							a.selectRepository(s)
+							lifecycleOf(e).startFocus = a.navigationFocus()
+						}
+						if !plan.SwitchWorktree {
+							s.updateWorktreeRepository(r)
+							s.refs, s.worktrees, s.stashes = prepared.Refs, prepared.Worktrees, prepared.Stashes
+						}
+					}) {
+						return
+					}
 				}
+				if plan.SwitchWorktree {
+					a.switchWorktree(s, r.Path, activate)
+				}
+				a.bindCommandRepository(s)
+				return
 			}
 			s := newRepositorySession(prepared)
-			// An unavailable placeholder owns its retained session even when it
-			// no longer appears in the startup/catalog restore collection.
-			if saved != nil {
-				a.restoreSession(s, *saved)
-			} else {
-				a.restoreSession(s)
-			}
-			a.retireMergedSessionJobs(s, restoring)
+			a.restoreSession(s, reading.Snapshots...)
+			a.retireMergedSessionJobs(s, reading.Restoring)
 			before := a.lifecycleValue(nil, nil, nil, "closed")
 			after := a.lifecycleValue(s, s.current(), r, "installed")
-			var mergedFocus *session
-			if restoring && !activate && previous != nil && !previous.unavailable.Present() && previous.repo.Identity() == r.Identity() {
-				mergedFocus = previous
-				after = a.lifecycleValue(s, previous.current(), previous.repo, "installed")
+			if mergedFocus != nil {
+				after = a.lifecycleValue(s, mergedFocus.current(), mergedFocus.repo, "installed")
 			}
 			if !a.publishReadLifecycle(a.commands.active, "repository.installed", before, after, func() {
-				a.installSessionState(s, path, restoring, activate)
+				a.installSessionState(s, path, reading.Restoring, activate)
 				if activate {
 					// Carry this request’s foreground eligibility into its installed session.
 					lifecycleOf(e).startFocus = a.navigationFocus()
@@ -957,7 +845,7 @@ func (a *App) openConfigured(e *cmdexec.Execution, path string, endpoint *gitrea
 			a.forgetClosedCatalogReading(r.Location())
 			a.syncCatalogNames()
 			a.bindCommandRepository(s)
-			if !automaticRestore {
+			if reading.Remember {
 				a.rememberRepo(r.Location())
 			}
 			a.loadModules(s)
@@ -981,13 +869,7 @@ func (a *App) rememberRepo(path string) {
 }
 func (a *App) installRecentRepo(path string) {
 	a.touchCatalog(path)
-	xs := []string{path}
-	for _, p := range a.prefs.RecentRepos {
-		if p != path && len(xs) < 20 {
-			xs = append(xs, p)
-		}
-	}
-	a.prefs.RecentRepos = xs
+	a.prefs.RecentRepos = catalog.RecentRepositories(a.prefs.RecentRepos, path)
 	a.save()
 }
 func (a *App) recent(s *session, b bookmark.Bookmark) {
@@ -998,13 +880,7 @@ func (a *App) recent(s *session, b bookmark.Bookmark) {
 }
 func (a *App) installRecent(s *session, b bookmark.Bookmark) {
 	key := s.repo.Identity()
-	xs := []bookmark.Bookmark{b}
-	for _, v := range a.prefs.Recent[key] {
-		if (v.Kind != b.Kind || v.Target != b.Target || v.Path != b.Path) && len(xs) < 30 {
-			xs = append(xs, v)
-		}
-	}
-	a.prefs.Recent[key] = xs
+	a.prefs.Recent[key] = bookmark.Visit(a.prefs.Recent[key], b)
 	a.save()
 }
 
@@ -1016,7 +892,6 @@ func (s *session) tips(p *page) []string {
 }
 
 func (a *App) switchWorktree(s *session, path string, activation ...bool) {
-	activate := len(activation) == 0 || activation[0]
 	foreground, focus := a.current(), s.current()
 	lifetime := a.navigationFocus()
 	identity := s.repo.Identity()
@@ -1025,6 +900,7 @@ func (a *App) switchWorktree(s *session, path string, activation ...bool) {
 	if focus != nil {
 		selection, match = focus.timeline.Selected().Revision(), focus.search.Row()
 	}
+	start := workspace.SwitchFocus(activation, selection, match)
 	if path == s.repo.Path {
 		s.stopWorktreeRead()
 		return
@@ -1032,29 +908,30 @@ func (a *App) switchWorktree(s *session, path string, activation ...bool) {
 	s.stopLocateRead()
 	s.reportLocateReadError("")
 	a.taskNamed(s.worktreeReadSlot(), s.repo.At(path), "switch-worktree", func(ctx context.Context) (func(), error) {
-		r, e := gitread.Open(ctx, path)
-		if e != nil {
-			return nil, e
-		}
-		if r.Identity() != identity || r.Path != path {
-			return nil, fmt.Errorf("工作树已不属于原仓库")
+		r, err := historyread.OpenWorktree(ctx, path, identity)
+		if err != nil {
+			return nil, err
 		}
 		return func() {
-			activate = activate && lifetime == a.navigationFocus() && foreground == s && a.current() == foreground && s.current() == focus && (focus == nil || focus.timeline.Selected().Revision() == selection && focus.search.Row() == match)
-			if !activate && s.current() == s.pages.At(0) && (foreground == s || a.current() == s) {
-				// Replacing a selected first slot is itself a focus change.
+			arrival := start.Arrival(lifetime == a.navigationFocus(), foreground == s, a.current() == s, s.current() == focus, s.pages.Len() > 0 && s.current() == s.pages.At(0), func() (uint64, int) {
+				if focus == nil {
+					return 0, 0
+				}
+				return focus.timeline.Selected().Revision(), focus.search.Row()
+			})
+			if arrival.Blocked {
 				s.invalidateWorktreeRead("canceled")
 				return
 			}
 			p := a.worktreeMain(s, r)
-			if (activate || s.pages.Len() > 0 && s.current() == s.pages.At(0)) && !a.allowCommentPublication(s, s.current()) {
+			if arrival.Handoff && !a.allowCommentPublication(s, s.current()) {
 				return
 			}
 			before := a.lifecycleValue(s, s.current(), s.repo, "open")
 			after := a.lifecycleValue(s, p, r, "worktree-applied")
 			if !a.publishReadLifecycle(a.commands.active, "repository.worktree.applied", before, after, func() {
-				s.installWorktreeMain(r, p, activate)
-				if activate {
+				s.installWorktreeMain(r, p, arrival.Activate)
+				if arrival.Activate {
 					lifecycleOf(a.commands.active).startFocus = a.navigationFocus()
 				}
 			}) {
@@ -1064,11 +941,10 @@ func (a *App) switchWorktree(s *session, path string, activation ...bool) {
 			a.bindCommandRepository(s)
 			a.navigatorArrived(s, "worktree", path)
 			a.loadModules(s)
-			if p.restorePending() {
-				if activate {
-					a.restoreCommandPage(a.commands.active, a.commands.activeTask, s, p)
-				}
-			} else if p.timeline.Len() == 0 {
+			restore, load := arrival.Reads(p.restorePending(), p.timeline.Len() == 0)
+			if restore {
+				a.restoreCommandPage(a.commands.active, a.commands.activeTask, s, p)
+			} else if load {
 				a.history(s, p, false)
 			}
 		}, nil
@@ -1079,12 +955,13 @@ func (a *App) addPage(s *session, p *page) bool {
 	var origin *page
 	if e := a.commands.active; e != nil && lifecycleOf(e) != nil {
 		v := lifecycleOf(e)
-		if v.owner != s || !v.originGuard.Matches(a.liveOpenPageGuard(s, v.origin)) {
-			e.Fail("invalid_target", a.tr("目标仓库或页面已关闭，请重新选择"))
+		var err error
+		activate, err = pages.AdmitNewPage(v.owner == s, v.originGuard, func() cmdkernel.Guard { return a.liveOpenPageGuard(s, v.origin) }, func() bool { return a.canActivateDestination(v) })
+		if err != nil {
+			e.Fail("invalid_target", a.tr(err.Error()))
 			return false
 		}
 		origin = v.origin
-		activate = a.canActivateDestination(v)
 	}
 	plan, err := a.preparePageOpen(s, origin, pageOpenPlan{destination: p, create: true, activate: activate})
 	if err != nil {
@@ -1103,29 +980,20 @@ func (a *App) addPage(s *session, p *page) bool {
 	return a.publishReadLifecycle(a.commands.active, "page.created", before, after, plan.install)
 }
 func (a *App) working(s *session, source *page) {
-	if err := source.repo.Require(gitread.CapWorkingTree); err != nil {
+	choice, err := pages.OpenWorking(source.repo, source, func() bool { return a.canActivateDestination(lifecycleOf(a.commands.active)) }, s.pages.All(), func(p *page) (pagekind.Kind, *gitread.Repo) { return p.Kind(), p.repo })
+	if err != nil {
 		a.reportError(a.tr(err.Error()))
 		return
 	}
-
-	if v := lifecycleOf(a.commands.active); a.canActivateDestination(v) {
-		if source.Kind() == pagekind.Working {
-			a.activateLifecyclePage(s, source)
-			return
-		}
-		for _, existing := range s.pages.All() {
-			if existing.Kind() == pagekind.Working && existing.repo.Location() == source.repo.Location() {
-				a.activateLifecyclePage(s, existing)
-				return
-			}
-		}
-	}
-	p := newPage(source.repo, "未提交 · "+filepath.Base(source.repo.Path), pagekind.Working)
-	p.installPageState(p.WithWorkingScope("unstaged"))
-	if !a.addPage(s, p) {
+	if choice.Existing != nil {
+		a.activateLifecyclePage(s, choice.Existing)
 		return
 	}
-	a.readCommandDetail(a.commands.active, p)
+	p := newPage(source.repo, choice.Title, pagekind.Working)
+	p.installPageState(p.WithWorkingScope(choice.Scope))
+	if a.addPage(s, p) {
+		a.readCommandDetail(a.commands.active, p)
+	}
 }
 func (a *App) loadFile(p *page, f gitread.File) { a.loadFileLimit(p, f, gitread.MaxBlob) }
 func (a *App) loadFileLimit(p *page, f gitread.File, limit int) {
@@ -1150,8 +1018,4 @@ func (p *page) clearCommitDetailsState(message string) {
 	p.installFilesState(p.files.WithoutRead().WithoutDirectory().Emptied())
 	p.clearBodyDocument()
 	p.installDetailState(p.info.WithNotice(message))
-}
-
-func missingShallowParent(p *page) bool {
-	return requestedDetailMode(p) == 0 && p.Scope() == "" && p.CommitShallow() && p.Comparison().Old == ""
 }

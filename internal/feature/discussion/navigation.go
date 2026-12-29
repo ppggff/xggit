@@ -122,3 +122,86 @@ func (s State) OpenedTodo(v TodoTarget, created bool) State {
 	}
 	return s
 }
+
+// SnapshotPatch preserves the legacy unprefixed thread fallback ahead of Todos.
+func SnapshotPatch(state collaboration.State, thread string, currentSpace func() string) (string, error) {
+	th, ok := state.Threads[ThreadID(thread)]
+	anchor := th.Anchor
+	space := th.Space
+	if !ok {
+		t, found := state.Todos[thread]
+		ok = found
+		anchor = t.Anchor
+		space = t.Space
+	}
+	if !ok || space != currentSpace() || anchor.Snapshot == "" {
+		return "", fmt.Errorf("评论快照不可用")
+	}
+	return anchor.Patch, nil
+}
+
+type VisitKind uint8
+
+const (
+	UnsupportedVisit VisitKind = iota
+	VisitTodo
+	VisitItem
+	VisitComment
+)
+
+func (p Plan) VisitKind() VisitKind {
+	switch p.Command {
+	case "todo.open":
+		return VisitTodo
+	case "todo.item.open":
+		return VisitItem
+	case "comment.locate":
+		return VisitComment
+	default:
+		return UnsupportedVisit
+	}
+}
+
+// Visit is resolved before the host takes the original page guard. Admission
+// and publication check the same store contract for a Todo.
+type Visit struct{ NewTodo, LocateComment bool }
+
+func (p Plan) Visit(store *collaboration.Store, space func() string, restoring func() bool) (Visit, error) {
+	switch p.VisitKind() {
+	case VisitTodo:
+		if err := CheckOpen(store, space(), p.Target); err != nil {
+			return Visit{}, err
+		}
+		return Visit{NewTodo: p.Mode == "new"}, nil
+	case VisitComment:
+		if restoring() {
+			return Visit{}, fmt.Errorf("请等待读取完成")
+		}
+		return Visit{LocateComment: true}, nil
+	default:
+		return Visit{}, fmt.Errorf("missing formal reading resolver: %s", p.Command)
+	}
+}
+
+type ItemSource struct {
+	Space string
+	State collaboration.State
+	Todo  collaboration.Todo
+	Item  collaboration.TodoItem
+}
+
+// ResolveItem accepts only the still-selected composition. No store access
+// is allowed for a hidden, stale or obstructed source.
+func (p Plan) ResolveItem(store *collaboration.Store, foreground bool, selected func() string, modal func() bool, space func() string) (ItemSource, error) {
+	if !foreground || selected() != p.Source || modal() || store == nil {
+		return ItemSource{}, &feature.Rejection{Code: "view_changed", Message: "原组合事项已离开前台"}
+	}
+	s := space()
+	state := store.Published(map[string]bool{s: true})
+	todo := state.Todos[p.Source]
+	item, err := Item(todo, p.Revision, p.Target)
+	if err != nil {
+		return ItemSource{}, err
+	}
+	return ItemSource{Space: s, State: state, Todo: todo, Item: item}, nil
+}

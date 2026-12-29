@@ -12,6 +12,9 @@ import (
 	"xggit/internal/refname"
 )
 
+// A location outside the current filter opens an independent traversal.
+const OutsideNotice = "此页显示目标提交及其祖先；原历史筛选条件已保留。"
+
 func (v Located) OutsideTitle(reference string, short func(string) string) string {
 	label := short(v.Commit.OID)
 	if strings.HasPrefix(reference, "refs/") {

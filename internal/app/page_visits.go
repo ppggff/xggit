@@ -28,10 +28,11 @@ func currentVisit(p *page) visit {
 }
 
 func visitAlreadyObserved(n *navigation, p *page) bool {
-	if n.Len() == 0 || n.Index() < 0 || n.Index() >= n.Len() {
+	index, ok := n.IndexAt(0)
+	if !ok {
 		return false
 	}
-	v := n.At(n.Index())
+	v := n.At(index)
 	commit := p.CommitID()
 	if under, ok := p.compare.Visit(); ok {
 		commit = under.Commit.OID
@@ -148,10 +149,10 @@ func (a *App) applyVisit(e *cmdexec.Execution, s *session, next int, v visit, ve
 
 func (a *App) stepVisit(e *cmdexec.Execution, s *session, delta int) error {
 	n := &s.navigation
-	if !n.Can(delta) {
+	next, ok := n.IndexAt(delta)
+	if !ok {
 		return nil
 	}
-	next := n.Index() + delta
 	v := n.At(next)
 	check, err := v.Worktree(s.pages.Contains, s.isWorktreeMain, (*page).restoreParked, func(p *page) (string, string, string) {
 		return p.restoreLocation(), p.repo.Location(), s.repo.Identity()

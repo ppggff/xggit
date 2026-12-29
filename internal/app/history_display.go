@@ -13,19 +13,19 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-func (h *historyHost) display(plan history.Plan) (feature.Intent[history.Host], error) {
+func (h *historyHost) display(path history.CommandPath, plan history.Plan) (feature.Intent[history.Host], error) {
 	change := displayChange{}
-	switch plan.Command {
-	case "history.find":
+	switch path {
+	case history.FindDisplay:
 		change.plan = func(a *App, p *page) (before, after feature.PresentationSummary, swap func(), stored *prefs, err error) {
 			return p.historyFindPlan(plan, a.navigationFocus())
 		}
-	case "history.background":
+	case history.BackgroundDisplay:
 		change.plan = func(a *App, p *page) (before, after feature.PresentationSummary, swap func(), stored *prefs, err error) {
 			return p.backgroundPlan(a.sessionForPage(p), plan)
 		}
-	case "history.columns":
-		change.columns = true
+	case history.ColumnsDisplay:
+		change.policy.Columns = true
 		change.plan = func(a *App, p *page) (before, after feature.PresentationSummary, swap func(), stored *prefs, err error) {
 			if p == nil {
 				err = fmt.Errorf("请等待页面恢复完成")

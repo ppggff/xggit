@@ -4,8 +4,6 @@ package app
 // settings.
 
 import (
-	"fmt"
-	"xggit/internal/cmdkernel"
 	"xggit/internal/feature"
 	"xggit/internal/feature/presentation"
 	"xggit/internal/feature/workspace"
@@ -26,22 +24,20 @@ func (a *App) paneSizes(p *page) presentation.PaneSizes {
 }
 
 func (a *App) resetTabPlan(p *page) (before, after feature.PresentationSummary, swap func(), stored *prefs, err error) {
-	if p == nil || !workspace.SupportsLayout(p.Kind()) {
-		err = fmt.Errorf("当前页面没有可恢复的标签布局")
+	var kind pagekind.Kind
+	if p != nil {
+		kind = p.Kind()
+	}
+	before, after, err = workspace.ResetLayout(kind, a.tabLayouts[kind])
+	if err != nil {
 		return
 	}
-	before = feature.PresentationSummary{Kind: "tab-layout", Field: string(p.Kind())}
-	if layout := a.tabLayouts[p.Kind()]; !layout.Empty() {
-		before.Value = cmdkernel.Key(layout)
-	}
-	after = feature.PresentationSummary{Kind: "tab-layout", Field: string(p.Kind())}
 	swap = func() { a.setTabLayout(p.Kind(), tabLayout{}) }
 	return
 }
 
 func (a *App) resizePlan(p *page, args presentation.ResizeRequest) (before, after feature.PresentationSummary, swap func(), stored *prefs, err error) {
 	var parts presentation.Parts
-	var size float32
 	if p != nil {
 		switch args.Panel {
 		case "search-results":
@@ -55,38 +51,18 @@ func (a *App) resizePlan(p *page, args presentation.ResizeRequest) (before, afte
 			parts.Commit = readingPage(p) && p.info.Info() && p.CommitID() != "" && !p.info.Hidden() && !detailTargetPending(p) && !p.restoreUnfinished()
 		}
 	}
-	if p != nil || !presentation.Shared(args.Panel) {
-		size = a.layoutSize(args.Panel, p)
-	}
-	before, after, err = args.Change(size, parts)
+	next := a.paneSizes(p)
+	before, after, err = args.Resize(&next, parts)
 	if err != nil {
 		return
 	}
-	value := after.Size
-	switch args.Panel {
-	case "search-results":
+	if presentation.Shared(args.Panel) {
 		layout := a.tabLayouts[p.Kind()]
-		layout.PaneSplit = value
+		layout.PaneSplit, layout.DiffSplit, layout.CommitInfoHeight = next.PaneSplit, next.DiffSplit, next.CommitInfoHeight
 		swap = func() { a.setTabLayout(p.Kind(), layout) }
-	case "diff-sides":
-		layout := a.tabLayouts[p.Kind()]
-		layout.DiffSplit = value
-		swap = func() { a.setTabLayout(p.Kind(), layout) }
-	case "commit-info":
-		layout := a.tabLayouts[p.Kind()]
-		layout.CommitInfoHeight = value
-		swap = func() { a.setTabLayout(p.Kind(), layout) }
-	default:
+	} else {
 		candidate := a.prefs
-		switch args.Panel {
-		case "sidebar":
-			candidate.Sidebar = value
-		case "history":
-			candidate.History = value
-		case "files":
-			candidate.Files = value
-
-		}
+		candidate.Sidebar, candidate.History, candidate.Files = next.Sidebar, next.History, next.Files
 		stored = &candidate
 		swap = func() { a.prefs = candidate }
 	}

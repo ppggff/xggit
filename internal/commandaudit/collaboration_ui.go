@@ -54,6 +54,14 @@ func collaborationUISource(r *Report, rel string, file *ast.File) {
 				"Input":        {"Kind": "string", "Target": "string", "Title": "string", "Body": "string", "Status": "string", "Source": "string", "ExpectedRevision": "uint64", "Reading": "*collaboration.DiscussionAnchor", "ItemChange": "*collaborationview.ReferenceEdit"},
 				"InputCapture": {"Scene": "string", "Title": "string", "Body": "string", "Composing": "bool", "Queued": "bool", "Modified": "bool"},
 			}[typ.Name.Name]
+			// Both event values live in the checked view package. The widget
+			// may only alias those exact declarations, never a request.
+			if rel == "internal/collaborationui/view.go" && typ.Name.Name != "InputCapture" && typ.Assign.IsValid() && nodePublicationText(typ.Type) == "collaborationview."+typ.Name.Name {
+				return true
+			}
+			if rel == "internal/collaborationview/actions.go" && typ.Name.Name == "Input" {
+				fields["ItemChange"] = "*ReferenceEdit"
+			}
 			st, ok := typ.Type.(*ast.StructType)
 			if !ok || typ.Assign.IsValid() {
 				issue()

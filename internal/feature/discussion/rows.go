@@ -3,6 +3,7 @@ package discussion
 import (
 	"slices"
 	"strings"
+
 	"xggit/internal/collaboration"
 	"xggit/internal/collaborationview"
 	"xggit/internal/listfind"
@@ -87,4 +88,46 @@ func (m Matches) Step(current, direction string) listfind.Hit {
 }
 func (m Matches) Highlights() map[string]collaborationview.TodoSearchMatch {
 	return collaborationview.CloneMatches(m.highlights)
+}
+
+// FindIndex avoids Git and catalog access when the list has no branch filter.
+func (v List) FindIndex(index func() string) string {
+	if v.Branch == "" {
+		return ""
+	}
+	return index()
+}
+
+// FindRows shares the filtered row order between stepping and CLI observations.
+func (cache *FindCache) FindRows(projection *Projection, rows *RowsCache, v List, branch BranchIndex, indexKey string) ([]collaboration.Entry, Matches) {
+	entries, _ := rows.Filtered(projection, v, branch, indexKey)
+	return entries, cache.Results(projection, entries, v, branch, indexKey)
+}
+
+func (result Matches) ProjectFind(m *collaborationview.Model, v List) {
+	m.LocateMode, m.LocateQuery, m.LocateReveal = v.Find.Enabled, v.Find.Query, v.FindReveal
+	m.SearchMatches = result.Highlights()
+	if v.Find.Enabled {
+		m.LocateIndex, m.LocateCount = result.Count(v.Find.Current)
+		if m.LocateIndex > 0 {
+			m.LocateTarget = v.Find.Current
+		}
+	}
+}
+
+// FindPosition exposes one value in the current filtered order. The
+// observer receives neither the row slice nor a pointer to the find cache.
+type FindPosition struct {
+	Index, Count int
+	Current      collaboration.Entry
+}
+
+func (cache *FindCache) Position(projection *Projection, rows *RowsCache, v List, branch BranchIndex, indexKey, current string) FindPosition {
+	entries, hits := cache.FindRows(projection, rows, v, branch, indexKey)
+	i, n := hits.Count(current)
+	position := FindPosition{Index: i, Count: n}
+	if i > 0 {
+		position.Current = entries[hits.Row(i-1)]
+	}
+	return position
 }

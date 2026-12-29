@@ -5,6 +5,7 @@ import (
 
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature"
+	"xggit/internal/pagekind"
 	"xggit/internal/searchread"
 	"xggit/internal/stdwidgets"
 )
@@ -198,4 +199,11 @@ func (v SavedQuery) FromLegacy(text, query string) SavedQuery {
 }
 func (v SavedQuery) ShouldRestore(hasInputs bool) bool {
 	return !hasInputs || v.SearchApplied || v.AppliedSearch != ""
+}
+
+// EmptyOnRestore distinguishes an unsubmitted search page from an
+// applied search that still needs its result read. Legacy pages lacking
+// inputs use their saved query.
+func (v SavedQuery) EmptyOnRestore(kind pagekind.Kind, hasInputs bool) bool {
+	return kind == pagekind.Search && !v.ShouldRestore(hasInputs)
 }

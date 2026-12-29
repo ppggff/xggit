@@ -70,3 +70,8 @@ func StateFingerprint(v any) [sha256.Size]byte {
 	h.Sum(sum[:0])
 	return sum
 }
+
+// AllowsAsync excludes a sequence barrier without a read or transaction.
+func (r ResultContract) AllowsAsync() bool {
+	return slices.Contains(r.TaskPolicies, "read") || slices.Contains(r.TaskPolicies, "transaction")
+}

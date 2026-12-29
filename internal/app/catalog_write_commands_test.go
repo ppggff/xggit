@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"xggit/internal/operation"
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
@@ -423,7 +424,7 @@ func TestCatalogWriteNativeSubmitOwnsNormalizedLocalDraft(t *testing.T) {
 // verified separately through ExecuteUICommand.
 func publishCatalogWriteCore(t *testing.T, a *App, v *readLifecycleIntent) (*cmdexec.Execution, error) {
 	t.Helper()
-	e, err := a.newReadLifecycleExecution(cmdexec.Result{Version: UICommandSchema, RequestID: newCommandRequestID(), CommandID: v.id}, v)
+	e, err := a.newReadLifecycleExecution(cmdexec.Result{Version: UICommandSchema, RequestID: operation.Token(), CommandID: v.id}, v)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -513,7 +514,7 @@ func TestCatalogWriteObservedAliasPlanPreservesManagedChoicesAndOmittedMetadata(
 		t.Fatal(err)
 	}
 	saving := v.catalogWrite.saving
-	if err := saving.Observed(catalogFound(r)); err != nil || cmdkernel.Key(a.catalog.Snapshot()) != cmdkernel.Key(before) {
+	if err := saving.Observed(catalog.Discovery(r)); err != nil || cmdkernel.Key(a.catalog.Snapshot()) != cmdkernel.Key(before) {
 		t.Fatal("the plan wrote the catalog", err)
 	}
 	saved, err := saving.Save(a.catalogHost())
@@ -562,13 +563,13 @@ func TestCatalogWritePreparationFreezesParametersAndRetainsRunningUndo(t *testin
 	a, p, ref, _ := catalogActivationFixture(t)
 	s := a.current()
 	undoCanceled := 0
-	s.undoRun.busy = true
+	s.undoRun.progress = s.undoRun.progress.Begin()
 	s.undoRun.cancel = func() { undoCanceled++ }
 	args := map[string]any{"repository": ref.SourceID, "git": "git"}
-	if _, err := a.catalogRequest("catalog.edit", args); err == nil || undoCanceled != 0 || !s.undoRun.busy || s.current() != p {
+	if _, err := a.catalogRequest("catalog.edit", args); err == nil || undoCanceled != 0 || !s.undoRun.progress.Busy() || s.current() != p {
 		t.Fatal("preparation interrupted Undo or lost target")
 	}
-	s.undoRun.busy = false
+	s.undoRun.progress = s.undoRun.progress.Moved()
 	favorite := true
 	args["favorite"] = &favorite
 

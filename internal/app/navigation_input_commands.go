@@ -59,7 +59,7 @@ func (h navigatorHost) Panel(request navigator.Request) (feature.Intent[navigato
 	if request.Open {
 		owner = a.current()
 	}
-	change, err := a.navigator.Prepare(request, a.navigatorToken, navigatorContext(owner), localeText([]string{a.prefs.Language}), a.navigationSource)
+	change, err := a.navigator.Prepare(request, a.navigatorToken, navigatorContext(owner), english.Text([]string{a.prefs.Language}), a.navigationSource)
 	if err != nil {
 		return nil, err
 	}

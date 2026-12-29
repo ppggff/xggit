@@ -3,6 +3,7 @@ package browse
 import (
 	"context"
 	"fmt"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -240,4 +241,16 @@ func port(cfg gitread.SSHConfig) string {
 		return ""
 	}
 	return strconv.Itoa(cfg.Port)
+}
+
+// InitialFolder starts a local chooser beside the current local
+// repository. A remote path is never a local starting directory.
+func InitialFolder(open, choosing, exporting, closing bool, location func() (string, bool)) (string, bool) {
+	if open || choosing || exporting || closing {
+		return "", false
+	}
+	if path, local := location(); local {
+		return filepath.Dir(path), true
+	}
+	return "", true
 }

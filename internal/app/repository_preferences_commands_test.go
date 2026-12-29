@@ -116,7 +116,7 @@ func TestRepositoryPreferenceMoveVisibleSubsetAndFailureAtomicity(t *testing.T) 
 func TestRepositoryPreferenceSearchRecordsManageWithoutReplay(t *testing.T) {
 	a, p, _ := readingFixture(t)
 	s := a.current()
-	key := recordKey(p.repo)
+	key := p.repo.Identity()
 	for _, text := range []string{"one", "two", "three"} {
 		a.rememberSearch(p.repo, search.Record{Mode: "history", Worktree: p.repo.Path, Query: gitread.Query{Text: text, Kind: "提交信息", Tips: []string{p.CommitID()}}})
 	}
@@ -258,7 +258,7 @@ func TestRepositoryPreferenceBackgroundOwnerCandidatesAndGuards(t *testing.T) {
 	s := a.current()
 	preferenceRun(t, a, "favorite.set", preferenceExample{Kind: "commit", Target: "owner-commit", Enabled: cmdexec.Bool(true)})
 	a.rememberSearch(p.repo, search.Record{Mode: "history", Worktree: p.repo.Path, Query: gitread.Query{Text: "owner search"}})
-	ownerRecord := a.prefs.Searches[recordKey(p.repo)][0].ID
+	ownerRecord := a.prefs.Searches[p.repo.Identity()][0].ID
 	s.refs = append(s.refs, gitread.Ref{Kind: "remote", Name: "refs/remotes/owner/main"})
 	r := &gitread.Repo{Path: "/other-repository", Common: "/other-repository/.git"}
 	front := &session{repo: r, pages: workspacenav.Of(newPage(r, "front", "history")), refs: []gitread.Ref{{Kind: "remote", Name: "refs/remotes/front/main"}}}
@@ -272,7 +272,7 @@ func TestRepositoryPreferenceBackgroundOwnerCandidatesAndGuards(t *testing.T) {
 		a.commandPanel.State = a.commandPanel.WithField("kind", "commit")
 		field, want, unwanted := "target", "owner-commit", "front-commit"
 		if id == "search.record.manage" {
-			want, unwanted = ownerRecord, a.prefs.Searches[recordKey(r)][0].ID
+			want, unwanted = ownerRecord, a.prefs.Searches[r.Identity()][0].ID
 		}
 		if id == "sidebar.configure" {
 			field, want, unwanted = "group", "remote:owner", "remote:front"
@@ -321,7 +321,7 @@ func TestRepositoryPreferenceAbsentResetAndSearchSaveFailure(t *testing.T) {
 		t.Fatal("reset published nil-to-empty change", r)
 	}
 	a.rememberSearch(p.repo, search.Record{Mode: "history", Worktree: p.repo.Path, Query: gitread.Query{Text: "keep unchanged"}})
-	key := recordKey(p.repo)
+	key := p.repo.Identity()
 	old := slices.Clone(a.prefs.Searches[key])
 	id := old[0].ID
 	blocked := filepath.Join(t.TempDir(), "not-a-directory")
@@ -450,7 +450,7 @@ func TestTheFirstPreferenceOfTheSettings(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if install(); len(a.prefs.Stars) != 1 || a.prefs.Searches[recordKey(p.repo)][0].ID != "x" {
+	if install(); len(a.prefs.Stars) != 1 || a.prefs.Searches[p.repo.Identity()][0].ID != "x" {
 		t.Fatal(a.prefs.Stars, a.prefs.Searches)
 	}
 }

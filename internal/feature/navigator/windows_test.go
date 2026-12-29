@@ -1,8 +1,10 @@
 package navigator
 
 import (
+	"reflect"
 	"slices"
 	"testing"
+
 	"xggit/internal/feature"
 	"xggit/internal/gitread"
 	"xggit/internal/pagekind"
@@ -151,12 +153,31 @@ func TestReturnVerifiesOnlyParkedWorktree(t *testing.T) {
 			t.Fatal(c, err)
 		}
 	}
-	for id, want := range map[string]VisitRequest{"navigation.back": {Delta: -1}, "navigation.forward": {Delta: 1}, "navigation.recent.open": {Recent: true}} {
+	for id, want := range map[string]VisitRequest{"navigation.back": VisitBack, "navigation.forward": VisitForward, "navigation.recent.open": VisitRecent} {
 		if got, err := RequestVisit(id); err != nil || got != want {
 			t.Fatal(id, got, err)
 		}
 	}
 	if _, err := RequestVisit("unknown"); err == nil {
 		t.Fatal("accepted unknown command")
+	}
+}
+
+func TestHeaderVisitPreservesSnapshotShapeWithoutRetainingRows(t *testing.T) {
+	v := sampleVisit{Page: 4, Commit: gitread.Commit{OID: "commit"}, Selected: []string{"a", "b"}, Cursor: "row", Start: 9, HistoryGeneration: 8, SelectionRevision: 7,
+		Query: gitread.Query{Text: "term", Kind: "author", Path: "file", Since: "begin", Until: "end", Order: "date", Regexp: true, Tips: []string{"a"}, Exact: []string{"a", "b"}, Filters: []gitread.HistoryFilter{{}}}}
+	got := v.HeaderIdentity(func(p int) string {
+		if p != 4 {
+			t.Fatal(p)
+		}
+		return "page"
+	})
+	expected := []any{"page", "commit", v.Comparison, []any{"term", "author", "file", "begin", "end", v.Query.Order, true, 1, 2, 1}, 2, "row", 9, uint64(8), uint64(7)}
+	if !reflect.DeepEqual(got, expected) {
+		t.Fatal(got)
+	}
+	v.Page = 0
+	if v.HeaderIdentity(nil)[0] != "" {
+		t.Fatal("a saved visit acquired a page")
 	}
 }

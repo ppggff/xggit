@@ -4,6 +4,8 @@ package updates
 
 import (
 	"xggit/internal/buildinfo"
+	"xggit/internal/cmdkernel"
+	"xggit/internal/feature"
 	"xggit/internal/selfupdate"
 )
 
@@ -89,3 +91,7 @@ type SavedPanel struct{ Updates bool }
 func (s State) Save() SavedPanel            { return SavedPanel{s.open} }
 func RestorePanel(v SavedPanel) State       { return State{}.Restored(v) }
 func (s State) Restored(v SavedPanel) State { return s.WithOpen(v.Updates, s.session+1) }
+
+func (s State) WindowFact() *feature.PanelSummary {
+	return &feature.PanelSummary{Panel: "updates", Visible: s.Open(), Session: s.Session(), Key: cmdkernel.Key(s.Transaction())}
+}

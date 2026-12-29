@@ -23,7 +23,7 @@ func draftFixture(t *testing.T) (*App, *page, func(cmdexec.Result) cmdexec.Resul
 }
 
 func filterConditionKeys(a *App, p *page) (keys []string) {
-	for _, c := range p.timeline.PageFilters(p.Kind(), localeText(nil)) {
+	for _, c := range p.timeline.PageFilters(p.Kind(), english.Text(nil)) {
 		if strings.HasPrefix(c.Key, "filter:") {
 			keys = append(keys, c.Key)
 		}
@@ -83,7 +83,7 @@ func TestStoppedHistoryEditKeepsAppliedConditions(t *testing.T) {
 				a, p, wait := draftFixture(t)
 				readRun(t, a, wait, "history.filter.add", historyMenuInput{Path: "README.md"})
 				readRun(t, a, wait, "history.search", historyMenuInput{Kind: "message", Query: cmdexec.Text("First")})
-				applied, conditions := p.timeline.Query().Clone(), p.timeline.PageFilters(p.Kind(), localeText(nil))
+				applied, conditions := p.timeline.Query().Clone(), p.timeline.PageFilters(p.Kind(), english.Text(nil))
 				id, args := "history.filter.add", historyExample{Path: "deep"}
 				switch edit {
 				case "remove":
@@ -94,7 +94,7 @@ func TestStoppedHistoryEditKeepsAppliedConditions(t *testing.T) {
 					id, args = "history.filters.clear", historyExample{}
 				}
 				startAndStop(t, a, p, wait, stop, id, args)
-				if !reflect.DeepEqual(p.timeline.Query(), applied) || !reflect.DeepEqual(p.timeline.PageFilters(p.Kind(), localeText(nil)), conditions) || p.timeline.Len() != 1 {
+				if !reflect.DeepEqual(p.timeline.Query(), applied) || !reflect.DeepEqual(p.timeline.PageFilters(p.Kind(), english.Text(nil)), conditions) || p.timeline.Len() != 1 {
 					t.Fatal("conditions no longer describe the list", p.timeline.Query(), applied)
 				}
 				if p.queries.Failed() == nil || reflect.DeepEqual(p.queries.Failed().Query.Filters, applied.Filters) && p.queries.Failed().Query.Text == applied.Text {

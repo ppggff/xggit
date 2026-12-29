@@ -111,7 +111,7 @@ var publicationAccess = map[string]hostAction{
 	"finishRefreshRequest": {receiver: "page", callers: []string{"app/external_pages.go:*App.installExternalObservation"}},
 	"forgetMergeChanges":   {receiver: "session", callers: []string{"app/pages.go:*App.refreshPage"}},
 	"requestReadingVisit":  {receiver: "page", callers: []string{"app/pages.go:*App.filePage"}},
-	"requestSearchRecord":  {receiver: "page", callers: []string{"app/search_records.go:prepareRecordedSearch"}},
+	"requestSearchRecord":  {receiver: "page", callers: []string{"app/search_records.go:prepareRecordedSearch", "app/identity_search.go:prepareIdentitySearch"}},
 	"retryChangedHead":     {receiver: "page", callers: []string{"app/detail_read_result.go:*App.beginDetailRead"}},
 	"retryExternalRead": {receiver: "page", callers: []string{
 		"app/detail_read_result.go:*App.installSnapshotDetailResult",

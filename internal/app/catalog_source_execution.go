@@ -6,15 +6,14 @@ package app
 import (
 	"context"
 	"fmt"
-	"xggit/internal/feature/catalog"
-	"xggit/internal/feature/pages"
-	"xggit/internal/feature/workspace"
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature"
+	"xggit/internal/feature/catalog"
+	"xggit/internal/feature/pages"
+	"xggit/internal/feature/workspace"
 	"xggit/internal/historyread"
-	"xggit/internal/pagekind"
 )
 
 func (h catalogHost) RebindCatalogSource(change *catalog.Rebinding) (feature.Intent[catalog.Host], error) {
@@ -70,7 +69,7 @@ func (a *App) acceptCatalogSource(e *cmdexec.Execution, prepared historyread.Rep
 	}) {
 		return cmdkernel.ErrClosed
 	}
-	ref, err := v.change.Observed(catalogFound(prepared.Repo))
+	ref, err := v.change.Observed(catalog.Discovery(prepared.Repo))
 	if err != nil {
 		return err
 	}
@@ -78,7 +77,7 @@ func (a *App) acceptCatalogSource(e *cmdexec.Execution, prepared historyread.Rep
 	// source choice. Every open owner is either reused/reloaded or retired.
 	if !v.change.Archived() {
 		for _, owner := range v.owners {
-			if !a.allowCommentPublication(owner.owner, owner.owner.current()) {
+			if !a.allowCommentPublication(owner.Session(), owner.Session().current()) {
 				return fmt.Errorf("评论输入尚未交接，来源选择未保存")
 			}
 		}
@@ -94,8 +93,7 @@ func (a *App) acceptCatalogSource(e *cmdexec.Execution, prepared historyread.Rep
 		}
 		v.result.PreviousSnapshotSaved = true
 		e.Result.Data = v.result
-		settings := a.prefs
-		settings.OpenSessions, settings.ActiveRepo = nil, ""
+		settings := a.prefs.WithoutLegacySessions()
 		if err := a.persistPrefs(settings); err != nil {
 			e.Fail("settings_save_failed", err.Error())
 			return err
@@ -147,11 +145,11 @@ func (a *App) publishCatalogSourceBinding(e *cmdexec.Execution) error {
 }
 
 func (a *App) prepareCatalogSourcePanel(v *catalogSourceIntent, p *catalogSourceInstallation) error {
-	p.window = v.change.Settled(a.catalogHost())
-	if p.target == nil {
+	window, renames, save := v.change.StagePanel(a.catalogHost(), p.target != nil, &p.state.Panels.Catalog)
+	p.window = window
+	if !save {
 		return nil
 	}
-	renames := p.window.Save(&p.state.Panels.Catalog)
 	p.state.Focus = workspace.RenameRecord(p.state.Inputs, p.state.Focus, renames)
 	var err error
 	p.data, err = p.state.marshalSnapshot(len(p.data))
@@ -172,31 +170,15 @@ func (a *App) installCatalogSource(e *cmdexec.Execution, p *catalogSourceInstall
 		return err
 	}
 	effects := []cmdkernel.Effect{}
-	kind := ""
+	var transition catalog.Transition[*session]
 	if p.target != nil {
-		prior := v.owners[0].owner
-		for _, original := range v.owners {
-			if original.owner == v.foreground {
-				prior = original.owner
-			}
-		}
-		kind = "repository.reconfigured"
-		if p.reused {
-			prior = p.target
-			kind = "repository.reloaded"
-			if prior.repo.Location() != p.runtime.repo.Location() {
-				kind = "repository.worktree.applied"
-			}
-		}
-		b, z := a.lifecycleValue(prior, prior.current(), prior.repo, "open"), a.lifecycleValue(p.target, p.page, p.runtime.repo, "installed")
-		z.SourceID = v.change.Reference().SourceID
-		z.References, z.Worktrees, z.Stashes = len(p.runtime.refs), len(p.runtime.worktrees), len(p.runtime.stashes)
-		effects = append(effects, cmdkernel.Effect{Kind: kind, Before: cmdkernel.Target{Facts: cmdkernel.Facts{feature.LifecycleFact.Of(&b)}}, After: cmdkernel.Target{Facts: cmdkernel.Facts{feature.LifecycleFact.Of(&z)}}})
+		transition = v.owners.Transition(v.foreground, p.target, p.reused, func(s *session) string { return s.repo.Location() }, p.runtime.repo.Location())
+		prior := transition.Prior
+		before := a.lifecycleValue(prior, prior.current(), prior.repo, "open")
+		after := a.lifecycleValue(p.target, p.page, p.runtime.repo, "installed")
+		effects = append(effects, transition.Effect(before, after, v.change.Reference().SourceID, len(p.runtime.refs), len(p.runtime.worktrees), len(p.runtime.stashes)))
 		for _, old := range p.retired {
-			before := a.lifecycleValue(old, old.current(), old.repo, "open")
-			after := before
-			after.Phase = "closed"
-			effects = append(effects, cmdkernel.Effect{Kind: "repository.closed", Before: cmdkernel.Target{Facts: cmdkernel.Facts{feature.LifecycleFact.Of(&before)}}, After: cmdkernel.Target{Facts: cmdkernel.Facts{feature.LifecycleFact.Of(&after)}}})
+			effects = append(effects, catalog.Retired(a.lifecycleValue(old, old.current(), old.repo, "open")))
 		}
 		if p.reused {
 			for _, j := range []*cmdexec.Slot{p.page.primaryReadSlot(), p.page.detailReadSlot(), p.page.fileReadSlot(), p.page.treeReadSlot(), p.page.searchReadSlot()} {
@@ -213,7 +195,7 @@ func (a *App) installCatalogSource(e *cmdexec.Execution, p *catalogSourceInstall
 				p.target.updateWorktreeRepository(p.runtime.repo)
 			}
 			a.installRepositoryOrder(p.kept, p.kept[p.selected])
-			a.sourceReadings = p.state.SourceReadings
+			a.sourceReadings.Install(p.state.SourceReadings)
 			a.installOpenReadings(p.state.Sessions, p.state.ActiveRepo)
 			if p.page.repo.Location() == p.runtime.repo.Location() {
 				p.page.bindPageRepository(p.runtime.repo)
@@ -221,9 +203,10 @@ func (a *App) installCatalogSource(e *cmdexec.Execution, p *catalogSourceInstall
 			p.page.awaitRestore(&p.reading)
 			p.page.installPendingDetail(p.page.detail.ExpectSelection(false))
 			v.owner, v.page, v.installed = p.target, p.page, true
-			v.navigation = kind != "repository.reloaded"
-			v.result.Installed, v.result.ReusedSession, v.result.Retired = true, p.reused, len(p.retired)
-			reading := &catalogReloadTarget{owner: p.target, page: p.page, guard: a.historyOwnerGuard(p.target, p.page), prepared: true, emptySearch: p.page.Kind() == pagekind.Search && !p.reading.savedSearch.ShouldRestore(p.reading.Inputs != nil)}
+			v.navigation = transition.Navigates()
+			v.result = v.result.WithInstallation(p.reused, len(p.retired))
+			reading := &catalogReloadTarget{owner: p.target, page: p.page, guard: a.historyOwnerGuard(p.target, p.page)}
+			reading.progress.Install(p.reading.savedSearch.EmptyOnRestore(p.page.Kind(), p.reading.Inputs != nil))
 			lifecycleOf(e).catalogReload = &catalogReloadIntent{route: route, targets: []*catalogReloadTarget{reading}}
 			a.clearFileCache()
 			a.invalidateNavigator()
@@ -257,7 +240,7 @@ func (a *App) coordinateCatalogSource(e *cmdexec.Execution) {
 	}
 	v := lifecycleOf(e).catalogSource
 	if reading := lifecycleOf(e).catalogReload; reading != nil {
-		v.result.ReadingReady = len(reading.targets) > 0 && reading.completed == len(reading.targets)
+		v.result = v.result.WithReload(len(reading.targets), reading.completed)
 	}
 	e.Result.Data = v.result
 }

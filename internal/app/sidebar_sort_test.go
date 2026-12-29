@@ -40,7 +40,7 @@ func TestSidebarFolderPriorityPreservesSiblingSort(t *testing.T) {
 				continue
 			}
 			if r.Depth == 1 {
-				roots = append(roots, r.DisplayLabel(localeText(nil)))
+				roots = append(roots, r.DisplayLabel(english.Text(nil)))
 			}
 			if r.Depth == 2 && (r.Target == "refs/heads/z/new" || r.Target == "refs/heads/z/old") {
 				z = append(z, r.Label)
@@ -117,7 +117,7 @@ func TestSidebarGroupHoverExcludesGroupGap(t *testing.T) {
 	label := ""
 	for _, r := range a.sideRows(s) {
 		if r.Header && r.Target == "BRANCHES" {
-			label = r.DisplayLabel(localeText(nil))
+			label = r.DisplayLabel(english.Text(nil))
 		}
 	}
 	tt := ui.NewTester(func(c *ui.Context) { c.SetTheme(theme); a.sidebar(c, s) }, 280, 500)
@@ -178,7 +178,7 @@ func TestSidebarDefaultSortMenuKeepsFolderPriority(t *testing.T) {
 		var rows []string
 		for _, row := range a.sideRows(s) {
 			if row.Group == "BRANCHES" && row.Depth == 1 {
-				rows = append(rows, row.DisplayLabel(localeText(nil)))
+				rows = append(rows, row.DisplayLabel(english.Text(nil)))
 			}
 		}
 		if !reflect.DeepEqual(rows, want) {

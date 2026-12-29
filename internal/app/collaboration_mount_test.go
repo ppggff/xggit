@@ -33,7 +33,7 @@ func TestCollaborationMountRejectsDetachedEvents(t *testing.T) {
 				target = "thread:commit:" + p.CommitID()
 				if tc.surface == "inline" {
 					readRun(t, a, wait, "file.select", fileSelectionInput{Path: "other.txt"})
-					anchor, err := collaborationLineAnchor(p, "new", 1, 1)
+					anchor, err := discussionContent(p).Line("new", 1, 1)
 					if err != nil {
 						t.Fatal(err)
 					}
@@ -46,7 +46,7 @@ func TestCollaborationMountRejectsDetachedEvents(t *testing.T) {
 				tt.Frame()
 				if tc.surface == "inline" {
 					for _, m := range a.inlineCommentMounts {
-						if m.publish != "" {
+						if m.controls.Publish != "" {
 							return m
 						}
 					}
@@ -54,7 +54,7 @@ func TestCollaborationMountRejectsDetachedEvents(t *testing.T) {
 				return a.collaborationInputMount
 			}
 			old := mounted()
-			if !old.live(a) || old.publish == "" || old.inline != (tc.surface == "inline") {
+			if !old.live(a) || old.controls.Publish == "" || old.inline != (tc.surface == "inline") {
 				t.Fatal("missing mounted composer", tc)
 			}
 			switch tc.transition {
@@ -90,7 +90,7 @@ func TestCollaborationMountRejectsDetachedEvents(t *testing.T) {
 			reject() // No render occurred during either navigation step.
 			fresh := mounted()
 			reject()
-			if !fresh.live(a) || fresh.scene == old.scene || fresh.publish == "" {
+			if !fresh.live(a) || fresh.scene == old.scene || fresh.controls.Publish == "" {
 				t.Fatal("new mount unavailable", tc)
 			}
 			value := collaborationui.Input{Body: "owned by the new mount"}
@@ -98,7 +98,7 @@ func TestCollaborationMountRejectsDetachedEvents(t *testing.T) {
 				value.Title = "new title"
 			}
 			a.consumeCollaborationActions(fresh, []collaborationui.Action{{ID: "collaboration.draft", Input: value}})
-			d := a.collaboration.store.Snapshot().Drafts[fresh.draft.DraftID]
+			d := a.collaboration.store.Snapshot().Drafts[fresh.controls.Draft.DraftID]
 			if d.Body != value.Body || d.Page != p.ID() {
 				t.Fatal("fresh composer failed to save to its original owner", a.error, d)
 			}
@@ -114,7 +114,7 @@ func TestCollaborationMountConcurrentDraft(t *testing.T) {
 	tt := ui.NewTester(a.view, 1000, 800)
 	tt.Frame()
 	b := a.collaborationInputMount
-	update := b.draft
+	update := b.controls.Draft
 	update.Title = "newer title"
 	collabRun(t, a, p, "collaboration.draft", update)
 	before := a.collaboration.store.Snapshot()
@@ -125,7 +125,7 @@ func TestCollaborationMountConcurrentDraft(t *testing.T) {
 		}
 	}
 	a.consumeCollaborationActions(b, []collaborationui.Action{{ID: "collaboration.draft", Input: collaborationui.Input{Body: "independent body edit"}}})
-	d := a.collaboration.store.Snapshot().Drafts[b.draft.DraftID]
+	d := a.collaboration.store.Snapshot().Drafts[b.controls.Draft.DraftID]
 	if d.Title != update.Title || d.Body != "independent body edit" {
 		t.Fatal(d)
 	}
@@ -199,9 +199,9 @@ func TestCollaborationMountHandoffBeforePanelChange(t *testing.T) {
 	}
 	tt.Compose("候选", 2)
 	b := a.collaborationInputMount
-	req := collaboration.Request{Repository: b.repository, Page: p.ID(), Kind: "expand", Target: b.panel, Status: "true"}
+	req := collaboration.Request{Repository: b.repository, Page: p.ID(), Kind: "expand", Target: b.editor.Panel, Status: "true"}
 	// The compact header may already be open; start from its actual per-panel flag.
-	if p.notes.Expanded(b.panel) {
+	if p.notes.Expanded(b.editor.Panel) {
 		req.Status = "false"
 	}
 	before := p.collaborationValue()

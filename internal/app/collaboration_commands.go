@@ -6,14 +6,14 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"iter"
 	"path/filepath"
-	"strings"
+
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/collaboration"
 	"xggit/internal/feature"
 	"xggit/internal/feature/discussion"
-	"xggit/internal/workingcommentread"
 )
 
 type collaborationRuntime struct {
@@ -61,28 +61,7 @@ func (a *App) collaborationSpace(s *session) string {
 	return ""
 }
 func (a *App) collaborationOwner(repository, pageID string) (*session, *page, error) {
-	if repository == "" {
-		return nil, nil, fmt.Errorf("缺少仓库身份")
-	}
-	for _, s := range a.sessions.All() {
-		if repository == a.repositoryCommandKey(s) || repository == a.collaborationSpace(s) || repository == s.repo.Identity() {
-			p := s.current()
-			if pageID != "" {
-				p = nil
-				for _, q := range s.pages.All() {
-					if q.ID() == pageID {
-						p = q
-						break
-					}
-				}
-			}
-			if p == nil {
-				continue
-			}
-			return s, p, nil
-		}
-	}
-	return nil, nil, fmt.Errorf("请提供已打开的仓库身份")
+	return a.discussionWorkspaces().Owner(repository, pageID, (*session).current)
 }
 func (a *App) beginCollaboration(v *collaborationIntent) (feature.Start, error) {
 	start := feature.Start{Target: v.change.Target(), Release: v.change.Release}
@@ -114,36 +93,20 @@ func (a *App) applyCollaboration(e *cmdexec.Execution) error {
 	if err != nil || s != v.owner || p != v.page {
 		return fmt.Errorf("协作页面已关闭")
 	}
-	if anchor, ok := v.change.VerifyPublish(); ok {
+	if check, ok := v.change.Verification(); ok {
 		repo := p.repo
-		a.taskRepo(p.sourceReadSlot(), repo, "verify-comment-location", func(ctx context.Context) (func(), error) {
-			scopeOnly, err := a.verifyWorkingComment(ctx, repo, anchor)
+		a.taskRepo(p.sourceReadSlot(), repo, check.Task(), func(ctx context.Context) (func(), error) {
+			result, err := check.Read(ctx, repo)
 			if err != nil {
 				return nil, err
 			}
 			return func() {
-				if !v.change.VerifiedPublish(discussionContent(p), scopeOnly) {
-					e.Fail("stale_comment_anchor", "评论位置已变化，草稿保留")
+				if failed := v.change.Accept(result, p.repo == repo, p.notes, func() discussion.Content { return discussionContent(p) }); failed != nil {
+					e.Fail(failed.Code, failed.Message)
 					return
 				}
 				if err := a.applyCollaboration(e); err != nil {
-					e.Fail("comment_publish_failed", err.Error())
-				}
-			}, nil
-		})
-		return nil
-	}
-	if id, anchor, ok := v.change.VerifyDelete(); ok {
-		repo := p.repo
-		a.taskRepo(p.sourceReadSlot(), repo, "verify-historical-comment", func(ctx context.Context) (func(), error) {
-			row := workingcommentread.Read(ctx, repo, map[string]collaboration.Anchor{id: anchor})[id]
-			return func() {
-				if p.repo != repo || !v.change.VerifiedDelete(p.notes, row.Status) {
-					e.Fail("comment_location_changed", "原位置已变化或暂不可核对，未删除话题")
-					return
-				}
-				if err := a.applyCollaboration(e); err != nil {
-					e.Fail("comment_delete_failed", err.Error())
+					e.Fail(check.FailureCode(), err.Error())
 				}
 			}, nil
 		})
@@ -161,8 +124,8 @@ func (a *App) applyCollaboration(e *cmdexec.Execution) error {
 	before.Owner, before.Path = guard.Owner, a.collaborationSpace(s)
 	effect, err := v.change.Commit(before)
 	if err != nil {
-		if local, pending := v.change.Unsaved(a.collaboration.local); pending {
-			_ = e.Kernel.CommitGuard(guard, live, []cmdkernel.Effect{{Kind: "collaboration.draft.unsaved", Before: before, After: before}}, func() cmdkernel.StateToken {
+		if local, recovery, pending := v.change.PendingDraft(a.collaboration.local, before); pending {
+			_ = e.Kernel.CommitGuard(guard, live, []cmdkernel.Effect{recovery}, func() cmdkernel.StateToken {
 				a.collaboration.local = local
 				return a.uiStateToken()
 			})
@@ -172,13 +135,7 @@ func (a *App) applyCollaboration(e *cmdexec.Execution) error {
 	var applied discussion.Update
 	err = e.Kernel.CommitGuard(guard, live, []cmdkernel.Effect{effect}, func() cmdkernel.StateToken {
 		applied = v.change.Applied(p.ID(), p.Kind(), p.notes, a.collaboration.local)
-		if applied.PreviousPage != "" {
-			for _, source := range s.pages.All() {
-				if source.ID() == applied.PreviousPage && source.notes.Editing() == applied.PreviousEditor {
-					source.finishEditor("")
-				}
-			}
-		}
+		a.discussionWorkspaces().Resumed(s, applied, func(q *page) string { return q.notes.Editing() }, func(q *page) { q.finishEditor("") })
 		p.notes, a.collaboration.local = applied.State, applied.Local
 		if applied.ShowDetails {
 			p.installDetailState(p.info.WithHidden(false))
@@ -234,18 +191,14 @@ func (a *App) endTodoPublication() {
 
 // The reader receives just the patch, never the store or its cached maps.
 func (a *App) commentSnapshotPatch(s *session, p *page) (string, error) {
-	state := a.collaboration.snapshot()
-	th, ok := state.Threads[strings.TrimPrefix(p.notes.Thread(), "thread:")]
-	anchor := th.Anchor
-	space := th.Space
-	if !ok {
-		t, found := state.Todos[p.notes.Thread()]
-		ok = found
-		anchor = t.Anchor
-		space = t.Space
+	return discussion.SnapshotPatch(a.collaboration.snapshot(), p.notes.Thread(), func() string { return a.collaborationSpace(s) })
+}
+
+func (a *App) discussionWorkspaces() discussion.Workspaces[*session, *page] {
+	return discussion.Workspaces[*session, *page]{
+		Sessions: func() iter.Seq2[int, *session] { return a.sessions.All() },
+		Pages:    func(s *session) iter.Seq2[int, *page] { return s.pages.All() },
+		Key:      a.repositoryCommandKey, Space: a.collaborationSpace,
+		Identity: func(s *session) string { return s.repo.Identity() }, ID: func(p *page) string { return p.ID() },
 	}
-	if !ok || space != a.collaborationSpace(s) || anchor.Snapshot == "" {
-		return "", fmt.Errorf("评论快照不可用")
-	}
-	return anchor.Patch, nil
 }

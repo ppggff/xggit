@@ -94,7 +94,7 @@ func TestRemoveAppliedConditionPreservesActionAndOtherScopes(t *testing.T) {
 	p := s.current()
 	p.timeline = p.timeline.WithQuery(gitread.Query{Kind: "作者", Text: "Alice", Path: "src", Since: "2025-01-01"})
 	p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithKind("提交 ID / 引用").WithText("abc123"))
-	conditions := p.timeline.PageFilters(p.Kind(), localeText(nil))
+	conditions := p.timeline.PageFilters(p.Kind(), english.Text(nil))
 	if len(conditions) != 5 {
 		t.Fatal(conditions)
 	}

@@ -156,3 +156,19 @@ func TestRepositoryJobRemovesOnlyThePageIdentity(t *testing.T) {
 		t.Fatal(v)
 	}
 }
+
+func TestOpeningActionPriorityAndControl(t *testing.T) {
+	for _, tc := range []struct {
+		v       Opening
+		action  string
+		control bool
+	}{
+		{Opening{}, "history", false}, {Opening{Side: true}, "side", false}, {Opening{File: true}, "history", true}, {Opening{Catalog: true}, "history", true}, {Opening{Side: true, Message: true}, "open-message", true},
+	} {
+		looked := false
+		name, control := tc.v.Invocation("history", func() string { looked = true; return "side" })
+		if name != tc.action || control != tc.control || looked != tc.v.Side {
+			t.Fatal(tc, name, control)
+		}
+	}
+}

@@ -2,9 +2,10 @@
 package detailview
 
 import (
-	"github.com/egoist/mygo/ui"
 	"slices"
 	"xggit/internal/viewui"
+
+	"github.com/egoist/mygo/ui"
 )
 
 type Reading struct{ X, Y float32 }
@@ -152,4 +153,15 @@ func (s Snapshot) Text(key string) string {
 		}
 	}
 	return key
+}
+
+// ReportTarget contains only the scalar facts needed to validate an
+// action. Rechecking a frame must not copy a commit's text or parents.
+type ReportTarget struct {
+	Scene, OID         string
+	InfoOpen, Disabled bool
+}
+
+func (s Snapshot) ReportTarget() ReportTarget {
+	return ReportTarget{Scene: s.values.Scene, OID: s.values.OID, InfoOpen: s.values.InfoOpen, Disabled: s.values.Disabled}
 }

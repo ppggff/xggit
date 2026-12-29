@@ -77,3 +77,17 @@ type FocusJobs struct{ Locate, Work, Recent uint64 }
 func (f FocusJobs) MayActivate(requested bool, current func() bool, live func() FocusJobs) bool {
 	return requested && current() && live() == f
 }
+
+// Opening selects the operation shown in history. A message takes priority
+// over a side route; source and file opens are application controls.
+type Opening struct{ Catalog, File, Message, Side bool }
+
+func (v Opening) Invocation(history string, sideAction func() string) (string, bool) {
+	if v.Side {
+		history = sideAction()
+	}
+	if v.Message {
+		history = "open-message"
+	}
+	return history, v.Catalog || v.File || v.Message
+}

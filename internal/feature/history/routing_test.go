@@ -1,9 +1,11 @@
 package history
 
 import (
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
+
 	"xggit/internal/feature"
 	"xggit/internal/gitread"
 	"xggit/internal/historyread"
@@ -12,9 +14,9 @@ import (
 
 func TestHistoryCommandPathsAndPanelRequirements(t *testing.T) {
 	for path, commands := range map[CommandPath][]string{
-		DisplayCommand: {"history.find", "history.background", "history.columns"}, LocationCommand: {"history.latest", "history.locate"},
+		FindDisplay: {"history.find"}, BackgroundDisplay: {"history.background"}, ColumnsDisplay: {"history.columns"}, LocationCommand: {"history.latest", "history.locate"},
 		LoadCommand: {"history.load"}, FoldCommand: {"history.fold"}, ScopeEdit: {"history.order", "history.scope", "history.condition.remove"},
-		InputsCommand: {"history.search", "history.filter.add", "history.filters.clear"}, StepCommand: {"search.navigate"}, FileCommand: {"file.history.configure"},
+		SearchCommand: {"history.search"}, InputsCommand: {"history.filter.add", "history.filters.clear"}, StepCommand: {"search.navigate"}, FileCommand: {"file.history.configure"},
 		MainCommand: {"history.main"}, IdentityCommand: {"identity.search"}, RelatedCommand: {"history.related.open"}, UnsupportedCommand: {"history.unknown"},
 	} {
 		for _, id := range commands {
@@ -78,5 +80,38 @@ func TestHistoryIdentityAndRelatedKeepAppliedNames(t *testing.T) {
 	title, notice := r.Description(func(s string) string { return s }, func(string) string { return "short" })
 	if !strings.Contains(title, "short") || !strings.Contains(notice, tip) {
 		t.Fatal(title, notice)
+	}
+}
+
+func TestLocationChecksDoNotAskForDraftInExplicitModes(t *testing.T) {
+	d := historyread.NewDraft().WithKind("提交 ID / 引用").WithText("main")
+	for _, mode := range []string{"", "current", "new"} {
+		p := Plan{Mode: mode}
+		target, ok := p.SearchLocation(d)
+		if ok != (mode == "") || p.MayLocate() != ok || ok && target.Target != "main" {
+			t.Fatal(mode, ok, target)
+		}
+	}
+}
+
+func TestIdentityInputsMatchThePreviousTwoStageDraft(t *testing.T) {
+	ptrIdentityText := func(s string) *string { return &s }
+	for _, kind := range []string{"作者", "提交者"} {
+		for _, path := range []string{"", "file.go"} {
+			for _, submitted := range []*string{nil, ptrIdentityText(""), ptrIdentityText("<x+y@example.test>"), ptrIdentityText("甲 乙")} {
+				base := gitread.Query{Kind: "提交", Text: "applied", Regexp: true, Follow: true, Path: path, Tips: []string{"start"}, Exact: []string{"pinned"}, Filters: []gitread.HistoryFilter{{Path: "visible"}}}
+				d := historyread.NewDraft().WithText("draft").WithFilter(gitread.HistoryFilter{Path: "pending"})
+				q := IdentityQuery(base, kind, "name")
+				previous := d.Show(q)
+				if submitted != nil {
+					q = IdentityQuery(base, kind, *submitted)
+					previous = previous.Show(q)
+				}
+				got, request := IdentityInputs(d, base, kind, "name", submitted)
+				if got != previous || !reflect.DeepEqual(q, request) || d.Text() != "draft" || base.Text != "applied" || got.Filter().Path != "pending" || request.Regexp {
+					t.Fatal(kind, path, got, previous, request, q)
+				}
+			}
+		}
 	}
 }

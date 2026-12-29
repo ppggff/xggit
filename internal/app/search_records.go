@@ -5,73 +5,30 @@ package app
 
 import (
 	"context"
-	"errors"
-	"fmt"
-	"strings"
 
 	"xggit/internal/feature/search"
 	"xggit/internal/gitread"
-	"xggit/internal/pagekind"
-	"xggit/internal/refname"
 )
 
-func recordKey(r *gitread.Repo) string {
-	if r.Common != "" {
-		return r.Identity()
-	}
-	return r.Location()
-}
 func makeSearchRecord(s *session, p *page, q gitread.Query, code bool) search.Record {
-	v := search.Record{Worktree: p.repo.Path, Query: q.Whole(), Mode: search.ModeHistory, FileHistory: p.Kind() == pagekind.File}
-	if code {
-		v.Mode = search.ModeCode
-		v.Revision = p.SourceRevision()
-		v.Query = gitread.Query{Kind: "版本代码", Text: q.Text, Regexp: q.Regexp}
-		v.Scope = gitread.Short(v.Revision)
-	} else {
-		if v.FileHistory {
-			v.Revision = p.SourceRevision()
-		}
-		var names []string
-		for _, id := range q.Tips {
-			name := gitread.Short(id)
-			for _, ref := range s.refs {
-				if ref.OID == id {
-					name = refname.Label(ref.Name) + " @ " + gitread.Short(id)
-					break
-				}
-			}
-			names = append(names, name)
-			if len(names) == 2 {
-				break
-			}
-		}
-		v.Scope = strings.Join(names, ", ")
-		if len(q.Tips) > 2 {
-			v.Scope += fmt.Sprintf(" +%d", len(q.Tips)-2)
-		}
-
+	var refs []gitread.Ref
+	if s != nil {
+		refs = s.refs
 	}
-	return v.Identified()
+	return search.NewRecord(p.repo.Path, p.SourceRevision(), p.Kind(), q, code, refs)
 }
 func (a *App) rememberSearch(r *gitread.Repo, v search.Record) {
 	if !v.Worth() {
 		return
 	}
-	key := recordKey(r)
+	key := r.Identity()
 	a.keepSearchRecords(key, v)
 	a.save()
 }
 func prepareRecordedSearch(r *gitread.Repo, v search.Record) *page {
-	kind := pagekind.Revision
-	if v.Code() {
-		kind = pagekind.Search
-	} else if v.FileHistory {
-		kind = pagekind.File
-	}
-	p := newPage(r, v.Query.Kind+" · "+v.Query.SearchLabel(), kind)
-	p.installTimeline(p.timeline.WithQuery(v.Query.Whole()))
-	p.installTimeline(p.timeline.WithDraft(p.timeline.Draft().Show(p.timeline.Query())).WithFollow(p.timeline.Criteria().Follow))
+	plan := v.Page()
+	p := newPage(r, plan.Title, plan.Kind)
+	p.installTimeline(p.timeline.ReplayQuery(plan.Query))
 	p.installPageState(p.WithRevision(v.Revision))
 	if v.FileHistory {
 		p.installPageState(p.WithPath(v.Query.Path))
@@ -92,19 +49,15 @@ func (a *App) replaySearch(s *session, source *page, v search.Record) {
 			a.history(s, p, false)
 		}
 	}
-	if v.Worktree == s.repo.Path {
+	where := v.Source(s.repo)
+	if where.Current {
 		start(s.repo)
 		return
 	}
-	common := s.repo.Identity()
-	target := s.repo.At(v.Worktree)
-	a.taskNamed(source.sourceReadSlot(), target, "replay-search", func(ctx context.Context) (func(), error) {
-		r, err := gitread.Open(ctx, target)
+	a.taskNamed(source.sourceReadSlot(), where.Location, "replay-search", func(ctx context.Context) (func(), error) {
+		r, err := where.Reopen(ctx)
 		if err != nil {
 			return nil, err
-		}
-		if r.Identity() != common {
-			return nil, errors.New("原工作区已不属于当前仓库")
 		}
 		return func() {
 			if a.sessions.Contains(s) {

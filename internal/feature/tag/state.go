@@ -3,6 +3,7 @@ package tag
 
 import (
 	"xggit/internal/feature"
+	"xggit/internal/pagekind"
 	"xggit/internal/pageview"
 )
 
@@ -51,3 +52,18 @@ func (s State) MovedTo(v pageview.Reading) State {
 func (s State) Moved() uint64 { return s.moved }
 
 var saved = feature.NewPart("AppPageReading", Restore)
+
+// DocumentTarget combines the tag name with the installed object. Neither
+// is inferred from the possibly still loading tag body.
+func (s State) DocumentTarget(revision string) Target { return Target{Name: s.name, Object: revision} }
+
+func (s State) PageSummary(kind pagekind.Kind, revision string, c Content, busy bool, active func() string) *Summary {
+	if kind != pagekind.Tag {
+		return nil
+	}
+	request := ""
+	if busy {
+		request = active()
+	}
+	return Summarize(s.DocumentTarget(revision), c, request)
+}

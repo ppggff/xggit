@@ -4,10 +4,9 @@ package app
 // together.
 
 import (
-	"xggit/internal/feature/cli"
-
 	"xggit/internal/automation"
 	"xggit/internal/collaboration"
+	"xggit/internal/feature/cli"
 	"xggit/internal/pagekind"
 	"xggit/internal/sourceread"
 )
@@ -39,13 +38,13 @@ func (a *App) cliViewToken(s *session, p *page) string {
 		Scene: a.fileBodyScene(s, p), Document: a.fileBodyDocumentIdentity(p), Preview: p.Preview(),
 		Side: p.displayedReading().Side, Commit: p.CommitID(), Selection: p.timeline.Selected().Revision(), Row: p.timeline.Row(),
 		File: cli.VersionOf(p.fileJob.LoadStatus()), Detail: cli.VersionOf(p.detailJob.LoadStatus()), History: cli.VersionOf(p.primaryJob.LoadStatus()), Pending: p.detail.Next().Selected,
-		Generation: p.files.Generation(), Options: p.files.Options(), Todo: p.todoListValue().Selected, Steering: a.automation.ui.steering,
+		Generation: p.files.Generation(), Options: p.files.Options(), Todo: p.todoListValue().Selected, Steering: a.automation.ui.Steering(),
 		DetailsHidden: p.info.Hidden(), FilesHidden: p.files.Hidden(), Modal: a.workspaceModalOpen(),
 	}.Token(rows)
 }
 
-func (a *App) cliUIPage(g cli.Scope, id string) (*session, *page, string) {
-	dir := cli.PageDirectory{Repositories: a.sessions.Len(), Selected: a.sessions.Index(),
+func (a *App) cliPageDirectory(allowed func(int) bool) cli.PageDirectory {
+	return cli.PageDirectory{Repositories: a.sessions.Len(), Selected: a.sessions.Index(),
 		Current: func(i int) int {
 			s := a.sessions.At(i)
 			if s == nil || s.current() == nil {
@@ -53,10 +52,13 @@ func (a *App) cliUIPage(g cli.Scope, id string) (*session, *page, string) {
 			}
 			return s.pages.Index()
 		},
-		Allowed: func(i int) bool { return a.cliUIRepository(g, a.collaborationSpace(a.sessions.At(i))) },
+		Allowed: allowed,
 		Count:   func(i int) int { return a.sessions.At(i).pages.Len() },
 		ID:      func(i, j int) string { return a.sessions.At(i).pages.At(j).ID() },
 	}
+}
+func (a *App) cliUIPage(g cli.Scope, id string) (*session, *page, string) {
+	dir := a.cliPageDirectory(func(i int) bool { return a.cliUIRepository(g, a.collaborationSpace(a.sessions.At(i))) })
 	i, j, status := dir.ResolvePage(id)
 	if i < 0 {
 		return nil, nil, status
@@ -69,7 +71,8 @@ func (a *App) cliUIRepository(g cli.Scope, repo string) bool {
 	return g.Active(repo, a.catalog.Store())
 }
 
-func (a *App) cliUIState(req automation.Request, r automation.UIRequest, g cli.Scope, registered bool) automation.Response {
+func (port cliViewPort) cliUIState(req automation.Request, r automation.UIRequest, g cli.Scope, registered bool) automation.Response {
+	a := port.window
 	s, p, status := a.cliUIPage(g, r.Page)
 	v := cli.NewView[UIHistoryWindow](req, status)
 	if p == nil {
@@ -113,7 +116,7 @@ func (a *App) cliUISelection(instance, repo string, p *page) []cli.ViewTarget {
 func cliSelectionReference(p *page, span cli.Span) (sourceread.Reference, cli.ViewTarget, bool) {
 	return p.cliReading().SelectionReference(span, p.readingOnSide(span.Side).ViewTarget, func() string { return p.repo.Location() },
 		func() (collaboration.Anchor, error) {
-			return collaborationLineAnchor(p, span.Side, span.Start, span.End)
+			return discussionContent(p).Line(span.Side, span.Start, span.End)
 		})
 }
 

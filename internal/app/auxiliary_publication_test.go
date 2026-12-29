@@ -7,6 +7,7 @@ import (
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature/panels"
+	"xggit/internal/operation"
 )
 
 func TestAuxiliaryPublicationRejectsMissingTerminalAndForeignExecutionBeforeCallbacks(t *testing.T) {
@@ -17,7 +18,7 @@ func TestAuxiliaryPublicationRejectsMissingTerminalAndForeignExecutionBeforeCall
 			if err != nil {
 				t.Fatal(err)
 			}
-			e, err := a.newAuxiliaryExecution(cmdexec.Result{RequestID: newCommandRequestID(), CommandID: "panel.close"}, v)
+			e, err := a.newAuxiliaryExecution(cmdexec.Result{RequestID: operation.Token(), CommandID: "panel.close"}, v)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -65,7 +66,7 @@ func TestAuxiliaryPublicationKeepsPreparationAndSaveFailureBeforeStateSwap(t *te
 			if err != nil {
 				t.Fatal(err)
 			}
-			e, err := a.newAuxiliaryExecution(cmdexec.Result{RequestID: newCommandRequestID(), CommandID: "panel.close"}, v)
+			e, err := a.newAuxiliaryExecution(cmdexec.Result{RequestID: operation.Token(), CommandID: "panel.close"}, v)
 			if err != nil {
 				t.Fatal(err)
 			}

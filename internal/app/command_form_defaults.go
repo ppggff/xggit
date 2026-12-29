@@ -218,7 +218,7 @@ func registerDefaults(forms commandForms) {
 	forms.defaults(func(a *App, id string, v map[string]string) {
 		var records []search.Record
 		if s := a.current(); s != nil {
-			records = a.prefs.Searches[recordKey(s.repo)]
+			records = a.prefs.Searches[s.repo.Identity()]
 		}
 		search.RecordDefaults(v, records)
 	}, "search.record.manage")

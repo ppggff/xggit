@@ -17,6 +17,8 @@ func ComparisonFor(c gitread.Commit, emptyTree string) gitread.Comparison {
 	return gitread.Comparison{Old: old, New: c.OID}
 }
 
+const EmptySelection = "请选择一个或两个提交"
+
 type SelectionAction uint8
 
 const (

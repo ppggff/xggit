@@ -3,7 +3,9 @@ package history
 import (
 	"fmt"
 	"strings"
+
 	"xggit/internal/gitread"
+	"xggit/internal/historyread"
 	"xggit/internal/pagekind"
 	"xggit/internal/searchterm"
 )
@@ -50,4 +52,16 @@ func (v Plan) WithIdentityFrom(co gitread.Commit) (Plan, error) {
 	q := searchterm.Identity(name, email)
 	v.Name, v.Query = name, &q
 	return v, nil
+}
+
+// IdentityInputs applies the submitted spelling exactly once. A command
+// can carry a literal email even when the title contains only a name.
+// The applied or running range and unrelated draft filters must survive.
+func IdentityInputs(draft historyread.Draft, base gitread.Query, kind, fallback string, submitted *string) (historyread.Draft, gitread.Query) {
+	text := fallback
+	if submitted != nil {
+		text = *submitted
+	}
+	query := IdentityQuery(base, kind, text)
+	return draft.Show(query), query
 }

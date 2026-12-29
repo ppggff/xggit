@@ -213,13 +213,19 @@ func TestBlamePoseCountsOnlyForWhatIsDrawnNow(t *testing.T) {
 		t.Fatal("the pose of a page that is drawn is refused")
 	}
 	for name, change := range map[string]func(){
-		"page":       func() { p.blameSource.owner = newPage(p.repo, "other", "blame") },
-		"scene":      func() { p.blameSource.scene = "other" },
-		"document":   func() { p.blameSource.document = "other" },
-		"component":  func() { p.blameSource.native = blameui.Source{} },
-		"version":    func() { p.blame = p.blame.MovedTo(stdwidgets.ListPosition{}) },
-		"projection": func() { p.resultIdentity.projection++ },
-		"unpainted":  func() { p.blame = p.blame.RevealedTo(2) },
+		"page":      func() { p.blameSource.owner = newPage(p.repo, "other", "blame") },
+		"scene":     func() { p.blameSource.scene = "other" },
+		"document":  func() { p.blameSource.document = "other" },
+		"component": func() { p.blameSource.native = blameui.Source{} },
+		"version":   func() { p.blame = p.blame.MovedTo(stdwidgets.ListPosition{}) },
+		"projection": func() {
+			// Observe a different result generation, then put the slot back.
+			// The old component may not regain its previous document token.
+			p.primaryJob.Seq++
+			resultProjection(p)
+			p.primaryJob.Seq--
+		},
+		"unpainted": func() { p.blame = p.blame.RevealedTo(2) },
 	} {
 		identity := p.resultIdentity
 		if change(); name != "page" {

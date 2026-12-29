@@ -4,23 +4,17 @@ package app
 // ownership, receipts, window handoff and completion.
 
 import (
-	"errors"
-	"xggit/internal/feature/sequence"
-
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature"
+	"xggit/internal/feature/body"
+	"xggit/internal/feature/panels"
+	"xggit/internal/feature/sequence"
+	"xggit/internal/operation"
 )
 
-func commandOrigin(state UIStateSnapshot) cmdexec.Context {
-	value := cmdexec.Context{Repository: state.ActiveRepository, PageID: state.ActivePage}
-	for _, repo := range state.Repositories {
-		if repo.Active {
-			value.SourceID, value.Worktree = repo.SourceID, repo.Worktree
-			break
-		}
-	}
-	return value
+func commandOrigin(state *UIStateSnapshot) cmdexec.Context {
+	return cmdexec.Origin(state.ActiveRepository, state.ActivePage, state.Repositories, func(r *UIRepositoryState) (bool, string, string) { return r.Active, r.SourceID, r.Worktree })
 }
 
 // ExecuteUICommand runs on the application owner thread. With a dispatcher,
@@ -32,7 +26,7 @@ func (a *App) ExecuteUICommand(req UICommandRequest) cmdexec.Result {
 		if a.commands.Execution(result.RequestID) == nil && result.Status == "completed" {
 			// Standalone queries remain unrecorded; a query called by a sequence
 			// still receives an independently inspectable execution identity.
-			if d, ok := findCommand(result.CommandID); ok && d.handler.query() {
+			if d, ok := findCommand(result.CommandID); ok && commandBinding(d.handler).Query {
 				kernel, err := cmdexec.StartKernel(result, cmdkernel.Start{})
 				if err == nil {
 					resultContract := d.contract.info().Result
@@ -50,7 +44,7 @@ func (a *App) ExecuteUICommand(req UICommandRequest) cmdexec.Result {
 func (a *App) executeUICommand(req UICommandRequest) cmdexec.Result {
 	d, known := findCommand(req.ID)
 	before := a.observeUIState(d.form.previewState)
-	result := cmdexec.Result{Version: UICommandSchema, RequestID: newCommandRequestID(), CommandID: req.ID, Status: "rejected", BeforeToken: before.Token, AfterToken: before.Token, OriginContext: commandOrigin(before)}
+	result := cmdexec.Result{Version: UICommandSchema, RequestID: operation.Token(), CommandID: req.ID, Status: "rejected", BeforeToken: before.Token, AfterToken: before.Token, OriginContext: commandOrigin(&before)}
 	if call := req.sequence; call != nil {
 		// Original identity exists throughout preparation, effects and paired
 		// persistence, including synchronous children. It is never filled late.
@@ -61,17 +55,11 @@ func (a *App) executeUICommand(req UICommandRequest) cmdexec.Result {
 		result.Error = &cmdkernel.Error{Code: code, Message: a.tr(message)}
 		return result
 	}
-	if req.Version != UICommandSchema {
-		return reject("unsupported_schema", "不支持的命令版本")
-	}
-	if !known && a.commandBook.Entry(req.ID) == nil {
-		return reject("unknown_command", "未知命令")
-	}
-	if a.restarts.Pending() && (!known || !d.handler.query()) {
-		return reject("unavailable", "重启请求正在处理")
-	}
-	if req.Expected != nil && *req.Expected != before.Token {
-		return reject("stale_state", "界面状态已变化，请重新查询")
+	if failure := result.CheckRequest(req.Version, req.Expected,
+		func() bool { return known || a.commandBook.Entry(req.ID) != nil },
+		func() bool { return a.restarts.Pending() && (!known || !commandBinding(d.handler).Query) },
+	); failure != nil {
+		return reject(failure.Code, failure.Message)
 	}
 	if !known {
 		return a.executeUserSequence(req, result)
@@ -81,10 +69,8 @@ func (a *App) executeUICommand(req UICommandRequest) cmdexec.Result {
 		return reject(refusal.Code, refusal.Message)
 	}
 	if req.sequence == nil && d.contract.result == feature.ResultUndo {
-		for _, run := range a.sequences.live {
-			if run.inverse != nil && run.owner == a.current() {
-				return reject("unavailable", "组合撤销或重做仍在执行")
-			}
+		if sequence.InverseBusy(a.sequences.live, a.current(), func(run *commandSequenceRun) (*session, bool) { return run.owner, run.inverse != nil }) {
+			return reject("unavailable", "组合撤销或重做仍在执行")
 		}
 		if plan := a.sequenceUndoPlan(d.form.replay == sequence.Redo); plan != nil {
 			return a.startSequencePlan(req, result, plan)
@@ -110,7 +96,7 @@ func (a *App) executeUICommand(req UICommandRequest) cmdexec.Result {
 	}
 	prepared, err := route.prepare(a, req, args)
 	if err != nil {
-		return reject(rejectionCode(err), err.Error())
+		return reject(feature.RejectionCode(err), err.Error())
 	}
 	if !prepared.readyFor(req.ID) {
 		return reject("missing_contract", "命令缺少正式执行合同")
@@ -123,14 +109,8 @@ func (a *App) executeUICommand(req UICommandRequest) cmdexec.Result {
 	if err != nil {
 		return reject("execution_unavailable", err.Error())
 	}
-	if execution.IdentityMismatch(result.RequestID, req.ID) {
-		return reject("missing_contract", "正式准备返回了其它执行身份")
-	}
-	if execution == nil || execution.Kernel == nil || execution.Observation || !execution.Typed() {
-		if execution != nil && execution.Kernel != nil {
-			execution.Kernel.Cancel("missing_contract", "missing formal command intent")
-		}
-		return reject("missing_contract", "命令缺少正式执行合同")
+	if failure := cmdexec.AdmitAction(execution, result.RequestID, req.ID); failure != nil {
+		return reject(failure.Code, failure.Message)
 	}
 	resultContract := d.contract.info().Result
 	execution.Kernel.EffectContract = &resultContract
@@ -145,43 +125,24 @@ func (a *App) executeUICommand(req UICommandRequest) cmdexec.Result {
 	owner := invocation.owner
 	a.prepareCommandSteering(execution, d.action, owner)
 	a.prepareCommandInvocation(execution, d.action, owner)
-	if !transientCommand(execution) {
+	if !execution.IsTransient() {
 		a.beginCommandRecord(execution, d.action, req.ID, owner, req, 0)
 	}
 	// Actual effects and their consumers do not depend on history recording.
-	execution.DismissSource = req.Source == "palette" && invocation.dismissNavigator
+	submission := panels.PlanSubmission(req.Source, d.form.opensNavigator, invocation.dismissNavigator)
+	execution.DismissSource = submission.DismissSource
 	a.captureExecutionReceipts(execution)
-	if a.win == nil && a.uiPost == nil && (fileOf(execution) != nil || selectionOf(execution) != nil) {
+	if a.win == nil && a.uiPost == nil && (cmdexec.ValueOf[body.Selection](execution) != nil || selectionOf(execution) != nil) {
 		execution.LocalReadCompletions = []func(){}
 	}
 	applyErr := prepared.apply(a, execution)
 	prepared = nil // Release the typed preparation capture; the original execution owns its intent.
-	if err := applyErr; err != nil {
-		if execution.Kernel.Result.Error == nil {
-			execution.Fail("execution_failed", err.Error())
-		}
-	}
-	if req.Source == "palette" && !d.form.opensNavigator && (!execution.DismissSource || execution.Kernel.Pending == 0) && applyErr == nil && execution.Kernel.Result.Error == nil {
+	if submission.CloseAfterApply(cmdexec.AppliedAction(execution, applyErr), execution.Kernel.Pending) {
 		a.coordinatePanelClose(execution, "navigator")
 	}
 	a.startPreviewResources()
 	a.commands.active, a.commands.activeTask = prior, priorTask
-	if a.error != "" && a.error != oldError && execution.Kernel.Result.Error == nil {
-		execution.Fail("execution_failed", a.error)
-	}
-	execution.Result.AfterToken = a.uiStateToken()
-	execution.Kernel.FinishBody(nil)
-	// The task owner and generation have now been captured by the initiating
-	// port. Deliver through completeTask exactly as a window update would.
-	if execution.LocalReadCompletions != nil {
-		for len(execution.LocalReadCompletions) > 0 {
-			deliver := execution.LocalReadCompletions[0]
-			execution.LocalReadCompletions = execution.LocalReadCompletions[1:]
-			deliver()
-		}
-		execution.LocalReadCompletions = nil
-		execution.Result.AfterToken = a.uiStateToken()
-	}
+	cmdexec.CompleteAction(execution, oldError, a.error, a.uiStateToken)
 	// Only mutations reach this point. In particular, cancel has now cleared
 	// the busy flag and either the old or the replacement list is authoritative.
 	a.reconcileHistoryScan()
@@ -200,14 +161,6 @@ func executionResult(e *cmdexec.Execution) cmdexec.Result {
 	return v
 }
 
-// rejectionCode is the code a preparation gave for its refusal.
-func rejectionCode(err error) string {
-	if failure, ok := errors.AsType[*feature.Rejection](err); ok {
-		return failure.Code
-	}
-	return "invalid_target"
-}
-
 func (a *App) UICommandResult(requestID string) (cmdexec.Result, bool) {
 	e := a.commands.Execution(requestID)
 	if e == nil {
@@ -219,19 +172,11 @@ func (a *App) UICommandResult(requestID string) (cmdexec.Result, bool) {
 }
 
 func (a *App) taskOwnerAllowed(execution *cmdexec.Execution, parent *cmdexec.Task) bool {
-	message := execution.TaskRejection(parent)
-	if message == "" && execution != nil && builtinCommandExists(execution.Result.CommandID) && !readsInBackground(execution) {
-		message = "a feature's target does not say what its background work may still change"
-	}
-	if message == "" {
-		return true
-	}
-	if execution != nil && execution.Kernel != nil {
-		execution.Fail("missing_task_contract", message)
-	} else {
+	ok, message := cmdexec.ValidateTask(execution, parent, builtinCommandExists, readsInBackground)
+	if message != "" {
 		a.reportError(message)
 	}
-	return false
+	return ok
 }
 
 func (a *App) trackUICommandTask(execution *cmdexec.Execution, parent *cmdexec.Task, j *cmdexec.Slot, kind, run string, traceID, generation uint64) bool {
@@ -266,19 +211,7 @@ func (a *App) cancelUICommands() {
 }
 
 func (a *App) commandContentFailure(err error) {
-	if err == nil || a.commands.active == nil {
-		return
-	}
-	e := a.commands.active
-	if task := a.commands.activeTask; task != nil && task.Execution == e && task.Slot != nil && task.Slot.Seq == task.Generation && task.Slot.Result == "input_blocked" {
-		return
-	}
-	if e.Kernel.Result.Error == nil {
-		e.Fail("content_read_failed", err.Error())
-	}
-	if task := a.commands.activeTask; task != nil {
-		task.Override = "content-error"
-	}
+	cmdexec.ContentFailure(a.commands.active, a.commands.activeTask, err)
 }
 
 func (a *App) rememberCommandExecution(e *cmdexec.Execution) {

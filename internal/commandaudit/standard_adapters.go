@@ -9,7 +9,11 @@ import (
 
 // Adapters share the UI's existing authority. Projection packages can name only
 // detached snapshot types. App models can calculate a plan without mounting a view.
-func adapterMembers(pkg, adapter string) string {
+func adapterMembers(rel, adapter string) string {
+	if rel == "internal/feature/compare/controls.go" && adapter == "xggit/internal/stdwidgets" {
+		return "ListPosition"
+	}
+	pkg := path.Base(path.Dir(rel))
 	switch adapter {
 	case "xggit/internal/stdreader":
 		switch pkg {
@@ -56,7 +60,7 @@ func adapterMembers(pkg, adapter string) string {
 }
 
 func permittedAdapterPackage(rel, dep string) bool {
-	return adapterMembers(path.Base(path.Dir(rel)), dep) != ""
+	return adapterMembers(rel, dep) != ""
 }
 
 func standardAdapterSource(r *Report, rel string, file *ast.File) {
@@ -88,7 +92,7 @@ func standardAdapterSource(r *Report, rel string, file *ast.File) {
 			return true
 		}
 		if id, ok := sel.X.(*ast.Ident); ok {
-			if dep, ok := adapters[id.Name]; ok && !slices.Contains(strings.Fields(adapterMembers(pkg, dep)), sel.Sel.Name) {
+			if dep, ok := adapters[id.Name]; ok && !slices.Contains(strings.Fields(adapterMembers(rel, dep)), sel.Sel.Name) {
 				r.Violations = append(r.Violations, "unreviewed standard UI adapter capability: "+rel+":"+sel.Sel.Name)
 			}
 		}

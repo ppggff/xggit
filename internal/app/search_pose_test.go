@@ -201,13 +201,13 @@ func TestSearchPageLetsGo(t *testing.T) {
 // search that fails and one within chosen matches are not.
 func TestWhichCodeSearchesAreRecorded(t *testing.T) {
 	a, p, wait := resultSearchFixture(t)
-	records := func() []search.Record { return a.prefs.Searches[recordKey(p.repo)] }
+	records := func() []search.Record { return a.prefs.Searches[p.repo.Identity()] }
 	if got := records(); len(got) == 0 || !got[0].Code() || got[0].Query.Text != "e" || got[0].Revision != p.SourceRevision() {
 		t.Fatal("the search was not recorded", got)
 	}
 	ran := func(command string, args searchExample, status, body string, count, kept int) {
 		t.Helper()
-		delete(a.prefs.Searches, recordKey(p.repo))
+		delete(a.prefs.Searches, p.repo.Identity())
 		args.Page, args.Repository = p.ID(), p.repo.Identity()
 		p.fileJob.Busy = true
 		r := wait(a.ExecuteUICommand(a.pageCommandRequest(command, string(cmdexec.EncodeArgs(args)))))

@@ -27,11 +27,13 @@ func (s publicSnapshot) Job(i int) cli.Job {
 	j := &s.value.Jobs[i]
 	return cli.Job{Name: j.Name, Owner: j.Owner, ExecutionID: j.ExecutionID, Generation: j.Generation, Loading: j.Loading}
 }
-func (a *App) publicState(_ automation.Request) automation.Response {
+func (port cliService) publicState(_ automation.Request) automation.Response {
+	a := port.window
 	v := a.UIState()
 	return cli.ProjectState(publicSnapshot{&v})
 }
-func (a *App) publicCommands(req automation.Request) automation.Response {
+func (port cliService) publicCommands(req automation.Request) automation.Response {
+	a := port.window
 	commands := a.UICommands()
 	list := make([]cli.Command, len(commands))
 	for i, s := range commands {
@@ -39,7 +41,8 @@ func (a *App) publicCommands(req automation.Request) automation.Response {
 	}
 	return cli.ProjectCommands(a.commandRun(), req.Query, list)
 }
-func (a *App) publicResult(req automation.Request) automation.Response {
+func (port cliService) publicResult(req automation.Request) automation.Response {
+	a := port.window
 	return cli.PublicResult(req, a.commandRun(), func(id string) (cmdexec.Result, bool) {
 		e := a.commands.Execution(id)
 		if e == nil {

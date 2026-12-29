@@ -2,8 +2,12 @@ package search
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"strconv"
+	"xggit/internal/cmdkernel"
+	"xggit/internal/feature"
+	"xggit/internal/pagekind"
 
 	"xggit/internal/gitread"
 	"xggit/internal/searchread"
@@ -115,4 +119,38 @@ func (e excerpt) name() string {
 		return ""
 	}
 	return strconv.FormatUint(e.id, 10)
+}
+
+// NeedsContext is a cheap admission check. PrepareNearby freezes the hit
+// and validates any cached lines once, after the original page is known.
+func (s State) NeedsContext() bool { _, ok := s.at(s.row); return ok && s.asked != s.row }
+
+func PrepareNearby(bound bool, read func() (State, pagekind.Kind, string)) (Nearby, bool, error) {
+	if !bound {
+		return Nearby{}, false, errors.New("搜索上下文缺少原页面")
+	}
+	state, kind, revision := read()
+	if kind != pagekind.Search {
+		return Nearby{}, false, errors.New("搜索上下文缺少原页面")
+	}
+	v, ok := state.Unread(revision)
+	return v, ok, nil
+}
+
+func (wanted Nearby) Targets(revision string, current State, from feature.LifecycleSummary) (cmdkernel.Target, cmdkernel.Target) {
+	hit := wanted.Hit
+	path, lines := current.File()
+	before := feature.BodySummary{Kind: "search-context", Revision: revision, Path: path, Count: lines}
+	after := feature.BodySummary{Kind: "search-context", Revision: revision, Path: hit.Path, Status: "pending"}
+	if wanted.Known() {
+		after.Status, after.Count = "ready", lines
+	}
+
+	to := from
+	from.Path = path
+	to.Phase, to.Path = "context-requested", hit.Path
+	target := func(body *feature.BodySummary, page *feature.LifecycleSummary) cmdkernel.Target {
+		return cmdkernel.Target{Facts: cmdkernel.Facts{feature.BodyFact.Of(body), feature.LifecycleFact.Of(page)}}
+	}
+	return target(&before, &from), target(&after, &to)
 }

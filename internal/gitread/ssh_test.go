@@ -88,7 +88,11 @@ func TestSSHLocationValidationAndEndpointIdentity(t *testing.T) {
 	if err != nil || got.ID() != cfg.ID() || p != "/repo with 'quotes/#[]" {
 		t.Fatal(loc, got, p, err)
 	}
-	for _, bad := range []string{"ssh://-bad/repo", "ssh://host/../repo?git=evil", "ssh://user:secret@host/repo", "ssh://host/relative#fragment", "ssh://host", "ssh://host/repo?x=1"} {
+	ipv6 := SSHConfig{Host: "2001:db8::1", Port: 2222, User: "person"}
+	if saved, p, err := ParseLocation(ipv6.Location("/project")); err != nil || saved != ipv6 || p != "/project" {
+		t.Fatal(saved, p, err)
+	}
+	for _, bad := range []string{"ssh://host:0/repo", "ssh://-bad/repo", "ssh://host/../repo?git=evil", "ssh://user:secret@host/repo", "ssh://host/relative#fragment", "ssh://host", "ssh://host/repo?x=1"} {
 		if _, _, err := ParseLocation(bad); err == nil {
 			t.Fatal(bad)
 		}

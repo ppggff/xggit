@@ -10,6 +10,29 @@ import (
 // The shared chrome composes two already closed renderers. Business state and
 // execution remain in App; the only public input is detached presentation data.
 func managementUISource(r *Report, rel string, file *ast.File) {
+	if strings.HasPrefix(rel, "internal/managementview/") && !strings.HasSuffix(rel, "_test.go") {
+		for _, decl := range file.Decls {
+			types, ok := decl.(*ast.GenDecl)
+			if !ok || types.Tok != token.TYPE {
+				r.Violations = append(r.Violations, "management row contains executable code or imports: "+rel)
+				continue
+			}
+			for _, spec := range types.Specs {
+				row := spec.(*ast.TypeSpec)
+				fields, ok := row.Type.(*ast.StructType)
+				if !ok || row.Assign.IsValid() || row.TypeParams != nil || !slices.Contains([]string{"RepositoryRow", "DraftRow", "GrantRow"}, row.Name.Name) {
+					r.Violations = append(r.Violations, "management row must be a detached record: "+rel)
+					continue
+				}
+				for _, f := range fields.Fields.List {
+					if len(f.Names) == 0 || !slices.Contains([]string{"string", "bool"}, nodePublicationText(f.Type)) {
+						r.Violations = append(r.Violations, "management row contains non-scalar value: "+rel)
+					}
+				}
+			}
+		}
+		return
+	}
 	if !strings.HasPrefix(rel, "internal/managementui/") || strings.HasSuffix(rel, "_test.go") {
 		return
 	}
@@ -22,7 +45,7 @@ func managementUISource(r *Report, rel string, file *ast.File) {
 			name = imp.Name.Name
 		}
 		aliases[name] = path
-		if name == "." || name == "_" || !slices.Contains([]string{"strings", "strconv", "slices", "github.com/egoist/mygo/ui", "xggit/internal/settingsui", "xggit/internal/settingsview", "xggit/internal/connectionui", "xggit/internal/connectionview", "xggit/internal/viewui"}, path) {
+		if name == "." || name == "_" || !slices.Contains([]string{"strings", "strconv", "slices", "github.com/egoist/mygo/ui", "xggit/internal/settingsui", "xggit/internal/settingsview", "xggit/internal/connectionui", "xggit/internal/connectionview", "xggit/internal/viewui", "xggit/internal/managementview"}, path) {
 			issue("UI imports authority")
 		}
 	}
@@ -52,7 +75,7 @@ func managementUISource(r *Report, rel string, file *ast.File) {
 				}
 				if fields, ok := x.Type.(*ast.StructType); ok {
 					for _, field := range fields.Fields.List {
-						if !slices.Contains([]string{"string", "[]string", "bool", "Labels", "[]RepositoryRow", "[]DraftRow", "[]GrantRow", "settingsview.Snapshot", "connectionview.Snapshot", "settingsui.Report", "connectionui.Report"}, settingsType(field.Type, aliases)) {
+						if !slices.Contains([]string{"string", "[]string", "bool", "Labels", "[]managementview.RepositoryRow", "[]managementview.DraftRow", "[]managementview.GrantRow", "settingsview.Snapshot", "connectionview.Snapshot", "settingsui.Report", "connectionui.Report"}, settingsType(field.Type, aliases)) {
 							issue("model or report exposes authority")
 						}
 					}

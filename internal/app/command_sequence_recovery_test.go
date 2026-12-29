@@ -80,7 +80,7 @@ func TestSequenceInverseCheckpointKeepsLaterDraftAndUnpublishedFields(t *testing
 			if page.Inputs.Text != live.Text || page.Inputs.FileFilter != live.FileFilter || page.Inputs.FilterDraft != live.FilterDraft || !reflect.DeepEqual(page.Inputs.Filters, before.Inputs.Filters) || !reflect.DeepEqual(page.Query, before.Query) {
 				t.Fatal("later draft discarded or unpublished filter saved", page.Inputs, before.Inputs)
 			}
-			if !reflect.DeepEqual(live, *captureInputs(p)) || !s.undoRun.busy {
+			if !reflect.DeepEqual(live, *captureInputs(p)) || !s.undoRun.progress.Busy() {
 				t.Fatal("checkpoint mutated live replay")
 			}
 		})
@@ -136,7 +136,7 @@ func TestActivityPanelObservesPartialUndoWithoutCancelingIt(t *testing.T) {
 	for _, visible := range []bool{true, false, true} {
 		result := a.ExecuteUICommand(a.pageCommandRequest("activity.panel", fmt.Sprintf(`{"visible":%v}`, visible)))
 		current, _ := a.UICommandResult(run.RequestID)
-		if result.Status != "completed" || current.Status != "accepted" || !s.undoRun.busy || !p.primaryJob.Busy || s.undo.Len(false) != 1 || s.undo.Len(true) != 1 {
+		if result.Status != "completed" || current.Status != "accepted" || !s.undoRun.progress.Busy() || !p.primaryJob.Busy || s.undo.Len(false) != 1 || s.undo.Len(true) != 1 {
 			t.Fatal("activity visibility canceled Undo", result, current)
 		}
 	}
@@ -149,7 +149,7 @@ func TestActivityPanelObservesPartialUndoWithoutCancelingIt(t *testing.T) {
 		(<-q)()
 	}
 	current, _ := a.UICommandResult(run.RequestID)
-	if current.Status != "partial" || s.undoRun.busy || p.primaryJob.Busy || !a.activity.State.Open() {
+	if current.Status != "partial" || s.undoRun.progress.Busy() || p.primaryJob.Busy || !a.activity.State.Open() {
 		t.Fatal("explicit activity stop failed", current)
 	}
 }

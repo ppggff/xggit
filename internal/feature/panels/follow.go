@@ -102,3 +102,19 @@ func ReplayReady(effect cmdkernel.Effect) bool {
 func (r Replay) Match(open bool, revision uint64, filter string) (cmdkernel.Guard, bool) {
 	return r.guard, open && r.revision == revision && r.filter == filter
 }
+
+// Submission separates a palette command's immediate dismissal from
+// asynchronous receipt-driven dismissal. A command opening the navigator
+// itself keeps the new window visible.
+type Submission struct {
+	fromPalette, opensNavigator bool
+	DismissSource               bool
+}
+
+func PlanSubmission(source string, opens, dismiss bool) Submission {
+	palette := source == "palette"
+	return Submission{fromPalette: palette, opensNavigator: opens, DismissSource: palette && dismiss}
+}
+func (v Submission) CloseAfterApply(success bool, pending int) bool {
+	return success && v.fromPalette && !v.opensNavigator && (!v.DismissSource || pending == 0)
+}

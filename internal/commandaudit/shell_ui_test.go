@@ -21,6 +21,10 @@ func TestShellBoundaryRejectsWritableOwnersCallbacksAndSlotEscapes(t *testing.T)
 		{"internal/app/shell_host.go", `func(a *App)shellView(c *ui.Context){a.saved=slots.Content}`, "slot escapes immediate assembly"},
 		{"internal/app/shell_host.go", `func(a *App)shellView(c *ui.Context){slots.Content.Children(func(){a.selected=1})}`, "slot closure writes business state"},
 		{"internal/app/shell_host.go", `func(a *App)shellView(c *ui.Context){slots.Content.Children(func(){a.loadFiles(p)})}`, "slot closure executes business helper"},
+		{"internal/feature/presentation/header.go", `func project(){owner.ExecuteUICommand(req)}`, "projection executes business"},
+		{"internal/feature/panels/status.go", `func project(){owner.ExecuteUICommand(req)}`, "projection executes business"},
+		{"internal/feature/activity/progress.go", `func project(){owner.ExecuteUICommand(req)}`, "projection executes business"},
+		{"internal/feature/workspace/unavailable.go", `func project(){owner.ExecuteUICommand(req)}`, "projection executes business"},
 		{"internal/app/shell_header_host.go", `func(a *App)projectShellHeader(c *ui.Context,width float32){a.ExecuteUICommand(req)}`, "projection executes business"},
 		{"internal/app/shell_header_host.go", `func(a *App)consumeShellHeader(f shellHeaderFrame,r shellui.Report)error{return nil}`, "original target guard missing"},
 	} {

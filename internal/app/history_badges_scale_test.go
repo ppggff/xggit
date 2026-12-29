@@ -3,6 +3,7 @@ package app
 import (
 	"fmt"
 	"testing"
+	"xggit/internal/feature/sidebar"
 
 	"xggit/internal/gitread"
 	"xggit/internal/graph"
@@ -35,7 +36,7 @@ func BenchmarkHistoryReferenceBadges(b *testing.B) {
 			b.ReportAllocs()
 			for b.Loop() {
 				if tc.cold {
-					s.references = sessionReferences{}
+					s.references = sidebar.ReferenceCache{}
 					s.referenceLookup()
 				}
 				var row []refname.Badge

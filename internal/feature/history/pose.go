@@ -3,6 +3,7 @@ package history
 import (
 	"fmt"
 	"math"
+
 	"xggit/internal/historyview"
 	"xggit/internal/stdwidgets"
 	"xggit/internal/viewstate"
@@ -62,4 +63,37 @@ func (versions ReadingVersions) Accept(model, reading historyview.Reading, count
 	}
 	v.Conditions = reading.ConditionVersion == model.ConditionVersion && reading.ConditionVersion == versions.Conditions && viewstate.ValidCoordinate(float64(reading.ConditionX)) && viewstate.ValidCoordinate(float64(reading.ConditionY))
 	return v
+}
+
+// ReadingFrame identifies the live page independently of the captured
+// snapshot. Comparison rows have their own identity and do not own scroll.
+type ReadingFrame struct {
+	Projection                         string
+	Instance, FindReveal, RevealSerial uint64
+	Versions                           ReadingVersions
+}
+
+func (s State) AcceptFrame(frame historyview.Snapshot, current ReadingFrame, reading historyview.Reading, viewport float32, restoring func() bool) AcceptedReading {
+	projection, comparing, model := frame.ReadingIdentity()
+	if current.Projection != projection || reading.Rows != model.Rows || !comparing && reading.Rows != s.ReadingRowsToken(current.Instance) {
+		return AcceptedReading{}
+	}
+	count := frame.Count()
+	if count == 0 && restoring() {
+		return AcceptedReading{}
+	}
+	return current.Versions.Accept(model, reading, count, comparing, viewport, current.FindReveal, current.RevealSerial)
+}
+
+func (s State) WithLivePose(reading historyview.Reading, accepted AcceptedReading) State {
+	if accepted.List {
+		s = s.WithPosition(reading.Position)
+	}
+	if accepted.Graph {
+		s = s.WithGraphX(reading.GraphX)
+	}
+	if accepted.Conditions {
+		s = s.WithConditionX(reading.ConditionX).WithConditionY(reading.ConditionY)
+	}
+	return s
 }

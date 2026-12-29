@@ -256,3 +256,33 @@ func TestOpenCancellationAtMetadataReads(t *testing.T) {
 		})
 	}
 }
+
+// Successful resolution does not guarantee that the subsequent log
+// traversal can still read the object. Distinguish a failed read from an
+// empty one without racing a real Git process against cancellation.
+func TestCommitReportsFailureAfterResolvingRevision(t *testing.T) {
+	oid := strings.Repeat("b", 40)
+	b := NewBinding(Executor{})
+	ctx := WithBinding(t.Context(), b)
+	repo := &Repo{Path: "/fixture"}
+	for _, failure := range []error{errors.New("interrupted history"), nil} {
+		resolved, read := false, false
+		b.runner = fakeGitRunner{run: func(_ context.Context, q gitQuery) gitResult {
+			switch q.Operation {
+			case "rev-parse":
+				resolved = true
+				return gitResult{Output: []byte(oid + "\n")}
+			case "log":
+				read = resolved
+				return gitResult{Err: failure}
+			default:
+				t.Fatal("unexpected Git operation", q.Operation)
+				return gitResult{}
+			}
+		}}
+		got, err := repo.Commit(ctx, "HEAD")
+		if !read || got.OID != "" || err == nil || failure != nil && !errors.Is(err, failure) || failure == nil && err.Error() != "提交不存在" {
+			t.Fatal(read, got.OID, err)
+		}
+	}
+}

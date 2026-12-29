@@ -2,6 +2,7 @@ package undo
 
 import (
 	"encoding/json"
+	"xggit/internal/cmdkernel"
 	"xggit/internal/feature"
 )
 
@@ -46,3 +47,12 @@ func Feature() feature.Feature[Host] {
 func prepareUndo(h Host, r Request) (feature.Intent[Host], error) { return h.Replay(false, r) }
 func prepareRedo(h Host, r Request) (feature.Intent[Host], error) { return h.Replay(true, r) }
 func ReplayCommand(id string) bool                                { return id == "history.undo" || id == "history.redo" }
+
+// CheckProjection verifies a submitted stack identity without materializing
+// the stack for a request that did not include one.
+func CheckProjection(raw json.RawMessage, current func() string) *cmdkernel.Error {
+	if token := Projection(raw); token != "" && token != current() {
+		return &cmdkernel.Error{Code: "invalid_target", Message: "逆向栈已变化，请重新查询"}
+	}
+	return nil
+}

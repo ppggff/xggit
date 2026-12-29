@@ -9,12 +9,18 @@ import (
 
 func TestFileBodyDomainAndHostRejectRetainedAuthorityAndSnapshotReplay(t *testing.T) {
 	for _, tc := range []struct{ path, source, want string }{
+		{"internal/feature/body/pose.go", `func(s State) WithPose(){s.full=true}`, "primitive placement writes business state"},
+		{"internal/feature/body/pose.go", `func(s State) ReadingAt(){s.ReadCommand()}`, "primitive placement calls unbounded helper"},
+		{"internal/feature/body/pose.go", `func(s State) ReadingAt(){_=func(){}}`, "primitive placement hides authority"},
 		{"internal/app/filebody_reading.go", `func(p *page)acceptsBodyPose(report Report)bool{return true}`, "source or result guard missing"},
 		{"internal/app/filebody_host.go", `func(a *App)consumeFileBodyReport(f Frame, report Report){a.registerNativeInput(input.Key,input.Element);if !f.page.bodySource.native.Owns(report.Mount){return}}`, "registers input or reading before mount validation"},
+		{"internal/feature/body/events.go", `func(v Feedback)SplitValue(values *Values,layout int)(string,error){return "50",nil}`, "Diff resize requires current split document"},
+		{"internal/app/filebody_host.go", `func(a *App)consumeFileBodyReport(){value,_:=feedback.SplitValue(&values,f.model.Options().Layout);a.invokeReadingPresentation(f.page,"layout.resize","button",value)}`, "Diff resize ignores checked value or error"},
 		{"internal/app/other.go", `func(p *page)writePose(r Report){p.installBodyComponentPose(r)}`, "result capability escapes concrete owner"},
 		{"internal/readingcontrol/helper.go", `import "github.com/egoist/mygo/ui/editor";type Text struct{state *editor.State}`, "retains native component state"},
 		{"internal/readingcontrol/helper.go", `import "github.com/egoist/mygo/ui/editor";type Text struct{reading editor.ReadingState}`, "text index retains reading or native authority"},
 		{"internal/readingcontrol/helper.go", `import "github.com/egoist/mygo/ui/editor";func(t *Text)Buffer()*editor.Buffer{return t.buffer}`, "API leaks writable state"},
+		{"internal/readingcontrol/text.go", `func TextLifetime(run,scope,id string)*Text{return nil}`, "API leaks writable state"},
 		{"internal/readingcontrol/helper.go", `import "github.com/egoist/mygo/ui/editor";func CloneReading(value editor.ReadingState)editor.ReadingState{return value}`, "detached value guard missing"},
 		{"internal/filereading/nested/helper.go", `import "xggit/internal/gitread";func helper(){_=gitread.Open}`, "imports execution or UI authority"},
 		{"internal/filereading/helper.go", `import "github.com/egoist/mygo/ui/editor";type Model struct{state *editor.State}`, "retains native component state"},

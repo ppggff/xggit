@@ -95,3 +95,21 @@ func TestPanelEffectsPublishFormBeforeShowingAndYielding(t *testing.T) {
 		t.Fatal(got)
 	}
 }
+
+func TestOpeningRequiresThePreparedCatalogClosure(t *testing.T) {
+	if CheckDismissals([]string{"activity"}, false, nil) != nil {
+		t.Fatal("unrelated closure")
+	}
+	if err := CheckDismissals([]string{"catalog"}, false, nil); err == nil || err.Error() != "缺少目录关闭合同" {
+		t.Fatal(err)
+	}
+	if err := CheckDismissals([]string{"activity", "catalog"}, true, func() bool { return false }); err == nil || err.Error() != "目录关闭目标已变化，请重新选择" {
+		t.Fatal(err)
+	}
+	if err := CheckDismissals([]string{"catalog"}, true, func() bool { return true }); err != nil {
+		t.Fatal(err)
+	}
+	if !(OpenEffects{After: feature.PanelSummary{Panel: "commands"}}).Publication(nil, nil).CheckPreview || (OpenEffects{After: feature.PanelSummary{Panel: "operations"}}).Publication(nil, nil).CheckPreview {
+		t.Fatal("preview belongs to the command panel")
+	}
+}

@@ -3,16 +3,14 @@
 // diagnostic record pointer, execution callback or writable application object.
 package logui
 
-import "xggit/internal/stdreader"
-
-import "xggit/internal/stdwidgets"
-
 import (
 	"fmt"
-	"github.com/egoist/mygo/ui"
-
 	"xggit/internal/logview"
+	"xggit/internal/stdreader"
+	"xggit/internal/stdwidgets"
 	"xggit/internal/viewui"
+
+	"github.com/egoist/mygo/ui"
 )
 
 type ReaderIntent struct {
@@ -236,12 +234,12 @@ func (r *Runtime) searchField(c *ui.Context) {
 				})
 			}
 		}
-		edit := viewui.TextInput(c, "diagnostic/query", v.QueryLifetime, v.Query, viewui.TextDecoration{})
+		edit := viewui.TextInput(c, logview.QueryKey, v.QueryLifetime, v.Query, viewui.TextDecoration{})
 		input := edit.Element.Height(22).Padding(0, 6).Border(0, c.Theme().Border).MinWidth(0).Grow(1).Placeholder(r.frame.Text("搜索任务、仓库或结果…")).Label(r.frame.Text("搜索诊断日志"))
 		if input.FocusVisible() {
 			field.Border(1, c.Theme().Focus)
 		}
-		r.report.Inputs = append(r.report.Inputs, Input{"diagnostic/query", input})
+		r.report.Inputs = append(r.report.Inputs, Input{logview.QueryKey, input})
 		if input.Changed() {
 			r.emit(logview.Filter, "query", edit.Value, "button", false)
 		}

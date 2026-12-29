@@ -24,7 +24,7 @@ func TestHistoryConditionsRemoveIndependentEntries(t *testing.T) {
 	if s.current() == nil {
 		s.pages = workspacenav.Of(newPage(s.repo, "history", "history"))
 	}
-	conditions := p.timeline.PageFilters(p.Kind(), localeText(nil))
+	conditions := p.timeline.PageFilters(p.Kind(), english.Text(nil))
 	left := history.WithoutConditions(p.timeline.Query(), p.Kind() == pagekind.File, conditions[0].Key)
 	if len(left.Filters) != 1 || left.Filters[0] != want[1] || !slices.Equal(p.timeline.Query().Filters, want) {
 		t.Fatal("removed wrong entry")

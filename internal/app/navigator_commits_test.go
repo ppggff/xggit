@@ -74,8 +74,8 @@ func TestNavigatorCompactCommitsMatchFullCandidates(t *testing.T) {
 			for _, category := range []string{"", "全部", "命令", "收藏", "最近", "提交", "页面"} {
 				old := testNavigator(s, q, category, full, navigatorCommitSource{})
 				current := testNavigator(s, q, category, n.Source().Rows(), h)
-				old = old.Refresh(navigatorContext(old.Context()), localeText([]string{"en"}))
-				current = current.Refresh(navigatorContext(current.Context()), localeText([]string{"en"}))
+				old = old.Refresh(navigatorContext(old.Context()), english.Text([]string{"en"}))
+				current = current.Refresh(navigatorContext(current.Context()), english.Text([]string{"en"}))
 				if old.Total() != current.Total() || old.SelectedID() != current.SelectedID() || old.Row() != current.Row() || !reflect.DeepEqual(old.Matches(), current.Matches()) {
 					t.Fatalf("short=%d category=%s query=%q old=%d current=%d", short, category, q, old.Total(), current.Total())
 				}

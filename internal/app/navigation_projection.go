@@ -45,7 +45,7 @@ func (a *App) navigatorProjection(c *ui.Context) navigationFrame {
 			f.pageInstance = f.page.commandInstance
 		}
 	}
-	text := localeText([]string{c.Locale()})
+	text := english.Text([]string{c.Locale()})
 	v := n.PanelView(navigator.PanelBinding{NoHover: a.prefs.NoListHover("navigator"), Scene: f.scene, Token: f.token, Lifetime: a.textLifetime("navigator")}, text,
 		func(owner *session) (string, string) { return repoName(owner), owner.repo.Path })
 	for i := range n.Count() {
@@ -85,7 +85,7 @@ func (a *App) navigatorCandidateIdentity(candidate navCandidate) string {
 	}
 	refs := ""
 	if candidate.Owner != nil {
-		refs = candidate.Owner.referencesToken()
+		refs = candidate.Owner.referenceLookup().Token()
 	}
 	id, _ := navigatorActivation(candidate)
 	policy := commandFormFor(id)

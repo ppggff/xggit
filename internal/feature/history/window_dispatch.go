@@ -32,3 +32,9 @@ func (w PreparedWindow) Followup(recent, files bool) Continuation {
 func (w PreparedWindow) Dispatch(saved, snapshot, ready, external, dirty bool) Dispatch {
 	return Dispatch{More: w.More, Replacing: w.ReplaceWindow, Saved: saved, Snapshot: snapshot, Ready: ready, External: external, Dirty: dirty, Advance: w.Advance}
 }
+
+// ContinueWindow refuses expansion if a stale or failed delivery did
+// not install the preceding window, even when the worker returned a prefix.
+func ContinueWindow(next *historyread.PendingWindow, published, installed bool, err error) bool {
+	return next != nil && published && installed && err == nil
+}

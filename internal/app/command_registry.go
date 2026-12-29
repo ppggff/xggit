@@ -15,33 +15,16 @@ import (
 
 // Each declaration selects a concrete formal preparation branch or query.
 // Zero never supplies a default execution path.
-type commandHandler string
-
-type commandUndo string
+type commandHandler = feature.Handler
+type commandUndo = feature.Undo
 
 const undoNone commandUndo = "none"
-
-func (p commandUndo) valid() bool {
-	return p == undoNone || inverseRegistry.HasPolicy(feature.Undo(p))
-}
-func (p commandUndo) info() UICommandUndoPolicy {
-	if p == undoNone {
-		return UICommandUndoPolicy{Mode: "none"}
-	}
-	if policy, ok := inverseRegistry.Policy(feature.Undo(p)); ok {
-		return UICommandUndoPolicy{Mode: "state", Kinds: policy.Kinds, Condition: policy.Condition}
-	}
-	return UICommandUndoPolicy{}
-}
-
 const handleMissing commandHandler = ""
 
-func (h commandHandler) valid() bool {
-	route, ok := formalCommandRoutes[h]
-	return ok && route.id != "" && route.result != "" && (route.prepare != nil) != (route.query != nil)
-}
-func (h commandHandler) query() bool {
-	return formalCommandRoutes[h].query != nil
+// Inspect the registered callbacks here. No execution authority is exposed.
+func commandBinding(h commandHandler) feature.RouteInfo {
+	route := formalCommandRoutes[h]
+	return feature.DescribeRoute(route.id, route.result, route.prepare != nil, route.query != nil)
 }
 
 type commandRegistry struct {
@@ -62,7 +45,7 @@ func init() {
 	for _, f := range features {
 		addStateContracts(f.states)
 		for _, c := range f.commands {
-			formalCommandRoutes[featureHandler(c.ID)] = c.route
+			formalCommandRoutes[feature.HandlerFor(c.ID)] = c.route
 		}
 	}
 	builtinCommandRegistry = mustRegisterCommands(buildCommandDefinitions(features))
@@ -87,22 +70,23 @@ func registerCommands(definitions []commandDefinition) (commandRegistry, error) 
 		if _, exists := r.byID[d.ID]; exists {
 			return commandRegistry{}, fmt.Errorf("duplicate command: %s", d.ID)
 		}
-		if !d.handler.valid() {
+		binding := commandBinding(d.handler)
+		if !binding.Valid {
 			return commandRegistry{}, fmt.Errorf("missing formal command handler: %s", d.ID)
 		}
-		if !d.admission.Valid() || !d.undo.valid() {
+		if !d.admission.Valid() || !inverseRegistry.AcceptsCommand(d.undo) {
 			return commandRegistry{}, fmt.Errorf("missing target/undo contract: %s", d.ID)
 		}
-		if d.handler.query() && d.undo != undoNone {
+		if binding.Query && d.undo != undoNone {
 			return commandRegistry{}, fmt.Errorf("query cannot declare business undo: %s", d.ID)
 		}
-		if !d.handler.query() && d.action == "" {
+		if !binding.Query && d.action == "" {
 			return commandRegistry{}, fmt.Errorf("missing command operation: %s", d.ID)
 		}
 		if d.page && !d.repository {
 			return commandRegistry{}, fmt.Errorf("page command requires repository: %s", d.ID)
 		}
-		if d.handler.query() && d.async {
+		if binding.Query && d.async {
 			return commandRegistry{}, fmt.Errorf("query cannot own async business work: %s", d.ID)
 		}
 		argumentType := formalCommandRoutes[d.handler].arguments
@@ -112,7 +96,7 @@ func registerCommands(definitions []commandDefinition) (commandRegistry, error) 
 		if err := feature.ValidateParameters(d.Parameters, argumentType); err != nil {
 			return commandRegistry{}, fmt.Errorf("%s: %w", d.ID, err)
 		}
-		if err := d.contract.validate(d.handler.query()); err != nil {
+		if err := d.contract.validate(binding.Query); err != nil {
 			return commandRegistry{}, fmt.Errorf("%s: %w", d.ID, err)
 		}
 		if formalCommandRoutes[d.handler].id != d.ID {
@@ -168,13 +152,23 @@ func (d commandDefinition) domainArguments() (reflect.Type, bool) {
 	return d.formalRoute.arguments, d.formalRoute.checkTypes
 }
 
-// Dynamic observation needs scalar contracts and availability only. No route,
-// mutable parameter schema or writable registry object leaves this owner.
-func commandObservationCount() int { return len(builtinCommandRegistry.definitions) }
+// A summary has only the values needed by a list, a suggestion or an
+// availability check. Do not pass forms, parameters or execution routes
+// through the hundreds of checks performed on each observation.
+type commandSummary struct {
+	ID, Title, navigationWords string
+	handler                    commandHandler
+	availability               feature.AvailabilityID
+	repository, page, async    bool
+}
 
-func commandObservationDefinition(i int) commandDefinition {
+func (d *commandDefinition) summary() commandSummary {
+	return commandSummary{ID: d.ID, Title: d.Title, navigationWords: d.navigationWords, handler: d.handler, availability: d.contract.availability, repository: d.repository, page: d.page, async: d.async}
+}
+func commandObservationCount() int { return len(builtinCommandRegistry.definitions) }
+func commandObservationDefinition(i int) commandSummary {
 	d := &builtinCommandRegistry.definitions[i]
-	return commandDefinition{navigationWords: d.navigationWords, handler: d.handler, contract: d.contract, admission: d.admission, undo: d.undo, UICommandSpec: UICommandSpec{ID: d.ID, Title: d.Title}, repository: d.repository, page: d.page, async: d.async, action: d.action}
+	return d.summary()
 }
 
 func commandFormFor(id string) commandForm {

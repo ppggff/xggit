@@ -174,7 +174,7 @@ func (a *App) advanceHistoryScan(p *page) bool {
 			}
 			step, focus := v.tracking.Step(), v.moveFocus
 			v.tracking, v.moveFocus = v.tracking.Delivered(result), navigationFocus{}
-			p.historyFindRevision++
+			p.findVersions.Published()
 			locate := p.historyLocate()
 			switch locate.FollowUp(v.tracking, p.timeline, step, func() bool { return focus == a.navigationFocus() }) {
 			case history.AdvanceHit:
@@ -188,12 +188,8 @@ func (a *App) advanceHistoryScan(p *page) bool {
 }
 
 func (p *page) revealFindHit(id string, row int) {
-	{
-		nextFind := p.timeline.Find()
-		nextFind.Current = id
-		p.timeline = p.timeline.WithFind(nextFind)
-	}
-	p.historyFindRevision++
+	p.timeline = p.timeline.WithFindHit(id)
+	p.findVersions.Published()
 	p.revealHistoryRow(row, ui.Center)
 	p.historyFindReveal = p.historyRevealSerial
 }
@@ -260,11 +256,12 @@ func (a *App) readFindTarget(p *page, id string) {
 			v.tracking = v.tracking.WithIndex(full)
 			positions := historyProjection(p).Index()
 			p.timeline = p.timeline.AfterJump(positions, p.CommitID())
-			if row, ok := positions.Lookup(id); ok {
+			var row int
+			var found bool
+			v.tracking, row, found = v.tracking.JumpRow(positions, id)
+			if found {
 				p.historyReadingVersion++
 				p.revealFindHit(id, row)
-			} else {
-				v.tracking = v.tracking.Failed(history.MissingHit)
 			}
 		}, err
 	})

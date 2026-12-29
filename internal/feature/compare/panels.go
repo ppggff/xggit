@@ -87,3 +87,26 @@ func (s State) Describe(v feature.PresentationSummary) feature.PresentationSumma
 	v.ComparisonHistory, v.ComparisonCommon, v.ComparisonFile = s.open, s.shared, s.file
 	return v
 }
+
+// PlanPanel rejects unknown panel names before attempting a history read.
+func (p Page) PlanPanel(panel string, show bool, before feature.PresentationSummary) (feature.PresentationSummary, feature.PresentationSummary, State, error) {
+	listed := false
+	switch panel {
+	case Metadata, Compact, Items:
+	case Between, Shared, OfFile:
+		listed = true
+	default:
+		return before, feature.PresentationSummary{}, State{}, errors.New("当前页面不支持此面板")
+	}
+	next, err := p.Showing(panel, show)
+	if err != nil {
+		return before, feature.PresentationSummary{}, State{}, err
+	}
+	before.Visible = p.State.Shows(panel)
+	after := before
+	after.Visible = show
+	if listed {
+		before, after = p.State.Describe(before), next.Describe(after)
+	}
+	return before, after, next, nil
+}

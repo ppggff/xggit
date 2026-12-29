@@ -61,12 +61,9 @@ func (p *page) historyFindPlan(args history.Plan, focus navigationFocus) (before
 	row := change.Row
 	after = change.After
 	swap = func() {
-		p.historyFindIntent++
 		update := change.Update(old, local)
+		p.findVersions.Requested(update.Input)
 		p.timeline = p.timeline.ApplyFind(update)
-		if update.Input {
-			p.historyFindRevision++
-		}
 		if update.Reading {
 			p.historyReadingVersion++
 		}

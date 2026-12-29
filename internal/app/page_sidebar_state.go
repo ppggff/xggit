@@ -27,10 +27,10 @@ func detachedSidebarContext(s *session) session {
 
 type UIPageSidebarState = sidebar.PageReport
 
-func (a *App) pageSidebarState(s *session, p *page, refs *sessionReferences) *UIPageSidebarState {
+func (a *App) pageSidebarState(s *session, p *page, refs *sidebar.ReferenceCache) *UIPageSidebarState {
 	view := sidebarContext(s, p)
 	projection := a.cachedSidebarRows(&view, refs)
-	return projection.Page(p.sidebar, refs.remoteGroups, projection.Token(a.sidebarBinding(s, p)))
+	return refs.Page(projection, p.sidebar, projection.Token(a.sidebarBinding(s, p)))
 }
 
 func (p *page) initialSidebar()       { p.sidebar = p.sidebar.WithSort("名称") }

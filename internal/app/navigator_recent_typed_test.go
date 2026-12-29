@@ -262,7 +262,7 @@ func TestRecentCompareSearchLatePublicationAndCancellation(t *testing.T) {
 				case "replay-search":
 					record := search.Record{Mode: "code", Worktree: filepath.Join(t.TempDir(), "missing-worktree"), Revision: s.repo.Head, Query: gitread.Query{Text: "later"}}
 					record.ID = record.Identified().ID
-					a.prefs.Searches[recordKey(s.repo)] = append(a.prefs.Searches[recordKey(s.repo)], record)
+					a.prefs.Searches[s.repo.Identity()] = append(a.prefs.Searches[s.repo.Identity()], record)
 					replay := a.ExecuteUICommand(a.pageExportRequest("search.replay", searchExample{Target: record.ID}))
 					if replay.Status != "accepted" {
 						t.Fatal("formal replay did not start", replay.Status, replay.Error)

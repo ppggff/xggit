@@ -5,6 +5,7 @@ package app
 
 import (
 	"fmt"
+
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature"
@@ -20,43 +21,34 @@ func (a *App) applyReadingPresentation(e *cmdexec.Execution) error {
 	if err != nil {
 		return err
 	}
-	if v.presentation.Path != "" && (after.Path != v.presentation.Path || after.Revision != v.presentation.Revision) {
-		return fmt.Errorf("阅读目标已变化，请重新选择")
+	policy := v.display.policy
+	publication, err := policy.Publication(*v.presentation, before, after, stored != nil, func() bool {
+		return v.origin != nil && v.origin.timeline.ReferenceInput()
+	})
+	if err != nil {
+		return err
 	}
 	// Clearing a reference draft also revokes the pending locate it initiated.
 	// Other pages may own the repository's newer locate and remain untouched.
-	if v.display.clearsReference && v.origin != nil && v.origin.timeline.Draft().Kind() == "提交 ID / 引用" {
+	if publication.CancelLocate {
 		for _, old := range a.commands.All() {
 			if locateOf(old) != nil && old.Kernel.Running() && locateOf(old).source == v.origin {
 				a.cancelLocationExecution(old, "superseded", "Reference input cleared")
 			}
 		}
 	}
-	if before == after {
-		if v.display.columns {
-			return a.saveReadingColumns(e, after)
-		}
-		if v.display.checkpoint {
-			return a.checkpoint(true)
-		}
-		return nil
-	}
-	if stored != nil {
+	if publication.Store {
 		if err = a.persistPrefs(*stored); err != nil {
 			return fmt.Errorf("保存设置失败：%w", err)
 		}
 	}
-	kind := "reading.presentation.applied"
-	if v.display.input && after.Kind == "filter-focus" {
-		kind = "reading.navigation.requested"
-	}
-	if !a.publishReadModel(e, kind, cmdkernel.Target{Facts: cmdkernel.Facts{feature.PresentationFact.Of(&before)}}, cmdkernel.Target{Facts: cmdkernel.Facts{feature.PresentationFact.Of(&after)}}, swap) {
+	if publication.Effect != "" && !a.publishReadModel(e, publication.Effect, cmdkernel.Target{Facts: cmdkernel.Facts{feature.PresentationFact.Of(&before)}}, cmdkernel.Target{Facts: cmdkernel.Facts{feature.PresentationFact.Of(&after)}}, swap) {
 		return fmt.Errorf("阅读操作已失效")
 	}
-	if v.display.columns {
+	if policy.Columns {
 		return a.saveReadingColumns(e, after)
 	}
-	if v.display.checkpoint {
+	if policy.Checkpoint {
 		return a.checkpoint(true)
 	}
 	return nil

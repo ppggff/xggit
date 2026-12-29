@@ -102,11 +102,12 @@ func (a *App) collectNavigatorSources(mode navigatorCommitScope) navigatorSource
 		if !navigator.CommandVisible(id, a.versions.State.Open(), a.logs.State.Shown()) {
 			continue
 		}
-		var d commandDefinition
+		var d commandSummary
 		if i < len(choices.Builtins) {
 			d = commandObservationDefinition(i)
 		} else {
-			d, _ = findCommand(id)
+			definition, _ := findCommand(id)
+			d = definition.summary()
 		}
 		words := d.navigationWords
 		if words == "" {

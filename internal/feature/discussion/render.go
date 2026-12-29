@@ -5,11 +5,12 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"time"
+
 	"xggit/internal/collaboration"
 	"xggit/internal/collaborationview"
 	"xggit/internal/gitread"
 	"xggit/internal/pagekind"
-	"xggit/internal/workingcommentread"
 )
 
 // RenderInput combines one immutable panel and the currently displayed
@@ -25,18 +26,20 @@ type RenderInput struct {
 	Local            Local
 	Index            BranchIndex
 	IndexKey         string
-	Locations        map[string]workingcommentread.Location
+	Locations        WorkingRows
 	LocationRevision uint64
 	HashLength       int
 }
 
-func (projection *Projection) Render(m collaborationview.Model, published Published, input RenderInput, list *ListCache, rows *RowsCache, t func(string) string) collaborationview.Model {
+// Render fills a fresh, caller-owned panel. No pointer to the panel is
+// retained. The list cache continues to store its own detached values.
+func (projection *Projection) Render(m *collaborationview.Model, published Published, input *RenderInput, list *ListCache, rows *RowsCache, t func(string) string) {
 	state := published.state
 	todo, anchor, compact, space := input.Notes.List(), input.Anchor, m.Compact, projection.space
 	short := func(id string) string { return id[:min(len(id), input.HashLength)] }
-	locations := input.Locations
+	locations := input.Locations.byID
 	overview := false
-	if compact && !input.Inline && input.Kind == pagekind.Working {
+	if input.NeedsLocations(compact) {
 		m.WorkingHistory, m.HistoryOpen = true, input.Notes.HistoryOpen()
 		overview = anchor.Kind == "working" && anchor.Source == "all"
 		if overview {
@@ -126,7 +129,7 @@ func (projection *Projection) Render(m collaborationview.Model, published Publis
 	indexKey := input.IndexKey
 	key := listKey{projection.generation, todo.ListQuery(), m.Filter, m.Tag, m.Selected, m.Thread, m.Branch, indexKey + "/" + input.Index.key, input.Index.ready, input.Index.err, m.Expanded}
 	if !compact && list.projection == projection && list.key == key {
-		copyCollaborationList(&m, list.model)
+		copyCollaborationList(m, &list.model)
 	} else {
 		entries := []collaboration.Entry{}
 		if !compact {
@@ -333,5 +336,61 @@ func (projection *Projection) Render(m collaborationview.Model, published Publis
 		m.SelectedTodo.Anchor.Patch = ""
 		m.SelectedTodo.Items = nil
 	}
+}
+
+func LocalDayMillis(now time.Time) int64 {
+	y, m, d := now.Date()
+	return time.Date(y, m, d, 0, 0, 0, 0, now.Location()).UnixMilli()
+}
+
+type PanelContext struct {
+	Page, Repository, Failure           string
+	Compact, Hidden, NoHover, Available bool
+	Labels                              map[string]string
+}
+
+func (in *RenderInput) Panel(v PanelContext, t func(string) string) collaborationview.Model {
+	todo := in.Notes.List()
+	m := collaborationview.Model{
+		Repository: v.Repository, Page: v.Page, Scene: v.Page + "/collaboration",
+		NoRowHover: v.NoHover, Compact: v.Compact, Labels: v.Labels, Error: t(v.Failure),
+		DetailsHidden: !v.Compact && in.Kind == pagekind.Todo && v.Hidden,
+		Scroll:        todo.Scroll, ListScroll: todo.ListScroll, Selected: todo.Selected, Query: todo.Query, Filter: todo.Filter,
+		Collapsed: in.Notes.VisibleCollapsed(), Thread: in.Notes.Thread(), Editing: EditorTarget(in.Notes.Editing()),
+	}
+	if !v.Available && m.Error == "" {
+		m.Error = t("协作存储不可用")
+	}
 	return m
+}
+func (in *RenderInput) NeedsLocations(compact bool) bool {
+	return compact && !in.Inline && in.Kind == pagekind.Working
+}
+func (in *RenderInput) NeedsIndex(compact bool) bool { return !compact && in.Notes.List().Branch != "" }
+
+// SelectAnchor preserves the anchor of a draft in the panel unless a
+// caller is drawing a specific inline thread.
+func (in *RenderInput) SelectAnchor(displayed collaboration.Anchor, inline *collaboration.Anchor) {
+	in.Inline = inline != nil
+	in.Anchor = displayed
+	if in.Inline {
+		in.Anchor = *inline
+	}
+}
+
+// Only a model with a publishing control needs a list of mentionable authors.
+// Retain the public number and label, never a CLI identity or permission.
+func MentionAuthors(publish string, authors func() []collaboration.CLIAuthorIdentity) []collaborationview.MentionAuthor {
+	if publish == "" {
+		return nil
+	}
+	list := authors()
+	if len(list) == 0 {
+		return nil
+	}
+	mentions := make([]collaborationview.MentionAuthor, 0, len(list))
+	for _, author := range list {
+		mentions = append(mentions, collaborationview.MentionAuthor{Number: author.Number, Name: author.DisplayName})
+	}
+	return mentions
 }

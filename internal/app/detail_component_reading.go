@@ -4,28 +4,21 @@ package app
 // identity.
 
 import (
-	"xggit/internal/cmdkernel"
 	"xggit/internal/detailview"
-	viewstate "xggit/internal/viewstate"
+	"xggit/internal/feature/detail"
 )
 
-func infoDocumentIdentity(p *page) string {
-	if p.comparison().Explicit() {
-		return cmdkernel.Key(p.comparison().Commits()) + comparisonIdentity(p)
-	}
-	return cmdkernel.Key(p.Commit())
-}
 func (p *page) infoReadingValue() detailview.Reading {
 	if p != nil && p.infoSource.owner == p {
 		pose, ok := p.infoSource.native.Read()
-		if ok && pose.Ready && pose.Version == p.infoReadingVersion && pose.Scene == p.infoSource.scene && pose.DocumentID == p.infoSource.document && pose.DocumentID == infoDocumentIdentity(p) && viewstate.ValidCoordinate(float64(pose.X)) && viewstate.ValidCoordinate(float64(pose.Y)) {
+		if ok && detail.AcceptInfo(pose, p.infoReadingVersion, p.infoSource.scene, p.infoSource.document, func() string { return p.comparison().InfoDocument() }) {
 			return detailview.Reading{X: pose.X, Y: pose.Y}
 		}
 	}
 	if p == nil {
 		return detailview.Reading{}
 	}
-	return detailview.Reading{X: p.info.X(), Y: p.info.Y()}
+	return p.info.InfoReading()
 }
 func (p *page) captureInfoComponentPose() {
 	if p == nil {
@@ -42,7 +35,7 @@ func (p *page) archiveDisplayedInfoPose(display *page) {
 		return
 	}
 	pose, ok := p.infoSource.native.Read()
-	if ok && pose.Ready && pose.Version == display.infoReadingVersion && pose.Scene == p.infoSource.scene && pose.DocumentID == p.infoSource.document && pose.DocumentID == infoDocumentIdentity(display) && viewstate.ValidCoordinate(float64(pose.X)) && viewstate.ValidCoordinate(float64(pose.Y)) {
+	if ok && detail.AcceptInfo(pose, display.infoReadingVersion, p.infoSource.scene, p.infoSource.document, func() string { return display.comparison().InfoDocument() }) {
 		display.info = display.info.At(pose.X, pose.Y)
 	}
 }

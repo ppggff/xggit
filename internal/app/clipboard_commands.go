@@ -212,7 +212,7 @@ func (a *App) clipboardChoices(repository, id string) (clipboard.PageChoices, bo
 			return outline.Blocks()
 		},
 		Conditions: func(add func(string)) {
-			for _, c := range p.timeline.PageFilters(p.Kind(), localeText([]string{a.prefs.Language})) {
+			for _, c := range p.timeline.PageFilters(p.Kind(), english.Text([]string{a.prefs.Language})) {
 				add(c.Key)
 			}
 		},

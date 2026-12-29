@@ -5,6 +5,7 @@ package app
 import (
 	"xggit/internal/feature/catalog"
 	"xggit/internal/feature/sidebar"
+	"xggit/internal/feature/workspace"
 	"xggit/internal/stdwidgets"
 )
 
@@ -90,13 +91,8 @@ func (a *App) nextOpen() {
 	if step.Read {
 		a.openQueue = rest
 		a.readRepositorySnapshot(step.Path)
-	} else if step.Focus != "" {
-		for _, s := range a.sessions.All() {
-			if s.repo.Location() == step.Focus {
-				a.selectRepository(s)
-				break
-			}
-		}
+	} else if s, ok := workspace.FocusTarget(step, a.sessions.All(), func(s *session) string { return s.repo.Location() }); ok {
+		a.selectRepository(s)
 	}
 	a.startup = a.startup.AfterOpen(step, len(a.openQueue), a.openJob.Busy)
 	a.finishWorkspaceStartup()

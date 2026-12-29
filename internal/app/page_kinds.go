@@ -109,7 +109,7 @@ func searchReady(p *page) bool {
 func primaryCompleted(p *page) bool { return p.primaryJob.Completed }
 func hasMatches(p *page) bool       { return p.search.Count() > 0 }
 func blameShown(p *page) bool       { return p.blame.Shown() }
-func tagShown(p *page) bool         { return p.tagContent.Shows(p.shownTag()) }
+func tagShown(p *page) bool         { return p.tagContent.Shows(p.tag.DocumentTarget(p.SourceRevision())) }
 func hasTag(p *page) bool           { return p.tagContent.Loaded() }
 
 func todoHasDetails(p *page) bool {

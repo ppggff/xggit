@@ -361,3 +361,24 @@ func TestInverseLabelsAndReasonsBelongToTheOfferedDirection(t *testing.T) {
 		t.Fatal("notice precedence")
 	}
 }
+
+func TestOperationsInputAndSourceChecksPrecedeInverseValidation(t *testing.T) {
+	if err := CheckInput("operations/filter"); err != nil {
+		t.Fatal(err)
+	}
+	for _, key := range []string{"", "other", "diagnostic/query"} {
+		if err := CheckInput(key); err == nil || err.Error() != "未知操作历史输入" {
+			t.Fatal(key, err)
+		}
+	}
+	for _, source := range []string{"button", "internal", "menu"} {
+		if err := CheckSource(source); err != nil {
+			t.Fatal(source, err)
+		}
+	}
+	for _, source := range []string{"", "script", "shortcut"} {
+		if err := CheckSource(source); err == nil || err.Error() != "未知操作历史事件来源" {
+			t.Fatal(source, err)
+		}
+	}
+}

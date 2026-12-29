@@ -87,3 +87,58 @@ func TestWindowUpdateContinuesOnlyTheOriginalRequest(t *testing.T) {
 		t.Fatal(v)
 	}
 }
+
+func TestReceiveRowsRestoresSelectionAndViewportIndependently(t *testing.T) {
+	initial := linear().WithRow(2).Adding(base)
+	saved := &RowCheckpoint{Selected: []string{mid, tip}, Commit: mid, Top: tip}
+	got, change := initial.ReceiveRows(false, 3, base, "", saved)
+	if !change.Restore || change.Action != RestoreDetails || change.Center != 1 || change.Top != 0 || got.Row() != 1 || !got.Selected().Is([]string{tip, mid}) {
+		t.Fatal(got.Row(), change)
+	}
+	saved.Selected[0] = base
+	if !got.Selected().Has(mid) || !initial.Selected().Has(base) || initial.Row() != 2 {
+		t.Fatal("changed the original or kept the checkpoint slice")
+	}
+	saved = &RowCheckpoint{Commit: side, Top: base}
+	got, change = initial.ResetWindow().ReceiveRows(false, 3, mid, "", saved)
+	if !change.Restore || change.Action != RestoreDetails || change.Center != -1 || change.Top != 2 || got.Row() != -1 || !got.Selected().Has(side) {
+		t.Fatal(got.Row(), change)
+	}
+	saved = &RowCheckpoint{Commit: tip, Top: side}
+	_, change = initial.ReceiveRows(false, 3, mid, "", saved)
+	if change.Center != 0 || change.Top != -1 {
+		t.Fatal(change)
+	}
+	saved.Top = ""
+	if _, change = initial.ReceiveRows(false, 3, mid, "", saved); change.Top != -1 {
+		t.Fatal(change)
+	}
+}
+func TestReceiveRowsHonorsAdvancementCurrentAndFirstSelection(t *testing.T) {
+	s := linear().WithRow(2).Adding(base)
+	for _, id := range []string{side, mid} {
+		got, change := s.ReceiveRows(true, 3, id, "", &RowCheckpoint{Commit: tip})
+		if change.Restore || change.Action != KeepDetails || change.Center != -1 || change.Top != -1 || !got.Selected().Has(base) || got.Row() != map[string]int{side: 2, mid: 1}[id] {
+			t.Fatal(id, got.Row(), change)
+		}
+	}
+	if _, change := s.ReceiveRows(false, 0, mid, tip, nil); change.Action != KeepDetails {
+		t.Fatal(change)
+	}
+	if _, change := (State{}).ReceiveRows(false, 0, mid, "", nil); change.Action != ClearDetails {
+		t.Fatal(change)
+	}
+	got, change := s.ReceiveRows(false, 3, mid, "", &RowCheckpoint{Selected: []string{tip}, Top: tip})
+	if !change.Restore || change.Action != ChooseCommit || change.Center != 1 || change.Top != -1 || change.Initial.OID != mid || got.Row() != 1 || !got.Selected().Has(tip) || !got.Selected().Has(mid) {
+		t.Fatal(change)
+	}
+	change.Initial.Parents[0] = "edit"
+	if got.Commit(1).Parents[0] != base {
+		t.Fatal("commit aliases the returned plan")
+	}
+	hidden := State{}.WithCommits([]gitread.Commit{{OID: tip}}).WithRow(-1)
+	got, change = hidden.ReceiveRows(false, 1, side, "", nil)
+	if change.Action != ChooseCommit || change.Center != -1 || got.Row() != -1 || change.Initial.OID != tip || !got.Selected().Has(tip) {
+		t.Fatal(change)
+	}
+}

@@ -9,7 +9,6 @@ import (
 	"xggit/internal/cmdexec"
 	"xggit/internal/feature/activity"
 	"xggit/internal/feature/discussion"
-	"xggit/internal/pagekind"
 )
 
 // activityHost serves the panel of running tasks and recent places. An
@@ -59,10 +58,7 @@ func (h activityHost) Tasks() []activity.Task {
 		}
 		if ref.page != nil {
 			p := ref.page
-			title := p.Title()
-			if p.Kind() == pagekind.Working {
-				title = a.tr(discussion.ScopeLabel(p.Scope()))
-			}
+			title := activity.PageTitle(p.Kind(), p.Title(), func() string { return a.tr(discussion.ScopeLabel(p.Scope())) })
 			v = v.OnPage(p.ID(), title, func() activity.FileTask {
 				if ref.owner == nil {
 					return activity.FileTask{}

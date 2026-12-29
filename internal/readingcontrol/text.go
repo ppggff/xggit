@@ -1,10 +1,9 @@
 package readingcontrol
 
-import "xggit/internal/stdreader"
-
 import (
 	"fmt"
 	"slices"
+	"xggit/internal/stdreader"
 
 	"github.com/egoist/mygo/ui/editor"
 )
@@ -103,3 +102,7 @@ func (t *Text) PlanCode(reading stdreader.ReadingState, mode string, line int) (
 	}
 	return CloneReading(state.SnapshotReading()), nil
 }
+
+// TextLifetime identifies one mounted reader, independently of edits to
+// its contents. It is shared by projection and native observation.
+func TextLifetime(run, scope, lifetime string) string { return run + ":" + scope + ":" + lifetime }

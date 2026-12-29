@@ -6,10 +6,8 @@ package app
 import (
 	"fmt"
 	"maps"
-	"slices"
 
 	"xggit/internal/feature/catalog"
-	"xggit/internal/gitread"
 	"xggit/internal/historyread"
 	"xggit/internal/pagekind"
 	"xggit/internal/repocatalog"
@@ -18,50 +16,27 @@ import (
 // A source may select another worktree of the same canonical repository.
 // Prepare its snapshot without throwing away the old main page or rebuilding
 // the source's other pages/Undo. Installation and required reading are separate.
-func prepareCatalogSourceReading(saved savedSession, r *gitread.Repo) (savedSession, error) {
+func prepareCatalogSourceReading(saved savedSession, prepared historyread.Repository) (*session, savedSession, error) {
+	r := prepared.Repo
 	if r == nil {
-		return savedSession{}, fmt.Errorf("缺少来源仓库读取结果")
+		return nil, savedSession{}, fmt.Errorf("缺少来源仓库读取结果")
 	}
+	// Detach once, before any new runtime identity is allocated.
 	v, err := cloneCatalogReading(saved)
 	if err != nil {
-		return savedSession{}, err
+		return nil, savedSession{}, err
 	}
-	if len(v.Pages) == 0 {
-		v.Pages = []savedPage{capturePage(newPage(r, "历史", pagekind.History))}
-		v.Path, v.Active = r.Location(), 0
-		return v, nil
-	}
-	if v.Path == r.Location() {
-		return v, nil
-	}
-	oldMain := v.Pages[0]
-	main := capturePage(newPage(r, "历史", pagekind.History))
-	var workPages []savedPage
-	oldCaptured := false
-	for _, page := range v.WorkPages {
-		if page.Path == r.Location() {
-			main = page
-			continue
+	proposed := newRepositorySession(prepared)
+	next := catalog.Worktrees[savedPage]{Location: v.Path, Active: v.Active, Pages: v.Pages, Parked: v.WorkPages}
+	if next.Switch(r.Location(), func() savedPage { return capturePage(newPage(r, "历史", pagekind.History)) }, func(p *savedPage) string { return p.Path }) {
+		main := next.Pages[0]
+		if main.Inputs != nil {
+			v.Text, v.Kind, v.QueryPath, v.Since, v.Until = main.Inputs.Text, main.Inputs.Kind, main.Inputs.Path, main.Inputs.Since, main.Inputs.Until
 		}
-		if page.Path == oldMain.Path {
-			if !oldCaptured {
-				workPages = append(workPages, oldMain)
-				oldCaptured = true
-			}
-			continue
-		}
-		workPages = append(workPages, page)
+		v.Folds = main.Folds
 	}
-	if !oldCaptured {
-		workPages = append(workPages, oldMain)
-	}
-	v.Pages[0], v.WorkPages = main, workPages
-	v.Path, v.Active = r.Location(), 0
-	if main.Inputs != nil {
-		v.Text, v.Kind, v.QueryPath, v.Since, v.Until = main.Inputs.Text, main.Inputs.Kind, main.Inputs.Path, main.Inputs.Since, main.Inputs.Until
-	}
-	v.Folds = main.Folds
-	return v, nil
+	v.Path, v.Active, v.Pages, v.WorkPages = next.Location, next.Active, next.Pages, next.Parked
+	return proposed, v, nil
 }
 
 type catalogSourceInstallation struct {
@@ -98,62 +73,38 @@ func (a *App) prepareCatalogSourceInstallation(v *catalogSourceIntent, prepared 
 	if err := p.state.UnmarshalJSON(raw); err != nil {
 		return nil, err
 	}
-	var prior *catalogSourceOwner
-	for _, owner := range v.owners {
-		if owner.ref == ref {
-			prior = owner
-			break
-		}
-	}
+	prior := v.owners.Prior(ref)
 	var saved savedSession
-	hasSaved := false
+	var hasSaved bool
 	if prior != nil {
-		a.captureSidebarComponentReading(prior.owner)
-		saved, err = cloneCatalogReading(captureSessionReading(prior.owner))
-		hasSaved = err == nil
-	} else if reading, ok := a.catalogReading(ref); ok {
-		saved, err = cloneCatalogReading(reading)
-		hasSaved = err == nil
+		a.captureSidebarComponentReading(prior.Session())
+		saved, hasSaved = captureSessionReading(prior.Session()), true
+	} else {
+		saved, hasSaved = a.catalogReading(ref)
 	}
-	if err != nil {
-		return nil, err
-	}
-	proposed := newRepositorySession(prepared)
+	var proposed *session
 	if hasSaved {
-		saved, err = prepareCatalogSourceReading(saved, prepared.Repo)
+		proposed, saved, err = prepareCatalogSourceReading(saved, prepared)
 		if err != nil {
 			return nil, err
 		}
-		saved.EntryID, saved.SourceID = ref.EntryID, ref.SourceID
+		saved = saved.WithCatalogSource(ref)
 		a.restoreSession(proposed, saved)
 	} else {
+		proposed = newRepositorySession(prepared)
 		saved, err = cloneCatalogReading(captureSessionReading(proposed))
 		if err != nil {
 			return nil, err
 		}
-		saved.EntryID, saved.SourceID = ref.EntryID, ref.SourceID
+		saved = saved.WithCatalogSource(ref)
 	}
 	p.target, p.runtime = proposed, proposed
-	if prior != nil && !prior.owner.unavailable.Present() {
-		p.reused, p.target = true, prior.owner
-		oldPages := map[string]*page{}
-		for page := range prior.fences {
-			if old := oldPages[page.ID()]; old != nil && old != page {
-				return nil, fmt.Errorf("来源页面身份不唯一，原现场已保留")
-			}
-			oldPages[page.ID()] = page
-		}
+	if prior != nil && !prior.Session().unavailable.Present() {
+		p.reused, p.target = true, prior.Session()
 		mains := maps.Clone(proposed.workPages)
 		pages := proposed.pages.Snapshot()
-		for i, page := range pages {
-			if original := oldPages[page.ID()]; original != nil {
-				pages[i] = original
-			}
-		}
-		for location, page := range mains {
-			if original := oldPages[page.ID()]; original != nil {
-				mains[location] = original
-			}
+		if err := prior.Reuse(pages, mains, func(p *page) string { return p.ID() }); err != nil {
+			return nil, err
 		}
 		proposed.installSourcePages(pages, proposed.pages.Index(), mains)
 	}
@@ -162,59 +113,12 @@ func (a *App) prepareCatalogSourceInstallation(v *catalogSourceIntent, prepared 
 	if err != nil {
 		return nil, err
 	}
-	retiring := map[*session]repocatalog.Reference{}
-	for _, owner := range v.owners {
-		if owner.owner != p.target {
-			retiring[owner.owner] = owner.ref
-			p.retired = append(p.retired, owner.owner)
-		}
+	order, err := v.owners.Replace(a.sessions.All(), p.target, a.current())
+	if err != nil {
+		return nil, err
 	}
-	insertAt := -1
-	previous := a.current()
-	for _, owner := range a.sessions.All() {
-		if owner == p.target {
-			if insertAt < 0 {
-				insertAt = len(p.kept)
-			}
-			continue
-		}
-		if _, retired := retiring[owner]; retired {
-			if insertAt < 0 {
-				insertAt = len(p.kept)
-			}
-			continue
-		}
-		p.kept = append(p.kept, owner)
-	}
-	if insertAt < 0 {
-		return nil, fmt.Errorf("原来源运行集合已变化")
-	}
-	p.kept = slices.Insert(p.kept, insertAt, p.target)
-	p.selected = slices.Index(p.kept, previous)
-	if p.selected < 0 {
-		p.selected = insertAt
-	}
-	if p.state.SourceReadings == nil {
-		p.state.SourceReadings = map[string]savedSession{}
-	}
-	before, base := v.change.Before(), v.change.Base()
-	var kept []savedSession
-	for _, reading := range p.state.Sessions {
-		current, found := before.Resolve(reading.SourceID)
-		if !found {
-			current, found = before.Resolve(reading.Path)
-		}
-		if !found || current.EntryID != base.EntryID {
-			kept = append(kept, reading)
-			continue
-		}
-		if current != ref || !p.reused {
-			reading.EntryID, reading.SourceID = current.EntryID, current.SourceID
-			p.state.SourceReadings[catalogSessionKey(current)] = reading
-		}
-	}
-	delete(p.state.SourceReadings, catalogSessionKey(ref))
-	p.state.Sessions = slices.Insert(kept, min(insertAt, len(kept)), saved)
+	p.kept, p.retired, p.selected = order.Kept, order.Retired, order.Selected
+	p.state.Sessions, p.state.SourceReadings = catalog.ReplaceReadings(v.change, ref, p.reused, order.At, saved, p.state.Sessions, p.state.SourceReadings)
 	p.state.ActiveRepo = p.kept[p.selected].repo.Location()
 	if p.kept[p.selected] == p.target {
 		p.state.ActiveRepo = prepared.Repo.Location()

@@ -74,7 +74,7 @@ func TestCollaborationWorkingLocationAndStalePublish(t *testing.T) {
 		t.Fatal(v.Error)
 	}
 	readRun(t, a, wait, "file.select", fileSelectionInput{Path: "other.txt"})
-	anchor, lineErr := collaborationLineAnchor(w, "new", 1, 1)
+	anchor, lineErr := discussionContent(w).Line("new", 1, 1)
 	if lineErr != nil || anchor.Snapshot != "" || anchor.Patch != "" || anchor.Worktree != w.repo.Location() {
 		t.Fatal("expected location-only anchor", anchor, lineErr)
 	}
@@ -185,7 +185,7 @@ func TestCollaborationWorkingEmptyScopeAndOverview(t *testing.T) {
 	readRun(t, a, wait, "comparison.configure", compareExample{Scope: "unstaged"})
 	changed := publish(collaborationAnchor(w), "Unstaged file review")
 	readRun(t, a, wait, "file.select", fileSelectionInput{Path: "other.txt"})
-	anchor, err := collaborationLineAnchor(w, "new", 1, 1)
+	anchor, err := discussionContent(w).Line("new", 1, 1)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -294,7 +294,7 @@ func TestCollaborationWorkingRenameAndLinkedWorktreeIsolation(t *testing.T) {
 	readRun(t, a, wait, "workspace.open", cmdexec.Empty{})
 	w := s.current()
 	readRun(t, a, wait, "comparison.configure", compareExample{Scope: "staged"})
-	anchor, err := collaborationLineAnchor(w, "new", 12, 12)
+	anchor, err := discussionContent(w).Line("new", 12, 12)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -352,7 +352,7 @@ func TestCollaborationWorkingRenameAndLinkedWorktreeIsolation(t *testing.T) {
 func TestCollaborationLineCreationAndBranchFilter(t *testing.T) {
 	a, p, wait := collaborationFixture(t)
 	readRun(t, a, wait, "file.select", fileSelectionInput{Path: "other.txt"})
-	anchor, err := collaborationLineAnchor(p, "new", 1, 1)
+	anchor, err := discussionContent(p).Line("new", 1, 1)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -397,7 +397,7 @@ func TestCollaborationLineCreationAndBranchFilter(t *testing.T) {
 func TestCollaborationInlineEditorActuallyMounted(t *testing.T) {
 	a, p, wait := collaborationFixture(t)
 	readRun(t, a, wait, "file.select", fileSelectionInput{Path: "other.txt"})
-	anchor, err := collaborationLineAnchor(p, "new", 1, 1)
+	anchor, err := discussionContent(p).Line("new", 1, 1)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -438,7 +438,7 @@ func TestCollaborationLateInlineEditorActuallyMounted(t *testing.T) {
 	readRun(t, a, wait, "page.refresh", cmdexec.Empty{})
 	readRun(t, a, wait, "history.search", historyMenuInput{Query: cmdexec.Text("late changed"), Kind: "message"})
 	readRun(t, a, wait, "file.select", fileSelectionInput{Path: "other.txt"})
-	anchor, err := collaborationLineAnchor(p, "new", 24, 24)
+	anchor, err := discussionContent(p).Line("new", 24, 24)
 	if err != nil {
 		t.Fatal(err)
 	}

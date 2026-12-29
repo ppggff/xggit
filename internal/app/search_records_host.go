@@ -16,7 +16,7 @@ func (h searchHost) SavedSearches() search.RecordStore {
 func (h searchHost) Actions() search.PageActions { return h }
 
 func (h searchRecordsHost) Records() []search.Record {
-	return h.a.prefs.Searches[recordKey(h.owner.repo)]
+	return h.a.prefs.Searches[h.owner.repo.Identity()]
 }
 
 func (h searchRecordsHost) Save(list []search.Record) (func(), error) {
@@ -25,7 +25,7 @@ func (h searchRecordsHost) Save(list []search.Record) (func(), error) {
 	if stored.Searches == nil {
 		stored.Searches = map[string][]search.Record{}
 	}
-	stored.Searches[recordKey(h.owner.repo)] = list
+	stored.Searches[h.owner.repo.Identity()] = list
 	if err := h.a.persistPrefs(stored); err != nil {
 		return nil, err
 	}

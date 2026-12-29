@@ -1,7 +1,9 @@
 package history
 
 import (
+	"errors"
 	"testing"
+
 	"xggit/internal/gitread"
 	"xggit/internal/historyread"
 )
@@ -28,5 +30,12 @@ func TestExpansionContinuesWithoutAnotherRecord(t *testing.T) {
 	}
 	if n.Followup(true, true) != AfterRead(false, true, false, true, true, true) {
 		t.Fatal("followup changed")
+	}
+}
+
+func TestContinueWindowRequiresVisibleInstallation(t *testing.T) {
+	next := &historyread.PendingWindow{}
+	if !ContinueWindow(next, true, true, nil) || ContinueWindow(nil, true, true, nil) || ContinueWindow(next, false, true, nil) || ContinueWindow(next, true, false, nil) || ContinueWindow(next, true, true, errors.New("failed")) {
+		t.Fatal("invalid continuation")
 	}
 }

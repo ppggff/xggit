@@ -41,19 +41,19 @@ func (p *page) comparisonReading() compare.Page {
 	}
 	v.Reading, v.Configured, v.Parts = p.ReadingTarget(), readingConfiguration(p), p.info.Parts()
 	v.Working, v.Stash, v.Described = p.Kind() == pagekind.Working, p.Kind() == pagekind.Stash, p.info.Info()
-	v.Blocked = readingPageDisabled(p, "comparison.configure")
+	v.Blocked = detailConditions(p).Disabled("comparison.configure")
 	return v
 }
 
 func comparisonOptions(p *page) *compare.Options {
-	if !readingPage(p) {
+	if p == nil {
 		return nil
 	}
-	return p.comparisonReading().Options()
+	return compare.OptionsFor(p.Kind(), p.comparisonReading)
 }
 
 func readingConfiguration(p *page) feature.ConfigurationSummary {
-	return feature.ConfigurationSummary{Comparison: p.Comparison(), Scope: p.Scope(), Part: p.info.Part(), Parent: p.info.Parent() + 1, Order: p.timeline.Criteria().Order}
+	return compare.Configuration(p.ReadingTarget(), p.info.Part(), p.info.Parent(), p.timeline.Criteria().Order)
 }
 
 func (h comparisonHost) Page() compare.Page {
@@ -180,16 +180,7 @@ func (p *page) installComparisonEnds(pair [2]gitread.Commit) {
 
 // comparisonCommit finds a commit of the comparison, listed or not.
 func (p *page) comparisonCommit(oid string) gitread.Commit {
-	if oid != "" {
-		if _, pair, paired := p.comparison().Compared(); paired {
-			for _, commit := range pair {
-				if commit.OID == oid {
-					return commit
-				}
-			}
-		}
-	}
-	return p.comparisonListCommit(oid)
+	return p.comparison().FindCommit(oid, p.comparisonListCommit)
 }
 
 func (p *page) comparisonListCommit(oid string) gitread.Commit {
@@ -214,8 +205,9 @@ func (a *App) wantedComparisonHistory(p *page) (compare.Query, bool) {
 		return compare.Query{}, false
 	}
 	return p.comparisonReading().Wanted(func() string {
-		executor, err := a.configuredExecutionForLocation(p.repo.Location())
-		return cmdkernel.Key([]any{p.repo.Location(), executor, fmt.Sprint(err)})
+		location := p.repo.Location()
+		executor, err := a.configuredExecutionForLocation(location)
+		return compare.SourceKey(location, executor, err)
 	})
 }
 

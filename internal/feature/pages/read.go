@@ -139,3 +139,27 @@ func retry(h Host, r cmdexec.Address) (feature.Intent[Host], error) {
 		return Step{Apply: func(d Destination) error { return d.Reload(true) }}, nil
 	}})
 }
+
+// LeavesOrigin covers explicit, resolved reading routes only. Background
+// refresh, discovery and catalog maintenance never acquire this barrier.
+func (step Step) LeavesOrigin(activate bool, route, mode string, canMove func(int) bool, awayFromMain func() bool) bool {
+	if !activate {
+		return false
+	}
+	if step.LeavesPage {
+		return true
+	}
+	switch route {
+	case "todo.open", "history.related.open":
+		return true
+	case "identity.search":
+		return mode == "new"
+	case "navigation.back":
+		return canMove(-1)
+	case "navigation.forward":
+		return canMove(1)
+	case "history.main":
+		return awayFromMain()
+	}
+	return false
+}

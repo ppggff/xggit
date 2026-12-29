@@ -4,6 +4,7 @@ package app
 
 import (
 	"fmt"
+
 	"xggit/internal/cmdexec"
 	"xggit/internal/feature"
 	"xggit/internal/feature/history"
@@ -15,32 +16,18 @@ func (a *App) installHistoryComponentReading(frame historyFrame, report historyu
 		return fmt.Errorf("历史组件场景已变化")
 	}
 	p := frame.page
-	model := frame.model.Values()
-	reading := report.Reading
-	if historyProjectionToken(p) != model.Projection || reading.Rows != model.Reading.Rows ||
-		model.ComparisonView == "" && reading.Rows != p.timeline.ReadingRowsToken(p.commandInstance) {
-		return nil
-	}
-	if frame.model.Count() == 0 && p.restoreUnfinished() {
-		return nil
-	}
-	versions := history.ReadingVersions{List: p.historyReadingVersion, Graph: p.historyGraphReadingVersion, Conditions: p.historyConditionReadingVersion}
-	accepted := versions.Accept(model.Reading, reading, frame.model.Count(), model.ComparisonView != "", report.GraphViewport, p.historyFindReveal, p.historyRevealSerial)
-	if accepted.List {
-		p.timeline = p.timeline.WithPosition(reading.Position)
+	current := history.ReadingFrame{Projection: historyProjectionToken(p), Instance: p.commandInstance, FindReveal: p.historyFindReveal, RevealSerial: p.historyRevealSerial,
+		Versions: history.ReadingVersions{List: p.historyReadingVersion, Graph: p.historyGraphReadingVersion, Conditions: p.historyConditionReadingVersion}}
+	accepted := p.timeline.AcceptFrame(frame.model, current, report.Reading, report.GraphViewport, p.restoreUnfinished)
+	if accepted.List || accepted.Graph || accepted.Conditions {
+		p.timeline = p.timeline.WithLivePose(report.Reading, accepted)
 	}
 	if accepted.Reveal {
 		p.historyRevealIndex = -1
 		p.historyFindReveal = 0
 	}
-	if accepted.Graph {
-		p.timeline = p.timeline.WithGraphX(reading.GraphX)
-	}
 	if accepted.Viewport {
 		p.graphViewport = report.GraphViewport
-	}
-	if accepted.Conditions {
-		p.timeline = p.timeline.WithConditionX(reading.ConditionX).WithConditionY(reading.ConditionY)
 	}
 	return nil
 }

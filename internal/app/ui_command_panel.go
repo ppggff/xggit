@@ -24,7 +24,7 @@ func (a *App) executePanelRequest(req UICommandRequest) {
 	if ok {
 		args, err := parseCommandArguments(d, req.Arguments)
 		if err == nil && commandNeedsPage(d, args) && a.commandPanel.PageTarget() != 0 {
-			_, p, e := a.commandOwnerPage(args.address(), func(p *page) bool { return p != nil })
+			_, p, e := a.commandOwnerPage(args.Address(), func(p *page) bool { return p != nil })
 			if e != nil || p.commandInstance != a.commandPanel.PageTarget() {
 				a.setCommandPanelResult(cmdexec.Result{Version: UICommandSchema, CommandID: req.ID, Status: "rejected", Error: &cmdkernel.Error{Code: "invalid_target", Message: "原页面已关闭或重建，请重新选择命令目标"}})
 				return
@@ -49,12 +49,12 @@ func (a *App) commandFormDisabled(d UICommandSpec) string {
 		Decode:     func() (commandInput, error) { return parseCommandArguments(definition, a.panelCommandArguments(d)) },
 		NeedsPage:  func(args commandInput) bool { return commandNeedsPage(definition, args) },
 		Page: func(args commandInput) (uint64, func() string, error) {
-			owner, p, err := a.commandOwnerPage(args.address(), func(p *page) bool { return p != nil })
+			owner, p, err := a.commandOwnerPage(args.Address(), func(p *page) bool { return p != nil })
 			if err != nil {
 				return 0, nil, err
 			}
 			return p.commandInstance, func() string {
-				return (availabilityContext{App: a, owner: owner, page: p, args: args}).reason(definition)
+				return (availabilityContext{App: a, owner: owner, page: p, args: args}).reason(definition.summary())
 			}, nil
 		},
 		Repository: func(args commandInput) (string, error) {
@@ -62,7 +62,7 @@ func (a *App) commandFormDisabled(d UICommandSpec) string {
 			if err != nil {
 				return "", err
 			}
-			return target.reason(definition), nil
+			return target.reason(definition.summary()), nil
 		},
 		Current: func(draft bool) string {
 			if draft {

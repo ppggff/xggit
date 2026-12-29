@@ -19,6 +19,7 @@ import (
 	"testing"
 	"time"
 	"xggit/internal/feature/workspace"
+	"xggit/internal/operation"
 
 	"xggit/internal/buildinfo"
 	"xggit/internal/cmdexec"
@@ -693,7 +694,7 @@ func TestUpdateInstallFencesItsSlotAndDownload(t *testing.T) {
 	}
 	unlock()
 	<-finished
-	if _, err := p.start(cmdexec.Result{RequestID: newCommandRequestID(), CommandID: "updates.cancel"}); err == nil {
+	if _, err := p.start(cmdexec.Result{RequestID: operation.Token(), CommandID: "updates.cancel"}); err == nil {
 		t.Fatal("finished download was canceled")
 	}
 	reportInstallProgress(a, 1, 10)

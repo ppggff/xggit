@@ -3,7 +3,6 @@ package body
 import (
 	"context"
 	"fmt"
-	"github.com/egoist/mygo/ui/editor"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/detailread"
@@ -12,6 +11,8 @@ import (
 	"xggit/internal/filecontent"
 	"xggit/internal/filereading"
 	"xggit/internal/gitread"
+
+	"github.com/egoist/mygo/ui/editor"
 )
 
 // Read is frozen before leaving the UI thread. A comment patch is captured
@@ -29,6 +30,9 @@ type Result struct {
 	Failure  error
 }
 
+// LoadsFile keeps worker selection, result validation and installation
+// on the same kind of source.
+func (req Read) LoadsFile() bool { return req.Kind == "file" }
 func (req Read) Operation() string {
 	if req.Kind == "artifact" {
 		return "generate-artifact"
@@ -38,7 +42,7 @@ func (req Read) Operation() string {
 func (req Read) Load(ctx context.Context, repo *gitread.Repo, reader filecontent.Reader) Result {
 	kind, artifactKind, commit, snapshotPatch := req.Kind, req.ArtifactKind, req.Commit, req.SnapshotPatch
 	result := Result{Body: feature.BodySummary{Kind: kind, Revision: req.Comparison.New, Path: req.File.Path, Status: "ready"}}
-	if kind == "file" {
+	if req.LoadsFile() {
 		result.Content, result.Failure = reader.Read(ctx, repo, req.FileRequest)
 		if result.Content != nil {
 			result.Body.SourceRevision, result.Body.SourcePath = result.Content.Revision, result.Content.Path
@@ -75,7 +79,7 @@ func (req Read) Matches(repo *gitread.Repo, binding *gitread.Binding, result Res
 	if result.Body.Status != "ready" {
 		return false
 	}
-	if req.Kind == "file" {
+	if req.LoadsFile() {
 		v := result.Content
 		if v == nil {
 			return false

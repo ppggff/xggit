@@ -49,7 +49,7 @@ func checkInlineC2DiffAndDraft(t *testing.T, count int, columns string) {
 	readRun(t, a, wait, "history.search", historyMenuInput{Query: cmdexec.Text("C2 inline discussion"), Kind: "message"})
 	readRun(t, a, wait, "file.select", fileSelectionInput{Path: file})
 	readRun(t, a, wait, "editor.configure", displayExample{Scope: "page", Columns: columns})
-	anchor, err := collaborationLineAnchor(p, "new", 18, 18)
+	anchor, err := discussionContent(p).Line("new", 18, 18)
 	if err != nil {
 		t.Fatal(err)
 	}

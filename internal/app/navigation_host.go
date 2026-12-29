@@ -17,7 +17,7 @@ var errStaleNavigatorEvent = errors.New("跳转事件已失效")
 // Only derived candidate caches are reconciled here. User query/category and
 // selected identity remain owned by navigation.input/select, never rendering.
 func (a *App) prepareNavigatorPresentation() {
-	a.navigator = a.navigator.Presentation(navigatorContext(a.navigator.Context()), localeText([]string{a.prefs.Language}), a.navigationSource)
+	a.navigator = a.navigator.Presentation(navigatorContext(a.navigator.Context()), english.Text([]string{a.prefs.Language}), a.navigationSource)
 }
 func (a *App) navigatorFrameValid(frame navigationFrame) bool {
 	if a.closing || !a.navigator.Open() || a.commandRun() != frame.run || a.navigatorScene() != frame.scene || a.navigator.Context() != frame.owner {

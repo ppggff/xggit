@@ -61,7 +61,7 @@ func TestPublishedNeverLendsPrivateMapsToReaderOrList(t *testing.T) {
 	if p.HasCommentsIndex() || p.HasEntries() {
 		t.Fatal("eager body or list")
 	}
-	got := p.CurrentLine(a, map[string]workingcommentread.Location{"line": {Status: "current", Line: 12}})
+	got := p.CurrentLine(a, WorkingRows{byID: map[string]workingcommentread.Location{"line": {Status: "current", Line: 12}}})
 	if got.Line != 12 || p.HasCommentsIndex() {
 		t.Fatal("line lookup built the body index")
 	}
@@ -70,7 +70,8 @@ func TestPublishedNeverLendsPrivateMapsToReaderOrList(t *testing.T) {
 	render := func() collaborationview.Model {
 		notes := Todo().WithView(View{Selected: "one", Expanded: map[string]bool{"todo:one": true}})
 		m := collaborationview.Model{Selected: "one", Page: "p", Filter: "all"}
-		return p.Render(m, published, RenderInput{Notes: notes, Kind: pagekind.Todo, Split: 220, HashLength: 8}, &list, &rows, sameText)
+		p.Render(&m, published, &RenderInput{Notes: notes, Kind: pagekind.Todo, Split: 220, HashLength: 8}, &list, &rows, sameText)
+		return m
 	}
 	view := render()
 	if len(view.Entries) < 2 || view.SelectedEntry == nil || view.SelectedTodo == nil || len(view.Comments) != 2 || len(view.Threads) != 1 || view.Split != 220 || view.SelectedTodo.Anchor.Patch != "" || view.SelectedTodo.Items != nil || view.Threads[0].Anchor.Patch != "" || len(view.Threads[0].TodoIDs) != 1 || !p.HasCommentsIndex() || p.IndexedComments("t") != 2 {
@@ -164,9 +165,11 @@ func TestWorkingProjectionDefersBodiesAndTracksConfirmedRevision(t *testing.T) {
 	if v.Pending != 1 || v.History != 0 || v.Locations != nil || v.Revision != 0 {
 		t.Fatal(v)
 	}
-	in := RenderInput{Notes: notes, Kind: pagekind.Working, Worktree: "work", Anchor: anchor, Locations: rows, LocationRevision: 8}
+	in := RenderInput{Notes: notes, Kind: pagekind.Working, Worktree: "work", Anchor: anchor, Locations: WorkingRows{byID: rows}, LocationRevision: 8}
 	render := func() collaborationview.Model {
-		return p.Render(collaborationview.Model{Page: "p", Compact: true}, published, in, &ListCache{}, &RowsCache{}, sameText)
+		m := collaborationview.Model{Page: "p", Compact: true}
+		p.Render(&m, published, &in, &ListCache{}, &RowsCache{}, sameText)
+		return m
 	}
 	view := render()
 	if !view.WorkingHistory || !view.HistoryOpen || view.HistoryCount != 1 || len(view.History) != 1 || !view.History[0].Confirm || !view.History[0].Open || len(view.History[0].Comments) != 2 || view.History[0].Replies != 1 || view.WorkingLocationRevision != 8 || p.HasEntries() {

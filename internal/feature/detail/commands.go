@@ -301,17 +301,22 @@ func PrepareMessage(src Source, target string) (Opening, error) {
 	}
 	return src.Panel.Showing(src.Row, src.Guard), nil
 }
-func openMessage(h Host, r MessageRequest) (feature.Intent[Host], error) {
+func ResolveMessage(h Host, r MessageRequest) (Opening, error) {
 	src, err := h.MessageSource(r)
 	if err != nil {
-		return nil, err
+		return Opening{}, err
 	}
-	v, err := PrepareMessage(src, r.Target)
+	return PrepareMessage(src, r.Target)
+}
+
+func openMessage(h Host, r MessageRequest) (feature.Intent[Host], error) {
+	v, err := ResolveMessage(h, r)
 	if err != nil {
 		return nil, err
 	}
 	return &v, nil
 }
+
 func (v *Opening) Start(Host) (feature.Start, error) {
 	_, after, _ := v.Targets()
 	return feature.Start{Target: after, Release: func() { *v = Opening{} }}, nil

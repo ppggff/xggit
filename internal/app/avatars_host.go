@@ -7,15 +7,13 @@ import (
 	"context"
 	"path/filepath"
 	"time"
-	"xggit/internal/cmdexec"
-
-	"github.com/egoist/mygo/ui"
 
 	"xggit/internal/avatar"
-
+	"xggit/internal/cmdexec"
 	"xggit/internal/feature/avatars"
-	"xggit/internal/gitread"
 	"xggit/internal/viewui"
+
+	"github.com/egoist/mygo/ui"
 )
 
 func (a *App) avatarLoader() *avatar.Loader {
@@ -55,29 +53,22 @@ func (a *App) avatarProjection(c *ui.Context, p *page) viewui.Avatars {
 // no address, so one commit per unknown author is read first.
 func (a *App) requestAvatars(p *page) {
 	loader, job := a.avatarLoader(), &p.avatarJob
-	if loader == nil || p.repo == nil {
-		if job.Busy {
+	request := p.avatars.Request(loader != nil, job.Busy, p.repo)
+	if !request.Read {
+		if request.Stop {
 			job.Stop()
 			p.avatars = p.avatars.Stopped()
 		}
 		return
 	}
-	if location := p.repo.Location(); p.avatars.Location() != location {
+	if request.Reset {
 		if job.Cancel != nil {
 			job.SignalCancel()
 		}
-		p.avatars = p.avatars.At(location)
+		p.avatars = p.avatars.At(request.Location)
 		job.Reset()
 	}
-	start := max(0, min(captureReading(p).History.Row, p.timeline.Visible()))
-	commits := func(yield func(*gitread.Commit) bool) {
-		for i := start; i < min(p.timeline.Visible(), start+avatars.Rows); i++ {
-			co := p.timeline.Table().Metadata(i)
-			if !yield(&co) {
-				return
-			}
-		}
-	}
+	commits := avatars.Visible(p.historyViewportPosition().Row, p.timeline.Visible(), p.timeline.Table().Metadata)
 	next, people, lookup, begin := p.avatars.Next(time.Now(), commits, job.Busy)
 	p.avatars = next
 	for _, person := range people {

@@ -3,9 +3,12 @@ package pages
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
 	"xggit/internal/cmdexec"
+	"xggit/internal/cmdkernel"
 	"xggit/internal/gitread"
+	"xggit/internal/pagekind"
 )
 
 func TestSidebarLeavesOpenOnlyTheirAddressedPage(t *testing.T) {
@@ -44,5 +47,42 @@ func TestModuleReadRejectsChangedFilesAndPreservesTheRequestedPath(t *testing.T)
 				t.Fatal(v, err)
 			}
 		}
+	}
+}
+
+func TestWorkingReusesOnlyVisibleMatchingCheckout(t *testing.T) {
+	type tab struct {
+		kind pagekind.Kind
+		repo *gitread.Repo
+	}
+	repo := &gitread.Repo{Path: "/source", Common: "shared"}
+	other := &gitread.Repo{Path: "/other", Common: "shared"}
+	main, foreign, local := &tab{pagekind.History, repo}, &tab{pagekind.Working, other}, &tab{pagekind.Working, repo}
+	tabs := slices.All([]*tab{main, foreign, local})
+	yes := func() bool { return true }
+	inspect := func(p *tab) (pagekind.Kind, *gitread.Repo) { return p.kind, p.repo }
+	if v, err := OpenWorking(repo, main, yes, tabs, inspect); err != nil || v.Existing != local {
+		t.Fatal(v, err)
+	}
+	if v, err := OpenWorking(repo, local, yes, nil, inspect); err != nil || v.Existing != local {
+		t.Fatal(v, err)
+	}
+	if v, err := OpenWorking(repo, local, func() bool { return false }, nil, inspect); err != nil || v.Existing != nil || v.Title != "未提交 · source" || v.Scope != "unstaged" {
+		t.Fatal(v, err)
+	}
+	if _, err := OpenWorking(&gitread.Repo{Bare: true}, main, nil, nil, nil); err == nil {
+		t.Fatal("bare checkout")
+	}
+}
+func TestNewPageRejectsStaleOwnerBeforeFocus(t *testing.T) {
+	origin := cmdkernel.Guard{SourceEpoch: 3}
+	if _, err := AdmitNewPage(false, origin, nil, nil); err == nil {
+		t.Fatal("other owner")
+	}
+	if _, err := AdmitNewPage(true, origin, func() cmdkernel.Guard { return cmdkernel.Guard{} }, nil); err == nil {
+		t.Fatal("stale guard")
+	}
+	if activate, err := AdmitNewPage(true, origin, func() cmdkernel.Guard { return origin }, func() bool { return false }); err != nil || activate {
+		t.Fatal(activate, err)
 	}
 }

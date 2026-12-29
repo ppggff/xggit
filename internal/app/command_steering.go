@@ -5,7 +5,7 @@ package app
 
 import (
 	"xggit/internal/cmdexec"
-	"xggit/internal/feature"
+	"xggit/internal/feature/workspace"
 )
 
 // domainOwnerOf returns the repository a command was prepared for, or the one it
@@ -18,46 +18,27 @@ func (a *App) prepareCommandSteering(e *cmdexec.Execution, kind string, owner *s
 	}
 	// Admission owns steering. Background continuations never reenter this
 	// coordinator and cannot veto their original requested navigation.
-	steering := workspaceOf(e) == nil
-	if lifecycleOf(e) != nil && lifecycleOf(e).owner != nil && !lifecycleOf(e).activate {
-		steering = false
+
+	scope := commandScope(e)
+	plan := workspace.Steering[*session]{Scope: scope, Owner: owner, Background: scope.Page && !a.inFront(owner, e.Kernel.Guard.Owner.PageID)}
+	if v := lifecycleOf(e); v != nil {
+		plan.LocalRead, plan.ReadOwner = !v.application, v.owner
+		plan.Background = plan.Background || v.owner != nil && !v.activate
 	}
-	if staysOnPage(e) && !a.inFront(owner, e.Kernel.Guard.Owner.PageID) {
-		steering = false
+	if v := workspaceOf(e); v != nil {
+		plan.Workspace, plan.WorkspaceOwner, plan.Activates = true, v.owner, v.change.Activates()
 	}
-	if steering {
-		switch kind {
-		case "retry-query", "select-commit", "compare-commits", "select-file", "filter", "scope", "search", "replay-search", "search-navigation", "undo", "redo", "locate", "refresh", "switch-page", "close-page", "switch-repository", "switch-worktree", "navigate-history", "open-file", "open-working", "open-stash", "new-search-tab", "new-revision-tab":
-			cancelResultOpen(owner)
-			a.retireFixedFileSource(owner, e)
-		case "open-repository":
-			cancelResultOpen(a.current())
-			a.retireFixedFileSource(a.current(), e)
-		}
+	if target, ok := plan.Replaces(kind, a.current()); ok {
+		cancelResultOpen(target)
+		a.retireFixedFileSource(target, e)
 	}
-	// Copy and export observe fixed data and must not steer or roll back reads.
-	alone := staysInRepository(e)
-	if cancelOf(e) == nil && clipboardOf(e) == nil && exportOf(e) == nil && auxiliaryOf(e) == nil && !e.ApplicationControl && !featureAlone(e) {
-		for _, s := range a.sessions.All() {
-			if alone && s != owner {
-				continue
-			}
-			if lifecycleOf(e) != nil && !lifecycleOf(e).application && s != lifecycleOf(e).owner {
-				continue
-			}
-			if workspaceOf(e) != nil {
-				v := workspaceOf(e)
-				affected := s == v.owner
-				if v.change.Activates() {
-					affected = affected || s == a.current()
-				}
-				if !affected {
-					continue
-				}
-			}
-			if s.undoRun.cancel != nil {
-				s.undoRun.cancel()
-			}
+	// Copy and export observe fixed data and do not interrupt inverse work.
+	if cancelOf(e) != nil || clipboardOf(e) != nil || exportOf(e) != nil || auxiliaryOf(e) != nil || e.ApplicationControl {
+		return
+	}
+	for _, s := range a.sessions.All() {
+		if plan.AffectsUndo(s, a.current()) && s.undoRun.cancel != nil {
+			s.undoRun.cancel()
 		}
 	}
 }
@@ -85,22 +66,10 @@ func (a *App) bindCommandRepository(s *session) {
 	a.recordCommandRepository(e, s)
 }
 
-// staysInRepository reports a command that changes what is kept for one
-// repository, or how one of its pages is read. It leaves the undo of the others
-// alone.
-func staysInRepository(e *cmdexec.Execution) bool {
+func commandScope(e *cmdexec.Execution) workspace.CommandScope {
 	d, ok := findCommand(e.Result.CommandID)
-	return ok && d.contract.state == feature.StateRepositoryPreferences || staysOnPage(e)
-}
-
-// staysOnPage reports a feature's command that changes how a page is read and
-// opens no other one.
-func staysOnPage(e *cmdexec.Execution) bool {
-	d, ok := findCommand(e.Result.CommandID)
-	// A selection may lead to a new comparison. A page read coordinates
-	// its own activation and undo scope, even for a feature-owned command.
-	return ok && d.page && d.admission != feature.AdmitForeground && (d.contract.state == stateHistory || d.contract.state == stateTabLayout) &&
-		locateOf(e) == nil && selectionOf(e) == nil && lifecycleOf(e) == nil
+	return workspace.CommandContext{Known: ok, NeedsRepository: d.repository, NeedsPage: d.page, State: d.contract.state, Admission: d.admission,
+		Locate: locateOf(e) != nil, Selection: selectionOf(e) != nil, Lifecycle: lifecycleOf(e) != nil, Workspace: workspaceOf(e) != nil}.Scope()
 }
 
 func (a *App) inFront(s *session, page string) bool {

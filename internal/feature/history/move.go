@@ -128,3 +128,21 @@ func (m Move) Delivery() MoveDelivery {
 	}
 	return MoveDelivery{}
 }
+
+// Pending keeps the direction while an index scan is outstanding, or
+// the exact target when the hit still requires a separate commit read.
+// An immediate hit has no pending work to inherit the window focus.
+func (d MoveDelivery) Pending(v Tracker) (Tracker, bool) {
+	if d.Queue {
+		return v.WithStep(d.Direction), true
+	}
+	if d.Read {
+		return v.WithTarget(d.ID), true
+	}
+	return v, false
+}
+func (s State) WithFindHit(id string) State {
+	next := s.Find()
+	next.Current = id
+	return s.WithFind(next)
+}

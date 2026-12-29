@@ -18,7 +18,7 @@ func (a *App) restoreCommandPanel(v savedCommandPanel) {
 	p.State = p.Restore(v, values)
 	if p.Open() {
 		state := a.UIState()
-		a.setCommandPanelResult(palette.RestoredState(UICommandSchema, state.Token, commandOrigin(state), state))
+		a.setCommandPanelResult(palette.RestoredState(UICommandSchema, state.Token, commandOrigin(&state), state))
 		p.State = p.RestoreReading(v)
 		if palette.RebuildOutput(p.State, v) {
 			p.output = newCommandText(p.Document())

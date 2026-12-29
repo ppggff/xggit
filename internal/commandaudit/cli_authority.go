@@ -10,12 +10,13 @@ import (
 const cliPackage = "xggit/internal/feature/cli"
 
 var cliWriters = map[string][]string{
-	cliPackage + ".SearchReceipt":    {"app/cli_ui_find.go:*App.cliUIFind"},
-	cliPackage + ".ShowTicket":       {"app/cli_ui_show.go:*App.cliShow", "app/cli_ui_show.go:*App.applyCLIShow", "app/cli_ui_show.go:*App.revealCLILine", "app/reading_target.go:*App.openPreparedReading"},
+	cliPackage + ".SearchReceipt":    {},
+	cliPackage + ".ShowTicket":       {"app/cli_ui_show.go:cliViewPort.cliShow", "app/cli_ui_show.go:*App.applyCLIShow", "app/cli_ui_show.go:*App.revealCLILine", "app/reading_target.go:*App.openPreparedReading"},
 	cliPackage + ".Admission":        {"app/cli_marks.go:*App.submitCLIMark"},
-	appsource.Path + ".cliUIRuntime": {"app/automation.go:*App.reconcileAutomation"},
+	appsource.Path + ".cliUIRuntime": {},
+	cliPackage + ".Interaction":      {},
 	cliPackage + ".ObjectLog":        {"app/automation.go:*App.reconcileAutomation", "app/object_ui.go:*App.submitObject"},
-	cliPackage + ".ShowLog":          {"app/cli_ui_show.go:*App.cliShow"},
+	cliPackage + ".ShowLog":          {},
 	cliPackage + ".ReferenceBook":    {"app/automation.go:*App.reconcileAutomation"},
 	cliPackage + ".State":            {"app/automation.go:*App.reconcileAutomation", "app/automation.go:*App.syncCLIUsage", "app/cli_commands.go:cliHost.Coordinate"},
 	cliPackage + ".Revision":         {"app/ui_command_types.go:*App.observeRevision"},
@@ -34,7 +35,7 @@ type cliRegistry struct {
 
 var cliRegistries = map[string]cliRegistry{
 	"observations":     {"app/ui_summaries.go:init", "Register", map[string]string{"Fill": "app/ui_state.go:*App.observeState"}},
-	"cliViewSummaries": {"app/automation_routes.go:init", "Register", map[string]string{"Fill": "app/cli_ui_state.go:*App.cliUIState"}},
+	"cliViewSummaries": {"app/automation_routes.go:init", "Register", map[string]string{"Fill": "app/cli_ui_state.go:cliViewPort.cliUIState"}},
 	"automationRoutes": {"app/automation_routes.go:init", "NewDispatcher", map[string]string{
 		"Query": "app/automation.go:*App.queryAutomation", "Read": "app/automation.go:*App.readAutomation",
 	}},

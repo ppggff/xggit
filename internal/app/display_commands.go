@@ -15,9 +15,8 @@ import (
 type displayPlan func(*App, *page) (before, after feature.PresentationSummary, swap func(), stored *prefs, err error)
 
 type displayChange struct {
-	plan                   displayPlan
-	columns, checkpoint    bool
-	input, clearsReference bool
+	plan   displayPlan
+	policy presentation.Policy
 }
 type displayHost struct {
 	featureHost
@@ -38,10 +37,7 @@ func (h displayHost) prepare(id string, owner cmdexec.Address, global bool, chan
 }
 
 func (a *App) prepareDisplay(id string, owner cmdexec.Address, global bool, change displayChange) (*readLifecycleIntent, error) {
-	if a.workspaceModalOpen() {
-		return nil, fmt.Errorf("请先关闭当前面板")
-	}
-	start, err := pages.StartRead(id, a.closing, a.navigationFocus)
+	start, err := pages.StartDisplay(id, a.workspaceModalOpen(), a.closing, a.navigationFocus)
 	if err != nil {
 		return nil, err
 	}
@@ -64,16 +60,16 @@ func (h displayHost) Configure(r presentation.EditorRequest) (feature.Intent[pre
 	change := displayChange{plan: func(a *App, p *page) (before, after feature.PresentationSummary, swap func(), stored *prefs, err error) {
 		return a.editorPlan(p, r)
 	}}
-	return h.prepare("editor.configure", r.Address, r.Scope == "defaults", change)
+	return h.prepare("editor.configure", r.Address, r.Defaults(), change)
 }
 func (h displayHost) Reset(r cmdexec.Address) (feature.Intent[presentation.Host], error) {
-	change := displayChange{checkpoint: true, plan: func(a *App, p *page) (before, after feature.PresentationSummary, swap func(), stored *prefs, err error) {
+	change := displayChange{policy: presentation.Policy{Checkpoint: true}, plan: func(a *App, p *page) (before, after feature.PresentationSummary, swap func(), stored *prefs, err error) {
 		return a.resetTabPlan(p)
 	}}
 	return h.prepare("layout.reset", r, false, change)
 }
 func (h displayHost) Resize(r presentation.ResizeRequest) (feature.Intent[presentation.Host], error) {
-	change := displayChange{checkpoint: presentation.Shared(r.Panel), plan: func(a *App, p *page) (before, after feature.PresentationSummary, swap func(), stored *prefs, err error) {
+	change := displayChange{policy: presentation.Policy{Checkpoint: presentation.Shared(r.Panel)}, plan: func(a *App, p *page) (before, after feature.PresentationSummary, swap func(), stored *prefs, err error) {
 		return a.resizePlan(p, r)
 	}}
 	return h.prepare("layout.resize", r.Address, !presentation.Shared(r.Panel), change)
@@ -82,10 +78,10 @@ func (h displayHost) Show(r presentation.PanelRequest) (feature.Intent[presentat
 	change := displayChange{plan: func(a *App, p *page) (before, after feature.PresentationSummary, swap func(), stored *prefs, err error) {
 		return a.panelPlan(p, r)
 	}}
-	return h.prepare("layout.panel", r.Address, r.Panel == "sidebar", change)
+	return h.prepare("layout.panel", r.Address, r.Sidebar(), change)
 }
 func (h displayHost) Input(r presentation.InputRequest) (feature.Intent[presentation.Host], error) {
-	change := displayChange{input: true, clearsReference: r.ClearsReference(), plan: func(a *App, p *page) (before, after feature.PresentationSummary, swap func(), stored *prefs, err error) {
+	change := displayChange{policy: presentation.Policy{Input: true, ClearsReference: r.ClearsReference()}, plan: func(a *App, p *page) (before, after feature.PresentationSummary, swap func(), stored *prefs, err error) {
 		if p == nil || p.restoreUnfinished() {
 			err = fmt.Errorf("请等待页面恢复完成")
 			return

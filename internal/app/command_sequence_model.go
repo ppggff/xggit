@@ -6,7 +6,6 @@ import (
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature/sequence"
-	"xggit/internal/gitread"
 )
 
 type UISequenceStep = sequence.Step
@@ -20,11 +19,10 @@ type sequencePlan struct {
 	redo     bool
 }
 type sequenceSource struct {
-	owner    *session
-	page     *page
-	epoch    uint64
-	executor gitread.Executor
-	binding  *gitread.Binding
+	owner  *session
+	page   *page
+	epoch  uint64
+	source cmdexec.BoundSource
 }
 
 type sequenceBarrier struct {

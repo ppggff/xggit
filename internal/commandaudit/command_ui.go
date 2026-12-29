@@ -49,8 +49,8 @@ func commandUISource(r *Report, rel string, file *ast.File) {
 			required := map[string][]string{
 				"commandFrameValid":              {"a.commandRun() != f.run", "a.commandBook.store != f.store", "a.commandLibrary.Session() == f.session", "a.commandPanel.Session() == f.session"},
 				"consumeCommandReport":           {"a.commandFrameToken(f.library) != token", "action.Scene != scene", "action.Token != token", "a.commandFrameToken(f.library) != expected", "a.acceptCommandSource(f, native)", "a.ExecuteUICommand(UICommandRequest", "request := f.execute", "Plan(&v, action)", "palette.ChangedFolds(body.Reading.Folds, native.Reading.Folds)", "palette.InputKeys(f.library, &v, &body)"},
-				"acceptCommandSource":            {"!a.commandBook.SameDraft(v.Definition.ID, f.draft)", "body.Identity != original.Identity", "body.ReadingVersion != original.ReadingVersion", "a.invokeCommand(\"commands.definition.draft\"", "InputVersion: body.InputVersion", "a.commandUI.SourceOutcome(outcome)", "palette.SourceFields(original.Identity, body.Text, body.Reading)", "palette.SourceResult(result)"},
-				"installCommandComponentReading": {"reading.Lifetime != lifetime", "reading.Identity != mount.identity", "reading.ReadingVersion != version", "reading.Text != mount.text.String()", "palette.PlacedReading(mount.reading, reading.Reading, reading.Text)"},
+				"acceptCommandSource":            {"!a.commandBook.SameDraft(v.Definition.ID, f.draft)", "f.source != a.commandBook.texts[v.Definition.ID]", "!palette.MatchesEdit(&original, body)", "a.invokeCommand(\"commands.definition.draft\"", "palette.EditOutcome(body, current, commandview.SourceOutcome{", "a.commandUI.SourceOutcome(outcome)", "palette.SourceFields(original.Identity, body.Text, body.Reading)", "palette.SourceResult(result)"},
+				"installCommandComponentReading": {"lifetime := mount.lifetime", "if !palette.MatchesBody(reading, lifetime, mount.identity, version, mount.text)", "palette.PlacedReading(mount.reading, reading.Reading, reading.Text)"},
 			}
 			for _, guard := range required[fn.Name.Name] {
 				if !strings.Contains(body, guard) {
@@ -68,7 +68,7 @@ func commandUISource(r *Report, rel string, file *ast.File) {
 							}
 						}
 					case *ast.CallExpr:
-						if !slices.Contains([]string{"a.commandBodyBinding", "fmt.Sprintf", "a.commandRun", "mount.text.String", "fmt.Errorf", "palette.PlacedReading", "a.commandBook.WithReading", "a.commandPanel.WithReading"}, nodePublicationText(x.Fun)) {
+						if !slices.Contains([]string{"a.commandBodyBinding", "palette.MatchesBody", "fmt.Errorf", "palette.PlacedReading", "a.commandBook.WithReading", "a.commandPanel.WithReading"}, nodePublicationText(x.Fun)) {
 							issue("component installer calls business helper")
 						}
 					}
@@ -224,7 +224,15 @@ func commandUISource(r *Report, rel string, file *ast.File) {
 func checkPlacedReading(r *Report, rel string, file *ast.File) {
 	for _, d := range file.Decls {
 		fn, ok := d.(*ast.FuncDecl)
-		if !ok || fn.Name.Name != "PlacedReading" {
+		if !ok {
+			continue
+		}
+		switch fn.Name.Name {
+		case "MatchesBody", "MatchesEdit", "EditOutcome":
+			checkNativeReadingGuard(r, rel, fn)
+			continue
+		case "PlacedReading":
+		default:
 			continue
 		}
 		bad := func() { r.Violations = append(r.Violations, "command placement guard missing: "+rel) }
@@ -251,4 +259,27 @@ func checkPlacedReading(r *Report, rel string, file *ast.File) {
 			return true
 		})
 	}
+}
+
+// Moving the checks into palette must not open a second way to publish
+// a candidate, omit a version or infer an editor from its text.
+func checkNativeReadingGuard(r *Report, rel string, fn *ast.FuncDecl) {
+	expected := map[string][]string{
+		"MatchesBody": {"return reading.Lifetime == lifetime && reading.Identity == identity && reading.ReadingVersion == version && reading.Text == text.String()"},
+		"MatchesEdit": {"return body.Identity == original.Identity && body.Lifetime == original.Lifetime && body.ReadingVersion == original.ReadingVersion"},
+		"EditOutcome": {"out.Lifetime = body.Lifetime", "out.BeforeIdentity = body.Identity", "out.Candidate = body.Text", "out.InputVersion = body.InputVersion", "out.ReadingVersion = current.ReaderEpoch()", "out.ResetSerial = current.RejectSerial()", "return out"},
+	}[fn.Name.Name]
+	if fn.Body != nil && len(fn.Body.List) == len(expected) {
+		good := true
+		for i, stmt := range fn.Body.List {
+			if nodePublicationText(stmt) != expected[i] {
+				good = false
+				break
+			}
+		}
+		if good {
+			return
+		}
+	}
+	r.Violations = append(r.Violations, "command native identity guard missing: "+rel+":"+fn.Name.Name)
 }

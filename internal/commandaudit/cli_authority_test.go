@@ -13,6 +13,7 @@ func TestCLIStateAndDispatchStayWithTheirOwners(t *testing.T) {
 		"ptr:=&a.automation.state;_=ptr", "ptr:=&a.commands.revision;_=ptr",
 		"var ptr *other.State; *ptr=other.State{}", "var ptr *other.Revision;*ptr=other.Revision{}",
 		"a.automation.objects=other.ObjectLog{}", "ptr:=&a.automation.objects;_=ptr", "a.automation.objects.Record()", "a.automation.objects.Result()", "a.automation.shows=other.ShowLog{}", "ptr:=&a.automation.shows;_=ptr", "a.automation.shows.Record()", "a.automation.shows.Result()", "a.automation.shows.Contains()",
+		"a.automation.interaction=other.Interaction{}", "p:=&a.automation.interaction;_=p", "a.automation.interaction.Reset()", "a.automation.interaction.AcceptFind()", "a.automation.interaction.BeginMark()", "a.automation.interaction.ShowAdmission()",
 		"a.automation.ui=cliUIRuntime{}", "a.automation.ui.search=other.SearchReceipt[int]{}",
 		"a.automation.ui.ticket=nil", "p:=&a.automation.ui.ticket;_=p",
 		"var dst,src *other.ShowTicket;*dst=*src", "type alias=other.ShowTicket;var dst *alias;*dst=alias{}",
@@ -41,7 +42,7 @@ func TestCLIStateAndDispatchStayWithTheirOwners(t *testing.T) {
 	code.WriteString(`package app
  import other "xggit/internal/feature/cli"
  type cliUIRuntime struct{ticket *other.ShowTicket;search other.SearchReceipt[int];mark *other.Admission}
- type automationRuntime struct{ui cliUIRuntime;state other.State; refs other.ReferenceBook;shows other.ShowLog;objects other.ObjectLog}
+ type automationRuntime struct{interaction other.Interaction;ui cliUIRuntime;state other.State; refs other.ReferenceBook;shows other.ShowLog;objects other.ObjectLog}
  type uiCommandRuntime struct{revision other.Revision}
  type App struct{automation automationRuntime;commands uiCommandRuntime;change other.Change}
  `)
@@ -101,7 +102,8 @@ func TestCLIStateAndDispatchStayWithTheirOwners(t *testing.T) {
  func(a *App)executeCLIUI(){automationUI.Execute()}
  `,
 		"internal/app/cli_ui_state.go": `package app
- func(a *App)cliUIState(){cliViewSummaries.Fill()}
+ type cliViewPort struct{window *App}
+ func(cliViewPort)cliUIState(){cliViewSummaries.Fill()}
  `,
 		"internal/app/widget.go": code.String(),
 	}

@@ -48,9 +48,9 @@ func TestCatalogReadingCloneRepeatedTipsMatchesCompleteJSON(t *testing.T) {
 	if err := json.Unmarshal(raw, &reference); err != nil {
 		t.Fatal(err)
 	}
-	shortened, origins := catalogCloneTrail(trail)
-	if !slices.Equal(origins, []int{0, 1, 0, 1, 5, 6, 0, 7, 0, 0, 0}) || shortened.Visits[1].Query.Tips != nil || shortened.Visits[1].RequestedQuery.Query.Tips != nil ||
-		!slices.Equal(shortened.Visits[2].RequestedQuery.Query.Tips, changed) || !slices.Equal(shortened.Visits[3].FailedQuery.Query.Tips, changed) {
+	shortened, origins := catalogReadingCopy().Compact(trail.Visits)
+	if !slices.Equal(origins, []int{0, 1, 0, 1, 5, 6, 0, 7, 0, 0, 0}) || shortened[1].Query.Tips != nil || shortened[1].RequestedQuery.Query.Tips != nil ||
+		!slices.Equal(shortened[2].RequestedQuery.Query.Tips, changed) || !slices.Equal(shortened[3].FailedQuery.Query.Tips, changed) {
 		t.Fatal("shortened the wrong query", origins)
 	}
 	got, err := cloneCatalogReading(session)
@@ -83,14 +83,14 @@ func TestCatalogReadingCloneLeavesSmallAndUnrelatedTipsAlone(t *testing.T) {
 	q := p
 	q.PageID = "two"
 	trail := savedTrail{Visits: []savedPage{p, q}}
-	plain, origins := catalogCloneTrail(trail)
-	if origins != nil || &plain.Visits[0] != &trail.Visits[0] {
+	plain, origins := catalogReadingCopy().Compact(trail.Visits)
+	if origins != nil || &plain[0] != &trail.Visits[0] {
 		t.Fatal("copied unrelated pages")
 	}
 	for _, n := range []int{0, 1, largeVisitTips - 1} {
 		p.Query.Tips = manyVisitTips(n)
 		p.RequestedQuery = &QueryFailure{Query: p.Query}
-		_, origins = catalogCloneTrail(savedTrail{Visits: []savedPage{p, p}})
+		_, origins = catalogReadingCopy().Compact([]savedPage{p, p})
 		if origins != nil {
 			t.Fatal("small query took the large path", n)
 		}

@@ -4,9 +4,10 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/egoist/mygo/ui/editor"
 	"xggit/internal/filebodyview"
 	"xggit/internal/stdreader"
+
+	"github.com/egoist/mygo/ui/editor"
 )
 
 func BenchmarkReaderObservation(b *testing.B) {
@@ -46,6 +47,12 @@ func TestReaderViewMatchesReadOnlyEditor(t *testing.T) {
 	m, err := New(filebodyview.NewDocument(data, patch, doc.Headers()), true)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if _, ok := m.TextSnapshot("unknown"); ok {
+		t.Fatal("unknown side borrowed another document")
+	}
+	if _, ok := (*Model)(nil).TextSnapshot("source"); ok {
+		t.Fatal("unmounted reader returned a document")
 	}
 	for _, target := range []string{"source", "old", "new"} {
 		buffer, _ := m.buffer(target)

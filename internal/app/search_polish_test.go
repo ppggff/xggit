@@ -21,7 +21,7 @@ func TestSearchPolishRecords(t *testing.T) {
 					readRun(t, a, wait, "code.search", historyExample{Query: cmdexec.Text("hello")})
 					p = a.current().current()
 				}
-				key := recordKey(p.repo)
+				key := p.repo.Identity()
 				a.prefs.Searches = map[string][]search.Record{}
 				for i := 0; i < 17; i++ {
 					r := makeSearchRecord(a.current(), p, gitread.Query{Kind: "提交信息", Text: fmt.Sprintf("case-%02d", i)}, false)

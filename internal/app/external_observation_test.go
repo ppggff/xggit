@@ -177,7 +177,7 @@ func TestExternalWorkingRepeatedEditAndFailedReadPreserveBody(t *testing.T) {
 func TestCommentRowsWaitWhileTheRepositoryCannotBeChecked(t *testing.T) {
 	a, p, _ := collaborationFixture(t)
 	s := a.current()
-	p.workingCommentLocations = workingCommentLocations{key: a.workingCommentLocationKey(s, p), rows: map[string]workingcommentread.Location{"one": {Status: "found"}}}
+	p.workingCommentLocations = (workingCommentLocations{}).Updated(a.workingCommentLocationKey(s, p), map[string]workingcommentread.Location{"one": {Status: "found"}}, 1, time.Time{})
 	if a.workingCommentRow(s, p, "one").Status != "found" {
 		t.Fatal("rows of the current state are not shown")
 	}

@@ -128,7 +128,7 @@ func TestReadingConfigurationCommandsRestoreAndRejectPurely(t *testing.T) {
 	}
 	readRun(t, a, wait, "history.filter.add", historyMenuInput{Path: "README.md"})
 	var key string
-	for _, c := range p.timeline.PageFilters(p.Kind(), localeText(nil)) {
+	for _, c := range p.timeline.PageFilters(p.Kind(), english.Text(nil)) {
 		if len(c.Key) > 7 && c.Key[:7] == "filter:" {
 			key = c.Key
 		}

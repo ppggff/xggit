@@ -1,8 +1,11 @@
 package history
 
 import (
+	"slices"
+
 	"xggit/internal/gitread"
 	"xggit/internal/historyread"
+	"xggit/internal/pagekind"
 	"xggit/internal/stdwidgets"
 )
 
@@ -137,4 +140,94 @@ func (s State) PagedPosition(top string, position stdwidgets.ListPosition) (stdw
 		position.Row = i
 	}
 	return position, ok
+}
+
+// DisplayedDetail records which prior reading a traversal may retain.
+// File history following renames must also match the previous tips. Compare
+// the immutable queries without copying either tip list.
+type DisplayedDetail struct {
+	Kind                                     pagekind.Kind
+	Matches, Pending, Partial, SameSelection bool
+}
+
+// DetailSource is an opaque view of the installed immutable query.
+// Its zero value denotes a missing snapshot. No writable page or slice is exposed.
+type DetailSource struct {
+	present, follow bool
+	tips            []string
+}
+
+func (s State) DetailSource() DetailSource {
+	return DetailSource{present: true, follow: s.Follow(), tips: s.query.Tips}
+}
+func (v DisplayedDetail) WithReading(context ReadingContext, current, prior DetailSource) ReadingContext {
+	context.SnapshotReady = prior.present && v.Matches && !v.Pending && !v.Partial && (v.Kind != pagekind.File || !current.follow || slices.Equal(current.tips, prior.tips))
+	context.Preservable = prior.present && v.SameSelection && !v.Pending
+	return context
+}
+
+// RowCheckpoint describes the pending reading at delivery. A replacement
+// traversal can have superseded the reading that originally started the job.
+type RowCheckpoint struct {
+	Selected    []string
+	Commit, Top string
+}
+
+type RowAction uint8
+
+const (
+	KeepDetails RowAction = iota
+	ClearDetails
+	RestoreDetails
+	ChooseCommit
+)
+
+// RowArrival keeps the selected row distinct from the saved viewport.
+// A missing commit may still have a visible top anchor. A negative index
+// leaves that part of the native viewport alone.
+type RowArrival struct {
+	Restore     bool
+	Action      RowAction
+	Center, Top int
+	Initial     gitread.Commit
+}
+
+func (s State) ReceiveRows(advance bool, received int, selected, current string, saved *RowCheckpoint) (State, RowArrival) {
+	change := RowArrival{Center: -1, Top: -1}
+	if advance {
+		if i, ok := s.VisibleRow(selected); ok {
+			s = s.WithRow(i)
+		}
+		return s, change
+	}
+	if saved != nil {
+		change.Restore = true
+		s = s.RestoredSelection(saved.Selected, saved.Commit)
+		if saved.Commit != "" {
+			change.Action = RestoreDetails
+			if i, ok := s.VisibleRow(saved.Commit); ok {
+				s = s.WithRow(i)
+				change.Center = i
+			}
+			if saved.Top != "" {
+				change.Top, _ = s.VisibleRow(saved.Top)
+			}
+			return s, change
+		}
+	}
+	if current != "" {
+		return s, change
+	}
+	if received == 0 {
+		change.Action = ClearDetails
+		return s, change
+	}
+	change.Action = ChooseCommit
+	change.Initial = s.InitialCommit(selected)
+	s = s.Adding(change.Initial.OID)
+	if i, ok := s.VisibleRow(change.Initial.OID); ok {
+		s = s.WithRow(i)
+		change.Center = i
+	}
+	return s, change
 }

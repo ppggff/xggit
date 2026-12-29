@@ -7,6 +7,22 @@ import (
 )
 
 func fileBodyHostSource(r *Report, rel string, file *ast.File) {
+	if rel == "internal/feature/body/pose.go" {
+		auditBodyPose(r, rel, file)
+		return
+	}
+	if rel == "internal/feature/body/events.go" {
+		for _, decl := range file.Decls {
+			fn, ok := decl.(*ast.FuncDecl)
+			if !ok || fn.Name.Name != "SplitValue" {
+				continue
+			}
+			if fn.Body == nil || len(fn.Body.List) != 3 || strings.Join(strings.Fields(nodePublicationText(fn.Body.List[0])), " ") != `if v.SplitPercent == 0 { return "", nil }` || strings.Join(strings.Fields(nodePublicationText(fn.Body.List[1])), " ") != `if values.Disabled || values.Kind != "diff" || layout != 0 { return "", fmt.Errorf("Diff 分隔线来源已变化") }` {
+				r.Violations = append(r.Violations, "file body Diff resize requires current split document: "+rel)
+			}
+		}
+		return
+	}
 	if !application(rel) {
 		return
 	}
@@ -81,7 +97,7 @@ func fileBodyHostSource(r *Report, rel string, file *ast.File) {
 				"consumeFileBodyReport": {"report.Token != f.token", "!f.page.bodySource.native.Owns(report.Mount)", "!f.page.acceptsBodyPose(report)", "report.Scene != f.scene", "report.DocumentID != f.document", "!a.fileBodyFrameValid(f)", "action.Token != original", "f.requests[action.Key]", "a.ExecuteUICommand"},
 				"bindFileBodySource":    {"f.repoLifetime, f.pageLifetime", "a.fileBodyUI.Source(f.scene)"},
 				"fileBodyComponentPose": {"p.bodySource.native.Read()", "p.acceptsBodyPose(report)"},
-				"acceptsBodyPose":       {"p.bodySource.owner != p", "p.bodySourceModel != p.fileBody.Model()", "!p.bodyRepoLifetime.Current()", "!p.bodyPageLifetime.Current()", "!p.bodySource.native.Owns(report.Mount)", "report.Scene != p.bodySource.scene", "report.DocumentID != p.bodySource.document", "report.ReadingVersion != p.bodyReadingVersion", "validFileBodyPose"},
+				"acceptsBodyPose":       {"p.bodySource.owner != p", "p.bodySourceModel != p.fileBody.Model()", "!p.bodyRepoLifetime.Current()", "!p.bodyPageLifetime.Current()", "!p.bodySource.native.Owns(report.Mount)", "report.Scene != p.bodySource.scene", "report.DocumentID != p.bodySource.document", "report.ReadingVersion != p.bodyReadingVersion", "p.fileBody.AcceptsPose(report.Reading, report.ImageX, report.ImageY)"},
 				"publishFileBody":       {"if (plan.execution != nil || result.Failure == nil) && !plan.input.Matches(plan.repo, plan.resources.binding, result) {"},
 				"readSnapshotFileBody":  {"origin.execution != nil", "origin.task != nil", "!a.pageRestoreContinuationCurrent(origin)", "plan.snapshot, plan.resources = origin.snapshot, origin.resources"},
 			}
@@ -100,13 +116,16 @@ func fileBodyHostSource(r *Report, rel string, file *ast.File) {
 				}
 			}
 			resize := strings.Index(body, `a.invokeReadingPresentation(f.page, "layout.resize"`)
-			for _, check := range []string{"if !a.fileBodyFrameValid(f)", `values.Disabled || values.Kind != "diff" || f.model.Options().Layout != 0`} {
+			if resize >= 0 && !strings.Contains(strings.Join(strings.Fields(body), " "), `value, err := feedback.SplitValue(&values, f.model.Options().Layout) if err != nil { return err } r := a.invokeReadingPresentation(f.page, "layout.resize", "button", splitInput{Panel: "diff-sides", Value: value})`) {
+				issue("Diff resize ignores checked value or error")
+			}
+			for _, check := range []string{"if !a.fileBodyFrameValid(f)", "value, err := feedback.SplitValue(&values, f.model.Options().Layout)"} {
 				if at := strings.LastIndex(body, check); resize >= 0 && (at < guard || guard < 0 || at > resize) {
 					issue("Diff resize requires current split document")
 				}
 			}
 		}
-		if rel == "internal/app/filebody_reading.go" && slices.Contains([]string{"captureBodyComponentPose", "installBodyComponentPose", "mergeBodyPose"}, fn.Name.Name) {
+		if rel == "internal/app/filebody_reading.go" && slices.Contains([]string{"captureBodyComponentPose", "installBodyComponentPose"}, fn.Name.Name) {
 			ast.Inspect(fn.Body, func(n ast.Node) bool {
 				switch x := n.(type) {
 				case *ast.AssignStmt:
@@ -117,7 +136,7 @@ func fileBodyHostSource(r *Report, rel string, file *ast.File) {
 						}
 					}
 				case *ast.CallExpr:
-					if !slices.Contains([]string{"p.fileBodyComponentPose", "p.installBodyComponentPose", "p.mergeBodyPose", "p.fileBody.Reading", "p.fileBody.Model", "p.fileBody.At", "p.hasSource", "p.hasDiff", "readingcontrol.Placed", "p.fileBody.WithReading"}, callName(x.Fun)) {
+					if !slices.Contains([]string{"p.fileBodyComponentPose", "p.installBodyComponentPose", "p.fileBody.WithPose"}, callName(x.Fun)) {
 						issue("primitive capture calls unbounded helper")
 					}
 				case *ast.FuncLit, *ast.GoStmt:
@@ -126,5 +145,40 @@ func fileBodyHostSource(r *Report, rel string, file *ast.File) {
 				return true
 			})
 		}
+	}
+}
+
+// A native placement may replace coordinates and selections only. Keep
+// the old primitive call restrictions on both sides of the package boundary.
+func auditBodyPose(r *Report, rel string, file *ast.File) {
+	issue := func(reason string) { r.Violations = append(r.Violations, "file body "+reason+": "+rel) }
+	for _, decl := range file.Decls {
+		fn, ok := decl.(*ast.FuncDecl)
+		if !ok {
+			continue
+		}
+		switch fn.Name.Name {
+		case "WithPose", "ReadingAt":
+		default:
+			continue
+		}
+		ast.Inspect(fn.Body, func(n ast.Node) bool {
+			switch x := n.(type) {
+			case *ast.AssignStmt:
+				for _, lhs := range x.Lhs {
+					name := nodePublicationText(lhs)
+					if !slices.Contains([]string{"s", "s.pose", "v", "value", "value.Code", "value.Diff.Sides[i]", "value.Diff.Y", "value.Diff.OldActive", "value.Diff.Selected", "value.Diff.HasSelection"}, name) {
+						issue("primitive placement writes business state")
+					}
+				}
+			case *ast.CallExpr:
+				if !slices.Contains([]string{"s.At", "s.ReadingAt", "s.Reading", "s.model.HasPatch", "s.model.HasSource", "readingcontrol.Placed"}, callName(x.Fun)) {
+					issue("primitive placement calls unbounded helper")
+				}
+			case *ast.FuncLit, *ast.GoStmt:
+				issue("primitive placement hides authority")
+			}
+			return true
+		})
 	}
 }

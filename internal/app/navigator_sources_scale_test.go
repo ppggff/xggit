@@ -110,8 +110,8 @@ func TestNavigatorPublishedPrefixesAndOverlappingWindows(t *testing.T) {
 			for _, cat := range []string{"全部", "提交", "最近", "收藏"} {
 				want := testNavigator(s, q, cat, all, navigatorCommitSource{})
 				got := testNavigator(s, q, cat, list, h)
-				want = want.Refresh(navigatorContext(want.Context()), localeText([]string{"en"}))
-				got = got.Refresh(navigatorContext(got.Context()), localeText([]string{"en"}))
+				want = want.Refresh(navigatorContext(want.Context()), english.Text([]string{"en"}))
+				got = got.Refresh(navigatorContext(got.Context()), english.Text([]string{"en"}))
 				if got.Total() != want.Total() || got.SelectedID() != want.SelectedID() || got.Row() != want.Row() || !reflect.DeepEqual(got.Matches(), want.Matches()) {
 					t.Fatal("rank changed", q, cat)
 				}

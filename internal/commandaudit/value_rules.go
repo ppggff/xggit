@@ -56,6 +56,10 @@ func valueRules(rel string) bool {
 // valueRulesSource keeps them to values: they cannot reach files, programs,
 // the application or what is drawn.
 func valueRulesSource(r *Report, rel string, file *ast.File) {
+	if rel == "internal/preferencefile/load.go" {
+		sharedSource(r, rel, file, map[string][]string{"encoding/json": {"Unmarshal"}, "os": {"Getenv", "ReadFile", "UserConfigDir"}, "path/filepath": {"Join"}, "slices": {"Clone"}, "xggit/internal/bookmark": {"Bookmark"}, "xggit/internal/preferences": {"Defaults"}})
+		return
+	}
 	if !valueRules(rel) {
 		return
 	}

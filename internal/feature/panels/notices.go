@@ -193,3 +193,12 @@ func (n State) Observe(application, open, export, path string, now time.Time, id
 	}
 	return n
 }
+
+// ApplicationError reads a recovery warning ahead of a transient command
+// error, without adding either to the notification history.
+func (n State) ApplicationError(message string) string {
+	if n.workspaceError != "" {
+		return n.workspaceError
+	}
+	return message
+}

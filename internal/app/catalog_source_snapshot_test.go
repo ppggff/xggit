@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"testing"
+	"xggit/internal/feature/catalog"
 	undostack "xggit/internal/feature/undo"
 
 	"xggit/internal/cmdkernel"
@@ -32,7 +33,10 @@ func TestCatalogSourceReadingWorktreeChoiceKeepsOtherPagesRawAndInversePayloads(
 		t.Fatal(err)
 	}
 	before := cmdkernel.Key(saved)
-	v, err := prepareCatalogSourceReading(saved, &newRepo)
+	proposed, v, err := prepareCatalogSourceReading(saved, historyread.Repository{Repo: &newRepo})
+	if err == nil && (proposed == nil || proposed.repo != &newRepo) {
+		t.Fatal("wrong prepared session")
+	}
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -50,7 +54,10 @@ func TestCatalogSourceReadingNewWorktreeKeepsOldMainAndCanonicalPages(t *testing
 	saved := savedSession{Path: p.repo.Location(), Pages: []savedPage{pageSnapshot(p)}, Active: 0}
 	r := *p.repo
 	r.Path = p.repo.Path + "/new-source-worktree"
-	v, err := prepareCatalogSourceReading(saved, &r)
+	proposed, v, err := prepareCatalogSourceReading(saved, historyread.Repository{Repo: &r})
+	if err == nil && (proposed == nil || proposed.repo != &r) {
+		t.Fatal("wrong prepared session")
+	}
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -92,7 +99,7 @@ func TestCatalogSourceInstallationProposalKeepsLiveIdentityOrSeparateSourceReadi
 			if err != nil {
 				t.Fatal(err)
 			}
-			ref, err := v.change.Observed(catalogFound(prepared.Repo))
+			ref, err := v.change.Observed(catalog.Discovery(prepared.Repo))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -105,7 +112,7 @@ func TestCatalogSourceInstallationProposalKeepsLiveIdentityOrSeparateSourceReadi
 				t.Fatal("proposal published or mixed source identity")
 			}
 			if kind == "different-source" {
-				reading, ok := plan.state.SourceReadings[catalogSessionKey(base)]
+				reading, ok := plan.state.SourceReadings[catalog.SessionKey(base)]
 				if plan.reused || plan.target == s || len(plan.retired) != 1 || !ok || reading.Pages[0].Inputs.Text != p.timeline.Draft().Text() || !reflect.DeepEqual(reading.Undo, undostack.SaveEntries(s.undo.Entries(false))) || plan.target.current().timeline.Draft().Text() == p.timeline.Draft().Text() {
 					t.Fatal("separate source inherited or discarded original reading")
 				}

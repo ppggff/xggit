@@ -24,7 +24,7 @@ func TestCollaborationFileCompletionProtectsLateInput(t *testing.T) {
 			t.Run(route+"/"+name, func(t *testing.T) {
 				a, p, wait := collaborationFixture(t)
 				readRun(t, a, wait, "file.select", fileSelectionInput{Path: "other.txt"})
-				anchor, err := collaborationLineAnchor(p, "new", 1, 1)
+				anchor, err := discussionContent(p).Line("new", 1, 1)
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -173,7 +173,7 @@ func TestCollaborationAsyncPagePublication(t *testing.T) {
 func TestCollaborationAsyncSaveFailureAndRetry(t *testing.T) {
 	a, p, wait := collaborationFixture(t)
 	readRun(t, a, wait, "file.select", fileSelectionInput{Path: "other.txt"})
-	anchor, err := collaborationLineAnchor(p, "new", 1, 1)
+	anchor, err := discussionContent(p).Line("new", 1, 1)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -241,7 +241,7 @@ func TestCollaborationAsyncSaveFailureAndRetry(t *testing.T) {
 func TestCollaborationPendingSameTargetKeepsEditor(t *testing.T) {
 	a, p, wait := collaborationFixture(t)
 	readRun(t, a, wait, "file.select", fileSelectionInput{Path: "other.txt"})
-	anchor, err := collaborationLineAnchor(p, "new", 1, 1)
+	anchor, err := discussionContent(p).Line("new", 1, 1)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -332,7 +332,7 @@ func TestCollaborationWorkingReadRetainsFrozenDraft(t *testing.T) {
 				anchor := collaborationAnchor(p)
 				if inline {
 					var err error
-					anchor, err = collaborationLineAnchor(p, "new", 1, 1)
+					anchor, err = discussionContent(p).Line("new", 1, 1)
 					if err != nil {
 						t.Fatal(err)
 					}
@@ -386,4 +386,9 @@ func TestCollaborationWorkingReadRetainsFrozenDraft(t *testing.T) {
 		}
 	}
 
+}
+
+// Test shorthand for the editor key used by line and commit fixtures.
+func anchorEditor(anchor collaboration.Anchor) string {
+	return collaboration.AnchorEditor(anchor)
 }

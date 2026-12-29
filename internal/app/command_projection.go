@@ -5,13 +5,13 @@ package app
 
 import (
 	"fmt"
-	"xggit/internal/feature/body"
-	"xggit/internal/feature/palette"
 
 	"xggit/internal/cmdkernel"
 	"xggit/internal/commanddefs"
 	"xggit/internal/commandview"
+	"xggit/internal/feature/body"
 	"xggit/internal/feature/keyboard"
+	"xggit/internal/feature/palette"
 
 	"github.com/egoist/mygo/ui"
 )
@@ -81,15 +81,7 @@ func (a *App) commandProjection(c *ui.Context, library bool) commandFrame {
 		f.session = a.commandPanel.Session()
 		a.projectCommandPanel(c, &f, &values)
 	}
-	if library {
-		for id, ed := range a.commandBook.texts {
-			if a.commandBook.HasDraft(id) && ed != nil && ed.index != nil {
-				values.LiveBodies = append(values.LiveBodies, fmt.Sprintf("%s:definition:%s", a.commandRun(), ed.lifetime))
-			}
-		}
-	} else if f.output != nil {
-		values.LiveBodies = []string{fmt.Sprintf("%s:command-output:%s", a.commandRun(), f.output.lifetime)}
-	}
+	values.LiveBodies = palette.LiveBodies(f.run, library, a.commandBook.Book, a.commandBook.texts, f.output, func(doc *commandText) (string, bool) { return doc.lifetime, doc.index != nil })
 	icons := []commandview.Icon{}
 	for _, name := range palette.IconNames() {
 		color := paint.Control(name)

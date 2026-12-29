@@ -87,7 +87,7 @@ func historyHostSource(r *Report, rel string, file *ast.File) {
 		body := nodePublicationText(fn.Body)
 		required := map[string][]string{
 			"bindHistoryCommands":            {"historycommand.Bind(bridge.selectIntent, bridge.describeMenu, bridge.chooseMenu)"},
-			"installHistoryComponentReading": {"!a.historyFrameValid(frame)", "report.Scene != frame.scene", "reading.Rows != p.timeline.ReadingRowsToken(p.commandInstance)", "reading.Rows != model.Reading.Rows", "historyProjectionToken(p) != model.Projection", "List: p.historyReadingVersion", "Graph: p.historyGraphReadingVersion", "Conditions: p.historyConditionReadingVersion", `versions.Accept(model.Reading, reading, frame.model.Count(), model.ComparisonView != "", report.GraphViewport, p.historyFindReveal, p.historyRevealSerial)`, "if accepted.List", "if accepted.Graph", "if accepted.Conditions", "if accepted.Reveal", "if accepted.Viewport"},
+			"installHistoryComponentReading": {"!a.historyFrameValid(frame)", "report.Scene != frame.scene", "Projection: historyProjectionToken(p)", "Instance: p.commandInstance", "FindReveal: p.historyFindReveal", "RevealSerial: p.historyRevealSerial", "List: p.historyReadingVersion", "Graph: p.historyGraphReadingVersion", "Conditions: p.historyConditionReadingVersion", "accepted := p.timeline.AcceptFrame(frame.model, current, report.Reading, report.GraphViewport, p.restoreUnfinished)", "if accepted.List || accepted.Graph || accepted.Conditions", "p.timeline = p.timeline.WithLivePose(report.Reading, accepted)", "if accepted.Reveal", "if accepted.Viewport"},
 			"historyFrameValid":              {"a.current() == frame.owner", "frame.owner.commandEpoch == frame.epoch", "frame.owner.current() == frame.page", "frame.page.commandInstance == frame.instance", "a.commandRun() == frame.run"},
 			"selectIntent":                   {`intent.Source != "button" && intent.Source != "menu"`, "!b.valid()", "intent.Sequence == 0", "intent.Projection != historyProjectionToken(b.frame.page)", "intent.Base != historySelectionToken(b.frame.page)", "b.selections[intent.Sequence]", "history.SelectionArgs(intent)", "args.Repository, args.Page = b.frame.ownerKey, b.frame.page.ID()", `ID: "history.select"`, "history.SelectionReceipt(intent.Sequence, executed,", "return historySelectionToken(b.frame.page)", "return b.app.historyFrameValid(b.frame)", "return b.finishSelection(intent, result)"},
 			"describeMenu":                   {"!b.valid()", "b.frame.rows.Index(request.Row)", "history.ColumnItems(", "b.scopes[scope] = history.OfferMenu(b.expected, historySelectionToken(b.frame.page), items)"},
@@ -241,17 +241,40 @@ func historyPoseSource(r *Report, rel string, file *ast.File) {
 		}
 		body := nodePublicationText(fn.Body)
 		switch fn.Name.Name {
+		case "AcceptFrame":
+			if fn.Body == nil || len(fn.Body.List) != 5 {
+				issue("original command or receipt guard missing")
+				continue
+			}
+			for i, expected := range []string{
+				"projection, comparing, model := frame.ReadingIdentity()",
+				"if current.Projection != projection || reading.Rows != model.Rows || !comparing && reading.Rows != s.ReadingRowsToken(current.Instance) {\n\treturn AcceptedReading{}\n}",
+				"count := frame.Count()",
+				"if count == 0 && restoring() {\n\treturn AcceptedReading{}\n}",
+				"return current.Versions.Accept(model, reading, count, comparing, viewport, current.FindReveal, current.RevealSerial)",
+			} {
+				if nodePublicationText(fn.Body.List[i]) != expected {
+					issue("original command or receipt guard missing")
+				}
+			}
 		case "Accept":
 			for _, guard := range []string{"reading.Version == model.Version", "reading.Version == versions.List", "reading.GraphVersion == model.GraphVersion", "reading.GraphVersion == versions.Graph", "reading.ConditionVersion == model.ConditionVersion", "reading.ConditionVersion == versions.Conditions", "position.Row >= 0", "position.Row < max(1, count)", "viewstate.ValidCoordinate(position.Offset)", "viewstate.ValidCoordinate(float64(viewport))", "viewstate.ValidCoordinate(float64(reading.GraphX))", "viewstate.ValidCoordinate(float64(reading.ConditionX))", "viewstate.ValidCoordinate(float64(reading.ConditionY))", "if comparing", "reading.RevealSerial == findReveal", "reading.RevealSerial == serial"} {
 				if !strings.Contains(body, guard) {
 					issue("original command or receipt guard missing")
 				}
 			}
-		case "WithFinalPose":
+		case "WithFinalPose", "WithLivePose":
 			allowed := map[string]string{
 				"native.Version == versions.List":                "s = s.WithPosition(native.Position)",
 				"native.GraphVersion == versions.Graph":          "s = s.WithGraphX(native.GraphX)",
 				"native.ConditionVersion == versions.Conditions": "s = s.WithConditionX(native.ConditionX).WithConditionY(native.ConditionY)",
+			}
+			if fn.Name.Name == "WithLivePose" {
+				allowed = map[string]string{
+					"accepted.List":       "s = s.WithPosition(reading.Position)",
+					"accepted.Graph":      "s = s.WithGraphX(reading.GraphX)",
+					"accepted.Conditions": "s = s.WithConditionX(reading.ConditionX).WithConditionY(reading.ConditionY)",
+				}
 			}
 			if fn.Body == nil || len(fn.Body.List) != 4 {
 				issue("release primitive writes business state")

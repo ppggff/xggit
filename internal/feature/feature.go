@@ -145,17 +145,9 @@ type Start struct {
 	Release func()           // drops what the intent holds once the command ends
 }
 
-// Reader is an intent whose command goes on reading after Apply. Before a
-// result is installed, TaskGuard describes what it still belongs to.
-type Reader interface {
-	TaskGuard(generation uint64) cmdkernel.Guard
-}
-
-// Transient is an intent that can stay out of the operation history, which would
-// keep what the user has typed.
-type Transient interface {
-	Transient() bool
-}
+// Reader and Transient declare the task and record contracts of a prepared intent.
+type Reader = cmdexec.Reader
+type Transient = cmdexec.Transient
 
 // Described is an intent whose arguments decide what the operation history calls
 // it, instead of the Action of its command.

@@ -30,7 +30,7 @@ func decodeSessionUndo(v *workspacesnapshot.AppSavedSession, out *savedSession) 
 // The candidate is detached. Saving it cannot advance the live stacks or
 // claim that an inverse receipt already exists.
 func (s *session) capturePendingUndo(next *savedSession, cmd undoCommand) {
-	candidate := &session{undo: undo.FromStacks[undoCommand](loadUndo(next.Undo), loadUndo(next.Redo)), undoRun: undoRuntime{busy: s.undoRun.busy}}
+	candidate := &session{undo: undo.FromStacks[undoCommand](loadUndo(next.Undo), loadUndo(next.Redo)), undoRun: undoRuntime{progress: s.undoRun.progress.ForCheckpoint()}}
 	candidate.pushUndo(cmd)
 	stacks := candidate.undo.Save()
 	next.Undo, next.Redo = undo.SaveEntries(stacks.Undo), undo.SaveEntries(stacks.Redo)

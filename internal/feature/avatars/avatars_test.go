@@ -71,3 +71,36 @@ func TestColorsStayReadable(t *testing.T) {
 		}
 	}
 }
+
+func TestAuthorRequestsBoundToRepositoryAndVisibleWindow(t *testing.T) {
+	repo := &gitread.Repo{Path: "/first"}
+	current := Authors{}.At(repo.Location())
+	if v := current.Request(false, true, repo); v.Read || !v.Stop || v.Reset {
+		t.Fatal(v)
+	}
+	if v := current.Request(true, false, nil); v.Read || v.Stop || v.Reset {
+		t.Fatal(v)
+	}
+	if v := current.Request(true, false, repo); !v.Read || v.Reset || v.Stop {
+		t.Fatal(v)
+	}
+	if v := current.Request(true, true, &gitread.Repo{Path: "/second"}); !v.Reset || v.Location != "/second" {
+		t.Fatal(v)
+	}
+	var rows []int
+	read := func(i int) gitread.Commit { rows = append(rows, i); return gitread.Commit{} }
+	for range Visible(-2, 200, read) {
+	}
+	if len(rows) != Rows || rows[0] != 0 || rows[Rows-1] != Rows-1 {
+		t.Fatal(rows)
+	}
+	rows = nil
+	for range Visible(198, 200, read) {
+		break
+	}
+	for range Visible(201, 200, read) {
+	}
+	if len(rows) != 1 || rows[0] != 198 {
+		t.Fatal(rows)
+	}
+}

@@ -6,12 +6,14 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/egoist/mygo/ui"
 	"xggit/internal/connectionui"
 	"xggit/internal/connectionview"
+	"xggit/internal/managementview"
 	"xggit/internal/settingsui"
 	"xggit/internal/settingsview"
 	"xggit/internal/viewui"
+
+	"github.com/egoist/mygo/ui"
 )
 
 type Labels struct {
@@ -24,12 +26,6 @@ type Labels struct {
 	CLINone, CLIRead, CLICollaborate                                     string
 }
 
-type DraftRow struct{ ID, Target, Origin, Title, Body, Preview, Updated, Version, RepoName, RepoLocation string }
-type GrantRow struct {
-	ID, Name, Mode, CLIAccess, Repositories, Version string
-	Disabled                                         bool
-}
-type RepositoryRow struct{ ID, Name, Location string }
 type Model struct {
 	NoDraftHover                                                     bool
 	MenuToken, Section, Location, OwnerKey, Message, Secret, Problem string
@@ -38,9 +34,9 @@ type Model struct {
 	Labels                                                           Labels
 	Settings                                                         settingsview.Snapshot
 	Catalog                                                          connectionview.Snapshot
-	Drafts                                                           []DraftRow
-	Grants                                                           []GrantRow
-	Repositories                                                     []RepositoryRow
+	Drafts                                                           []managementview.DraftRow
+	Grants                                                           []managementview.GrantRow
+	Repositories                                                     []managementview.RepositoryRow
 }
 
 type Report struct {
@@ -196,7 +192,7 @@ func listButton(c *ui.Context, title, subtitle string, selected bool) bool {
 	return button.Clicked()
 }
 
-func draftRow(c *ui.Context, m Model, d DraftRow, r *Report, narrow bool) {
+func draftRow(c *ui.Context, m Model, d managementview.DraftRow, r *Report, narrow bool) {
 	confirm := ui.Local(c.Root(), "management-discard/"+m.OwnerKey+"/"+d.ID+"/"+d.Version, func() bool { return false })
 	row := ui.Column(c).FillWidth().Gap(5).Padding(6, 6).Radius(4)
 	if row.FocusWithin() || !m.NoDraftHover && row.Hovered() {
@@ -331,7 +327,7 @@ func grantList(c *ui.Context, m Model, r *Report, width float32) {
 		}
 		ui.Scroll(c.Key("rights/" + m.SelectedClient)).Grow(1).MinWidth(0).FillHeight().Children(func() {
 			ui.Column(c).FillWidth().Gap(8).Justify(ui.Start).Children(func() {
-				i := slices.IndexFunc(m.Grants, func(g GrantRow) bool { return g.ID == m.SelectedClient })
+				i := slices.IndexFunc(m.Grants, func(g managementview.GrantRow) bool { return g.ID == m.SelectedClient })
 				if i >= 0 {
 					clientScope(c.Key(m.SelectedClient), m, m.Grants[i], r, narrow)
 				}
@@ -340,7 +336,7 @@ func grantList(c *ui.Context, m Model, r *Report, width float32) {
 	})
 }
 
-func clientScope(c *ui.Context, m Model, g GrantRow, r *Report, narrow bool) {
+func clientScope(c *ui.Context, m Model, g managementview.GrantRow, r *Report, narrow bool) {
 	d := ui.Local(c.Root(), "management-scope/"+m.OwnerKey+"/"+g.ID+"/"+g.Version, func() scopeDraft {
 		return scopeDraft{mode: g.Mode, access: g.CLIAccess, repos: strings.Fields(g.Repositories)}
 	})

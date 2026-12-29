@@ -3,8 +3,6 @@ package app
 // Cross-feature coordination. Publish the prepared panel changes on the initiating execution.
 
 import (
-	"xggit/internal/feature/panels"
-
 	"fmt"
 	"time"
 
@@ -13,6 +11,7 @@ import (
 	"xggit/internal/feature"
 	"xggit/internal/feature/catalog"
 	"xggit/internal/feature/logs"
+	"xggit/internal/feature/panels"
 )
 
 type auxiliaryIntent struct {
@@ -25,7 +24,6 @@ type auxiliaryIntent struct {
 	changed        bool
 	swap           func()
 	validate       func() error
-	afterApply     func()
 	persist        func() error
 }
 
@@ -33,7 +31,7 @@ func auxiliaryOf(e *cmdexec.Execution) *auxiliaryIntent { return cmdexec.ValueOf
 
 func (a *App) commandFormState() UICommandFormState { return a.commandPanel.Summary(a.commandRun()) }
 func (a *App) panelAux(panel string) (*feature.PanelSummary, error) {
-	v := &feature.PanelSummary{Panel: panel}
+	var v *feature.PanelSummary
 	switch panel {
 	case "activity":
 		x := a.activity.State.PanelSummary()
@@ -49,31 +47,25 @@ func (a *App) panelAux(panel string) (*feature.PanelSummary, error) {
 		x := a.logs.PanelSummary()
 		v = &x
 	case "settings":
-		s := a.settings.State
-		v.Visible, v.Mode, v.Key, v.SettingsSession = s.Open(), a.management.Section(), s.Key(a.tr), s.Session()
-		v.ProbeGeneration, v.ProbeRunning = a.connections.SettingsProbe()
+		generation, running := a.connections.SettingsProbe()
+		v = a.settings.State.WindowFact(a.management.Section(), a.tr, generation, running)
 	case "ssh":
-		s := a.connections.State
-		v.Visible, v.Session, v.Key = s.Open(), s.Session(), cmdkernel.Key(s.Form())
+		v = a.connections.State.WindowFact()
 	case "message":
 		x := a.messagePanel.Fact()
 		v = &x
 	case "operations":
-		v.Visible, v.Session = a.operations.State.Open(), a.operations.State.Session()
+		v = a.operations.State.WindowFact()
 	case "updates":
-		v.Visible, v.Session = a.updates.State.Open(), a.updates.State.Session()
-		v.Key = cmdkernel.Key(a.updates.State.Transaction())
+		v = a.updates.State.WindowFact()
 	case "about":
-		v.Visible, v.Session = a.about.state.Open(), a.about.state.Session()
+		v = a.about.state.WindowFact()
 	case "navigator":
-		v.Visible = a.navigator.Open()
+		v = a.navigator.WindowFact()
 	case "notification":
-		active := a.notices.Active(time.Now())
-		v.Key, v.Visible = active.ID, active.ID != ""
+		v = a.notices.NoticeSummary(time.Now())
 	case "export-notice":
-		v.Visible = a.exports.State.Path() != ""
-		v.Key = cmdkernel.Key(a.exports.State.Path())
-		v.Bytes = len(a.exports.State.Path())
+		v = panels.ExportSummary(a.exports.State.Path())
 	default:
 		return nil, fmt.Errorf("辅助面板无效")
 	}
@@ -83,32 +75,16 @@ func (a *App) resolvePanelClose(args panels.CloseRequest) (*auxiliaryIntent, err
 	if a.closing {
 		return nil, fmt.Errorf("应用正在关闭")
 	}
-	if args.Panel == "diagnostics" {
+	switch args.Panel {
+	case "diagnostics":
 		h := a.logsHost()
-		closing, err := logs.CloseConsole(h, args.ProjectionToken)
-		if err != nil {
-			return nil, err
-		}
-		step, err := feature.NewStep(h, closing)
-		if err != nil {
-			return nil, err
-		}
-		return &auxiliaryIntent{step: step, after: step.Target}, nil
-	}
-	if args.Panel == "catalog" {
+		change, err := logs.CloseConsole(h, args.ProjectionToken)
+		return panelStep[logs.Host](h, change, err)
+	case "catalog":
 		h := a.catalogHost()
-		closing, err := catalog.Close(h, args.ProjectionToken)
-		if err != nil {
-			return nil, err
-		}
-		step, err := feature.NewStep(h, closing)
-		if err != nil {
-			return nil, err
-		}
-		return &auxiliaryIntent{step: step, after: step.Target}, nil
+		change, err := catalog.Close(h, args.ProjectionToken)
+		return panelStep[catalog.Host](h, change, err)
 	}
-	v := &auxiliaryIntent{swap: func() {}}
-
 	if args.Panel == "message" {
 		a.captureMessageComponentPose()
 	}
@@ -116,27 +92,15 @@ func (a *App) resolvePanelClose(args panels.CloseRequest) (*auxiliaryIntent, err
 	if err != nil {
 		return nil, err
 	}
-	if args.Panel == "notification" && (!before.Visible || args.ProjectionToken == "" || args.ProjectionToken != before.Key) {
-		return nil, fmt.Errorf("原通知已变化")
+	plan, err := args.Prepare(before, panels.CloseContext{
+		Active: func() panels.Record { return a.notices.Active(time.Now()) }, AboutToken: a.aboutToken,
+		ClosedSSH: func() string { return a.connections.State.ClosedKey() }, Text: a.tr,
+	})
+	if err != nil {
+		return nil, err
 	}
-	if args.Panel == "about" && args.ProjectionToken != "" && args.ProjectionToken != a.aboutToken() {
-		return nil, fmt.Errorf("%s", a.tr("原关于面板已变化"))
-	}
-	if args.Panel == "export-notice" && args.ProjectionToken != "" {
-		if active := a.notices.Active(time.Now()); active.Kind != "exported" || active.ID != args.ProjectionToken {
-			return nil, fmt.Errorf("原通知已变化")
-		}
-	}
-	sshKey := ""
-	if args.Panel == "ssh" && before.Visible {
-		form := a.connections.State.Form()
-		form.Open = false
-		sshKey = cmdkernel.Key(form)
-	}
-	after := args.Closed(*before, sshKey)
-	feature.PanelFact.Set(&v.before, before)
-	feature.PanelFact.Set(&v.after, &after)
-	v.kind, v.changed = "panel.closed", *before != after
+	after := plan.Next
+	v := &auxiliaryIntent{before: plan.Before, after: plan.After, kind: "panel.closed", changed: plan.Modified}
 	v.swap = func() {
 		switch args.Panel {
 		case "activity":
@@ -145,9 +109,7 @@ func (a *App) resolvePanelClose(args panels.CloseRequest) (*auxiliaryIntent, err
 			a.dismissCommandWindow(args.Panel, after.Session)
 		case "ssh":
 			a.stopSSHWindow()
-			form := a.connections.State.Form()
-			form.Open = false
-			a.setSSHWindow(form, after.Session)
+			a.setSSHWindow(a.connections.State.ClosedForm(), after.Session)
 		case "settings":
 			a.connections.StopSettings()
 			a.dismissSettingsWindow(after.SettingsSession)
@@ -165,8 +127,8 @@ func (a *App) resolvePanelClose(args panels.CloseRequest) (*auxiliaryIntent, err
 		case "notification":
 			a.dismissNotice(before.Key)
 		case "export-notice":
-			if args.ProjectionToken != "" {
-				a.readNotice(args.ProjectionToken)
+			if plan.ReadNotice != "" {
+				a.readNotice(plan.ReadNotice)
 			}
 			a.acknowledgeExport()
 			a.exported("")
@@ -175,69 +137,39 @@ func (a *App) resolvePanelClose(args panels.CloseRequest) (*auxiliaryIntent, err
 	return v, nil
 }
 func (a *App) beginAuxiliary(v *auxiliaryIntent) (feature.Start, error) {
-	plan := feature.Start{Target: v.after}
-	if v.step != nil {
-		plan.Guard = v.step.Guard
-	}
-	plan.Release = func() {
-		v.swap = nil
-		v.messageRead = nil
-		v.validate = nil
-		v.afterApply = nil
-		v.persist = nil
-		v.panelOpen = nil
-		if v.step != nil && v.step.Release != nil {
-			v.step.Release()
-		}
-		v.step = nil
+	plan := v.step.Companion(v.after, func() {
 		if p := v.catalogClosure; p != nil {
 			p.change = nil
 			p.targets = nil
 		}
-		v.catalogClosure = nil
-		// A target may point at a field inside a prepared plan. Clear both
-		// descriptors too; interior pointers must not retain draft maps/closures.
-		v.before, v.after = cmdkernel.Target{}, cmdkernel.Target{}
-	}
+		// Clear interior pointers as well as callbacks and all live owners.
+		*v = auxiliaryIntent{kind: v.kind, changed: v.changed}
+	})
 	return plan, nil
 }
 func (a *App) applyAuxiliary(e *cmdexec.Execution) error {
-	if catalogClosureCommand(e.Result.CommandID) && (auxiliaryOf(e) == nil || auxiliaryOf(e).catalogClosure == nil) {
+	v := auxiliaryOf(e)
+	if catalog.ClosureCommand(e.Result.CommandID) && (v == nil || v.catalogClosure == nil) {
 		return fmt.Errorf("缺少正式目录关闭合同")
 	}
 	if !e.Kernel.Running() {
 		return fmt.Errorf("命令已结束")
 	}
-	if v := auxiliaryOf(e); v.step != nil {
+	switch {
+	case v.step != nil:
 		return applyStep(e, v)
+	case v.catalogClosure != nil:
+		return a.applyCatalogClosure(e, v.catalogClosure)
+	case v.panelOpen != nil:
+		return a.applyPanelOpen(e, v.panelOpen)
+	case v.messageRead != nil:
+		return a.loadMessageIntent(e, v)
 	}
-	if v := auxiliaryOf(e).catalogClosure; v != nil {
-		return a.applyCatalogClosure(e, v)
-	}
-	if v := auxiliaryOf(e).panelOpen; v != nil {
-		return a.applyPanelOpen(e, v)
-	}
-	if auxiliaryOf(e).messageRead != nil {
-		return a.loadMessageIntent(e, auxiliaryOf(e))
-	}
-	if err := a.publishAuxiliary(e, auxiliaryOf(e)); err != nil {
+	if err := a.publishAuxiliary(e, v); err != nil {
 		return err
 	}
 	form := commandFormFor(e.Result.CommandID)
-	if form.closesCommands {
-		if err := a.coordinatePanelClose(e, "commands"); err != nil {
-			return err
-		}
-	}
-	if form.opensNavigator {
-		if err := a.coordinatePanelClose(e, "command-library"); err != nil {
-			return err
-		}
-	}
-	if start := auxiliaryOf(e).afterApply; start != nil {
-		start()
-	}
-	return nil
+	return panels.CloseAfter(form.closesCommands, form.opensNavigator, func(panel string) error { return a.coordinatePanelClose(e, panel) })
 }
 
 // Internal coordination contributes application effects to the existing
@@ -285,4 +217,17 @@ func (a *App) coordinatePanelClose(e *cmdexec.Execution, panel string) error {
 		e.Fail("coordination_failed", err.Error())
 	}
 	return err
+}
+
+// panelStep keeps the owning feature's typed preparation, guard and
+// release on the original execution. No independent close is submitted.
+func panelStep[H feature.Host](host H, change feature.Intent[H], err error) (*auxiliaryIntent, error) {
+	if err != nil {
+		return nil, err
+	}
+	step, err := feature.NewStep(host, change)
+	if err != nil {
+		return nil, err
+	}
+	return &auxiliaryIntent{step: step, after: step.Target}, nil
 }

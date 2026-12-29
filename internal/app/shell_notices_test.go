@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"xggit/internal/operation"
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/shellui"
@@ -99,7 +100,7 @@ func TestShellTransientNoticeExpiresWithoutArchivingAndKeepsLegacyHistory(t *tes
 	ensureUndoStorage(t, a)
 	tester := ui.NewTester(a.shellView, 1100, 720)
 	a.notices = a.notices.Restore([]notificationRecord{{ID: "legacy-copy", Kind: "copied", At: tester.Now()}})
-	a.notices = a.notices.Feedback("copied", "", tester.Now(), newCommandRequestID)
+	a.notices = a.notices.Feedback("copied", "", tester.Now(), operation.Token)
 	tester.Frame()
 	if _, ok := tester.Find("已复制"); !ok {
 		t.Fatal("feedback not visible")
@@ -242,7 +243,7 @@ func TestShellNotificationCopyFeedbackWithEmptyHistory(t *testing.T) {
 	if err := tester.Click("通知记录"); err != nil {
 		t.Fatal(err)
 	}
-	a.notices = a.notices.Feedback("copied", "", tester.Now(), newCommandRequestID)
+	a.notices = a.notices.Feedback("copied", "", tester.Now(), operation.Token)
 	tester.Frame()
 	if !tester.HasText("暂无通知记录") || !tester.HasText("已复制") {
 		t.Fatal("copy feedback or empty history did not display")
@@ -306,6 +307,6 @@ func TestShellNotificationHistoryClosesOnOutsideClick(t *testing.T) {
 
 func recordNotice(a *App, kind, message string, now time.Time) notificationRecord {
 	var entry notificationRecord
-	a.notices, entry = a.notices.WithRecord(notificationRecord{ID: newCommandRequestID(), Kind: kind, Message: message, At: now})
+	a.notices, entry = a.notices.WithRecord(notificationRecord{ID: operation.Token(), Kind: kind, Message: message, At: now})
 	return entry
 }

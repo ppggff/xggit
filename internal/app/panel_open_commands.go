@@ -6,13 +6,14 @@ package app
 import (
 	"fmt"
 	"slices"
-	"xggit/internal/feature/panels"
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature"
 	"xggit/internal/feature/catalog"
 	"xggit/internal/feature/connections"
+	"xggit/internal/feature/panels"
+	"xggit/internal/feature/updates"
 	"xggit/internal/operation"
 	"xggit/internal/preferences"
 	"xggit/internal/selfupdate"
@@ -29,9 +30,7 @@ type panelOpenIntent struct {
 	form                        *auxiliaryIntent
 	settings                    *preferences.Values // for a form that starts anew
 	ssh                         connections.Form
-	manager                     *selfupdate.Manager
-	transaction                 selfupdate.Transaction
-	loadTransaction             bool
+	update                      updates.WindowRead
 	catalogClose                *catalog.Change
 }
 
@@ -83,8 +82,7 @@ func (h panelsHost) Open(plan panels.Opening) (feature.Intent[panels.Host], erro
 	case "ssh":
 		v.ssh = a.connections.State.Prepared()
 	case "updates":
-		v.manager = a.updates.Manager()
-		v.transaction, v.loadTransaction = a.updates.Opening()
+		v.update = a.updates.Opening()
 	}
 	if source := plan.Diagnostic(); source != "" {
 		if reason := a.logs.Unavailable(a.logsHost(), source); reason != "" {
@@ -135,23 +133,16 @@ func (a *App) applyPanelOpen(e *cmdexec.Execution, v *panelOpenIntent) error {
 	if !valid() {
 		return fmt.Errorf("面板目标或草稿已变化，请重新选择")
 	}
-	for _, panel := range v.close {
-		if panel == "catalog" {
-			if v.catalogClose == nil {
-				return fmt.Errorf("缺少目录关闭合同")
-			}
-			if !v.catalogClose.Valid(a.catalogHost()) {
-				return fmt.Errorf("目录关闭目标已变化，请重新选择")
-			}
-		}
+	if err := panels.CheckDismissals(v.close, v.catalogClose != nil, func() bool { return v.catalogClose.Valid(a.catalogHost()) }); err != nil {
+		return err
 	}
-	if v.loadTransaction {
-		t, err := v.manager.Load()
+	var transaction selfupdate.Transaction
+	if v.panel == "updates" {
+		t, key, err := v.update.ReadTransaction(v.after.Key)
 		if err != nil {
-			return fmt.Errorf("更新恢复记录无法读取：%w", err)
+			return err
 		}
-		v.transaction = t
-		v.after.Key = cmdkernel.Key(t)
+		transaction, v.after.Key = t, key
 	}
 	if !valid() {
 		return fmt.Errorf("面板目标或草稿已变化，请重新选择")
@@ -209,7 +200,7 @@ func (a *App) applyPanelOpen(e *cmdexec.Execution, v *panelOpenIntent) error {
 			case "operations":
 				a.setOperationsWindow(true, v.after.Session)
 			case "updates":
-				a.showUpdateWindow(v.transaction, v.after.Session)
+				a.showUpdateWindow(transaction, v.after.Session)
 			case "about":
 				a.setAboutWindow(true, v.after.Session)
 			}
@@ -225,10 +216,10 @@ func (a *App) applyPanelOpen(e *cmdexec.Execution, v *panelOpenIntent) error {
 	if plan.StopDiagnostics {
 		a.logs.StopReading()
 	}
-	if v.panel == "commands" {
+	if plan.CheckPreview {
 		if id := a.commandPanel.ID(); commandFormFor(id).previewState {
 			state := a.UIState()
-			a.setCommandPanelResult(cmdexec.Result{Version: UICommandSchema, CommandID: id, Status: "completed", BeforeToken: state.Token, AfterToken: state.Token, OriginContext: commandOrigin(state), Data: state})
+			a.setCommandPanelResult(cmdexec.Result{Version: UICommandSchema, CommandID: id, Status: "completed", BeforeToken: state.Token, AfterToken: state.Token, OriginContext: commandOrigin(&state), Data: state})
 		}
 	}
 	if plan.RefreshOperations {

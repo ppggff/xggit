@@ -82,11 +82,11 @@ func TestTaskFailureCleanupDoesNotApplyOnCancellation(t *testing.T) {
 	p.installPageState(p.WithPath("old.go"))
 	cleanup := func() { p.installPageState(p.WithPath("")) }
 	j := &cmdexec.Slot{}
-	applyTaskResult(j, cleanup, context.Canceled, cmdkernel.DiscardCanceledRead)
+	cmdexec.ApplyTaskResult(j, cleanup, context.Canceled, cmdkernel.DiscardCanceledRead)
 	if p.CurrentPath() != "old.go" || j.Err != "" {
 		t.Fatal("canceled cleanup altered content")
 	}
-	applyTaskResult(j, cleanup, errors.New("missing tree"), cmdkernel.DiscardCanceledRead)
+	cmdexec.ApplyTaskResult(j, cleanup, errors.New("missing tree"), cmdkernel.DiscardCanceledRead)
 	if p.CurrentPath() != "" || j.Err != "missing tree" {
 		t.Fatal("failed tree retained stale file identity")
 	}

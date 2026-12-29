@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"strings"
 	"xggit/internal/cmdkernel"
+	"xggit/internal/pagekind"
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/feature"
@@ -85,4 +86,13 @@ func Enrichment(page string, generation uint64, mode, repo, title, failure, labe
 // filter can inspect a draft and must be skipped for stale or unnamed work.
 func ShowEnrichment(label string, current, reading func() bool) bool {
 	return label != "" && current() && !reading()
+}
+
+// PageTitle describes working comparisons by their translated scope.
+// All other page kinds retain their own title.
+func PageTitle(kind pagekind.Kind, title string, scope func() string) string {
+	if kind == pagekind.Working {
+		return scope()
+	}
+	return title
 }

@@ -444,7 +444,8 @@ func TestOnlyCommandsOfAFeatureThatReadThePageStayOnIt(t *testing.T) {
 		if id == "blame.open" {
 			e.Attach(&historyLocationIntent{})
 		}
-		if got := [2]bool{staysInRepository(e), staysOnPage(e)}; got != want {
+		scope := commandScope(e)
+		if got := [2]bool{scope.Repository, scope.Page}; got != want {
 			t.Error(id, got)
 		}
 	}

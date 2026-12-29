@@ -690,7 +690,7 @@ func TestControllerRulesNameWhatExists(t *testing.T) {
 		}
 		exist(owners)
 	}
-	for _, writers := range historyRuntimeWriters {
+	for _, writers := range pageRuntimeWriters {
 		exist(writers)
 	}
 	exist(settingsWriters)
@@ -751,6 +751,35 @@ func TestPairedStorageRejectsCapturesAndEarlyClears(t *testing.T) {
 		undoSource(&r, v.file, f)
 		if len(r.Violations) == 0 {
 			t.Error("accepted", v.body)
+		}
+	}
+}
+
+func TestCatalogReadingsCannotBeReplacedOrBorrowedByAnUnrelatedCommand(t *testing.T) {
+	judgeControllers(t, "internal/app/helper.go", `package app
+    import "xggit/internal/feature/catalog"
+    type App struct{readings catalog.Readings}
+    `, []string{
+		"a.readings.Capture()", "a.readings.Install()", "a.readings.Remember()", "a.readings.Restore()", "a.readings.Forget()",
+		"a.readings=b.readings", "p:=&a.readings;*p=b.readings",
+	}, []string{"a.readings.Keys()", "a.readings.Find()"})
+}
+
+func TestResultProjectionCacheCannotBeReplacedOrDrivenByAnotherOwner(t *testing.T) {
+	packages := loadControllers(t, map[string]string{
+		"internal/app/helper.go": `package app
+ import "xggit/internal/feature/pages"
+ type page struct {result pages.ResultCache}
+ func replace(p *page){p.result=pages.ResultCache{}}
+ func leak(p *page)*pages.ResultCache{return &p.result}
+ func observe(p *page){p.result.Observe()}`,
+	})
+	var r Report
+	checkFeatureControllers(&r, packages)
+	seen := strings.Join(r.Violations, "\n") + "\n"
+	for _, fn := range []string{"replace", "leak", "observe"} {
+		if !strings.Contains(seen, ":"+fn+"\n") {
+			t.Errorf("unprotected cache operation %s: %s", fn, seen)
 		}
 	}
 }

@@ -7,6 +7,7 @@ import (
 	"time"
 	"xggit/internal/feature"
 	"xggit/internal/feature/panels"
+	"xggit/internal/operation"
 )
 
 const noticeHistoryLimit = panels.Limit
@@ -21,14 +22,14 @@ func (a *App) notificationUIState() UINotificationState {
 }
 func (a *App) noticeHistoryToken() string { return a.notices.Token(a.commandRun()) }
 func (a *App) observeShellNotices(now time.Time) {
-	a.notices = a.notices.Observe(a.error, a.openJob.Err, a.exports.Slot().Err, a.exports.State.Path(), now, newCommandRequestID)
+	a.notices = a.notices.Observe(a.error, a.openJob.Err, a.exports.Slot().Err, a.exports.State.Path(), now, operation.Token)
 }
 func (a *App) setWorkspaceError(message string) { a.notices = a.notices.WithWorkspaceError(message) }
 func (a *App) feedback(kind, message string) {
-	a.notices = a.notices.Feedback(kind, message, time.Now(), newCommandRequestID)
+	a.notices = a.notices.Feedback(kind, message, time.Now(), operation.Token)
 }
 func (a *App) exported(path string) {
-	a.notices = a.notices.WithExport(path, time.Now(), newCommandRequestID)
+	a.notices = a.notices.WithExport(path, time.Now(), operation.Token)
 }
 func (a *App) dismissNotice(id string) { a.notices = a.notices.Dismiss(id) }
 func (a *App) readNotice(id string)    { a.notices = a.notices.Read(id) }
@@ -41,8 +42,4 @@ func (h panelsHost) Mark(plan panels.HistoryChange) (feature.Intent[panels.Host]
 	v.validate = func() error { return plan.Check(a.notices, a.commandRun()) }
 	v.swap = func() { a.notices = plan.Apply(a.notices) }
 	return coordinateAuxiliary[panels.Host](a, v), nil
-}
-
-func noticeMessage(record notificationRecord, locale string) string {
-	return panels.Message(record, func(key string) string { return localize(locale, key) })
 }

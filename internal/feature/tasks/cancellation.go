@@ -85,14 +85,11 @@ func Identity(run, slot, name, execution string, epoch, page, generation uint64)
 		Epoch, Page, Generation uint64
 	}{slot, name, execution, epoch, page, generation})
 }
-func Named[T any](name string, refs []T, inspect func(T) (string, bool)) (T, bool) {
-	for _, ref := range refs {
-		if key, busy := inspect(ref); key == name && busy {
-			return ref, true
-		}
-	}
-	var zero T
-	return zero, false
+func Named[T any](name string, inspect func(T) (string, bool)) Inventory[T] {
+	return FindJob(func(ref T) bool {
+		key, busy := inspect(ref)
+		return key == name && busy
+	})
 }
 
 const RetryNotice = "读取已取消，请刷新重试"

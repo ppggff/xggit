@@ -14,10 +14,10 @@ import (
 // This labels ordinary static routes. Group inverse coordination uses the same
 // formal single-payload handlers for its actual retained completion prefix.
 func reviewedCommandRoute(d commandDefinition) string {
-	if !d.handler.valid() {
+	if !commandBinding(d.handler).Valid {
 		return "missing-handler"
 	}
-	if d.handler.query() {
+	if commandBinding(d.handler).Query {
 		return "query"
 	}
 	return "dedicated"

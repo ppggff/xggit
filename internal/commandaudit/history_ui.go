@@ -63,6 +63,7 @@ func historyUISource(r *Report, rel string, file *ast.File) {
 			}
 			if rel == "internal/historyview/snapshot.go" {
 				contracts["WithSearchDocument"] = [2][]string{{"historyrow.Document"}, {"Snapshot"}}
+				contracts["ReadingIdentity"] = [2][]string{{}, {"string", "bool", "Reading"}}
 			}
 			contracts["WithFind"] = [2][]string{{"FindMatcher"}, {"Snapshot"}}
 			if findModel {
@@ -209,6 +210,11 @@ func historyUISource(r *Report, rel string, file *ast.File) {
 			}
 			return true
 		})
+		if fn != nil && model && fn.Name.Name == "ReadingIdentity" {
+			if fn.Body == nil || len(fn.Body.List) != 2 || nodePublicationText(fn.Body.List[0]) != "r := s.values.Reading" || nodePublicationText(fn.Body.List[1]) != `return s.values.Projection, s.values.ComparisonView != "", Reading{Rows: r.Rows, Version: r.Version, GraphVersion: r.GraphVersion, ConditionVersion: r.ConditionVersion}` {
+				issue("reading identity exposes mutable projection")
+			}
+		}
 		if fn != nil && model && fn.Name.Name == "Values" {
 			expected := "return cloneValues(s.values)"
 			if nodePublicationText(fn.Recv.List[0].Type) == "MenuSnapshot" {

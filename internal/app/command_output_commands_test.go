@@ -7,6 +7,7 @@ import (
 	"xggit/internal/cmdexec"
 	"xggit/internal/feature"
 	"xggit/internal/feature/palette"
+	"xggit/internal/operation"
 )
 
 func outputCommandFixture(t *testing.T) *App {
@@ -53,7 +54,7 @@ func TestCommandOutputPreparedPublicationRejectsReplacementAndCancel(t *testing.
 		if err != nil {
 			t.Fatal(err)
 		}
-		e, err := v.start(cmdexec.Result{RequestID: newCommandRequestID(), CommandID: "commands.output"})
+		e, err := v.start(cmdexec.Result{RequestID: operation.Token(), CommandID: "commands.output"})
 		if err != nil {
 			t.Fatal(err)
 		}

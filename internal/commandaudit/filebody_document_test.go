@@ -153,3 +153,27 @@ func TestPageDiscussionSingleWriter(t *testing.T) {
 		}
 	}
 }
+
+func TestCollaborationProposalCannotSmuggleOwnersThroughTheSharedView(t *testing.T) {
+	for _, v := range []struct{ path, pkg, body string }{
+		{"collaborationui/view.go", "collaborationui", "type Input = collaborationview.Model"},
+		{"collaborationui/view.go", "collaborationui", "type InputCapture = collaborationview.InputCapture"},
+		{"collaborationview/actions.go", "collaborationview", "type Input struct{Page string}"},
+		{"collaborationview/actions.go", "collaborationview", "type Input struct{ItemChange *collaboration.Request}"},
+		{"collaborationview/actions.go", "collaborationview", "type Action struct{Input collaboration.Request}"},
+	} {
+		root := t.TempDir()
+		writeSource(t, root, "base.go", fixture)
+		path := filepath.Join(root, "internal", v.path)
+		if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte("package "+v.pkg+"\n"+v.body), 0600); err != nil {
+			t.Fatal(err)
+		}
+		report, err := Scan(root)
+		if err != nil || !strings.Contains(strings.Join(report.Violations, "\n"), "collaboration UI acquires execution authority") {
+			t.Fatal(v, err)
+		}
+	}
+}

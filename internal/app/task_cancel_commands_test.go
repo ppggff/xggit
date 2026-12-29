@@ -148,7 +148,7 @@ func TestTaskCancelPendingUndoAndRedoPreserveOnlyMatchedReplay(t *testing.T) {
 					id = "history.redo"
 				}
 				r := a.ExecuteUICommand(a.pageCommandRequest(id, `{}`))
-				if r.Status != "accepted" || !s.undoRun.busy || s.undoRun.current == nil || p.primaryJob.Command == nil || undoOf(p.primaryJob.Command.Execution) != s.undoRun.current {
+				if r.Status != "accepted" || !s.undoRun.progress.Busy() || s.undoRun.current == nil || p.primaryJob.Command == nil || undoOf(p.primaryJob.Command.Execution) != s.undoRun.current {
 					t.Fatal("no pending replay", r)
 				}
 				if command == "task.cancel" {
@@ -156,7 +156,7 @@ func TestTaskCancelPendingUndoAndRedoPreserveOnlyMatchedReplay(t *testing.T) {
 					// because it belongs to the same repository/page.
 					p.fileJob = cmdexec.Slot{Busy: true}
 					unrelated := a.ExecuteUICommand(a.pageCommandRequest("task.cancel", string(cmdexec.EncodeArgs(jobExample{Job: "file", Page: p.ID()}))))
-					if unrelated.Status != "completed" || !s.undoRun.busy || !p.primaryJob.Busy {
+					if unrelated.Status != "completed" || !s.undoRun.progress.Busy() || !p.primaryJob.Busy {
 						t.Fatal("unrelated cancel interrupted Undo", unrelated)
 					}
 				}
@@ -166,7 +166,7 @@ func TestTaskCancelPendingUndoAndRedoPreserveOnlyMatchedReplay(t *testing.T) {
 				}
 				result := a.ExecuteUICommand(a.pageCommandRequest(command, string(cmdexec.EncodeArgs(args))))
 				fileSelectionApply(t, queue)
-				if result.Status != "completed" || s.undoRun.busy || !reflect.DeepEqual(currentFilter(s, p), before) || s.undo.Len(false) != past || s.undo.Len(true) != future {
+				if result.Status != "completed" || s.undoRun.progress.Busy() || !reflect.DeepEqual(currentFilter(s, p), before) || s.undo.Len(false) != past || s.undo.Len(true) != future {
 					t.Fatal("cancel stranded Undo filter", result)
 				}
 				if _, reason := a.undoReady(s, redo); reason != "" {

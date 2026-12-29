@@ -41,7 +41,7 @@ func (s State) SearchScope(revision func() string, t func(string) string) string
 	if s.Draft().Kind() == "版本代码" {
 		return t("搜索版本：") + revision()
 	}
-	if s.Draft().Kind() == "提交 ID / 引用" {
+	if s.ReferenceInput() {
 		return t("定位提交 ID、分支或 tag；保留历史筛选")
 	}
 	return t("搜索当前页面的历史范围 · 回车执行")

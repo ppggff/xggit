@@ -2,8 +2,12 @@ package pages
 
 import (
 	"fmt"
+
 	"xggit/internal/cmdexec"
 	"xggit/internal/feature"
+	"xggit/internal/gitread"
+	"xggit/internal/pagekind"
+	"xggit/internal/rowset"
 )
 
 type codeRequest struct {
@@ -136,4 +140,58 @@ func creationUnavailable(h Host, q feature.Question) string {
 		return err.Error()
 	}
 	return ""
+}
+
+// ResultRows describes a published search or blame list. Changing only
+// the cursor or marks invalidates the selection but preserves list identity.
+type ResultRows struct {
+	Blame             rowset.Identity[gitread.BlameLine]
+	Match             rowset.Identity[gitread.Match]
+	Kind              pagekind.Kind
+	Revision, Path    string
+	Count, Row        int
+	Generation, Marks uint64
+}
+
+// Versions returns whether a fresh code-selection summary is needed. The
+// cache binds both versions to the live page incarnation when queried.
+func (r ResultRows) Versions(old ResultRows, projection, selection uint64) (uint64, uint64, bool) {
+	if projection == 0 || r.Blame != old.Blame || r.Match != old.Match || r.Kind != old.Kind || r.Revision != old.Revision || r.Path != old.Path || r.Count != old.Count || r.Generation != old.Generation {
+		projection++
+		selection = 0
+	}
+	if selection == 0 || r.Row != old.Row || r.Marks != old.Marks {
+		return projection, selection + 1, r.Kind != pagekind.Blame
+	}
+	return projection, selection, false
+}
+
+// ResultCache belongs to the live page. The identity sent to a consumer
+// is detached, so a later selection cannot revise an earlier observation.
+type ResultCache struct {
+	rows    ResultRows
+	current ResultIdentity
+}
+type ResultIdentity struct {
+	projection, selection uint64
+	value                 feature.SelectionSummary
+}
+
+func (c *ResultCache) Observe(rows ResultRows, summarize func(string) feature.SelectionSummary) ResultIdentity {
+	current := &c.current
+	projection, selection, refresh := rows.Versions(c.rows, current.projection, current.selection)
+	if projection != current.projection || selection != current.selection {
+		c.rows, current.projection, current.selection = rows, projection, selection
+		if refresh {
+			current.value = summarize(rows.Revision)
+		}
+	}
+	return *current
+}
+func (v ResultIdentity) Summary() feature.SelectionSummary { return v.value }
+func (v ResultIdentity) ProjectionToken(page uint64) string {
+	return fmt.Sprintf("result:%d:%d", page, v.projection)
+}
+func (v ResultIdentity) SelectionToken(page uint64) string {
+	return fmt.Sprintf("result-selection:%d:%d:%d", page, v.projection, v.selection)
 }

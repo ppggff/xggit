@@ -29,3 +29,19 @@ func TestSeparateWorkspaceKeepsOnlyTheInMemorySessionMirror(t *testing.T) {
 		t.Fatal("invalid preference")
 	}
 }
+
+func TestDroppingTheSessionMirrorMatchesSeparateWorkspaceEncoding(t *testing.T) {
+	p := File[int, string, int, []string]{OpenSessions: []string{"old"}, ActiveRepo: "repo", RecentRepos: []string{"repo"}, Searches: map[string][]int{"repo": {3}}}
+	v := p.WithoutLegacySessions()
+	if v.OpenSessions != nil || v.ActiveRepo != "" || len(p.OpenSessions) != 1 || p.ActiveRepo != "repo" || v.RecentRepos[0] != "repo" || v.Searches["repo"][0] != 3 {
+		t.Fatal(p, v)
+	}
+	separate, err := p.Encode(true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := v.Encode(false)
+	if err != nil || string(separate) != string(raw) {
+		t.Fatal(err, string(separate), string(raw))
+	}
+}

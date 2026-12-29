@@ -4,18 +4,15 @@ package app
 // original command and source before publication.
 
 import (
-	"context"
 	"errors"
-	"fmt"
+
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
-	"xggit/internal/gitread"
 )
 
 func (a *App) completeTask(j *cmdexec.Slot, id uint64, apply func(), err error, policy cmdkernel.TaskCancellationPolicy) {
-	if policy != cmdkernel.DiscardCanceledRead && policy != cmdkernel.SettleCanceledTransaction {
-		apply = nil
-		err = fmt.Errorf("missing task cancellation contract")
+	if message := cmdexec.TaskPolicyRejection(policy); message != "" {
+		apply, err = nil, errors.New(message)
 	}
 	if a.closing || id != j.Seq || !j.Busy {
 		return
@@ -52,7 +49,7 @@ func (a *App) completeTask(j *cmdexec.Slot, id uint64, apply func(), err error, 
 	}
 	defer func() {
 		if command != nil {
-			command.Finish(appliedTaskResult(j, id, err))
+			command.Finish(cmdexec.AppliedTaskResult(j, id, err))
 		}
 		a.commands.active, a.commands.activeTask = prior, priorTask
 	}()
@@ -63,33 +60,9 @@ func (a *App) completeTask(j *cmdexec.Slot, id uint64, apply func(), err error, 
 	if resultCallback != nil {
 		resultCallback(err)
 	}
-	applyTaskResult(j, apply, err, policy)
+	cmdexec.ApplyTaskResult(j, apply, err, policy)
 	if command != nil && lifecycleOf(command.Execution) != nil && lifecycleOf(command.Execution).catalogReload != nil {
 		a.settleCatalogReloads(command.Execution)
 	}
 	a.startPreviewResources()
-}
-
-// UI apply may fail to persist a successfully probed configuration.
-// A chained replacement of the same job must not relabel its parent task.
-func appliedTaskResult(j *cmdexec.Slot, id uint64, err error) string {
-	if j.Seq == id && j.Result != "" && j.Result != "running" {
-		return j.Result
-	}
-	result, _ := gitread.ClassifyDiagnosticError(err)
-	return result
-}
-
-// Failure results may carry a UI cleanup, guarded by the same task generation
-// as successes. Cancellation must never apply that cleanup to a newer view.
-func applyTaskResult(j *cmdexec.Slot, apply func(), err error, policy cmdkernel.TaskCancellationPolicy) {
-	if errors.Is(err, context.Canceled) && policy != cmdkernel.SettleCanceledTransaction {
-		return
-	}
-	if err != nil {
-		j.ReportError(err.Error())
-	}
-	if apply != nil {
-		apply()
-	}
 }

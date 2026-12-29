@@ -6,12 +6,10 @@ package app
 import (
 	"context"
 	"xggit/internal/feature/pages"
+	"xggit/internal/pagekind"
 
 	"xggit/internal/cmdexec"
-	"xggit/internal/cmdkernel"
-	"xggit/internal/feature"
 	"xggit/internal/feature/search"
-	"xggit/internal/pagekind"
 	"xggit/internal/readtarget"
 )
 
@@ -35,21 +33,21 @@ func (a *App) searchContext(p *page) {
 		a.reportError("搜索上下文缺少正式执行合同")
 		return
 	}
-	if _, wanted := p.search.Unread(p.SourceRevision()); wanted {
+	if p.search.NeedsContext() {
 		a.readNearby(p, e, a.repositoryTaskResources(e, &p.searchJob, p.repo))
 	}
 }
 
 func (a *App) readNearby(p *page, e *cmdexec.Execution, resources taskResources) {
 	s := a.sessionForPage(p)
-	if s == nil || p.repo == nil || p.Kind() != pagekind.Search {
-		a.reportError("搜索上下文缺少原页面")
+	wanted, ok, err := search.PrepareNearby(s != nil && p != nil && p.repo != nil, func() (search.State, pagekind.Kind, string) { return p.search, p.Kind(), p.SourceRevision() })
+	if err != nil {
+		a.reportError(err.Error())
 		if e != nil {
 			e.Fail("missing_context_contract", a.error)
 		}
 		return
 	}
-	wanted, ok := p.search.Unread(p.SourceRevision())
 	if !ok {
 		return
 	}
@@ -80,21 +78,9 @@ func (a *App) beginNearbyRead(plan *nearbyRead, parent *cmdexec.Task) {
 }
 
 func (a *App) publishNearbyTarget(plan *nearbyRead, ask func()) bool {
-	p, hit := plan.page, plan.wanted.Hit
-	path, lines := p.search.File()
-	before := bodySummary{Kind: "search-context", Revision: plan.revision, Path: path, Count: lines}
-	after := bodySummary{Kind: "search-context", Revision: plan.revision, Path: hit.Path, Status: "pending"}
-	if plan.wanted.Known() {
-		after.Status, after.Count = "ready", lines
-	}
-	from := a.lifecycleValue(plan.owner, p, p.repo, "reading")
-	to := from
-	from.Path = path
-	to.Phase, to.Path = "context-requested", hit.Path
-	target := func(body *bodySummary, page *feature.LifecycleSummary) cmdkernel.Target {
-		return cmdkernel.Target{Facts: cmdkernel.Facts{feature.BodyFact.Of(body), feature.LifecycleFact.Of(page)}}
-	}
-	return a.publishReadModel(plan.execution, "search.context.target.applied", target(&before, &from), target(&after, &to), ask)
+	p := plan.page
+	before, after := plan.wanted.Targets(plan.revision, p.search, a.lifecycleValue(plan.owner, p, p.repo, "reading"))
+	return a.publishReadModel(plan.execution, "search.context.target.applied", before, after, ask)
 }
 
 func (a *App) nearbyCurrent(plan *nearbyRead) bool {

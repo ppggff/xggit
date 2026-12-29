@@ -59,13 +59,7 @@ func (v commandAnswer) FailContent(code, message string) {
 }
 
 func (v commandAnswer) FailWork(code, message string) {
-	if v.slot != nil {
-		v.slot.SetOutcome("error", false, message)
-		if task := v.a.commands.activeTask; task != nil && task.Execution == v.e {
-			task.Override = "error"
-		}
-	}
-	v.e.Fail(code, message)
+	cmdexec.FailWork(v.e, v.slot, v.a.commands.activeTask, code, message)
 }
 
 func (v commandAnswer) Cancel(code, message string) { v.e.Kernel.Cancel(code, message) }

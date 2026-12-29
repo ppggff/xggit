@@ -4,8 +4,6 @@ package app
 // catalog draft.
 
 import (
-	"strconv"
-
 	"xggit/internal/connectionform"
 	"xggit/internal/feature/browse"
 	"xggit/internal/feature/catalog"
@@ -41,17 +39,8 @@ func (v catalogFolders) Location(draft browse.Draft) browse.Location {
 }
 
 func (v catalogFolders) Fill(draft browse.Draft, choice browse.Choice) (browse.Filling, error) {
-	kind, connection, server, port := "local-git", "", choice.Server, ""
-	if server.Host != "" {
-		kind, connection = "ssh-git", choice.Connection
-		if server.Port != 0 {
-			port = strconv.Itoa(server.Port)
-		}
-	}
-	fields := catalog.Fields{Kind: &kind, Path: &choice.Path, Host: &server.Host, User: &server.User, Port: &port, Connection: &connection}
-	if _, before := v.a.catalog.Draft(draft.Key); kind != before.Kind {
-		fields.Git, fields.Python = &server.Git, &server.Python
-	}
+	_, before := v.a.catalog.Draft(draft.Key)
+	fields := before.FolderFields(choice.Path, choice.Connection, choice.Server)
 	h := v.a.catalogHost()
 	edit, err := catalog.Fill(h, draft.Key, draft.Token, fields)
 	if err != nil {

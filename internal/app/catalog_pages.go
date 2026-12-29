@@ -69,13 +69,7 @@ func (a *App) catalogRecovered() {
 
 // openSources are the sources of the open repositories.
 func (a *App) openSources() []repocatalog.Reference {
-	var out []repocatalog.Reference
-	for _, s := range a.sessions.All() {
-		if ref, ok := a.catalogRefForSession(s); ok {
-			out = append(out, ref)
-		}
-	}
-	return out
+	return catalog.OpenSources(a.sessions.All(), a.catalogRefForSession)
 }
 
 func (a *App) setCatalogPath(value string) {

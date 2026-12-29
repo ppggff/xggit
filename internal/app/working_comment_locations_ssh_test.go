@@ -56,7 +56,7 @@ func TestWorkingCommentHistoryRemainsSafeOnRealSSHDisconnect(t *testing.T) {
 	readRun(t, a, wait, "workspace.open", cmdexec.Empty{})
 	s, p := a.current(), a.current().current()
 	wait(collabRun(t, a, p, "collaboration.view", collaboration.Request{Kind: "toggle"}))
-	anchor, err := collaborationLineAnchor(p, "new", 1, 1)
+	anchor, err := discussionContent(p).Line("new", 1, 1)
 	if err != nil {
 		t.Fatal(err)
 	}

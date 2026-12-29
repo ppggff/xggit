@@ -76,8 +76,8 @@ func TestSequenceUndoGroupMixedAsyncCancelAndResume(t *testing.T) {
 	}
 	auxiliaryRun(t, a, "commands.sequence.cancel", formExample{Target: undo.RequestID})
 	canceled, _ := a.UICommandResult(undo.RequestID)
-	if canceled.Status != "partial" || !history.SameFilter(before, currentFilter(s, p)) || s.undoRun.busy || s.undo.Len(false) != 1 || s.undo.Len(true) != 1 {
-		t.Fatal("cancel lost filter or progress", canceled, s.undoRun.busy)
+	if canceled.Status != "partial" || !history.SameFilter(before, currentFilter(s, p)) || s.undoRun.progress.Busy() || s.undo.Len(false) != 1 || s.undo.Len(true) != 1 {
+		t.Fatal("cancel lost filter or progress", canceled, s.undoRun.progress.Busy())
 	}
 	s.undo = undostack.FromStacks[undoCommand](loadUndo(undostack.SaveEntries(s.undo.Entries(false))), loadUndo(undostack.SaveEntries(s.undo.Entries(true))))
 	// Consume old queued callbacks before the explicit retry.
@@ -243,7 +243,7 @@ func TestSequenceUndoGroupCancelBeforeFirstPublication(t *testing.T) {
 	undo := a.ExecuteUICommand(a.pageCommandRequest("history.undo", `{}`))
 	auxiliaryRun(t, a, "commands.sequence.cancel", formExample{Target: undo.RequestID})
 	result, _ := a.UICommandResult(undo.RequestID)
-	if result.Status != "canceled" || sequenceView(t, result).HasEffects || s.undo.Len(false) != 1 || s.undo.Len(true) != 0 || !history.SameFilter(before, currentFilter(s, p)) || s.undoRun.busy {
+	if result.Status != "canceled" || sequenceView(t, result).HasEffects || s.undo.Len(false) != 1 || s.undo.Len(true) != 0 || !history.SameFilter(before, currentFilter(s, p)) || s.undoRun.progress.Busy() {
 		t.Fatal("clean inverse cancellation invented partial", result.Status, sequenceView(t, result))
 	}
 }
@@ -270,7 +270,7 @@ func TestSequenceUndoGroupReadFailureBeforeFirstInverseIsNotPartial(t *testing.T
 		child, _ := a.UICommandResult(step.RequestID)
 		failedRead = failedRead || len(presentationFacts(child, "page.body.failed")) == 1
 	}
-	if !failedRead || r.Status != "failed" || view.Status != "failed" || view.HasEffects || view.Completed != 0 || !reflect.DeepEqual(payload, undostack.SaveEntries(s.undo.Entries(false))) || s.undo.Len(true) != 0 || !history.SameFilter(before, currentFilter(s, p)) || s.undoRun.busy {
+	if !failedRead || r.Status != "failed" || view.Status != "failed" || view.HasEffects || view.Completed != 0 || !reflect.DeepEqual(payload, undostack.SaveEntries(s.undo.Entries(false))) || s.undo.Len(true) != 0 || !history.SameFilter(before, currentFilter(s, p)) || s.undoRun.progress.Busy() {
 		t.Fatal("failed read counted as an applied inverse", r.Status, view.Status, view.HasEffects, view.Completed, failedRead)
 	}
 }

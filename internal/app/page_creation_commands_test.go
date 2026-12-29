@@ -84,7 +84,7 @@ func TestPageCreationCommandsPublishAndKeepRepositoryReadonly(t *testing.T) {
 				args.Kind, args.Query, args.Name = "author", cmdexec.Text("<reading@example.test>"), "Reading Fixture"
 				want = "revision"
 			case "search.replay":
-				records := a.prefs.Searches[recordKey(origin.repo)]
+				records := a.prefs.Searches[origin.repo.Identity()]
 				if len(records) == 0 {
 					t.Fatal("missing saved search fixture")
 				}
@@ -209,7 +209,7 @@ func TestPageCreationPageOwnedFileAndRecordedOtherWorktree(t *testing.T) {
 	a.ExecuteUICommand(a.pageCommandRequest("page.activate", string(cmdexec.EncodeArgs(cmdexec.Address{Page: p.ID()}))))
 	record := search.Record{Worktree: r.Path, Mode: "history", Query: gitread.Query{Tips: []string{r.Head}, Text: "First", Kind: "提交信息"}}
 	record.ID = record.Identified().ID
-	a.prefs.Searches[recordKey(s.repo)] = []search.Record{record}
+	a.prefs.Searches[s.repo.Identity()] = []search.Record{record}
 	result := readRun(t, a, wait, "search.replay", searchExample{Target: record.ID})
 	if result.Target.Owner.RepoIdentity != "" || s.current().repo.Path != r.Path || len(s.current().timeline.Commits()) == 0 {
 		t.Fatal("cross-worktree replay lost destination", result)
@@ -306,7 +306,7 @@ func TestPageCreationBackgroundHistoryKeepsForegroundJobs(t *testing.T) {
 			case "identity.search":
 				args.Kind, args.Query = "author", cmdexec.Text("Reading")
 			case "search.replay":
-				args.Target = a.prefs.Searches[recordKey(p.repo)][0].ID
+				args.Target = a.prefs.Searches[p.repo.Identity()][0].ID
 			}
 			r := readRun(t, a, wait, id, args)
 			if s.current() != q || !s.workJob.Busy || !s.locateJob.Busy || s.locateJob.Err != "keep location" || !s.recentJob.Busy {

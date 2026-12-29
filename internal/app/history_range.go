@@ -15,7 +15,7 @@ func (p *page) savedHistoryRange(v *savedPage) history.Range {
 // A location may publish fresh metadata only over the original observation.
 // The shared navigation token covers references and worktrees.
 func (p *page) historyRefsVersion(s *session) string {
-	return history.ReferenceVersion(s.referencesToken(), p.repo.Head, p.repo.Branch, s.stashes)
+	return history.ReferenceVersion(s.referenceLookup().Token(), p.repo.Head, p.repo.Branch, s.stashes)
 }
 
 // Replacing or extending the window must not apply an unsuccessful scope edit.

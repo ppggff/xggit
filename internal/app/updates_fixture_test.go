@@ -3,6 +3,7 @@ package app
 import (
 	"reflect"
 	"testing"
+	"xggit/internal/operation"
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
@@ -59,7 +60,7 @@ func prepareUpdate(a *App, id string, args formUpdateExample) (*preparedCommand,
 
 func startPrepared(t *testing.T, p *preparedCommand, id string) *cmdexec.Execution {
 	t.Helper()
-	e, err := p.start(cmdexec.Result{Version: UICommandSchema, RequestID: newCommandRequestID(), CommandID: id, Status: "accepted"})
+	e, err := p.start(cmdexec.Result{Version: UICommandSchema, RequestID: operation.Token(), CommandID: id, Status: "accepted"})
 	if err != nil {
 		t.Fatal(err)
 	}

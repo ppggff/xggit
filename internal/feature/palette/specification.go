@@ -67,3 +67,15 @@ func ShortcutAt(b Book, i int) (id, name, chord string, ok bool) {
 	}
 	return e.ID, e.Name, e.Record.Shortcut, true
 }
+
+// BuiltinSpec formats an isolated schema copy. LocalizeParameters mutates
+// only that caller-owned copy, never the registry or another command.
+func BuiltinSpec(spec feature.CommandSpec, definition feature.CommandDefinitionInfo, disabled string, text func(string) string) feature.CommandSpec {
+	spec.Definition = definition
+	spec.Definition.Undo.Condition = text(spec.Definition.Undo.Condition)
+	spec.Undoable = spec.Definition.Undo.Mode == "state"
+	spec.Title = text(spec.Title)
+	spec.Disabled = disabled
+	LocalizeParameters(spec.Parameters, text)
+	return spec
+}

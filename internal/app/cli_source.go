@@ -4,9 +4,9 @@ package app
 
 import (
 	"context"
-	"xggit/internal/feature/cli"
 
 	"xggit/internal/automation"
+	"xggit/internal/feature/cli"
 	"xggit/internal/gitread"
 )
 
@@ -15,21 +15,15 @@ func (a *App) cliSources() cli.Sources {
 }
 
 func (a *App) cliSourceIdentity(req automation.Request) automation.Response {
-	instance, err := a.cliInstance()
-	if err != nil {
-		return cli.Error("instance_unavailable")
-	}
-	if !cli.Connected(req, instance, a.commandRun) {
-		return cli.Error("connection_changed")
-	}
-	return automation.Response{}
+	return cli.SourceIdentity(req, a.cliInstance, a.commandRun)
 }
 
 // Preparation and disclosure are owner-thread queries. A disabled
 // connection cancels the HTTP request. Git I/O owns only admitted values.
-func (a *App) queryCLISource(ctx context.Context, req automation.Request, todo automation.TodoRequest) automation.Response {
+func (port cliService) queryCLISource(ctx context.Context, req automation.Request, todo automation.TodoRequest) automation.Response {
+	a := port.window
 	var plan cli.SourceRead
-	prepared := a.automationOnUI(ctx, func() automation.Response {
+	prepared := port.automationOnUI(ctx, func() automation.Response {
 		if failure := a.cliSourceIdentity(req); failure.Error != nil {
 			return failure
 		}
@@ -39,7 +33,7 @@ func (a *App) queryCLISource(ctx context.Context, req automation.Request, todo a
 		return prepared
 	}
 	plan.Read(ctx)
-	return a.automationOnUI(ctx, func() automation.Response {
+	return port.automationOnUI(ctx, func() automation.Response {
 		if failure := a.cliSourceIdentity(req); failure.Error != nil {
 			return failure
 		}

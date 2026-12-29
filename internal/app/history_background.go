@@ -30,7 +30,7 @@ func (s *session) historySuspension() (pause history.Suspension) {
 }
 func (p *page) backgroundPlan(s *session, args history.Plan) (before, after feature.PresentationSummary, swap func(), stored *prefs, err error) {
 	b := &p.enrich
-	before, after, err = b.state.PrepareControl(args, s != nil, s.historySuspension(), p.historyIndex, p.historyFilter().Reading, time.Now(), localeText(nil))
+	before, after, err = b.state.PrepareControl(args, s != nil, s.historySuspension(), p.historyIndex, p.historyFilter().Reading, time.Now(), english.Text(nil))
 	if err != nil {
 		return
 	}
@@ -102,7 +102,7 @@ func (p *page) fullHistoryRow(co gitread.Commit) gitread.Commit {
 type backgroundInput = history.BackgroundInput
 
 func (p *page) backgroundStatus(s *session, now time.Time, locale ...string) (string, string, string) {
-	return p.enrich.state.Snapshot(s != nil, s.historySuspension()).Status(now, localeText(locale))
+	return p.enrich.state.Snapshot(s != nil, s.historySuspension()).Status(now, english.Text(locale))
 }
 
 func (s *session) releaseBranchWindows() {

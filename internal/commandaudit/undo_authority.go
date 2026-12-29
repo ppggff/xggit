@@ -211,7 +211,7 @@ func undoStagingSource(r *Report, rel string, file *ast.File) {
 			if name == "capturePendingUndo" {
 				// A local alias of the real session would silently publish before
 				// the paired write, even if the method were called in the right place.
-				const detached = "{ candidate := &session{undo: undo.FromStacks[undoCommand](loadUndo(next.Undo), loadUndo(next.Redo)), undoRun: undoRuntime{busy: s.undoRun.busy}} candidate.pushUndo(cmd) stacks := candidate.undo.Save() next.Undo, next.Redo = undo.SaveEntries(stacks.Undo), undo.SaveEntries(stacks.Redo) }"
+				const detached = "{ candidate := &session{undo: undo.FromStacks[undoCommand](loadUndo(next.Undo), loadUndo(next.Redo)), undoRun: undoRuntime{progress: s.undoRun.progress.ForCheckpoint()}} candidate.pushUndo(cmd) stacks := candidate.undo.Save() next.Undo, next.Redo = undo.SaveEntries(stacks.Undo), undo.SaveEntries(stacks.Redo) }"
 				if rel != "internal/app/undo_checkpoint.go" || strings.Join(strings.Fields(nodePublicationText(f.Body)), " ") != detached {
 					r.Violations = append(r.Violations, "inverse stack insert bypasses detached candidate: "+rel+":"+name)
 				}
@@ -450,6 +450,19 @@ func checkUndoRuntime(r *Report, n ast.Node, rel, name string) {
 		if !strings.Contains(text, ".undoRun.") && !strings.HasSuffix(text, ".undoRun") {
 			return
 		}
+		if !address && text == "s.undoRun.progress" {
+			expected := map[string]string{
+				"internal/app/undo_commands.go:applyUndoReplay": "Begin()",
+				"internal/app/undo_commands.go:release":         "Finished(e.Kernel.Result.Status)",
+				"internal/app/undo_commands.go:prepareUndoMove": "Moved()",
+				"internal/app/undo.go:pushUndo":                 "Pushed(accepted)",
+			}[rel+":"+name]
+			if expected != "" && nodePublicationText(n) == "s.undoRun.progress = s.undoRun.progress."+expected {
+				return
+			}
+			r.Violations = append(r.Violations, "inverse progress must follow the original execution: "+rel+":"+name)
+			return
+		}
 		if !address {
 			switch rel {
 			case "internal/app/undo_commands.go":
@@ -457,9 +470,6 @@ func checkUndoRuntime(r *Report, n ast.Node, rel, name string) {
 					return
 				}
 			case "internal/app/undo.go":
-				if name == "pushUndo" && strings.HasSuffix(text, ".notice") {
-					return
-				}
 				if name == "bindUndoRead" && text == "s.undoRun.cancel" {
 					return
 				}
@@ -522,12 +532,12 @@ func inverseRegistrySource(r *Report, rel string, file *ast.File) {
 					call, direct := stack[len(stack)-2].(*ast.CallExpr)
 					if direct && call.Fun == sel {
 						switch where {
-						case "command_registry.go:valid":
-							if sel.Sel.Name == "HasPolicy" {
+						case "command_registry.go:registerCommands":
+							if sel.Sel.Name == "AcceptsCommand" {
 								return true
 							}
-						case "command_registry.go:info":
-							if sel.Sel.Name == "Policy" {
+						case "command_metadata.go:commandDefinitionInfo":
+							if sel.Sel.Name == "CommandPolicy" {
 								return true
 							}
 						case "undo.go:undoReady", "undo_commands.go:resolveUndoReplay", "undo_receipts.go:consumeUndoReceipt", "workspace_undo_codec.go:loadUndo":

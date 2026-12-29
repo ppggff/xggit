@@ -98,7 +98,7 @@ func TestCommandQueryRegisteredObservations(t *testing.T) {
 		t.Fatal("reading published discussions changed the store, command history or active page")
 	}
 	for _, d := range commandDefinitions() {
-		if d.handler.query() != seen[d.ID] {
+		if commandBinding(d.handler).Query != seen[d.ID] {
 			t.Errorf("review standalone query coverage for %s", d.ID)
 		}
 	}

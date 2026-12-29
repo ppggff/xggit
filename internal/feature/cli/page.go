@@ -16,10 +16,10 @@ type PageLoads struct{ History, Detail, File, Tree string }
 
 func (c PageContent) Loads(primary, detail, file, tree cmdexec.LoadStatus, tag func() bool) PageLoads {
 	v := PageLoads{
-		History: LoadState(primary, c.History || c.Blame || c.Search || tag(), c.Pending),
-		Detail:  LoadState(detail, c.Files, c.Pending),
-		File:    LoadState(file, c.Source || c.Diff || c.Image || c.Markdown || c.Body, c.Pending),
-		Tree:    LoadState(tree, c.Directory || c.Files, c.Pending),
+		History: primary.State(c.History || c.Blame || c.Search || tag(), c.Pending),
+		Detail:  detail.State(c.Files, c.Pending),
+		File:    file.State(c.Source || c.Diff || c.Image || c.Markdown || c.Body, c.Pending),
+		Tree:    tree.State(c.Directory || c.Files, c.Pending),
 	}
 	if c.Large && !file.Busy && file.Err == "" {
 		v.File = "deferred"

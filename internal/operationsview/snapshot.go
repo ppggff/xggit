@@ -2,13 +2,16 @@
 // operation Store, records, raw receipts, sessions or inverse payloads.
 package operationsview
 
-import "xggit/internal/stdwidgets"
-
 import (
-	"github.com/egoist/mygo/ui"
 	"maps"
 	"slices"
+	"xggit/internal/stdwidgets"
+
+	"github.com/egoist/mygo/ui"
 )
+
+// FilterKey names the same mounted field in a frame, its report and undo scope.
+const FilterKey = "operations/filter"
 
 type ActionKind uint8
 

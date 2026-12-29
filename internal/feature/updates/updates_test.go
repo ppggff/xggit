@@ -656,22 +656,22 @@ func TestOnlyTheTaskOfAnInstallationSettlesIt(t *testing.T) {
 
 func TestPanelOpeningRespectsTheLiveTransaction(t *testing.T) {
 	var u Engine
-	if _, load := u.Opening(); load {
+	if read := u.Opening(); read.manager != nil {
 		t.Fatal("no manager")
 	}
 	u.manager = &selfupdate.Manager{}
 	u.State = u.State.WithTransaction(selfupdate.Transaction{ID: "active"})
 	key := u.OpeningKey()
-	if tr, load := u.Opening(); !load || tr.ID != "active" {
-		t.Fatal(load, tr)
+	if read := u.Opening(); read.manager != u.manager || read.current.ID != "active" {
+		t.Fatal(read)
 	}
 	u.task.Busy = true
-	if _, load := u.Opening(); load || key == u.OpeningKey() {
+	if read := u.Opening(); read.manager != nil || key == u.OpeningKey() {
 		t.Fatal("download")
 	}
 	u.task.Busy = false
 	u.State = u.State.WithInstalling(true)
-	if _, load := u.Opening(); load || key == u.OpeningKey() {
+	if read := u.Opening(); read.manager != nil || key == u.OpeningKey() {
 		t.Fatal("installation")
 	}
 }
@@ -701,5 +701,29 @@ func TestOnlyAButtonOrNativeCloseCanUseAnUpdateFrame(t *testing.T) {
 	}
 	if ok := failed.AfterAction(8, cmdexec.Result{}); ok.ActionError() != nil || ok.actionSession != 8 || ok.actionError != "" {
 		t.Fatal(ok)
+	}
+}
+
+func TestPanelOpeningReadsOnlyTheCapturedIdleJournal(t *testing.T) {
+	h := fixture(t)
+	u := &h.engine
+	u.State = u.State.WithTransaction(selfupdate.Transaction{ID: "active"})
+	read := u.Opening()
+	u.task.Busy = true
+	frozen := u.Opening()
+	if tr, key, err := frozen.ReadTransaction("old"); err != nil || tr.ID != "active" || key != "old" {
+		t.Fatal(tr, key, err)
+	}
+	if tr, key, err := read.ReadTransaction("old"); err != nil || tr.ID != "" || key != cmdkernel.Key(tr) {
+		t.Fatal(tr, key, err)
+	}
+	if err := os.WriteFile(filepath.Join(h.env.StateDir, "updates", "transaction.json"), []byte("{"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if _, key, err := read.ReadTransaction("old"); err == nil || !strings.Contains(err.Error(), "更新恢复记录无法读取") || key != "old" {
+		t.Fatal(key, err)
+	}
+	if tr, key, err := frozen.ReadTransaction("old"); err != nil || tr.ID != "active" || key != "old" {
+		t.Fatal("read busy journal")
 	}
 }

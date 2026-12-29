@@ -64,7 +64,7 @@ func (h tagHost) hold(p *page) tagPage { return tagPage{h, p} }
 
 func (h tagHost) Find(target tag.Target) (tag.Page, bool) {
 	for _, p := range h.owner.pages.All() {
-		if p.repo.Location() == h.location && p.Kind() == pagekind.Tag && p.shownTag() == target {
+		if p.repo.Location() == h.location && p.Kind() == pagekind.Tag && p.tag.DocumentTarget(p.SourceRevision()) == target {
 			return h.hold(p), true
 		}
 	}
@@ -146,7 +146,7 @@ func (v tagPage) Target() tag.Target {
 	if v.page.Kind() != pagekind.Tag {
 		return tag.Target{}
 	}
-	return v.page.shownTag()
+	return v.page.tag.DocumentTarget(v.page.SourceRevision())
 }
 
 func (v tagPage) Guard() cmdkernel.Guard {
@@ -190,11 +190,6 @@ func (a *App) resolveSidebarTag(d sidebar.Destination) (tag.Host, feature.Intent
 	return h, v, s, nil
 }
 
-// shownTag is the tag the page is for.
-func (p *page) shownTag() tag.Target {
-	return tag.Target{Name: p.tag.Name(), Object: p.SourceRevision()}
-}
-
 // showTag makes the page one for that tag. The search field starts with its name.
 func (p *page) showTag(v tag.Target) {
 	p.installPageState(p.WithRevision(v.Object))
@@ -219,14 +214,12 @@ func (p *page) savedInputs() *pageInputs {
 
 // tagUIState is nil for other pages.
 func tagUIState(p *page) *tag.Summary {
-	if p.Kind() != pagekind.Tag {
-		return nil
-	}
-	request := ""
-	if c := p.primaryJob.Command; p.primaryJob.Busy && c != nil && opensTag(c.Execution, p) != nil && c.Execution.Kernel.Running() {
-		request = c.Execution.Result.RequestID
-	}
-	return tag.Summarize(p.shownTag(), p.tagContent, request)
+	return p.tag.PageSummary(p.Kind(), p.SourceRevision(), p.tagContent, p.primaryJob.Busy, func() string {
+		if c := p.primaryJob.Command; c != nil && opensTag(c.Execution, p) != nil && c.Execution.Kernel.Running() {
+			return c.Execution.Result.RequestID
+		}
+		return ""
+	})
 }
 
 func (p *page) showRecentTag(target tag.Target, content tag.Content) {

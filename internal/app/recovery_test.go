@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"xggit/internal/feature/detail"
 
 	"xggit/internal/gitread"
 )
@@ -128,7 +129,7 @@ func TestShallowBoundaryDoesNotInventRootDiff(t *testing.T) {
 	if p.files.Len() != 0 || p.CurrentPath() != "" || !strings.Contains(p.info.Notice(), "浅克隆边界") {
 		t.Fatal("shallow boundary invented added-file diff")
 	}
-	if !strings.Contains(p.timeline.CountDetail(p.repo != nil && p.repo.Shallow, localeText(nil)), "浅克隆") {
+	if !strings.Contains(p.timeline.CountDetail(p.repo != nil && p.repo.Shallow, english.Text(nil)), "浅克隆") {
 		t.Fatal("shallow history called complete")
 	}
 }
@@ -137,7 +138,7 @@ func TestExplicitComparisonAtShallowBoundaryIsAllowed(t *testing.T) {
 	p := newPage(&gitread.Repo{}, "compare", "compare")
 	p.installPageState(p.WithCommit(gitread.Commit{OID: "boundary", Shallow: true}))
 	p.installPageState(p.WithComparison(gitread.Comparison{Old: "another-local-commit", New: "boundary"}))
-	if p.timeline.Selected().Len() != 0 || missingShallowParent(p) {
+	if p.timeline.Selected().Len() != 0 || detail.MissingParent(p.detail.Next().ModeFor(p.Mode()), p.ReadingTarget(), p.CommitShallow()) {
 		t.Fatal("fixed comparison rejected despite explicit local endpoint")
 	}
 	{
@@ -145,11 +146,11 @@ func TestExplicitComparisonAtShallowBoundaryIsAllowed(t *testing.T) {
 		updatedComparison.Old = ""
 		p.installPageState(p.WithComparison(updatedComparison))
 	}
-	if !missingShallowParent(p) {
+	if !detail.MissingParent(p.detail.Next().ModeFor(p.Mode()), p.ReadingTarget(), p.CommitShallow()) {
 		t.Fatal("automatic shallow-parent comparison allowed")
 	}
 	p.installPageState(p.WithMode(1))
-	if missingShallowParent(p) {
+	if detail.MissingParent(p.detail.Next().ModeFor(p.Mode()), p.ReadingTarget(), p.CommitShallow()) {
 		t.Fatal("shallow tree browsing rejected")
 	}
 }

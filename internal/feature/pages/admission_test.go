@@ -3,6 +3,7 @@ package pages
 import (
 	"errors"
 	"testing"
+
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 )
@@ -104,5 +105,28 @@ func TestReadWindowAndCaptureRejectBeforeInstalling(t *testing.T) {
 				t.Error(bound, err, read, saved)
 			}
 		}
+	}
+}
+
+func TestDisplayModalPrecedesFocusCapture(t *testing.T) {
+	focus := func() int { t.Fatal("focus captured"); return 0 }
+	if _, err := StartDisplay("show", true, true, focus); err == nil || err.Error() != "请先关闭当前面板" {
+		t.Fatal(err)
+	}
+	if _, err := StartDisplay("show", false, true, focus); err == nil || err.Error() != "应用正在关闭" {
+		t.Fatal(err)
+	}
+	if v, err := StartDisplay("show", false, false, func() int { return 12 }); err != nil || v.Focus != 12 {
+		t.Fatal(v, err)
+	}
+}
+
+func TestReadAuthorityRejectsBorrowedParentsAndUninstalledOwners(t *testing.T) {
+	valid := cmdkernel.Guard{PageIncarnation: 2, SourceEpoch: 1}
+	if !ReadAuthority(valid, true, false, false) || !ReadAuthority(valid, false, true, false) || !ReadAuthority(valid, false, true, true) {
+		t.Fatal("legitimate owner rejected")
+	}
+	if ReadAuthority(valid, true, true, false) || ReadAuthority(valid, true, false, true) || ReadAuthority(valid, false, false, false) || ReadAuthority(cmdkernel.Guard{PageIncarnation: 1}, false, true, false) || ReadAuthority(cmdkernel.Guard{SourceEpoch: 1}, true, false, false) {
+		t.Fatal("missing or mixed authority")
 	}
 }

@@ -51,7 +51,7 @@ func summarizeRepositorySidebar(f *repositorySummary) {
 	if p := s.current(); p != nil {
 		f.refs = s.referenceLookup()
 		f.rows = a.cachedSidebarRows(s, f.refs)
-		v := f.rows.Describe(p.sidebar, f.refs.remoteGroups)
+		v := f.refs.Describe(f.rows, p.sidebar)
 		repo.SidebarPreferences, repo.SidebarCursorKey, repo.SidebarRequestedCursorKey = v.Preferences, v.Cursor, v.Requested
 		repo.Included, repo.Hidden = sidebar.EnabledKeys(p.timeline.Included()), sidebar.EnabledKeys(p.timeline.Hidden())
 		repo.SidebarFilter, repo.SidebarMode = v.Filter, v.Mode
@@ -112,4 +112,4 @@ func navState(s *session) UINavState {
 	})
 }
 
-func undoState(s *session) UIUndoState { return s.undo.Summary(s.undoRun.busy) }
+func undoState(s *session) UIUndoState { return s.undo.Summary(s.undoRun.progress.Busy()) }

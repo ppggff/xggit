@@ -107,3 +107,13 @@ func (s State) AfterJump(positions *graph.CommitIndex, commit string) State {
 	}
 	return s
 }
+
+// JumpRow accepts only a row in the final projection. The cursor
+// restored by AfterJump can name another commit.
+func (v Tracker) JumpRow(positions *graph.CommitIndex, id string) (Tracker, int, bool) {
+	row, found := positions.Lookup(id)
+	if !found {
+		return v.Failed(MissingHit), 0, false
+	}
+	return v, row, true
+}

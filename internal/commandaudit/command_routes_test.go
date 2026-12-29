@@ -1,6 +1,8 @@
 package commandaudit
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -16,7 +18,11 @@ func TestCommandRoutesCannotLeakToUIRestoreOrHelpers(t *testing.T) {
 		{"ui_command_execution.go", `func(a *App)executeUICommand(){switch d.handler{case handleAuxiliary:a.hidden()}}`},
 		{"ui_command_execution.go", `func(a *App)executeUICommand(){if d.handler==handleMissing{hidden()}}`},
 		{"escape.go", `func(a *App)validateCommandTarget(){}`},
+		{"ui_commands.go", `func replace(){_=commandSummary{ID:"forged"}}`},
+		{"command_registry.go", `func commandObservationDefinition(){_=commandDefinition{handler:h}}`},
 		{"ui_commands.go", `func replace() { _ = commandRoute{prepare: other} }`},
+		{"command_domain_route.go", `func commandTarget(){pages.OtherCommand()}`},
+		{"command_routes.go", `func lifecycleInvocation(){pages.Open()}`},
 		{"command_domain_route.go", `func replace() { _ = commandRoute{query: other} }`},
 		{"command_registry.go", `func init(){ _ = commandRoute{query: other} }`},
 		{"command_routes.go", `var later *App`},
@@ -59,6 +65,52 @@ func TestRegisteredLifecycleContractsCannotBeOmittedBehindValidRoute(t *testing.
 		issues := strings.Join(Check(r, reviewed(r)), "\n")
 		if strings.Contains(issues, "lacks an implemented handler") || !strings.Contains(issues, "lacks availability/state/effect/task/recovery contracts") {
 			t.Fatal("valid route hid missing lifecycle contract", declaration, issues)
+		}
+	}
+}
+
+func TestContractValidatorsReceiveValuesOnly(t *testing.T) {
+	for _, src := range []string{"var commandStateContracts map[string]string", "func helper(){go read()}", "func helper(){s.Run()}", "type C struct{Owner *App}", "import \"os\""} {
+		root := t.TempDir()
+		writeSource(t, root, "valid.go", fixture)
+		if err := os.MkdirAll(filepath.Join(root, "internal", "feature"), 0700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(root, "internal", "feature", "contract_validation.go"), []byte("package feature\n"+src), 0600); err != nil {
+			t.Fatal(err)
+		}
+		report, err := Scan(root)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(strings.Join(Check(report, reviewed(report)), "\n"), "registered route") {
+			t.Fatal(src, Check(report, reviewed(report)))
+		}
+	}
+}
+
+func TestAvailabilityChecksCannotExecuteOrWrite(t *testing.T) {
+	for _, src := range []string{
+		"import \"os\"",
+		"func trial(){x.Run()}",
+		"func AddRule(){storage[1]=check}",
+		"func Reason(){x.value=1}",
+		"var cache = map[string]string{}",
+	} {
+		root := t.TempDir()
+		writeSource(t, root, "base.go", fixture)
+		if err := os.MkdirAll(filepath.Join(root, "internal", "feature"), 0700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(root, "internal", "feature", "availability.go"), []byte("package feature\n"+src), 0600); err != nil {
+			t.Fatal(err)
+		}
+		report, err := Scan(root)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(strings.Join(Check(report, reviewed(report)), "\n"), "registered route") {
+			t.Fatal(src, Check(report, reviewed(report)))
 		}
 	}
 }

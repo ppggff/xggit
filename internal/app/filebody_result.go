@@ -8,7 +8,6 @@ import (
 	"fmt"
 
 	"xggit/internal/cmdexec"
-	"xggit/internal/detailread"
 	"xggit/internal/feature/body"
 	"xggit/internal/filebodyview"
 
@@ -30,18 +29,14 @@ func (a *App) prepareFileBodyRead(p *page, kind string, f gitread.File, limit in
 	if p == nil || s == nil || p.repo == nil {
 		return nil, fmt.Errorf("正文读取缺少已安装页面")
 	}
-	if kind != "file" && kind != "artifact" {
-		return nil, fmt.Errorf("未知正文读取类型")
+	input, err := p.fileBody.PlanRead(kind, p.CommitID(), p.ReadingTarget(), p.Mode(), f, limit)
+	if err != nil {
+		return nil, err
 	}
-	plan := &fileBodyRead{pageRead: a.newPageRead(s, p, &p.fileJob, nil), sourceKey: fileBodyPoseKey(p),
-		input: body.Read{Kind: kind, ArtifactKind: p.fileBody.ArtifactKind(), Commit: p.CommitID(), FileRequest: detailread.FileRequest{
-			Comparison: p.Comparison(), Mode: p.Mode(), Side: p.Side(), Limit: limit, Scope: p.Scope(), File: f}}}
-	if p.fileBody.ArtifactKind() == "comment-snapshot" {
-		patch, err := a.commentSnapshotPatch(s, p)
-		if err != nil {
-			return nil, err
-		}
-		plan.input.SnapshotPatch = patch
+	plan := &fileBodyRead{pageRead: a.newPageRead(s, p, &p.fileJob, nil), sourceKey: fileBodyPoseKey(p)}
+	plan.input, err = input.WithSnapshot(func() (string, error) { return a.commentSnapshotPatch(s, p) })
+	if err != nil {
+		return nil, err
 	}
 	return plan, nil
 }
@@ -94,13 +89,13 @@ func (a *App) fileBodyReadCurrent(plan *fileBodyRead) bool {
 func (a *App) installFileBodyResult(plan *fileBodyRead, result body.Result) {
 	p := plan.page
 	p.captureBodyComponentPose()
-	if plan.input.Kind == "file" {
+	if plan.input.LoadsFile() {
 		setFileIdentity(p, plan.input.File)
 		a.installFileContent(p, result.Content)
 		rememberDetail(p)
 		p.installPendingDetail(p.detail.SettleFile())
 	} else {
-		p.fileBody = p.fileBody.WithRaw(result.Artifact).WithModel(result.Model)
+		p.fileBody = p.fileBody.WithArtifactRead(result)
 		p.bodyDocumentVersion++
 		p.bodyReadingVersion++
 		p.bodyDelivery = filebodyview.Delivery{}

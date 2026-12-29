@@ -4,6 +4,7 @@ package app
 // page for projections.
 
 import (
+	"time"
 	"xggit/internal/workspacenav"
 )
 
@@ -27,7 +28,7 @@ func (tabs workspaceTabs) install(a *App) {
 	a.sessions = tabs.repositories
 	a.releaseRemovedExternalOwner()
 	if current != nil && a.sessions.Len() == 0 {
-		a.heap.lastRepositoryClosed()
+		a.heap.LastRepositoryClosed(time.Now())
 	}
 	if tabs.owner != nil {
 		tabs.owner.pages = tabs.pages

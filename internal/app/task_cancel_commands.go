@@ -5,7 +5,7 @@ package app
 
 import (
 	"fmt"
-	"slices"
+
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature"
@@ -64,39 +64,60 @@ func (p *page) jobRefs(s *session) [pageJobCount]commandJobRef {
 }
 
 // Installation uses its own stage-aware cancellation and is intentionally absent.
-func (a *App) commandJobRefs() []commandJobRef {
+func (a *App) scanCommandJobs(q *tasks.Inventory[commandJobRef]) {
 	reading, follow := a.logs.Slots()
 	program, server := a.connections.Slots()
-	appJobs := [...]commandJobRef{
+	appJobs := [applicationJobCount]commandJobRef{
 		{job: a.repositoryOpenSlot(), name: "open-repository"}, {job: a.chooserSlot(), name: "choose-repository"},
 		{job: a.exports.Slot(), name: "export"}, {job: program, name: "git-configuration"},
 		{job: server, name: "ssh-probe"}, {job: a.catalog.Slot(), name: "catalog-management"},
 		{job: reading, name: "diagnostics"}, {job: follow, name: "diagnostics-live"},
 	}
-	count := len(appJobs)
-	for _, s := range a.sessions.All() {
-		if s.repo != nil {
-			count += 5 + pageJobCount*s.pages.Len()
-		}
+
+	if q.Add(appJobs[:]) {
+		return
 	}
-	out := make([]commandJobRef, 0, count)
-	out = append(out, appJobs[:]...)
 	for _, s := range a.sessions.All() {
 		if s.repo == nil {
 			continue
 		}
-		out = append(out,
-			commandJobRef{s.worktreeReadSlot(), s, nil, "switch-worktree"},
-			commandJobRef{s.locateReadSlot(), s, nil, "locate"},
-			commandJobRef{s.recentReadSlot(), s, nil, "recent-page"},
-			commandJobRef{s.versionFilesReadSlot(), s, nil, "version-files"},
-			commandJobRef{s.moduleReadSlot(), s, nil, "submodules"})
+		repoJobs := [repositoryJobCount]commandJobRef{
+			{s.worktreeReadSlot(), s, nil, "switch-worktree"},
+			{s.locateReadSlot(), s, nil, "locate"},
+			{s.recentReadSlot(), s, nil, "recent-page"},
+			{s.versionFilesReadSlot(), s, nil, "version-files"},
+			{s.moduleReadSlot(), s, nil, "submodules"}}
+
+		if q.Add(repoJobs[:]) {
+			return
+		}
 		for _, p := range s.pages.All() {
 			slots := p.jobRefs(s)
-			out = append(out, slots[:]...)
+			if q.Add(slots[:]) {
+				return
+			}
 		}
 	}
-	return out
+}
+
+const applicationJobCount, repositoryJobCount = 8, 5
+
+func (a *App) commandJobRefs() []commandJobRef {
+	count := applicationJobCount
+	for _, s := range a.sessions.All() {
+		if s.repo != nil {
+			count += repositoryJobCount + pageJobCount*s.pages.Len()
+		}
+	}
+	inventory := tasks.SnapshotJobs[commandJobRef](count)
+	a.scanCommandJobs(&inventory)
+	return inventory.TakeSnapshot()
+}
+
+func (a *App) commandJobFor(slot *cmdexec.Slot) (commandJobRef, bool) {
+	query := tasks.FindJob(func(ref commandJobRef) bool { return ref.job == slot })
+	a.scanCommandJobs(&query)
+	return query.Match()
 }
 
 func (a *App) cancelArguments(ref commandJobRef) tasks.Input {
@@ -125,10 +146,8 @@ func (a *App) taskCancelRequest(ref commandJobRef) *UICommandRequest {
 }
 
 func (a *App) jobCancelRequest(j *cmdexec.Slot) *UICommandRequest {
-	for _, ref := range a.commandJobRefs() {
-		if ref.job == j {
-			return a.taskCancelRequest(ref)
-		}
+	if ref, ok := a.commandJobFor(j); ok {
+		return a.taskCancelRequest(ref)
 	}
 	return nil
 }
@@ -150,7 +169,8 @@ func (a *App) taskCancelGuard(v *taskCancelIntent) cmdkernel.Guard {
 	}
 	j := v.ref.job
 	return tasks.CancelGuard(v.generation, j.Seq, j.Busy, func() bool {
-		return slices.ContainsFunc(a.commandJobRefs(), func(ref commandJobRef) bool { return ref.job == j })
+		_, ok := a.commandJobFor(j)
+		return ok
 	}, func() cmdkernel.Guard {
 		if v.ref.owner == nil {
 			return cmdkernel.Guard{}
@@ -258,7 +278,9 @@ func (a *App) jobIdentity(ref commandJobRef) string {
 
 // namedTask finds the running task with a name, and the request that cancels it.
 func (a *App) namedTask(name string) (identity string, cancel *UICommandRequest) {
-	ref, ok := tasks.Named(name, a.commandJobRefs(), func(ref commandJobRef) (string, bool) { return ref.name, ref.job != nil && ref.job.Busy })
+	query := tasks.Named(name, func(ref commandJobRef) (string, bool) { return ref.name, ref.job != nil && ref.job.Busy })
+	a.scanCommandJobs(&query)
+	ref, ok := query.Match()
 	if !ok {
 		return "", nil
 	}
@@ -266,7 +288,10 @@ func (a *App) namedTask(name string) (identity string, cancel *UICommandRequest)
 }
 
 func (a *App) taskRuns(identity string) bool {
-	return slices.ContainsFunc(a.commandJobRefs(), func(ref commandJobRef) bool { return ref.job.Busy && a.jobIdentity(ref) == identity })
+	query := tasks.FindJob(func(ref commandJobRef) bool { return ref.job.Busy && a.jobIdentity(ref) == identity })
+	a.scanCommandJobs(&query)
+	_, ok := query.Match()
+	return ok
 }
 
 func cancelPageHistoryRead(p *page) {

@@ -2,15 +2,13 @@
 // expansion, records, receipts and undo/redo execution remain in Core.
 package operationsui
 
-import "xggit/internal/stdwidgets"
-
 import (
-	"github.com/egoist/mygo/ui"
-
 	"time"
-
 	"xggit/internal/operationsview"
+	"xggit/internal/stdwidgets"
 	"xggit/internal/viewui"
+
+	"github.com/egoist/mygo/ui"
 )
 
 type Action struct {
@@ -193,9 +191,9 @@ func (r *Runtime) Render(c *ui.Context, frame operationsview.Snapshot) Report {
 		ui.Column(c).Width(min(float32(1050), max(float32(240), w-40))).Height(min(float32(690), max(float32(220), h-40))).Gap(8).Children(func() {
 			ui.Row(c).FillWidth().Gap(6).AlignItems(ui.Center).Children(func() {
 				ui.Text(c, frame.Text("操作历史")).FontSize(15).Bold().Shrink(0)
-				edit := viewui.TextInput(c, "operations/filter", v.QueryLifetime, v.Query, viewui.TextDecoration{Decorated: v.InputDecorated, Border: v.InputBorder})
+				edit := viewui.TextInput(c, operationsview.FilterKey, v.QueryLifetime, v.Query, viewui.TextDecoration{Decorated: v.InputDecorated, Border: v.InputBorder})
 				input := edit.Element.MinWidth(0).Grow(1).Placeholder(frame.Text("搜索操作、仓库或目标…")).Label(frame.Text("搜索操作历史"))
-				r.report.Inputs = append(r.report.Inputs, Input{"operations/filter", input})
+				r.report.Inputs = append(r.report.Inputs, Input{operationsview.FilterKey, input})
 				if input.Changed() {
 					r.emit(operationsview.Filter, "query", edit.Value, "", "", "", false)
 				}

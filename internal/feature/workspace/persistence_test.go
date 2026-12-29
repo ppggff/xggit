@@ -126,3 +126,9 @@ func TestSaveAndNotificationPolicy(t *testing.T) {
 		}
 	}
 }
+
+func TestOwnsSessionsRequiresUnblockedDurability(t *testing.T) {
+	if OwnsSessions(true, true, nil) || !OwnsSessions(false, true, nil) || !OwnsSessions(false, false, func() bool { return true }) || OwnsSessions(false, false, func() bool { return false }) {
+		t.Fatal("lost or duplicated session mirror")
+	}
+}

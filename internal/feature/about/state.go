@@ -54,3 +54,9 @@ var contract = feature.StateContract{
 	SaveFailure: "无法读取发布说明时仍显示版本与链接；浏览器交接失败报告实际错误",
 	Restore:     "每次启动读取当前包内说明；重新打开从顶部阅读，不重放链接",
 }
+
+// WindowFact is the minimal identity for a companion open or close.
+// Full panel projections may include unrelated selection or display data.
+func (s State) WindowFact() *feature.PanelSummary {
+	return &feature.PanelSummary{Panel: "about", Visible: s.open, Session: s.session}
+}

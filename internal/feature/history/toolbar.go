@@ -40,7 +40,7 @@ func (controls Controls) Toolbar(v *historyview.Values, timeline State, source T
 		controls.Item(controls.Text("过滤"), "history.find", MenuInput{Mode: "filter"}, false, !v.LocateMode),
 		controls.Item(controls.Text("定位"), "history.find", MenuInput{Mode: "locate"}, false, v.LocateMode),
 	}
-	if timeline.Draft().Kind() == "提交 ID / 引用" {
+	if timeline.ReferenceInput() {
 		v.Query.Placeholder = controls.Text("提交 ID、分支或标签…")
 	}
 	if timeline.Draft().Kind() == "版本代码" {
@@ -68,7 +68,7 @@ func (controls Controls) Toolbar(v *historyview.Values, timeline State, source T
 func (controls Controls) SearchCommands(v *historyview.Values, timeline State, status MenuStatus) {
 	v.Search = controls.Control(controls.Text("搜索"), "search", "history.search", MenuInput{}, false, false)
 	clearID := "history.search"
-	if timeline.Draft().Kind() == "提交 ID / 引用" || timeline.Draft().Kind() == "版本代码" {
+	if timeline.ReferenceInput() || timeline.Draft().Kind() == "版本代码" {
 		clearID = "search.input"
 	}
 	v.ClearQuery = controls.Control(controls.Text("清除历史搜索"), "close", clearID, MenuInput{Query: cmdexec.Text("")}, false, false)

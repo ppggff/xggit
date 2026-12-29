@@ -44,7 +44,7 @@ func detailUISource(r *Report, rel string, file *ast.File) {
 		}
 	} else {
 		api = map[string][2][]string{
-			"New": {{"Values", "[]Choice", "[]MenuItem", "[]Parent", "[]Icon", "[]Label"}, {"Snapshot"}}, "Values": {{}, {"Values"}}, "Choices": {{"string"}, {"[]Control"}}, "Menu": {{"string"}, {"[]MenuItem"}}, "Parents": {{}, {"[]Parent"}}, "Icon": {{"string"}, {"*ui.SVG"}}, "Text": {{"string"}, {"string"}},
+			"New": {{"Values", "[]Choice", "[]MenuItem", "[]Parent", "[]Icon", "[]Label"}, {"Snapshot"}}, "Values": {{}, {"Values"}}, "ReportTarget": {{}, {"ReportTarget"}}, "Choices": {{"string"}, {"[]Control"}}, "Menu": {{"string"}, {"[]MenuItem"}}, "Parents": {{}, {"[]Parent"}}, "Icon": {{"string"}, {"*ui.SVG"}}, "Text": {{"string"}, {"string"}},
 		}
 		fields = map[string]map[string]string{
 			"Icon": {"SVG": "*ui.SVG"}, "Choice": {"Control": "Control"}, "MenuItem": {"Control": "Control"}, "Workspace": {"MarkLayers": "[]int"}, "Values": {"Avatars": "viewui.Avatars", "CommitInfo": "CommitInfo", "Reading": "Reading", "ParentMenu": "Control", "Info": "Control", "Comments": "Control", "CopyHash": "Control", "CopyMessage": "Control", "Expand": "Control", "Swap": "Control", "Metadata": "Control", "Compared": "[2]ComparisonRow", "ComparedInfo": "[2]ComparisonInfo"},
@@ -67,7 +67,7 @@ func detailUISource(r *Report, rel string, file *ast.File) {
 			if renderer {
 				guards = map[string][]string{"RenderDetail": {"p.version != v.ReadingVersion", "TrackScroll(&p.scroll)", "v.ReadingVersion", "if v.Disabled {\n\t\treport.Actions = nil"}, "Reading": {"Version: p.version"}, "menu": {"r.opening[key] = frame", "original.Menu(name)", "Token: scope.Token"}, "split": {"draft.token != token", "!stdwidgets.PointerHeld(c) && draft.pending", "Panel: panel"}}
 			} else {
-				guards = map[string][]string{"Values": {"cloneValues(s.values)"}, "cloneValues": {"v.CommitInfo = v.CommitInfo.clone()", "item.Info.clone()", "slices.Clone(item.Parents)"}, "clone": {"slices.Clone(line.Text)", "slices.Clone(line.Date)", "slices.Clone(v.OID)", "slices.Clone(v.Author)", "slices.Clone(v.Committer)", "slices.Clone(v.Message)"}, "New": {"cloneValues(values)", "slices.Clone(choices)", "slices.Clone(menus)", "slices.Clone(parents)", "slices.Clone(icons)", "slices.Clone(labels)"}, "Choices": {"out := []Control{}", "out = append(out, item.Control)"}, "Menu": {"out := []MenuItem{}", "out = append(out, item)"}, "Parents": {"slices.Clone(s.parents)"}}
+				guards = map[string][]string{"ReportTarget": {"Scene: s.values.Scene", "OID: s.values.OID", "InfoOpen: s.values.InfoOpen", "Disabled: s.values.Disabled"}, "Values": {"cloneValues(s.values)"}, "cloneValues": {"v.CommitInfo = v.CommitInfo.clone()", "item.Info.clone()", "slices.Clone(item.Parents)"}, "clone": {"slices.Clone(line.Text)", "slices.Clone(line.Date)", "slices.Clone(v.OID)", "slices.Clone(v.Author)", "slices.Clone(v.Committer)", "slices.Clone(v.Message)"}, "New": {"cloneValues(values)", "slices.Clone(choices)", "slices.Clone(menus)", "slices.Clone(parents)", "slices.Clone(icons)", "slices.Clone(labels)"}, "Choices": {"out := []Control{}", "out = append(out, item.Control)"}, "Menu": {"out := []MenuItem{}", "out = append(out, item)"}, "Parents": {"slices.Clone(s.parents)"}}
 			}
 			for _, guard := range guards[fn.Name.Name] {
 				if !strings.Contains(nodePublicationText(fn.Body), guard) {
@@ -124,12 +124,13 @@ func detailUISource(r *Report, rel string, file *ast.File) {
 }
 
 func detailHostSource(r *Report, rel string, file *ast.File) {
-	if !application(rel) {
+	model := rel == "internal/feature/detail/info_reading.go" || rel == "internal/feature/detail/resize.go"
+	if !application(rel) && !model {
 		return
 	}
 	issue := func(reason string) { r.Violations = append(r.Violations, "detail UI "+reason+": "+rel) }
 	for _, imp := range file.Imports {
-		if literal(imp.Path) == "xggit/internal/detailui" && (!slices.Contains([]string{"internal/app/app.go", "internal/app/detail_host.go", "internal/app/workspace_layout.go"}, rel) || imp.Name != nil) {
+		if literal(imp.Path) == "xggit/internal/detailui" && (!model && !slices.Contains([]string{"internal/app/app.go", "internal/app/detail_host.go", "internal/app/workspace_layout.go"}, rel) || imp.Name != nil) {
 			issue("native component import escapes assembly owners")
 		}
 	}
@@ -147,9 +148,13 @@ func detailHostSource(r *Report, rel string, file *ast.File) {
 	})
 	guards := map[string][]string{
 		"detailFrameValid":         {"a.current() == f.owner", "f.owner.current() == f.page", "f.display == renderedDetailPage(f.page)", "f.guard.Matches(a.liveOpenPageGuard", "f.token == a.detailFrameToken"},
-		"consumeDetailReport":      {"!a.detailFrameValid(f)", "action.Token != f.token", "f.requests[action.Key]", "a.ExecuteUICommand", "action.Size > 10000", `if action.Panel == "commit-info"`, `!values.InfoOpen || values.Disabled || values.OID == "" || f.display != f.page`, "args.Repository, args.Page = a.repositoryCommandKey(f.owner), f.page.ID()"},
-		"infoReadingValue":         {"p.infoSource.owner == p", "pose.Version == p.infoReadingVersion", "pose.DocumentID == infoDocumentIdentity(p)", "viewstate.ValidCoordinate"},
-		"archiveDisplayedInfoPose": {"p.infoSource.owner != p", "p.infoReadingVersion != display.infoReadingVersion", "pose.DocumentID == infoDocumentIdentity(display)", "display.info = display.info.At(pose.X, pose.Y)"},
+		"consumeDetailReport":      {"!a.detailFrameValid(f)", "shown := f.model.ReportTarget()", "!detail.AcceptReport(report, f.scene, f.token, shown)", "!detail.AcceptAction(action, report.Scene, f.token)", "f.requests[action.Key]", "a.ExecuteUICommand", "args, pageScoped, err := detail.ResizeControl(action, f.display == f.page, shown)", "if pageScoped", "args.Repository, args.Page = a.repositoryCommandKey(f.owner), f.page.ID()"},
+		"AcceptReport":             {"return report.Token == token && (report.Scene == workspace || report.Scene == shown.Scene)"},
+		"AcceptAction":             {`return action.Scene == scene && action.Token == token && (action.Source == "button" || action.Source == "menu")`},
+		"ResizeControl":            {`action.Source != "button"`, `action.Panel != "history" && action.Panel != "files" && action.Panel != "commit-info"`, "!viewstate.ValidCoordinate(float64(action.Size))", "action.Size < 100", "action.Size > 10000", `if action.Panel == "commit-info"`, `!shown.InfoOpen || shown.Disabled || shown.OID == "" || !current`, "return args, true, nil", "return args, false, nil"},
+		"AcceptInfo":               {"pose.Ready", "pose.Version == version", "pose.Scene == scene", "pose.DocumentID == document", "pose.DocumentID == current()", "viewstate.ValidCoordinate(float64(pose.X))", "viewstate.ValidCoordinate(float64(pose.Y))"},
+		"infoReadingValue":         {"p.infoSource.owner == p", "detail.AcceptInfo(pose, p.infoReadingVersion, p.infoSource.scene, p.infoSource.document,", "p.comparison().InfoDocument()", "p.info.InfoReading()"},
+		"archiveDisplayedInfoPose": {"p.infoSource.owner != p", "p.infoReadingVersion != display.infoReadingVersion", "detail.AcceptInfo(pose, display.infoReadingVersion, p.infoSource.scene, p.infoSource.document,", "display.comparison().InfoDocument()", "display.info = display.info.At(pose.X, pose.Y)"},
 		"detailView":               {"p.archiveDisplayedInfoPose(p.detail.shown)", "a.projectDetail", "a.detailUI.RenderDetail", "slots.Files.Children", "slots.Body.Children"},
 	}
 	for _, decl := range file.Decls {

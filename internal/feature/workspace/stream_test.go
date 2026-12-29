@@ -3,6 +3,8 @@ package workspace
 import (
 	"bytes"
 	"encoding/json"
+	"encoding/json/jsontext"
+	"io"
 	"math"
 	"reflect"
 	"slices"
@@ -128,5 +130,31 @@ func TestLargeListEscapingMatchesWorkspaceV2(t *testing.T) {
 		if err != nil || !bytes.Equal(want, got) {
 			t.Fatalf("length %d: mismatch %d/%d (%v)", n, len(want), len(got), err)
 		}
+	}
+}
+
+// A decoder can fail after filling part of the destination. Reopening
+// that partial value would expose a reading that was never saved.
+type partialReading struct{ Page, Offset int }
+
+func (partialReading) MarshalJSON() ([]byte, error) {
+	return []byte(`{"Page":2,"Offset":"invalid"}`), nil
+}
+
+func TestReadingCopyAndVisitWriterReturnEncodingErrors(t *testing.T) {
+	if got, err := CopyValue(partialReading{Page: 1}); err == nil || got != (partialReading{}) {
+		t.Fatal(got, err)
+	}
+	values := make([]string, LargeVisitTips)
+	enc := jsontext.NewEncoder(io.Discard)
+	if err := enc.WriteToken(jsontext.BeginObject); err != nil {
+		t.Fatal(err)
+	}
+	if err := writeLongList(enc, &values); err == nil {
+		t.Fatal("a list cannot be an object key")
+	}
+	values[1] = "\xff"
+	if err := writeLongList(jsontext.NewEncoder(io.Discard), &values); err == nil {
+		t.Fatal("strict JSON encoder accepted invalid UTF-8")
 	}
 }

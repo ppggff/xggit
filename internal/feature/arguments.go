@@ -3,6 +3,7 @@ package feature
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 )
@@ -29,4 +30,12 @@ func Decode[A any](raw json.RawMessage) (A, error) {
 		return args, &Rejection{Code: "invalid_arguments", Message: "命令参数包含多余内容"}
 	}
 	return args, nil
+}
+
+// RejectionCode is the code a preparation gave for its refusal.
+func RejectionCode(err error) string {
+	if failure, ok := errors.AsType[*Rejection](err); ok {
+		return failure.Code
+	}
+	return "invalid_target"
 }

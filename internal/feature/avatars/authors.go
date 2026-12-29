@@ -121,3 +121,29 @@ func (a Authors) With(v Answer) Authors {
 	a.emails = emails
 	return a
 }
+
+// Request identifies work for the current repository. The application
+// owns cancellation and the task slot, never the selection of author rows.
+type Request struct {
+	Stop, Reset, Read bool
+	Location          string
+}
+
+func (a Authors) Request(enabled, busy bool, repo *gitread.Repo) Request {
+	if !enabled || repo == nil {
+		return Request{Stop: busy}
+	}
+	location := repo.Location()
+	return Request{Read: true, Reset: a.location != location, Location: location}
+}
+func Visible(row, count int, at func(int) gitread.Commit) iter.Seq[*gitread.Commit] {
+	return func(yield func(*gitread.Commit) bool) {
+		start := max(0, min(row, count))
+		for i := start; i < min(count, start+Rows); i++ {
+			co := at(i)
+			if !yield(&co) {
+				return
+			}
+		}
+	}
+}

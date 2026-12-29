@@ -5,6 +5,7 @@ package app
 
 import (
 	"fmt"
+
 	"xggit/internal/cmdexec"
 	"xggit/internal/feature/history"
 	"xggit/internal/pagekind"
@@ -17,7 +18,7 @@ func (a *App) selectedHistoryTab(s *session, p *page) {
 		return
 	}
 	q := newPage(p.repo, title, pagekind.Revision)
-	q.recordHistoryVisit = true
+	q.nextHistory.Opened(q.Kind())
 	q.timeline = q.timeline.WithQuery(query)
 	if !a.addPage(s, q) {
 		return
@@ -34,7 +35,7 @@ func (a *App) stepHistory(e *cmdexec.Execution, s *session, p *page, delta int) 
 		return err
 	}
 	if next.Continue {
-		p.searchAdvance = true
+		p.nextHistory.Advance()
 		a.history(s, p, true)
 		return nil
 	}

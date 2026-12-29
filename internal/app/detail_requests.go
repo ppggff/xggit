@@ -5,7 +5,6 @@ package app
 
 import (
 	"xggit/internal/cmdexec"
-	"xggit/internal/feature/history"
 	"xggit/internal/gitread"
 )
 
@@ -59,15 +58,12 @@ func rememberDetail(p *page) {
 	// until the next publication. Keep live tasks, history and input mounts out.
 	snapshot := p.frozenReadingPage()
 	snapshot.detailDisplayOwner = p
-	snapshot.installTimeline(history.State{}.WithFollow(p.timeline.Follow()).WithQuery(gitread.Query{Path: p.timeline.Criteria().Path, Tips: p.timeline.Tips()}))
+	snapshot.installTimeline(p.timeline.DisplayedDetail())
 	p.copyDisplayedComparison(snapshot)
 	snapshot.info = p.info.Shown()
 	snapshot.infoReadingVersion = p.infoReadingVersion
 	p.copyDisplayedFiles(snapshot)
 	p.copyDisplayedBody(snapshot)
-	for id := range p.timeline.Selected().All() {
-		snapshot.installTimeline(snapshot.timeline.Adding(id))
-	}
 	p.detail.shown = snapshot
 }
 
@@ -76,7 +72,7 @@ func setFileIdentity(p *page, f gitread.File) {
 	// Rebuilding the saved file is not a new selection. Keep a parent the user
 	// deliberately closed, even while the file's content remains on screen.
 	saved := p.detail.Next().Reading
-	restoring := saved != nil && saved.Comparison == p.Comparison() && saved.CurrentPath == f.Path && saved.Mode == p.Mode() && saved.Side == p.Side() && saved.Scope == p.Scope()
+	restoring := saved != nil && p.RestoresFile(f.Path, saved.CurrentPath, saved.Comparison, saved.Mode, saved.Side, saved.Scope)
 	if !restoring {
 		p.installFilesState(p.files.Revealing(f.Path))
 	}

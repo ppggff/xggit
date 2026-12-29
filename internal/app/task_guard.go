@@ -7,6 +7,7 @@ import (
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature"
+	"xggit/internal/feature/tasks"
 )
 
 // guardedIntent is a prepared target whose command reads in the background.
@@ -16,28 +17,17 @@ type guardedIntent interface {
 }
 
 func (a *App) typedTaskGuard(e *cmdexec.Execution, j *cmdexec.Slot, generation uint64) cmdkernel.Guard {
-	if collaborationOf(e) != nil {
-		v := collaborationOf(e)
-		if j != v.page.sourceReadSlot() {
-			return cmdkernel.Guard{}
-		}
-		g := a.liveOpenPageGuard(v.owner, v.page)
-		g.Requests = []cmdkernel.RequestFence{{Lane: "collaboration-source", Generation: generation}}
-		return g
+	if v := collaborationOf(e); v != nil {
+		return tasks.DiscussionGuard(j == v.page.sourceReadSlot(), generation, func() cmdkernel.Guard { return a.liveOpenPageGuard(v.owner, v.page) })
 	}
-	if undoOf(e) != nil {
-		return a.undoReplayTaskGuard(undoOf(e), j, generation)
+	if v := undoOf(e); v != nil {
+		return a.undoReplayTaskGuard(v, j, generation)
 	}
-	if auxiliaryOf(e) != nil {
-		if step := auxiliaryOf(e).step; step != nil {
-			return step.TaskGuard(generation)
-		}
-		return cmdkernel.Guard{Requests: []cmdkernel.RequestFence{{Lane: "auxiliary-job", Generation: generation}}}
+	if v := auxiliaryOf(e); v != nil {
+		return tasks.AuxiliaryGuard(v.step, generation)
 	}
 	if v := clipboardOf(e); v != nil {
-		guard := a.liveOpenPageGuard(v.owner, v.page)
-		guard.Requests = []cmdkernel.RequestFence{{Lane: "commit-info", Generation: generation}}
-		return guard
+		return tasks.ClipboardGuard(a.liveOpenPageGuard(v.owner, v.page), generation)
 	}
 	if lifecycleOf(e) != nil {
 		return a.readLifecycleGuard(e, j, generation)
@@ -48,18 +38,13 @@ func (a *App) typedTaskGuard(e *cmdexec.Execution, j *cmdexec.Slot, generation u
 	if v, ok := cmdexec.IntentAs[guardedIntent](e); ok {
 		return v.taskGuard(a, generation)
 	}
-	if locateOf(e) != nil {
-		v := locateOf(e)
-		if !v.originGuard.Matches(a.liveLocationOrigin(v)) {
-			return cmdkernel.Guard{}
-		}
-		if j == v.source.locationReadSlot() {
-			g := a.liveHistoryGuard(v.owner, v.history)
-			if g.Owner.PageID == "" {
-				return g
-			}
-			g.Requests = []cmdkernel.RequestFence{{Lane: "selection", Generation: v.history.timeline.Selected().Revision()}, {Lane: "history", Generation: v.history.primaryJob.Seq}, {Lane: "job", Generation: generation}}
-			return g
+	if v := locateOf(e); v != nil {
+		guard, handled := tasks.LocationGuard(v.originGuard, a.liveLocationOrigin(v), generation,
+			func() bool { return j == v.source.locationReadSlot() },
+			func() cmdkernel.Guard { return a.liveHistoryGuard(v.owner, v.history) },
+			func() (uint64, uint64) { return v.history.timeline.Selected().Revision(), v.history.primaryJob.Seq })
+		if handled {
+			return guard
 		}
 	}
 	return a.historyReadGuard(e, generation)

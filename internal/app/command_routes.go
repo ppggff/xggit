@@ -9,6 +9,7 @@ import (
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature"
+	"xggit/internal/feature/pages"
 )
 
 // A route binds the existing typed domain preparation, kernel constructor and
@@ -90,13 +91,7 @@ func prepareTypedCommand[T any](id string, a *App, intent *T, start func(*App, c
 var formalCommandRoutes map[commandHandler]commandRoute
 
 func lifecycleInvocation(v *readLifecycleIntent) commandInvocation {
-	x := commandInvocation{owner: v.owner, applicationControl: v.catalogSource != nil || v.catalogWrite != nil || v.catalogActivation != nil || v.fixedFile != nil || v.message != nil}
-	x.action = v.historyPlan.OpeningAction()
-	if v.sideKey != "" {
-		x.action = commandAction(v.route)
-	}
-	if v.message != nil {
-		x.action = "open-message"
-	}
-	return x
+	opening := pages.Opening{Catalog: v.catalogSource != nil || v.catalogWrite != nil || v.catalogActivation != nil, File: v.fixedFile != nil, Message: v.message != nil, Side: v.sideKey != ""}
+	action, control := opening.Invocation(v.historyPlan.OpeningAction(), func() string { return commandAction(v.route) })
+	return commandInvocation{owner: v.owner, action: action, applicationControl: control}
 }

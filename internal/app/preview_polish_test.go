@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 	"xggit/internal/cmdkernel"
+	"xggit/internal/feature/body"
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/feature"
@@ -245,7 +246,7 @@ func TestPreviewPolishPatchKeepsRawBytes(t *testing.T) {
 func TestPreviewPolishSize(t *testing.T) {
 	ui.NewTester(func(c *ui.Context) {
 		for n, want := range map[int64]string{0: "0 字节", 5: "5 字节", 1024: "1.0 KiB", 34 << 20: "34.0 MiB"} {
-			if got := previewSize(c, n); got != want {
+			if got := body.PreviewSize(n, english.Text([]string{c.Locale()})); got != want {
 				t.Errorf("size %d = %s", n, got)
 			}
 		}

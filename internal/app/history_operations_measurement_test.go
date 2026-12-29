@@ -50,6 +50,6 @@ func TestMeasureBranchOperations(t *testing.T) {
 	}
 	for i := 0; i < 5; i++ {
 		measure("state", func() { a.UIState() })
-		measure("conditions", func() { p.timeline.PageFilters(p.Kind(), localeText(nil)) })
+		measure("conditions", func() { p.timeline.PageFilters(p.Kind(), english.Text(nil)) })
 	}
 }

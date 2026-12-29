@@ -65,10 +65,10 @@ func (a *App) projectFileTree(c *ui.Context, s *session, p *page) fileTreeFrame 
 func (a *App) fileTreeRowMenu(f fileTreeFrame, target string) ([]filetreeview.MenuItem, files.Actions) {
 	p := f.page
 	return p.files.RowMenu(target, files.RowContext{
-		Target: files.Target{Repository: p.repo.Identity(), Page: p.ID()}, Text: localeText([]string{f.locale}),
+		Target: files.Target{Repository: p.repo.Identity(), Page: p.ID()}, Text: english.Text([]string{f.locale}),
 		Known:   func(path string) bool { return copyPathKnown(p, path) },
 		Valid:   func() bool { return a.fileTreeFrameValid(f) },
-		Loading: p.loadingSnapshot, Conflicts: p.Scope() == "conflicts", Module: p.fileBody.Module() != nil, Current: p.CurrentPath(),
+		Loading: p.loadingSnapshot, Conflicts: p.Scope() == "conflicts", Module: p.fileBody.HasModule(), Current: p.CurrentPath(),
 		Copies: func(path string, add func(string, string, string, string)) {
 			for _, v := range copyPathValues(p, path) {
 				add(v.Kind, v.Target, v.Label, v.Text)

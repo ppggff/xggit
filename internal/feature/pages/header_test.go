@@ -2,8 +2,10 @@ package pages
 
 import (
 	"encoding/json"
+	"reflect"
 	"strings"
 	"testing"
+
 	"xggit/internal/feature"
 	"xggit/internal/gitread"
 	"xggit/internal/pagekind"
@@ -77,5 +79,18 @@ func TestTabCaptionsDisambiguateFileHistoryWorkingScopeAndIncarnation(t *testing
 	args := (HeaderInput{Page: "other"}).Addressed(params, "repo", "foreground")
 	if args.Page != "other" || args.Repository != "repo" || args.Addressed(params, "new", "p") != args || (HeaderInput{}).Addressed(params, "repo", "p").Page != "p" || (HeaderInput{}).Addressed(nil, "repo", "p") != (HeaderInput{}) {
 		t.Fatal(args)
+	}
+}
+
+func TestHeaderTabIdentityUsesTheOriginalOrderedFields(t *testing.T) {
+	tab := NewState("id", "title", pagekind.File).WithNotice("note").WithScope("scope").WithComparison(gitread.Comparison{Old: "a", New: "b"})
+	expected := []any{"id", uint64(5), "title", "scope", "note", "a", "b"}
+	got := tab.TabIdentity(5, "", "unused")
+	if !reflect.DeepEqual(got, expected) {
+		t.Fatal(got)
+	}
+	got[0] = "different"
+	if file := tab.TabIdentity(5, "file", "revision"); !reflect.DeepEqual(file, append(expected, "file", "revision")) {
+		t.Fatal(file)
 	}
 }

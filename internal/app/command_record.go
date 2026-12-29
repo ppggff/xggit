@@ -4,24 +4,14 @@ package app
 // publication snapshots to the matching record and sequence ancestors.
 
 import (
-	"encoding/json"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature/operations"
-	"xggit/internal/operation"
 )
 
-// A record observes an already admitted kernel execution. It owns no business
-// callback, cancellation, success counter or independent lifetime.
-type commandRecord struct {
-	hasReceipts bool // Set only by actual kernel receipt observation, including children.
-	store       *operation.Store
-	id          string
-	after       []byte
-	tasks       map[uint64]int
+func recordOf(e *cmdexec.Execution) *operations.Observation {
+	return cmdexec.ValueOf[operations.Observation](e)
 }
-
-func recordOf(e *cmdexec.Execution) *commandRecord { return cmdexec.ValueOf[commandRecord](e) }
 
 func (a *App) beginCommandRecord(e *cmdexec.Execution, kind, label string, owner *session, req UICommandRequest, revision uint64) {
 	store := a.operationStore()
@@ -30,28 +20,21 @@ func (a *App) beginCommandRecord(e *cmdexec.Execution, kind, label string, owner
 		repo, path = repoName(owner), owner.repo.Location()
 	}
 	before := a.operationState(owner)
-	id := store.Begin(kind, label, repo, path, before)
+	id, record := operations.BeginObservation(store, kind, label, repo, path, before)
 	e.Result.ActionID = id
-	if id != "" {
-		e.Attach(&commandRecord{store: store, id: id, after: before, tasks: map[uint64]int{}})
-		args := req.Arguments
-		if collaborationOf(e) != nil {
-			args = nil
-		}
-
-		store.Command(id, e.Result.CommandID, operations.CommandSource(req.Source), e.Result.RequestID, args, e.Result.BeforeToken.Revision)
+	if record != nil {
+		e.Attach(record)
 		parent, root, step := e.Result.ParentRequestID, e.Result.RootRequestID, e.Result.StepID
 		if call := req.sequence; call != nil {
 			parent, root, step = call.parent, call.root, call.step
 		}
-		store.LinkCommand(id, parent, root, step, revision)
-		store.Capture(id, e.Kernel.Result.ExecutionID, e.Result.CommandID, "dedicated")
+		record.Describe(operations.Invocation{Command: e.Result.CommandID, Source: req.Source, Request: e.Result.RequestID,
+			Execution: e.Kernel.Result.ExecutionID, Parent: parent, Root: root, Step: step, BeforeRevision: e.Result.BeforeToken.Revision,
+			DefinitionRevision: revision, Arguments: req.Arguments, Private: collaborationOf(e) != nil})
 	}
 	e.Kernel.OnTask = func(task cmdkernel.TaskState) {
-		if record := recordOf(e); record != nil {
-			if index, ok := record.tasks[task.ID]; ok {
-				record.store.TaskResult(record.id, index, task.Status)
-			}
+		if r := recordOf(e); r != nil {
+			r.Settle(task)
 		}
 	}
 	terminal := e.Kernel.OnTerminal
@@ -64,113 +47,57 @@ func (a *App) beginCommandRecord(e *cmdexec.Execution, kind, label string, owner
 }
 
 func (a *App) observeCommandTask(e *cmdexec.Execution, task uint64, kind, run string, trace uint64) {
-	if e == nil || recordOf(e) == nil {
+	if e == nil {
 		return
 	}
-	record := recordOf(e)
-	if _, exists := record.tasks[task]; exists {
-		return
-	}
-	if index := record.store.Task(record.id, kind, run, trace); index >= 0 {
-		record.tasks[task] = index
+	if record := recordOf(e); record != nil {
+		record.Track(task, kind, run, trace)
 	}
 }
 
 func (a *App) finishCommandRecord(e *cmdexec.Execution) {
-	record := recordOf(e)
-	if record == nil {
-		return
+	if record := recordOf(e); record != nil && record.Finish(e.Kernel.Result.Status) {
+		cmdexec.Detach[operations.Observation](e)
 	}
-	status, ended := operations.RecordStatus(e.Kernel.Result.Status, record.hasReceipts)
-	if !ended {
-		return
-	}
-	record.store.Finish(record.id, status, record.after, record.hasReceipts)
-	record.after = nil
-	record.tasks = nil
-	record.store = nil
-	cmdexec.Detach[commandRecord](e)
 }
 
 func (a *App) recordCommandRepository(e *cmdexec.Execution, s *session) {
 	if record := recordOf(e); record != nil {
-		record.store.Repository(record.id, repoName(s), s.repo.Location())
+		record.Repository(repoName(s), s.repo.Location())
 	}
 }
 
 func (a *App) retainCommandPublication(e *cmdexec.Execution, receipt cmdkernel.Receipt, snapshot []byte) {
-	observers := []*cmdexec.Execution{e}
+	observers := []*operations.Observation{recordOf(e)}
 	if run := sequenceOwnerOf(e); run != nil && !run.driver.Stopped() {
 		for i := len(run.barriers) - 1; i >= 0; i-- {
-			observers = append(observers, run.barriers[i].execution)
+			parent := run.barriers[i].execution
+			observers = append(observers, recordOf(parent))
 		}
 	}
-	var recipient *commandRecord
-	var ancestors []string
-	for _, observer := range observers {
-		record := recordOf(observer)
-		if record == nil {
-			continue
-		}
-		record.hasReceipts = true
-		record.after = append([]byte(nil), snapshot...)
-		if recipient == nil {
-			recipient = record
-		} else {
-			ancestors = append(ancestors, record.id)
-		}
-	}
-	if recipient == nil {
-		return
-	}
-	value := operations.Publication(receipt)
-	recipient.store.ObservePublication(recipient.id, e.Result.CommandID, value, snapshot, ancestors)
+	operations.RetainPublication(e.Result.CommandID, receipt, snapshot, observers)
 }
 
 // Bind the display snapshot to the actual publication target. The foreground
 // repository/page is not a substitute for an original background owner.
 func (a *App) commandPublicationState(e *cmdexec.Execution, receipt cmdkernel.Receipt) []byte {
-	owner := domainOwnerOf(e)
 	identity := operations.ReceiptOwner(e.Kernel.Guard.Owner, receipt)
-	if owner != nil && identity.RepoIdentity != "" && (owner.repo.Identity() != identity.RepoIdentity || identity.Worktree != "" && owner.repo.Path != identity.Worktree) {
-		owner = nil
-	}
+	owner := operations.PublicationOwner(identity, domainOwnerOf(e), a.sessions.All(), func(s *session) (string, string, bool) {
+		if s.repo == nil {
+			return "", "", false
+		}
+		return s.repo.Identity(), s.repo.Path, true
+	}, a.catalogSessionMatches)
 	if owner == nil && identity.RepoIdentity != "" {
-		for _, candidate := range a.sessions.All() {
-			if candidate.repo == nil || candidate.repo.Identity() != identity.RepoIdentity || identity.Worktree != "" && candidate.repo.Path != identity.Worktree {
-				continue
-			}
-			if identity.SourceID != "" && !a.catalogSessionMatches(candidate, identity.SourceID) {
-				continue
-			}
-			owner = candidate
-			break
-		}
-		if owner == nil {
-			value, _ := json.Marshal(operations.Snapshot[savedPage]{Version: 1, Repository: identity.RepoIdentity, Worktree: identity.Worktree, PageID: identity.PageID, Complete: false})
-			return value
-		}
+		return operations.MissingSnapshot(identity)
 	}
 	if owner != nil && identity.PageID != "" {
-		var page *page
-		for _, candidate := range owner.pages.All() {
-			if candidate.ID() == identity.PageID {
-				page = candidate
-				break
-			}
+		var pending *page
+		if w := workspaceOf(e); w != nil {
+			pending = w.page
 		}
-		if page == nil {
-			for _, candidate := range owner.workPages {
-				if candidate != nil && candidate.ID() == identity.PageID {
-					page = candidate
-					break
-				}
-			}
-		}
-		if page == nil && workspaceOf(e) != nil && workspaceOf(e).page != nil && workspaceOf(e).page.ID() == identity.PageID {
-			page = workspaceOf(e).page
-		}
-		return a.operationState(owner, page)
+		target := operations.PublicationPage(identity.PageID, owner.pages.All(), owner.workPages, pending, func(p *page) string { return p.ID() })
+		return a.operationState(owner, target)
 	}
 	return a.operationState(owner)
 }

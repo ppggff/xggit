@@ -37,7 +37,7 @@ func TestCollaborationNavigationAdmission(t *testing.T) {
 				a.current().pages.Append(other)
 				readRun(t, a, wait, "page.close", cmdexec.Address{Page: other.ID()})
 			}
-			anchor, err := collaborationLineAnchor(p, "new", 1, 1)
+			anchor, err := discussionContent(p).Line("new", 1, 1)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -94,7 +94,7 @@ func TestCollaborationNavigationUnframedConfirmedText(t *testing.T) {
 		t.Run(id, func(t *testing.T) {
 			a, p, wait := collaborationFixture(t)
 			readRun(t, a, wait, "file.select", fileSelectionInput{Path: "other.txt"})
-			anchor, err := collaborationLineAnchor(p, "new", 1, 1)
+			anchor, err := discussionContent(p).Line("new", 1, 1)
 			if err != nil {
 				t.Fatal(err)
 			}

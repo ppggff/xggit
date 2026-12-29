@@ -16,7 +16,7 @@ func operationsUISource(r *Report, rel string, file *ast.File) {
 			}
 			required := map[string][]string{
 				"applyStep":         {"v.validate != nil", "v.validate()"},
-				"consumeOperations": {"a.operations.Check(h, p)", "a.operations.Install(report.Reading)", "a.operations.Resolve(h, p, action)", "a.current() != f.owner", "f.owner.commandEpoch != f.epoch", "a.undoState(f.owner).Token != action.Inverse", "ID: chosen.Command, Arguments: chosen.Arguments", "未知操作历史输入", "未知操作历史事件来源", "a.operations.Next(h, &p)"},
+				"consumeOperations": {"a.operations.Check(h, p)", "a.operations.Install(report.Reading)", "a.operations.Resolve(h, p, action)", "a.current() != f.owner", "f.owner.commandEpoch != f.epoch", "a.undoState(f.owner).Token != action.Inverse", "ID: chosen.Command, Arguments: chosen.Arguments", "operations.CheckInput(input.Key)", "operations.CheckSource(action.Source)", "a.operations.Next(h, &p)"},
 				"panelOpenKey":      {"a.actions == v.operationStore"},
 				"Prefill":           {"h.a.recordedCommandForm(id)"},
 				"Coordinate":        {"change.Opening(a.operations.State.Open())", "open.Operation", "plan.operationStore = a.actions", "close: open.Dismiss"},

@@ -83,3 +83,21 @@ func TestUndoAndRedoContracts(t *testing.T) {
 		}
 	}
 }
+
+func TestCommandPolicyReportsOnlyRegisteredInverses(t *testing.T) {
+	r, err := Register([]rule{{"edit", "changed"}}, []feature.UndoPolicy{{ID: "can-edit", Kinds: []string{"edit"}, Condition: "committed"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !r.AcceptsCommand("none") || r.CommandPolicy("none").Mode != "none" || r.AcceptsCommand("missing") || r.CommandPolicy("missing").Mode != "" {
+		t.Fatal("unknown and explicitly absent policies must differ")
+	}
+	got := r.CommandPolicy("can-edit")
+	if !r.AcceptsCommand("can-edit") || got.Mode != "state" || got.Condition != "committed" || !reflect.DeepEqual(got.Kinds, []string{"edit"}) {
+		t.Fatal(got)
+	}
+	got.Kinds[0] = "x"
+	if r.CommandPolicy("can-edit").Kinds[0] != "edit" {
+		t.Fatal("lent the registry's list")
+	}
+}

@@ -55,9 +55,14 @@ func (n Trail[O, V]) All() iter.Seq2[int, V] {
 		}
 	}
 }
-func (n Trail[O, V]) Can(delta int) bool {
-	return len(n.visits) > 0 && n.index+delta >= 0 && n.index+delta < len(n.visits)
+
+// IndexAt resolves both the current visit and a relative step without
+// exposing the backing slice or moving the cursor.
+func (n Trail[O, V]) IndexAt(delta int) (int, bool) {
+	i := n.index + delta
+	return i, i >= 0 && i < len(n.visits)
 }
+func (n Trail[O, V]) Can(delta int) bool { _, ok := n.IndexAt(delta); return ok }
 func (n Trail[O, V]) AtIndex(index int) Trail[O, V] {
 	if index >= 0 && index < len(n.visits) {
 		n.index = index

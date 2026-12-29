@@ -45,7 +45,7 @@ func (s *session) installReferences(fresh historyread.Repository) {
 
 // Another worktree can share these lists while keeping its own descriptor.
 func (s *session) receivePageMetadata(fresh historyread.Repository) {
-	if s.repo.Path == fresh.Repo.Path {
+	if fresh.SameWorktree(s.repo) {
 		s.repo = fresh.Repo
 	}
 	s.installReferences(fresh)

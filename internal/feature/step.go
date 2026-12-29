@@ -35,3 +35,18 @@ func (v *Step) TaskGuard(generation uint64) cmdkernel.Guard {
 	}
 	return v.guard(generation)
 }
+
+// Companion uses the enclosing target and the prepared step's own guard.
+// Its release drops the nested resources before dropping the enclosing
+// facts that may still reference the preparation.
+func (v *Step) Companion(target cmdkernel.Target, drop func()) Start {
+	start := Start{Target: target, Release: drop}
+	if v != nil {
+		start.Guard = v.Guard
+		if v.Release != nil {
+			release := v.Release
+			start.Release = func() { release(); drop() }
+		}
+	}
+	return start
+}

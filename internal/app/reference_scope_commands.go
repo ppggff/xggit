@@ -28,7 +28,7 @@ func prepareReferenceScope(id string, args history.Plan, s *session, p *page) (*
 	if !history.ScopeCommand(id) {
 		return nil, nil
 	}
-	return p.timeline.PlanScope(id, args, historyConditionsFor(p), p.Kind(), s.refs, localeText(nil))
+	return p.timeline.PlanScope(id, args, historyConditionsFor(p), p.Kind(), s.refs, english.Text(nil))
 }
 func (a *App) applyReferenceScope(v *readLifecycleIntent) error {
 	s, p := v.owner, v.origin

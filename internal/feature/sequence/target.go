@@ -92,11 +92,7 @@ func (o Owners[R, P, C]) Resolve(s Scope, values map[string]json.RawMessage) (R,
 	if !ok || !o.Available(owner, source) || !o.Present(owner, p, o.Pages[p]) {
 		return noOwner, noPage, fmt.Errorf("组合的仓库或页面上下文已变化")
 	}
-	var repoField, pageField bool
-	for _, param := range s.Parameters {
-		repoField = repoField || param.Name == "repository"
-		pageField = pageField || param.Name == "page"
-	}
+	repoField, pageField := feature.AddressFields(s.Parameters)
 	if repoField && repository == "" {
 		values["repository"], _ = JSON(o.RepositoryKey(owner))
 	}

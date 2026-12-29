@@ -387,3 +387,57 @@ func broken(t *testing.T, dir string) {
 		t.Fatal(err)
 	}
 }
+
+func TestWritePlanBindsObservedSourceAndActualActivation(t *testing.T) {
+	h := newHost(t)
+	change, err := PrepareAdding(h, Fields{Kind: ptr("local-git"), Path: ptr("/new")}, h.token())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := change.Plan(0, false, nil); err == nil {
+		t.Fatal("window required")
+	}
+	def := gitread.Executor{Executable: "/app/git"}
+	plan, err := change.Plan(0, true, func() gitread.Executor { return def })
+	if err != nil || !plan.Verify || plan.Default.Executable != def.Executable || plan.State.Operation != AddCommand || plan.State.Phase != "prepared" {
+		t.Fatal(plan, err)
+	}
+	if err := CheckWrite(change, h, []int{1, 2}, func(i int) bool { return i == 2 }); err == nil {
+		t.Fatal("undo busy")
+	}
+	if err := CheckWrite(change, h, []int{1}, func(int) bool { return false }); err != nil {
+		t.Fatal(err)
+	}
+	discovery := Discovery(&gitread.Repo{Path: "/new", Common: "/new/.git"})
+	if err := change.Observed(discovery); err != nil {
+		t.Fatal(err)
+	}
+	w, err := change.Save(h)
+	if err != nil {
+		t.Fatal(err)
+	}
+	w.Install(h)
+	if err := CheckWrite[int](change, h, []int{1}, nil); err != nil {
+		t.Fatal(err)
+	}
+	action, err := change.AfterWrite(h, true, 2, def)
+	if err != nil || action.Open == nil || action.Open.Repository != change.Reference().SourceID || action.Reload {
+		t.Fatal(action, err)
+	}
+	action, err = change.AfterWrite(h, false, 0, def)
+	if err != nil || action.Reload || action.Open != nil {
+		t.Fatal(action, err)
+	}
+	action, err = change.AfterWrite(h, false, 1, def)
+	if err != nil || !action.Reload || !action.Reuses(def) || action.Reuses(gitread.Executor{Executable: "/other"}) {
+		t.Fatal(action, err)
+	}
+	result := plan.Result.WithActivation(true, false, nil)
+	if !result.Opened || result.ReadingReady || result.Activated {
+		t.Fatal(result)
+	}
+	result = result.WithActivation(true, true, []cmdkernel.Receipt{{Effects: []cmdkernel.Effect{{Kind: "repository.installed"}, {Kind: "repository.activated"}}}})
+	if !result.Activated || !result.ReadingReady {
+		t.Fatal(result)
+	}
+}

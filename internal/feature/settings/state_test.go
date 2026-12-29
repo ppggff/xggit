@@ -217,3 +217,12 @@ func TestAWindowBeforeItIsFilledShowsTheForm(t *testing.T) {
 		t.Error(f)
 	}
 }
+
+func TestSettingsCloseFactKeepsProbeGeneration(t *testing.T) {
+	v := State{}
+	text := func(s string) string { return s }
+	fact := v.WindowFact("drafts", text, 5, true)
+	if fact.Panel != "settings" || fact.Mode != "drafts" || fact.Key != v.Key(text) || fact.SettingsSession != v.Session() || fact.ProbeGeneration != 5 || !fact.ProbeRunning {
+		t.Fatal(fact)
+	}
+}

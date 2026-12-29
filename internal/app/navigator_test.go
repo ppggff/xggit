@@ -166,7 +166,7 @@ func TestNavigatorHashDedupAndNoAutomaticRevisionFallback(t *testing.T) {
 		t.Fatal("duplicate exact commit")
 	}
 	n := testNavigator(s, oid, "全部", source, navigatorCommitSource{})
-	n = n.Refresh(navigatorContext(n.Context()), localeText(nil))
+	n = n.Refresh(navigatorContext(n.Context()), english.Text(nil))
 	found := false
 	seen := map[string]bool{}
 	for _, row := range n.Matches() {
@@ -257,10 +257,10 @@ func TestNavigatorStableSelectionAndDiscovery(t *testing.T) {
 	a.navigator = a.navigator.WithOpen(true)
 	n := &a.navigator
 	*n = testNavigator(nil, "", "本地分支", []navCandidate{{ID: "a", Title: "a", Kind: "branch"}, {ID: "b", Title: "b", Kind: "branch"}}, navigatorCommitSource{}).WithOpen(true)
-	*n = n.Refresh(navigatorContext(n.Context()), localeText(nil))
+	*n = n.Refresh(navigatorContext(n.Context()), english.Text(nil))
 	auxiliaryRun(t, a, "navigation.select", navigatorInput{Direction: "next"})
 	*n = n.WithSource(navigator.Snapshot(append(n.Source().Rows(), navCandidate{ID: "0", Title: "0", Kind: "branch"}), navigatorCommitSource{}), false)
-	*n = n.Refresh(navigatorContext(n.Context()), localeText(nil))
+	*n = n.Refresh(navigatorContext(n.Context()), english.Text(nil))
 	if n.SelectedID() != "b" {
 		t.Fatal("selection moved to another identity")
 	}
@@ -482,5 +482,5 @@ func rankNavigator(rows []navCandidate, query, category string) ([]navMatch, int
 	return navigator.Rank(rows, query, category)
 }
 func navDynamicCandidates(rows []navCandidate, query string, s *session, locale ...string) []navCandidate {
-	return navigator.Suggestions(rows, query, navigatorContext(s), localeText(locale))
+	return navigator.Suggestions(rows, query, navigatorContext(s), english.Text(locale))
 }

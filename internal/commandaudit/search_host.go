@@ -12,7 +12,7 @@ func searchCommandBind(rel string, fn *ast.FuncDecl, selector *ast.SelectorExpr)
 }
 
 func searchHostSource(r *Report, rel string, file *ast.File) {
-	if !application(rel) {
+	if !application(rel) && rel != "internal/feature/search/interactions.go" && rel != "internal/feature/admission.go" {
 		return
 	}
 	issue := func(reason string) { r.Violations = append(r.Violations, "Search boundary "+reason+": "+rel) }
@@ -39,21 +39,28 @@ func searchHostSource(r *Report, rel string, file *ast.File) {
 			"bindSearchCommands":  {"searchcommand.Bind(p.selectIntent, p.describeMenu, p.chooseMenu)"},
 			"searchFrameValid":    {"!a.closing", "a.current() == f.owner", "f.owner.current() == f.page", "f.guard.Matches(a.liveOpenPageGuard(f.owner, f.page))", "f.drawn.Document == resultProjectionToken(f.page)"},
 			"runSearchAction":     {"addressed(v.Command, v.Arguments, f.owner, f.page)", "a.ExecuteUICommand"},
-			"addressed":           {"args.Repository = s.repo.Identity()", "args.Page = p.ID()"},
+			"addressed":           {"feature.AddressFields(d.Parameters)", "args.Repository = s.repo.Identity()", "args.Page = p.ID()"},
 			"consumeSearchReport": {"scene, document := f.drawn.Values.Scene, f.drawn.Document", "report.Scene != scene", "report.DocumentID != document", "reported.Scene != scene", "reported.DocumentID != document", "reported.Token != f.token", "!port.valid()", "search.Order(f.model, f.actions, reported)", "port.run(action, reported.Source)"},
 			"searchComponentPose": {"p.searchSource.owner != p", "p.searchSource.native.Read()", "report.Scene != p.searchSource.scene", "report.DocumentID != resultProjectionToken(p)", "report.Version != p.search.Version()", "viewstate.ValidCoordinate", "delivery := p.search.Delivery().Version; delivery != 0 && report.DeliveryConsumed != delivery"},
 			"readRestoredSearch":  {"!a.pageRestoreContinuationCurrent(origin)", "origin.resources", "origin.snapshot", "a.beginSearchRead"},
 			"resolveSearchStep":   {"a.commandTarget(true, commandInput{Repository: args.Repository, Page: args.Page})", "a.workspaceModalOpen()", "a.closing", "search.Step(h, "},
+		}
+		if rel == "internal/feature/admission.go" {
+			guards["AddressFields"] = []string{`case "repository":`, "repository = true", `case "page":`, "page = true"}
+		}
+		if rel == "internal/feature/search/interactions.go" {
+			guards["MenuCommand"] = []string{"consumed", `choice.Scope == ""`, "choice.Scope != scope", "choice.Scope != expected", "!valid()", "menu[choice.Key]"}
+			guards["Acknowledge"] = []string{`executed.Status != "rejected" && applied()`}
 		}
 		if rel == searchHostFile {
 			if fn.Name.Name == "valid" {
 				guards["valid"] = []string{"p.app.searchFrameValid(p.frame)", "p.expected == p.app.searchFrameToken(p.frame.owner, p.frame.page)"}
 			}
 			if fn.Name.Name == "selectIntent" {
-				guards["selectIntent"] = []string{"!p.valid()", "search.Selected(", "p.app.runSearchAction(p.frame, action, intent.Source)", "resultProjection(shown).value == after"}
+				guards["selectIntent"] = []string{"!p.valid()", "search.Selected(", "p.app.runSearchAction(p.frame, action, intent.Source)", "search.Acknowledge(executed,", "resultProjection(shown).Summary() == after"}
 			}
 			if fn.Name.Name == "chooseMenu" {
-				guards["chooseMenu"] = []string{"p.consumed", "choice.Scope != p.scope", "choice.Scope != p.expected", "!p.valid()", "p.menu[choice.Key]", "p.consumed = true", "p.app.runSearchAction"}
+				guards["chooseMenu"] = []string{"search.MenuCommand(p.menu, choice, p.scope, p.expected, p.consumed, p.valid)", "p.consumed = true", "p.app.runSearchAction"}
 			}
 		}
 		for _, guard := range guards[fn.Name.Name] {

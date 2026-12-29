@@ -345,12 +345,13 @@ func TestUndoNoticeComesFromTheRepositoryFirst(t *testing.T) {
 	if got := a.undoNotice(s); got != "" {
 		t.Error("redo is possible", got)
 	}
-	s.undoRun.notice = "stopped"
-	if got := a.undoNotice(s); got != "stopped" {
+	s.undoRun.progress = s.undoRun.progress.Finished("canceled")
+	const canceledNotice = "逆向执行未完成，已发布的实际效果已保留"
+	if got := a.undoNotice(s); got != canceledNotice {
 		t.Error("own notice", got)
 	}
 	installOperationsViewFixture(a)
-	if tt := ui.NewTester(a.operationsView, 1100, 800); !tt.HasText("stopped") {
+	if tt := ui.NewTester(a.operationsView, 1100, 800); !tt.HasText(canceledNotice) {
 		t.Error("the window hides the notice", tt.Texts())
 	}
 }

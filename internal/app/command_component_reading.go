@@ -4,9 +4,9 @@ package app
 
 import (
 	"fmt"
-	"xggit/internal/feature/body"
 
 	"xggit/internal/commandui"
+	"xggit/internal/feature/body"
 	"xggit/internal/feature/palette"
 )
 
@@ -26,7 +26,7 @@ func (a *App) commandNativeBody(scope string) (commandui.BodyReading, bool) {
 	}
 	lifetime := mount.lifetime
 	reading, ok := a.commandUI.BodyReading(lifetime)
-	return reading, ok && reading.Identity == mount.identity && reading.ReadingVersion == version && reading.Text == mount.text.String()
+	return reading, ok && palette.MatchesBody(reading, lifetime, mount.identity, version, mount.text)
 }
 
 // Only native selection and viewport are installed here. Find, GoTo and folds
@@ -37,7 +37,7 @@ func (a *App) installCommandComponentReading(scope string, reading commandui.Bod
 		return err
 	}
 	lifetime := mount.lifetime
-	if reading.Lifetime != lifetime || reading.Identity != mount.identity || reading.ReadingVersion != version || reading.Text != mount.text.String() {
+	if !palette.MatchesBody(reading, lifetime, mount.identity, version, mount.text) {
 		return fmt.Errorf("命令正文实例已变化")
 	}
 	value, err := palette.PlacedReading(mount.reading, reading.Reading, reading.Text)

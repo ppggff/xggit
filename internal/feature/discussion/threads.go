@@ -98,11 +98,11 @@ func (c *Projection) IndexedComments(thread string) int {
 
 // CurrentLine scans just the threads attached to this line. A missing
 // location and an unverified location remain distinguishable to the viewer.
-func (c *Projection) CurrentLine(anchor collaboration.Anchor, rows map[string]workingcommentread.Location) workingcommentread.Location {
+func (c *Projection) CurrentLine(anchor collaboration.Anchor, rows WorkingRows) workingcommentread.Location {
 	var v workingcommentread.Location
 	k, _ := AnchorKey(anchor)
 	for _, th := range c.discussionIndex().anchors[k] {
-		v = rows[th.ID]
+		v = rows.byID[th.ID]
 		if v.Status == "current" {
 			break
 		}

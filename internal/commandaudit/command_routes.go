@@ -16,8 +16,10 @@ func commandRouteSource(r *Report, rel string, file *ast.File) {
 	typedBridge := rel == "internal/app/command_domain_route.go"
 	registry := rel == "internal/app/command_registry.go"
 	execution := rel == "internal/app/ui_command_execution.go"
-	contracts := rel == "internal/app/command_contracts.go"
+	hostContracts := rel == "internal/app/command_contracts.go"
+	contracts := hostContracts || rel == "internal/feature/contract_validation.go"
 	availability := rel == "internal/app/command_availability.go"
+	checks := rel == "internal/feature/availability.go"
 	issue := func(message string) { r.Violations = append(r.Violations, "registered route "+message+": "+rel) }
 	for _, imp := range file.Imports {
 		if imp.Name != nil && (literal(imp.Path) == kernelPackage || literal(imp.Path) == executionPackage) {
@@ -78,6 +80,12 @@ func commandRouteSource(r *Report, rel string, file *ast.File) {
 		fn, _ := decl.(*ast.FuncDecl)
 		routeOwner := routes || typedBridge
 		ast.Inspect(decl, func(n ast.Node) bool {
+			if sel, ok := n.(*ast.SelectorExpr); ok && (routes || typedBridge) && nodePublicationText(sel.X) == "pages" {
+				permitted := fn != nil && (typedBridge && fn.Name.Name == "commandTarget" && sel.Sel.Name == "CommandTarget" || typedBridge && fn.Name.Name == "readingPage" && sel.Sel.Name == "ReadOwner" || routes && fn.Name.Name == "lifecycleInvocation" && sel.Sel.Name == "Opening")
+				if !permitted {
+					issue("binding reaches an unrelated page capability")
+				}
+			}
 			// The host can adapt a registered feature and copy its metadata.
 			// It no longer defines individual commands or query implementations.
 			if call, ok := n.(*ast.CallExpr); ok {
@@ -88,8 +96,12 @@ func commandRouteSource(r *Report, rel string, file *ast.File) {
 			if lit, ok := n.(*ast.CompositeLit); ok && len(lit.Elts) > 0 {
 				if id, ok := lit.Type.(*ast.Ident); ok {
 					switch id.Name {
+					case "commandSummary":
+						if fn == nil || !registry || fn.Name.Name != "summary" {
+							issue("constructs a summary outside the registered catalog")
+						}
 					case "commandDefinition":
-						if fn == nil || !(typedBridge && fn.Name.Name == "command" || registry && fn.Name.Name == "commandObservationDefinition") {
+						if fn == nil || !(typedBridge && fn.Name.Name == "command") {
 							issue("declares a command outside its feature")
 						}
 					case "commandRoute":
@@ -148,12 +160,14 @@ func commandRouteSource(r *Report, rel string, file *ast.File) {
 			return true
 		})
 	}
-	if routes || typedBridge || availability || contracts {
+	if routes || typedBridge || availability || contracts || checks {
 		allowed := map[string][]string{
-			"internal/app/command_routes.go":       {"fmt", "reflect", kernelPackage, executionPackage, featurePackage, pageKindPackage},
-			"internal/app/command_domain_route.go": {"context", "fmt", "reflect", kernelPackage, executionPackage, featurePackage},
-			"internal/app/command_availability.go": {"xggit/internal/gitread", executionPackage, featurePackage, pageKindPackage},
-			"internal/app/command_contracts.go":    {"fmt", "reflect", "slices", "strings", "xggit/internal/commandschema", kernelPackage, featurePackage},
+			"internal/feature/availability.go":        {"fmt", "slices"},
+			"internal/app/command_routes.go":          {"fmt", "reflect", kernelPackage, executionPackage, featurePackage, pageKindPackage, featurePackage + "/pages"},
+			"internal/app/command_domain_route.go":    {"context", "fmt", "reflect", kernelPackage, executionPackage, featurePackage, featurePackage + "/pages"},
+			"internal/app/command_availability.go":    {"xggit/internal/gitread", executionPackage, featurePackage, pageKindPackage},
+			"internal/app/command_contracts.go":       {"fmt", "reflect", "slices", kernelPackage, featurePackage},
+			"internal/feature/contract_validation.go": {"fmt", "reflect", "slices", "strings", "xggit/internal/commandschema", kernelPackage},
 		}
 		for _, imp := range file.Imports {
 			if imp.Name != nil || !slices.Contains(allowed[rel], literal(imp.Path)) {
@@ -161,13 +175,13 @@ func commandRouteSource(r *Report, rel string, file *ast.File) {
 			}
 		}
 	}
-	if routes || typedBridge || availability || contracts {
+	if routes || typedBridge || availability || contracts || checks {
 		for _, decl := range file.Decls {
 			if gen, ok := decl.(*ast.GenDecl); ok && gen.Tok.String() == "var" {
 				for _, spec := range gen.Specs {
 					v := spec.(*ast.ValueSpec)
 					for _, name := range v.Names {
-						expected := routes && name.Name == "formalCommandRoutes" || availability && name.Name == "commandAvailabilityProfiles" || contracts && slices.Contains([]string{"commandStateContracts", "commandResultContracts", "commandAncillaryEffects"}, name.Name)
+						expected := routes && name.Name == "formalCommandRoutes" || availability && name.Name == "commandAvailabilityProfiles" || hostContracts && slices.Contains([]string{"commandStateContracts", "commandResultContracts", "commandAncillaryEffects"}, name.Name)
 						if !expected {
 							issue("binding retains extra global authority")
 						}
@@ -201,7 +215,8 @@ func commandRouteSource(r *Report, rel string, file *ast.File) {
 						name = s.Sel.Name
 					}
 				}
-				if nodePublicationText(call.Fun) != "commandschema.BuiltinID" && !slices.Contains([]string{"Errorf", "Kind", "Elem", "NumField", "Field", "Get", "Split", "Clone", "Contains", "HasSuffix", "HasPrefix", "TrimSuffix", "validCommandEffectRule", "clone", "commandStateFieldExists", "string", "len", "append", "panic", "StateID", "TypeFor"}, name) {
+				pure := slices.Contains([]string{"commandschema.BuiltinID", "feature.ValidateState", "feature.ValidateResult", "commandResultContracts[c.result].AllowsAsync", "commandAvailabilityProfiles[c.availability].Validate"}, nodePublicationText(call.Fun))
+				if !pure && !slices.Contains([]string{"Errorf", "Kind", "Elem", "NumField", "Field", "Get", "Split", "Clone", "Contains", "HasSuffix", "HasPrefix", "TrimSuffix", "validEffectRule", "clone", "StateFieldExists", "string", "len", "append", "panic", "StateID", "TypeFor"}, name) {
 					issue("metadata invokes non-observation helper")
 				}
 			}
@@ -213,14 +228,17 @@ func commandRouteSource(r *Report, rel string, file *ast.File) {
 		})
 	}
 
-	if availability {
+	if availability || checks {
 		localFunctions := map[string]bool{}
 		for _, decl := range file.Decls {
 			if fn, ok := decl.(*ast.FuncDecl); ok {
 				localFunctions[fn.Name.Name] = true
 			}
 		}
-		allowedCalls := []string{"available", "panic", "string", "jobBelongsToPage", "restorePending", "restoreUnfinished", "dynamicReferences", "availabilityCheck", "availabilityFinish", "base", "terminal", "append", "len", "can", "current", "Capability", "preparePageCreation", "Error", "contentCommandDisabled", "updateCommandDisabled", "catalogChangeDisabled", "VerifiesProgram", "themeFileDisabled", "themeEditDisabled", "commandJobRefs", "historyFoldDisabled", "historyLoadDisabled", "historyResultsDisabled", "searchHost", "Page", "Blocked", "readingPageDisabled", "retryQueryDisabled", "readingPresentationAvailability", "undoReady", "restartDisabled", "versionFileCommandDisabled", "diagnosticCommandDisabled", "readingPage", "hasHistory", "hasDiff", "workspaceModalOpen", "sequenceDisabled", "tr"}
+		allowedCalls := []string{"available", "panic", "string", "current", "searchHost", "Page", "Blocked", "workspaceModalOpen", "sequenceDisabled", "tr"}
+		if checks {
+			allowedCalls = []string{"panic", "len", "text", "Errorf", "Clone"}
+		}
 		for _, decl := range file.Decls {
 			fn, ok := decl.(*ast.FuncDecl)
 			if !ok {
@@ -235,22 +253,29 @@ func commandRouteSource(r *Report, rel string, file *ast.File) {
 					case *ast.SelectorExpr:
 						name = f.Sel.Name
 					}
-					ownerPageList := fn.Name.Name == "buildCommandAvailabilityProfiles" && slices.Contains([]string{"a.owner.pages.Len", "a.owner.pages.At"}, nodePublicationText(call.Fun))
-					filterState := fn.Name.Name == "buildCommandAvailabilityProfiles" && nodePublicationText(call.Fun) == "p.historyFilter" && len(call.Args) == 0
-					exportRunning := fn.Name.Name == "buildCommandAvailabilityProfiles" && nodePublicationText(call.Fun) == "a.exports.Slot"
 					placeholder := fn.Name.Name == "availableOwner" && nodePublicationText(call.Fun) == "s.unavailable.Present" && len(call.Args) == 0
 					output := fn.Name.Name == "buildCommandAvailabilityProfiles" && nodePublicationText(call.Fun) == "a.commandPanel.OutputDisabled" && len(call.Args) == 0
 					pageKind := fn.Name.Name == "buildCommandAvailabilityProfiles" && nodePublicationText(call.Fun) == "a.page.Kind" && len(call.Args) == 0
-					if !pageKind && !output && !placeholder && !exportRunning && !ownerPageList && !filterState && !localFunctions[name] && !slices.Contains(allowedCalls, name) && name != "check" {
+					historyResults := fn.Name.Name == "buildCommandAvailabilityProfiles" && slices.Contains([]string{`historyConditionsFor(a.page)`, `historyConditionsFor(a.page).Disabled(d.ID, "")`}, nodePublicationText(call))
+					registered := false
+					switch fn.Name.Name {
+					case "buildCommandAvailabilityProfiles":
+						registered = slices.Contains([]string{"feature.Checks", "rule.id.PerRow", "rows.AddRule", "order.ForRule", "rows.Require"}, nodePublicationText(call.Fun))
+					case "availableOwner":
+						registered = slices.Contains([]string{"owner.Reason", "commandAvailabilityProfiles[d.availability].AllowsOffline"}, nodePublicationText(call.Fun))
+					case "reason":
+						registered = nodePublicationText(call.Fun) == "commandAvailabilityProfiles[d.availability].Reason"
+					}
+					if !registered && !historyResults && !pageKind && !output && !placeholder && !localFunctions[name] && !slices.Contains(allowedCalls, name) && name != "check" {
 						issue("availability invokes non-observation helper")
 					}
 				}
 				if assign, ok := n.(*ast.AssignStmt); ok {
 					for _, lhs := range assign.Lhs {
-						if sel, ok := lhs.(*ast.SelectorExpr); ok && !(fn.Name.Name == "buildCommandAvailabilityProfiles" && sel.Sel.Name == "allowUnavailable") {
+						if _, ok := lhs.(*ast.SelectorExpr); ok {
 							issue("availability writes nonlocal business state")
 						}
-						if _, ok := lhs.(*ast.IndexExpr); ok && fn.Name.Name != "buildCommandAvailabilityProfiles" {
+						if index, ok := lhs.(*ast.IndexExpr); ok && !(availability && fn.Name.Name == "buildCommandAvailabilityProfiles" && nodePublicationText(index.X) == "profiles" || checks && (fn.Name.Name == "AddRule" || fn.Name.Name == "Require") && nodePublicationText(index.X) == "r") {
 							issue("availability writes shared container")
 						}
 					}

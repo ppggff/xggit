@@ -25,7 +25,7 @@ func TestUndoReadPreparationDoesNotPublishCandidateState(t *testing.T) {
 			original := undo.SaveEntries(s.undo.Entries(false))
 			q := fileSelectionQueue(a)
 			result := a.ExecuteUICommand(a.pageCommandRequest("history.undo", `{}`))
-			if result.Status != "accepted" || !s.undoRun.busy || !history.SameFilter(before, currentFilter(s, p)) || !reflect.DeepEqual(query, p.timeline.Query()) || s.undo.Len(true) != 0 {
+			if result.Status != "accepted" || !s.undoRun.progress.Busy() || !history.SameFilter(before, currentFilter(s, p)) || !reflect.DeepEqual(query, p.timeline.Query()) || s.undo.Len(true) != 0 {
 				t.Fatal("candidate modified business state before its read", result.Status, result.Error)
 			}
 			data, err := a.workspaceSnapshot()
@@ -89,7 +89,7 @@ func TestUndoWorkspaceFailureRetainsActualInverseAndPriorSnapshot(t *testing.T) 
 			}
 			t.Cleanup(func() { os.Chmod(workspacePath(), info.Mode().Perm()) })
 			result := wait(a.ExecuteUICommand(a.pageCommandRequest("history.undo", `{}`)))
-			if result.Status != "failed" || result.Error == nil || result.Error.Code != "undo_save_failed" || s.undo.Len(true) != 1 || s.undo.Len(false) != 0 || s.undoRun.busy || s.undoRun.current != nil {
+			if result.Status != "failed" || result.Error == nil || result.Error.Code != "undo_save_failed" || s.undo.Len(true) != 1 || s.undo.Len(false) != 0 || s.undoRun.progress.Busy() || s.undoRun.current != nil {
 				t.Fatal("failed save lost actual inverse or settlement", result.Status, result.Error)
 			}
 			if len(presentationFacts(result, "undo.applied")) != 1 {
@@ -202,7 +202,7 @@ func TestUndoFavoritePreparationFailureAndPairedColdSnapshotInstall(t *testing.T
 		}
 		t.Cleanup(func() { os.Chmod(workspacePath(), 0700) })
 		result := wait(a.ExecuteUICommand(a.pageCommandRequest("history.undo", `{}`)))
-		if result.Status != "failed" || len(presentationFacts(result, "undo.applied")) != 0 || !reflect.DeepEqual(before, undo.SaveEntries(s.undo.Entries(false))) || cmdkernel.Key(a.prefs.Stars) != stars || s.undoRun.busy {
+		if result.Status != "failed" || len(presentationFacts(result, "undo.applied")) != 0 || !reflect.DeepEqual(before, undo.SaveEntries(s.undo.Entries(false))) || cmdkernel.Key(a.prefs.Stars) != stars || s.undoRun.progress.Busy() {
 			t.Fatal("failed pair preparation changed state", result.Status, result.Error)
 		}
 	})
@@ -286,7 +286,7 @@ func TestUndoLateReadCannotModifyReplacementWithSameStableIDs(t *testing.T) {
 			}
 			late()
 			result, _ = a.UICommandResult(result.RequestID)
-			if result.Status != "canceled" || len(presentationFacts(result, "undo.applied")) != 0 || !reflect.DeepEqual(original, undo.SaveEntries(s.undo.Entries(false))) || !history.SameFilter(before, currentFilter(s, p)) || replacement.timeline.Draft().Text() != "replacement unpublished input" || s.undoRun.busy || s.undoRun.current != nil {
+			if result.Status != "canceled" || len(presentationFacts(result, "undo.applied")) != 0 || !reflect.DeepEqual(original, undo.SaveEntries(s.undo.Entries(false))) || !history.SameFilter(before, currentFilter(s, p)) || replacement.timeline.Draft().Text() != "replacement unpublished input" || s.undoRun.progress.Busy() || s.undoRun.current != nil {
 				t.Fatal("late inverse modified replaced owner or stack", result.Status, result.Error)
 			}
 		})

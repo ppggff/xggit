@@ -5,24 +5,19 @@ package app
 
 import (
 	"context"
-	"maps"
-	"slices"
 	"time"
-	"xggit/internal/feature/history"
-	"xggit/internal/preferences"
 
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature/external"
+	"xggit/internal/feature/history"
 	"xggit/internal/gitread"
-	"xggit/internal/historyread"
-	"xggit/internal/pagekind"
+	"xggit/internal/preferences"
 )
 
 // externalWatch is the page whose repository is being checked.
 type externalWatch struct {
-	owner   *session
-	display external.Display
-	path    string
+	owner  *session
+	target external.Watch
 }
 
 func (a *App) externalDisplay() external.Display {
@@ -75,16 +70,13 @@ func (a *App) repositoryFreshness(s *session) external.Freshness {
 }
 
 func externalWorkingPage(p *page) bool {
-	return p != nil && (p.Kind() == pagekind.Working || p.Comparison().Scope != "" || p.Comparison().New == "WORKTREE")
+	return p != nil && external.Working(p.Kind(), p.Comparison())
 }
 
 // Called by application lifecycle maintenance, never by a view projection.
 // Only the current repository is polled; inactive pages retain their dirty bit.
 func (a *App) maintainExternalReads() {
-	if !a.externalWindow.Foreground() || a.closing || a.win == nil && a.uiPost == nil || a.commands.active != nil || a.openJob.Busy {
-		return
-	}
-	if a.externalCommandPending() {
+	if !a.externalWindow.MayMaintain(a.closing, a.win != nil || a.uiPost != nil, a.commands.active != nil, a.openJob.Busy, a.externalCommandPending) {
 		return
 	}
 	s := a.current()
@@ -95,33 +87,32 @@ func (a *App) maintainExternalReads() {
 	a.maintainCollaborationIndex(s, p)
 	a.maintainWorkingCommentLocations(s, p)
 	display, watch := a.externalDisplay(), &a.externalWatch
-	if watch.owner != s || watch.display != display || p != nil && watch.path != p.CurrentPath() {
+	var path string
+	if p != nil {
+		path = p.CurrentPath()
+	}
+	if next, changed := watch.target.Retarget(display, watch.owner == s, p != nil, path); changed {
 		if watch.owner != nil {
 			watch.owner.externalJob.Stop()
 		}
-		watch.owner, watch.display = s, display
-		if p != nil {
-			watch.path = p.CurrentPath()
-		}
+		watch.owner, watch.target = s, next
 		s.external = s.external.Soon()
 	}
-	if p == nil || p.restorePending() || p.primaryJob.Busy || p.detailJob.Busy || p.fileJob.Busy || p.treeJob.Busy {
+	if p == nil || !(external.Activity{Restoring: p.restorePending(), Primary: p.primaryJob.Busy, Detail: p.detailJob.Busy, File: p.fileJob.Busy, Tree: p.treeJob.Busy}).Ready() {
 		return
 	}
 	observedRepo := p.repo
-	if location := observedRepo.Location(); s.external.Location() != location {
-		if s.externalJob.Busy {
-			return
-		}
-		s.external = s.external.At(location)
+	next, ready := s.external.Follow(observedRepo.Location(), s.externalJob.Busy)
+	if !ready {
+		return
 	}
-	// A saved list that could not be read keeps its target for a refresh.
-	if p.externalDirty && !p.listWaiting() && !p.refreshPending && !s.externalJob.Busy && s.external.Issue() == "" {
+	s.external = next
+	if s.external.NeedsRead(p.externalDirty, p.externalDirty && p.listWaiting(), p.refreshPending, s.externalJob.Busy) {
 		// A blocked body remains dirty, but must not start another Git read on
 		// every frame while the same native input still prevents publication.
 		if input, ok := a.captureCollaborationInput(s, p); ok {
 			_, pending := a.collaboration.local.Pending(input.Request.DraftID)
-			if input.Composing || input.Queued || input.Modified || pending {
+			if external.InputBlocked(input.Composing, input.Queued, input.Modified, pending) {
 				return
 			}
 		}
@@ -133,12 +124,9 @@ func (a *App) maintainExternalReads() {
 	if s.externalJob.Busy || !s.external.Due(now, working, p.refreshPending) {
 		return
 	}
-	s.external = s.external.CheckAt(now.Add(external.Interval(observedRepo)))
-	path := p.CurrentPath()
-	if p.File().Mode == "160000" || p.File().Status == "submodule" || p.fileBody.Module() != nil {
-		path = "" // gitlink changes are covered by Git status, not file reads
-	}
-	read := &externalRead{display: display, manual: p.refreshPending, working: working, owner: s, ownerRepo: s.repo, page: p, repo: observedRepo, epoch: s.commandEpoch, path: p.CurrentPath(), check: s.external.Check(observedRepo, working, path, p.refreshPending), resources: a.snapshotReadResources(observedRepo.Location())}
+	var check external.Check
+	s.external, check = s.external.Poll(now, observedRepo, working, p.refreshPending, path, p.File(), p.fileBody.HasModule())
+	read := &externalRead{display: display, manual: p.refreshPending, working: working, owner: s, ownerRepo: s.repo, page: p, repo: observedRepo, epoch: s.commandEpoch, path: path, check: check, resources: a.snapshotReadResources(observedRepo.Location())}
 	if read.resources.err != nil {
 		s.externalFailed(observedRepo, read.resources.err)
 		return
@@ -193,9 +181,7 @@ func (a *App) installExternalObservation(read *externalRead, found external.Foun
 // typing, scrolling, changing scope/selection or replacing the original page.
 func externalPageKey(s *session, p *page) string {
 	saved := capturePage(p)
-	slices.Sort(saved.Selected)
-	slices.Sort(saved.OpenDirs)
-	return cmdkernel.Key([]any{saved, p.timeline.Included(), p.timeline.Hidden()})
+	return external.PageKey(saved, saved.Selected, saved.OpenDirs, p.timeline.Included(), p.timeline.Hidden())
 }
 
 func (a *App) readExternalPage(s *session, p *page) {
@@ -208,18 +194,19 @@ func (a *App) readExternalPage(s *session, p *page) {
 	if p.repo.Path == s.repo.Path {
 		p.bindPageRepository(s.repo)
 	}
-	if hasHistory(p) {
+	kind := external.Refresh(hasHistory(p), p.Kind(), p.ReadingTarget(), p.CurrentPath())
+	if kind == external.ReadHistory {
 		q := restoreHistoryQuery(s, p, saved, preferences.HistoryPageSize(a.prefs.HistoryBatch))
 		plan := &historyReadPlan{owner: s, page: p, repo: p.repo, guard: a.liveOpenPageGuard(s, p), saved: &saved,
 			window: history.PreparedWindow{
-				Request:    historyread.WindowRequest{Query: q, All: a.prefs.HistoryBatch == 0, RestoreCount: saved.LoadedCount, AutoLimit: a.prefs.AutoHistoryLimit, Folds: maps.Clone(p.timeline.Folds()), Anchors: append(append([]string{saved.TopCommit, saved.Commit}, saved.Selected...), externalHistoryBoundary(p)...)},
+				Request:    external.HistoryWindow(q, a.prefs.HistoryBatch, saved.LoadedCount, a.prefs.AutoHistoryLimit, p.timeline.Folds(), saved.TopCommit, saved.Commit, saved.Selected, p.timeline.Len(), p.timeline.ID),
 				SelectedID: p.CommitID(), RestoredCommit: p.Commit(), Requested: p.historyBaseline(s)}}
 		plan.snapshot, plan.resources = true, resources
 		plan.external = &externalPageRead{display: a.externalDisplay(), key: externalPageKey(s, p)}
 		a.beginHistoryRead(plan, nil)
 		return
 	}
-	if externalWorkingPage(p) {
+	if kind == external.ReadChanges || kind == external.ReadFile {
 		p.installPendingDetail(p.detail.ReopenFile(p.CurrentPath()))
 		// A worktree directory cache is not immutable across external edits.
 		p.installFilesState(p.files.WithoutKept())
@@ -229,7 +216,7 @@ func (a *App) readExternalPage(s *session, p *page) {
 			return
 		}
 		plan.snapshot, plan.PreserveOnFileError, plan.resources = true, true, resources
-		if p.Kind() == pagekind.Compare && p.ReadingTarget().StandaloneWorktreeFile(p.CurrentPath()) {
+		if kind == external.ReadFile {
 			plan.Kind = detailSide
 			plan.File = p.File()
 		}
@@ -249,13 +236,6 @@ func (a *App) externalCommandPending() bool {
 		}
 	}
 	return false
-}
-
-func externalHistoryBoundary(p *page) []string {
-	if p.timeline.Len() == 0 {
-		return nil
-	}
-	return []string{p.timeline.ID(0), p.timeline.ID(p.timeline.Len() - 1)}
 }
 
 func (s *session) stopExternalRead() { s.externalJob.Stop() }

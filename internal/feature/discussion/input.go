@@ -67,3 +67,52 @@ func ReconcileInput(local Local, before, current collaboration.Request, action s
 	}
 	return merge(&r.Title, before.Title, current.Title) && merge(&r.Body, before.Body, current.Body)
 }
+
+// TodoHandoff returns both the page to protect and whether reuse settled
+// the question. A nil page with handled=true means the editor is preserved.
+func TodoHandoff[P comparable](route, target string, newTodo, activate bool, anchor collaboration.Anchor, origin P, destination func(P) P, current func() P, notes func(P) State) (P, bool) {
+	var none P
+	locate := anchor.Kind == "todo"
+	if !locate && (route != "todo.open" || newTodo) {
+		return none, false
+	}
+	if locate {
+		target = anchor.Todo
+	}
+	if dest := destination(origin); dest != none {
+		active := current()
+		if dest != active {
+			return active, true
+		}
+		if target != "" {
+			state := notes(dest)
+			if target != state.List().Selected || state.Editing() != "" {
+				return active, true
+			}
+		}
+		return none, true
+	}
+	if locate && activate {
+		return origin, true
+	}
+	return none, false
+}
+
+// A handoff rejected before a read replaces the display keeps the original
+// save error for the user and a shared blocked status for the task and command.
+func PublicationFailure(err error) *feature.Rejection {
+	if err == nil {
+		return nil
+	}
+	return &feature.Rejection{Code: "input_blocked", Message: err.Error()}
+}
+
+func (input Input) Saved(completed bool, stillEditing func(string) bool) error {
+	if !completed {
+		return &feature.Rejection{Code: "input_save_failed", Message: "评论输入尚未保存，已保留当前页面；请重试保存草稿"}
+	}
+	if !stillEditing(input.Editing) {
+		return &feature.Rejection{Code: "stale_input", Message: "评论输入所属页面已变化，请重试"}
+	}
+	return nil
+}

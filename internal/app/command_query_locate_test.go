@@ -84,7 +84,7 @@ func checkFilterDetailDelivery(t *testing.T, source string) {
 	req := f.req
 	req.Method = "cli.ui.find"
 	req.Arguments = mustJSON(automation.UIRequest{View: token, Find: &automation.UIFindRequest{Scope: "filter", Action: "set", Expr: cmdexec.Text("/message Second")}})
-	if failure := a.prepareLocalRequest(&req); failure.Error != nil {
+	if failure := (cliService{window: a}).prepareLocalRequest(&req); failure.Error != nil {
 		t.Fatal(failure.Error)
 	}
 	edit, err := automation.DecodeUIRequest(req)
@@ -300,8 +300,8 @@ func (f queryFixture) rejectLocate(t *testing.T, action, code string) {
 	a, p := f.app, f.page
 	v := f.locateState(t)
 	before, roots := queryCheckpoint(p), a.commands.Len()
-	revision, intent, seq := p.historyFindRevision, p.historyFindIntent, p.scan.task.Seq
-	receipt, guard, wake := a.automation.ui.search, a.automation.ui.findRevision, a.historyWake
+	revision, intent, seq := p.findVersions.Revision(), p.findVersions.Intent(), p.scan.task.Seq
+	receipt, guard, wake := a.automation.ui.Search(), a.automation.ui.FindRevision(), a.historyWake
 	step, pending, reveal := p.scan.tracking.Step(), p.scan.tracking.Pending(), p.historyRevealSerial
 	cliUICall(t, a, f.req, "find", automation.UIRequest{
 		View: v.Find.ViewToken, Find: &automation.UIFindRequest{Action: action},
@@ -314,9 +314,9 @@ func (f queryFixture) rejectLocate(t *testing.T, action, code string) {
 	if r.Status != "rejected" || r.Error == nil || r.Error.Code != code {
 		t.Fatalf("%s in %v: expected %s, got %s %v", action, v.Search["locate"], code, r.Status, r.Error)
 	}
-	if before != queryCheckpoint(p) || roots != a.commands.Len() || revision != p.historyFindRevision ||
-		intent != p.historyFindIntent || seq != p.scan.task.Seq || receipt != a.automation.ui.search ||
-		guard != a.automation.ui.findRevision || wake != a.historyWake || step != p.scan.tracking.Step() ||
+	if before != queryCheckpoint(p) || roots != a.commands.Len() || revision != p.findVersions.Revision() ||
+		intent != p.findVersions.Intent() || seq != p.scan.task.Seq || receipt != a.automation.ui.Search() ||
+		guard != a.automation.ui.FindRevision() || wake != a.historyWake || step != p.scan.tracking.Step() ||
 		pending != p.scan.tracking.Pending() || reveal != p.historyRevealSerial {
 		t.Fatalf("rejected %s changed the page, execution, receipt or scan", action)
 	}

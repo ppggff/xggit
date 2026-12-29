@@ -9,6 +9,7 @@ import (
 	"xggit/internal/feature"
 	"xggit/internal/feature/catalog"
 	"xggit/internal/feature/workspace"
+	"xggit/internal/operation"
 
 	"github.com/egoist/mygo/ui"
 )
@@ -145,7 +146,7 @@ func TestCatalogPanelSnapshotInstallsDetachedAliasesAndInputPositionWithoutRepla
 }
 func TestCatalogPanelMissingPlanFailsClosed(t *testing.T) {
 	a, _, _ := draftCatalogFixture(t)
-	e, err := a.newAuxiliaryExecution(cmdexec.Result{RequestID: newCommandRequestID(), CommandID: "catalog.open"}, &auxiliaryIntent{})
+	e, err := a.newAuxiliaryExecution(cmdexec.Result{RequestID: operation.Token(), CommandID: "catalog.open"}, &auxiliaryIntent{})
 	if err != nil {
 		t.Fatal(err)
 	}

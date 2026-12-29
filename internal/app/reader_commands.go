@@ -5,12 +5,11 @@ package app
 
 import (
 	"fmt"
-	"xggit/internal/feature/palette"
 
 	"xggit/internal/cmdexec"
-	"xggit/internal/cmdkernel"
+	"xggit/internal/feature/body"
+	"xggit/internal/feature/palette"
 	"xggit/internal/filereading"
-	"xggit/internal/pagekind"
 	"xggit/internal/readingcontrol"
 	"xggit/internal/stdreader"
 )
@@ -28,22 +27,17 @@ type readerMount struct {
 }
 
 func acceptsPageReader(p *page) bool {
-	return contentAvailable(p) || p != nil && p.Kind() == pagekind.Artifact && p.hasSource()
+	return p != nil && contentAccess(p).CanCapture(p.Kind())
 }
 
 func (a *App) readerSideVisible(p *page, side string) bool {
-	switch side {
-	case "source":
-		return p.hasSource() && (p.Kind() == pagekind.Artifact || p.Preview() == 1)
-	case "old", "new":
-		return p.Preview() == 0 && p.hasDiff() && (side == "new" || a.effectiveReadingOptions(p).Layout != 1)
-	}
-	return false
+	return p.fileBody.ReaderVisible(p.Kind(), p.Preview(), side, func() int { return a.effectiveReadingOptions(p).Layout })
 }
 
 func (a *App) readerMount(args readerInput) (*readerMount, error) {
-	if args.Scope != "page" && args.Target != "" && args.Target != "source" {
-		return nil, fmt.Errorf("此阅读区域只支持 source 文本侧")
+	target := body.ReaderTarget{Scope: args.Scope, Source: args.Source, Side: args.Target, Token: args.ProjectionToken}
+	if err := target.CheckSide(); err != nil {
+		return nil, err
 	}
 	v := &readerMount{args: args}
 	switch args.Scope {
@@ -55,70 +49,48 @@ func (a *App) readerMount(args readerInput) (*readerMount, error) {
 		v.owner, v.page = s, p
 		v.file = p.fileBody.Model()
 		v.args.Repository, v.args.Page = a.repositoryCommandKey(s), p.ID()
-		v.args.Source = cmdkernel.Key(struct {
-			Path, Revision, Old, New string
-			Mode, Side               int
-		}{p.CurrentPath(), p.SourceRevision(), p.Comparison().Old, p.Comparison().New, p.Mode(), p.Side()})
-		if args.Source != "" && args.Source != v.args.Source {
-			return nil, fmt.Errorf("文件内容已变化，请重新查询")
+		v.args.Source = body.ReaderSource(p.CurrentPath(), p.SourceRevision(), p.Comparison(), p.Mode(), p.Side())
+		if err := target.CheckPage(v.args.Source, a.readerSideVisible(p, args.Target)); err != nil {
+			return nil, err
 		}
-		if !a.readerSideVisible(p, args.Target) {
-			if args.Target == "source" {
-				return nil, fmt.Errorf("目标源码在当前视图不可用")
-			}
-			return nil, fmt.Errorf("目标 Diff 文本侧在当前布局不可用")
-		}
-		v.identity = cmdkernel.Key([]any{a.commandRun(), v.args.Scope, v.args.Repository, v.args.Page, v.args.Source, args.Target, a.fileBodyDocumentIdentity(p)})
-		if args.ProjectionToken != "" && args.ProjectionToken != v.identity {
-			return nil, fmt.Errorf("阅读内容已变化，请重新查询")
-		}
-		return v, nil
+		v.identity = target.PageIdentity(a.commandRun(), v.args.Repository, v.args.Page, v.args.Source, a.fileBodyDocumentIdentity(p))
 	case "diagnostic":
 		shown, err := a.logs.Text(a.commandRun())
 		if err != nil {
 			return nil, err
 		}
 		v.text, v.reading, v.identity, v.args.Source = shown.Text, shown.Reading, shown.Identity, shown.Source
-		if args.Source != "" && args.Source != v.args.Source {
-			return nil, fmt.Errorf("日志正文已变化，请重新查询")
-		}
-		if args.ProjectionToken != "" && args.ProjectionToken != v.identity {
-			return nil, fmt.Errorf("阅读内容已变化，请重新查询")
-		}
-		return v, nil
-	case "definition":
-		r := a.commandBook
-		d := r.Draft(args.Source)
-		if !a.commandLibrary.Open() || r.Editing() != args.Source || a.commandLibrary.Selected() != args.Source || d == nil {
-			return nil, fmt.Errorf("请先打开此定义的编辑器")
-		}
-		v.document = a.definitionText(d)
-		v.reading = palette.ReadingValue(d.Reading)
-	case "command-output":
-		if !a.commandPanel.Open() || a.commandPanel.output == nil {
-			return nil, fmt.Errorf("请先打开命令结果")
-		}
-		v.document = a.commandPanel.output
-		v.reading = palette.ReadingValue(a.commandPanel.Reading())
-		v.args.Source = a.commandPanel.ID()
-		if args.Source != "" && args.Source != v.args.Source {
-			return nil, fmt.Errorf("命令结果已变化，请重新查询")
+		if err := target.CheckSource(v.args.Source); err != nil {
+			return nil, err
 		}
 	default:
-		return nil, fmt.Errorf("未知阅读区域")
+		access, err := palette.ResolveReader(args.Scope, args.Source, a.commandPanel.State, a.commandLibrary, a.commandBook.Book, a.commandPanel.output != nil)
+		if err != nil {
+			return nil, err
+		}
+		v.args.Source, v.reading = access.Source, access.Reading
+		if access.Draft != nil {
+			v.document = a.definitionText(access.Draft)
+		} else {
+			v.document = a.commandPanel.output
+			if err := target.CheckSource(v.args.Source); err != nil {
+				return nil, err
+			}
+		}
+		if v.document == nil || v.document.index == nil {
+			return nil, fmt.Errorf("请先显示已加载的文本")
+		}
+		v.text = v.document.index
+		var scene string
+		if access.Draft != nil {
+			scene = a.commandLibraryScene()
+		} else {
+			scene = a.commandPanelScene()
+		}
+		v.identity, v.lifetime = target.TextIdentity(a.commandRun(), scene, v.args.Source, v.document.identity, v.document.lifetime)
 	}
-	if v.document == nil || v.document.index == nil {
-		return nil, fmt.Errorf("请先显示已加载的文本")
-	}
-	v.text = v.document.index
-	scene := a.commandPanelScene()
-	if args.Scope == "definition" {
-		scene = a.commandLibraryScene()
-	}
-	v.identity = cmdkernel.Key([]any{a.commandRun(), scene, v.args.Scope, v.args.Source, args.Target, v.document.identity})
-	v.lifetime = fmt.Sprintf("%s:%s:%s", a.commandRun(), args.Scope, v.document.lifetime)
-	if args.ProjectionToken != "" && args.ProjectionToken != v.identity {
-		return nil, fmt.Errorf("阅读内容已变化，请重新查询")
+	if err := target.CheckProjection(v.identity); err != nil {
+		return nil, err
 	}
 	return v, nil
 }
@@ -168,26 +140,4 @@ func (b readerBinding) fieldKey(kind string) string {
 	return cmdexec.ReaderFieldKey(b.args.Scope, b.args.Repository, b.args.Page, b.args.Source, b.args.Target, kind)
 }
 
-// readerInput captures the reader's mount and its bounded edit. Its wire
-// fields remain in public order, including an explicit empty line last.
-type readerInput struct {
-	cmdexec.Empty
-	LineSet         bool    `json:"-"`
-	Folds           string  `json:"folds,omitempty"`
-	ProjectionToken string  `json:"projectionToken,omitempty"`
-	Source          string  `json:"source,omitempty"`
-	Scope           string  `json:"scope,omitempty"`
-	CaseSensitive   *bool   `json:"caseSensitive,omitempty"`
-	WholeWord       *bool   `json:"wholeWord,omitempty"`
-	InSelection     *bool   `json:"inSelection,omitempty"`
-	Line            string  `json:"line,omitempty"`
-	Mode            string  `json:"mode,omitempty"`
-	Direction       string  `json:"direction,omitempty"`
-	Repository      string  `json:"repository,omitempty"`
-	Page            string  `json:"page,omitempty"`
-	Target          string  `json:"target,omitempty"`
-	Query           *string `json:"query,omitempty"`
-	Regexp          *bool   `json:"regexp,omitempty"`
-}
-
-func (v readerInput) SendEmptyLine() bool { return v.LineSet && v.Line == "" }
+type readerInput = body.ReaderInput

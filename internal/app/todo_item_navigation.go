@@ -12,17 +12,11 @@ import (
 
 func (a *App) resolveTodoItemOpen(args discussion.Plan) (*readLifecycleIntent, error) {
 	s, p, err := a.commandOwnerPageByID(cmdexec.Address{Repository: args.Repository, Page: args.Page}, func(p *page) bool { return p.Kind() == pagekind.Todo })
-	if err != nil || !a.foregroundPage(s, p) || p.todoListValue().Selected != args.Source || a.workspaceModalOpen() || a.collaboration.store == nil {
-		return nil, &feature.Rejection{Code: "view_changed", Message: "原组合事项已离开前台"}
-	}
-	space := a.collaborationSpace(s)
-	state := a.collaboration.store.Published(map[string]bool{space: true})
-	todo := state.Todos[args.Source]
-	item, err := discussion.Item(todo, args.Revision, args.Target)
+	source, err := args.ResolveItem(a.collaboration.store, err == nil && a.foregroundPage(s, p), func() string { return p.todoListValue().Selected }, a.workspaceModalOpen, func() string { return a.collaborationSpace(s) })
 	if err != nil {
 		return nil, err
 	}
-	plan, failure := a.cliSources().LocalItem(space, a.cliViewToken(s, p), state, todo, item)
+	plan, failure := a.cliSources().LocalItem(source.Space, a.cliViewToken(s, p), source.State, source.Todo, source.Item)
 	if failure != nil {
 		return nil, &feature.Rejection{Code: failure.Code, Message: failure.Message}
 	}

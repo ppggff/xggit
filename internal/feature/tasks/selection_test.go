@@ -4,6 +4,7 @@ import (
 	"testing"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature"
+	"xggit/internal/pagekind"
 )
 
 type snapshot struct {
@@ -159,5 +160,40 @@ func TestPageCancellationChoosesOneOwnedRead(t *testing.T) {
 	before, after := feature.TaskFact.In(x.Before), feature.TaskFact.In(x.After)
 	if x.Kind != "task.cancel.requested" || before.Requested || rows[0].Requested || !after.Requested || after.Generation != 9 || x.Before.Owner.PageID != "p" || x.After.Owner.PageID != "p" {
 		t.Fatal(x)
+	}
+}
+
+func TestCandidateIndicesAndPageOwnershipSurviveFiltering(t *testing.T) {
+	page := Page{Locate: true, Recent: true, History: true}
+	shown := page.ForPage(pagekind.Tag, func() bool { return false }, func() bool { return true })
+	if !shown.Tag || shown.Locate || !shown.Recent || !page.Locate {
+		t.Fatal(shown)
+	}
+	if (Page{}).ForPage(pagekind.History, nil, nil).Tag {
+		t.Fatal("tag target on ordinary history")
+	}
+	names := []string{"read", "hidden", "read", "read"}
+	jobs := Candidates("read", "target", len(names), func(i int) string { return names[i] },
+		func(i int) Job {
+			if i == 1 {
+				t.Fatal("read unrelated task")
+			}
+			return Job{Application: i == 0, Busy: true, Generation: uint64(10 + i)}
+		},
+		func(i int, key string) bool {
+			if i == 0 {
+				t.Fatal("checked application task against a repository")
+			}
+			return i == 3 && key == "target"
+		})
+	if len(jobs) != 3 || jobs[0].Ref != 0 || jobs[1].Ref != 2 || jobs[2].Ref != 3 || jobs[1].MatchesRepository || !jobs[2].MatchesRepository || jobs[2].Generation != 13 {
+		t.Fatal(jobs)
+	}
+	v := Selection{ref: 3, generation: 13}
+	if v.Validate(3, nil) == nil || v.Validate(4, func(int) (bool, uint64) { return true, 14 }) == nil || v.Validate(4, func(int) (bool, uint64) { return false, 13 }) == nil {
+		t.Fatal("stale target")
+	}
+	if err := v.Validate(4, func(i int) (bool, uint64) { return i == 3, 13 }); err != nil {
+		t.Fatal(err)
 	}
 }

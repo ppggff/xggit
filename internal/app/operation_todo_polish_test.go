@@ -91,7 +91,7 @@ func TestHistoryDoesNotAnnounceAnUnfinishedStep(t *testing.T) {
 	}
 	defer a.cancelUICommands()
 	settleKeyboard(tt)
-	if !a.current().undoRun.busy {
+	if !a.current().undoRun.progress.Busy() {
 		t.Fatal("the step back is not running")
 	}
 	if texts := tt.Texts(); slices.ContainsFunc(texts, func(text string) bool { return strings.Contains(text, "已完成 · ") }) {
