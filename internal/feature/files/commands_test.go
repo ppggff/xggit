@@ -138,6 +138,11 @@ func TestChoosingWhatIsListed(t *testing.T) {
 
 	c := h.commands()
 	c.Refuses(t, "files.sort", `{}`, "请指定排序方式")
+	// Even a caller that bypassed public schema decoding must not receive a
+	// successful intent which silently applies the stored default.
+	if edit, err := reorder(h, SortRequest{Sort: "unknown", FoldersFirst: cmdexec.Bool(true)}); err == nil || edit != nil {
+		t.Fatal("unsupported order was accepted")
+	}
 	c.Refuses(t, "files.scope", `{"scope":"all"}`, "请先切换到文件树")
 	c.Refuses(t, "files.filter", `{"projectionToken":"old"}`, "目录视图已变化")
 	if _, err := c.Prepare("files.filter", `{"projectionToken":"`+h.Token()+`"}`); err != nil {

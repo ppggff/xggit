@@ -132,7 +132,7 @@ var executionAnchors = map[string]bool{
 	"*page.historyFilter": true, "*page.historySourcePending": true, "*page.sourceRefreshing": true, "retryQueryDisabled": true, "cliBackground": true, "*App.shellProgress": true,
 	"*App.cliHistoryCommand": true, "cliHistorySearch": true, "*App.cliSearchResponse": true, "historySearchState": true, "internal/feature/history/search_bar.go:Controls.SearchBar": true, "internal/feature/history/search_bar.go:State.SearchSummary": true, "internal/feature/history/search_bar.go:Controls.TermChips": true,
 	"Plan.ValidateEdit": true, "filterTermChange": true, "EditEffectiveTerms": true, "applyTermEdit": true,
-	"fieldsForTermEdit": true, "registerFormFields": true, "replacementTerm": true,
+	"fieldsForTermEdit": true, "internal/app/command_form_reading.go:historyForms": true, "replacementTerm": true,
 	"changeGroup":         true,
 	"*page.historyLocate": true, "*page.completeLocate": true, "*page.canStepHistoryFind": true,
 	"*page.historyLocateAction": true, "*page.planLocateMove": true, "*page.applyLocateMove": true, "*page.clearFindReveal": true, "*page.revealFindHit": true,

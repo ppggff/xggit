@@ -83,18 +83,22 @@ func View(p Page, f Frame) (filetreeview.Values, Actions) {
 	}
 	v.Toggle = control(actions.Item(label, "tree.expand", all(expand, ""), !s.HasFolders(), false), tip, icon)
 	order := o.Order()
-	sorted := func(label, sort string) filetreeview.MenuItem {
-		return actions.Item(f.Text(label), "files.sort", SortRequest{Target: f.Target, Sort: sort}, false, order.Sort == sort)
-	}
-	v.Arrange = []filetreeview.MenuItem{
+	choices := filelist.SortChoices()
+	v.Arrange = make([]filetreeview.MenuItem, 0, 10+len(choices))
+	v.Arrange = append(v.Arrange,
 		actions.Item(f.Text("折叠全部目录"), "tree.expand", all(false, ""), false, false),
 		actions.Item(f.Text("展开全部目录"), "tree.expand", all(true, ""), false, false),
 		actions.Item(f.Text("展开已加载目录"), "tree.expand", all(true, "loaded"), false, false),
-		actions.Item(f.Text("收起文件栏"), "layout.panel", panelInput{Repository: f.Target.Repository, Page: f.Target.Page, Panel: "files", Visible: cmdexec.Bool(false)}, false, false), {Separator: true},
+		actions.Item(f.Text("收起文件栏"), "layout.panel", panelInput{Repository: f.Target.Repository, Page: f.Target.Page, Panel: "files", Visible: cmdexec.Bool(false)}, false, false), filetreeview.MenuItem{Separator: true},
 		actions.Item(f.Text("目录树"), "files.layout", LayoutRequest{Target: f.Target, Mode: "tree"}, false, !o.Flat()),
-		actions.Item(f.Text("路径列表"), "files.layout", LayoutRequest{Target: f.Target, Mode: "list"}, false, o.Flat()), {Separator: true},
-		sorted("默认顺序", filelist.SortDefault), sorted("名称升序", filelist.SortName), sorted("名称降序", filelist.SortNameDescending),
-		{Separator: true}, actions.Item(f.Text("文件夹优先"), "files.sort", SortRequest{Target: f.Target, FoldersFirst: cmdexec.Bool(!order.FoldersFirst)}, o.Flat(), order.FoldersFirst)}
+		actions.Item(f.Text("路径列表"), "files.layout", LayoutRequest{Target: f.Target, Mode: "list"}, false, o.Flat()), filetreeview.MenuItem{Separator: true},
+	)
+	for _, choice := range choices {
+		args := SortRequest{Target: f.Target, Sort: choice.Value}
+		v.Arrange = append(v.Arrange, actions.Item(f.Text(choice.Label), "files.sort", args, false, order.Sort == choice.Value))
+	}
+	v.Arrange = append(v.Arrange, filetreeview.MenuItem{Separator: true},
+		actions.Item(f.Text("文件夹优先"), "files.sort", SortRequest{Target: f.Target, FoldersFirst: cmdexec.Bool(!order.FoldersFirst)}, o.Flat(), order.FoldersFirst))
 	if p.Revision() && s.directory != nil {
 		v.Error = f.Read
 		if len(s.directory.failed) > 0 {

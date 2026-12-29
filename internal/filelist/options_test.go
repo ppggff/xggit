@@ -142,3 +142,22 @@ func TestFlatListHasNoFolderOrder(t *testing.T) {
 		t.Fatal("folders-first must apply only to a tree")
 	}
 }
+
+func TestSortChoicesAreDetachedFromCommandAndStorage(t *testing.T) {
+	choices, values := SortChoices(), SortValues()
+	if len(choices) != len(values) || len(values) == 0 {
+		t.Fatal("empty or inconsistent choices")
+	}
+	seen := map[string]bool{}
+	for i, v := range values {
+		option, ok := LookupSort(v)
+		if !ok || v == "" || seen[v] || option.Value != v || choices[i].Value != v || choices[i].Label == "" || (option.Field == InputOrder) != (v == SortDefault) {
+			t.Fatalf("invalid declared option %q", v)
+		}
+		seen[v] = true
+		choices[i].Value, values[i] = "other", "other"
+		if got := OrderChange(Order{Sort: v}).Apply(Options{}).Order().Sort; got != v || SortValues()[i] != v {
+			t.Fatalf("lost or aliased %q", v)
+		}
+	}
+}

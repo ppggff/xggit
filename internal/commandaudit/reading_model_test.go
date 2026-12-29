@@ -64,8 +64,8 @@ var readingEdges = map[string][]string{
 	"history_location.go:resolveSearchLocation":                    {"MayLocate", "commandOwnerPage", "SearchLocation", "resolveHistoryLocation"},
 	"identity_search.go:prepareIdentitySearch":                     {"IdentityTab", "IdentityInputs", "ForIdentity", "WithDraft", "requestSearchRecord"},
 	"history/identity.go:IdentityInputs":                           {"Show", "IdentityQuery"},
-	"command_form_suggestions.go:offer":                            {"For", "register"},
-	"command_form_suggestions.go:ranked":                           {"offer", "Ranked"},
+	"command_form_fields.go:offer":                                 {"For"},
+	"command_form_fields.go:ranked":                                {"Ranked"},
 	"command_form_candidates.go:commandSuggestionLabel":            {"SuggestionLabel"},
 	"command_component_reading.go:commandNativeBody":               {"commandBodyBinding", "BodyReading", "MatchesBody"},
 	"palette/reader_access.go:ResolveReader":                       {"DefinitionReader", "OutputReader", "ReadingValue", "Draft", "HasDraft"},
@@ -600,7 +600,9 @@ var readingEdges = map[string][]string{
 	"clipboard/options.go:HeaderOptions":                           {"Header", "Headers"},
 	"history/condition_text.go:ConditionText":                      {"Terms", "Find", "Of", "Format"},
 	"command_form_candidates.go:commandSuggestions":                {"Candidates", "SuggestPaths"},
-	"command_form_suggestions.go:registerSuggestions":              {"BusyJobNames", "SuggestScope", "SuggestFolds", "RecentLabel"},
+	"command_form_workspace.go:pageForms":                          {"BusyJobNames", "ranked"},
+	"command_form_workspace.go:navigationForms":                    {"RecentLabel", "EnabledTargets"},
+	"command_forms.go:share":                                       {"add"},
 	"palette/candidates.go:Candidates":                             {"NewSuggestions", "commits", "Values", "pathSuggestions"},
 	"command_form_fields.go:panelCommandArguments":                 {"Arguments", "Shows"},
 
@@ -736,14 +738,16 @@ var readingEdges = map[string][]string{
 
 	"history_commands.go:Coordinate":                 {"CheckSearch", "resolveSearchLocation", "prepareHistoryCommand", "coordinateRead", "CommandPath", "display"},
 	"history_read_commands.go:prepareHistoryCommand": {"readingOrigin", "guardPageRead", "finishReadPreparation", "prepareHistoryInputs", "CommandPath", "RequiresClearPanel", "Inline", "CodeDestination", "ScopeOperation"},
-	"command_form_fields.go:registerFormFields":      {"TermField", "ByMode"},
+	"command_form_reading.go:historyForms":           {"history.SearchField", "history.FindField", "ByMode", "SuggestScope", "SuggestFolds"},
 	"history/find.go:PrepareFind":                    {"EditEffectiveTerms", "Resolve", "Change", "MoveEditing", "FindSummary"},
 	"history/local.go:Search":                        {"NewFindMatcher", "Index", "localHits"},
 	"history/tracker.go:Reconcile":                   {"CanceledFor"},
 	"history/tracker.go:Owns":                        {"Matches"},
 	"history/enrichment.go:Starting":                 {"Generation", "CompleteMessages"},
 	"history/enrichment.go:Failed":                   {"Retry"},
-	"history/terms.go:TermField":                     {"fieldsForTermEdit"},
+	"history/terms.go:termField":                     {"fieldsForTermEdit"},
+	"history/terms.go:SearchField":                   {"termField"},
+	"history/terms.go:FindField":                     {"termField"},
 	"history/inputs.go:PrepareInputs":                {"filterTermChange", "PrepareInputs", "inputsFor"},
 	"history_commands.go:historyConditionsFor":       {"historyFilter", "restoreUnfinished", "PageConditions"},
 	"history/scan.go:Extend":                         {"Resolve", "ReadFindWindow"},
@@ -965,6 +969,9 @@ func auditReadingFunc(name string, fn *ast.FuncDecl) []string {
 			call := callName(callee)
 			method := call[strings.LastIndex(call, ".")+1:]
 			seen[method] = true
+			if key == "command_form_reading.go:historyForms" && call == "palette.When" && len(x.Args) == 1 {
+				seen[nodePublicationText(x.Args[0])] = true
+			}
 			tracker := key == "history/move.go:Pending" && nodePublicationText(x) == "v.WithTarget(d.ID)"
 			if (method == "withTarget" || method == "WithTarget") && !tracker && name != "reading_model.go" {
 				bad = append(bad, "writes reading scope outside model")
@@ -1155,7 +1162,9 @@ func TestReadingArchitectureRejectsBypasses(t *testing.T) {
 		{"history_search.go", `func stepHistory(){Navigate();applyHistorySelection()}`},
 		{"history_location.go", `func resolveSearchLocation(){commandOwnerPage();SearchLocation();resolveHistoryLocation()}`},
 		{"identity_search.go", `func prepareIdentitySearch(){IdentityTab();ForIdentity();WithDraft();requestSearchRecord()}`},
-		{"command_form_suggestions.go", `func ranked(){offer()}`},
+		{"command_form_fields.go", `func ranked(){offer()}`},
+		{"command_form_fields.go", `func offer(){register()}`},
+		{"command_forms.go", `func share(){r[id]=policy}`},
 		{"palette/reader_access.go", `func ResolveReader(){DefinitionReader();ReadingValue();Draft();HasDraft()}`},
 		{"command_component_reading.go", `func installCommandComponentReading(){commandBodyBinding();PlacedReading();WithReading()}`},
 		{"collaboration_index.go", `func openCollaborationLocation(){Locate();ThreadView();CommitPage();OpenView();installDiscussionState()}`},
@@ -1329,7 +1338,10 @@ func TestReadingArchitectureRejectsBypasses(t *testing.T) {
 		{"clipboard_commands.go", `func clipboardChoices(){copyHeaderValues();PageFilters()}`},
 		{"history/condition_text.go", `func ConditionText(){Terms();Find();Format()}`},
 		{"command_form_candidates.go", `func commandSuggestions(){Candidates();page.files.Files()}`},
-		{"command_form_suggestions.go", `func registerSuggestions(){SuggestScope();BusyJobNames();RecentLabel()}`},
+		{"command_form_workspace.go", `func pageForms(){ranked()}`},
+		{"command_form_workspace.go", `func navigationForms(){RecentLabel()}`},
+		{"command_form_reading.go", `func historyForms(){SuggestScope();palette.When(history.SearchField);palette.When(history.FindField);ByMode()}`},
+		{"command_form_reading.go", `func historyForms(){SuggestScope();SuggestFolds();palette.When(history.SearchField);ByMode()}`},
 		{"command_form_fields.go", `func panelCommandArguments(){p.Arguments()}`},
 
 		{"command_metadata.go", `func commandDefinitionInfo(){d.contract.info();d.handler.query()}`},

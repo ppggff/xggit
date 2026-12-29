@@ -1,17 +1,17 @@
 package app
 
-// Registration. Attach the read-only form and sequence policies to their declarations.
+// Registration. Bind the complete form and sequence policy to each command once.
 
 import (
 	"encoding/json"
-	"xggit/internal/feature/palette"
-	"xggit/internal/feature/sequence"
 
 	"xggit/internal/commandschema"
+	"xggit/internal/feature/palette"
+	"xggit/internal/feature/sequence"
 )
 
 // A command's private form policy is built once, alongside its parameter
-// schema. Only the owning registration names commands. Consumers use the
+// schema. All overrides for an ID are bound together. Consumers use the
 // policy on the definition, including commands with no overrides.
 type commandForm struct {
 	// Window handoff, replay direction and the activation guard travel with
@@ -38,20 +38,39 @@ type commandForm struct {
 type formDefaults func(*App, string, map[string]string)
 type commandForms map[string]commandForm
 
-func (r commandForms) register(set func(*commandForm), ids ...string) {
+// A feature group may supply complete policies, never inspect or mutate
+// policies already installed by a different group.
+type addForm func(string, commandForm)
+
+// add binds one complete policy. A second registration must never silently
+// replace a field or splice another callback into an existing command.
+func (r commandForms) add(id string, policy commandForm) {
+	if _, exists := r[id]; exists {
+		panic("duplicate command form: " + id)
+	}
+	r[id] = policy
+}
+func (add addForm) share(policy commandForm, ids ...string) {
 	for _, id := range ids {
-		form := r[id]
-		set(&form)
-		r[id] = form
+		add(id, policy)
 	}
 }
+
 func buildCommandForms() commandForms {
-	forms := commandForms{}
-	registerTargets(forms)
-	registerFormFields(forms)
-	registerDefaults(forms)
-	registerSuggestions(forms)
-	return forms
+	r := commandForms{}
+	historyForms(r.add)
+	searchForms(r.add)
+	fileForms(r.add)
+	transferForms(r.add)
+	navigationForms(r.add)
+	sidebarForms(r.add)
+	pageForms(r.add)
+	catalogForms(r.add)
+	panelForms(r.add)
+	themeForms(r.add)
+	operationForms(r.add)
+	diagnosticForms(r.add)
+	return r
 }
 func (r commandForms) attach(commands []commandDefinition) {
 	for i := range commands {

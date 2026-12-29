@@ -15,6 +15,50 @@ const (
 	SortNameDescending = "name-desc"
 )
 
+// SortField identifies the value to compare. Computing it belongs to the
+// feature that has the rows, never to the saved options.
+type SortField uint8
+
+const (
+	InputOrder SortField = iota
+	FileName
+)
+
+// SortChoice describes one selectable order. Only the default keeps the
+// original sibling order.
+type SortChoice struct {
+	Value, Label string
+	Field        SortField
+	Descending   bool
+}
+
+// SortChoices returns independent values in menu and command order.
+func SortChoices() []SortChoice {
+	return []SortChoice{
+		{Value: SortDefault, Label: "默认顺序"},
+		{Value: SortName, Label: "名称升序", Field: FileName},
+		{Value: SortNameDescending, Label: "名称降序", Field: FileName, Descending: true},
+	}
+}
+
+func SortValues() []string {
+	choices := SortChoices()
+	values := make([]string, len(choices))
+	for i, choice := range choices {
+		values[i] = choice.Value
+	}
+	return values
+}
+
+func LookupSort(value string) (SortChoice, bool) {
+	for _, choice := range SortChoices() {
+		if choice.Value == value {
+			return choice, true
+		}
+	}
+	return SortChoice{}, false
+}
+
 // Order arranges siblings within a folder.
 type Order struct {
 	Sort         string `json:"sort"`
@@ -24,7 +68,7 @@ type Order struct {
 // stored keeps the default sort empty, as saved pages do. Options that behave
 // the same therefore compare equal, including the zero value.
 func (v Order) stored() Order {
-	if v.Sort != SortName && v.Sort != SortNameDescending {
+	if _, known := LookupSort(v.Sort); !known || v.Sort == SortDefault {
 		v.Sort = ""
 	}
 	return v

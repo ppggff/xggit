@@ -78,10 +78,10 @@ command_definition_shortcuts.go palette coordination
 command_domain_route.go kernel registry
 command_form_candidates.go palette coordination
 command_form_context.go palette coordination
-command_form_defaults.go palette registry
 command_form_fields.go palette registry
-command_form_suggestions.go palette registry
-command_form_targets.go palette registry
+command_form_reading.go palette registry
+command_form_tools.go palette registry
+command_form_workspace.go palette registry
 command_forms.go palette registry
 command_host.go palette mount
 command_library.go palette coordination

@@ -80,8 +80,12 @@ func TestTermEditsUseAppliedTermsAndRejectAmbiguousArguments(t *testing.T) {
 		t.Fatal(terms)
 	}
 	fields := map[string]string{"scope": "effective", "mode": "append"}
-	if !TermField("history.search", "query", fields) || !TermField("history.search", "join", fields) || TermField("history.search", "target", fields) || TermField("history.search", "regexp", fields) {
+	if !SearchField("query", fields) || !SearchField("join", fields) || SearchField("target", fields) || SearchField("regexp", fields) {
 		t.Fatal("form contract")
+	}
+	fields["scope"] = ""
+	if !SearchField("kind", fields) || !SearchField("regexp", fields) || FindField("kind", fields) || FindField("regexp", fields) || !FindField("query", fields) {
+		t.Fatal("search and find field ownership")
 	}
 }
 func TestScopeUsesLiveRefsForAddAndAllowsStaleRemoval(t *testing.T) {

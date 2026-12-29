@@ -9992,9 +9992,9 @@
       "reason": "2026-12-23：构造过滤修改；在文件树中清除时，仅平铺保留全部范围。"
     },
     "internal/filelist/options.go:Order.stored": {
-      "digest": "3f566e90e52ee27b180d12ae5af6486f00af9613da94cab2e39ab32b9c74adc0",
+      "digest": "366cadb3ba217c9287a6c0317efaf24566255d8dd19bc95d546e537e19c9c626",
       "kind": "execution",
-      "reason": "2026-12-23：未知排序归为默认的存储写法。"
+      "reason": "使用排序定义确认可识别的存档值，默认或未知值仍按原来的空字符串保存。"
     },
     "internal/filelist/options.go:Options.Order": {
       "digest": "d956cf1e74c4f80d02f2a7ee730b174f43817f8ab6db52228e6f83d3cd1ad26f",
@@ -14178,8 +14178,8 @@
     },
     "internal/feature/browse/browse.go:*change.apply": {
       "kind": "execution",
-      "digest": "0ae9c339d5a479b5802836c5ee0abaf8c4654af80eae0cfd5233e76fb0c152b9",
-      "reason": "Works out the new state of one request without publishing it. A source is read again only if it or its server has changed; choosing or entering a folder is refused while one is read."
+      "digest": "b46dd064189513904bbb1540c83ed4956f0c97dd558336f8e4541984debd2c95",
+      "reason": "Works out the new state of one request without publishing it. A source is read again only if it or its server has changed; choosing or entering a folder is refused while one is read. 排序操作先从目录选项取得完整规则，拒绝未知值，随后只生成下一份目录和选择，发布仍由原来的读取或命令协调。"
     },
     "internal/feature/browse/browse.go:*choosing.Apply": {
       "kind": "execution",
@@ -14263,8 +14263,8 @@
     },
     "internal/feature/browse/engine.go:*Engine.show": {
       "kind": "execution",
-      "digest": "59bc2141113b350333fe9a1dc829b312725427348832afa71bfcbf7c8cd97482",
-      "reason": "目录已读完后按原逻辑处理提示，保留读到的内容。"
+      "digest": "b896f61107eaee251f199911004a3bea59f825866f26e72ee7426be265f876e3",
+      "reason": "目录已读完后按原逻辑处理提示，保留读到的内容。 交付目录时按接收时有效的规则排序，即使选择在读取期间变化也使用同一份目录排序定义。"
     },
     "internal/feature/browse/engine.go:*Engine.source": {
       "kind": "execution",
@@ -14393,8 +14393,8 @@
     },
     "internal/feature/browse/state.go:listing.sorted": {
       "kind": "execution",
-      "digest": "5a7bc35c6fb4dc3f6c29049809b068780e8dbb5e814c9f5af384d63d5b1ed227",
-      "reason": "Sorts a copy, so that a listing that is shown never changes. The order is the same as before."
+      "digest": "011568f2c79bb87b84a0bb357228edbad95a2efaed9c881f67d10b8c07d597ad",
+      "reason": "排序始终复制列表，未知时间放在最后，时间相同时按名称升序。名称和时间方向由已匹配的选项决定。"
     },
     "internal/feature/browse/state.go:visited": {
       "kind": "execution",
@@ -14418,8 +14418,8 @@
     },
     "internal/feature/browse/view.go:*Engine.fields": {
       "kind": "execution",
-      "digest": "0a2c8a7f7a8db0187df02e14d14488e7730420b6f330b8f66bfb87f49847e301",
-      "reason": "Describes the menus and inputs of one drawing."
+      "digest": "d090f8f848d34f81e17f729b7e336064fd8d82a58ced16e3222fe1126b85e1ce",
+      "reason": "从同一目录选项按原菜单顺序生成新的本地化选择，保留当前值及其他输入键。"
     },
     "internal/feature/browse/view.go:*Engine.rows": {
       "kind": "execution",
@@ -21423,8 +21423,8 @@
     },
     "internal/feature/files/commands.go:Feature": {
       "kind": "execution",
-      "digest": "0e77200bcbfa0534409722c6c41e9f7f2ea5a6ece764287eb97bc30edbf4cc16",
-      "reason": "文件功能清单加入输入存档的保存声明，命令、参数与原文件页规则未变。"
+      "digest": "d8f5aa9f6d64c0e7ac75c8342c8899e0256da69ed06e9cb5a5103a80703cde0c",
+      "reason": "文件功能清单加入输入存档的保存声明，命令、参数与原文件页规则未变。 排序参数有序枚举由列表的值定义生成，与相同的文件页准入、选项回执和快照相连。"
     },
     "internal/feature/files/commands.go:arrangeColumns": {
       "kind": "execution",
@@ -21448,8 +21448,8 @@
     },
     "internal/feature/files/commands.go:reorder": {
       "kind": "execution",
-      "digest": "31455df357bdbe0b6dae06bdd419f3671aa6512b2baa8bce84132470641f542b",
-      "reason": "至少指定一个排序选项，未指定的选项从当前列表保留。"
+      "digest": "7903a97c504c64b3332f0cd6684cae3eba7f5e40f6491e09d7845e9d39346d63",
+      "reason": "至少指定一个排序选项，未指定的选项从当前列表保留。 除原页面及投影校验外，明确提供的排序必须能解析到可执行规则，不能把未实现选项报为已采用。"
     },
     "internal/feature/files/commands.go:rescope": {
       "kind": "execution",
@@ -22223,8 +22223,8 @@
     },
     "internal/feature/files/tree.go:*Tree.sort": {
       "kind": "execution",
-      "digest": "62de1d0d40a834a6b43d1a235a3d8a82b4aa6719b28a757878c7928d0c45653c",
-      "reason": "对同层行做稳定排序，文件夹优先独立于升降序，名称相同时按路径区分。"
+      "digest": "6ee4cbaa5b4ca2b28a52be09f91b7298bf6c55935e9e7953b1f5013a864e482d",
+      "reason": "每次构建只解析一次排序规则，每个同级条目只准备一次键，比较中保持目录优先和同名路径的次序。"
     },
     "internal/feature/files/tree.go:Path": {
       "kind": "execution",
@@ -22268,8 +22268,8 @@
     },
     "internal/feature/files/view.go:View": {
       "kind": "execution",
-      "digest": "019b8c5f6b334ff27eaa86d8f4293a6f57b3d8f2da25a41c7aa8c3a21f9472c7",
-      "reason": "文件树头用专用面板参数和展开参数，过滤、布局和排序仍用各自请求。"
+      "digest": "b7e937d1b0b026002022abb66d045fc2ea230ce173870d4cce80af6957c2ce35",
+      "reason": "文件树头用专用面板参数和展开参数，过滤、布局和排序仍用各自请求。 按照列表定义顺序投影标签与选中值，选项仅生成 files.sort 的目标和参数，文件夹优先仍独立。"
     },
     "internal/feature/files/view.go:control": {
       "kind": "execution",
@@ -25370,11 +25370,6 @@
       "kind": "execution",
       "digest": "9b5cdf408ccf28b626d70aa534575cf2488fe26b8bf7affbf563a2c1b4a15faa",
       "reason": "根据设置、替换、转换或增删操作从真实条件生成查询，不把代码草稿误作条件。"
-    },
-    "internal/feature/history/terms.go:TermField": {
-      "kind": "execution",
-      "digest": "c28355ae1f5a6f2d1e14ef861321a7653e00c6b7f540165141fe951b1cfa6979",
-      "reason": "命令表单依据操作和有效范围决定表达式、目标、连接符等字段的可见性。"
     },
     "internal/feature/history/terms.go:applyTermEdit": {
       "kind": "execution",
@@ -31601,70 +31596,20 @@
       "digest": "aca418e42535946b3e3e69ec4fb30118181fc0975f15f29eed3f1d86771e02d1",
       "reason": "当前窗口绑定仓库、页面、连接草稿、编辑器和命令声明，用户定义仅使用自己的参数，不继承现场凭据。 默认值取自当前页面值，不执行命令或切换页面。"
     },
-    "internal/app/command_form_defaults.go:chain": {
-      "kind": "execution",
-      "digest": "98b6c7c3aa5166745f962fb66c61279c547cdf5918836421e4fd6f83818d25a5",
-      "reason": "组合多个默认值提供者时先执行较早登记项，再由具体命令填充同一临时表单。"
-    },
-    "internal/app/command_form_defaults.go:commandForms.defaults": {
-      "kind": "execution",
-      "digest": "39f1176a68647c9774a20fb480d90804a62653d079fbe37f36ae592989984192",
-      "reason": "追加后置默认值步骤只更新初始化中的命令描述，不执行提供者。"
-    },
-    "internal/app/command_form_defaults.go:commandForms.initial": {
-      "kind": "execution",
-      "digest": "ee0ba2e9284f8874dafc68b686143d4767a849bb944481d68b52d546ba3a1197",
-      "reason": "初始默认值位于页面选择之后、连接与编辑器默认值之前，登记本身不读窗口。"
-    },
-    "internal/app/command_form_defaults.go:registerDefaults": {
-      "kind": "execution",
-      "digest": "8f96923e14cab63f7260664bc3de3fdc1c881f43c43753e68ed9405619a0a17e",
-      "reason": "保持原声明、预填阶段和顺序，读取实际页面、选择版本和各功能值。目录仅同步查询，命令库未选择时取 Save 的默认目标。 registerDefaults 沿用原版本、文件和模式规则，注册与查询次序不变。 搜索表单按原仓库身份提取记录，未配置公共路径时仍回退到仓库位置。"
-    },
     "internal/app/command_form_fields.go:*App.panelCommandArguments": {
       "kind": "execution",
       "digest": "d354c845b6f5a1b9a9bf6f8fac7ff7bc33f30164b4cda3e92e33b83053f5d17c",
       "reason": "提交使用与投影相同的可见性判断和空值规则，不对隐藏参数生成输入。 Reuses one live list lookup per submission and avoids creating callbacks for a form with no visibility predicate."
     },
-    "internal/app/command_form_fields.go:registerFormFields": {
-      "kind": "execution",
-      "digest": "bc99f9b3e1c28f01c8049407376b6eff8e415f2231cbff6adf6722035ee7bffb",
-      "reason": "同一处登记不同功能的可见性、空字段、附加选项与规范化函数，历史查找和过滤继续用各自 TermField 规则。"
-    },
-    "internal/app/command_form_suggestions.go:commandForms.offer": {
-      "kind": "execution",
-      "digest": "5f47cd6120cd1414b84ce4187e27157bd504c4a6b2811137fcae51cca6efdc1f",
-      "reason": "把字段提供者接入对应声明，保留未匹配参数的原规则，未执行相应命令。 登记单个字段的未绑定来源，候选选择过程没有窗口入参。"
-    },
-    "internal/app/command_form_suggestions.go:commandForms.ranked": {
-      "kind": "execution",
-      "digest": "a6397ff0892d4817d5eac3d4a440818eb8b1f7df088b050e932f38aa82fff67c",
-      "reason": "在生成列表时读取该字段当前值，登记阶段只记录来源与排序函数。 窗口在注册项内绑定当前字段文本。功能只接收待匹配文本和候选填充函数。"
-    },
-    "internal/app/command_form_suggestions.go:registerSuggestions": {
-      "kind": "execution",
-      "digest": "fe8e7bed44e4fb83199b764e1c42ea4e4f651777ed82648f21a088573be2d697",
-      "reason": "在登记时绑定历史折叠、引用范围、标签、目录、收藏及最近页面的候选来源，按需要求明确的仓库与页面。 标题建议从无执行身份的页面投影生成，不插入真实标签。 建议与表单默认值共用原仓库的搜索记录。 分组候选在侧栏缓存内按当前引用快照解析。 逐项保留原命令和字段映射。诊断来源仍匹配原集合的所有参数，导出的三个空列表继续抑制默认菜单。"
-    },
-    "internal/app/command_form_targets.go:registerTargets": {
-      "kind": "execution",
-      "digest": "8bbbd1517274c960803536c2b9bc92cea22324db3f363a0bfca892b611247fc2",
-      "reason": "直接执行、重放、撤销和面板转向保留声明绑定，页依赖改由面板和布局功能的纯判断提供。"
-    },
     "internal/app/command_forms.go:buildCommandForms": {
       "kind": "execution",
-      "digest": "6a7b8147dd1ec0ddfc8df953b40c6460b75f0b47af531b76cab2ca7f0c5d201d",
-      "reason": "启动时一次合成目标、显示、默认值与建议提供者，表单查询不再重新选择执行分支。"
+      "digest": "7c199a2a24384f9f6c09ef0502bf978726fb6f2f61eeae9ee171918b86f59c48",
+      "reason": "启动时创建一次私有表，各功能组只能交付完整规则。安装后检查无主项，消费者从命令定义读取。"
     },
     "internal/app/command_forms.go:commandForms.attach": {
       "kind": "execution",
       "digest": "5551ff1db6d0eb1f9e2b753db7179db2af05fae09f4352df4b6d9a514bf2aa32",
       "reason": "把策略安装到同名内置声明并检查剩余项，拼写错误或已删除的声明不能留下隐藏入口。"
-    },
-    "internal/app/command_forms.go:commandForms.register": {
-      "kind": "execution",
-      "digest": "9a4a2a988c85dbc7b674cfbc9ba7b8df3eae80b94a476641c789a340b41c6f0e",
-      "reason": "只在建立清单时对各条目的策略副本应用登记函数，再写回这份局部清单。"
     },
     "internal/app/command_forms.go:commandSchemas": {
       "kind": "execution",
@@ -36046,11 +35991,6 @@
       "digest": "9daac85b6afdbe3fed1a019acfec29bde37873e3792f886f3f422c247e2dd10a",
       "reason": "列表成功且唯一文件的旧路径吻合才提升新路径，临时检查仍由调用方排除。"
     },
-    "internal/app/command_form_defaults.go:fileDefaults": {
-      "kind": "execution",
-      "digest": "44f3289e8fb946ba79b86e4b0dc4284e092307bed5c7a9e8f6fa6040d5db807b",
-      "reason": "从同一页取得文件位置与当前侧，历史或 Blame 的来源选择在 pages 包。 fileDefaults 沿用原版本、文件和模式规则，注册与查询次序不变。 使用页面的导航文件值解析未指定侧的命令默认参数。"
-    },
     "internal/feature/body/display.go:State.CanPreview": {
       "kind": "execution",
       "digest": "134726a14e36bee0dc3d88aa558c311d085891a07c5386cd17f9b11deecb18f1",
@@ -37836,30 +37776,10 @@
       "digest": "0ec9de1dc12f472e44e5bfb1cc97e5994f4a548679ef268ed9b9787dbf0bb00b",
       "reason": "仅在本次表单生成期间把当前宿主和已选声明传给登记的预填函数，空函数保持空值。"
     },
-    "internal/app/command_form_defaults.go:*App.formPage": {
-      "kind": "execution",
-      "digest": "01708c9ac6866dca4d2c94cc729069be8ab078439f10c438934985783fbf4c10",
-      "reason": "为预填读取前台页，缺少仓库时返回空值，不切页。"
-    },
-    "internal/app/command_form_defaults.go:fixedFields": {
-      "kind": "execution",
-      "digest": "251713b8dca3581e39c2c4b781b07685820cb1559f6e5617cbf4e7a319b54cb0",
-      "reason": "登记的常量只写入本次临时参数表，未保存至用户偏好或复用上次表单。"
-    },
-    "internal/app/command_form_defaults.go:withFormPage": {
-      "kind": "execution",
-      "digest": "5e43b6d41706fd611dfd299d07b2cc7b9e259e295281dccd464d281df447630a",
-      "reason": "没有前台页就不读取相关字段。有前台页只把它借给本次表单的已登记回调。"
-    },
     "internal/app/command_form_fields.go:*App.panelList": {
       "kind": "execution",
       "digest": "a3bd51d06cf8bc50d89768dd93932cc14fcc494a1c79f0c082641d93b1320986",
       "reason": "只从本表单所属页面的能力读取列表，无所属页时报告 NoList。 面板条目只使用当前页的只读字段。"
-    },
-    "internal/app/command_form_fields.go:commandForms.visible": {
-      "kind": "execution",
-      "digest": "3778531a691e8f77bad4c03b3a52dffba470b5c57c501b3e9b3a726887da8857",
-      "reason": "将功能的纯字段判断装入声明，不读取窗口状态或执行处理器。"
     },
     "internal/feature/body/zoom_field.go:ZoomField": {
       "kind": "execution",
@@ -47955,6 +47875,156 @@
       "digest": "ef5c5642728ddd1d3e03fba5b322b65750c95663387ca569f7939fa1cc279922",
       "kind": "execution",
       "reason": "只按更新时间倒序、同时间标识升序比较两个草稿值，不读写会话、存档或凭据。"
+    },
+    "internal/app/command_form_fields.go:*App.formPage": {
+      "digest": "01708c9ac6866dca4d2c94cc729069be8ab078439f10c438934985783fbf4c10",
+      "kind": "execution",
+      "reason": "仅在当前会话存在时借用前台页面供填表读取，不激活或切换页面。"
+    },
+    "internal/app/command_form_fields.go:fileDefaults": {
+      "digest": "44f3289e8fb946ba79b86e4b0dc4284e092307bed5c7a9e8f6fa6040d5db807b",
+      "kind": "execution",
+      "reason": "以当前文件和展示能力调用 pages 的初值规则，历史与 Blame 保留各自的预填语义，不触发读取。"
+    },
+    "internal/app/command_form_fields.go:fillInOrder": {
+      "digest": "0e3ea591250b9d18f98ec3ffca42654822fc6fe3af8351ec69d2fae1140ff013",
+      "kind": "execution",
+      "reason": "只在同一填表阶段依序补充调用者的字段副本，初值、通用上下文和最终默认值仍分阶段处理。"
+    },
+    "internal/app/command_form_fields.go:fixedFields": {
+      "digest": "251713b8dca3581e39c2c4b781b07685820cb1559f6e5617cbf4e7a319b54cb0",
+      "kind": "execution",
+      "reason": "把启动时的静态字段复制到当次表单，不把预设表交给控件。"
+    },
+    "internal/app/command_form_fields.go:offer": {
+      "digest": "f4f86cc01aded8e67a21f441bda45708ce067aa20fc41131f34a98e1af75439a",
+      "kind": "execution",
+      "reason": "从空的候选字段规则创建单个绑定，未指定字段仍走通用来源，显式空结果不回退。"
+    },
+    "internal/app/command_form_fields.go:ranked": {
+      "digest": "4d4328efc0c0f3d34908168bcc15ad47cf53584db35d356cfe5984d8015e12b4",
+      "kind": "execution",
+      "reason": "按调用时已经命中的字段读取输入交给 palette 排序，仅生成候选，不提交命令。"
+    },
+    "internal/app/command_form_fields.go:revisionInWorktree": {
+      "digest": "dbd3e3f099ab8f7ca1f52100cf8e7e9dc221a7dc5f5f2298a6a64c0be0ab0f65",
+      "kind": "execution",
+      "reason": "定位和标签共用版本初值，清空本次草稿版本并从当前仓库借用工作树路径，不写仓库。"
+    },
+    "internal/app/command_form_fields.go:withFormPage": {
+      "digest": "5e43b6d41706fd611dfd299d07b2cc7b9e259e295281dccd464d281df447630a",
+      "kind": "execution",
+      "reason": "有当前页时才向只读的填表函数传入页面，变更限于当前草稿字段。"
+    },
+    "internal/app/command_form_reading.go:fileForms": {
+      "digest": "6aa1f969a095610404afa6927822d36160c5e3da1bbe3937cb013cd74cda57fe",
+      "kind": "execution",
+      "reason": "文件、Blame、阅读控件和预览的页面要求与初值各由完整声明给出，取实际列表和正文状态填表，不加载文件或移动光标。"
+    },
+    "internal/app/command_form_reading.go:historyForms": {
+      "digest": "af9196ca12ac9ae5cb6ade76f3409c8225ccf0ffca6363eeb66187cd91ac5032",
+      "kind": "execution",
+      "reason": "历史范围、折叠、定位和选择从原目标及版本取候选。查找与搜索分别声明字段，历史搜索仍须通过分组撤销校验。"
+    },
+    "internal/app/command_form_reading.go:searchForms": {
+      "digest": "f18e4e5bda0e0408ce072717288524cfcca71ceb81875b6397a695221c22018e",
+      "kind": "execution",
+      "reason": "搜索结果的输入、显示、选中和记录管理按原顺序取本页值、令牌与默认选项，只填字段，不消费选择。"
+    },
+    "internal/app/command_form_reading.go:transferForms": {
+      "digest": "e6d9d0c1ed4dfb0085fc211a9b539c95863a979d5684fbd88bd94e071af4358b",
+      "kind": "execution",
+      "reason": "复制的目标准入与候选分别交给 clipboard 及当前窗口，导出显式屏蔽内部版本候选，不访问剪贴板或写文件。"
+    },
+    "internal/app/command_form_tools.go:diagnosticForms": {
+      "digest": "27f1ccb28779ca95174f2421d75a2265a8c69882193959b0ef69a1c4c6529809",
+      "kind": "execution",
+      "reason": "诊断入口共用日志功能的预填和建议，筛选独立保留空字段。表单无法触发刷新、清理或导出。"
+    },
+    "internal/app/command_form_tools.go:operationForms": {
+      "digest": "fa19cd8c5fddc1011964153a882c2a826c802efa40c791f61fc24562a8286b99",
+      "kind": "execution",
+      "reason": "操作记录只取当前选择与筛选，撤销重做带各自方向，更新与重启保持组合禁入。无执行和重试入口。"
+    },
+    "internal/app/command_form_tools.go:panelForms": {
+      "digest": "258ff69a3f57a2f11e08ac7be2c353e03dbd06053e4cba9cf3a62bcbf3472248",
+      "kind": "execution",
+      "reason": "窗口、命令面板与编辑器的关闭、直接激活和目标准入随原声明绑定。命令库先取选中项再填筛选，状态预览只属于 ui.state。"
+    },
+    "internal/app/command_form_tools.go:themeForms": {
+      "digest": "e0137fa3271d011679fb9d6b74f38a679bb855e98457df48fc4b5a8458b07eba",
+      "kind": "execution",
+      "reason": "主题草稿先填空字段和版本，再从主题功能取初值。删除及导出保留草稿选择，不直接变更主题。"
+    },
+    "internal/app/command_form_workspace.go:catalogForms": {
+      "digest": "1f86a276a003ecba2f4d77b8424683bdc0812a1a446203078925e20794f183cf",
+      "kind": "execution",
+      "reason": "管理面板先读选中的来源，再补充同一份草稿的编辑或配置项。元数据空值和独立激活仅赋给原命令。"
+    },
+    "internal/app/command_form_workspace.go:navigationForms": {
+      "digest": "c80e3b8c1aaa3b2b0b5bd65b4d489e951b5ab86e47d9a5cd37d6dfefa008d5ef",
+      "kind": "execution",
+      "reason": "导航后退和前进无需当前页，最近项只列可用目标并借用标题。版本文件入口共享字段快照，不重放装载或导航。"
+    },
+    "internal/app/command_form_workspace.go:pageForms": {
+      "digest": "4dabb7955ea2c7a4cffc2e66ccd3416a7b6b17f974402d67d04ddfe33dfa3d7a",
+      "kind": "execution",
+      "reason": "页面、工作树和任务候选取自当前打开项及活跃任务。关闭、取消、直达和独立运行标志各自绑定，不操作任务槽。"
+    },
+    "internal/app/command_form_workspace.go:sidebarForms": {
+      "digest": "f0de3fa7a3abd1b82aafc2f25f4c1d9be7845d07b30253ab6e431a849832e960",
+      "kind": "execution",
+      "reason": "侧栏取实际页面或偏好上下文生成候选，目录和收藏只读已显示的路径。规范化只作用于草稿，收藏设置保留可撤销约束。"
+    },
+    "internal/app/command_forms.go:addForm.share": {
+      "digest": "e845000c283dfd29eed7b0f25c736d8df3cc9db379d14bee44171952192c3a32",
+      "kind": "execution",
+      "reason": "仅向逐项登记入口交付相同的完整规则值。没有登记表引用，不能修改已经登记的命令。"
+    },
+    "internal/app/command_forms.go:commandForms.add": {
+      "digest": "aab9f5ede22cc004e58a111658052dbc25b2faff2831d7a2426e9aae078b6c9f",
+      "kind": "execution",
+      "reason": "写入前拒绝重复命令标识，不允许随后修改已登记规则或覆盖同名项。"
+    },
+    "internal/feature/browse/state.go:orderBy": {
+      "digest": "1b2cd8d38566242dfe789046d66848a19f22f3df8a83cf3a5683c18d3a8657a4",
+      "kind": "execution",
+      "reason": "按精确值匹配本地目录选项，返回值副本和匹配结果，不读取目录或保存设置。"
+    },
+    "internal/feature/files/tree.go:fileOrder": {
+      "digest": "f1ce05f4c4b498184de10dfcf9ceaade1ac2580fb0cde8fdf83d36a2e16f1baa",
+      "kind": "execution",
+      "reason": "只有声明的文件名字段能选择名称比较，只有已知默认项能省略比较。新命令不得使用无效存档的回退。"
+    },
+    "internal/feature/history/terms.go:FindField": {
+      "digest": "a1a3dcb508f875298b46ab0fd472f8064770ba8b3aeaa7d605f382684d1187bb",
+      "kind": "execution",
+      "reason": "查找只采用原有条件的种类和模式，不允许显示搜索专属选项。"
+    },
+    "internal/feature/history/terms.go:SearchField": {
+      "digest": "5226023f046f984e6a53e56c592084d7f5235248027e47d718e4f20878228723",
+      "kind": "execution",
+      "reason": "搜索向表达式规则明确提供种类与正则的可选资格，不根据外部命令名分派。"
+    },
+    "internal/feature/history/terms.go:termField": {
+      "digest": "a2c83b51c9629415104d324548cb16e56c179539d245f8737042ee4389a7d2ff",
+      "kind": "execution",
+      "reason": "按草稿的模式、字段和生效范围判断显示。同一谓词用于提交筛选，未改变实际查询。"
+    },
+    "internal/filelist/options.go:LookupSort": {
+      "digest": "d883b8282d13ab85b9cfc88eb9db57575b1a150f28dad22e918b9feee7bfa0d9",
+      "kind": "execution",
+      "reason": "只在声明列出的取值内精确查找，未命中单独报告，不隐式指定默认排序。"
+    },
+    "internal/filelist/options.go:SortChoices": {
+      "digest": "80fd005fab2c9e9cdd98fb0ddfe213c41c4a20010fd87450925ad976b0cb3c9e",
+      "kind": "execution",
+      "reason": "只列举排序值、标签、字段和方向，每次返回独立数据，不包含页面、回调或原生对象。"
+    },
+    "internal/filelist/options.go:SortValues": {
+      "digest": "45fee1f8185c3cc47084eeabd7074f69fbfe4e5fc612d2e2f01d63668bb66780",
+      "kind": "execution",
+      "reason": "从相同的排序定义复制公开参数的有序枚举，外部修改不会反写选项。"
     }
   },
   "commands": {

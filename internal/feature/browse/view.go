@@ -139,10 +139,10 @@ func (c *Engine) fields(h Host, t func(string) string, r Report, scene string) [
 	for _, folder := range r.History {
 		history.Choices = append(history.Choices, connectionview.Choice{Value: folder, Label: folder, Disabled: folder == r.Path})
 	}
-	sort := connectionview.Field{Name: "sort", Kind: connectionview.MenuField, Caption: t("目录排序"), Value: r.Sort, Choices: []connectionview.Choice{
-		{Value: "name-asc", Label: t("名称升序")}, {Value: "name-desc", Label: t("名称降序")},
-		{Value: "modified-desc", Label: t("修改时间从新到旧")}, {Value: "modified-asc", Label: t("修改时间从旧到新")},
-	}}
+	sort := connectionview.Field{Name: "sort", Kind: connectionview.MenuField, Caption: t("目录排序"), Value: r.Sort, Choices: make([]connectionview.Choice, len(orders))}
+	for i, order := range orders {
+		sort.Choices[i] = connectionview.Choice{Value: order.value, Label: t(order.label)}
+	}
 	return []connectionview.Field{
 		places,
 		{Name: "address", Kind: connectionview.TextField, Caption: t("仓库目录"), Placeholder: t("输入绝对路径"), Value: r.Address, InputKey: addressInput, Lifetime: scene},

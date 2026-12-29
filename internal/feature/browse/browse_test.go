@@ -399,6 +399,16 @@ func TestAFolderThatDisappearsLosesItsSelection(t *testing.T) {
 
 func TestOrder(t *testing.T) {
 	h, _ := shown(t)
+	choices := field(t, h.draw(), "sort").Choices
+	expected := []string{"name-asc", "name-desc", "modified-desc", "modified-asc"}
+	if len(choices) != len(expected) {
+		t.Fatal("directory menu", choices)
+	}
+	for i, choice := range choices {
+		if choice.Value != expected[i] || choice.Label == "" || choice.Disabled {
+			t.Fatalf("order %d: %+v", i, choice)
+		}
+	}
 	all := h.engine.listing.entries
 	i := slices.IndexFunc(all, func(e gitread.RepositoryDirectory) bool { return e.Name == "link" })
 	if i < 0 {

@@ -258,11 +258,22 @@ func folderTree(d *Directory, o filelist.Options) *Tree {
 	return t
 }
 
-// sort orders the rows of each folder. Equal names are told apart by the path.
+// fileOrder resolves the declared field once, before sorting any siblings.
+// Refuse an unknown or unimplemented choice even if it passed schema decoding.
+func fileOrder(value string) (filelist.SortChoice, func(string) string, bool) {
+	choice, known := filelist.LookupSort(value)
+	switch choice.Field {
+	case filelist.FileName:
+		return choice, strings.ToLower, true
+	}
+	return choice, nil, known && value == filelist.SortDefault
+}
+
+// sort orders the rows of each folder. Equal keys are told apart by the path.
 func (t *Tree) sort(o filelist.Options) {
-	by := o.Order().Sort
-	byName, folders := by != filelist.SortDefault, o.FoldersFirst()
-	if !byName && !folders {
+	by, keyFor, _ := fileOrder(o.Order().Sort)
+	folders := o.FoldersFirst()
+	if keyFor == nil && !folders {
 		return
 	}
 	type item struct {
@@ -278,8 +289,8 @@ func (t *Tree) sort(o filelist.Options) {
 		for _, key := range keys {
 			_, folder := t.children[key]
 			entry := item{key: key, folder: folder}
-			if byName {
-				entry.name = strings.ToLower(t.labels[key])
+			if keyFor != nil {
+				entry.name = keyFor(t.labels[key])
 			}
 			buf = append(buf, entry)
 		}
@@ -290,14 +301,14 @@ func (t *Tree) sort(o filelist.Options) {
 				}
 				return 1
 			}
-			if !byName {
+			if keyFor == nil {
 				return 0
 			}
 			n := strings.Compare(a.name, b.name)
 			if n == 0 {
 				n = strings.Compare(a.key, b.key)
 			}
-			if by == filelist.SortNameDescending {
+			if by.Descending {
 				return -n
 			}
 			return n

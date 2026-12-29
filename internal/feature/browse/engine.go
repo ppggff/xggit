@@ -164,7 +164,8 @@ func (c *Engine) show(h Host, e *cmdexec.Execution, answer feature.Answer, asked
 	if now.session != asked.session || now.source.id != asked.source.id {
 		return
 	}
-	found = found.sorted(now.sortOrder())
+	order, _ := orderBy(now.sortOrder())
+	found = found.sorted(order)
 	if err := c.commit(answer, "repository.browse.loaded", now.arrived(c.listing, found, asked.address), found); err != nil {
 		answer.Fail("repository_browser_publication", err.Error())
 		return

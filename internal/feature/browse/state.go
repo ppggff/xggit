@@ -42,7 +42,28 @@ const (
 	parent       = ".."
 )
 
-var orders = []string{"name-asc", "name-desc", "modified-asc", "modified-desc"}
+type directoryOrder struct {
+	value, label         string
+	modified, descending bool
+}
+
+// The command and menu use the same choices. Modification-time ties
+// always use ascending names, regardless of the primary direction.
+var orders = [...]directoryOrder{
+	{value: defaultOrder, label: "名称升序"},
+	{value: "name-desc", label: "名称降序", descending: true},
+	{value: "modified-desc", label: "修改时间从新到旧", modified: true, descending: true},
+	{value: "modified-asc", label: "修改时间从旧到新", modified: true},
+}
+
+func orderBy(value string) (directoryOrder, bool) {
+	for _, order := range orders {
+		if order.value == value {
+			return order, true
+		}
+	}
+	return directoryOrder{}, false
+}
 
 // listing is a folder that has been read, in the order in which it is shown.
 type listing struct {
@@ -142,10 +163,10 @@ func (l listing) hasParent() bool { return l.path != "" && filepath.Dir(l.path) 
 
 // sorted returns the listing in another order. Folders of an unknown age are
 // last.
-func (l listing) sorted(order string) listing {
+func (l listing) sorted(order directoryOrder) listing {
 	l.entries = slices.Clone(l.entries)
 	slices.SortFunc(l.entries, func(a, b gitread.RepositoryDirectory) int {
-		if order == "modified-asc" || order == "modified-desc" {
+		if order.modified {
 			if (a.Modified == 0) != (b.Modified == 0) {
 				if a.Modified == 0 {
 					return 1
@@ -153,14 +174,14 @@ func (l listing) sorted(order string) listing {
 				return -1
 			}
 			if a.Modified != b.Modified {
-				if order == "modified-desc" {
+				if order.descending {
 					return cmp.Compare(b.Modified, a.Modified)
 				}
 				return cmp.Compare(a.Modified, b.Modified)
 			}
 		}
 		byName := cmp.Or(cmp.Compare(strings.ToLower(a.Name), strings.ToLower(b.Name)), cmp.Compare(a.Name, b.Name))
-		if order == "name-desc" {
+		if !order.modified && order.descending {
 			return -byName
 		}
 		return byName

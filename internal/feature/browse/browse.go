@@ -98,10 +98,11 @@ func (v *change) apply(c *Engine, args Request) error {
 		v.next.hidden = *args.Enabled
 		v.next = v.next.filtered(c.listing, s.query)
 	case "sort":
-		if !slices.Contains(orders, args.Target) {
+		order, ok := orderBy(args.Target)
+		if !ok {
 			return fmt.Errorf("未知目录排序方式")
 		}
-		v.next.order, v.listing = args.Target, c.listing.sorted(args.Target)
+		v.next.order, v.listing = order.value, c.listing.sorted(order)
 	case "select":
 		if h.Slot().Busy || args.Target != "" && !s.contains(c.listing, args.Target) {
 			return fmt.Errorf("目录选项已变化")

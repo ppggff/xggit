@@ -139,7 +139,17 @@ func (p State) filterTermChange(args Plan) (string, string, error) {
 	return gitread.EncodeTerms(terms), gitread.ExpressionKind, nil
 }
 
-func TermField(id, field string, v map[string]string) bool {
+// SearchField allows a new search term to choose its own kind and pattern.
+// FindField uses the current search settings instead.
+func SearchField(field string, v map[string]string) bool {
+	return termField(field, v, true)
+}
+
+func FindField(field string, v map[string]string) bool {
+	return termField(field, v, false)
+}
+
+func termField(field string, v map[string]string, allowKind bool) bool {
 	fields := fieldsForTermEdit(v["mode"])
 	edit := fields != (termEditFields{})
 	effective := v["scope"] == "effective"
@@ -156,7 +166,7 @@ func TermField(id, field string, v map[string]string) bool {
 		case "query":
 			return fields.expression
 		case "kind", "regexp":
-			return fields.expression && !effective && id == "history.search"
+			return fields.expression && !effective && allowKind
 		case "direction":
 			return false
 		}

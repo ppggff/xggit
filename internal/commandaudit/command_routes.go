@@ -68,7 +68,13 @@ func commandRouteSource(r *Report, rel string, file *ast.File) {
 			}
 		}
 	}
+	// Declarations receive a write-only registration function. The map
+	// itself stays private so a later group cannot patch an earlier policy.
+	formGroups := []string{"internal/app/command_form_reading.go", "internal/app/command_form_workspace.go", "internal/app/command_form_tools.go"}
 	globals := map[string][]string{
+		"commandForms":                {"internal/app/command_forms.go"},
+		"buildCommandForms":           {"internal/app/command_forms.go", "internal/app/ui_commands.go"},
+		"addForm":                     append(slices.Clone(formGroups), "internal/app/command_forms.go"),
 		"formalCommandRoutes":         {"internal/app/command_routes.go", "internal/app/command_registry.go"},
 		"commandAvailabilityProfiles": {"internal/app/command_availability.go", "internal/app/command_registry.go", "internal/app/command_contracts.go"},
 		"commandStateContracts":       {"internal/app/command_contracts.go"},
@@ -96,6 +102,10 @@ func commandRouteSource(r *Report, rel string, file *ast.File) {
 			if lit, ok := n.(*ast.CompositeLit); ok && len(lit.Elts) > 0 {
 				if id, ok := lit.Type.(*ast.Ident); ok {
 					switch id.Name {
+					case "commandForm":
+						if !slices.Contains(formGroups, rel) || fn == nil || fn.Recv != nil || !strings.HasSuffix(fn.Name.Name, "Forms") {
+							issue("declares a form outside a registration group")
+						}
 					case "commandSummary":
 						if fn == nil || !registry || fn.Name.Name != "summary" {
 							issue("constructs a summary outside the registered catalog")

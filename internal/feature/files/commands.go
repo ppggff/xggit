@@ -86,7 +86,7 @@ func Feature() feature.Feature[Host] {
 			feature.NewCommand(feature.Definition{
 				ID: "files.sort", Title: "设置文件排序", Action: "layout",
 				Parameters: parameters(
-					feature.Parameter{Name: "sort", Title: "排序方式", Type: "string", Enum: []string{filelist.SortDefault, filelist.SortName, filelist.SortNameDescending}},
+					feature.Parameter{Name: "sort", Title: "排序方式", Type: "string", Enum: filelist.SortValues()},
 					feature.Parameter{Name: "foldersFirst", Title: "文件夹优先", Type: "boolean"}),
 				Needs: feature.NeedsPage, Admission: feature.AdmitResolved, Availability: Available, State: feature.StateFileReading, Result: feature.ResultReading,
 			}, reorder),
@@ -197,6 +197,9 @@ func reorder(h Host, r SortRequest) (feature.Intent[Host], error) {
 	}
 	order := p.State.options.Order()
 	if r.Sort != "" {
+		if _, _, ok := fileOrder(r.Sort); !ok {
+			return nil, errors.New("未知文件排序方式")
+		}
 		order.Sort = r.Sort
 	}
 	if r.FoldersFirst != nil {

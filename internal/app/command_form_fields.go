@@ -1,19 +1,13 @@
 package app
 
-// Registration. Visibility, empty-value and normalization rules shared by controls and
-// submission.
+// Registration. Provide field adapters shared by command declarations and submission.
 
 import (
 	"encoding/json"
-	"xggit/internal/feature/body"
-	"xggit/internal/feature/catalog"
-	"xggit/internal/feature/clipboard"
-	"xggit/internal/feature/favorites"
-	"xggit/internal/feature/history"
+	"maps"
+
+	"xggit/internal/feature/pages"
 	"xggit/internal/feature/palette"
-	"xggit/internal/feature/presentation"
-	"xggit/internal/feature/search"
-	"xggit/internal/feature/sidebar"
 	"xggit/internal/pagekind"
 )
 
@@ -23,9 +17,6 @@ func (a *App) panelList() pagekind.List {
 	}
 	return pagekind.NoList
 }
-func (r commandForms) visible(rule func(string, map[string]string) bool, ids ...string) {
-	r.register(func(f *commandForm) { f.visible = palette.When(rule) }, ids...)
-}
 func (a *App) panelCommandArguments(spec UICommandSpec) json.RawMessage {
 	f := commandFormFor(spec.ID)
 	if f.visible == nil {
@@ -34,25 +25,57 @@ func (a *App) panelCommandArguments(spec UICommandSpec) json.RawMessage {
 	list := a.panelList
 	return a.commandPanel.Arguments(spec.Parameters, func(name string, v map[string]string) bool { return f.visible.Shows(name, v, list) }, f.includeEmpty)
 }
-func registerFormFields(forms commandForms) {
-	forms.visible(palette.FormField, "commands.form")
-	forms.visible(clipboard.FormField, "clipboard.copy")
-	forms.visible(favorites.Asks, "favorite.set", "favorite.move")
-	forms.visible(search.Asks, "search.record.manage")
-	forms.visible(sidebar.Asks, "sidebar.configure")
-	forms.register(func(f *commandForm) { f.preferPage = true; f.normalize = sidebar.NormalizeForm }, "sidebar.configure")
-	forms.visible(catalog.EditField, "catalog.edit")
-	forms.register(func(f *commandForm) { f.extraChoice = catalog.EditChoice }, "catalog.edit")
-	forms.visible(palette.ByMode(history.FoldField), "history.fold")
-	forms.visible(palette.ByMode(history.ScopeField), "history.scope")
-	forms.visible(func(field string, v map[string]string) bool { return search.AsksToSelect(field, v["mode"]) }, "search.select")
-	forms.visible(palette.ByMode(history.SelectionField), "history.select")
-	forms.visible(func(field string, v map[string]string) bool { return history.TermField("history.search", field, v) }, "history.search")
-	forms.visible(func(field string, v map[string]string) bool { return history.TermField("history.find", field, v) }, "history.find")
-	forms.visible(presentation.EditorField, "editor.configure")
-	forms.visible(body.ZoomField, "image.zoom")
-	forms.register(func(f *commandForm) { f.visible = search.InputField }, "search.input")
-	forms.register(func(f *commandForm) { f.includeEmpty = catalog.MetadataField }, "catalog.edit", "repo.source.configure")
-	forms.register(func(f *commandForm) { f.includeEmpty = palette.KeepEmpty }, "content.goto", "diagnostics.filter", "navigation.files.configure")
-	forms.register(func(f *commandForm) { f.normalize = history.NormalizeScope }, "history.scope")
+
+// Initial values precede the current page's common context. Defaults follow
+// it. When a phase needs more than one source, keep the order at the call site.
+func fillInOrder(steps ...formDefaults) formDefaults {
+	return func(a *App, id string, v map[string]string) {
+		for _, set := range steps {
+			set(a, id, v)
+		}
+	}
+}
+func fixedFields(values map[string]string) formDefaults {
+	return func(_ *App, _ string, v map[string]string) { maps.Copy(v, values) }
+}
+func (a *App) formPage() *page {
+	if s := a.current(); s != nil {
+		return s.current()
+	}
+	return nil
+}
+func withFormPage(fill func(*page, map[string]string)) formDefaults {
+	return func(a *App, _ string, v map[string]string) {
+		if p := a.formPage(); p != nil {
+			fill(p, v)
+		}
+	}
+}
+func fileDefaults(history bool) formDefaults {
+	return withFormPage(func(p *page, v map[string]string) {
+		pages.FileDefaults(v, history, p.NavigationFile(p.repo, p.hasDiff()))
+	})
+}
+
+func revisionInWorktree(a *App, _ string, v map[string]string) {
+	v["revision"] = ""
+	if s := a.current(); s != nil {
+		v["worktree"] = s.repo.Path
+	}
+}
+
+// Providers are unbound registrations. Only the window can supply the
+// owner, and only after the matching field has been selected.
+type suggestionProvider func(a *App, id, name string) []string
+type candidateSource func(*App, *palette.Suggestions)
+
+func offer(field string, source suggestionProvider) palette.Offer[suggestionProvider] {
+	var none palette.Offer[suggestionProvider]
+	return none.For(field, source)
+}
+
+func ranked(fill candidateSource) suggestionProvider {
+	return func(a *App, _, name string) []string {
+		return palette.Ranked(a.commandPanel.Value(name), func(out *palette.Suggestions) { fill(a, out) })
+	}
 }

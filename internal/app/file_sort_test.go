@@ -1,6 +1,7 @@
 package app
 
 import (
+	"encoding/json"
 	"slices"
 	"testing"
 
@@ -226,5 +227,91 @@ func TestChangedFileAndDirectorySharePath(t *testing.T) {
 	p.files = p.files.Arranged(p.Mode() == 1, true)
 	if p.files.Opened("base/dir") || len(slices.Collect(p.files.InOrder())) != len(paths) {
 		t.Fatal("clearing filter lost rows or changed expansion")
+	}
+}
+
+// Exercise every advertised value, including the first option after an
+// explicit non-default choice. Expected rows are independent of menu data.
+func TestDeclaredFileOrders(t *testing.T) {
+	d, ok := findCommand("files.sort")
+	if !ok {
+		t.Fatal("missing files.sort")
+	}
+	var keys []string
+	for _, f := range d.Parameters {
+		if f.Name == "sort" {
+			keys = f.Enum
+		}
+	}
+	input := []string{"test.go", "Zeta.md", "a.txt", "b.go"}
+	want := map[string][]string{
+		"default":   input,
+		"name":      {"a.txt", "b.go", "test.go", "Zeta.md"},
+		"name-desc": {"Zeta.md", "test.go", "b.go", "a.txt"},
+	}
+	if len(keys) == 0 {
+		t.Fatal("files.sort has no declared choices")
+	}
+	a, _, p, _ := keyboardFixture(t)
+	var items []gitread.File
+	for _, path := range input {
+		items = append(items, gitread.File{Path: path, Status: "M"})
+	}
+	p.files = p.files.WithFiles(items, false)
+	check := func(t *testing.T, key string) {
+		t.Helper()
+		result := a.ExecuteUICommand(a.pageCommandRequest(d.ID, string(cmdexec.EncodeArgs(filesExample{Sort: key}))))
+		if result.Status != "completed" || len(result.Receipts) != 1 || len(result.Receipts[0].Effects) != 1 {
+			t.Fatalf("%s did not publish its effect: %+v", key, result)
+		}
+		effect := result.Receipts[0].Effects[0]
+		if effect.Kind != "files.view.applied" || files.ListFact.In(effect.After).Sort != key {
+			t.Fatalf("%s effect: %+v", key, effect)
+		}
+		if actual := p.files.Options().Order().Sort; actual != key {
+			t.Fatalf("%s applied as %s", key, actual)
+		}
+		if shown := a.UIState().Repositories[0].Pages[0].FilesView.Sort; shown != key || a.commandFormDefaults(d.ID)["sort"] != key {
+			t.Fatalf("%s disagrees with state or prefill: %s", key, shown)
+		}
+		if roots := p.files.Tree().Roots(); want[key] == nil || !slices.Equal(roots, want[key]) {
+			t.Fatalf("%s rows: %v want %v", key, roots, want[key])
+		}
+		v, actions := files.View(a.filesPage(p), files.Frame{Text: func(s string) string { return s }})
+		var menu, checked []string
+		for _, item := range v.Arrange {
+			action := actions[item.Key]
+			if action.Command != d.ID {
+				continue
+			}
+			var req files.SortRequest
+			if err := json.Unmarshal(action.Arguments, &req); err != nil {
+				t.Fatal(err)
+			}
+			if req.Sort == "" {
+				continue
+			}
+			menu = append(menu, req.Sort)
+			if item.Checked {
+				checked = append(checked, req.Sort)
+			}
+		}
+		if !slices.Equal(menu, keys) || !slices.Equal(checked, []string{key}) {
+			t.Fatalf("%s menu=%v checked=%v, declared %v", key, menu, checked, keys)
+		}
+		saved := roundTripFindPage(t, capturePage(p))
+		restored := newPage(p.repo, "restored", "history")
+		applyPageInputs(restored, saved)
+		recovered := restored.files.WithFiles(items, false)
+		if recovered.Options().Order().Sort != key || !slices.Equal(recovered.Tree().Roots(), want[key]) {
+			t.Fatalf("%s lost during restore: %v", key, recovered.Tree().Roots())
+		}
+	}
+	for i := range keys {
+		key := keys[(i+1)%len(keys)]
+		t.Run(key, func(t *testing.T) { check(t, key) })
+	}
+	if len(keys) != len(want) {
+		t.Fatalf("declared choices %v; row expectations %v", keys, want)
 	}
 }

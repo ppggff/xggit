@@ -79,6 +79,12 @@ python3 scripts/test-release-profile.py
 - 在 [fields.txt](../internal/structure/fields.txt) 为共享字段登记唯一的归属、类别与存档位置。只有状态能写存档。没有存档位置时填 `-`。外部代码不得赋值、取可写地址或调用修改方法。
 - 运行 `./scripts/go.sh test ./internal/structure` 检查依赖与归属。新增功能时把包名加入 `owners`，同时在包内写直接测试。登记表、字段归属或命令合同改变时，先用反例证明检查能发现违规。
 
+#### 增加表单或排序选项
+
+1. 普通命令从参数声明取得表单。若需要专门的窗口规则，按功能找到 `command_form_reading.go`、`command_form_workspace.go` 或 `command_form_tools.go`，在同一条 `add` 里给出完整规则。只有完全相同的规则才用 `add.share`。多个默认值来源需要明确顺序时使用 `fillInOrder`。不要另按命令名给控件、候选或提交路径分派。
+2. 文件排序的取值和展示顺序在 `filelist.SortChoices`。新的比较字段由 `files.fileOrder` 实现。用独立预期补全 `TestDeclaredFileOrders` 的行序，核对声明、菜单勾选、表单、状态、回执和重启恢复。仓库目录排序用 `browse` 的目录选项和 `TestOrder`。
+3. 先运行 `./scripts/go.sh test ./internal/filelist ./internal/feature/files ./internal/feature/browse ./internal/feature/palette` 和 `./scripts/go.sh test ./internal/app -run 'Test(DeclaredFileOrders|DeclaredFormsUseDetachedDefaultsAndSuggestions|CommandFormsRejectSplitRegistration)$'`。涉及其他功能时还要跑对应的包内测试。公开参数或菜单真的改变时，再核对相关录制与合同。
+
 ### 录制与性能
 
 `TestRecorded*` 执行固定的命令序列，把回执、`ui.state` 和存档与 `internal/app/testdata/behavior/` 中的录制逐字节比较，也包括旧存档的恢复。只搬代码时录制不能变。有意改变行为时重新录制，并像代码一样审查差异（`git diff --text`）。`old/` 里的存档是拆分前写下的，不重新生成：
