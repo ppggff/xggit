@@ -72,8 +72,8 @@ func TestRecentPagesRealGitReopenReuseAndPersistence(t *testing.T) {
 					t.Fatal(got)
 				}
 				p = s.current()
-				if string(p.Kind()) != kind || navPageLocator(p) != rev || p.timeline.Query().Path != "other.txt" || s.pages.Len() != before+1 {
-					t.Fatal("reopened another target", p.Kind(), navPageLocator(p), p.timeline.Query().Path)
+				if string(p.Kind()) != kind || pageIdentityFor(p).Key != rev || p.timeline.Query().Path != "other.txt" || s.pages.Len() != before+1 {
+					t.Fatal("reopened another target", p.Kind(), pageIdentityFor(p).Key, p.timeline.Query().Path)
 				}
 				if kind == "blame" && (len(p.blame.Lines()) != 1 || p.blame.Lines()[0].OID != rev) || kind == "file" && (p.timeline.Len() != 2 || !p.hasDiff()) {
 					t.Fatal("primary reading data missing")
@@ -120,7 +120,7 @@ func TestRecentPagesKindsAnchorAndInvalidSource(t *testing.T) {
 		p.timeline = p.timeline.WithQuery(nextQuery)
 	}
 	s.pages.Append(p)
-	if navPageLocator(p) != id || recentPageMatch(s, file) != p {
+	if pageIdentityFor(p).Key != id || recentPageMatch(s, file) != p {
 		t.Fatal("selected commit replaced history anchor")
 	}
 	file.SourceID = "a-different-source"

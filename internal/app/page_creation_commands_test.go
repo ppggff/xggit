@@ -9,6 +9,7 @@ import (
 	"reflect"
 	"testing"
 	"time"
+	"xggit/internal/feature/sidebar"
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/feature"
@@ -227,7 +228,7 @@ func TestPageCreationSidebarAndNestedCodeSearchKeepOneCommand(t *testing.T) {
 	key := ""
 	for _, row := range rows {
 		if row.Kind == "working" {
-			key = sidebarRowKey(row)
+			key = sidebar.RowKey(row)
 			break
 		}
 	}

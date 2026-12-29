@@ -42,7 +42,9 @@ func (v clipboardPage) Metadata(kind, target string) (string, error) {
 }
 func (v clipboardPage) Condition(target string) (string, error) {
 	p := v.page
-	return history.ConditionText(p.timeline, target, func() []history.Condition { return historyConditions(p, v.a.prefs.Language) })
+	return history.ConditionText(p.timeline, target, func() []history.Condition {
+		return p.timeline.PageFilters(p.Kind(), localeText([]string{v.a.prefs.Language}))
+	})
 }
 func (v clipboardPage) Artifact() (string, string, bool) {
 	p := v.page

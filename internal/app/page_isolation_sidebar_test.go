@@ -97,7 +97,7 @@ func sidebarAllExpandedForTest(a *App, s *session, p *page) bool {
 	context := sidebarContext(s, p)
 	rows, view := a.sidebarRowsSnapshot(&context)
 	for _, row := range rows {
-		if (row.Header || row.Folder) && view.closed(row.Target) {
+		if (row.Header || row.Folder) && view.Closed(row.Target) {
 			return false
 		}
 	}

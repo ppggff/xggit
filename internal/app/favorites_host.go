@@ -5,7 +5,6 @@ package app
 
 import (
 	"fmt"
-	"maps"
 
 	"xggit/internal/bookmark"
 	"xggit/internal/cmdexec"
@@ -28,22 +27,18 @@ func (h favoritesHost) Label(target string) string { return refname.Label(target
 func (h favoritesHost) Settle() error              { return h.a.checkpoint(true) }
 
 func (h favoritesHost) Listed() favorites.Listing {
-	items, now := h.a.sortedBookmarks(h.owner, sidebar.Favorites), h.owner.current().sidebar
+	items, now := h.a.sidebarSource(h.owner).Bookmarks(sidebar.Favorites), h.owner.current().sidebar
 	return favorites.Listing{
-		Items: items, Visible: visibleStarIndices(h.owner, items),
+		Items: items, Visible: sidebarSource(h.owner).VisibleStars(items),
 		Before: sidebar.PreferencesFact.Of(sidebar.Describe(now, sidebar.Favorites)),
-		After:  sidebar.PreferencesFact.Of(sidebar.Describe(arrangedFavorites(now), sidebar.Favorites)),
+		After:  sidebar.PreferencesFact.Of(sidebar.Describe(now.ArrangedFavorites(), sidebar.Favorites)),
 	}
 }
 
 func (h favoritesHost) Save(e *cmdexec.Execution, c favorites.Change) (func(), error) {
 	s := h.owner
 	stored := h.a.prefs
-	stored.Stars = maps.Clone(h.a.prefs.Stars)
-	if stored.Stars == nil {
-		stored.Stars = map[string][]bookmark.Bookmark{}
-	}
-	stored.Stars[s.repo.Identity()] = c.List
+	stored.Stars = favorites.Replacement(h.a.prefs.Stars, s.repo.Identity(), c.List)
 	var undo *undoCommand
 	if c.Undo != nil {
 		if undoProjectionOf(e) == nil {
@@ -73,19 +68,14 @@ func (a *App) saveFavorites(request cmdexec.Result, s *session, stored prefs, un
 	if err != nil {
 		return err
 	}
-	index := a.sessions.IndexOf(s)
-	if index < 0 || index >= len(pair.after.Sessions) {
-		return fmt.Errorf("原收藏仓库未包含在快照")
-	}
-	next := &pair.after.Sessions[index]
-	if undo != nil {
-		s.capturePendingUndo(next, *undo)
-	}
-	if arranged {
-		if next.GroupSort == nil {
-			next.GroupSort = map[string]sidebar.Order{}
-		}
-		next.GroupSort[sidebar.Favorites] = sidebar.Order{Order: sidebar.Custom}
+	err = favorites.Stage(a.sessions.IndexOf(s), len(pair.after.Sessions), undo != nil, arranged,
+		func(i int) { s.capturePendingUndo(&pair.after.Sessions[i], *undo) },
+		func(i int) {
+			next := &pair.after.Sessions[i]
+			next.GroupSort = sidebar.OrderedFavorites(next.GroupSort)
+		})
+	if err != nil {
+		return err
 	}
 	markPairedSequenceEffect(&pair.after, request)
 	return a.writePairedPreferenceSnapshot(pair)

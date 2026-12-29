@@ -45,7 +45,7 @@ func (a *App) operationState(s *session, target ...*page) []byte {
 			// Only active inputs and identities enter the record.
 			state.AppliedQuery = state.BoundedQuery(p.timeline.LimitedQuery)
 			v := savedPage{PageID: p.ID(), Title: p.Title(), Kind: p.Kind(), Path: p.repo.Location(), Query: state.AppliedQuery, Commit: p.CommitID(), Comparison: p.Comparison(), CurrentPath: p.CurrentPath(), SourceRev: p.SourceRevision(), Scope: p.Scope(), Mode: p.Mode(), Preview: p.Preview(), Side: p.Side(), Parent: p.info.Parent(), OnlyFile: p.OnlyFile(), FullContext: p.fileBody.Full(), SearchText: p.savedSearchText(), SearchKind: p.timeline.Draft().Kind(), SearchRegexp: p.timeline.Draft().Regexp(), ArtifactKind: p.fileBody.ArtifactKind()}
-			v.Query.Text, v.Query.Kind, v.Query.Regexp = shownHistorySearch(p)
+			v.Query.Text, v.Query.Kind, v.Query.Regexp = p.timeline.ShownSearch()
 			state.LimitText(&state.AppliedQuery.Text, &v.Query.Text, &v.SearchText)
 			v.InfoOpen = p.info.Info()
 			v.FileFilter, v.AppFilesLayout, v.AppFilesOrder = p.files.Options().Saved()

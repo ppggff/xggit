@@ -30,7 +30,7 @@ func TestSidebarFrameRowsRefreshAndRelease(t *testing.T) {
 		v = frame.model.Values().Sidebar
 		// Compare to building independently, including labels, row keys and markers.
 		cached := a.navigationSidebarRows
-		a.navigationSidebarRows = sidebarFrameRows{}
+		a.navigationSidebarRows = sidebar.FrameRows{}
 		fresh := a.sidebarProjection(c, s)
 		if !reflect.DeepEqual(frame.model.Values(), fresh.model.Values()) {
 			t.Fatal("stale presentation")
@@ -38,14 +38,14 @@ func TestSidebarFrameRowsRefreshAndRelease(t *testing.T) {
 		a.navigationSidebarRows = cached
 	}, 330, 540)
 	tt.Frame()
-	key, token := a.navigationSidebarRows.key, v.Token
-	if key.scene == "" || len(v.Rows) < 20 {
+	key, token := a.navigationSidebarRows.Key(), v.Token
+	if key.Scene == "" || len(v.Rows) < 20 {
 		t.Fatal("not mounted")
 	}
 	p.sidebar = p.sidebar.WithCursor(v.Rows[5].Key)
 	p.sideReading = p.sideReading.Restored(p.sideReading.Position()).Revealing(5)
 	tt.Frame()
-	if a.navigationSidebarRows.key != key || v.Token == token || v.Cursor != 5 || v.CursorIsFallback || v.Reading.Version != p.sideReading.Version() || v.RevealIndex != 5 {
+	if a.navigationSidebarRows.Key() != key || v.Token == token || v.Cursor != 5 || v.CursorIsFallback || v.Reading.Version != p.sideReading.Version() || v.RevealIndex != 5 {
 		t.Fatal("cursor or reading did not follow current frame")
 	}
 	p.sidebar = p.sidebar.WithCursor("removed")
@@ -74,10 +74,10 @@ func TestSidebarFrameRowsRefreshAndRelease(t *testing.T) {
 	// still derived from its owning session.
 	p.repo = &gitread.Repo{Path: "/other", Common: s.repo.Common, Head: s.repo.Head}
 	tt.Frame()
-	prior := a.navigationSidebarRows.key
+	prior := a.navigationSidebarRows.Key()
 	s.repo.Branch = "changed"
 	tt.Frame()
-	if a.navigationSidebarRows.key == prior {
+	if a.navigationSidebarRows.Key() == prior {
 		t.Fatal("missed owner branch")
 	}
 	s.repo.Path = "/moved"
@@ -90,12 +90,12 @@ func TestSidebarFrameRowsRefreshAndRelease(t *testing.T) {
 	tt.Frame()
 	s.pages.Select(p)
 	tt.Frame()
-	if v.Scene == key.scene {
+	if v.Scene == key.Scene {
 		t.Fatal("old scene restored after switching pages")
 	}
 	a.prefs.SidebarHidden = true
 	a.releaseAbsentNavigationComponents()
-	if !reflect.DeepEqual(a.navigationSidebarRows, sidebarFrameRows{}) || a.navigationSidebarScene != "" {
+	if !reflect.DeepEqual(a.navigationSidebarRows, sidebar.FrameRows{}) || a.navigationSidebarScene != "" {
 		t.Fatal("hidden sidebar retained rows")
 	}
 }
@@ -111,13 +111,13 @@ func BenchmarkSidebarChanges(b *testing.B) {
 				p.installPageState(p.WithID("primary"))
 				keys := make([]string, 0)
 				for _, r := range a.sideRows(s) {
-					keys = append(keys, sidebarRowKey(r))
+					keys = append(keys, sidebar.RowKey(r))
 				}
 				length := 0
 				tt := ui.NewTester(func(c *ui.Context) {
 					c.SetTheme(a.colors.Theme())
 					f, _ := a.renderSidebar(c, s)
-					length = len(f.sidebarRows)
+					length = f.sidebarRows.Len()
 				}, 340, 690)
 				tt.Frame()
 				if length < 2400 {

@@ -2,7 +2,11 @@ package history
 
 import (
 	"context"
+	"errors"
+	"strconv"
 	"time"
+	"xggit/internal/cmdexec"
+	"xggit/internal/feature"
 
 	"xggit/internal/gitread"
 )
@@ -123,4 +127,86 @@ func (e Enrichment) Full(index *gitread.HistoryIndex, c gitread.Commit) gitread.
 		return e.blocks.Full(c)
 	}
 	return c
+}
+
+type BackgroundInput struct {
+	cmdexec.Empty
+	Generation string `json:"generation,omitempty"`
+	Mode       string `json:"mode,omitempty"`
+	Repository string `json:"repository,omitempty"`
+	Page       string `json:"page,omitempty"`
+}
+
+func (e Enrichment) Input(repo, page, mode string) BackgroundInput {
+	return BackgroundInput{Repository: repo, Page: page, Mode: mode, Generation: strconv.FormatUint(e.view.Generation, 10)}
+}
+
+func (e Enrichment) PrepareControl(args Plan, active bool, pause Suspension, index *gitread.HistoryIndex, reading bool, now time.Time, text func(string) string) (feature.PresentationSummary, feature.PresentationSummary, error) {
+	if reading {
+		return feature.PresentationSummary{}, feature.PresentationSummary{}, ReadNotReady()
+	}
+	v := e.Snapshot(active, pause)
+	v.Current = v.Current && e.Current(index)
+	return v.Change(BackgroundRequest{Mode: args.Mode, Generation: args.Generation}, now, text)
+}
+
+type WorkerState uint8
+
+const (
+	NoHistory WorkerState = iota
+	ReplaceWorker
+	UseWorker
+)
+
+func (e Enrichment) CheckWindow(index *gitread.HistoryIndex) WorkerState {
+	if !index.TotalKnown() || index.Len() == 0 {
+		return NoHistory
+	}
+	if !e.Current(index) {
+		return ReplaceWorker
+	}
+	return UseWorker
+}
+
+type WorkerTask struct {
+	Completed, Busy, Detail, Metadata bool
+	Error                             string
+}
+
+// A task-level failure can arrive without a row callback. Incorporate it
+// before checking retries. The clock is sampled again after a failure.
+func (e Enrichment) Schedule(task WorkerTask, pause Suspension, now func() time.Time) (next Enrichment, wait time.Duration, read, clear bool) {
+	if !task.Completed && task.Error != "" && e.view.Failure == "" && !task.Busy {
+		e = e.Failed(errors.New(task.Error), now())
+		clear = true
+	}
+	next, wait, read = e.Advance(now(), pause, task.Busy)
+	return next, wait, read && !task.Detail && !task.Metadata, clear
+}
+
+func (e Enrichment) AcceptsBatch(original, current *gitread.HistoryIndex, pause Suspension) bool {
+	return original == current && e.Current(original) && !pause.Paused()
+}
+func (e Enrichment) AddRows(rows []gitread.Commit, more bool) (Enrichment, bool) {
+	before := e.blocks.Len()
+	next := e.Extended(rows, more)
+	return next, next.blocks.Len() != before
+}
+
+// BatchOutcome separates a stale delivery from a failed current read.
+// Failure belongs to the retry state. The task's error is then consumed
+// once, and only the arrival of new blocks invalidates cached hits.
+type BatchOutcome struct {
+	Accepted, ClearError, InvalidateFind bool
+}
+
+func (e Enrichment) Deliver(original, current *gitread.HistoryIndex, pause Suspension, rows []gitread.Commit, more bool, err error, now func() time.Time) (Enrichment, BatchOutcome) {
+	if !e.AcceptsBatch(original, current, pause) {
+		return e, BatchOutcome{}
+	}
+	if err != nil {
+		return e.Failed(err, now()), BatchOutcome{Accepted: true, ClearError: true}
+	}
+	next, changed := e.AddRows(rows, more)
+	return next, BatchOutcome{Accepted: true, InvalidateFind: changed}
 }

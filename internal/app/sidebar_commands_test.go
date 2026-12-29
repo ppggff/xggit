@@ -44,11 +44,11 @@ func TestSidebarProjectionIsDetachedAndQueriesDoNotInstallDefaults(t *testing.T)
 	a.UIState()
 	before := a.UIState().Token
 	rows, view := a.sidebarRowsSnapshot(s)
-	if !view.closed("BRANCHES") || len(rows) == 0 {
+	if !view.Closed("BRANCHES") || len(rows) == 0 {
 		t.Fatal("default projection missing")
 	}
-	view.collapsed["BRANCHES"] = false
-	view.filterCollapsed = map[string]bool{"injected": true}
+	view.Collapsed["BRANCHES"] = false
+	view.FilterCollapsed = map[string]bool{"injected": true}
 	rows[0].Target = "injected"
 	a.sideRows(s)
 	a.sidebarProjectionToken(s)
@@ -80,7 +80,7 @@ func TestSidebarFormalFactsAndSavedValuesUseOriginalRepository(t *testing.T) {
 		t.Fatal("stale sidebar projection admitted")
 	}
 	r = sidebarRun(t, a, "sidebar.navigate", sidebarInput{Direction: "next", ProjectionToken: token})
-	if len(presentationFacts(r, "sidebar.cursor.applied")) != 1 || s.current().sideReading.Cursor() != 0 || s.current().sidebar.Cursor() != sidebarRowKey(s.current().sidebarRows[0]) {
+	if len(presentationFacts(r, "sidebar.cursor.applied")) != 1 || s.current().sideReading.Cursor() != 0 || s.current().sidebar.Cursor() != sidebar.RowKey(s.current().sidebarRows.At(0)) {
 		t.Fatal("formal first cursor skipped or lacked actual fact")
 	}
 	raw, err := os.ReadFile(filepath.Join(workspacePath(), "session.json"))
@@ -199,7 +199,7 @@ func TestSidebarUnknownLeafAndMissingAuthorityNeverFallBack(t *testing.T) {
 	key := ""
 	for _, row := range rows {
 		if row.Kind == b.Kind {
-			key = sidebarRowKey(row)
+			key = sidebar.RowKey(row)
 		}
 	}
 	before := cmdkernel.Key(captureSessionReading(s))
@@ -228,7 +228,7 @@ func TestSidebarFrameDoesNotPublishCursorRemapDuringRendering(t *testing.T) {
 		t.Fatal(err)
 	}
 	rows, view := a.sidebarRowsSnapshot(s)
-	if !sidebarAllCollapsed(rows, view) || s.current().sidebar.Cursor() == "removed-row" {
+	if !sidebar.AllCollapsed(rows, view) || s.current().sidebar.Cursor() == "removed-row" {
 		t.Fatal("formal expansion did not publish actual cursor prefix", a.error)
 	}
 }

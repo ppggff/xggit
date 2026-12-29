@@ -4,7 +4,6 @@ package app
 // barriers.
 
 import (
-	"context"
 	"encoding/json"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
@@ -104,7 +103,7 @@ func (h sequenceBridge) OpenFrame(result cmdexec.Result, call sequence.Invocatio
 	return e.Result.ActionID, nil
 }
 func (a *App) newSequenceFrame(r *commandSequenceRun, result cmdexec.Result, call sequence.Invocation) (*cmdexec.Execution, *cmdkernel.Task, error) {
-	k, err := cmdkernel.New(context.Background(), cmdkernel.Start{ExecutionID: result.RequestID, CommandID: result.CommandID})
+	k, err := cmdexec.StartKernel(result, cmdkernel.Start{})
 	if err != nil {
 		return nil, nil, err
 	}

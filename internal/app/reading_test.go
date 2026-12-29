@@ -6,7 +6,9 @@ import (
 	"reflect"
 	"testing"
 	"xggit/internal/feature/blame"
+	"xggit/internal/feature/history"
 	"xggit/internal/filelist"
+	"xggit/internal/pagekind"
 	"xggit/internal/preferences"
 	"xggit/internal/workspacenav"
 
@@ -92,18 +94,18 @@ func TestRemoveAppliedConditionPreservesActionAndOtherScopes(t *testing.T) {
 	p := s.current()
 	p.timeline = p.timeline.WithQuery(gitread.Query{Kind: "作者", Text: "Alice", Path: "src", Since: "2025-01-01"})
 	p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithKind("提交 ID / 引用").WithText("abc123"))
-	conditions := historyConditions(p)
+	conditions := p.timeline.PageFilters(p.Kind(), localeText(nil))
 	if len(conditions) != 5 {
 		t.Fatal(conditions)
 	}
-	next := withoutHistoryConditions(p, p.timeline.Query(), "text")
+	next := history.WithoutConditions(p.timeline.Query(), p.Kind() == pagekind.File, "text")
 	if next.Text != "" || p.timeline.Query().Text != "Alice" || p.timeline.Draft().Text() != "abc123" || next.Path != "src" {
 		t.Fatal("cleared action or unrelated query")
 	}
-	if same := withoutHistoryConditions(p, next, "include:refs/heads/topic"); !reflect.DeepEqual(same, next) {
+	if same := history.WithoutConditions(next, p.Kind() == pagekind.File, "include:refs/heads/topic"); !reflect.DeepEqual(same, next) {
 		t.Fatal("cleared unrelated scope")
 	}
-	next = withoutHistoryConditions(p, next, "path")
+	next = history.WithoutConditions(next, p.Kind() == pagekind.File, "path")
 	if next.Path != "" || next.Since == "" {
 		t.Fatal("path removal leaked")
 	}

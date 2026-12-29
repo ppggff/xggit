@@ -314,7 +314,7 @@ func TestFileTreeRowCacheAndLazyMenuKeepOriginalComparison(t *testing.T) {
 	}
 	before := a.fileTreeRows
 	tester.Frame()
-	if a.fileTreeRows.instance != before.instance || a.fileTreeRows.generation != before.generation {
+	if a.fileTreeRows.Identity() != before.Identity() {
 		t.Fatal("ordinary frames changed the file model")
 	}
 	p.installPageState(p.WithPath("README.md"))

@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"xggit/internal/feature/history"
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
@@ -397,8 +398,8 @@ func TestHistoryReadValidatesOnlySelectedReferences(t *testing.T) {
 	s := &session{repo: repo, refs: []gitread.Ref{
 		{Name: "first", OID: "first-tip"}, {Name: "second", OID: "second-tip"}, {Name: "other", OID: repo.Head},
 	}}
-	plan := historyReadPlan{owner: s, page: p, repo: repo, requestedFilter: filterState{ReferenceMode: "selected", Included: map[string]bool{"first": true, "second": true}}}
-	plan.read.Query.Tips = []string{"second-tip", "first-tip"}
+	plan := historyReadPlan{owner: s, page: p, repo: repo, window: history.PreparedWindow{Requested: filterState{ReferenceMode: "selected", Included: map[string]bool{"first": true, "second": true}}}}
+	plan.window.Request.Query.Tips = []string{"second-tip", "first-tip"}
 	s.refs[2].OID = "unrelated-new-tip"
 	if !plan.sourceCurrent() {
 		t.Fatal("reordering or changing an unrelated reference invalidated the selected range")
@@ -418,7 +419,7 @@ func TestHistoryContinuationUsesInstalledReferenceScope(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !plan.sourceCurrent() || plan.requestedFilter.ReferenceMode != "all" || p.timeline.ReferenceMode() != "selected" {
+	if !plan.sourceCurrent() || plan.window.Requested.ReferenceMode != "all" || p.timeline.ReferenceMode() != "selected" {
 		t.Fatal("continuation lost its installed range or replaced the draft")
 	}
 }

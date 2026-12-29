@@ -2,7 +2,7 @@ package navigator
 
 import (
 	"slices"
-	"xggit/internal/gitread"
+	"strings"
 )
 
 var legacy = map[string]string{"repo.open": "open", "settings.open": "settings", "app.restart": "restart", "app.updates": "updates", "diagnostics.open": "diagnostics", "operations.open": "operations", "history.undo": "undo", "history.redo": "redo", "workspace.open": "working", "history.main": "history", "page.refresh": "refresh", "navigation.back": "back", "navigation.forward": "forward"}
@@ -52,7 +52,13 @@ func NewBuilder[O, P comparable](capacity int) Builder[O, P] {
 func (v Builder[O, P]) BeginCommits(owner O, common, worktree, sourceID, prefix string, short, count int) {
 	v.data.commits = &commitSource[O, P]{owner: owner, common: common, worktree: worktree, sourceID: sourceID, prefix: prefix, short: short, rows: make([]commit, 0, count)}
 }
-func (v Builder[O, P]) AddCommit(c *gitread.Commit) { v.data.commits.append(c) }
+func (v Builder[O, P]) AddCommit(oid, subject, author string, messageBytes int) {
+	if messageBytes > len(subject) {
+		subject = strings.Clone(subject)
+	}
+	h := v.data.commits
+	h.rows = append(h.rows, commit{oid, subject, author})
+}
 func (builderValue Builder[O, P]) Add(v Candidate[O, P]) {
 	b := builderValue.data
 	if i, ok := b.indices[v.ID]; ok {

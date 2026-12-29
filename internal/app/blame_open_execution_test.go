@@ -75,7 +75,7 @@ func TestBlameExecutionLoadedSelectionEffectsAndRequiredDetail(t *testing.T) {
 			if got.Status != "completed" || len(got.Receipts) != 4 || got.Receipts[3].Effects[0].Kind != "history.detail.ready" {
 				t.Fatal(got)
 			}
-			if a.prefs.NavigatorRecent.Len() == 0 || a.prefs.NavigatorRecent.At(0).Target != navPageLocator(a.current().current()) {
+			if a.prefs.NavigatorRecent.Len() == 0 || a.prefs.NavigatorRecent.At(0).Target != pageIdentityFor(a.current().current()).Key {
 				t.Fatal("visit not projected")
 			}
 			for _, task := range got.Tasks {

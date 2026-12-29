@@ -100,3 +100,22 @@ func (t Table) Find(id string) gitread.Commit {
 	}
 	return gitread.Commit{}
 }
+
+// Heading returns only the fields needed for a search hit. The byte count
+// lets a long-lived index detach a short subject from a larger message.
+func (v Item) Heading() (oid, subject, author string, messageBytes int) {
+	c := v.row
+	return c.OID, c.Subject(), c.Author, len(c.Message)
+}
+
+// SameStorage requires the same published prefix and length. Empty
+// traversals compare equally even when one was never materialized.
+func (s Series) SameStorage(other Series) bool {
+	return s.Len() == other.Len() && (s.Len() == 0 || s.Key() == other.Key())
+}
+func (s Series) SameEndpoints(other Series) bool {
+	return s.Len() > 0 && s.Len() == other.Len() && s.Summary(0) == other.Summary(0) && s.ID(0) == other.ID(0) && s.ID(s.Len()-1) == other.ID(other.Len()-1)
+}
+
+// SharesStart also recognizes shorter prefixes of the installed history.
+func (s Series) SharesStart(other Series) bool { return s.Key() == other.Key() }

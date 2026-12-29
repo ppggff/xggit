@@ -52,8 +52,8 @@ func captureAppliedHistory(p *page, v *savedPage) {
 	// Take the anchor from the captured viewport, including for a
 	// background page which has never been mounted.
 	saved := p.timeline.Checkpoint(v.Reading.History.Row).Save()
-	saved.AppliedFilter = cloneFilterState(saved.AppliedFilter)
-	saved.Included, saved.Hidden = cloneFlags(saved.Included), cloneFlags(saved.Hidden)
+	saved.AppliedFilter = history.SubmittedFilter(saved.AppliedFilter)
+	saved.Included, saved.Hidden = history.ActiveFlags(saved.Included), history.ActiveFlags(saved.Hidden)
 	saved.SearchText = p.savedSearchText()
 	writeAppliedHistoryFields(v, saved)
 }
@@ -62,8 +62,8 @@ func installAppliedHistory(p *page, v *savedPage) {
 	// A legacy commit tab also needs its scope before its first read.
 	saved := readAppliedHistoryFields(v)
 	saved.Query.Path = history.SavedPath(v.Kind, v.Query.Path, v.historyInputs())
-	saved.AppliedFilter = cloneFilterState(saved.AppliedFilter)
-	saved.Included, saved.Hidden = cloneFlags(saved.Included), cloneFlags(saved.Hidden)
+	saved.AppliedFilter = history.SubmittedFilter(saved.AppliedFilter)
+	saved.Included, saved.Hidden = history.ActiveFlags(saved.Included), history.ActiveFlags(saved.Hidden)
 	checkpoint := history.Restore(saved)
 	p.timeline = p.timeline.Restored(checkpoint, hasHistory(p) || p.Kind() == pagekind.Commit && v.Commit != "", p.Kind() == pagekind.History)
 }
@@ -92,7 +92,7 @@ func installMainTraversal(s *session, v *savedSession) {
 }
 
 func captureWaitingReferences(p *page, v *savedPage) {
-	v.ReferenceMode, v.Included, v.Hidden = p.timeline.ReferenceMode(), cloneFlags(p.timeline.Included()), cloneFlags(p.timeline.Hidden())
+	v.ReferenceMode, v.Included, v.Hidden = p.timeline.ReferenceMode(), history.ActiveFlags(p.timeline.Included()), history.ActiveFlags(p.timeline.Hidden())
 }
 
 func captureWaitingText(p *page, v *savedPage) {

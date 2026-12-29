@@ -74,3 +74,17 @@ func TestShortcutFieldOnlyInDefinitionVisitor(t *testing.T) {
 		t.Fatal("shortcut slot admitted beyond the definition visitor")
 	}
 }
+
+func TestHistoryMenuChildrenOnlyInDetachedConversion(t *testing.T) {
+	const file = "internal/feature/history/menu.go"
+	if !appHostValueMember(file, "MenuValues", "item.Children") || appHostValueMember(file, "other", "item.Children") || appHostValueMember(file, "MenuValues", "widget.Children") || appHostValueMember("internal/app/history_projection.go", "historyMenuValues", "item.Children") {
+		t.Fatal("history menu admitted a native slot outside the value conversion")
+	}
+}
+
+func TestSidebarChildrenOnlyInEnabledItem(t *testing.T) {
+	const file = "internal/feature/sidebar/opening.go"
+	if !appHostValueMember(file, "EnabledItem", "item.Children") || appHostValueMember(file, "helper", "item.Children") || appHostValueMember(file, "EnabledItem", "widget.Children") || appHostValueMember("internal/app/sidebar_command_port.go", "enabledSidebarMenuItem", "item.Children") {
+		t.Fatal("sidebar menu exposed an unowned slot")
+	}
+}

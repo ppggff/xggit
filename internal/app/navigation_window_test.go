@@ -19,11 +19,11 @@ func TestNavigationRetiresLargeLocalWindowsOnlyAcrossQueries(t *testing.T) {
 	p.restoreHistoryPosition(stdwidgets.ListPosition{Row: 5, Offset: 3})
 	n := &s.navigation
 	*n = pushVisit(*n, currentVisit(p))
-	first := n.At(0).saved
+	first := n.At(0).Saved
 	before := captureTrail(s)
 	p.timeline = p.timeline.WithCommits(append([]gitread.Commit(nil), p.timeline.Commits()[:2001]...))
 	*n = releaseSupersededWindows(*n, p)
-	if n.At(0).commits.Len() != 2100 {
+	if n.At(0).Commits.Len() != 2100 {
 		t.Fatal("a new window in the same query must keep warm navigation")
 	}
 	{
@@ -38,23 +38,23 @@ func TestNavigationRetiresLargeLocalWindowsOnlyAcrossQueries(t *testing.T) {
 	original := n.At(0)
 	away, remoteSaved := original, *first
 	remoteSaved.Path = remote.Location()
-	away.saved = &remoteSaved
+	away.Saved = &remoteSaved
 	*n = n.Replaced(0, away)
 	*n = releaseSupersededWindows(*n, p)
 	p.repo = local
 	returned := n.At(0)
-	returned.saved = first
+	returned.Saved = first
 	*n = n.Replaced(0, returned)
-	if !n.At(0).commits.Loaded() {
+	if !n.At(0).Commits.Loaded() {
 		t.Fatal("remote history was evicted")
 	}
 	p.timeline = p.timeline.WithCommits(nil)
 	*n = shareWindow(*n, currentVisit(p))
 	old := n.At(0)
-	if old.commits.Loaded() || !old.needsRestore || old.saved != first || old.commit.OID != p.CommitID() || old.commit.Message != "" {
+	if old.Commits.Loaded() || !old.NeedsRestore || old.Saved != first || old.Commit.OID != p.CommitID() || old.Commit.Message != "" {
 		t.Fatal("old query did not retain only its restore state")
 	}
-	if !reflect.DeepEqual(before, captureTrail(s)) || old.saved.TopCommit != p.timeline.VisibleID(5) || old.cursor != p.CommitID() {
+	if !reflect.DeepEqual(before, captureTrail(s)) || old.Saved.TopCommit != p.timeline.VisibleID(5) || old.Cursor != p.CommitID() {
 		t.Fatal("eviction changed saved navigation or its viewport")
 	}
 	if a.current() != s || n.Index() != 0 || n.Len() != 1 {
@@ -99,8 +99,8 @@ func TestNavigationLargeQueryBackForwardRestoresReading(t *testing.T) {
 	start := n.Index()
 	top := p.timeline.ID(6)
 	readRun(t, a, wait, "history.search", historyMenuInput{Kind: "message", Query: cmdexec.Text("line 0001")})
-	if n.Index() != start+1 || n.At(start).commits.Loaded() || !n.At(start).needsRestore {
-		t.Fatalf("query retained old history: %d -> %d, rows=%d", start, n.Index(), n.At(start).commits.Len())
+	if n.Index() != start+1 || n.At(start).Commits.Loaded() || !n.At(start).NeedsRestore {
+		t.Fatalf("query retained old history: %d -> %d, rows=%d", start, n.Index(), n.At(start).Commits.Len())
 	}
 	p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("unsent"))
 	count := n.Len()

@@ -248,7 +248,7 @@ func TestNavigatorRecentSuccessIdentityAndRoundTrip(t *testing.T) {
 		nextQuery.Tips = []string{"b"}
 		two.timeline = two.timeline.WithQuery(nextQuery)
 	}
-	if navPageLocator(one) == navPageLocator(two) {
+	if pageIdentityFor(one).Key == pageIdentityFor(two).Key {
 		t.Fatal("revision page roots conflated")
 	}
 }

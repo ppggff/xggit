@@ -89,3 +89,15 @@ func TestStoredEntryCodecAndOwnership(t *testing.T) {
 		t.Fatal("invalid live page")
 	}
 }
+
+func TestPendingFavoriteMoveSharesIDButNoUnpublishedReceipt(t *testing.T) {
+	c := sampleCandidate{Stored: Stored[sampleFilter, []string]{Kind: "favorite", Latest: &Reference{}}}
+	u, r, reserved := c.PendingMove([]Stored[sampleFilter, []string]{c.Record()}, nil, false, "", func() string { return "reservation" })
+	if len(u) != 0 || len(r) != 1 || reserved != "reservation" || r[0].ID != reserved || r[0].Latest != nil || c.Latest == nil || c.ID != "" {
+		t.Fatal("undo recovery")
+	}
+	u, r, id := c.PendingMove(u, r, true, reserved, nil)
+	if len(u) != 1 || len(r) != 0 || id != reserved || u[0].ID != reserved || u[0].Latest != nil {
+		t.Fatal("redo recovery")
+	}
+}

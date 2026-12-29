@@ -140,12 +140,12 @@ func (v Interaction) expansion(s State) State {
 	return s.WithCollapsed(v.plan.Closed)
 }
 
-func (v Interaction) Install(s State, r Reading) (State, Reading, []Row) {
+func (v Interaction) Install(s State, r Reading) (State, Reading, RowList) {
 	r = r.Showing(v.plan.Index)
 	if v.plan.CursorChanged && v.plan.Index >= 0 {
 		r = r.Revealing(v.plan.Index)
 	}
-	return v.expansion(s).WithCursor(v.plan.Cursor), r, slices.Clone(v.rows)
+	return v.expansion(s).WithCursor(v.plan.Cursor), r, RowsOf(v.rows)
 }
 
 func (v Interaction) Targets(owner cmdkernel.Owner, reference string) (cmdkernel.Target, cmdkernel.Target) {

@@ -4,33 +4,24 @@ package app
 // over the proper range.
 
 import (
-	"fmt"
-	"strings"
-	"xggit/internal/cmdexec"
 	"xggit/internal/feature/history"
 	"xggit/internal/gitread"
 	"xggit/internal/pagekind"
-	"xggit/internal/searchterm"
 )
 
 func prepareIdentitySearch(s *session, source *page, co gitread.Commit, kind string, newTab bool) *page {
-	name, text := history.Identity(co, kind)
-	p := source
-	if newTab {
-		p = newPage(source.repo, kind+" · "+name, pagekind.Revision)
-		scope := source.appliedHistoryRange()
-		tips := scope.Query().Tips
-		if !hasHistory(source) {
-			tips = []string{codeSearchRevision(s, source)}
-		} else if len(tips) == 0 {
-			tips = scope.resolve(s, source.repo).Tips
-		}
-		p.timeline = p.timeline.ForIdentity(scope.Range, tips)
-		if source.Kind() == pagekind.File {
-			p.installPageState(p.WithKind(pagekind.File).WithPath(source.timeline.Criteria().Path).WithRevision(source.SourceRevision()))
-		}
+	if !newTab {
+		_, text := history.Identity(co, kind)
+		showIdentitySearch(source, kind, text)
+		return source
 	}
-	showIdentitySearch(p, kind, text)
+	tab := source.timeline.IdentityTab(co, kind, source.Kind(), source.repo, s.refs, s.worktrees, func() string { return codeSearchRevision(s, source) })
+	p := newPage(source.repo, tab.Title, pagekind.Revision)
+	p.timeline = p.timeline.ForIdentity(tab.Scope, tab.Tips)
+	if tab.File {
+		p.installPageState(p.WithKind(pagekind.File).WithPath(tab.Path).WithRevision(source.SourceRevision()))
+	}
+	showIdentitySearch(p, kind, tab.Text)
 	return p
 }
 
@@ -42,14 +33,10 @@ func showIdentitySearch(p *page, kind, text string) gitread.Query {
 	return q
 }
 func (a *App) applyIdentitySearch(s *session, source *page, args history.Plan) {
-	kind := "作者"
-	if args.Kind == "committer" {
-		kind = "提交者"
-	}
-	co := gitread.Commit{Author: args.Name}.WithIdentity(gitread.CommitIdentity{Committer: args.Name})
+	kind, co, newTab := args.IdentityRequest()
 	var p *page
 	var q gitread.Query
-	if args.Mode != "current" {
+	if newTab {
 		p = prepareIdentitySearch(s, source, co, kind, true)
 		q = showIdentitySearch(p, kind, *args.Query)
 		p.recordHistoryVisit = p.Kind() == pagekind.Revision
@@ -75,16 +62,11 @@ func (a *App) openIdentitySearch(v *readLifecycleIntent) error {
 	if args.Target != "" {
 		row := historyRowForMetadata(p, args.Target)
 		return a.readHistoryMetadata(a.commands.active, historyMetadataRequest{owner: s, page: p, row: row}, func(co gitread.Commit) error {
-			id := co.Identity()
-			name, email := co.Author, id.Email
-			if args.Kind == "committer" {
-				name, email = id.Committer, id.CommitterEmail
+			resolved, err := args.WithIdentityFrom(co)
+			if err != nil {
+				return err
 			}
-			if strings.TrimSpace(name+email) == "" {
-				return fmt.Errorf("请输入搜索内容")
-			}
-			args.Name, args.Query = name, cmdexec.Text(searchterm.Identity(name, email))
-			a.applyIdentitySearch(s, p, args)
+			a.applyIdentitySearch(s, p, resolved)
 			return nil
 		})
 	}

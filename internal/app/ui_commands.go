@@ -6,15 +6,17 @@ package app
 import (
 	"xggit/internal/commandschema"
 	"xggit/internal/feature"
+	"xggit/internal/feature/navigator"
 )
 
 type commandDefinition struct {
-	form        commandForm
-	handler     commandHandler
-	formalRoute commandRoute
-	contract    commandContract
-	admission   feature.Admission
-	undo        commandUndo
+	navigationWords string
+	form            commandForm
+	handler         commandHandler
+	formalRoute     commandRoute
+	contract        commandContract
+	admission       feature.Admission
+	undo            commandUndo
 	UICommandSpec
 	repository, page, async, pageForm bool
 	action                            string
@@ -164,6 +166,7 @@ func buildCommandDefinitions(features []registeredFeature) []commandDefinition {
 		}
 		delete(byID, id)
 		d.Parameters = commandschema.CloneParameters(d.Parameters)
+		d.navigationWords = navigator.CommandKeywords(d.ID, d.Title, localize("en", d.Title))
 		out = append(out, d)
 	}
 	for id := range byID {

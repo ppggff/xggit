@@ -41,7 +41,7 @@ func (a *App) shellProgress(now time.Time) (shellProgressTask, time.Duration) {
 			slots := p.jobRefs(s)
 			// Suppress only the duplicate cancel button. In locate mode
 			// the search bar belongs to the locate operation.
-			if filter := p.historyFilter(); filter.inline && filter.action == "cancel" {
+			if filter := p.historyFilter(); filter.Inline && filter.Action == "cancel" {
 				slots[pageHistorySlot].job = &cmdexec.Slot{}
 			}
 			tasks = append(tasks,

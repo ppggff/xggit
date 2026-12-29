@@ -1,6 +1,8 @@
 package commandaudit
 
 import (
+	"go/parser"
+	"go/token"
 	"os"
 	"path/filepath"
 	"strings"
@@ -105,6 +107,102 @@ func TestHistoryWorkerChangesRequireTheOriginalOwner(t *testing.T) {
 	for _, fn := range []string{"replace", "replaceAlias", "leak", "requeue", "interrupt", "bypass"} {
 		if !strings.Contains(got, ":"+fn+"\n") {
 			t.Errorf("unprotected worker operation %s: %s", fn, got)
+		}
+	}
+}
+
+func TestHistoryPoseGuardsFollowTheVersionedValues(t *testing.T) {
+	for _, sample := range []string{
+		`func(v ReadingVersions) Accept(){_ = reading.Position}`,
+		`func(s State) WithFinalPose(){s=s.WithQuery(q)}`,
+		`func(s State) WithFinalPose() State { if native.Version==versions.List{s=s.WithPosition(native.Position)};if native.GraphVersion==versions.Graph{s=s.WithGraphX(native.GraphX)};if native.ConditionVersion==versions.Conditions{s=s.WithQuery(q)};return s }`,
+	} {
+		file, err := parser.ParseFile(token.NewFileSet(), "pose.go", "package history;"+sample, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var r Report
+		historyHostSource(&r, "internal/feature/history/pose.go", file)
+		if len(r.Violations) == 0 {
+			t.Fatal("unchecked native input", sample)
+		}
+	}
+}
+
+func TestHistoryAcknowledgementGuardsRejectUncheckedResults(t *testing.T) {
+	for _, sample := range []string{
+		`func(a *Acknowledgements) VerifySelection(){_ = result.Sequence != intent.Sequence}`,
+		`func(a *Acknowledgements) VerifyMenu() bool{return true}`,
+		`func SelectionReceipt(){result.Accepted = true}`,
+	} {
+		file, err := parser.ParseFile(token.NewFileSet(), "acknowledgement.go", "package history;"+sample, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var r Report
+		historyHostSource(&r, "internal/feature/history/acknowledgement.go", file)
+		if !strings.Contains(strings.Join(r.Violations, " "), "original command or receipt guard missing") {
+			t.Fatal("unchecked history result", sample)
+		}
+	}
+}
+
+func TestHistoryMenuRequiresEnabledKeyAndOriginalSelection(t *testing.T) {
+	for _, sample := range []string{
+		`func OfferMenu(){keys[item.Key]=true}`,
+		`func(s MenuScope)Entry(key string){input,permitted=true,true}`,
+		`func(s MenuScope)Matches() bool{return s.token==token}`,
+		`func ResolveChoice(){GraphSpacing(choice.Value,tr)}`,
+	} {
+		file, err := parser.ParseFile(token.NewFileSet(), "menu.go", "package history;"+sample, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var r Report
+		historyHostSource(&r, "internal/feature/history/menu.go", file)
+		if !strings.Contains(strings.Join(r.Violations, " "), "original command or receipt guard missing") {
+			t.Fatal("unchecked menu scope", sample)
+		}
+	}
+}
+
+func TestHistoryEventsRequireOriginalRowsAndControls(t *testing.T) {
+	for _, sample := range []string{
+		`func(a NativeAction) Interpret(){return EventPlan{Registered:true},nil}`,
+		`func(a NativeAction) RegisteredInput(){_ = draft.Filter()}`,
+		`func ConfirmedFocus()bool{return current==expected}`,
+	} {
+		file, err := parser.ParseFile(token.NewFileSet(), "events.go", "package history;"+sample, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var r Report
+		historyHostSource(&r, "internal/feature/history/events.go", file)
+		if !strings.Contains(strings.Join(r.Violations, " "), "original command or receipt guard missing") {
+			t.Fatal("unchecked history event", sample)
+		}
+	}
+}
+
+func TestHistoryProjectionAndAcknowledgementsCannotBeReplaced(t *testing.T) {
+	packages := loadControllers(t, map[string]string{
+		"internal/app/history_projection.go": `package app
+			import "xggit/internal/feature/history"
+			type page struct{rows history.RowProjection;patterns history.MatchCache}
+			type App struct{historyRows history.RowCache;historyProofs history.Acknowledgements}
+			func replace(p *page,old history.RowProjection){p.rows=old}
+			func rollback(alias *history.RowProjection,old history.RowProjection){*alias=old}
+			func leak(p *page)*history.RowProjection{return &p.rows}
+			func reset(a *App){a.historyRows=history.RowCache{}}
+			func resetPatterns(p *page){p.patterns=history.MatchCache{}}
+			func replaceProofs(a *App,other *App){a.historyProofs=other.historyProofs}`,
+	})
+	var r Report
+	checkFeatureControllers(&r, packages)
+	got := strings.Join(r.Violations, "\n") + "\n"
+	for _, name := range []string{"replace", "rollback", "leak", "reset", "resetPatterns", "replaceProofs"} {
+		if !strings.Contains(got, ":"+name+"\n") {
+			t.Errorf("unprotected history cache change %s: %s", name, got)
 		}
 	}
 }

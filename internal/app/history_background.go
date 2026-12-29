@@ -5,8 +5,6 @@ package app
 
 import (
 	"context"
-	"errors"
-	"strconv"
 	"time"
 
 	"xggit/internal/cmdexec"
@@ -22,26 +20,17 @@ type historyEnrichment struct {
 	state history.Enrichment
 }
 
-func (p *page) historyBackgroundGeneration() uint64          { return p.enrich.state.Generation(p.historyIndex) }
-func (b *historyEnrichment) failed(err error, now time.Time) { b.state = b.state.Failed(err, now) }
-func (b *historyEnrichment) snapshot(s *session) history.Background {
-	if s == nil {
-		return b.state.Snapshot(false, history.Suspension{})
+func (p *page) historyBackgroundGeneration() uint64 { return p.enrich.state.Generation(p.historyIndex) }
+
+func (s *session) historySuspension() (pause history.Suspension) {
+	if s != nil {
+		return s.suspension
 	}
-	return b.state.Snapshot(true, s.suspension)
-}
-func (b *historyEnrichment) status(s *session, now time.Time, locale ...string) (string, string, string) {
-	return b.snapshot(s).Status(now, localeText(locale))
+	return
 }
 func (p *page) backgroundPlan(s *session, args history.Plan) (before, after feature.PresentationSummary, swap func(), stored *prefs, err error) {
-	if p.historyFilter().reading {
-		err = historyReadNotReady()
-		return
-	}
 	b := &p.enrich
-	view := b.snapshot(s)
-	view.Current = view.Current && b.state.Current(p.historyIndex)
-	before, after, err = view.Change(history.BackgroundRequest{Mode: args.Mode, Generation: args.Generation}, time.Now(), localeText(nil))
+	before, after, err = b.state.PrepareControl(args, s != nil, s.historySuspension(), p.historyIndex, p.historyFilter().Reading, time.Now(), localeText(nil))
 	if err != nil {
 		return
 	}
@@ -58,7 +47,7 @@ func (p *page) backgroundPlan(s *session, args history.Plan) (before, after feat
 	return
 }
 func (a *App) backgroundRequest(s *session, p *page, mode string) UICommandRequest {
-	return UICommandRequest{Version: UICommandSchema, ID: "history.background", Source: "button", Arguments: cmdexec.EncodeArgs(backgroundInput{Repository: a.repositoryCommandKey(s), Page: p.ID(), Mode: mode, Generation: strconv.FormatUint(p.enrich.state.Progress().Generation, 10)})}
+	return UICommandRequest{Version: UICommandSchema, ID: "history.background", Source: "button", Arguments: cmdexec.EncodeArgs(p.enrich.state.Input(a.repositoryCommandKey(s), p.ID(), mode))}
 }
 func (p *page) stopHistoryWorkers() { p.enrich.task.Stop(); p.scan.task.Stop() }
 func (a *App) advanceHistoryWorkers(c *ui.Context) {
@@ -67,42 +56,40 @@ func (a *App) advanceHistoryWorkers(c *ui.Context) {
 		return
 	}
 	b, idx := &p.enrich, p.historyIndex
-	if !idx.TotalKnown() || idx.Len() == 0 {
+	switch b.state.CheckWindow(idx) {
+	case history.NoHistory:
 		return
-	}
-	if !b.state.Current(idx) {
+	case history.ReplaceWorker:
 		b.task.Stop()
 		p.historyFindCache = historyFindCache{}
 		b.task.Reset()
 		b.state = b.state.Starting(idx, p.timeline)
 	}
-	if !b.task.Completed && b.task.Err != "" && b.state.Progress().Failure == "" && !b.task.Busy {
-		b.failed(errors.New(b.task.Err), time.Now())
+	plan := history.WorkerTask{Completed: b.task.Completed, Busy: b.task.Busy, Error: b.task.Err, Detail: p.detailJob.Busy, Metadata: p.metadataJob.Busy}
+	next, wait, read, clearFailure := b.state.Schedule(plan, s.suspension, time.Now)
+	b.state = next
+	if clearFailure {
 		b.task.ReportError("")
 	}
-	next, wait, read := b.state.Advance(time.Now(), s.suspension, b.task.Busy)
-	b.state = next
 	if wait > 0 {
 		c.After(wait)
 	}
-	if !read || p.detailJob.Busy || p.metadataJob.Busy {
+	if !read {
 		return
 	}
 	batch := b.state.Batch()
 	a.taskRepo(&b.task, p.repo, "history-enrich", func(ctx context.Context) (func(), error) {
 		rows, more, err := batch.Read(ctx)
 		return func() {
-			if p.historyIndex != idx || !b.state.Current(idx) || s.suspension.Paused() {
+			next, outcome := b.state.Deliver(idx, p.historyIndex, s.suspension, rows, more, err, time.Now)
+			if !outcome.Accepted {
 				return
 			}
-			if err != nil {
-				b.failed(err, time.Now())
+			b.state = next
+			if outcome.ClearError {
 				b.task.ReportError("")
-				return
 			}
-			before := b.state.Blocks().Len()
-			b.state = b.state.Extended(rows, more)
-			if b.state.Blocks().Len() != before {
+			if outcome.InvalidateFind {
 				p.historyFindCache = historyFindCache{}
 			}
 		}, err
@@ -112,16 +99,10 @@ func (p *page) fullHistoryRow(co gitread.Commit) gitread.Commit {
 	return p.enrich.state.Full(p.historyIndex, co)
 }
 
-type backgroundInput struct {
-	cmdexec.Empty
-	Generation string `json:"generation,omitempty"`
-	Mode       string `json:"mode,omitempty"`
-	Repository string `json:"repository,omitempty"`
-	Page       string `json:"page,omitempty"`
-}
+type backgroundInput = history.BackgroundInput
 
 func (p *page) backgroundStatus(s *session, now time.Time, locale ...string) (string, string, string) {
-	return p.enrich.status(s, now, locale...)
+	return p.enrich.state.Snapshot(s != nil, s.historySuspension()).Status(now, localeText(locale))
 }
 
 func (s *session) releaseBranchWindows() {

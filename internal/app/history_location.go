@@ -13,11 +13,8 @@ import (
 // Page identifies the originating open page. The repository's main history is
 // the destination; explicit owners never activate a different repository.
 func (a *App) resolveHistoryLocation(args history.Plan) (*historyLocationIntent, error) {
-	if a.closing {
-		return nil, fmt.Errorf("应用正在关闭")
-	}
-	if a.workspacePanelOpen() {
-		return nil, fmt.Errorf("请先关闭当前面板")
+	if err := history.LocationAvailable(a.closing, !a.closing && a.workspacePanelOpen()); err != nil {
+		return nil, err
 	}
 	owner, source, err := a.commandOwnerPage(cmdexec.Address{Repository: args.Repository, Page: args.Page}, func(p *page) bool { return p != nil })
 	if err != nil {
@@ -26,7 +23,7 @@ func (a *App) resolveHistoryLocation(args history.Plan) (*historyLocationIntent,
 	if owner.unavailable.Present() {
 		return nil, fmt.Errorf("仓库暂不可用，请重试")
 	}
-	target, err := (history.LocateRequest{Target: args.Target, Worktree: args.Worktree, Revision: args.Revision}).Resolve(source.repo.Path, source.repo.Head, owner.refs)
+	target, err := args.Destination(source.repo.Path, source.repo.Head, owner.refs)
 	if err != nil {
 		return nil, err
 	}
@@ -47,11 +44,12 @@ func (a *App) resolveSearchLocation(args history.Plan) (*historyLocationIntent, 
 	if err != nil {
 		return nil, err
 	}
-	text, locate := args.SearchDestination(p.timeline.Draft())
+	request, locate := args.SearchLocation(p.timeline.Draft())
 	if !locate {
 		return nil, nil
 	}
-	v, err := a.resolveHistoryLocation(history.Plan{Repository: a.repositoryCommandKey(s), Page: p.ID(), Target: text})
+	request.Repository, request.Page = a.repositoryCommandKey(s), p.ID()
+	v, err := a.resolveHistoryLocation(request)
 	if err == nil {
 		copy := args
 		v.searchInputs = &copy

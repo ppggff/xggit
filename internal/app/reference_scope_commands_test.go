@@ -9,8 +9,10 @@ import (
 	"strings"
 	"testing"
 	"xggit/internal/cmdexec"
+	"xggit/internal/feature/history"
 	undostack "xggit/internal/feature/undo"
 	"xggit/internal/gitread"
+	"xggit/internal/historyread"
 
 	"github.com/egoist/mygo/ui"
 )
@@ -45,7 +47,7 @@ func TestReferenceScopeModesPreserveUnsubmittedInputsAndReadonly(t *testing.T) {
 	if len(s.current().timeline.Included()) != 1 || !s.current().timeline.Included()[topic] || r.Receipts[0].Effects[0].Kind != "history.scope.applied" {
 		t.Fatal(r)
 	}
-	if !reflect.DeepEqual(captureInputs(p), draft) || !reflect.DeepEqual(filterQuery(p.timeline.Query()), filterQuery(applied)) {
+	if !reflect.DeepEqual(captureInputs(p), draft) || !reflect.DeepEqual(historyread.FilterQuery(p.timeline.Query()), historyread.FilterQuery(applied)) {
 		t.Fatal("scope submitted an unrelated input")
 	}
 	runScope(t, a, wait, "include", main, nil)
@@ -115,7 +117,7 @@ func TestReferenceScopePureRejectionStaleRemovalAndBoundedCopies(t *testing.T) {
 	for i := 0; i < 500; i++ {
 		flags[fmt.Sprintf("refs/heads/%03d-%s", i, strings.Repeat("x", 100))] = true
 	}
-	v := referenceScopeValue(flags, nil)
+	v := history.SummarizeScope(flags, nil)
 	size := 0
 	for _, name := range v.Included {
 		size += len(name)
@@ -124,7 +126,7 @@ func TestReferenceScopePureRejectionStaleRemovalAndBoundedCopies(t *testing.T) {
 		t.Fatal(v)
 	}
 	flags["refs/heads/499-"+strings.Repeat("x", 100)] = false
-	if referenceScopeValue(flags, nil).Key == v.Key {
+	if history.SummarizeScope(flags, nil).Key == v.Key {
 		t.Fatal("omitted names absent from fingerprint")
 	}
 }
@@ -218,7 +220,7 @@ func TestReferenceScopeFailureAndCancelDoNotMoveUndo(t *testing.T) {
 	if r.Status != "failed" || s.undo.Len(false) != count || !s.current().timeline.Included()[topic] {
 		t.Fatal(r.Status, "failed input or undo")
 	}
-	state := referenceScopeState(s)
+	state := pageReferenceScopeState(s.current())
 	if state.Applied == nil || state.Input.Key == state.Applied.Key || state.Error == "" {
 		t.Fatal("failed scope hidden", state)
 	}
@@ -226,7 +228,7 @@ func TestReferenceScopeFailureAndCancelDoNotMoveUndo(t *testing.T) {
 	runScope(t, a, wait, "all", "", nil)
 	queue := fileSelectionQueue(a)
 	r = a.ExecuteUICommand(a.pageCommandRequest("history.undo", `{}`))
-	before := cloneFlags(s.undo.At(false, s.undo.Len(false)-1).After.Included)
+	before := history.ActiveFlags(s.undo.At(false, s.undo.Len(false)-1).After.Included)
 	readRun(t, a, waitReadQueue(a, queue, t), "page.cancel", cmdexec.Empty{})
 	r = waitReadLifecycle(t, a, queue, r)
 	if r.Status != "canceled" || s.undoRun.busy || !reflect.DeepEqual(s.current().timeline.Included(), before) {
@@ -385,7 +387,7 @@ func TestRemoveLastBranchScopeRestoresEntireGitHistory(t *testing.T) {
 		}
 	}, 900, 650)
 	readRun(t, a, wait, "history.condition.remove", historyMenuInput{Target: "include:" + topic})
-	if p.timeline.ReferenceMode() != "all" || len(historyConditions(p)) != 0 || p.timeline.Len() == 0 {
+	if p.timeline.ReferenceMode() != "all" || len(p.timeline.PageFilters(p.Kind(), localeText(nil))) != 0 || p.timeline.Len() == 0 {
 		t.Fatal("last removal did not clear scope")
 	}
 	found := false

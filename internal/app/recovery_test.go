@@ -128,7 +128,7 @@ func TestShallowBoundaryDoesNotInventRootDiff(t *testing.T) {
 	if p.files.Len() != 0 || p.CurrentPath() != "" || !strings.Contains(p.info.Notice(), "浅克隆边界") {
 		t.Fatal("shallow boundary invented added-file diff")
 	}
-	if !strings.Contains(historyCountDetail(p), "浅克隆") {
+	if !strings.Contains(p.timeline.CountDetail(p.repo != nil && p.repo.Shallow, localeText(nil)), "浅克隆") {
 		t.Fatal("shallow history called complete")
 	}
 }

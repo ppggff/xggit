@@ -1,6 +1,8 @@
 package commandaudit
 
 import (
+	"go/parser"
+	"go/token"
 	"os"
 	"path/filepath"
 	"strings"
@@ -10,6 +12,12 @@ import (
 func TestNavigationBoundaryRejectsOwnersCallbacksAndStalePorts(t *testing.T) {
 	for _, tc := range []struct{ file, source, want string }{
 		{"internal/navigationui/nested/helper.go", `import a "xggit/internal/app";var owner *a.App`, "imports authority"},
+		{"internal/feature/sidebar/events.go", `func(e Event)Interpret(){_ = e.Token}`, "original target or derived read guard missing"},
+		{"internal/feature/sidebar/events.go", `func AcceptPosition()bool{return true}`, "original target or derived read guard missing"},
+		{"internal/feature/sidebar/opening.go", `func(c Choice)Matches()bool{return true}`, "original target or derived read guard missing"},
+		{"internal/feature/sidebar/opening.go", `func(c Choice)Quick(){controls(row)}`, "original target or derived read guard missing"},
+		{"internal/feature/sidebar/membership.go", `func(m Membership)Plan(){m.Key()}`, "original target or derived read guard missing"},
+		{"internal/app/sidebar_reference_read.go", `func(a *App)sidebarReferenceKey(){p.timeline.Query()}`, "original target or derived read guard missing"},
 		{"internal/navigationui/helper.go", `import "os";func read(){os.ReadFile("x")}`, "imports authority"},
 		{"internal/navigationui/helper.go", `func(r *Runtime)FilePicker(c *ui.Context,snapshot navigationview.Snapshot,owner *App)Report{return Report{}}`, "API permits hidden authority"},
 		{"internal/app/navigation_components.go", `func(a *App)ensureNavigationUI(){if a.navigationUI==nil{a.navigationUI=navigationui.New()};helper(a)}`, "mount executes outside initialization"},
@@ -89,5 +97,23 @@ func TestNavigationBoundaryRejectsOwnersCallbacksAndStalePorts(t *testing.T) {
 				t.Fatal("review concealed navigation authority", tc.source, issues)
 			}
 		})
+	}
+}
+
+func TestNavigatorGuardsFollowReportSequence(t *testing.T) {
+	for _, src := range []string{
+		`func(r *ReportSequence) Interpret(){ r.selection=true }`,
+		`func(n Model) ResolveSubmit(){return n.Candidate(n.Row()),true}`,
+		`func(n Model) ResolveSubmit(){target:=v.Selected; if sequence.input||sequence.selection{target=n.Row()};if sequence.input&&target>=0&&target<n.Count(){return n.Candidate(target),true};return candidate,true}`,
+	} {
+		file, err := parser.ParseFile(token.NewFileSet(), "events.go", "package navigator;"+src, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var r Report
+		navigationUISource(&r, "internal/feature/navigator/events.go", file)
+		if !strings.Contains(strings.Join(r.Violations, " "), "missing original candidate guard") {
+			t.Fatal("unverified candidate", src)
+		}
 	}
 }

@@ -6,6 +6,7 @@ package app
 import (
 	"xggit/internal/feature/cli"
 	"xggit/internal/gitread"
+	"xggit/internal/pagekind"
 
 	"xggit/internal/address"
 	"xggit/internal/automation"
@@ -19,9 +20,10 @@ func (a *App) planObjectGit(r automation.ObjectRequest, t address.Address, repo 
 		func() string { return a.cliViewToken(s, s.current()) },
 		func(applied bool) cli.Traversal {
 			if applied && s != nil && s.pages.Len() > 0 {
-				return s.pages.At(0).appliedHistoryRange()
+				main := s.pages.At(0)
+				return main.timeline.AppliedRange(main.Kind() == pagekind.File)
 			}
-			return historyRange{history.AllReferences()}
+			return history.AllReferences()
 		})
 }
 

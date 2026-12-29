@@ -6,6 +6,7 @@ import (
 	"strings"
 	"xggit/internal/feature"
 	"xggit/internal/gitread"
+	"xggit/internal/pagekind"
 	"xggit/internal/searchterm"
 )
 
@@ -170,4 +171,15 @@ func (s State) focusDraft(field string, v DraftView) (DraftChange, error) {
 	after := describe(next)
 	after.Target = 1
 	return DraftChange{Next: next, Before: describe(s), After: after, Focus: true}, nil
+}
+
+func (s State) EditorContext(kind pagekind.Kind, records string, serial uint64, text func(string) string) DraftView {
+	return DraftView{History: kind.Traits().List == pagekind.Commits, Search: kind == pagekind.Search, RecordFilter: records, FocusSerial: serial, HasCondition: func(field string) bool {
+		for _, c := range s.PageFilters(kind, text) {
+			if c.Key == field && c.Reference() == "" {
+				return true
+			}
+		}
+		return false
+	}}
 }

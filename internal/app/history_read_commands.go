@@ -8,7 +8,6 @@ import (
 	"xggit/internal/cmdexec"
 	"xggit/internal/feature/history"
 	"xggit/internal/feature/pages"
-	"xggit/internal/pagekind"
 )
 
 // prepareHistoryCommand resolves the history feature's choice before starting
@@ -16,7 +15,8 @@ import (
 // reference commands each keep their distinct guards.
 func (a *App) prepareHistoryCommand(plan history.Plan) (*readLifecycleIntent, error) {
 	id := plan.Command
-	if (id == "search.navigate" || id == "file.history.configure" || id == "history.fold") && a.workspaceModalOpen() {
+	path := plan.CommandPath()
+	if path.RequiresClearPanel() && a.workspaceModalOpen() {
 		return nil, fmt.Errorf("请先关闭当前面板")
 	}
 	v, err := a.readingOrigin(id, cmdexec.Address{Repository: plan.Repository, Page: plan.Page})
@@ -25,15 +25,15 @@ func (a *App) prepareHistoryCommand(plan history.Plan) (*readLifecycleIntent, er
 	}
 	s, p := v.owner, v.origin
 	v.historyPlan = plan
-	switch id {
-	case "history.load":
-		v.load, err = prepareHistoryLoad(p, plan)
+	v.inline = path.Inline()
+	switch path {
+	case history.LoadCommand:
+		v.load, err = p.timeline.PrepareLoad(historyConditionsFor(p), plan.Mode, p.historyIndex)
 		v.operation = readValue((*App).applyHistoryLoad)
-	case "history.fold":
+	case history.FoldCommand:
 		v.fold, err = prepareHistoryFold(p, plan)
-		v.inline = true
 		v.operation = readValue((*App).applyHistoryFold)
-	case "history.order", "history.condition.remove", "history.scope":
+	case history.ScopeEdit:
 		if err = validateHistoryConfiguration(id, plan, s, p); err != nil {
 			return nil, err
 		}
@@ -41,35 +41,34 @@ func (a *App) prepareHistoryCommand(plan history.Plan) (*readLifecycleIntent, er
 		if v.referenceScope != nil {
 			v.operation = readValue((*App).applyReferenceScope)
 		} else if id != "history.scope" {
-			v.operation = (*App).applyHistoryOrdering
+			v.operation = readValue((*App).applyHistoryConfiguration)
 		} else if err == nil {
 			return nil, fmt.Errorf("missing formal reading execution contract: %s", id)
 		}
-	case "history.search", "history.filter.add", "history.filters.clear":
+	case history.InputsCommand:
 		v.inputs, err = prepareHistoryInputs(id, plan, p)
-		if err == nil && v.inputs != nil && id == "history.search" && v.inputs.Kind() == "版本代码" && p.Kind() != pagekind.Search {
+		if err == nil && plan.CodeDestination(v.inputs, p.Kind()) {
 			v.route = "code.search"
 			request := pages.Code(cmdexec.Address{}, cmdexec.Text(v.inputs.Text()), cmdexec.Bool(v.inputs.Regexp()))
 			v.pageAction, err = request.Prepare(openingSource{a: a, owner: s, origin: p, v: v})
 		}
 		v.operation = (*App).applyHistoryInputs
-	case "search.navigate":
+	case history.StepCommand:
 		if reason := historyResultsDisabled(p, id); reason != "" {
 			return nil, fmt.Errorf("%s", reason)
 		}
 		v.operation = (*App).applyHistoryStep
-	case "file.history.configure":
-		err = validateFileReadingOptions(id, plan, p)
-		v.inline = true
+	case history.FileCommand:
+		_, err = plan.FileChange(p.fileControls())
 		v.operation = readValue((*App).applyFileReadingOptions)
-	case "history.main":
+	case history.MainCommand:
 		v.operation = (*App).applyMainHistory
-	case "identity.search", "history.related.open":
+	case history.IdentityCommand, history.RelatedCommand:
 		v.historyPlan, err = plan.Opening(p.restorePending(), hasHistory(p), func(target string) bool { return historyRowForMetadata(p, target).OID != "" })
-		if id == "identity.search" {
+		if path == history.IdentityCommand {
 			v.operation = readValue((*App).openIdentitySearch)
 		} else {
-			v.operation = (*App).applyRelatedHistory
+			v.operation = (*App).openRelatedReferences
 		}
 	default:
 		return nil, fmt.Errorf("missing formal reading resolver: %s", id)
@@ -81,30 +80,13 @@ func (a *App) prepareHistoryCommand(plan history.Plan) (*readLifecycleIntent, er
 	return a.finishReadPreparation(v)
 }
 
-func (a *App) applyHistoryOrdering(e *cmdexec.Execution) error {
-	a.applyHistoryConfiguration(lifecycleOf(e))
-	return nil
-}
-
 func (a *App) applyHistoryStep(e *cmdexec.Execution) error {
 	v := lifecycleOf(e)
-	delta := 1
-	if v.historyPlan.Direction == "previous" {
-		delta = -1
-	}
-	return a.stepHistory(e, v.owner, v.origin, delta)
+	return a.stepHistory(e, v.owner, v.origin, v.historyPlan.StepDelta())
 }
 func (a *App) applyMainHistory(e *cmdexec.Execution) error {
 	s := lifecycleOf(e).owner
-	cancelResultOpen(s)
-	a.stopRepositoryOpen()
-	s.locateJob.Stop()
-	s.stopWorktreeRead()
+	a.supersedeNavigation(s)
 	a.activateLifecyclePage(s, s.pages.At(0))
-	return nil
-}
-func (a *App) applyRelatedHistory(e *cmdexec.Execution) error {
-	v := lifecycleOf(e)
-	a.openRelatedReferences(v.owner, v.origin, v.historyPlan.Target)
 	return nil
 }

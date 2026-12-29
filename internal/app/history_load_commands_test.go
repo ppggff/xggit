@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 	"xggit/internal/cmdexec"
+	"xggit/internal/feature/history"
 	"xggit/internal/gitread"
 	"xggit/internal/graph"
 	"xggit/internal/stdwidgets"
@@ -60,7 +61,7 @@ func TestHistoryLoadCommandContinuesIndexPreservesDraftAndRestores(t *testing.T)
 		t.Fatal("continuation changed query/selection", r.Status)
 	}
 	facts := presentationFacts(r, "page.body.ready")
-	if historyWindowFact.In(*r.Target).Loaded != 2 || len(facts) != 1 || historyWindowFact.In(facts[0].After).Loaded != 4 {
+	if history.HistoryWindowFact.In(*r.Target).Loaded != 2 || len(facts) != 1 || history.HistoryWindowFact.In(facts[0].After).Loaded != 4 {
 		t.Fatal("window facts", r)
 	}
 	r = readRun(t, a, wait, "history.load", historyMenuInput{Mode: "all"})
@@ -75,9 +76,9 @@ func TestHistoryLoadCommandContinuesIndexPreservesDraftAndRestores(t *testing.T)
 		seen[commit.OID] = true
 	}
 	copy, _ := a.UICommandResult(r.RequestID)
-	historyWindowFact.In(*copy.Target).Loaded = 999
+	history.HistoryWindowFact.In(*copy.Target).Loaded = 999
 	again, _ := a.UICommandResult(r.RequestID)
-	if historyWindowFact.In(*again.Target).Loaded != 4 {
+	if history.HistoryWindowFact.In(*again.Target).Loaded != 4 {
 		t.Fatal("window aliases model/result")
 	}
 	fresh := restorePresentationPage(t, p)
@@ -197,7 +198,7 @@ func TestHistoryLoadCommandReconcilesFoldChangedDuringRead(t *testing.T) {
 	if len(want.Rows) >= p.timeline.Len() {
 		t.Fatal("no commits hidden")
 	}
-	positions := historyProjection(p).index
+	positions := historyProjection(p).Index()
 	wantPositions := make(map[string]int, len(want.Rows))
 	for i, row := range want.Rows {
 		wantPositions[row.Commit.OID] = i

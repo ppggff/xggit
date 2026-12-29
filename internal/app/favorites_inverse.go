@@ -5,7 +5,6 @@ package app
 
 import (
 	"fmt"
-	"maps"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature/favorites"
@@ -37,8 +36,7 @@ func (r favoriteInverse) applyInverse(a *App, e *cmdexec.Execution, v *undoRepla
 		return fmt.Errorf("收藏已变化，无法恢复此操作")
 	}
 	stored := a.prefs
-	stored.Stars = maps.Clone(a.prefs.Stars)
-	stored.Stars[s.repo.Identity()] = xs
+	stored.Stars = favorites.Replacement(a.prefs.Stars, s.repo.Identity(), xs)
 	if err := a.persistUndoFavorite(e, stored); err != nil {
 		return err
 	}
@@ -60,20 +58,11 @@ func (a *App) persistUndoFavorite(e *cmdexec.Execution, stored prefs) error {
 		return err
 	}
 	index := a.sessions.IndexOf(v.owner)
-	if index < 0 || index >= len(pair.after.Sessions) {
-		return fmt.Errorf("original inverse session missing from snapshot")
+	if err := (favorites.Inverse{}).Snapshot(index, len(pair.after.Sessions)); err != nil {
+		return err
 	}
-	c := v.command
-	c.ID, v.outputID = undo.OutputID(c.ID, v.outputID, operation.Token)
-	c.Latest = nil // A not-yet-published receipt is never invented for recovery.
 	next := &pair.after.Sessions[index]
-	if v.redo {
-		next.Redo = next.Redo[:len(next.Redo)-1]
-		next.Undo = append(next.Undo, c.Record())
-	} else {
-		next.Undo = next.Undo[:len(next.Undo)-1]
-		next.Redo = append(next.Redo, c.Record())
-	}
+	next.Undo, next.Redo, v.outputID = v.command.PendingMove(next.Undo, next.Redo, v.redo, v.outputID, operation.Token)
 	markPairedSequenceEffect(&pair.after, e.Result)
 	return a.writePairedPreferenceSnapshot(pair)
 }

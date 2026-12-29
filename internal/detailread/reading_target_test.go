@@ -45,3 +45,22 @@ func TestReadingSourceAndDiffSides(t *testing.T) {
 		}
 	}
 }
+
+func TestSelectMissingAncestorFailsWithoutInstallingPartialDirectory(t *testing.T) {
+	q := Selection{File: gitread.File{Path: "sub/file"}, Revision: "invalid",
+		Dirs: map[string][]gitread.File{"": {{Path: "sub", Mode: "040000"}}}}
+	if _, err := Select(t.Context(), nil, q); err == nil {
+		t.Fatal("missing repository accepted")
+	}
+	if _, err := Select(t.Context(), &gitread.Repo{}, Selection{}); err == nil {
+		t.Fatal("missing file accepted")
+	}
+	result, err := Select(t.Context(), &gitread.Repo{}, q)
+	if err == nil || err.Error() != "无效版本" || result.File.Path != "" || len(result.Dirs) != 1 {
+		t.Fatal("failed tree unexpectedly installed", result, err)
+	}
+	result.Dirs["sub"] = []gitread.File{{Path: "sub/other"}}
+	if _, ok := q.Dirs["sub"]; ok {
+		t.Fatal("failed lookup retained the caller's mutable directory map")
+	}
+}

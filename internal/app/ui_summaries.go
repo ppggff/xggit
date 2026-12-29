@@ -7,6 +7,7 @@ import (
 	"xggit/internal/feature/cli"
 	"xggit/internal/feature/external"
 	"xggit/internal/feature/operations"
+	"xggit/internal/feature/sidebar"
 )
 
 type appSummary struct {
@@ -27,7 +28,7 @@ type repositorySummary struct {
 	frame *appSummary
 	owner *session
 	state *UIRepositoryState
-	rows  sidebarRowsProjection
+	rows  sidebar.Projection
 	refs  *sessionReferences
 }
 type observationTarget struct {

@@ -80,7 +80,7 @@ func BenchmarkSidebarFrame(b *testing.B) {
 					} else {
 						f = a.sidebarProjection(c, s)
 					}
-					count = len(f.sidebarRows)
+					count = f.sidebarRows.Len()
 				}, 340, 690)
 				tt.Frame()
 				if count < 2 || shape != "closed" && count < 2400 {

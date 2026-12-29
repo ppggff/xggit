@@ -111,3 +111,46 @@ func TestNavigatorCommandLabelsKeepOwnerAndCanonicalSearchTerms(t *testing.T) {
 		t.Fatal("lost archived command hint")
 	}
 }
+
+// The immutable part of a built-in is bilingual. Rendered titles and
+// live availability are still read each time the palette is projected.
+func TestNavigatorBuiltinIndexPreservesEveryKeywordAcrossLanguageChanges(t *testing.T) {
+	t.Setenv("XGGIT_STATE_DIR", t.TempDir())
+	a := commandObservationFixture()
+	for _, language := range []string{"en", "zh-Hans"} {
+		a.prefs.Language = language
+		current := map[string]navCandidate{}
+		for _, v := range a.collectNavigatorSources(navigatorSavedOnly).Rows() {
+			if v.Kind == "command" {
+				id, _, ok := strings.Cut(v.Keywords, " ")
+				if !ok || id == "" {
+					t.Fatal("malformed search fields", v.Command)
+				}
+				current[id] = v
+			}
+		}
+		if len(current) == 0 {
+			t.Fatal("empty navigator")
+		}
+		for i := range commandObservationCount() {
+			d := commandDefinitionAt(i)
+			words := d.ID + " " + d.Title + " " + localize("en", d.Title)
+			if d.navigationWords != words || commandObservationDefinition(i).navigationWords != words {
+				t.Fatalf("%s search fields changed for %s", language, d.ID)
+			}
+			if row, visible := current[d.ID]; visible && (row.Title != localize(language, d.Title) || row.Keywords != words) {
+				t.Fatal(language, d.ID, row.Title, row.Keywords)
+			}
+		}
+		search, ok := findCommand("history.search")
+		if !ok {
+			t.Fatal("missing built-in")
+		}
+		if row := current["history.search"]; row.Title == "" || row.Title != localize(language, search.Title) {
+			t.Fatal("missing or stale search label", language, row.Title)
+		}
+		if row := current["user.saved"]; row.Keywords != "user.saved  " || row.Title == "" {
+			t.Fatal("user command inherited a built-in index", row.Title, row.Keywords)
+		}
+	}
+}

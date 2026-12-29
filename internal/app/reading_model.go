@@ -33,10 +33,10 @@ func (p *page) navigationTarget() readtarget.ReadingTarget {
 }
 func (p *page) readingKey() navigator.ReadingKey {
 	id := pageIdentityFor(p)
-	return navigator.KeyForReading(p.repo.Identity(), p.repo.Path, p.Kind(), id.key, id.path, id.target)
+	return navigator.KeyForReading(p.repo.Identity(), p.repo.Path, p.Kind(), id.Key, id.Path, id.Target)
 }
 func (p *page) savedReaderLocation() string {
-	if saved := pendingPageTarget(p); saved != nil {
+	if saved := pages.PendingReading(p.restoreSnapshot(), p.listTarget()); saved != nil {
 		return saved.Path
 	}
 	return ""
@@ -55,8 +55,12 @@ func (a *App) comparisonVisitPage(p *page) *page {
 	return pageProjection(p.repo, pages.State{}.WithKind(pagekind.Compare).WithTarget(t).WithTitle(a.short(t.Comparison.Old)+" ↔ "+a.short(t.Comparison.New)))
 }
 
-func (v *visit) restoreTarget(saved *savedPage) {
-	v.commit.OID, v.ReadingTarget, v.parent = saved.Commit, saved.target(), saved.Parent
+func visitReading(saved *savedPage) navigator.SavedReading {
+	v := navigator.SavedReading{Commit: saved.Commit, Target: saved.target(), Parent: saved.Parent, Query: saved.Query, Selected: saved.Selected}
+	if saved.Reading != nil {
+		v.Cursor = saved.Reading.HistoryCursor
+	}
+	return v
 }
 
 // A commit of a comparison has its own list of files, not the one file that

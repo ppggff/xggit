@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"xggit/internal/feature/history"
 	undostack "xggit/internal/feature/undo"
 
 	"xggit/internal/cmdexec"
@@ -125,7 +126,7 @@ func TestUndoRealSSHAllPayloadsFrozenBindingFailureAndCancellation(t *testing.T)
 	before := currentFilter(s, p)
 	f.remote(t, "printf fail > "+owned+"/mode")
 	failed := waitReadLifecycle(t, a, q, a.ExecuteUICommand(a.pageCommandRequest("history.undo", `{}`)))
-	if failed.Status != "failed" || len(presentationFacts(failed, "undo.applied")) != 0 || !reflect.DeepEqual(payload, undostack.SaveEntries(s.undo.Entries(false))) || !sameFilterState(before, currentFilter(s, p)) {
+	if failed.Status != "failed" || len(presentationFacts(failed, "undo.applied")) != 0 || !reflect.DeepEqual(payload, undostack.SaveEntries(s.undo.Entries(false))) || !history.SameFilter(before, currentFilter(s, p)) {
 		t.Fatal("remote failed inverse changed actual state", failed.Status)
 	}
 	f.remote(t, "printf slow > "+owned+"/mode")
@@ -145,7 +146,7 @@ func TestUndoRealSSHAllPayloadsFrozenBindingFailureAndCancellation(t *testing.T)
 	run("task.cancel", a.cancelArguments(commandJobRef{job: &p.primaryJob, owner: s, page: p, name: "history"}))
 	receiveProfileCallback(t, q)()
 	canceled, _ := a.UICommandResult(pending.RequestID)
-	if canceled.Status != "canceled" || s.undoRun.busy || s.undoRun.current != nil || !sameFilterState(before, currentFilter(s, p)) || !reflect.DeepEqual(payload, undostack.SaveEntries(s.undo.Entries(false))) {
+	if canceled.Status != "canceled" || s.undoRun.busy || s.undoRun.current != nil || !history.SameFilter(before, currentFilter(s, p)) || !reflect.DeepEqual(payload, undostack.SaveEntries(s.undo.Entries(false))) {
 		t.Fatal("canceled actual SSH inverse changed stack or state", canceled.Status)
 	}
 	for _, pid := range pids {

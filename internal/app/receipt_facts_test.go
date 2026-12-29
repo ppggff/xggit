@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"xggit/internal/feature/history"
 	"xggit/internal/feature/undo"
 	"xggit/internal/feature/workspace"
 
@@ -59,7 +60,7 @@ func TestReceiptFactsKeepTheirPublishedOrder(t *testing.T) {
 		search.RecordFact.Of(new(search.Summary)),
 		sidebar.PreferencesFact.Of(new(sidebar.Summary)),
 		graphFact.Of(new(UIHistoryGraphSummary)),
-		historyWindowFact.Of(new(UIHistoryWindow)),
+		history.HistoryWindowFact.Of(new(UIHistoryWindow)),
 		feature.PresentationFact.Of(new(feature.PresentationSummary)),
 		feature.SelectionFact.Of(new(feature.SelectionSummary)),
 		readingFact.Of(new(readingSummary)),

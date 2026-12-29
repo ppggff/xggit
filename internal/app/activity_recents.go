@@ -27,7 +27,7 @@ func (a *App) activityRecents() []activityRecent {
 		if visit.Kind == "page" {
 			v.Page, v.Disabled = a.recentPageStatus(s, visit, index)
 		} else {
-			v.Disabled = a.recentPageOwnerReason(s, visit)
+			v.Disabled = a.recentOwner(s).Reason(visit)
 		}
 		if err := a.validateNav(v); err != nil {
 			v.Disabled = err.Error()
@@ -36,7 +36,7 @@ func (a *App) activityRecents() []activityRecent {
 		if id == "" {
 			continue
 		}
-		entry := activity.Recent{ID: navID("activity-recent", visit.Kind, navigator.RecordID(visit)), Kind: visit.Kind, Title: v.Title, Detail: v.Detail, Command: id, Arguments: args, Disabled: a.tr(v.Disabled)}
+		entry := activity.Recent{ID: navigator.ID("activity-recent", visit.Kind, navigator.RecordID(visit)), Kind: visit.Kind, Title: v.Title, Detail: v.Detail, Command: id, Arguments: args, Disabled: a.tr(v.Disabled)}
 		entry.PageKind = string(visit.PageKind)
 		entry.Icon = navigator.RecentIcon(visit.Kind, visit.PageKind)
 		entry.Summary = visit.Summary(a.tr, a.short)

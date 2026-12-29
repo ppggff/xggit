@@ -110,3 +110,19 @@ func LoadEntries[C Codec[F, P], F FilterValue[F], P any, T feature.Inverse](xs [
 func FromStacks[T Record[T]](past, future []T) State[T] {
 	return Restore(Saved[T]{Undo: past, Redo: future})
 }
+
+// PendingMove prepares the recovery image of an already validated inverse.
+// The reserved ID is reused by publication. A receipt for that publication
+// cannot be part of the image because it has not occurred yet.
+func (c Candidate[F, P, C]) PendingMove(past, future []Stored[F, P], redo bool, reservation string, allocate func() string) ([]Stored[F, P], []Stored[F, P], string) {
+	c.ID, reservation = OutputID(c.ID, reservation, allocate)
+	c.Latest = nil
+	if redo {
+		future = future[:len(future)-1]
+		past = append(past, c.Record())
+	} else {
+		past = past[:len(past)-1]
+		future = append(future, c.Record())
+	}
+	return past, future, reservation
+}

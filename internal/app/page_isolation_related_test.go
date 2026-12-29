@@ -46,7 +46,7 @@ func TestPageIsolationRelatedReferencesCreatesIndependentHistory(t *testing.T) {
 	}
 	// The generic selected view excludes unrelated non-reference rows.
 	view := sidebarContext(s, q)
-	if sidebarAllows(&view, "working", "") || sidebarAllows(&view, "branch", "refs/heads/added-later") || !sidebarAllows(&view, "branch", main) {
+	if sidebarSource(&view).Allows("working", "") || sidebarSource(&view).Allows("branch", "refs/heads/added-later") || !sidebarSource(&view).Allows("branch", main) {
 		t.Fatal("selected view does not follow page range")
 	}
 	refs, err := q.repo.ContainingReferences(context.Background(), root)

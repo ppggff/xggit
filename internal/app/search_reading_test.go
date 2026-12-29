@@ -34,7 +34,7 @@ func TestHistoryDisplayHighlightUsesAppliedQuery(t *testing.T) {
 	p.timeline = p.timeline.WithQuery(gitread.Query{Kind: "提交信息", Text: "a.b"})
 	p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("other").WithRegexp(true))
 	ranges := func(text, field string) [][]int {
-		if r := p.historyFieldMatcher(field); r != nil {
+		if r := p.historyMatchers.Field(p.timeline, field); r != nil {
 			return r.FindAllStringIndex(text, -1)
 		}
 		return nil

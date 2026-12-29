@@ -148,6 +148,15 @@ func TestLoadNeedsMoreOrAMissingPrefix(t *testing.T) {
 	if err != nil || !v.Matches(s, nil) || v.Matches(s.WithStart(0), nil) || v.Matches(s.WithQuery(gitread.Query{Text: "new"}), nil) || v.Window().Loaded != 3 || v.Window().Start != 5 {
 		t.Fatal(v, err)
 	}
+	if all, err := v.Continue(s, nil, c, "all", false, func() bool { return true }); err != nil || !all {
+		t.Fatal(all, err)
+	}
+	if _, err := v.Continue(s, nil, c, "next", false, nil); err == nil {
+		t.Fatal("invalid next")
+	}
+	if _, err := v.Continue(s, nil, c, "all", false, func() bool { return false }); err == nil {
+		t.Fatal("stale owner")
+	}
 	for _, bad := range []Conditions{{}, {History: true, Busy: true, More: true}, {History: true, Restoring: true, More: true}, {History: true}} {
 		if _, err := s.PrepareLoad(bad, "all", nil); err == nil {
 			t.Fatal(bad)

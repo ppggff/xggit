@@ -4,6 +4,7 @@ import (
 	"testing"
 	"xggit/internal/cmdexec"
 	"xggit/internal/feature/files"
+	"xggit/internal/feature/sidebar"
 	"xggit/internal/gitread"
 	"xggit/internal/workspacenav"
 
@@ -20,14 +21,14 @@ func TestSidebarFoldButtonTogglesFromActualExpansion(t *testing.T) {
 		t.Fatal(err)
 	}
 	rows, view := a.sidebarRowsSnapshot(s)
-	if !sidebarAllCollapsed(rows, view) {
+	if !sidebar.AllCollapsed(rows, view) {
 		t.Fatal("not collapsed")
 	}
 	if err := tt.Click("展开侧栏分组"); err != nil {
 		t.Fatal(err)
 	}
 	rows, view = a.sidebarRowsSnapshot(s)
-	if sidebarAllCollapsed(rows, view) {
+	if sidebar.AllCollapsed(rows, view) {
 		t.Fatal("did not expand")
 	}
 }

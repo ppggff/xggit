@@ -6,23 +6,13 @@ package app
 import (
 	"xggit/internal/feature"
 	"xggit/internal/feature/history"
-	"xggit/internal/gitread"
+	"xggit/internal/graph"
 )
 
 type historyLocateResult = history.Matches
 
-// A read-only view of the page's regular history search. The editor, the
-// matching Git result and a requested jump have different lifetimes. In
-// particular, an unfinished draft can still display the previous result,
-// and a complete hit list can still be loading the body of one target.
-type historyLocateState struct {
-	*historyLocateConditions
-	matches                 *historyLocateResult
-	progress                *gitread.HistoryProgress
-	status, action, failure string
-	generation              uint64
-	reading, waitForHits    bool
-}
+// The CLI adapter observes the same values as the native search bar.
+type historyLocateState struct{ history.LocateView }
 
 // The same result supplies both the ordered hits and the row highlights.
 func (p *page) completeLocate(key string) *historyLocateResult {
@@ -31,46 +21,17 @@ func (p *page) completeLocate(key string) *historyLocateResult {
 
 func (p *page) historyLocate() historyLocateState {
 	f := p.timeline.Find()
-	l := historyLocateState{historyLocateConditions: p.resolveLocate(f), reading: p.historyFilter().reading}
-	v := &p.scan
-	if f.Enabled {
-		l.matches, l.generation = p.completeLocate(l.key), v.task.Seq
-	}
-	view := history.LocationProgress{Enabled: f.Enabled, Invalid: l.draftErr != nil, Empty: l.key == "", Canceled: v.tracking.CanceledFor(l.key), Current: p.scanMatches(l.key),
-		HasMatches: l.matches != nil, Pending: v.task.Busy || v.tracking.Pending() != "" || v.tracking.Step() != "", Reading: l.reading, Indexed: p.historyIndex != nil, Problem: v.tracking.Problem(v.task.Err)}
-	status := view.Status()
-	l.status, l.action, l.failure, l.waitForHits = status.Status, status.Action, status.Failure, status.WaitForHits
-	if status.ShowProgress {
-		l.progress = v.tracking.Progress()
-	}
-	return l
+	return historyLocateState{p.scan.tracking.Locate(p.resolveLocate(f), p.historyIndex, p.historyFilter().Reading, history.ScanTask{Generation: p.scan.task.Seq, Busy: p.scan.task.Busy, Error: p.scan.task.Err})}
 }
-
-func (l historyLocateState) incomplete() bool {
-	return l.status != "complete" && l.status != "inactive"
-}
-
-func (l historyLocateState) checkAction(action string) *feature.Rejection {
-	return history.CheckLocateAction(l.status, l.action, action, l.reading)
-}
-
-func (l historyLocateState) canStep(count int) bool {
-	return history.CanStep(l.checkAction("step") == nil, l.waitForHits, count)
-}
-
 func (p *page) canStepHistoryFind() bool {
 	if p.hasComparisonTable() {
-		return p.historyFindResults().Count() > 0
+		return history.LocalStep(p.historyFindResults())
 	}
 	l := p.historyLocate()
-	return l.canStep(p.locateSteps(l).Count())
+	return l.CanStep(p.locateSteps(l).Count())
 }
 func (p *page) locateSteps(l historyLocateState) history.Steps {
-	steps := history.FindSteps(l.matches, l.waitForHits, p.historyIndex)
-	if steps.NeedsLocal() {
-		steps = steps.WithLocal(p.historyFindResults())
-	}
-	return steps
+	return l.Steps(p.historyIndex, p.historyFindResults)
 }
 
 // All entry points use this preparation before publication. Rejection must
@@ -80,51 +41,44 @@ func (p *page) historyLocateAction(args history.Plan, focus navigationFocus, aft
 		return after, nil, err
 	}
 	l := p.historyLocate()
-	if err := l.checkAction(args.Mode); err != nil {
+	plan, err := l.ActionFor(args, p.timeline, after, func(direction string) history.Move { return p.planLocateMove(l, direction) })
+	if err != nil {
 		return after, nil, err
 	}
-	if args.Direction == "" {
-		key := l.key
-		after.Serial++
-		return after, func() {
+	return plan.After, func() {
+		if plan.Reset {
 			p.resetScan()
-			if args.Mode == "cancel" {
-				p.scan.tracking = history.Canceled(key)
+			if plan.Cancel {
+				p.scan.tracking = history.Canceled(plan.Key)
 			}
 			p.historyFindIntent++
 			p.historyFindRevision++
 			p.clearFindReveal()
-		}, nil
-	}
-	move := p.planLocateMove(l, args.Direction)
-	after = move.After(p.timeline, after)
-	return after, func() {
+			return
+		}
 		p.historyFindIntent++
-		p.applyLocateMove(move, focus)
+		p.applyLocateMove(plan.Move, focus)
 	}, nil
 }
 
 func (p *page) planLocateMove(l historyLocateState, direction string) history.Move {
-	move := p.locateSteps(l).Plan(p.timeline.Find().Current, direction)
-	if move.Hit().ID != "" {
-		move = move.At(p.timeline, historyProjection(p).index, p.historyIndex, p.scan.tracking, p.enrich.state)
-	}
-	return move
+	return p.locateSteps(l).ResolveMove(p.timeline, direction, p.historyIndex, p.scan.tracking, p.enrich.state, func() *graph.CommitIndex { return historyProjection(p).Index() })
 }
 
 // Called only after command publication or on delivery of its queued step.
 // A newer direction replaces a pending target, never the reader selection.
 func (p *page) applyLocateMove(move history.Move, focus navigationFocus) {
-	if move.Direction() != "" {
+	d := move.Delivery()
+	if d.Queue {
 		p.ensureLocateScan(p.resolveLocate(p.timeline.Find()))
-		p.scan.tracking, p.scan.moveFocus = p.scan.tracking.WithStep(move.Direction()), focus
-	} else if hit := move.Hit(); hit.ID != "" {
+		p.scan.tracking, p.scan.moveFocus = p.scan.tracking.WithStep(d.Direction), focus
+	} else if d.Replace {
 		p.dropLocateMove()
-		if move.NeedsRead() {
-			p.scan.tracking, p.scan.moveFocus = p.scan.tracking.WithTarget(hit.ID), focus
+		if d.Read {
+			p.scan.tracking, p.scan.moveFocus = p.scan.tracking.WithTarget(d.ID), focus
 		}
-		if hit.Row >= 0 {
-			p.revealFindHit(hit.ID, hit.Row)
+		if d.Reveal {
+			p.revealFindHit(d.ID, d.Row)
 			return
 		}
 	}

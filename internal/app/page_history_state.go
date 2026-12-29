@@ -22,11 +22,11 @@ type historyPageState struct {
 	locateConditions                                          *historyLocateConditions
 	historyFindCache                                          historyFindCache
 	historyFindReveal, historyFindRevision, historyFindIntent uint64
-	historyMatchers                                           historyMatchers
+	historyMatchers                                           history.MatchCache
 
 	historyIndex      *gitread.HistoryIndex
 	loadedFilter      *historyread.LoadedFilter
-	historyProjection historyProjectionState
+	historyProjection history.RowProjection
 
 	graphViewport                                      float32
 	historyReadingVersion, historyGraphReadingVersion  uint64

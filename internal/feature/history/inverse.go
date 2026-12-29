@@ -6,6 +6,7 @@ import (
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature"
 	"xggit/internal/gitread"
+	"xggit/internal/pagekind"
 )
 
 // Inverse owns either the complete filter or only the reference scope.
@@ -69,7 +70,7 @@ func (r Inverse) Requested(current, target Filter) Filter {
 		return target.Clone()
 	}
 	current.ReferenceMode = target.ReferenceMode
-	current.Included, current.Hidden = activeFlags(target.Included), activeFlags(target.Hidden)
+	current.Included, current.Hidden = ActiveFlags(target.Included), ActiveFlags(target.Hidden)
 	return current
 }
 
@@ -83,7 +84,41 @@ func (r Inverse) Install(s State, target Filter) State {
 		s.query = q.Clone()
 		s.follow = q.Follow
 	}
-	s.included, s.hidden = activeFlags(target.Included), activeFlags(target.Hidden)
+	s.included, s.hidden = ActiveFlags(target.Included), ActiveFlags(target.Hidden)
 	s.referenceMode = target.ReferenceMode
 	return s
+}
+
+const UnavailableHistory = "目标历史不可用或正在加载"
+
+func (r Inverse) CheckReplay(s State, p FilterPage, before, after Filter, redo bool) string {
+	expected := after
+	if redo {
+		expected = before
+	}
+	if r.scope {
+		return r.Blocked(s.Baseline(p), expected, s.PageReferences(p.Kind))
+	}
+	return r.Blocked(s.DisplayedFilter(p), expected, s.PageReferences(p.Kind))
+}
+func (r Inverse) BindFilter(t *cmdkernel.Target, f Filter) string {
+	if !r.scope {
+		return cmdkernel.Key(f)
+	}
+	scope := SummarizeScope(f.Included, f.Hidden, f.ReferenceMode)
+	ScopeFact.Set(t, &scope)
+	return scope.Key
+}
+func (r Inverse) Replay(s State, kind pagekind.Kind, before, after Filter, redo bool, batch int, repo *gitread.Repo, refs []gitread.Ref, trees []gitread.Worktree) (Filter, gitread.Query) {
+	target := before
+	if redo {
+		target = after
+	}
+	var tips []string
+	if s.PageReferences(kind) {
+		tips = ReferenceTips(repo, refs, trees, target.ReferenceMode, target.Included, target.Hidden)
+	} else {
+		tips = s.Tips()
+	}
+	return target, r.Query(s, target, tips, batch)
 }

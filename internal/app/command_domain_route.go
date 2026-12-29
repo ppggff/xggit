@@ -4,7 +4,6 @@ package app
 // read, selection and undo coordinators.
 
 import (
-	"context"
 	"fmt"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
@@ -226,7 +225,7 @@ func prepareFeatureIntent[H feature.Host](id string, h H, intent feature.Intent[
 			if err != nil {
 				return nil, err
 			}
-			k, err := cmdkernel.New(context.Background(), cmdkernel.Start{ExecutionID: result.RequestID, CommandID: result.CommandID, Target: v.Target, Guard: v.Guard, Binding: v.Binding})
+			k, err := cmdexec.StartKernel(result, cmdkernel.Start{Target: v.Target, Guard: v.Guard, Binding: v.Binding})
 			if err != nil {
 				return nil, err
 			}

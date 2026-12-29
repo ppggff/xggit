@@ -155,19 +155,24 @@ func (v *arrangement[H]) Apply(h H, e *cmdexec.Execution) error {
 		}
 	}
 	kept, err := h.SaveColumns(e)
-	if err != nil {
-		return fmt.Errorf("列布局已应用，会话保存失败：%w", err)
-	}
-	if !kept {
-		return nil
-	}
-	if h.Commit(e, []cmdkernel.Effect{{Kind: v.table.Command + ".saved", Before: cmdkernel.Target{Owner: guard.Owner}, After: after}}, func() {}) != nil {
-		return fmt.Errorf("列布局保存结算已失效")
-	}
-	return nil
+	return ConfirmColumns(kept, err, func() bool {
+		return h.Commit(e, []cmdkernel.Effect{{Kind: v.table.Command + ".saved", Before: cmdkernel.Target{Owner: guard.Owner}, After: after}}, func() {}) == nil
+	})
 }
 
 func (v ColumnEdit) WithOwner(owner cmdexec.Address) cmdexec.Payload {
 	v.Repository, v.Page = owner.Repository, owner.Page
 	return v
+}
+
+// ConfirmColumns acknowledges only an actual save. A failed write leaves
+// the applied layout in place, so the same command can retry persistence.
+func ConfirmColumns(kept bool, err error, confirm func() bool) error {
+	if err != nil {
+		return fmt.Errorf("列布局已应用，会话保存失败：%w", err)
+	}
+	if kept && !confirm() {
+		return fmt.Errorf("列布局保存结算已失效")
+	}
+	return nil
 }

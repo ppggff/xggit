@@ -23,6 +23,12 @@ func TestFileTreeBoundaryRejectsOwnersExecutorsAndSharedValues(t *testing.T) {
 		{"internal/filetreeview/helper.go", `type Node struct{File *Repo}`, "projection or report leaks authority field"},
 		{"internal/filetreeview/helper.go", `func(s Snapshot)Children(key string)[]string{return s.nodes[key].Children}`, "projection clone missing"},
 
+		{"internal/feature/files/events.go", `func(m Events)Deliver(){m.Dispatch(action)}`, "original source or result guard missing Deliver"},
+		{"internal/feature/files/events.go", `func(s State)AcceptsPose()bool{return true}`, "original source or result guard missing AcceptsPose"},
+		{"internal/feature/files/row_menu.go", `func(s State)RowMenu(){s.Listed(target)}`, "original source or result guard missing RowMenu"},
+		{"internal/app/filetree_host.go", `func(m mountedFileTreeCommands)Filter(){m.submitFiles("files.filter", args)}`, "original source or result guard missing Filter"},
+		{"internal/feature/files/derived.go", `func(q FolderQuery)Current()bool{return q.browsed.Current()}`, "original source or result guard missing Current"},
+		{"internal/feature/files/derived.go", `func(s State)NextFolder(){s.Unread()}`, "original source or result guard missing NextFolder"},
 		{"internal/app/helper.go", `func bypass(p *page){p.files=files.State{}}`, "Page part changes outside its owner"},
 		{"internal/app/helper.go", `func bypass(h filesHost){h.InstallFileList(v)}`, "for a command of its feature only"},
 		{"internal/app/helper.go", `func bypass(h filesHost){h.SetFolderRead(v)}`, "for a command of its feature only"},

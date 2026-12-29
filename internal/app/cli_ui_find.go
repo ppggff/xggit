@@ -14,7 +14,7 @@ type cliUIFindView = cli.FindView[UIHistoryWindow]
 func (a *App) cliUIFindAvailability(s *session, p *page, g cli.Scope, registered bool) string {
 	return g.FindAvailability(registered, a.foregroundPage(s, p), func() cli.FindAccess {
 		return cli.FindAccess{Todo: p.notes.HasList(), Table: p.hasCommitTable(), ContentRead: a.prefs.AutomationContentRead, Unavailable: s.unavailable.Present(),
-			Editable: func() bool { return p.historyFilter().editable }, Modal: a.workspaceModalOpen, Panel: a.commandPanel.Open,
+			Editable: func() bool { return p.historyFilter().Editable }, Modal: a.workspaceModalOpen, Panel: a.commandPanel.Open,
 			Branch: func() string { return p.notes.List().Branch }, Index: func() (bool, string, string) {
 				_, key := a.todoFindProjection(s, p, p.notes.List())
 				return p.collaborationIndex.Ready(), p.collaborationIndex.Key(), key
@@ -29,7 +29,7 @@ func (a *App) cliUIFindView(instance string, s *session, p *page, g cli.Scope, r
 		return v
 	}
 	find := guard.input
-	return v.WithPosition(instance, p.ID(), find, p.notes.HasList(), guard.rows.mode != "", guard.locate.cliLocate(),
+	return v.WithPosition(instance, p.ID(), find, p.notes.HasList(), guard.rows.Mode != "", guard.locate.cliLocate(),
 		func() (int, int) { return p.findInHistoryList(guard.rows, find).Position(find.Current) },
 		func() cli.FindHits {
 			todo := p.todoListValue()
@@ -78,7 +78,7 @@ func (a *App) cliUIFind(req automation.Request, r automation.UIRequest, g cli.Sc
 func (a *App) cliSearchResponse(req automation.Request, s *session, p *page, g cli.Scope, r *automation.UIFindRequest) automation.Response {
 	v := a.cliUIFindView(req.Instance, s, p, g, true)
 	return v.SearchResponse(r, p.notes.HasList() || p.hasComparisonTable(), func() cli.Data { return cliBackground(s, p) },
-		func() cli.FilterView[UIHistoryWindow] { return p.historyFilter().cliFilter(p) }, func() cli.LocateView { return p.historyLocate().cliLocate() })
+		func() cli.FilterView[UIHistoryWindow] { return cliFilter(p.historyFilter(), p) }, func() cli.LocateView { return p.historyLocate().cliLocate() })
 }
 
 func (a *App) cliUIFindResult(req automation.Request, id string, g cli.Scope) automation.Response {

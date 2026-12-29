@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"xggit/internal/feature/history"
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
@@ -223,7 +224,7 @@ func TestLocalSummaryOnFirstOpen(t *testing.T) {
 			p := a.current().current()
 			var windows []int
 			for _, e := range presentationFacts(r, "page.body.ready") {
-				if h := historyWindowFact.In(e.After); h != nil {
+				if h := history.HistoryWindowFact.In(e.After); h != nil {
 					windows = append(windows, h.Loaded)
 				}
 			}
@@ -355,7 +356,7 @@ func TestRemoteSummaryWindowAndFullActions(t *testing.T) {
 	}
 	var windows []int
 	for _, effect := range presentationFacts(r, "page.body.ready") {
-		if h := historyWindowFact.In(effect.After); h != nil {
+		if h := history.HistoryWindowFact.In(effect.After); h != nil {
 			windows = append(windows, h.Loaded)
 		}
 	}

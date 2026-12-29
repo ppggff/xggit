@@ -3,6 +3,7 @@ package app
 import (
 	"slices"
 	"testing"
+	"xggit/internal/pagekind"
 
 	"xggit/internal/automation"
 	"xggit/internal/cmdexec"
@@ -74,7 +75,7 @@ func TestAppliedHistoryRangeNarrowBranch(t *testing.T) {
 			saved := checkpoints.page.Decoded(checkpoints.page.Encoded(capturePage(p)))
 			cold := newPage(p.repo, saved.Title, saved.Kind)
 			applyPageInputs(cold, saved)
-			if q := restoreHistoryQuery(a.current(), cold, saved, 1); !slices.Equal(q.Tips, []string{first}) || pageReferenceScopeValue(cold).Key != scope.Input.Key {
+			if q := restoreHistoryQuery(a.current(), cold, saved, 1); !slices.Equal(q.Tips, []string{first}) || cold.timeline.Scope().Key != scope.Input.Key {
 				t.Fatal("checkpoint collapsed the applied and requested ranges", q.Tips)
 			}
 			if tc.mode == "only" {
@@ -114,7 +115,7 @@ func TestAppliedHistoryRangeFreshTipsAndPaging(t *testing.T) {
 	if index == before || p.CommitID() != second || !p.timeline.More() || p.timeline.Len() != 1 || !slices.Equal(p.timeline.Query().Tips, []string{second}) {
 		t.Fatal("latest failed to install a fresh first page", p.timeline.Query().Tips)
 	}
-	if hasBadge(first) || !hasBadge(second) || !slices.Equal(p.appliedHistoryRange().resolve(a.current(), p.repo).Tips, p.timeline.Query().Tips) {
+	if hasBadge(first) || !hasBadge(second) || !slices.Equal(p.timeline.AppliedRange(p.Kind() == pagekind.File).Resolve(p.repo, a.current().refs, a.current().worktrees).Tips, p.timeline.Query().Tips) {
 		t.Fatal("the selected branch badge and the installed traversal disagree")
 	}
 	readRun(t, a, f.wait, "history.load", historyMenuInput{Mode: "next"})
@@ -316,7 +317,7 @@ func TestAppliedHistoryRangeDetachedAndFixed(t *testing.T) {
 	p := newPage(repo, "history", "history")
 	p.timeline = p.timeline.WithQuery(gitread.Query{Tips: []string{"old"}, Filters: []gitread.HistoryFilter{{Path: "source"}}})
 	p.timeline = p.timeline.WithAppliedFilter(&filterState{ReferenceMode: "selected", Included: map[string]bool{"kept": true, "hidden": true}, Hidden: map[string]bool{"hidden": true}})
-	frozen := p.appliedHistoryRange()
+	frozen := p.timeline.AppliedRange(p.Kind() == pagekind.File)
 	{
 		nextAppliedFilter := p.timeline.AppliedFilter()
 		delete(nextAppliedFilter.Included, "kept")
@@ -332,11 +333,11 @@ func TestAppliedHistoryRangeDetachedAndFixed(t *testing.T) {
 		nextQuery.Filters[0].Path = "draft"
 		p.timeline = p.timeline.WithQuery(nextQuery)
 	}
-	if q := frozen.resolve(s, repo); !slices.Equal(q.Tips, []string{"new"}) || q.Filters[0].Path != "source" {
+	if q := frozen.Resolve(repo, s.refs, s.worktrees); !slices.Equal(q.Tips, []string{"new"}) || q.Filters[0].Path != "source" {
 		t.Fatal("background traversal borrowed mutable page fields", q)
 	}
 	p.installPageState(p.WithKind("file"))
-	if q := p.appliedHistoryRange().resolve(s, repo); !slices.Equal(q.Tips, []string{"old"}) {
+	if q := p.timeline.AppliedRange(p.Kind() == pagekind.File).Resolve(repo, s.refs, s.worktrees); !slices.Equal(q.Tips, []string{"old"}) {
 		t.Fatal("file traversal lost its fixed tip", q.Tips)
 	}
 	p.State, p.timeline = p.WithKind("history"), p.timeline.WithReferenceMode("selected").WithAppliedFilter(nil)
@@ -345,7 +346,7 @@ func TestAppliedHistoryRangeDetachedAndFixed(t *testing.T) {
 		nextIncluded["kept"] = true
 		p.timeline = p.timeline.WithIncluded(nextIncluded)
 	}
-	if q := p.appliedHistoryRange().resolve(s, repo); !slices.Equal(q.Tips, []string{"new"}) {
+	if q := p.timeline.AppliedRange(p.Kind() == pagekind.File).Resolve(repo, s.refs, s.worktrees); !slices.Equal(q.Tips, []string{"new"}) {
 		t.Fatal("legacy range failed to use its saved names", q.Tips)
 	}
 }

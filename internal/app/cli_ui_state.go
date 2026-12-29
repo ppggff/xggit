@@ -32,9 +32,9 @@ func (a *App) cliViewToken(s *session, p *page) string {
 	// changed (a fold, comparison filter, gap read or inspection).
 	rows := cli.ViewRows(p.hasComparisonTable(), hasHistory(p),
 		func() string {
-			return cli.ComparisonRows(p.historyListProjection().key, p.compare.Find(), p.compare.Visiting())
+			return cli.ComparisonRows(p.historyListProjection().Key, p.compare.Find(), p.compare.Visiting())
 		},
-		func() string { return historyReadingRowsToken(p) })
+		func() string { return p.timeline.ReadingRowsToken(p.commandInstance) })
 	return cli.ViewVersion{
 		Scene: a.fileBodyScene(s, p), Document: a.fileBodyDocumentIdentity(p), Preview: p.Preview(),
 		Side: p.displayedReading().Side, Commit: p.CommitID(), Selection: p.timeline.Selected().Revision(), Row: p.timeline.Row(),
@@ -167,7 +167,7 @@ func cliViewFocus(f *cliViewFrame) {
 func cliViewJobs(f *cliViewFrame) {
 	p := f.page
 	f.out.ProjectJobs(f.view.Include, p.hasComparisonTable(), hasHistory(p),
-		func() *UIHistoryWindow { return p.displayedHistory().window(p) },
+		func() *UIHistoryWindow { return p.displayedHistory().Window(p.Kind(), p.timeline, p.historyIndex) },
 		func() (*UIHistoryWindow, string) { return historyWindow(p), p.primaryJob.Result },
 		func() cli.PublicJobs {
 			slots := p.jobRefs(f.owner)
@@ -187,7 +187,7 @@ func cliViewActions(f *cliViewFrame) {
 		func() string { return a.cliShowAvailability(f.scope, f.registered) },
 		func() string { return a.cliMarkSetAvailability(s, p, f.registered) },
 		func() string { return a.cliUIFindAvailability(s, p, f.scope, f.registered) },
-		func() bool { return p.historyFilter().reading })
+		func() bool { return p.historyFilter().Reading })
 }
 
 func cliViewSearch(f *cliViewFrame) {

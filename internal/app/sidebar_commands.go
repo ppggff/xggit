@@ -7,100 +7,61 @@ package app
 
 import (
 	"fmt"
-	"maps"
-	"slices"
 	"xggit/internal/feature"
 	"xggit/internal/feature/sidebar"
+	"xggit/internal/refname"
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
-	"xggit/internal/gitread"
 	"xggit/internal/sessionstate"
 )
 
-type sidebarRowsView struct {
-	collapsed, filterCollapsed map[string]bool
-	filtered                   bool
-}
-
-func (v sidebarRowsView) closed(key string) bool {
-	if v.filtered {
-		return v.filterCollapsed[key]
-	}
-	return v.collapsed[key]
-}
-func (a *App) sideRows(s *session) []sideRow { return a.cachedSidebarRows(s, nil).rows }
-func (a *App) sidebarRowsSnapshot(s *session) ([]sideRow, sidebarRowsView) {
-	cached := a.cachedSidebarRows(s, nil)
-	detached := sidebarRowsView{collapsed: maps.Clone(cached.view.collapsed), filterCollapsed: maps.Clone(cached.view.filterCollapsed), filtered: cached.view.filtered}
-	return slices.Clone(cached.rows), detached
-}
-
-type sidebarRowsProjection struct {
-	labelFocus map[int]int
-	key        string
-	rows       []sideRow
-	view       sidebarRowsView
+func (a *App) sidebarRowsSnapshot(s *session) ([]sideRow, sidebar.Folds) {
+	return a.cachedSidebarRows(s, nil).Snapshot()
 }
 
 // A workspace observation supplies the repository snapshot once for all its
 // pages. Independent callers pass nil and check the live refs on every query.
-func (a *App) cachedSidebarRows(s *session, refs *sessionReferences) sidebarRowsProjection {
+func (a *App) cachedSidebarRows(s *session, refs *sessionReferences) sidebar.Projection {
 	if s == nil || s.current() == nil {
-		return sidebarRowsProjection{}
+		return sidebar.Projection{}
 	}
 	if refs == nil {
 		refs = s.referenceLookup()
 	}
-	// sidebarAllows also depends on whether this page follows the whole
-	// reference set, a selection or a fixed revision.
-	var scope any
-	switch s.current().sidebar.Scope() {
-	case "仅引用":
-		scope = s.current().membership.Visible()
-	case "选定引用":
-		if s.current().dynamicReferences() {
-			scope = s.current().timeline.ReferenceMode()
-		}
+	result := a.sidebarSource(s).Project(s.current().sidebarRowsProjection, refs.token, s.current().repo, a.prefs.HashLength, func() ([]sideRow, sidebar.State) {
+		view := detachedSidebarContext(s)
+		rows := a.buildSidebarRows(&view, a.sortedRefs(s))
+		return rows, view.current().sidebar
+	})
+	if s.current().sidebarRowsProjection.Key() != result.Key() {
+		s.current().sidebarRowsProjection = result
 	}
-	key := cmdkernel.Key([]any{refs.token, s.current().repo.Path, s.current().repo.Head, s.current().repo.Branch, s.current().repo.Capability(gitread.CapWorkingTree).Available,
-		s.current().sidebar.WithCursor(""), // a move of the cursor keeps the rows
-		s.current().timeline.Included(), s.current().timeline.Hidden(), scope, a.prefs.Stars[s.repo.Identity()], a.prefs.Recent[s.repo.Identity()],
-		s.stashes, s.modules, a.prefs.HashLength})
-	if cached := s.current().sidebarRowsProjection; cached.key == key {
-		return cached
-	}
-	view := detachedSidebarContext(s)
-	rows := a.buildSidebarRows(&view, a.sortedRefs(s))
-	s.current().sidebarRowsProjection = sidebarRowsProjection{key: key, rows: rows, labelFocus: sidebar.BranchLabelFocus(rows, s.current().sidebar.Filter()), view: sidebarRowsView{collapsed: view.current().sidebar.Collapsed(), filterCollapsed: view.current().sidebar.FilterCollapsed(), filtered: s.current().sidebar.Filter() != ""}}
-	return s.current().sidebarRowsProjection
+	return result
 }
-func (a *App) sidebarContainerRows(s *session, rows []sideRow, view sidebarRowsView) []sideRow {
+func (a *App) sidebarContainerRows(s *session, rows []sideRow, view sidebar.Folds) []sideRow {
 	expanded := detachedSidebarContext(s)
-	expanded.current().sidebar = expanded.current().sidebar.OpeningAll(rows, view.collapsed)
+	expanded.current().sidebar = expanded.current().sidebar.OpeningAll(rows, view.Collapsed)
 	return a.buildSidebarRows(&expanded, a.sortedRefs(s))
 }
-func (a *App) sidebarProjectionToken(s *session) string {
-	return a.sidebarTokenForRows(s, a.cachedSidebarRows(s, nil).key)
+func (a *App) sidebarBinding(s *session, p *page) sidebar.Binding {
+	if s == nil || p == nil {
+		return sidebar.Binding{}
+	}
+	return sidebar.Binding{Run: a.commands.run, Epoch: s.commandEpoch, Instance: p.commandInstance, Mount: fmt.Sprintf("%p:%p", s, p), Repository: p.repo, Cursor: p.sidebar.Cursor()}
 }
-func (a *App) sidebarTokenForRows(s *session, rowsKey string) string {
+func (a *App) sidebarProjectionToken(s *session) string {
 	if s == nil {
 		return ""
 	}
-	return a.sidebarPageTokenForRows(s, s.current(), rowsKey)
-}
-func (a *App) sidebarPageTokenForRows(s *session, p *page, rowsKey string) string {
-	if s == nil || p == nil {
-		return ""
-	}
-	return cmdkernel.Key([]any{a.commands.run, s.commandEpoch, fmt.Sprintf("%p:%p", s, p), p.commandInstance, p.repo.Identity(), p.repo.Path, p.repo.Head, rowsKey, p.sidebar.Cursor()})
+	return a.cachedSidebarRows(s, nil).Token(a.sidebarBinding(s, s.current()))
 }
 func (a *App) sidebarPageToken(s *session, p *page) string {
 	if s == nil || p == nil {
 		return ""
 	}
 	context := sidebarContext(s, p)
-	return a.sidebarPageTokenForRows(s, p, a.cachedSidebarRows(&context, nil).key)
+	return a.cachedSidebarRows(&context, nil).Token(a.sidebarBinding(s, p))
 }
 
 type sidebarInteractionIntent struct {
@@ -126,29 +87,20 @@ func (a *App) resolveSidebarInteraction(s *session, target *page, foreground boo
 	}
 	context := sidebarContext(s, target)
 	s = &context
-	if s.commandEpoch == 0 {
-		return nil, fmt.Errorf("缺少正式侧栏仓库身份")
-	}
-	if s.repo == nil || s.unavailable.Present() {
-		return nil, fmt.Errorf("仓库暂不可用，请重试")
-	}
-	if token != "" && token != a.sidebarPageToken(owner, target) {
-		return nil, fmt.Errorf("侧栏视图已变化，请重新查询")
-	}
-	if a.resume == nil || a.resume.blocked || a.resume.store == nil {
-		return nil, fmt.Errorf("会话状态存储不可用，侧栏状态已保留")
-	}
-	rows, view := a.sidebarRowsSnapshot(s)
-	projected := s.current().sidebar.WithCollapsed(view.collapsed).WithFilterCollapsed(view.filterCollapsed)
-	var containers []sideRow
-	if expanded != nil && key == "" {
-		containers = a.sidebarContainerRows(s, rows, view)
-	}
-	plan, err := projected.Prepare(direction, key, expanded, rows, containers, func(next sidebar.State) []sideRow {
-		candidate := detachedSidebarContext(s)
-		candidate.current().sidebar = next
-		nextRows, _ := a.sidebarRowsSnapshot(&candidate)
-		return nextRows
+	request := sidebar.Request{Direction: direction, Key: key, Token: token, Expanded: expanded}
+	plan, err := request.Plan(s.current().sidebar, sidebar.Environment{
+		Epoch: s.commandEpoch, Available: s.repo != nil && !s.unavailable.Present(), Writable: a.resume != nil && !a.resume.blocked && a.resume.store != nil,
+		Token:    func() string { return a.sidebarPageToken(owner, target) },
+		Snapshot: func() ([]sidebar.Row, sidebar.Folds) { return a.sidebarRowsSnapshot(s) },
+		Containers: func(rows []sidebar.Row, view sidebar.Folds) []sidebar.Row {
+			return a.sidebarContainerRows(s, rows, view)
+		},
+		Project: func(next sidebar.State) []sidebar.Row {
+			candidate := detachedSidebarContext(s)
+			candidate.current().sidebar = next
+			nextRows, _ := a.sidebarRowsSnapshot(&candidate)
+			return nextRows
+		},
 	})
 	if err != nil {
 		return nil, err
@@ -195,25 +147,17 @@ func (a *App) applySidebarInteraction(e *cmdexec.Execution) error {
 	return nil
 }
 
-func sidebarEffectiveCursor(rows []sideRow, key string) string {
-	return sidebar.EffectiveCursor(rows, key)
-}
-func sidebarCursorIndex(rows []sideRow, key string) int { return sidebar.CursorIndex(rows, key) }
-func sidebarRowKey(row sideRow) string                  { return sidebar.RowKey(row) }
-func sidebarKeyMatches(row sideRow, key string) bool    { return sidebar.KeyMatches(row, key) }
-func (a *App) validateSidebarNavigation(args sidebar.Navigate) error {
-	if a.workspaceModalOpen() {
-		return fmt.Errorf("请先关闭当前面板")
-	}
+func (a *App) sidebarFront() sidebar.Front {
 	s := a.current()
-	if a.closing || s == nil || s.current() == nil || args.Page != "" && args.Page != s.current().ID() || s.commandEpoch == 0 || s.repo == nil || s.unavailable.Present() || args.Repository != "" && !a.catalogSessionMatches(s, args.Repository) {
-		return fmt.Errorf("侧栏仓库已变化，请重新选择")
+	front := sidebar.Front{Covered: a.workspaceModalOpen(), Closing: a.closing, Window: a.win != nil || a.uiPost != nil}
+	if s != nil && s.current() != nil {
+		front.Present, front.Page, front.Unavailable = true, s.current().ID(), s.repo == nil || s.unavailable.Present()
+		front.Binding = a.sidebarBinding(s, s.current())
+		front.RepositoryMatches = func(id string) bool { return a.catalogSessionMatches(s, id) }
+		front.Project = func() sidebar.Projection { return a.cachedSidebarRows(s, nil) }
+		front.HasHistory = func(target string) bool { return refname.HasHistory(s.refs, target) }
 	}
-	if args.ProjectionToken != "" && args.ProjectionToken != a.sidebarProjectionToken(s) {
-		return fmt.Errorf("侧栏视图已变化，请重新查询")
-	}
-	rows, _ := a.sidebarRowsSnapshot(s)
-	return (sidebar.Navigate{Direction: args.Direction, Target: args.Target}).Validate(rows, s.current().sidebar.Cursor(), a.win != nil || a.uiPost != nil)
+	return front
 }
 
 func (a *App) coordinateSidebar(v *sidebarInteractionIntent, err error) (feature.Intent[sidebar.Host], error) {

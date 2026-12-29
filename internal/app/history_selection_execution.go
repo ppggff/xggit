@@ -6,6 +6,7 @@ package app
 import (
 	"fmt"
 	"xggit/internal/feature"
+	"xggit/internal/feature/history"
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
@@ -56,14 +57,7 @@ func (a *App) applySelectedCommitState(p *page, c gitread.Commit) {
 	a.revealGraphLane(p)
 	p.installPageState(p.WithCommit(c).WithMode(0).WithSide(0).WithScope(""))
 	p.installDetailState(p.info.WithParent(0))
-	old := p.repo.EmptyTree
-	if len(c.Parents) > 0 {
-		old = c.Parents[0]
-	}
-	if c.Shallow {
-		old = ""
-	}
-	p.installPageState(p.WithComparison(gitread.Comparison{Old: old, New: c.OID}))
+	p.installPageState(p.WithComparison(history.ComparisonFor(c, p.repo.EmptyTree)))
 }
 
 func (a *App) applyHistorySelection(e *cmdexec.Execution, intent *historySelectionIntent) error {
@@ -79,7 +73,8 @@ func (a *App) applyHistorySelection(e *cmdexec.Execution, intent *historySelecti
 	if locateOf(e) == nil {
 		p.stopLocationRead()
 	}
-	if intent.reuse == nil && !intent.ready {
+	plan := intent.choice.Detail(intent.ready, intent.reuse != nil, intent.reveal)
+	if plan.StopPrevious {
 		p.stopDetailRead()
 		p.stopStatsRead()
 		p.stopFileRead()
@@ -89,30 +84,29 @@ func (a *App) applyHistorySelection(e *cmdexec.Execution, intent *historySelecti
 	swap := func() cmdkernel.StateToken {
 		p.endVisit()
 		p.timeline = p.timeline.WithChoice(intent.choice)
-		if intent.reveal && intent.choice.Row() >= 0 {
-			p.revealHistoryRow(intent.choice.Row(), ui.Center)
+		if plan.Reveal {
+			p.revealHistoryRow(plan.Row, ui.Center)
 		}
-		switch len(intent.chosen) {
-		case 1:
-			if intent.ready || intent.reuse != nil {
-				a.revealGraphLane(p)
-			} else {
-				a.applySelectedCommitState(p, intent.chosen[0])
-			}
-		case 2:
-			p.installPageState(p.WithCommit(intent.chosen[0]).WithMode(0).WithScope("").WithComparison(gitread.Comparison{Old: intent.chosen[1].OID, New: intent.chosen[0].OID}))
-			p.installComparisonState(p.compare.WithEnds([2]gitread.Commit{intent.chosen[1], intent.chosen[0]}))
+		switch plan.Action {
+		case history.RevealDetail:
+			a.revealGraphLane(p)
+		case history.SelectCommit:
+			a.applySelectedCommitState(p, intent.chosen[0])
+		case history.CompareCommits:
+			comparison, ends := history.ComparisonPair(intent.chosen[0], intent.chosen[1])
+			p.installPageState(p.WithCommit(intent.chosen[0]).WithMode(0).WithScope("").WithComparison(comparison))
+			p.installComparisonState(p.compare.WithEnds(ends))
 		default:
 			p.clearCommitDetailsState("请选择一个或两个提交")
 		}
-		if len(intent.chosen) != 2 {
+		if plan.Action != history.CompareCommits {
 			p.installComparisonState(p.compare.WithOnly(false))
 		}
-		if intent.reuse != nil {
+		if plan.Reuse {
 			// The running read already waits for this very selection.
 			p.installPendingDetail(p.detail.ChangeSelection())
 		} else {
-			p.installPendingDetail(p.detail.Retarget(len(intent.chosen) > 0 && !intent.ready))
+			p.installPendingDetail(p.detail.Retarget(plan.Read))
 		}
 		return a.uiStateToken()
 	}
@@ -136,7 +130,7 @@ func (a *App) applyHistorySelection(e *cmdexec.Execution, intent *historySelecti
 		}
 		return err
 	}
-	if len(intent.chosen) > 0 && !intent.ready {
+	if plan.Read {
 		a.readCommandDetail(e, p)
 	}
 	return nil

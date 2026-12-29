@@ -5,7 +5,7 @@ package app
 import (
 	"errors"
 	"fmt"
-	"xggit/internal/cmdexec"
+	"xggit/internal/feature/navigator"
 	"xggit/internal/navigationui"
 	"xggit/internal/navigationview"
 
@@ -56,49 +56,22 @@ func (a *App) consumeNavigatorReport(frame navigationFrame, report navigationui.
 	}
 	*n = n.Presented(report.Reading.Position, report.FocusConsumed)
 	expected := frame.token
-	ownInput, ownSelection := false, false
+	var sequence navigator.ReportSequence
 	for _, action := range report.Actions {
 		if !a.navigatorFrameValid(frame) || a.navigatorToken() != expected || action.Scene != frame.scene || action.Token != frame.token {
 			return errStaleNavigatorEvent
 		}
-		if action.Source != "button" && action.Source != "shortcut" && action.Source != "menu" && action.Source != "internal" && action.Source != "palette" {
-			return fmt.Errorf("未知跳转事件来源")
+		step, err := sequence.Interpret(navigator.Event{Kind: action.Kind, Source: action.Source, Value: action.Value, Target: action.Target, Direction: action.Direction}, expected, n.SelectedID())
+		if err != nil {
+			return err
 		}
-		id := ""
-		args := navigatorInput{}
-		continued := false
-		switch action.Kind {
-		case navigationview.Input:
-			id = "navigation.input"
-			args.Query = cmdexec.Text(action.Value)
-			args.ProjectionToken = expected
-			continued, ownInput = true, true
-		case navigationview.Category:
-			id = "navigation.input"
-			args.Category = action.Value
-			args.ProjectionToken = expected
-		case navigationview.Select:
-			continued, ownSelection = true, true
-			if action.Target != "" && action.Target == n.SelectedID() {
-				continue
-			}
-			id = "navigation.select"
-			args.Target, args.Direction, args.ProjectionToken = action.Target, action.Direction, expected
-		case navigationview.Close:
-			id = "panel.close"
-			args.Panel = "navigator"
-		case navigationview.Activate, navigationview.Submit:
+		if step.Skip {
+			continue
+		}
+		if step.Activate {
 			candidate, ok := frame.candidates[action.Target]
 			if action.Kind == navigationview.Submit {
-				target := v.Selected
-				if ownInput || ownSelection {
-					target = n.Row()
-				}
-				if ownInput && target >= 0 && target < n.Count() {
-					candidate, ok = n.Candidate(target), true
-				} else if target >= 0 && target < len(v.Rows) {
-					candidate, ok = frame.candidates[v.Rows[target].ID]
-				}
+				candidate, ok = n.ResolveSubmit(sequence, &v, frame.candidates, candidate, ok)
 			}
 			if !ok {
 				return errStaleNavigatorEvent
@@ -108,7 +81,8 @@ func (a *App) consumeNavigatorReport(frame navigationFrame, report navigationui.
 				return fmt.Errorf("%s", n.Err())
 			}
 			return nil
-		case navigationview.MenuAction:
+		}
+		if step.UsesMenu {
 			plan := frame.menus[action.Target]
 			if !a.navigationMenuValid(plan) {
 				return errStaleNavigatorEvent
@@ -123,14 +97,12 @@ func (a *App) consumeNavigatorReport(frame navigationFrame, report navigationui.
 				return fmt.Errorf("%s", result.Error.Message)
 			}
 			return nil
-		default:
-			return fmt.Errorf("未知跳转意图")
 		}
-		result := a.invokeCommand(id, action.Source, args)
+		result := a.invokeCommand(step.ID, action.Source, step.Input)
 		if result.Error != nil {
 			return fmt.Errorf("%s", result.Error.Message)
 		}
-		if !continued || result.Status != "completed" {
+		if !step.Continue || result.Status != "completed" {
 			return nil
 		}
 		expected = a.navigatorToken()
@@ -154,12 +126,4 @@ func (a *App) paletteView(c *ui.Context) {
 	}
 }
 
-type navigatorInput struct {
-	cmdexec.Empty
-	ProjectionToken string  `json:"projectionToken,omitempty"`
-	Category        string  `json:"category,omitempty"`
-	Direction       string  `json:"direction,omitempty"`
-	Target          string  `json:"target,omitempty"`
-	Query           *string `json:"query,omitempty"`
-	Panel           string  `json:"panel,omitempty"`
-}
+type navigatorInput = navigator.EventInput

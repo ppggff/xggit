@@ -255,7 +255,7 @@ func TestFocusUpdatesTheCurrentVisitOnly(t *testing.T) {
 	s.navigation = pushVisit(s.navigation, navigationSnapshot(p))
 	p.timeline = p.timeline.WithMore(!p.timeline.More())
 	r := a.invokeCommand("ui.focus", "test", panelExample{Page: p.ID(), Target: "content"})
-	if r.Status != "completed" || s.navigation.Len() != 1 || s.navigation.At(0).more != p.timeline.More() {
+	if r.Status != "completed" || s.navigation.Len() != 1 || s.navigation.At(0).More != p.timeline.More() {
 		t.Fatal(r, s.navigation)
 	}
 }

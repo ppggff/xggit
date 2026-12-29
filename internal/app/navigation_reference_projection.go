@@ -4,14 +4,11 @@ package app
 // displayed on a commit.
 
 import (
+	"xggit/internal/feature/sidebar"
 	"xggit/internal/navigationview"
 	"xggit/internal/refname"
 )
 
 func (a *App) badgeNavigationItems(plan *navigationMenuPlan, badge refname.Badge) []navigationview.MenuItem {
-	local := a.navigationReferenceMenu(plan, sideRow{Kind: badge.Kind, Target: badge.Target, Path: badge.Path, Label: badge.Label})
-	if badge.Upstream == "" {
-		return local
-	}
-	return []navigationview.MenuItem{{Label: badge.Label, Children: local}, {Label: refname.Label(badge.Upstream), Children: a.navigationReferenceMenu(plan, sideRow{Kind: "remote", Target: badge.Upstream, Label: refname.Label(badge.Upstream)})}}
+	return sidebar.BadgeItems(badge, func(row sideRow) []navigationview.MenuItem { return a.navigationReferenceMenu(plan, row) })
 }

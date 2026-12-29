@@ -4,10 +4,9 @@ package app
 // positions.
 
 import (
-	"fmt"
-	"math"
 	"slices"
 	"xggit/internal/feature"
+	"xggit/internal/feature/history"
 
 	"xggit/internal/historyui"
 	"xggit/internal/stdwidgets"
@@ -20,12 +19,7 @@ import (
 // Native history lists belong to historyui. Pages retain only durable scalar
 // reading values and explicit reveal requests, installed without user commands.
 func (p *historyPageState) restoreHistoryPosition(position stdwidgets.ListPosition) {
-	if math.IsNaN(position.Offset) || math.IsInf(position.Offset, 0) {
-		position.Offset = 0
-	}
-	position.Row = max(0, position.Row)
-	position.Offset = max(0, position.Offset)
-	p.timeline = p.timeline.WithPosition(position)
+	p.timeline = p.timeline.WithPosition(history.RestorePosition(position))
 	p.historyReadingVersion++
 	p.historyRevealSerial++
 	p.historyRevealIndex = -1
@@ -61,7 +55,7 @@ func (p *page) historyComponentPose() (historyui.Report, bool) {
 		return historyui.Report{}, false
 	}
 	report, ok := p.historySource.native.Read()
-	if !ok || report.Scene != p.historySource.scene || report.Rows != historyReadingRowsToken(p) || p.timeline.Visible() == 0 && p.restoreUnfinished() {
+	if !ok || report.Scene != p.historySource.scene || report.Rows != p.timeline.ReadingRowsToken(p.commandInstance) || p.timeline.Visible() == 0 && p.restoreUnfinished() {
 		return historyui.Report{}, false
 	}
 	if report.Reading.Position.Row < 0 || !viewstate.ValidCoordinate(report.Reading.Position.Offset) || !viewstate.ValidCoordinate(float64(report.Reading.GraphX)) || !viewstate.ValidCoordinate(float64(report.Reading.ConditionX)) || !viewstate.ValidCoordinate(float64(report.Reading.ConditionY)) {
@@ -70,10 +64,6 @@ func (p *page) historyComponentPose() (historyui.Report, bool) {
 	return report, true
 }
 
-func historyReadingRowsToken(p *page) string {
-	rows := p.timeline.RowsKey()
-	return fmt.Sprintf("history-rows:%d:%s:%d", p.commandInstance, rows, p.timeline.Visible())
-}
 func (p *page) historyViewportPosition() stdwidgets.ListPosition {
 	if native, ok := p.historyComponentPose(); ok && native.Reading.Version == p.historyReadingVersion {
 		return native.Reading.Position
@@ -91,15 +81,7 @@ func (p *page) captureHistoryComponentPose() {
 	if !ok {
 		return
 	}
-	if native.Reading.Version == p.historyReadingVersion {
-		p.timeline = p.timeline.WithPosition(native.Reading.Position)
-	}
-	if native.Reading.GraphVersion == p.historyGraphReadingVersion {
-		p.timeline = p.timeline.WithGraphX(native.Reading.GraphX)
-	}
-	if native.Reading.ConditionVersion == p.historyConditionReadingVersion {
-		p.timeline = p.timeline.WithConditionX(native.Reading.ConditionX).WithConditionY(native.Reading.ConditionY)
-	}
+	p.timeline = p.timeline.WithFinalPose(native.Reading, history.ReadingVersions{List: p.historyReadingVersion, Graph: p.historyGraphReadingVersion, Conditions: p.historyConditionReadingVersion})
 }
 
 func historyTop(p *page) listTop {
@@ -107,5 +89,9 @@ func historyTop(p *page) listTop {
 		move: func() { p.restoreHistoryPosition(stdwidgets.ListPosition{}) }}
 }
 
-func (p *page) revealFirstCommit()   { p.revealHistoryRow(0, ui.Start) }
-func (p *page) revealVisitedCommit() { p.revealHistoryRow(p.timeline.Row(), 0) }
+func (p *page) revealFirstCommit() { p.revealHistoryRow(0, ui.Start) }
+func (p *page) revealVisitedCommit() {
+	if row, ok := p.timeline.VisitedRow(); ok {
+		p.revealHistoryRow(row, 0)
+	}
+}

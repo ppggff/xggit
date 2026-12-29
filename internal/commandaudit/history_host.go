@@ -7,6 +7,31 @@ import (
 )
 
 func historyHostSource(r *Report, rel string, file *ast.File) {
+	if rel == "internal/feature/history/events.go" {
+		historyCommandGuards(r, rel, file, map[string][]string{
+			"Interpret":       {`action.Source != "button" && action.Source != "menu" && action.Source != "shortcut" && action.Source != "internal"`, `if _, ok := model.Index(action.Target); !ok || action.Name != "hash" && action.Name != "message"`, `if _, ok := model.Index(action.Target); !ok || meta.ComparisonView == "" && cursor() != action.Target`, `if _, ok := model.Index(action.Target); !ok {`, "args.ProjectionToken = meta.Projection", "return EventPlan{Registered: true}, nil"},
+			"RegisteredInput": {`id == "history.search"`, "action.Key == meta.Search.Key", `ownFilterDraft && id == "history.filter.add"`, "draft.Filter()"},
+			"ConfirmedFocus":  {"consumed == 0 || consumed != meta.FocusSerial || serial != consumed", "return current == expected"},
+		})
+		return
+	}
+	if rel == "internal/feature/history/menu.go" {
+		historyCommandGuards(r, rel, file, map[string][]string{
+			"OfferMenu":     {`!item.Disabled && item.Key != "" && item.Key != historyview.HistoryColumnsMenuKey`, `keys[item.Key] = item.InputValue != ""`, "collect(item.Children)", "collect(items)"},
+			"Entry":         {"input, permitted = s.keys[key]"},
+			"Matches":       {"return s.token == token && s.selection == selection()"},
+			"ResolveChoice": {"input && choice.Key == historyview.GraphSpacingInputKey", "GraphSpacing(choice.Value, tr)", `else if choice.Value != ""`, "ok = false", "if !ok"},
+		})
+		return
+	}
+	if rel == "internal/feature/history/acknowledgement.go" {
+		historyAcknowledgementSource(r, rel, file)
+		return
+	}
+	if rel == "internal/feature/history/pose.go" {
+		historyPoseSource(r, rel, file)
+		return
+	}
 	if rel == "internal/feature/history/resume.go" {
 		for _, d := range file.Decls {
 			fn, ok := d.(*ast.FuncDecl)
@@ -62,15 +87,18 @@ func historyHostSource(r *Report, rel string, file *ast.File) {
 		body := nodePublicationText(fn.Body)
 		required := map[string][]string{
 			"bindHistoryCommands":            {"historycommand.Bind(bridge.selectIntent, bridge.describeMenu, bridge.chooseMenu)"},
-			"installHistoryComponentReading": {"!a.historyFrameValid(frame)", "report.Scene != frame.scene", "reading.Rows != historyReadingRowsToken(p)", "reading.Version == p.historyReadingVersion", "viewstate.ValidCoordinate(position.Offset)", "reading.GraphVersion == p.historyGraphReadingVersion", "reading.ConditionVersion == p.historyConditionReadingVersion"},
+			"installHistoryComponentReading": {"!a.historyFrameValid(frame)", "report.Scene != frame.scene", "reading.Rows != p.timeline.ReadingRowsToken(p.commandInstance)", "reading.Rows != model.Reading.Rows", "historyProjectionToken(p) != model.Projection", "List: p.historyReadingVersion", "Graph: p.historyGraphReadingVersion", "Conditions: p.historyConditionReadingVersion", `versions.Accept(model.Reading, reading, frame.model.Count(), model.ComparisonView != "", report.GraphViewport, p.historyFindReveal, p.historyRevealSerial)`, "if accepted.List", "if accepted.Graph", "if accepted.Conditions", "if accepted.Reveal", "if accepted.Viewport"},
 			"historyFrameValid":              {"a.current() == frame.owner", "frame.owner.commandEpoch == frame.epoch", "frame.owner.current() == frame.page", "frame.page.commandInstance == frame.instance", "a.commandRun() == frame.run"},
-			"selectIntent":                   {"!b.valid()", "intent.Projection != historyProjectionToken(b.frame.page)", "intent.Base != historySelectionToken(b.frame.page)", `ID: "history.select"`, `effect.Kind == "history.selection.applied"`, `effect.After.SelectionKey == historySelectionToken(b.frame.page)`},
-			"chooseMenu":                     {"scope.keys[choice.Key]", "!permitted", "!b.valid()", "scope.token != b.expected", "scope.selection != historySelectionToken(b.frame.page)", "b.app.navigationMenuValid(b.frame.plan)", "b.frame.plan.requests[choice.Key]", "input && choice.Key == historyview.GraphSpacingInputKey", "b.app.graphSpacingValue(choice.Value)", "b.app.ExecuteUICommand(request)"},
-			"consumeHistoryReport":           {"report.Scene != frame.scene", "a.verifyHistoryMenuResult(frame, report.MenuResult)", "bridge.selectionAcknowledged(report.Selection, report.SelectionResult)", "!bridge.valid()", "action.Scene != frame.scene", "action.Token != frame.token", "frame.plan.requests[action.Key]"},
-			"selectionAcknowledged":          {"result.Sequence != intent.Sequence", "result.Proposal != cmdkernel.Key(intent)", "hmac.Equal"},
+			"selectIntent":                   {`intent.Source != "button" && intent.Source != "menu"`, "!b.valid()", "intent.Sequence == 0", "intent.Projection != historyProjectionToken(b.frame.page)", "intent.Base != historySelectionToken(b.frame.page)", "b.selections[intent.Sequence]", "history.SelectionArgs(intent)", "args.Repository, args.Page = b.frame.ownerKey, b.frame.page.ID()", `ID: "history.select"`, "history.SelectionReceipt(intent.Sequence, executed,", "return historySelectionToken(b.frame.page)", "return b.app.historyFrameValid(b.frame)", "return b.finishSelection(intent, result)"},
+			"describeMenu":                   {"!b.valid()", "b.frame.rows.Index(request.Row)", "history.ColumnItems(", "b.scopes[scope] = history.OfferMenu(b.expected, historySelectionToken(b.frame.page), items)"},
+			"chooseMenu":                     {"b.scopes[choice.Scope]", "scope.Entry(choice.Key)", "!ok || !permitted || !b.valid()", "!scope.Matches(b.expected,", "return historySelectionToken(b.frame.page)", "b.app.navigationMenuValid(b.frame.plan)", "b.frame.plan.requests[choice.Key]", "history.ResolveChoice(choice, input, ok, b.app.tr)", "delete(b.scopes, choice.Scope)", `ID: "history.graph.spacing"`, "b.app.ExecuteUICommand(request)"},
+			"consumeHistoryReport":           {"report.Scene != frame.scene", "a.historyProofs.VerifyMenu(frame.proofSource(), report.MenuResult)", "bridge.app.historyProofs.VerifySelection(bridge.frame.proofSource(), report.Selection, report.SelectionResult)", "!bridge.valid()", "action.Scene != frame.scene", "action.Token != frame.token", "frame.plan.requests[action.Key]", "history.RecognizesInput(&meta, input.Key)", "history.ConfirmedFocus(&meta, report.FocusConsumed, frame.page.historyFocusSerial, frame.page.timeline.ConditionFocus())", "event.Interpret(&meta, &frame.model, frame.page.timeline.Cursor)", "if plan.Registered", "!a.navigationMenuValid(frame.plan)", "event.RegisteredInput(request.ID, &meta, frame.page.timeline.Draft(), ownFilterDraft)", "plan.Input.Repository, plan.Input.Page = frame.ownerKey, frame.page.ID()", "request.Source = action.Source", "a.ExecuteUICommand(request)"},
+			"finishSelection":                {"b.app.historyProofs.Selection(b.frame.proofSource(), intent, result)", "b.selections[intent.Sequence] = result"},
+			"menuResult":                     {"b.app.historyProofs.SignMenu(b.frame.proofSource(), result)"},
+			"proofSource":                    {"frame.run, frame.owner, frame.epoch, frame.page, frame.instance, frame.scene"},
 		}
 		if rel == "internal/app/history_reading.go" && fn.Name.Name == "historyComponentPose" {
-			for _, guard := range []string{"p.historySource.owner != p", "p.historySource.native.Read()", "report.Scene != p.historySource.scene", "report.Rows != historyReadingRowsToken(p)", "p.timeline.Visible() == 0", "viewstate.ValidCoordinate"} {
+			for _, guard := range []string{"p.historySource.owner != p", "p.historySource.native.Read()", "report.Scene != p.historySource.scene", "report.Rows != p.timeline.ReadingRowsToken(p.commandInstance)", "p.timeline.Visible() == 0", "viewstate.ValidCoordinate"} {
 				if !strings.Contains(body, guard) {
 					issue("snapshot primitive source guard missing")
 				}
@@ -94,7 +122,8 @@ func historyHostSource(r *Report, rel string, file *ast.File) {
 			}
 		}
 		if rel == "internal/app/history_reading.go" && fn.Name.Name == "captureHistoryComponentPose" {
-			for _, guard := range []string{"p.historyComponentPose()", "native.Reading.Version == p.historyReadingVersion", "native.Reading.GraphVersion == p.historyGraphReadingVersion", "native.Reading.ConditionVersion == p.historyConditionReadingVersion"} {
+			const released = "p.timeline.WithFinalPose(native.Reading, history.ReadingVersions{List: p.historyReadingVersion, Graph: p.historyGraphReadingVersion, Conditions: p.historyConditionReadingVersion})"
+			for _, guard := range []string{"p.historyComponentPose()", "p.timeline = " + released} {
 				if !strings.Contains(body, guard) {
 					issue("release primitive version guard missing")
 				}
@@ -104,16 +133,12 @@ func historyHostSource(r *Report, rel string, file *ast.File) {
 				case *ast.AssignStmt:
 					for _, lhs := range x.Lhs {
 						text := nodePublicationText(lhs)
-						if strings.HasPrefix(text, "p.") && !slices.Contains([]string{
-							"p.timeline = p.timeline.WithPosition(native.Reading.Position)",
-							"p.timeline = p.timeline.WithGraphX(native.Reading.GraphX)",
-							"p.timeline = p.timeline.WithConditionX(native.Reading.ConditionX).WithConditionY(native.Reading.ConditionY)",
-						}, nodePublicationText(x)) {
+						if strings.HasPrefix(text, "p.") && nodePublicationText(x) != "p.timeline = "+released {
 							issue("release primitive writes business state")
 						}
 					}
 				case *ast.CallExpr:
-					if !slices.Contains([]string{"p.historyComponentPose()", "p.timeline.WithPosition(native.Reading.Position)", "p.timeline.WithGraphX(native.Reading.GraphX)", "p.timeline.WithConditionX(native.Reading.ConditionX)", "p.timeline.WithConditionX(native.Reading.ConditionX).WithConditionY(native.Reading.ConditionY)"}, nodePublicationText(x)) {
+					if !slices.Contains([]string{"p.historyComponentPose()", released}, nodePublicationText(x)) {
 						issue("release primitive calls unbounded helper")
 					}
 				case *ast.FuncLit, *ast.GoStmt:
@@ -202,5 +227,81 @@ func historyCommandSource(r *Report, rel string, file *ast.File) {
 			}
 			return true
 		})
+	}
+}
+
+// Only these primitive assignments may cross a history scene release.
+// Check guards and values here even if the host still uses the approved call.
+func historyPoseSource(r *Report, rel string, file *ast.File) {
+	issue := func(why string) { r.Violations = append(r.Violations, "history "+why+": "+rel) }
+	for _, d := range file.Decls {
+		fn, ok := d.(*ast.FuncDecl)
+		if !ok {
+			continue
+		}
+		body := nodePublicationText(fn.Body)
+		switch fn.Name.Name {
+		case "Accept":
+			for _, guard := range []string{"reading.Version == model.Version", "reading.Version == versions.List", "reading.GraphVersion == model.GraphVersion", "reading.GraphVersion == versions.Graph", "reading.ConditionVersion == model.ConditionVersion", "reading.ConditionVersion == versions.Conditions", "position.Row >= 0", "position.Row < max(1, count)", "viewstate.ValidCoordinate(position.Offset)", "viewstate.ValidCoordinate(float64(viewport))", "viewstate.ValidCoordinate(float64(reading.GraphX))", "viewstate.ValidCoordinate(float64(reading.ConditionX))", "viewstate.ValidCoordinate(float64(reading.ConditionY))", "if comparing", "reading.RevealSerial == findReveal", "reading.RevealSerial == serial"} {
+				if !strings.Contains(body, guard) {
+					issue("original command or receipt guard missing")
+				}
+			}
+		case "WithFinalPose":
+			allowed := map[string]string{
+				"native.Version == versions.List":                "s = s.WithPosition(native.Position)",
+				"native.GraphVersion == versions.Graph":          "s = s.WithGraphX(native.GraphX)",
+				"native.ConditionVersion == versions.Conditions": "s = s.WithConditionX(native.ConditionX).WithConditionY(native.ConditionY)",
+			}
+			if fn.Body == nil || len(fn.Body.List) != 4 {
+				issue("release primitive writes business state")
+				continue
+			}
+			for _, statement := range fn.Body.List[:3] {
+				branch, ok := statement.(*ast.IfStmt)
+				if !ok || branch.Init != nil || branch.Else != nil || len(branch.Body.List) != 1 {
+					issue("release primitive writes business state")
+					continue
+				}
+				key := nodePublicationText(branch.Cond)
+				if allowed[key] != nodePublicationText(branch.Body.List[0]) {
+					issue("release primitive version guard missing")
+				}
+				delete(allowed, key)
+			}
+			if len(allowed) != 0 || nodePublicationText(fn.Body.List[3]) != "return s" {
+				issue("release primitive writes business state")
+			}
+		}
+	}
+}
+
+func historyAcknowledgementSource(r *Report, rel string, file *ast.File) {
+	guards := map[string][]string{
+		"seal":             {`if a.key == ""`, "a.key = operation.Token()", "{source, kind, value}", "hmac.New(sha256.New, []byte(a.key))", "mac.Write(raw)", "hex.EncodeToString(mac.Sum(nil))"},
+		"Selection":        {`result.Proof = ""`, "result.Proposal = cmdkernel.Key(intent)", `a.seal(source, "selection", result)`},
+		"SignMenu":         {`result.Proof = ""`, `a.seal(source, "menu", result)`},
+		"VerifyMenu":       {`if a.key == ""`, `result.Proof = ""`, `proof != "" && hmac.Equal([]byte(proof), []byte(a.seal(source, "menu", result)))`},
+		"VerifySelection":  {`if a.key == ""`, `plain.Proof = ""`, "result.Sequence != intent.Sequence", "result.Proposal != cmdkernel.Key(intent)", `proof == "" || !hmac.Equal([]byte(proof), []byte(a.seal(source, "selection", plain)))`},
+		"SelectionReceipt": {`effect.Kind == "history.selection.applied" && effect.After.SelectionKey == selected() && current()`, "result.Accepted = true"},
+	}
+	historyCommandGuards(r, rel, file, guards)
+}
+func historyCommandGuards(r *Report, rel string, file *ast.File, guards map[string][]string) {
+	for _, d := range file.Decls {
+		fn, ok := d.(*ast.FuncDecl)
+		if !ok {
+			continue
+		}
+		body := nodePublicationText(fn.Body)
+		for _, guard := range guards[fn.Name.Name] {
+			if !strings.Contains(body, guard) {
+				r.Violations = append(r.Violations, "history original command or receipt guard missing: "+rel+"."+fn.Name.Name+" "+guard)
+			}
+		}
+		delete(guards, fn.Name.Name)
+	}
+	if len(guards) != 0 {
+		r.Violations = append(r.Violations, "history original command or receipt source missing: "+rel)
 	}
 }

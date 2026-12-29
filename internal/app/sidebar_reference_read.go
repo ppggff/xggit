@@ -22,27 +22,17 @@ type sidebarReferenceRead struct {
 }
 
 func sidebarReferenceTarget(owner *session) *page {
-	if owner == nil {
-		return nil
-	}
-	p := owner.current()
-	if p != nil && !hasHistory(p) {
-		return nil
-	}
-	return p
+	return sidebar.ReferenceTarget(owner, (*session).current, hasHistory)
 }
 func (a *App) sidebarReferenceKey(owner *session) (string, gitread.Executor, error) {
 	p := sidebarReferenceTarget(owner)
 	if p == nil {
 		return "", gitread.Executor{}, fmt.Errorf("引用阅读缺少所属页面")
 	}
-	query := sidebar.FullScope(p.timeline.Query())
+	query := p.timeline.Query()
 	executor, err := a.configuredExecutionForLocation(p.repo.Location())
-	errorKey := ""
-	if err != nil {
-		errorKey = err.Error()
-	}
-	return cmdkernel.Key([]any{a.commandRun(), fmt.Sprintf("%p:%d:%p:%d:%p", owner, owner.commandEpoch, p, p.commandInstance, p.repo), p.repo.Location(), query, owner.refs, executor, errorKey}), executor, err
+	identity := fmt.Sprintf("%p:%d:%p:%d:%p", owner, owner.commandEpoch, p, p.commandInstance, p.repo)
+	return sidebar.ReferenceKey(a.commandRun(), identity, p.repo.Location(), query, owner.refs, executor, err), executor, err
 }
 func (a *App) sidebarReferenceReadCurrent(read *sidebarReferenceRead) bool {
 	if read == nil || read.page == nil || read.owner == nil || a.closing || !a.foregroundPage(read.owner, read.page) || read.focus != a.navigationFocus() || a.commandRun() != read.run || read.owner.commandEpoch != read.epoch || read.page.sidebar.Scope() != "仅引用" || sidebarReferenceTarget(read.owner) != read.page || read.page.commandInstance != read.instance || read.page.repo != read.repository || read.page.restorePending() || read.page.referenceJob.Seq != read.generation || !read.page.membership.Reading(read.key, read.generation) {
@@ -69,7 +59,7 @@ func (a *App) installSidebarReferenceRead(read *sidebarReferenceRead, visible ma
 func (a *App) maintainSidebarReferenceReads() {
 	for _, owner := range a.sessions.All() {
 		for _, page := range owner.pages.All() {
-			if (owner != a.current() || page != owner.current()) && (page.referenceJob.Busy || page.membership.Key() != "") {
+			if page.membership.Leave(owner == a.current() && page == owner.current(), page.referenceJob.Busy) {
 				page.stopReferenceRead()
 				page.membership = sidebar.Membership{}
 			}
@@ -78,7 +68,7 @@ func (a *App) maintainSidebarReferenceReads() {
 			continue
 		}
 		p := sidebarReferenceTarget(owner)
-		if a.closing || owner != a.current() || owner.current().sidebar.Scope() != "仅引用" || p == nil {
+		if !owner.current().sidebar.WantsReferences(a.closing, owner == a.current(), p != nil) {
 			if owner.current().referenceJob.Busy {
 				owner.current().stopReferenceRead()
 			}
@@ -87,15 +77,13 @@ func (a *App) maintainSidebarReferenceReads() {
 			continue
 		}
 		key, executor, configurationErr := a.sidebarReferenceKey(owner)
-		if p.restorePending() || owner.current().membership.Key() != "" && owner.current().membership.Key() != key {
+		plan := p.membership.Plan(key, p.restorePending(), p.primaryJob.Busy, a.win != nil || a.uiPost != nil)
+		if plan.Reset {
 			owner.current().stopReferenceRead()
 			owner.current().membership = sidebar.Membership{}
 			owner.current().reportReferenceReadError("")
 		}
-		if p.primaryJob.Busy || p.restorePending() {
-			continue
-		}
-		if key == owner.current().membership.Key() || a.win == nil && a.uiPost == nil {
+		if !plan.Start {
 			continue
 		}
 		owner.current().stopReferenceRead()

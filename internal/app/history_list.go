@@ -10,14 +10,7 @@ import (
 
 // historyListProjection defines the same row scope for search, rendering and
 // navigation. It never changes the repository query or selected comparison.
-type historyListProjection struct {
-	layout  history.Table
-	shared  map[string]bool
-	key     string
-	mode    string
-	fixed   bool
-	partial bool // The comparison gap is still being read, unavailable or limited.
-}
+type historyListProjection = history.ListProjection
 
 func (p *page) hasCommitTable() bool {
 	return p != nil && (hasHistory(p) || p.hasComparisonTable())
@@ -27,15 +20,8 @@ func (p *page) historyListProjection() historyListProjection {
 	base := historyProjectionToken(p)
 	shown := p.comparison()
 	if !shown.Table() {
-		return historyListProjection{layout: p.timeline.Table(), key: base}
+		return p.timeline.List(base)
 	}
-	rows := shown.Rows(base, func(oid string) (int, *gitread.Commit) {
-		row, ok := historyProjection(p).index.Lookup(oid)
-		if !ok {
-			return -1, nil
-		}
-		commit := p.timeline.VisibleCommit(row)
-		return row, &commit
-	})
-	return historyListProjection{layout: history.ComparisonTable(rows.Layout), shared: rows.Shared, key: rows.Key, mode: rows.Mode, fixed: rows.Fixed, partial: rows.Partial}
+	rows := shown.Rows(base, func(oid string) (int, *gitread.Commit) { return p.timeline.Listed(historyProjection(p).Index(), oid) })
+	return history.ComparisonList(rows.Layout, rows.Shared, rows.Key, rows.Mode, rows.Fixed, rows.Partial)
 }

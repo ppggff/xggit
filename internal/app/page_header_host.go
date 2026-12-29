@@ -55,10 +55,10 @@ func (a *App) headerSnapshot(s *session, p *page) (string, []cli.MarkGroup, []co
 	trail := make([]any, 0, s.navigation.Len())
 	for _, visit := range s.navigation.All() {
 		id := ""
-		if visit.page != nil {
-			id = visit.page.ID()
+		if visit.Page != nil {
+			id = visit.Page.ID()
 		}
-		trail = append(trail, []any{id, visit.commit.OID, visit.Comparison, []any{visit.query.Text, visit.query.Kind, visit.query.Path, visit.query.Since, visit.query.Until, visit.query.Order, visit.query.Regexp, len(visit.query.Tips), len(visit.query.Exact), len(visit.query.Filters)}, len(visit.selected), visit.cursor, visit.start, visit.historyGeneration, visit.selectionRevision})
+		trail = append(trail, []any{id, visit.Commit.OID, visit.Comparison, []any{visit.Query.Text, visit.Query.Kind, visit.Query.Path, visit.Query.Since, visit.Query.Until, visit.Query.Order, visit.Query.Regexp, len(visit.Query.Tips), len(visit.Query.Exact), len(visit.Query.Filters)}, len(visit.Selected), visit.Cursor, visit.Start, visit.HistoryGeneration, visit.SelectionRevision})
 	}
 	focus := a.navigationFocus()
 	marks := a.activeCLIMarks(s, p)
@@ -175,7 +175,7 @@ func (a *App) pageHeaderView(c *ui.Context, s *session) {
 func tabFileTarget(p *page) (string, string) {
 	return p.TabFile(func() (string, string) {
 		id := pageIdentityFor(p)
-		return id.path, id.key
+		return id.Path, id.Key
 	})
 }
 

@@ -21,7 +21,7 @@ var englishCollaborationLabels = discussion.Labels(func(key string) string { ret
 func (a *App) collaborationModel(s *session, p *page, compact bool, override *collaboration.Anchor, locales ...string) collaborationui.Model {
 	t := localeText(locales)
 	todo := p.todoListValue()
-	m := collaborationui.Model{NoRowHover: a.prefs.NoListHover("todo"), Scroll: todo.Scroll, ListScroll: todo.ListScroll, Scene: p.ID() + "/collaboration", Repository: a.repositoryCommandKey(s), Page: p.ID(), Compact: compact, Collapsed: cloneFlags(p.notes.Collapsed()), Selected: todo.Selected, Thread: p.notes.Thread(), Query: todo.Query, Filter: todo.Filter, Editing: discussion.EditorTarget(p.notes.Editing()), Error: t(a.collaboration.err)}
+	m := collaborationui.Model{NoRowHover: a.prefs.NoListHover("todo"), Scroll: todo.Scroll, ListScroll: todo.ListScroll, Scene: p.ID() + "/collaboration", Repository: a.repositoryCommandKey(s), Page: p.ID(), Compact: compact, Collapsed: p.notes.VisibleCollapsed(), Selected: todo.Selected, Thread: p.notes.Thread(), Query: todo.Query, Filter: todo.Filter, Editing: discussion.EditorTarget(p.notes.Editing()), Error: t(a.collaboration.err)}
 	m.DetailsHidden = !compact && p.Kind() == pagekind.Todo && p.info.Hidden()
 	if len(locales) > 0 && preferences.Language(locales[0]) == "en" {
 		m.Labels = englishCollaborationLabels

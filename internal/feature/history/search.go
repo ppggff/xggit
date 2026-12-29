@@ -60,11 +60,33 @@ func Identity(co gitread.Commit, kind string) (name, text string) {
 func (s State) ForIdentity(scope Range, tips []string) State {
 	s.query = scope.query.Whole()
 	s.query.Tips = slices.Clone(tips)
-	s.included, s.hidden, s.referenceMode = activeFlags(scope.included), activeFlags(scope.hidden), scope.mode
+	s.included, s.hidden, s.referenceMode = ActiveFlags(scope.included), ActiveFlags(scope.hidden), scope.mode
 	s.follow = s.query.Follow
 	return s
 }
 func IdentityQuery(q gitread.Query, kind, text string) gitread.Query {
 	q.Text, q.Kind, q.Regexp = text, kind, false
 	return q
+}
+
+// A result tab is pinned to the exact chosen commits, not a copy of the
+// regular history search. An empty selection does not create a page.
+func (s State) SelectionTab(chosen []gitread.Commit) (string, gitread.Query, bool) {
+	if len(chosen) == 0 {
+		return "", gitread.Query{}, false
+	}
+	return fmt.Sprintf("结果选集 · %d", len(chosen)), s.ExactQuery(chosen), true
+}
+
+type StepTarget struct {
+	Commit   string
+	Continue bool
+}
+
+func (s State) Navigate(delta int) (StepTarget, error) {
+	id, more, err := s.Step(delta)
+	return StepTarget{Commit: id, Continue: more}, err
+}
+func (v StepTarget) Request(repo, page string) SelectRequest {
+	return SelectRequest{Repository: repo, Page: page, Mode: "replace", Commits: []string{v.Commit}}
 }

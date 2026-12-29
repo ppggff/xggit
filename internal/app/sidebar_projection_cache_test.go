@@ -186,16 +186,16 @@ func TestSidebarRowKeyExactFieldsAndEffectiveCursor(t *testing.T) {
 	}
 	for i, row := range input {
 		key := fmt.Sprintf("%s:%s:%s:%s", row.Group, row.Kind, row.Target, row.Path)
-		if sidebarRowKey(row) != key || !sidebarKeyMatches(row, key) || sidebarCursorIndex(input, key) != i || sidebarEffectiveCursor(input, key) != key {
+		if sidebar.RowKey(row) != key || !sidebar.KeyMatches(row, key) || sidebar.CursorIndex(input, key) != i || sidebar.EffectiveCursor(input, key) != key {
 			t.Fatal("row key changed", i)
 		}
 		for _, other := range []string{"", key + "x", "x" + key[1:], key[1:]} {
-			if sidebarKeyMatches(row, other) {
+			if sidebar.KeyMatches(row, other) {
 				t.Fatal("partial match", i, other)
 			}
 		}
 	}
-	if sidebarEffectiveCursor(input, "") != "" || sidebarEffectiveCursor(input, "unknown") != sidebarRowKey(input[0]) || sidebarEffectiveCursor(nil, "missing") != "" {
+	if sidebar.EffectiveCursor(input, "") != "" || sidebar.EffectiveCursor(input, "unknown") != sidebar.RowKey(input[0]) || sidebar.EffectiveCursor(nil, "missing") != "" {
 		t.Fatal("changed empty or stale cursor fallback")
 	}
 }
@@ -217,18 +217,18 @@ func TestSidebarClosedGroupsCountMatchesWithoutInstallingDefaults(t *testing.T) 
 		}
 		headers = append(headers, r.Label)
 	}
-	if !slices.Equal(headers, []string{"▸ 最近  8", "▸ BRANCHES  400", "▸ REMOTE / origin  400"}) || p.sidebar.Collapsed() != nil || !view.closed("BRANCHES") {
+	if !slices.Equal(headers, []string{"▸ 最近  8", "▸ BRANCHES  400", "▸ REMOTE / origin  400"}) || p.sidebar.Collapsed() != nil || !view.Closed("BRANCHES") {
 		t.Fatal(headers, p.sidebar.Collapsed(), view)
 	}
 	rows[0].Label = "mutated"
-	view.filterCollapsed["BRANCHES"] = false
+	view.FilterCollapsed["BRANCHES"] = false
 	next, fresh := a.sidebarRowsSnapshot(s)
-	if next[0].Label == "mutated" || !fresh.closed("BRANCHES") {
+	if next[0].Label == "mutated" || !fresh.Closed("BRANCHES") {
 		t.Fatal("public rows share writable data")
 	}
 	p.sidebar = p.sidebar.WithFilter("missing-xyz")
 	none, empty := a.sidebarRowsSnapshot(s)
-	if len(none) != 0 || p.sidebar.Collapsed() != nil || !empty.collapsed["REMOTE / origin"] {
+	if len(none) != 0 || p.sidebar.Collapsed() != nil || !empty.Collapsed["REMOTE / origin"] {
 		t.Fatal("empty group or detached default changed", none, empty)
 	}
 	p.sidebar = p.sidebar.WithFilter("")

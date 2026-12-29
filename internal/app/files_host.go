@@ -4,12 +4,8 @@ package app
 // layout and keyboard focus.
 
 import (
-	"context"
-	"errors"
-
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
-	"xggit/internal/feature"
 	"xggit/internal/feature/files"
 	"xggit/internal/gitread"
 	"xggit/internal/tablecolumns"
@@ -38,11 +34,12 @@ func (h filesHost) Place() (string, cmdkernel.Guard) {
 func (h filesHost) Page() files.Page {
 	p := h.page
 	if p == nil {
-		return files.Page{Refused: h.refused()}
+		return files.Page{Refused: files.Page{}.Denial(h.named)}
 	}
 	v := h.a.filesPage(p)
-	v.State, v.Refused = p.listedFiles(), h.refused()
+	v.State = p.listedFiles()
 	v.Unavailable = h.owner == nil || h.owner.unavailable.Present()
+	v.Refused = v.Denial(h.named)
 	return v
 }
 
@@ -51,28 +48,15 @@ func (a *App) filesPage(p *page) files.Page {
 	v := files.Page{
 		State: p.files, Mode: p.Mode(), Comparison: p.Comparison(), HighlightedPath: p.CurrentPath(), Counting: p.statsJob.Busy, Reads: p.treeJob.Busy,
 		Side: p.Side(), Scope: p.Scope(), Selection: p.timeline.Selected().Revision(), Lists: readingPage(p),
-		Waiting:   p.loadingSnapshot || p.detailJob.Busy || p.detail.Next().Selected || p.detail.Next().Mode != nil,
 		Restoring: p.restoreUnfinished(),
 		Window:    a.win != nil || a.uiPost != nil,
 	}
+	next := p.detail.Next()
+	pending := files.DetailWork{Loading: p.loadingSnapshot, Detail: p.detailJob.Busy, Selection: next.Selected, Mode: next.Mode != nil}
 	if c := p.treeJob.Command; c != nil && c.Execution != nil {
 		v.Request = c.Execution.Result.RequestID
 	}
-	return v
-}
-
-func (h filesHost) refused() error {
-	switch p := h.page; {
-	case !readingPage(p) && h.named:
-		return errors.New("目标页面已关闭或不支持此阅读操作")
-	case !readingPage(p):
-		return errors.New("当前页面不支持此阅读操作")
-	case h.owner.unavailable.Present():
-		return errors.New("仓库暂不可用，请重试")
-	case p.loadingSnapshot || p.detailJob.Busy || p.detail.Next().Selected || p.detail.Next().Mode != nil || p.restoreUnfinished():
-		return errors.New("请等待读取完成")
-	}
-	return nil
+	return v.WithPending(pending)
 }
 
 func (h filesHost) Token() string { return fileTreeToken(h.page) }
@@ -89,14 +73,7 @@ func (h filesHost) Binding() (*gitread.Binding, error) {
 }
 
 func (h filesHost) Entries() files.Entries {
-	repo, revision := h.page.repo, h.page.Comparison().New
-	return files.Entries{
-		Location: repo.Location(),
-		All:      func(ctx context.Context) ([]gitread.File, error) { return repo.Tree(ctx, revision) },
-		Folder: func(ctx context.Context, folder string) ([]gitread.File, error) {
-			return repo.TreeDirectory(ctx, revision, folder)
-		},
-	}
+	return files.EntriesAt(h.page.repo, h.page.Comparison().New)
 }
 
 func (h filesHost) Slot() *cmdexec.Slot { return &h.page.treeJob }
@@ -120,16 +97,10 @@ func (h filesHost) SetColumns(v tablecolumns.Columns) {
 	h.a.setTabLayout(h.page.Kind(), layout)
 }
 
-// resolveFileFolders opens or closes folders of the page that a command names.
-func (a *App) resolveFileFolders(args files.Expansion) (*session, files.Host, feature.Intent[files.Host], error) {
-	owner, p, err := a.commandOwnerPage(cmdexec.Address{Repository: args.Repository, Page: args.Page}, readingPage)
+func (a *App) fileFolderOwner(addr cmdexec.Address) (*session, files.Host, error) {
+	owner, p, err := a.commandOwnerPage(addr, readingPage)
 	if err != nil {
-		return nil, nil, nil, err
+		return nil, nil, err
 	}
-	if a.closing {
-		return nil, nil, nil, errors.New("应用正在关闭")
-	}
-	h := availabilityContext{App: a, owner: owner, page: p, args: commandInput{Page: args.Page, Repository: args.Repository}}.filesHost()
-	intent, err := files.Expand(h, args)
-	return owner, h, intent, err
+	return owner, availabilityContext{App: a, owner: owner, page: p, args: commandInput{Page: addr.Page, Repository: addr.Repository}}.filesHost(), nil
 }

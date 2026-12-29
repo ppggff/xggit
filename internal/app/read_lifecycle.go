@@ -91,7 +91,7 @@ func (a *App) beginReadLifecycle(v *readLifecycleIntent) (feature.Start, error) 
 	}
 	var graph *history.GraphSummary
 	if v.fold != nil {
-		value := historyGraphSummary(v.origin)
+		value := v.origin.timeline.GraphSummary()
 		graph = &value
 	}
 	history.SetReadingTarget(&target, graph, v.historyPlan.Target, v.load, v.referenceScope)

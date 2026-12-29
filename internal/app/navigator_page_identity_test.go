@@ -22,20 +22,20 @@ func TestPageTargetsUseSemanticFields(t *testing.T) {
 	p := newPage(r, "tag", "tag")
 	p.nameTag("refs/tags/a")
 	p.installPageState(p.WithRevision(oid))
-	first := navPageLocator(p)
+	first := pageIdentityFor(p).Key
 	p.installPageState(p.WithTitle("renamed label"))
 	p.timeline = p.timeline.WithRow(99)
 	p.installPageState(p.WithPreview(2))
-	if navPageLocator(p) != first {
+	if pageIdentityFor(p).Key != first {
 		t.Fatal("reading changed tag")
 	}
 	p.nameTag("refs/tags/b")
-	if navPageLocator(p) == first {
+	if pageIdentityFor(p).Key == first {
 		t.Fatal("tag aliases collided")
 	}
 	p.nameTag("refs/tags/a")
 	p.installPageState(p.WithRevision(other))
-	if navPageLocator(p) == first {
+	if pageIdentityFor(p).Key == first {
 		t.Fatal("moved tag object collided")
 	}
 	p = newPage(r, "stash", "stash")
@@ -44,10 +44,10 @@ func TestPageTargetsUseSemanticFields(t *testing.T) {
 		updatedCommit.OID = oid
 		p.installPageState(p.WithCommit(updatedCommit))
 	}
-	first = navPageLocator(p)
+	first = pageIdentityFor(p).Key
 	p.info = p.info.WithPart(2)
 	p.installPageState(p.WithComparison(gitread.Comparison{Old: other, New: oid}))
-	if navPageLocator(p) != first {
+	if pageIdentityFor(p).Key != first {
 		t.Fatal("stash part became another target")
 	}
 	{
@@ -55,15 +55,15 @@ func TestPageTargetsUseSemanticFields(t *testing.T) {
 		updatedCommit.OID = other
 		p.installPageState(p.WithCommit(updatedCommit))
 	}
-	if navPageLocator(p) == first {
+	if pageIdentityFor(p).Key == first {
 		t.Fatal("stash objects collided")
 	}
 	p = newPage(r, "artifact", "artifact")
 	p.fileBody = p.fileBody.WithArtifact("diff", p.fileBody.ArtifactName())
 	p.installPageState(p.WithComparison(gitread.Comparison{Old: other, New: oid}))
-	first = navPageLocator(p)
+	first = pageIdentityFor(p).Key
 	p.fileBody = p.fileBody.WithArtifact("patch", p.fileBody.ArtifactName())
-	if navPageLocator(p) == first {
+	if pageIdentityFor(p).Key == first {
 		t.Fatal("diff/patch collided")
 	}
 	p.fileBody = p.fileBody.WithArtifact("mail-patch", p.fileBody.ArtifactName())
@@ -72,22 +72,22 @@ func TestPageTargetsUseSemanticFields(t *testing.T) {
 		updatedCommit.OID = oid
 		p.installPageState(p.WithCommit(updatedCommit))
 	}
-	first = navPageLocator(p)
+	first = pageIdentityFor(p).Key
 	{
 		updatedCommit := p.Commit()
 		updatedCommit.OID = other
 		p.installPageState(p.WithCommit(updatedCommit))
 	}
-	if navPageLocator(p) == first {
+	if pageIdentityFor(p).Key == first {
 		t.Fatal("mail patch commits collided")
 	}
 	p = newPage(r, "compare", "compare")
 	p.installPageState(p.WithComparison(gitread.Comparison{Old: other, New: oid}))
-	first = navPageLocator(p)
+	first = pageIdentityFor(p).Key
 	p.installPageState(p.WithPath("different/reading.go"))
 	p.installPageState(p.WithMode(1))
 	p.installPageState(p.WithSide(1))
-	if navPageLocator(p) != first {
+	if pageIdentityFor(p).Key != first {
 		t.Fatal("whole comparison selection became identity")
 	}
 	{
@@ -95,19 +95,19 @@ func TestPageTargetsUseSemanticFields(t *testing.T) {
 		updatedComparison.Old = oid
 		p.installPageState(p.WithComparison(updatedComparison))
 	}
-	if navPageLocator(p) == first {
+	if pageIdentityFor(p).Key == first {
 		t.Fatal("comparison endpoints collided")
 	}
 	p.installPageState(p.WithComparison(gitread.Comparison{New: oid}))
 	p.installPageState(p.WithPath("one.go"))
-	first = navPageLocator(p)
+	first = pageIdentityFor(p).Key
 	p.installPageState(p.WithPath("two.go"))
-	if navPageLocator(p) == first {
+	if pageIdentityFor(p).Key == first {
 		t.Fatal("single file targets collided")
 	}
 	p = newPage(r, "revision", "revision")
 	p.timeline = p.timeline.WithQuery(gitread.Query{Tips: []string{other, oid}, Exact: []string{oid}, Kind: "作者", Text: "Alice", Filters: []gitread.HistoryFilter{{Path: "a"}, {Path: "b"}}})
-	first = navPageLocator(p)
+	first = pageIdentityFor(p).Key
 	{
 		nextQuery := p.timeline.Query()
 		nextQuery.Skip = 100
@@ -129,7 +129,7 @@ func TestPageTargetsUseSemanticFields(t *testing.T) {
 		nextQuery.Filters = []gitread.HistoryFilter{{Path: "b"}, {Path: "a"}, {Path: "a"}}
 		p.timeline = p.timeline.WithQuery(nextQuery)
 	}
-	if navPageLocator(p) != first {
+	if pageIdentityFor(p).Key != first {
 		t.Fatal("pagination/draft/set order became identity")
 	}
 	{
@@ -137,7 +137,7 @@ func TestPageTargetsUseSemanticFields(t *testing.T) {
 		nextQuery.Regexp = true
 		p.timeline = p.timeline.WithQuery(nextQuery)
 	}
-	if navPageLocator(p) == first {
+	if pageIdentityFor(p).Key == first {
 		t.Fatal("applied regexp not included")
 	}
 	{
@@ -150,7 +150,7 @@ func TestPageTargetsUseSemanticFields(t *testing.T) {
 		nextQuery.Order = "date"
 		p.timeline = p.timeline.WithQuery(nextQuery)
 	}
-	if navPageLocator(p) != first {
+	if pageIdentityFor(p).Key != first {
 		t.Fatal("default date ordering changed identity")
 	}
 	{
@@ -158,23 +158,23 @@ func TestPageTargetsUseSemanticFields(t *testing.T) {
 		nextQuery.Order = "topo"
 		p.timeline = p.timeline.WithQuery(nextQuery)
 	}
-	if navPageLocator(p) == first {
+	if pageIdentityFor(p).Key == first {
 		t.Fatal("topology ordering lost")
 	}
 	p = newPage(r, "working", "working")
 	p.installPageState(p.WithScope("staged"))
-	first = navPageLocator(p)
+	first = pageIdentityFor(p).Key
 	{
 		updatedCommit := p.Commit()
 		updatedCommit.OID = other
 		p.installPageState(p.WithCommit(updatedCommit))
 	}
 	p.installPageState(p.WithPath("other.go"))
-	if navPageLocator(p) != first {
+	if pageIdentityFor(p).Key != first {
 		t.Fatal("working reading became identity")
 	}
 	p.installPageState(p.WithScope("unstaged"))
-	if navPageLocator(p) == first {
+	if pageIdentityFor(p).Key == first {
 		t.Fatal("working scopes collided")
 	}
 }
@@ -182,47 +182,47 @@ func TestSearchTargetAppliedFailedDraftAndPendingRestore(t *testing.T) {
 	r := &gitread.Repo{Common: "/repo/.git", Path: "/repo"}
 	p := newPage(r, "search", "search")
 	p.installPageState(p.WithRevision(strings.Repeat("a", 64)))
-	if navPageLocator(p) != "" {
+	if pageIdentityFor(p).Key != "" {
 		t.Fatal("unsubmitted search invented target")
 	}
 	p.queries = history.RestoreQueries(&QueryFailure{Kind: "code", Query: gitread.Query{Text: "[", Regexp: true}, Revision: p.SourceRevision(), Error: "first failure"}, nil)
-	first := navPageLocator(p)
+	first := pageIdentityFor(p).Key
 	p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("later draft").WithRegexp(false))
 	failure := p.queries.Failed()
 	failure.Error = "different failure"
 	p.queries = history.RestoreQueries(failure, nil)
-	if first == "" || navPageLocator(p) != first {
+	if first == "" || pageIdentityFor(p).Key != first {
 		t.Fatal("first failed request followed draft")
 	}
 	showMatches(p, search.Query{Text: "applied"})
-	first = navPageLocator(p)
+	first = pageIdentityFor(p).Key
 	p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("changed draft").WithRegexp(true))
 	failure.Query.Text = "new failed"
 	p.queries = history.RestoreQueries(failure, nil)
-	if navPageLocator(p) != first {
+	if pageIdentityFor(p).Key != first {
 		t.Fatal("draft/failure replaced applied target")
 	}
 	p.search = p.search.Within([]searchread.Target{{Path: "z.go", Line: 2}, {Path: "a.go", Line: 3}, {Path: "a.go", Line: 3}})
-	subset := navPageLocator(p)
+	subset := pageIdentityFor(p).Key
 	p.search = p.search.Within([]searchread.Target{{Path: "a.go", Line: 3}, {Path: "z.go", Line: 2}})
-	if navPageLocator(p) != subset || subset == first {
+	if pageIdentityFor(p).Key != subset || subset == first {
 		t.Fatal("subset identity/order wrong")
 	}
 	saved := capturePage(p)
 	q := newPage(r, "search", "search")
 	applyPageInputs(q, saved)
 	q.awaitRestore(&saved)
-	if navPageLocator(q) != subset {
+	if pageIdentityFor(q).Key != subset {
 		t.Fatal("lazy restore lost applied target")
 	}
 	q.primary = q.primary.Clear()
 	q.primary = q.primary.Begin(primaryTarget{saved: &saved, unverified: true}, q.primaryJob.Seq)
-	if navPageLocator(q) != subset {
+	if pageIdentityFor(q).Key != subset {
 		t.Fatal("identity restore changed target")
 	}
 	q.primary = q.primary.Clear()
 	q.search = q.search.Awaiting(savedSearchTarget(&saved))
-	if navPageLocator(q) != subset {
+	if pageIdentityFor(q).Key != subset {
 		t.Fatal("search restore changed target")
 	}
 	legacy := saved
@@ -232,7 +232,7 @@ func TestSearchTargetAppliedFailedDraftAndPendingRestore(t *testing.T) {
 	legacy.SearchText = "applied"
 	legacy.SearchRegexp = false
 	q.search = q.search.Awaiting(savedSearchTarget(&legacy))
-	if navPageLocator(q) != subset {
+	if pageIdentityFor(q).Key != subset {
 		t.Fatal("legacy applied query changed target")
 	}
 }
@@ -328,7 +328,7 @@ func TestRecentLegacyUnknownAndMalformedTargetsNeverGuess(t *testing.T) {
 	}
 	// The legacy fixed-file ID is deliberately unchanged.
 	old := navVisit{Kind: "page", Common: s.repo.Identity(), Worktree: s.repo.Path, PageKind: "file", Target: strings.Repeat("a", 40), Path: "a.go"}
-	if navigator.RecordID(old) != navID("recent-page", old.Common, "", old.Worktree, "file", old.Target, "a.go") {
+	if navigator.RecordID(old) != navigator.ID("recent-page", old.Common, "", old.Worktree, "file", old.Target, "a.go") {
 		t.Fatal("legacy file id changed")
 	}
 }
@@ -356,7 +356,7 @@ func TestRecentTypedActivationAndStalePageGuardsRealGit(t *testing.T) {
 	visit = rememberRecentPage(t, a, p)
 	closePageForTest(t, a, a.current())
 	readRun(t, a, wait, "navigation.recent.open", navigatorInput{Target: navigator.RecordID(visit)})
-	if reopened := a.current().current(); reopened == p || navPageLocator(reopened) != visit.Target || reopened.timeline.Draft().Text() != "package" {
+	if reopened := a.current().current(); reopened == p || pageIdentityFor(reopened).Key != visit.Target || reopened.timeline.Draft().Text() != "package" {
 		t.Fatal("closed search did not rebuild its applied target")
 	}
 	if !reflect.DeepEqual(before, viewerFingerprint(t, p.repo.Path)) {

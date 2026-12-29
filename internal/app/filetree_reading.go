@@ -10,7 +10,6 @@ import (
 	"xggit/internal/filetreeview"
 	"xggit/internal/stdwidgets"
 	"xggit/internal/tablecolumns"
-	viewstate "xggit/internal/viewstate"
 	"xggit/internal/workspacesnapshot"
 
 	"github.com/egoist/mygo/ui"
@@ -21,13 +20,11 @@ func (p *page) filesComponentPose() (filetreeui.Report, bool) {
 		return filetreeui.Report{}, false
 	}
 	report, ok := p.filesSource.native.Read()
-	if !ok || report.Scene != p.filesSource.scene || report.Rows != fileTreeRowsToken(p) || !hasFileRoots(p) && (p.restoreUnfinished() || p.detail.PlacePending()) || report.Reading.Version != p.files.Place().Version || report.Reading.Position.Row < 0 || !viewstate.ValidCoordinate(report.Reading.Position.Offset) {
+	if !ok || report.Scene != p.filesSource.scene || !p.files.AcceptsPose(p.commandInstance, report.Rows, report.Reading, p.restoreUnfinished() || p.detail.PlacePending()) {
 		return filetreeui.Report{}, false
 	}
 	return report, true
 }
-
-func fileTreeRowsToken(p *page) string { return p.files.Rows(p.commandInstance) }
 
 func (p *page) fileTreeViewport() (stdwidgets.ListPosition, string) {
 	place := p.listedFiles().Place()
@@ -79,10 +76,7 @@ func (a *App) folderReadState(p *page) *files.FolderRead {
 }
 
 func (a *App) filesView(c *ui.Context, p *page) {
-	s := a.sessionForPage(p)
-	if s == nil && p.loadingSnapshot {
-		s = a.current()
-	}
+	s := files.DisplayOwner(a.sessionForPage(p), p.loadingSnapshot, a.current)
 	if s == nil {
 		return
 	}

@@ -1,10 +1,7 @@
 package navigator
 
 import (
-	"strings"
-
 	"xggit/internal/fuzzymatch"
-	"xggit/internal/gitread"
 )
 
 // Ordinary commits share a captured repository and have no saved rank or
@@ -16,14 +13,6 @@ type commitSource[O, P comparable] struct {
 	common, worktree, sourceID, prefix string
 	short                              int
 	rows                               []commit
-}
-
-func (h *commitSource[O, P]) append(c *gitread.Commit) {
-	title := c.Subject()
-	if len(c.Message) > len(title) {
-		title = strings.Clone(title)
-	}
-	h.rows = append(h.rows, commit{c.OID, title, c.Author})
 }
 
 func (h *commitSource[O, P]) id(i int) string {

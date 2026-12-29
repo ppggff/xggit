@@ -126,3 +126,25 @@ func SummarizeConditions(conditions []Condition, t func(string) string) string {
 func (s State) PageReferences(kind pagekind.Kind) bool {
 	return s.DynamicReferences(kind == pagekind.File)
 }
+
+func (s State) PageFilters(kind pagekind.Kind, text func(string) string) []Condition {
+	return s.AppliedConditions(kind == pagekind.File, text)
+}
+func (s State) conditionKeys(kind pagekind.Kind, text func(string) string) []string {
+	var keys []string
+	for _, c := range s.PageFilters(kind, text) {
+		keys = append(keys, c.Key)
+	}
+	return keys
+}
+func (s State) ValidateConfiguration(id, target string, kind pagekind.Kind, restoring bool, text func(string) string) error {
+	if id != "history.order" && id != "history.condition.remove" {
+		return nil
+	}
+	c := Conditions{History: kind.Traits().List == pagekind.Commits, Restoring: restoring}
+	var keys []string
+	if id == "history.condition.remove" && target != "all" && c.History && !c.Restoring {
+		keys = s.conditionKeys(kind, text)
+	}
+	return c.CheckConfiguration(id, target, keys)
+}

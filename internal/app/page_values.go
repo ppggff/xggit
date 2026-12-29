@@ -5,6 +5,7 @@ package app
 
 import (
 	"xggit/internal/feature/detail"
+	"xggit/internal/feature/tasks"
 
 	"xggit/internal/historyread"
 	"xggit/internal/pagekind"
@@ -43,15 +44,10 @@ func cancelResultOpen(s *session) {
 		s.stopRecentRead()
 		s.reportRecentReadError("")
 	}
-	if s != nil && s.current() != nil && s.current().Kind() == pagekind.Search && s.current().fileJob.Busy {
+	if s != nil && s.current() != nil && tasks.CancelSearchFile(s.current().Kind(), s.current().fileJob.Busy) {
 		s.current().stopFileRead()
 	}
 }
-
-// A single large history can stay parked while a non-history tab is visible.
-// Its graph edges are shared with that same live page. Bound the incremental
-// row metadata, ancestry lists and badges independently of the graph width.
-const parkedHistoryCommits = 80_000
 
 // Called inside the original refresh or location commit. The page owns its
 // repository descriptor. Reference and worktree names belong to the session.
@@ -65,4 +61,13 @@ func (s *session) installPageMetadata(p *page, fresh historyread.Repository) {
 
 func hasHistory(p *page) bool {
 	return p.Kind().Traits().List == pagekind.Commits
+}
+
+// Both a main-history jump and rebuilding a recent page supersede the
+// same navigation reads. Keep their cancellation order on the owning thread.
+func (a *App) supersedeNavigation(s *session) {
+	cancelResultOpen(s)
+	a.stopRepositoryOpen()
+	s.stopLocateRead()
+	s.stopWorktreeRead()
 }

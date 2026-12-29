@@ -42,7 +42,7 @@ func pageSlotSource(r *Report, rel string, file *ast.File) {
 		".detail.DropMode":         {"reading_transition.go:clearPending", "task_cancel_commands.go:cancelPageRead"},
 		".detail.Begin":            {"detail_read_result.go:beginDetailRead"},
 		".detail.DropReading":      {"body_checkpoint.go:restoreReadingPreview", "detail_read_result.go:installDetailResult", "detail_read_result.go:installSnapshotDetailResult", "file_reading_options.go:applyFileReadingOptions", "file_selection_execution.go:BeginFile", "history_location_execution.go:publishHistoryLocation", "history_read_result.go:installHistoryResult"},
-		".detail.ReopenFile":       {"external_pages.go:readExternalPage", "file_reading_options.go:applyFileReadingOptions", "history_location_execution.go:publishHistoryLocation", "locate.go:clearRestoreForLocatedCommit", "pages.go:refreshDetailPage", "working_comment_locations.go:openWorkingCommentLocation"},
+		".detail.ReopenFile":       {"external_pages.go:readExternalPage", "file_reading_options.go:applyFileReadingOptions", "locate.go:installLocatedReading", "pages.go:refreshDetailPage", "working_comment_locations.go:openWorkingCommentLocation"},
 		".detail.Replace":          nil,
 		".detail.ClearSide":        {"detail_read_result.go:installDetailResult", "reading_transition.go:clearPending"},
 		".detail.Clear":            {"detail_checkpoint.go:installResetDetail", "detail_read_result.go:installDetailResult"},

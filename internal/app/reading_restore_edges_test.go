@@ -42,10 +42,10 @@ func TestComparisonRowsRefreshAfterEndpointLoad(t *testing.T) {
 	}
 	q.compare = q.compare.WithEnds([2]gitread.Commit{old, {}})
 	after := q.historyListProjection()
-	if before.mode != "endpoints" || before.key == after.key || after.layout.Metadata(1).Author != old.Author {
+	if before.Mode != "endpoints" || before.Key == after.Key || after.Layout.Metadata(1).Author != old.Author {
 		t.Fatal("cached placeholder survived endpoint load")
 	}
-	if after.key != q.historyListProjection().key {
+	if after.Key != q.historyListProjection().Key {
 		t.Fatal("unstable row key")
 	}
 }

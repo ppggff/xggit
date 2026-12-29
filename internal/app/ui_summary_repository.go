@@ -51,7 +51,7 @@ func summarizeRepositorySidebar(f *repositorySummary) {
 	if p := s.current(); p != nil {
 		f.refs = s.referenceLookup()
 		f.rows = a.cachedSidebarRows(s, f.refs)
-		v := sidebar.DescribeSidebar(p.sidebar, f.refs.remoteGroups, f.rows.rows)
+		v := f.rows.Describe(p.sidebar, f.refs.remoteGroups)
 		repo.SidebarPreferences, repo.SidebarCursorKey, repo.SidebarRequestedCursorKey = v.Preferences, v.Cursor, v.Requested
 		repo.Included, repo.Hidden = sidebar.EnabledKeys(p.timeline.Included()), sidebar.EnabledKeys(p.timeline.Hidden())
 		repo.SidebarFilter, repo.SidebarMode = v.Filter, v.Mode
@@ -76,7 +76,7 @@ func summarizeRepositorySearch(f *repositorySummary) {
 func summarizeRepositoryScope(f *repositorySummary) {
 	s := f.owner
 	repo := f.state
-	repo.ReferenceScope = referenceScopeState(s)
+	repo.ReferenceScope = pageReferenceScopeState(s.current())
 }
 
 func summarizeRepositoryCatalog(f *repositorySummary) {
@@ -98,15 +98,15 @@ func summarizeDirectoryRows(f *repositorySummary) {
 	a := f.frame.app
 	s := f.owner
 	repo := f.state
-	repo.SidebarDirectories = f.rows.directoryStates()
-	repo.SidebarToken = a.sidebarTokenForRows(s, f.rows.key)
-	repo.SidebarCollapsed, repo.FilteredSidebarCollapsed = sidebar.EnabledKeys(f.rows.view.collapsed), sidebar.EnabledKeys(f.rows.view.filterCollapsed)
+	repo.SidebarDirectories = f.rows.Directories()
+	repo.SidebarToken = f.rows.Token(a.sidebarBinding(s, s.current()))
+	repo.SidebarCollapsed, repo.FilteredSidebarCollapsed = f.rows.Collapsed()
 }
 
 func navState(s *session) UINavState {
 	return s.navigation.Describe(func(p *page) string { return p.ID() }, func(v visit) string {
-		if v.saved != nil {
-			return v.saved.PageID
+		if v.Saved != nil {
+			return v.Saved.PageID
 		}
 		return ""
 	})

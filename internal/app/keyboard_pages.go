@@ -164,7 +164,7 @@ func (w keyboardWindow) Step() string {
 func (w keyboardWindow) Rows() string {
 	p := w.page()
 	if p != nil && p.hasCommitTable() && (p.hasComparisonTable() || p.timeline.Find().Enabled) {
-		return cmdkernel.Key([]any{p.historyListProjection().key, p.activeHistoryFind()})
+		return cmdkernel.Key([]any{p.historyListProjection().Key, p.activeHistoryFind()})
 	}
 	if p == nil || p.Kind() != pagekind.Search {
 		return ""

@@ -2,6 +2,7 @@ package app
 
 import (
 	"testing"
+	"xggit/internal/feature/sidebar"
 
 	"xggit/internal/cmdkernel"
 )
@@ -11,20 +12,20 @@ func TestSidebarCursorFollowsTheOpenedRow(t *testing.T) {
 	s := a.current()
 	rows := a.sideRows(s)
 	last := len(rows) - 1
-	for last > 0 && sidebarRowKey(rows[last]) == "" {
+	for last > 0 && sidebar.RowKey(rows[last]) == "" {
 		last--
 	}
 	if last < 1 {
 		t.Fatal("too few rows", rows)
 	}
 	p := s.current()
-	p.sidebarRows, p.sideReading = nil, p.sideReading.Showing(0)
-	a.installSidebarCursor(s, sidebarRowKey(rows[last]))
-	if p.sideReading.Cursor() != last || p.sidebar.Cursor() != sidebarRowKey(rows[last]) || len(p.sidebarRows) != len(rows) {
+	p.sidebarRows, p.sideReading = sidebar.RowList{}, p.sideReading.Showing(0)
+	a.installSidebarCursor(s, sidebar.RowKey(rows[last]))
+	if p.sideReading.Cursor() != last || p.sidebar.Cursor() != sidebar.RowKey(rows[last]) || p.sidebarRows.Len() != len(rows) {
 		t.Fatal(p.sideReading.Cursor(), last, p.sidebar.Cursor())
 	}
 	a.installSidebarCursor(s, "no such row")
-	if p.sideReading.Cursor() != last || p.sidebar.Cursor() != sidebarRowKey(rows[last]) {
+	if p.sideReading.Cursor() != last || p.sidebar.Cursor() != sidebar.RowKey(rows[last]) {
 		t.Fatal("a row that is gone moved the cursor", p.sideReading.Cursor())
 	}
 }

@@ -185,3 +185,26 @@ func (s State) Revealed(id string) (State, bool) {
 	}
 	return s, false
 }
+
+func (v Plan) FoldRequest() FoldRequest {
+	return FoldRequest{Target: v.Target, Mode: v.Mode, ProjectionToken: v.ProjectionToken}
+}
+
+func (s State) FoldAction(id string, on bool) (string, bool) {
+	if !s.Foldable(id) && !s.Folded(id) {
+		return "", false
+	}
+	if on {
+		return "collapse", true
+	}
+	return "expand", true
+}
+
+func (v *Fold) Check(current *Fold, owner bool) error {
+	if !owner || *current != *v {
+		return fmt.Errorf("历史图已变化，请重新查询")
+	}
+	return nil
+}
+
+func (v Plan) RevealFold(s State) bool { return v.Mode == "reveal" && s.Row() >= 0 }

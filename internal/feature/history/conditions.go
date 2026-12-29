@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"xggit/internal/pagekind"
 
 	"xggit/internal/feature"
 	"xggit/internal/gitread"
@@ -109,6 +110,7 @@ type Filtering struct {
 	Failed, Interrupted, Retry                   bool
 }
 type FilterStatus struct {
+	Failure                   *QueryFailure
 	Status, Action            string
 	Reading, Editable, Inline bool
 }
@@ -206,4 +208,20 @@ func CheckLocateAction(status, available, action string, reading bool) *feature.
 		return &feature.Rejection{Code: "search_failed", Message: "定位失败，请重试或修改定位条件"}
 	}
 	return nil
+}
+
+// CheckEdit guards both keyboard and in-panel filter changes.
+func (v FilterStatus) CheckEdit() error {
+	if !v.Editable {
+		return ReadNotReady()
+	}
+	return nil
+}
+
+// PageConditions derives availability from the last successful traversal
+// and the independent edit state. A comparison can display a table without
+// becoming a searchable history page.
+func (s State) PageConditions(kind pagekind.Kind, comparison, restoring, busy bool, status FilterStatus) Conditions {
+	list := kind.Traits().List == pagekind.Commits
+	return Conditions{History: list, Table: list || comparison, File: kind == pagekind.File, Search: kind == pagekind.Search, Dynamic: s.PageReferences(kind), Restoring: restoring, Busy: busy, Reading: status.Reading, Editable: status.Editable, More: s.More(), Start: s.Start(), Visible: s.Visible() > 0, Searched: s.Criteria().Text != "" || s.ExactCount() > 0}
 }

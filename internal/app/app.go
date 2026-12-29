@@ -115,13 +115,13 @@ type App struct {
 	fileBodyMount                                    readingMount
 	fileTreeUI                                       *filetreeui.Runtime
 	fileTreeMount                                    readingMount
-	historyReportKey                                 string
+	historyProofs                                    history.Acknowledgements
 	navigationFilePickerScene                        string
-	navigationSidebarRows                            sidebarFrameRows
+	navigationSidebarRows                            sidebar.FrameRows
 	navigationUI                                     *navigationui.Runtime
 	historyUI                                        *historyui.Runtime
 	historyRows                                      historyRowsCache
-	fileTreeRows                                     fileTreeRowsProjection
+	fileTreeRows                                     files.RowProjection
 	historyMount                                     readingMount
 	navigationSidebarScene, navigationNavigatorScene string
 	commandUI                                        *commandui.Runtime
@@ -258,9 +258,9 @@ type page struct {
 	membership              sidebar.Membership
 	sideReading             sidebar.Reading
 
-	sidebarRows           []sideRow
+	sidebarRows           sidebar.RowList
 	sidebarRefOrder       sidebarRefOrder
-	sidebarRowsProjection sidebarRowsProjection
+	sidebarRowsProjection sidebar.Projection
 
 	externalDirty bool
 	observation   pageObservationCache

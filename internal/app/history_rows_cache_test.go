@@ -5,9 +5,11 @@ import (
 	"math/rand"
 	"reflect"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
+	"xggit/internal/historyrow"
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/feature/history"
@@ -46,7 +48,7 @@ func TestHistoryRowsCacheReusesValuesAcrossNativeUnmount(t *testing.T) {
 		return reflect.ValueOf(left.rows).Pointer() == reflect.ValueOf(right.rows).Pointer()
 	}
 	activate(other)
-	if _, ok := a.historyUI.Reading(first.scene); ok || len(a.historyRows.entries) != 1 {
+	if _, ok := a.historyUI.Reading(first.scene); ok || a.historyRows.Len() != 1 {
 		t.Fatal("unmount should release the native pane and retain the detached rows")
 	}
 	activate(p)
@@ -219,55 +221,56 @@ func TestHistoryLineageRejectsStaleOrIncompleteLinks(t *testing.T) {
 
 func TestHistoryRowsCacheLimitsAndPrunesOwners(t *testing.T) {
 	var a App
-	appendEntry := func(owner historyRowsOwner, rows int) {
-		a.historyRows.slot(owner).model = historyview.New(historyview.Values{}, make([]historyview.Row, rows), historyview.Style{}, nil, nil)
-		a.historyRows.trim()
+	appendEntry := func(owner history.RowOwner, rows int) {
+		a.historyRows.Frame(history.RowSource{Owner: owner, Key: strconv.Itoa(rows)}, history.State{}, history.RowProjection{}, func() (historyview.Snapshot, *historyrow.Document) {
+			return historyview.New(historyview.Values{}, make([]historyview.Row, rows), historyview.Style{}, nil, nil), &historyrow.Document{}
+		})
 	}
-	for instance := uint64(1); instance <= historyRowsCachePages; instance++ {
-		appendEntry(historyRowsOwner{epoch: 1, instance: instance}, 1)
+	for instance := uint64(1); instance <= history.CachePages; instance++ {
+		appendEntry(history.RowOwner{Epoch: 1, Instance: instance}, 1)
 	}
-	a.historyRows.slot(historyRowsOwner{epoch: 1, instance: 1})
-	appendEntry(historyRowsOwner{epoch: 2, instance: 5}, 1)
-	entries := a.historyRows.entries
-	if len(entries) != historyRowsCachePages || entries[0].owner.instance != 3 || entries[2].owner.instance != 1 {
+	appendEntry(history.RowOwner{Epoch: 1, Instance: 1}, 1)
+	appendEntry(history.RowOwner{Epoch: 2, Instance: 5}, 1)
+	entries := &a.historyRows
+	if entries.Len() != history.CachePages || entries.Owner(0).Instance != 3 || entries.Owner(2).Instance != 1 {
 		t.Fatal("capacity should evict the least recently used page")
 	}
-	owner := historyRowsOwner{epoch: 2, instance: 5}
-	p := &page{commandInstance: owner.instance}
-	s := &session{commandEpoch: owner.epoch, pages: workspacenav.Of(p)}
+	owner := history.RowOwner{Epoch: 2, Instance: 5}
+	p := &page{commandInstance: owner.Instance}
+	s := &session{commandEpoch: owner.Epoch, pages: workspacenav.Of(p)}
 	a.sessions = workspacenav.Of(s)
 	a.pruneHistoryRows()
-	if len(a.historyRows.entries) != 1 || a.historyRows.entries[0].owner != owner {
+	if a.historyRows.Len() != 1 || a.historyRows.Owner(0) != owner {
 		t.Fatal("closed repositories must release their cached projections")
 	}
 	s.pages = workspacenav.Tabs[*page]{}
 	a.pruneHistoryRows()
-	if len(a.historyRows.entries) != 0 {
+	if a.historyRows.Len() != 0 {
 		t.Fatal("closed pages must release their cached projections")
 	}
 
 	s.pages = workspacenav.Of(p)
-	appendEntry(historyRowsOwner{epoch: 2, instance: 6}, 3)
-	appendEntry(owner, historyRowsCacheRows-2)
-	if len(a.historyRows.entries) != 1 || a.historyRows.entries[0].owner != owner {
+	appendEntry(history.RowOwner{Epoch: 2, Instance: 6}, 3)
+	appendEntry(owner, history.CacheRows-2)
+	if a.historyRows.Len() != 1 || a.historyRows.Owner(0) != owner {
 		t.Fatal("retained pages must fit the total row budget")
 	}
-	appendEntry(owner, historyRowsCacheRows+1)
+	appendEntry(owner, history.CacheRows+1)
 	a.historyMount.page = p
 	a.pruneHistoryRows()
-	if len(a.historyRows.entries) != 1 {
+	if a.historyRows.Len() != 1 {
 		t.Fatal("oversized current history should still reuse its own frames")
 	}
 	a.historyMount.page = nil
 	a.pruneHistoryRows()
-	if len(a.historyRows.entries) != 0 {
+	if a.historyRows.Len() != 0 {
 		t.Fatal("oversized history must be released when unmounted")
 	}
 }
 
 func TestParkedHistoryRowsRequireSameLiveGraph(t *testing.T) {
 	a, s, p := selectionFixture(t, 1, 40)
-	p.timeline = p.timeline.WithCommits(make([]gitread.Commit, historyRowsCacheRows+1))
+	p.timeline = p.timeline.WithCommits(make([]gitread.Commit, history.CacheRows+1))
 	{
 		nextCommits := p.timeline.Commits()
 		for i := range nextCommits {
@@ -281,7 +284,7 @@ func TestParkedHistoryRowsRequireSameLiveGraph(t *testing.T) {
 	checkParked := func(want bool) {
 		t.Helper()
 		a.pruneHistoryRows()
-		if got := len(a.historyRows.entries) == 1; got != want {
+		if got := a.historyRows.Len() == 1; got != want {
 			t.Fatalf("parked %t, want %t", got, want)
 		}
 	}
@@ -290,19 +293,19 @@ func TestParkedHistoryRowsRequireSameLiveGraph(t *testing.T) {
 	checkParked(false)
 	tester.Frame()
 	checkParked(true)
-	s.refs = make([]gitread.Ref, parkedHistoryRefs+1)
+	s.refs = make([]gitread.Ref, history.ParkedRefs+1)
 	checkParked(false)
 	s.refs = nil
 	tester.Frame()
 	checkParked(true)
 	// A background repository keeps its reading and command indexes but
 	// must not retain the parked table of the formerly visible history.
-	projection, rows := historyProjectionToken(p), historyReadingRowsToken(p)
+	projection, rows := historyProjectionToken(p), p.timeline.ReadingRowsToken(p.commandInstance)
 	other := &session{commandEpoch: s.commandEpoch + 1}
 	a.sessions.Append(other)
 	a.sessions.Select(other)
 	checkParked(false)
-	if historyProjectionToken(p) != projection || historyReadingRowsToken(p) != rows {
+	if historyProjectionToken(p) != projection || p.timeline.ReadingRowsToken(p.commandInstance) != rows {
 		t.Fatal("releasing the table invalidated the background page")
 	}
 	a.sessions.Select(s)

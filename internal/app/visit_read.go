@@ -4,13 +4,14 @@ package app
 // decide whether to read a fixed file.
 
 import (
-	"fmt"
 	"xggit/internal/cmdexec"
+	"xggit/internal/feature/navigator"
 )
 
 func (a *App) prepareVisit(command, repository, key string) (*readLifecycleIntent, error) {
+	request, invalid := navigator.RequestVisit(command)
 	var recent *navVisit
-	if command == "navigation.recent.open" {
+	if request.Recent {
 		owner, _, err := a.commandOwnerPage(cmdexec.Address{Repository: repository}, func(p *page) bool { return p != nil })
 		if err != nil {
 			return nil, err
@@ -19,7 +20,7 @@ func (a *App) prepareVisit(command, repository, key string) (*readLifecycleInten
 		if err != nil {
 			return nil, err
 		}
-		if target.TargetVersion == 0 && target.PageKind.Traits().ByPath {
+		if target.FixedFile() {
 			return a.resolveFixedFileNavigation(command, key, target, owner, nil)
 		}
 		recent = &target
@@ -29,15 +30,15 @@ func (a *App) prepareVisit(command, repository, key string) (*readLifecycleInten
 		return nil, err
 	}
 	v.recentPage = recent
-	switch command {
-	case "navigation.back":
-		v.operation = visitStep(-1)
-	case "navigation.forward":
-		v.operation = visitStep(1)
-	case "navigation.recent.open":
+	if invalid != nil {
+		return nil, invalid
+	}
+	if request.Recent {
 		v.operation = (*App).applyRecentVisit
-	default:
-		return nil, fmt.Errorf("missing formal reading resolver: %s", command)
+	} else if request.Delta < 0 {
+		v.operation = visitStep(-1)
+	} else {
+		v.operation = visitStep(1)
 	}
 	a.guardPageRead(v, recent == nil)
 	return a.finishReadPreparation(v)

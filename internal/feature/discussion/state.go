@@ -218,3 +218,12 @@ func (s State) Restored(c Checkpoint) State {
 	}
 	return s
 }
+
+// VisibleCollapsed projects explicit folds for the comment tree. The view
+// always receives a writable set, even before a fold is recorded.
+func (s State) VisibleCollapsed() map[string]bool {
+	if s.panel.Collapsed == nil {
+		return map[string]bool{}
+	}
+	return enabled(s.panel.Collapsed)
+}

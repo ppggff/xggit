@@ -14,7 +14,7 @@ import (
 // The pre-cache projection is a differential oracle for the supported UI.
 func (a *App) legacyCollaborationModel(s *session, p *page, compact bool, override *collaboration.Anchor) collaborationui.Model {
 	todo := p.todoListValue()
-	m := collaborationui.Model{Scroll: todo.Scroll, ListScroll: todo.ListScroll, Scene: p.ID() + "/collaboration", Repository: a.repositoryCommandKey(s), Page: p.ID(), Compact: compact, Collapsed: cloneFlags(p.notes.Collapsed()), Selected: todo.Selected, Thread: p.notes.Thread(), Query: todo.Query, Filter: todo.Filter, Editing: discussion.EditorTarget(p.notes.Editing()), Error: a.collaboration.err}
+	m := collaborationui.Model{Scroll: todo.Scroll, ListScroll: todo.ListScroll, Scene: p.ID() + "/collaboration", Repository: a.repositoryCommandKey(s), Page: p.ID(), Compact: compact, Collapsed: p.notes.VisibleCollapsed(), Selected: todo.Selected, Thread: p.notes.Thread(), Query: todo.Query, Filter: todo.Filter, Editing: discussion.EditorTarget(p.notes.Editing()), Error: a.collaboration.err}
 	if a.collaboration.store == nil {
 		if m.Error == "" {
 			m.Error = "协作存储不可用"

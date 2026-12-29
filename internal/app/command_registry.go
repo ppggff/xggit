@@ -174,7 +174,7 @@ func commandObservationCount() int { return len(builtinCommandRegistry.definitio
 
 func commandObservationDefinition(i int) commandDefinition {
 	d := &builtinCommandRegistry.definitions[i]
-	return commandDefinition{handler: d.handler, contract: d.contract, admission: d.admission, undo: d.undo, UICommandSpec: UICommandSpec{ID: d.ID, Title: d.Title}, repository: d.repository, page: d.page, async: d.async, action: d.action}
+	return commandDefinition{navigationWords: d.navigationWords, handler: d.handler, contract: d.contract, admission: d.admission, undo: d.undo, UICommandSpec: UICommandSpec{ID: d.ID, Title: d.Title}, repository: d.repository, page: d.page, async: d.async, action: d.action}
 }
 
 func commandFormFor(id string) commandForm {

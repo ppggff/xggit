@@ -2,7 +2,10 @@ package cli
 
 import (
 	"xggit/internal/address"
+	"xggit/internal/detailread"
+	"xggit/internal/gitread"
 	"xggit/internal/historyread"
+	"xggit/internal/readtarget"
 )
 
 // ReadingAddress keeps the listed change path separate from a source path
@@ -58,4 +61,17 @@ func (v DisplayedReading) OnSide(side string, oldActive func() bool, diffSource 
 		d.Kind, d.Path = "file", v.Path
 	}
 	return d
+}
+
+// A change identifies the whole patch. A version tree identifies a source
+// object. The preview and active diff side belong to displayedReading only.
+func ListedAddress(repo *gitread.Repo, reading readtarget.ReadingTarget, mode int, directory, single bool, file gitread.File) ReadingAddress {
+	if mode == 1 {
+		rev, path := reading.Comparison.New, file.Path
+		if !directory && single {
+			rev, path = detailread.FileSource(repo, reading.Comparison, file, reading.Scope, reading.Side)
+		}
+		return ReadingAddress{ViewTarget: ViewTarget{Kind: "source", Version: rev, Path: path}}
+	}
+	return ReadingAddress{ViewTarget: ViewTarget{Kind: "file", Old: reading.Comparison.Old, New: reading.Comparison.New}, ListPath: file.Path}
 }

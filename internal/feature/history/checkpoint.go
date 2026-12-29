@@ -205,14 +205,5 @@ func (t Traversal) LegacyScope() (mode string, included, hidden map[string]bool)
 	if len(t.Included) > 0 {
 		mode = "selected"
 	}
-	return mode, enabledFlags(t.Included), enabledFlags(t.Hidden)
-}
-func enabledFlags(v map[string]bool) map[string]bool {
-	out := map[string]bool{}
-	for id, active := range v {
-		if active {
-			out[id] = true
-		}
-	}
-	return out
+	return mode, ActiveFlags(t.Included), ActiveFlags(t.Hidden)
 }

@@ -168,7 +168,7 @@ func TestCommandQueryLocateTransitions(t *testing.T) {
 		if len(core.Locate) > 0 {
 			original := core.Locate[0]
 			core.Locate[0].Text = "changed by observer"
-			if p.historyLocate().terms[0] != original {
+			if p.historyLocate().Terms()[0] != original {
 				t.Fatal("the internal query exposed mutable search terms")
 			}
 		}

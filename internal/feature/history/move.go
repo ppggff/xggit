@@ -104,3 +104,27 @@ func (v Tracker) PreviewCurrent(s State, positions *graph.CommitIndex, index *gi
 	}
 	return v
 }
+
+func (v Steps) ResolveMove(s State, direction string, index *gitread.HistoryIndex, tracker Tracker, enrichment Enrichment, positions func() *graph.CommitIndex) Move {
+	move := v.Plan(s.Find().Current, direction)
+	if move.Hit().ID != "" {
+		move = move.At(s, positions(), index, tracker, enrichment)
+	}
+	return move
+}
+
+type MoveDelivery struct {
+	Queue, Replace, Read, Reveal bool
+	Direction, ID                string
+	Row                          int
+}
+
+func (m Move) Delivery() MoveDelivery {
+	if d := m.Direction(); d != "" {
+		return MoveDelivery{Queue: true, Direction: d}
+	}
+	if hit := m.Hit(); hit.ID != "" {
+		return MoveDelivery{Replace: true, Read: m.NeedsRead(), Reveal: hit.Row >= 0, ID: hit.ID, Row: hit.Row}
+	}
+	return MoveDelivery{}
+}

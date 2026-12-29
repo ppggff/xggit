@@ -8,6 +8,7 @@ import (
 	"reflect"
 	"testing"
 	"xggit/internal/feature/navigator"
+	"xggit/internal/feature/sidebar"
 
 	"github.com/egoist/mygo/ui"
 
@@ -222,15 +223,15 @@ func TestTagSidebarPaletteAndMenuUseOneTypedExecution(t *testing.T) {
 	key := ""
 	for _, row := range rows {
 		if row.Kind == "tag" && row.Target == name {
-			key = sidebarRowKey(row)
+			key = sidebar.RowKey(row)
 		}
 	}
 	if key == "" {
 		t.Fatal("tag row absent")
 	}
 	q := fileSelectionQueue(a)
-	s.current().sidebarRows = a.sideRows(s)
-	s.current().sideReading = s.current().sideReading.Showing(sidebarCursorIndex(s.current().sidebarRows, s.current().sidebar.Cursor()))
+	s.current().sidebarRows = a.cachedSidebarRows(s, nil).List()
+	s.current().sideReading = s.current().sideReading.Showing(s.current().sidebarRows.CursorIndex(s.current().sidebar.Cursor()))
 	count := a.commands.Len()
 	r := a.invokeCommand("sidebar.navigate", "shortcut", sidebarInput{Page: origin.ID(), Direction: "activate", Target: key})
 	if r.Status != "accepted" || r.CommandID != "sidebar.navigate" || origin.sidebar.Cursor() != key || a.commands.Len() != count+1 || len(r.Receipts[0].Effects) != 2 {
@@ -242,14 +243,14 @@ func TestTagSidebarPaletteAndMenuUseOneTypedExecution(t *testing.T) {
 	if done.Status != "completed" || p.tagContent.Info().OID != object || done.Receipts[1].Effects[0].Kind != "tag.loaded" {
 		t.Fatal(done)
 	}
-	if origin.sideReading.Cursor() < 0 || sidebarRowKey(origin.sidebarRows[origin.sideReading.Cursor()]) != key {
+	if origin.sideReading.Cursor() < 0 || sidebar.RowKey(origin.sidebarRows.At(origin.sideReading.Cursor())) != key {
 		t.Fatal("stable and numeric sidebar cursors diverged")
 	}
 	if p.sidebar.Cursor() != "" {
 		t.Fatal("new tag page inherited source sidebar cursor")
 	}
 	a.invokeCommand("page.activate", "test", cmdexec.Address{Page: origin.ID()})
-	want := sidebarRowKey(s.current().sidebarRows[max(0, s.current().sideReading.Cursor()-1)])
+	want := sidebar.RowKey(s.current().sidebarRows.At(max(0, s.current().sideReading.Cursor()-1)))
 	moved := a.invokeCommand("sidebar.navigate", "shortcut", sidebarInput{Page: origin.ID(), Direction: "previous"})
 	if moved.Status != "completed" || s.current().sidebar.Cursor() != want {
 		t.Fatal("keyboard moved from old cursor", moved)

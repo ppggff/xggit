@@ -3,6 +3,7 @@ package app
 import (
 	"slices"
 	"testing"
+	"xggit/internal/feature/cli"
 
 	"xggit/internal/address"
 	"xggit/internal/automation"
@@ -132,7 +133,7 @@ func TestFileListRenameAndSourceOnlyTargets(t *testing.T) {
 	p.installPageState(p.WithSide(1).WithPreview(1).WithSinglePath(row.Path))
 	check := func(path, rev string) {
 		t.Helper()
-		loc, ok := p.listedTarget(row).FixedAddress(objectRepo{}.Repository, p.repo.EmptyTree)
+		loc, ok := cli.ListedAddress(p.repo, p.ReadingTarget(), p.Mode(), p.files.Directory() != nil, p.SinglePath() != "", row).FixedAddress(objectRepo{}.Repository, p.repo.EmptyTree)
 		if !ok || loc.Path != path || loc.Get("rev") != rev {
 			t.Fatal("wrong file row identity", loc, path, rev)
 		}

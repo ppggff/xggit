@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"slices"
 	"testing"
+	"xggit/internal/feature/sidebar"
 	"xggit/internal/gitread"
 )
 
@@ -117,17 +118,19 @@ func BenchmarkSidebarRebuild(b *testing.B) {
 		b.Run(shape, func(b *testing.B) {
 			a, s := sidebarRebuildFixture(shape)
 			p := s.current()
-			want := len(a.sideRows(s))
+			want := a.cachedSidebarRows(s, nil).List().Len()
 			if want < 2 {
 				b.Fatal("missing rows", want)
 			}
 			b.ReportAllocs()
 			for b.Loop() {
-				p.sidebarRowsProjection = sidebarRowsProjection{}
-				if n := len(a.sideRows(s)); n != want {
+				p.sidebarRowsProjection = sidebar.Projection{}
+				if n := a.cachedSidebarRows(s, nil).List().Len(); n != want {
 					b.Fatal(n)
 				}
 			}
 		})
 	}
 }
+
+func (a *App) sideRows(s *session) []sideRow { rows, _ := a.sidebarRowsSnapshot(s); return rows }

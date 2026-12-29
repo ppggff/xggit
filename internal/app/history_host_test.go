@@ -49,10 +49,10 @@ func TestHistoryReadonlyRendererPublishesActualSelectionAndRejectsForgedAck(t *t
 	bridge, _ := a.bindHistoryCommands(frame)
 	proposal := historyview.Selection{Sequence: 7, Projection: historyProjectionToken(p), Base: historySelectionToken(p), Mode: "clear"}
 	forged := historycommand.SelectionResult{Sequence: 7, Accepted: true, RequestID: result.RequestID, Proposal: cmdkernel.Key(proposal)}
-	if bridge.selectionAcknowledged(proposal, forged) == nil {
+	if a.consumeHistoryReport(frame, bridge, historyui.Report{Scene: frame.scene, HasSelection: true, SelectionSubmitted: true, Selection: proposal, SelectionResult: forged}) == nil {
 		t.Fatal("unissued UI summary substituted for actual receipt")
 	}
-	if a.verifyHistoryMenuResult(frame, historycommand.Result{Status: "completed", RequestID: result.RequestID}) {
+	if a.consumeHistoryReport(frame, bridge, historyui.Report{Scene: frame.scene, MenuExecuted: true, MenuResult: historycommand.Result{Status: "completed", RequestID: result.RequestID}}) == nil {
 		t.Fatal("unissued menu completion accepted")
 	}
 }
@@ -416,5 +416,42 @@ func TestHistoryReportCannotSubstituteAnotherPageOrRow(t *testing.T) {
 	r.Actions = []historyui.Action{{Kind: historyview.Edit, Source: "button", Scene: f.scene, Token: f.token, Name: "path", Value: "src/file"}}
 	if err := a.consumeHistoryReport(f, b, r); err != nil || p.timeline.Draft().Filter().Path != "src/file" || a.commands.Len() != count+1 {
 		t.Fatal("original filter draft no longer accepted", err)
+	}
+}
+
+func TestHistoryReportGuardRequiresCurrentSceneRowsAndRegisteredButton(t *testing.T) {
+	a, s, p := selectionFixture(t, 4, 40)
+	var f historyFrame
+	_ = ui.NewTester(func(c *ui.Context) { f = a.projectHistory(c, s, p) }, 900, 500)
+	bridge, _ := a.bindHistoryCommands(f)
+	meta := f.model.Values()
+	before := p.timeline.Position()
+	wrong := historyui.Report{Reading: meta.Reading, Scene: "replaced"}
+	if err := a.installHistoryComponentReading(f, wrong); err == nil {
+		t.Fatal("accepted foreign scene")
+	}
+	wrong.Scene = f.scene
+	wrong.Reading.Rows = "replaced"
+	wrong.Reading.Position.Row++
+	if err := a.installHistoryComponentReading(f, wrong); err != nil || p.timeline.Position() != before {
+		t.Fatal("stale rows changed position", err)
+	}
+	action := historyui.Action{Scene: f.scene, Token: f.token, Kind: historyview.Button, Key: "unregistered", Source: "button"}
+	press := func() error {
+		return a.consumeHistoryReport(f, bridge, historyui.Report{Reading: meta.Reading, Scene: f.scene, Actions: []historyui.Action{action}})
+	}
+	if err := press(); err == nil || err.Error() != "历史控件缺少正式命令" {
+		t.Fatal(err)
+	}
+	action.Key = meta.Search.Key
+	if _, ok := f.plan.requests[action.Key]; !ok {
+		t.Fatal("search command not registered")
+	}
+	if err := press(); err != nil || a.commands.Len() != 0 {
+		t.Fatal("empty search replay", err)
+	}
+	f.plan.token = "old menu"
+	if err := press(); err == nil || err.Error() != "原历史控件目标已变化" || a.commands.Len() != 0 {
+		t.Fatal("menu retargeted", err)
 	}
 }

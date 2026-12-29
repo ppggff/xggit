@@ -12,7 +12,7 @@ import (
 
 func TestNavigationAcrossPages(t *testing.T) {
 	main, blame := &page{}, &page{}
-	v := func(p *page, id string) visit { return visit{page: p, commit: gitread.Commit{OID: id}} }
+	v := func(p *page, id string) visit { return visit{Page: p, Commit: gitread.Commit{OID: id}} }
 	n := navigation{}
 	n = pushVisit(n, v(main, "a"))
 	n = pushVisit(n, v(blame, ""))
@@ -21,11 +21,11 @@ func TestNavigationAcrossPages(t *testing.T) {
 		t.Fatal("incorrect bounds")
 	}
 	n = n.AtIndex(n.Index() - 1)
-	if n.At(n.Index()).page != blame {
+	if n.At(n.Index()).Page != blame {
 		t.Fatal("did not return to blame")
 	}
 	n = pushVisit(n, v(main, "c"))
-	if n.Len() != 3 || n.At(2).commit.OID != "c" || n.Can(1) {
+	if n.Len() != 3 || n.At(2).Commit.OID != "c" || n.Can(1) {
 		t.Fatal("forward branch not truncated")
 	}
 	n = n.WithoutPage(blame)
@@ -36,18 +36,18 @@ func TestNavigationAcrossPages(t *testing.T) {
 func TestNavigationLoadingAndLimit(t *testing.T) {
 	p := &page{}
 	n := navigation{}
-	n = pushVisit(n, visit{page: p})
-	n = pushVisit(n, visit{page: p, commit: gitread.Commit{OID: "loaded"}})
+	n = pushVisit(n, visit{Page: p})
+	n = pushVisit(n, visit{Page: p, Commit: gitread.Commit{OID: "loaded"}})
 	if n.Len() != 1 {
 		t.Fatal("load added empty history stop")
 	}
 	for i := 0; i < 120; i++ {
-		n = pushVisit(n, visit{page: &page{}})
+		n = pushVisit(n, visit{Page: &page{}})
 	}
 	if n.Len() != 100 || n.Index() != 99 {
 		t.Fatal("unbounded history")
 	}
-	n = n.WithoutPage(n.At(99).page)
+	n = n.WithoutPage(n.At(99).Page)
 	if n.Index() != 98 {
 		t.Fatal("bad current after close")
 	}
@@ -89,7 +89,7 @@ func TestNavigationKeepsDistinctReadingTargetsOnSamePage(t *testing.T) {
 	}
 	for i, want := range targets {
 		visit := trail.At(i)
-		if got := visit.saved.target(); got != want || visit.ReadingTarget != want {
+		if got := visit.Saved.target(); got != want || visit.ReadingTarget != want {
 			t.Fatalf("stop %d saved %+v, want %+v", i, got, want)
 		}
 	}
@@ -103,22 +103,22 @@ func TestNavigationSharesOnlyIdenticalWindowsWithinPage(t *testing.T) {
 	old, current := window(), window()
 	first := &savedPage{CurrentPath: "first.txt"}
 	n := navigation{}
-	n = pushVisit(n, visit{page: p, commits: history.PublishedSeries(old), commit: old[0], cursor: "a", saved: first})
-	n = pushVisit(n, visit{page: p, commits: history.PublishedSeries(old), commit: old[1], cursor: "b"})
-	n = pushVisit(n, visit{page: other, commits: history.PublishedSeries(old), commit: old[0]})
-	n = pushVisit(n, visit{page: p, commits: history.PublishedSeries(current), commit: current[0]})
+	n = pushVisit(n, visit{Page: p, Commits: history.PublishedSeries(old), Commit: old[0], Cursor: "a", Saved: first})
+	n = pushVisit(n, visit{Page: p, Commits: history.PublishedSeries(old), Commit: old[1], Cursor: "b"})
+	n = pushVisit(n, visit{Page: other, Commits: history.PublishedSeries(old), Commit: old[0]})
+	n = pushVisit(n, visit{Page: p, Commits: history.PublishedSeries(current), Commit: current[0]})
 	for _, i := range []int{0, 1, 3} {
-		if !n.At(i).commits.Key().Identifies(current) || n.At(i).needsRestore {
+		if !n.At(i).Commits.Key().Identifies(current) || n.At(i).NeedsRestore {
 			t.Fatal("identical window was duplicated or evicted", i)
 		}
 	}
-	if !n.At(2).commits.Key().Identifies(old) || n.At(0).saved != first || n.At(1).cursor != "b" || n.Index() != 3 {
+	if !n.At(2).Commits.Key().Identifies(old) || n.At(0).Saved != first || n.At(1).Cursor != "b" || n.Index() != 3 {
 		t.Fatal("another page or visit was changed")
 	}
 	replaced := window()
 	replaced[1].Message = "replaced under the same ID"
-	n = pushVisit(n, visit{page: p, commits: history.PublishedSeries(replaced), commit: replaced[1]})
-	if n.At(3).commits.At(1).Message != "" || n.At(4).commits.At(1).Message == "" {
+	n = pushVisit(n, visit{Page: p, Commits: history.PublishedSeries(replaced), Commit: replaced[1]})
+	if n.At(3).Commits.At(1).Message != "" || n.At(4).Commits.At(1).Message == "" {
 		t.Fatal("distinct snapshots were merged")
 	}
 }
@@ -128,13 +128,13 @@ func TestNavigationSharesAlternatingSummaryAndFullHistory(t *testing.T) {
 	n := navigation{}
 	for i := range 150 {
 		rows := []gitread.Commit{{OID: "a", SummaryOnly: i%2 == 0}, {OID: "b", SummaryOnly: i%2 == 0}}
-		n = pushVisit(n, visit{page: p, commits: history.PublishedSeries(rows), commit: rows[i%2]})
+		n = pushVisit(n, visit{Page: p, Commits: history.PublishedSeries(rows), Commit: rows[i%2]})
 	}
 	if n.Len() != 100 || n.Index() != 99 {
 		t.Fatal("unexpected trail length or cursor")
 	}
 	for i, v := range n.All() {
-		if v.commits.At(0).SummaryOnly != (i%2 == 0) || v.commits.Key() != n.At(i%2).commits.Key() {
+		if v.Commits.At(0).SummaryOnly != (i%2 == 0) || v.Commits.Key() != n.At(i%2).Commits.Key() {
 			t.Fatal("lost sharing or merged distinct metadata sources", i)
 		}
 	}
@@ -143,7 +143,7 @@ func TestNavigationSharesAlternatingSummaryAndFullHistory(t *testing.T) {
 func TestNavigationReleasesDiscardedWindows(t *testing.T) {
 	n := navigation{}
 	add := func() {
-		n = pushVisit(n, visit{page: &page{}, saved: &savedPage{}, commits: history.PublishedSeries([]gitread.Commit{{OID: "window"}})})
+		n = pushVisit(n, visit{Page: &page{}, Saved: &savedPage{}, Commits: history.PublishedSeries([]gitread.Commit{{OID: "window"}})})
 	}
 	for range 100 {
 		add()
@@ -151,12 +151,12 @@ func TestNavigationReleasesDiscardedWindows(t *testing.T) {
 	discarded := n.At(0)
 	prior := n
 	add()
-	if n.Len() != 100 || prior.At(0).page != discarded.page {
+	if n.Len() != 100 || prior.At(0).Page != discarded.Page {
 		t.Fatal("eviction mutated another snapshot")
 	}
 	retained := func(old visit) bool {
 		for _, v := range n.All() {
-			if v.page == old.page || v.saved == old.saved || v.commits.Key() == old.commits.Key() {
+			if v.Page == old.Page || v.Saved == old.Saved || v.Commits.Key() == old.Commits.Key() {
 				return true
 			}
 		}
@@ -185,7 +185,7 @@ func TestNavigationReconcileSharesCompletedWindows(t *testing.T) {
 	p.installPageState(p.WithPath("original.txt"))
 	n := &s.navigation
 	*n = pushVisit(*n, currentVisit(p))
-	first := n.At(0).saved
+	first := n.At(0).Saved
 	data := append([]gitread.Commit(nil), p.timeline.Commits()...)
 	// Publish a distinct visit using a partial window, then complete it
 	// without pushing another navigation stop.
@@ -199,11 +199,11 @@ func TestNavigationReconcileSharesCompletedWindows(t *testing.T) {
 	*n = pushVisit(*n, currentVisit(p))
 	p.timeline = p.timeline.WithSeries(history.PublishedSeries(data))
 	a.reconcileNavigationPage(p, true)
-	if n.Len() != 2 || n.Index() != 1 || n.At(0).saved != first || first.CurrentPath != "original.txt" || n.At(1).saved.CurrentPath != "new.txt" {
+	if n.Len() != 2 || n.Index() != 1 || n.At(0).Saved != first || first.CurrentPath != "original.txt" || n.At(1).Saved.CurrentPath != "new.txt" {
 		t.Fatal("window completion lost a visit or its reading")
 	}
 	for _, stop := range n.All() {
-		if !stop.commits.Key().Identifies(data) {
+		if !stop.Commits.Key().Identifies(data) {
 			t.Fatal("completed window retained an equivalent old array")
 		}
 	}
@@ -211,7 +211,7 @@ func TestNavigationReconcileSharesCompletedWindows(t *testing.T) {
 	changed[2].Message = "replacement"
 	p.timeline = p.timeline.WithSeries(history.PublishedSeries(changed))
 	a.reconcileNavigationPage(p, true)
-	if n.At(0).commits.At(2).Message == changed[2].Message || !n.At(1).commits.Key().Identifies(changed) {
+	if n.At(0).Commits.At(2).Message == changed[2].Message || !n.At(1).Commits.Key().Identifies(changed) {
 		t.Fatal("window completion rewrote an earlier different snapshot")
 	}
 }
@@ -219,7 +219,7 @@ func TestNavigationReconcileSharesCompletedWindows(t *testing.T) {
 func TestNavigationComparisonAndClosedForwardPage(t *testing.T) {
 	p, other := &page{}, &page{}
 	n := navigation{}
-	first := visit{page: p, commit: gitread.Commit{OID: "new"}, ReadingTarget: readtarget.ReadingTarget{Comparison: gitread.Comparison{Old: "parent", New: "new"}}}
+	first := visit{Page: p, Commit: gitread.Commit{OID: "new"}, ReadingTarget: readtarget.ReadingTarget{Comparison: gitread.Comparison{Old: "parent", New: "new"}}}
 	pair := first
 	pair.Comparison.Old = "another"
 	n = pushVisit(n, first)
@@ -227,7 +227,7 @@ func TestNavigationComparisonAndClosedForwardPage(t *testing.T) {
 	if n.Len() != 2 {
 		t.Fatal("comparison endpoints were lost")
 	}
-	n = pushVisit(n, visit{page: other})
+	n = pushVisit(n, visit{Page: other})
 	n = n.AtIndex(1)
 	n = n.WithoutPage(other)
 	if n.Can(1) || n.Index() != 1 || n.At(1).Comparison.Old != "another" {
@@ -261,7 +261,9 @@ func TestRevealFoldedCommitAndSaveJumpOffset(t *testing.T) {
 		nextFolds["merge"] = true
 		p.timeline = p.timeline.WithFolds(nextFolds)
 	}
-	if !revealCommit(p, "side") || p.timeline.Folds()["merge"] || p.timeline.Row() < 0 || p.timeline.VisibleID(p.timeline.Row()) != "side" || !p.timeline.Selected().Has("side") {
+	var ok bool
+	p.timeline, ok = p.timeline.Revealed("side")
+	if !ok || p.timeline.Folds()["merge"] || p.timeline.Row() < 0 || p.timeline.VisibleID(p.timeline.Row()) != "side" || !p.timeline.Selected().Has("side") {
 		t.Fatal("folded target was not revealed")
 	}
 	p.timeline = p.timeline.WithStart(194)
@@ -272,8 +274,8 @@ func TestRevealFoldedCommitAndSaveJumpOffset(t *testing.T) {
 		t.Fatal("located history offset lost on restore")
 	}
 	a, b := currentVisit(p), currentVisit(p)
-	b.start = 0
-	if sameVisit(a, b) {
+	b.Start = 0
+	if a.Stop().Same(b.Stop()) {
 		t.Fatal("different history windows collapsed into one visit")
 	}
 }
@@ -287,7 +289,11 @@ func TestBackRestoresPaginationAndInvalidatesPendingHistory(t *testing.T) {
 	p.timeline = p.timeline.WithMore(false)
 	p.primaryJob.Busy = true
 	generation := p.primaryJob.Seq
-	restoreHistoryWindow(p, v)
+	window := restoreHistoryWindow(p, v, navigator.ReturnPlan{BuildWindow: true})
+	if p.timeline.Start() != 194 || p.timeline.More() {
+		t.Fatal("preview changed live rows before publication")
+	}
+	p.installTimeline(p.timeline.WithVisitWindow(window))
 	if !p.timeline.More() || p.timeline.Start() != 0 || p.primaryJob.Busy || p.primaryJob.Seq == generation {
 		t.Fatal("back lost pagination or kept pending completion")
 	}
@@ -311,10 +317,13 @@ func TestRevealVisibleCommitReusesLayout(t *testing.T) {
 	p.timeline = p.timeline.WithGraph(graph.Build(p.timeline.Commits(), nil))
 	before := p.timeline.RowsKey()
 	p.timeline = p.timeline.Adding("side")
-	if !revealCommit(p, "main") || p.timeline.RowsKey() != before || p.timeline.Row() != 1 || p.timeline.Selected().Len() != 1 || !p.timeline.Selected().Has("main") {
+	var ok bool
+	p.timeline, ok = p.timeline.Revealed("main")
+	if !ok || p.timeline.RowsKey() != before || p.timeline.Row() != 1 || p.timeline.Selected().Len() != 1 || !p.timeline.Selected().Has("main") {
 		t.Fatal("visible jump rebuilt layout or lost identity")
 	}
-	if revealCommit(p, "missing") || p.timeline.Row() != 1 || !p.timeline.Selected().Has("main") {
+	p.timeline, ok = p.timeline.Revealed("missing")
+	if ok || p.timeline.Row() != 1 || !p.timeline.Selected().Has("main") {
 		t.Fatal("unknown jump changed selection")
 	}
 }

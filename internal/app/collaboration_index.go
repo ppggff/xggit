@@ -11,6 +11,7 @@ import (
 	"xggit/internal/collaboration"
 	"xggit/internal/feature/cli"
 	"xggit/internal/feature/discussion"
+	"xggit/internal/feature/pages"
 	"xggit/internal/filecontent"
 	"xggit/internal/gitread"
 	"xggit/internal/historyread"
@@ -208,7 +209,7 @@ func (a *App) reuseCommentPage(v *readLifecycleIntent, location collaboration.An
 		}
 		// The saved target is only a hint. Recheck the actual anchor and
 		// line context after loading, before exposing the discussion.
-		saved := pendingPageTarget(q)
+		saved := pages.PendingReading(q.restoreSnapshot(), q.listTarget())
 		if saved == nil {
 			saved = q.detail.Next().Reading
 		}

@@ -27,7 +27,7 @@ func TestCommitBadgesFoldOnlyConfiguredUpstreamAtSameOID(t *testing.T) {
 			t.Fatal("upstream duplicated", bs)
 		}
 	}
-	if bs[0].Text() != "⇄ topic/long-local-name" || !strings.Contains(badgeDescription(bs[0], "en"), "Upstream branch · refs/remotes/origin/different-remote-name") {
+	if bs[0].Text() != "⇄ topic/long-local-name" || !strings.Contains(bs[0].Description(localeText([]string{"en"})), "Upstream branch · refs/remotes/origin/different-remote-name") {
 		t.Fatal(bs[0])
 	}
 	s.refs[1].OID = "b"
@@ -97,11 +97,11 @@ func TestCurrentHeadBadgeOmitsBranchOnlyWhenAlsoOnSameCommit(t *testing.T) {
 			if len(badges) != wantCount || badges[0].Text() != tt.wantLabel || badges[0].Key() != "worktree:/worktree" {
 				t.Fatal(badges)
 			}
-			if !strings.Contains(badgeDescription(badges[0]), "\n"+s.repo.Path) {
-				t.Error("the worktree is not named", badgeDescription(badges[0]))
+			if !strings.Contains(badges[0].Description(localeText(nil)), "\n"+s.repo.Path) {
+				t.Error("the worktree is not named", badges[0].Description(localeText(nil)))
 			}
-			if gotBranch := strings.Contains(badgeDescription(badges[0]), "HEAD → "+branch); gotBranch == tt.detached {
-				t.Fatal(badgeDescription(badges[0]))
+			if gotBranch := strings.Contains(badges[0].Description(localeText(nil)), "HEAD → "+branch); gotBranch == tt.detached {
+				t.Fatal(badges[0].Description(localeText(nil)))
 			}
 		})
 	}

@@ -166,3 +166,48 @@ func PrepareFind(old workspacesnapshot.AppListFind, args Plan, local bool, local
 	}
 	return
 }
+
+func (v Plan) CheckFind(table bool, status func() FilterStatus) error {
+	if !table {
+		return fmt.Errorf("当前页面没有历史列表")
+	}
+	if err := v.ValidateEdit(); err != nil {
+		return err
+	}
+	return status().CheckEdit()
+}
+func (v Plan) FindRows(local bool, rows func() FindResult) FindResult {
+	if local && v.Direction != "" && v.Mode == "" && v.Query == nil {
+		return rows()
+	}
+	return FindResult{}
+}
+func (v FindChange) ChangesInput(old workspacesnapshot.AppListFind) bool { return old != v.Next }
+
+// FindUpdate contains only consequences of an accepted change. A local
+// comparison never cancels the main history's scan or takes its focus.
+type FindUpdate struct {
+	Input, Reading, Reset, DropMove, FocusText bool
+	local, clearTerms                          bool
+	next                                       workspacesnapshot.AppListFind
+}
+
+func (c FindChange) Update(old workspacesnapshot.AppListFind, local bool) FindUpdate {
+	u := FindUpdate{Input: c.ChangesInput(old), Reading: c.ReadingChanged, local: local, clearTerms: c.ClearTerms, next: c.Next}
+	if !local {
+		u.Reset, u.DropMove, u.FocusText = c.Reset, !c.Reset && c.DropMove, c.FocusText
+	}
+	return u
+}
+func (s State) ApplyFind(u FindUpdate) State {
+	if !u.local {
+		s = s.WithFind(u.next)
+	}
+	if u.clearTerms {
+		s = s.WithTermSelection(Terms{})
+	}
+	if u.FocusText {
+		s = s.WithConditionFocus("text")
+	}
+	return s
+}

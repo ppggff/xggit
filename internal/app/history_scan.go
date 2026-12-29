@@ -19,14 +19,13 @@ type historyScan struct {
 	moveFocus navigationFocus
 }
 
-func (p *page) scanMatches(key string) bool { return p.scan.tracking.Matches(p.historyIndex, key) }
 func (p *page) ownsLocateScan(key string) bool {
 	f := p.timeline.Find()
-	return p.scan.tracking.Owns(p.historyIndex, key, p.resolveLocate(f).key, f.Enabled)
+	return p.scan.tracking.Owns(p.historyIndex, key, p.resolveLocate(f).Key(), f.Enabled)
 }
 func (p *page) invalidateLocateIndex() {
 	f := p.timeline.Find()
-	if !p.scan.tracking.Stopped() || !p.scan.tracking.KeepCancellation(f.Enabled, p.resolveLocate(f).key) {
+	if !p.scan.tracking.Stopped() || !p.scan.tracking.KeepCancellation(f.Enabled, p.resolveLocate(f).Key()) {
 		p.resetScan()
 	}
 }
@@ -40,11 +39,11 @@ func (p *page) resetScan() {
 // Bind a queued direction to exactly one query and index. Replacing either
 // discards the old move even if the page was restored without a find command.
 func (p *page) ensureLocateScan(q *historyLocateConditions) {
-	if p.scanMatches(q.key) {
+	if !q.NeedsScan(p.scan.tracking, p.historyIndex) {
 		return
 	}
 	p.resetScan()
-	p.scan.tracking = history.Track(q.key, p.historyIndex, p.cachedHistoryHighlights(q.key, q.terms)["subject"], time.Now())
+	p.scan.tracking = history.Track(q.Key(), p.historyIndex, p.historyMatchers.Subject(q), time.Now())
 }
 func (p *page) dropLocateMove() {
 	next, cancel := p.scan.tracking.WithoutMove()
@@ -108,7 +107,7 @@ func (a *App) reconcileHistoryScan() (*session, *page) {
 		return nil, nil
 	}
 	p := s.current()
-	if p == nil || !hasHistory(p) || p.repo == nil || p.primaryJob.Busy || p.historyIndex == nil || p.hasComparisonTable() || p.restoreUnfinished() {
+	if p == nil || p.repo == nil || !(history.ScanPage{Kind: p.Kind(), Primary: p.primaryJob.Busy, Indexed: p.historyIndex != nil, Comparing: p.hasComparisonTable(), Restoring: p.restoreUnfinished()}).Available() {
 		a.stopHistoryWake()
 		return nil, nil
 	}
@@ -126,7 +125,7 @@ func (a *App) advanceHistoryScan(p *page) bool {
 	f := p.timeline.Find()
 	v := &p.scan
 	resolved := p.resolveLocate(f)
-	terms, key := resolved.terms, resolved.key
+	key := resolved.Key()
 	if run, reset := v.tracking.Reconcile(f, key); !run {
 		if reset {
 			p.resetScan()
@@ -135,7 +134,7 @@ func (a *App) advanceHistoryScan(p *page) bool {
 	}
 	idx := p.historyIndex
 	p.ensureLocateScan(resolved)
-	if resolved.draftErr != nil || v.moveFocus != (navigationFocus{}) && v.moveFocus != a.navigationFocus() {
+	if resolved.DropMove(func() bool { return v.moveFocus != (navigationFocus{}) && v.moveFocus != a.navigationFocus() }) {
 		p.dropLocateMove()
 	}
 	action, wait := v.tracking.Advance(time.Now(), v.task.Busy, v.task.Err)
@@ -161,7 +160,7 @@ func (a *App) advanceHistoryScan(p *page) bool {
 	repo := p.repo
 	// Keep viewport reads bounded. A subsequent jump requests its own body,
 	// including when background enrichment is paused or has reached its budget.
-	work := p.timeline.Scan(idx, terms, p.findPreviewCandidates())
+	work := resolved.Scan(p.timeline, idx, v.tracking, p.enrich.state)
 	v.tracking = v.tracking.WithProgress(work.Progress())
 	a.taskRepo(&v.task, repo, "history-find", func(ctx context.Context) (func(), error) {
 		result, err := work.Read(ctx, repo)
@@ -177,15 +176,11 @@ func (a *App) advanceHistoryScan(p *page) bool {
 			v.tracking, v.moveFocus = v.tracking.Delivered(result), navigationFocus{}
 			p.historyFindRevision++
 			locate := p.historyLocate()
-			if locate.checkAction("step") != nil {
-				return
-			}
-			if step != "" && focus == a.navigationFocus() {
+			switch locate.FollowUp(v.tracking, p.timeline, step, func() bool { return focus == a.navigationFocus() }) {
+			case history.AdvanceHit:
 				p.applyLocateMove(p.planLocateMove(locate, step), focus)
-				return
-			}
-			if v.tracking.CheckCurrent(p.timeline) {
-				v.tracking = v.tracking.PreviewCurrent(p.timeline, historyProjection(p).index, p.historyIndex, p.enrich.state)
+			case history.PreviewHit:
+				v.tracking = v.tracking.PreviewCurrent(p.timeline, historyProjection(p).Index(), p.historyIndex, p.enrich.state)
 			}
 		}, err
 	})
@@ -205,13 +200,6 @@ func (p *page) revealFindHit(id string, row int) {
 
 const maxFindPreviews = history.MaxPreviews
 
-func (p *page) needsFindPreview(row int) bool {
-	return p.scan.tracking.NeedsPreview(p.timeline, p.enrich.state, p.historyIndex, row)
-}
-func (p *page) findPreviewCandidates() map[string]struct{} {
-	return p.scan.tracking.Candidates(p.timeline, p.enrich.state, p.historyIndex)
-}
-
 // A summary row already in the graph needs just one object, never another
 // traversal or a replacement graph. Older snapshots keep their own map.
 func (a *App) readFindPreview(p *page, id string) {
@@ -221,19 +209,14 @@ func (a *App) readFindPreview(p *page, id string) {
 	a.taskRepo(&v.task, repo, "history-find-preview", func(ctx context.Context) (func(), error) {
 		row, err := history.ReadPreview(ctx, repo, id)
 		return func() {
-			if !p.ownsLocateScan(key) || !v.tracking.CanPreview(id, p.timeline.Find().Current) {
+			if !p.ownsLocateScan(key) {
 				return
 			}
-			v.tracking = v.tracking.WithTarget("")
-			if focus != (navigationFocus{}) && focus != a.navigationFocus() {
+			var clearFailure bool
+			v.tracking, clearFailure = v.tracking.ReceivePreview(id, p.timeline.Find().Current, func() bool { return focus == (navigationFocus{}) || focus == a.navigationFocus() }, row, err)
+			if clearFailure {
 				v.task.ReportError("")
-				return
 			}
-			if err != nil {
-				v.tracking = v.tracking.Failed(err.Error())
-				return
-			}
-			v.tracking = v.tracking.WithPreview(row)
 		}, err
 	})
 }
@@ -241,11 +224,12 @@ func (a *App) readFindPreview(p *page, id string) {
 // Expand only folds that hide this hit. A jump outside the window grows
 // the existing range, preserving selection and the installed detail.
 func (a *App) readFindTarget(p *page, id string) {
-	if row, visible := historyProjection(p).index.Lookup(id); visible {
-		if p.timeline.Find().Current != id {
-			p.revealFindHit(id, row)
+	step := p.scan.tracking.TargetStep(p.timeline, historyProjection(p).Index(), p.historyIndex, p.enrich.state, id)
+	if step.Visible {
+		if step.Reveal {
+			p.revealFindHit(id, step.Row)
 		}
-		if p.needsFindPreview(row) {
+		if step.Preview {
 			a.readFindPreview(p, id)
 		} else {
 			p.dropLocateMove()
@@ -261,32 +245,21 @@ func (a *App) readFindTarget(p *page, id string) {
 	a.taskRepo(&v.task, repo, "history-find-target", func(ctx context.Context) (func(), error) {
 		result, full, err := jump.Extend(ctx, repo, idx)
 		return func() {
-			if !p.ownsLocateScan(key) || v.tracking.Pending() != id {
+			if !p.ownsLocateScan(key) {
 				return
 			}
-			if focus != a.navigationFocus() {
-				v.tracking = v.tracking.WithTarget("")
+			var action history.JumpResult
+			v.tracking, action = v.tracking.ReceiveJump(id, func() bool { return focus == a.navigationFocus() }, func() bool { return original == historyProjectionToken(p) }, err)
+			if action == history.ClearJumpError {
 				v.task.ReportError("")
-				return
 			}
-			if original != historyProjectionToken(p) {
-				v.tracking = v.tracking.WithTarget("")
-				v.tracking = v.tracking.Failed(history.StaleProjection)
-				return
-			}
-			v.tracking = v.tracking.WithTarget("")
-			if err != nil {
-				v.tracking = v.tracking.Failed(err.Error())
+			if action != history.ApplyJump {
 				return
 			}
 			p.timeline, p.historyIndex = jump.Applied(p.timeline, result), full
 			v.tracking = v.tracking.WithIndex(full)
-			positions := historyProjection(p).index
-			p.timeline = p.timeline.WithRow(-1)
-			if i, ok := positions.Lookup(p.CommitID()); ok {
-				p.timeline = p.timeline.WithRow(i)
-				p.timeline = p.timeline.WithHiddenCursor("")
-			}
+			positions := historyProjection(p).Index()
+			p.timeline = p.timeline.AfterJump(positions, p.CommitID())
 			if row, ok := positions.Lookup(id); ok {
 				p.historyReadingVersion++
 				p.revealFindHit(id, row)

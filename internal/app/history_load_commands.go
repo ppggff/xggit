@@ -4,34 +4,23 @@ package app
 // The app supplies the live job and guard.
 
 import (
-	"fmt"
-
 	"xggit/internal/feature/history"
 )
 
 type UIHistoryWindow = history.Window
-
-var historyWindowFact = history.HistoryWindowFact
 
 type historyLoadIntent = history.Load
 
 func historyWindow(p *page) *UIHistoryWindow {
 	return history.WindowFor(p.Kind(), p.timeline, p.historyIndex)
 }
-func prepareHistoryLoad(p *page, args history.Plan) (*historyLoadIntent, error) {
-	return p.timeline.PrepareLoad(historyConditionsFor(p), args.Mode, p.historyIndex)
-}
 
 func (a *App) applyHistoryLoad(v *readLifecycleIntent) error {
 	p := v.origin
-	if reason := historyConditionsFor(p).Disabled("history.load", v.historyPlan.Mode); reason != "" {
-		return fmt.Errorf("%s", reason)
+	all, err := v.load.Continue(p.timeline, p.historyIndex, historyConditionsFor(p), v.historyPlan.Mode, a.prefs.HistoryBatch == 0, func() bool { return v.originGuard.Matches(a.liveOpenPageGuard(v.owner, p)) })
+	if err != nil {
+		return err
 	}
-	if !v.originGuard.Matches(a.liveOpenPageGuard(v.owner, p)) || !v.load.Matches(p.timeline, p.historyIndex) {
-		return fmt.Errorf("历史范围已变化，请重新加载")
-	}
-	// Continuations use the applied query and its existing HistoryIndex. Input drafts are
-	// never submitted; all also covers an omitted prefix of a located window.
-	a.historyMode(v.owner, p, true, v.historyPlan.Mode == "all" || a.prefs.HistoryBatch == 0)
+	a.historyMode(v.owner, p, true, all)
 	return nil
 }

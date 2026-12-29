@@ -71,11 +71,7 @@ func Feature() feature.Feature[Host] {
 }
 
 func selectRows(h Host, args SelectRequest) (feature.Intent[Host], error) {
-	page, present, err := h.SelectionPage(args)
-	if err != nil {
-		return nil, err
-	}
-	selected, err := page.Choose(args, present)
+	selected, err := args.Resolve(h.SelectionPage)
 	if err != nil {
 		return nil, err
 	}

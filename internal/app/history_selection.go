@@ -4,45 +4,20 @@ package app
 // projection.
 
 import (
-	"fmt"
-
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature/history"
 	"xggit/internal/gitread"
-	"xggit/internal/graph"
 )
 
-type historyProjectionState struct {
-	mergeSource             history.CommitKey
-	commitCount, mergeCount int
-	mergeIDs                []string
-	rows                    history.RowsKey
-	count                   int
-	historyGeneration       uint64
-	projection              uint64
-	index                   *graph.CommitIndex
-}
-
-func historyProjection(p *page) *historyProjectionState {
-	r := &p.historyProjection
+func historyProjection(p *page) *history.RowProjection {
 	p.commandIdentity()
-	first := p.timeline.RowsKey()
-	rowsChanged := r.index == nil || r.rows != first || r.count != p.timeline.Visible()
-	if rowsChanged || r.historyGeneration != p.primaryJob.Seq {
-		r.historyGeneration = p.primaryJob.Seq
-		r.projection++
-	}
-	if rowsChanged {
-		r.rows, r.count = first, p.timeline.Visible()
-		r.index = p.timeline.RowIndex()
-	}
-	return r
+	return p.historyProjection.Observe(p.timeline, p.primaryJob.Seq, p.commandInstance)
 }
 
 func historyProjectionToken(p *page) string {
 	r := historyProjection(p)
-	return fmt.Sprintf("projection:%d:%d", p.commandInstance, r.projection)
+	return r.Token()
 }
 
 func historySelectionToken(p *page) string {
@@ -72,42 +47,29 @@ func (a *App) historySelectionPage(owner cmdexec.Address) (*session, *page, erro
 }
 
 func (p *page) selectedProjection() history.Projection {
-	v := history.Projection{State: p.timeline, Instance: p.commandInstance}
-	r := &p.historyProjection
-	if r.rows == p.timeline.RowsKey() && r.count == p.timeline.Visible() {
-		v.Index = r.index
-	}
-	return v
+	return p.historyProjection.Selected(p.timeline, p.commandInstance)
 }
 func (a *App) historyTarget(s *session, p *page) cmdkernel.Target {
 	p.commandIdentity()
-	v := p.selectedProjection()
-	v.Owner = a.historyOwner(s, p)
-	return v.Target()
+	return p.selectedProjection().Bound(a.historyOwner(s, p), "").Target()
 }
 func (a *App) selectionProjection(s *session, p *page) history.Projection {
 	token := historyProjectionToken(p)
-	v := p.selectedProjection()
-	v.Owner = a.historyOwner(s, p)
-	v.Token = token
-	return v
+	return p.selectedProjection().Bound(a.historyOwner(s, p), token)
 }
 func (a *App) resolveHistorySelection(args history.SelectRequest) (*historySelectionIntent, error) {
-	s, p, err := a.historySelectionPage(cmdexec.Address{Repository: args.Repository, Page: args.Page})
+	host := historyHost{featureHost: featureHost{a}}
+	choice, err := args.Resolve(host.SelectionPage)
 	if err != nil {
 		return nil, err
 	}
-	choice, err := a.selectionProjection(s, p).Choose(args, nil)
-	if err != nil {
-		return nil, err
-	}
-	return a.bindSelection(s, p, choice), nil
+	return a.bindSelection(host.owner, host.page, choice), nil
 }
 func (a *App) bindSelection(s *session, p *page, choice *history.Choice) *historySelectionIntent {
 	before, after := choice.Targets()
 	intent := &historySelectionIntent{owner: s, page: p, choice: choice, chosen: choice.Commits(), before: before, target: after}
 	if len(intent.chosen) == 1 && selectedCommitMatches(p, intent.chosen[0]) {
-		intent.ready = detailMatchesSnapshot(p) && !p.detailJob.Busy && !p.fileJob.Busy && p.detailJob.Result != "input_blocked" && p.fileJob.Result != "input_blocked"
+		intent.ready = history.DetailReady(detailMatchesSnapshot(p), p.detailJob.Busy || p.fileJob.Busy, p.detailJob.Result, p.fileJob.Result)
 		for _, j := range []*cmdexec.Slot{p.detailReadSlot(), p.fileReadSlot()} {
 			if j.Busy && j.Command != nil {
 				old := j.Command.Execution
@@ -122,14 +84,7 @@ func (a *App) bindSelection(s *session, p *page, choice *history.Choice) *histor
 }
 
 func selectedCommitMatches(p *page, c gitread.Commit) bool {
-	old := p.repo.EmptyTree
-	if len(c.Parents) > 0 {
-		old = c.Parents[0]
-	}
-	if c.Shallow {
-		old = ""
-	}
-	return p.timeline.Selected().Len() == 1 && p.timeline.Selected().Has(c.OID) && p.CommitID() == c.OID && p.Comparison().New == c.OID && p.Comparison().Old == old && p.Scope() == "" && p.detailJob.Err == "" && p.fileJob.Err == ""
+	return p.timeline.SelectionMatches(c, history.DetailSelection{EmptyTree: p.repo.EmptyTree, Commit: p.CommitID(), Comparison: p.Comparison(), Scope: p.Scope(), DetailError: p.detailJob.Err, FileError: p.fileJob.Err})
 }
 
 func hasSelectedHistory(p *page) bool          { return p.timeline.HasSelection() }

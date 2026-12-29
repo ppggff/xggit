@@ -3,6 +3,7 @@
 package cmdexec
 
 import (
+	"context"
 	"fmt"
 	"reflect"
 	"slices"
@@ -155,4 +156,11 @@ func (t *Task) Finish(result string) {
 	}
 	t.Kernel.FinishResult(result, reason)
 	e.Result.Error = cmdkernel.CloneError(e.Kernel.Result.Error)
+}
+
+// StartKernel binds a prepared target and guard to the original admitted
+// request. A sequence frame and the direct command path use the same IDs.
+func StartKernel(result Result, start cmdkernel.Start) (*cmdkernel.Execution, error) {
+	start.ExecutionID, start.CommandID = result.RequestID, result.CommandID
+	return cmdkernel.New(context.Background(), start)
 }

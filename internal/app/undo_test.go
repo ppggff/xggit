@@ -64,7 +64,7 @@ func TestUndoPreconditionsAndSessionIsolation(t *testing.T) {
 func TestAppliedFilterBaselineAndDraftProtection(t *testing.T) {
 	a, s, p := operationFixture(t)
 	initial := currentFilter(s, p)
-	applied := installedFilterState(initial.Query, initial)
+	applied := history.InstalledFilter(initial.Query, initial)
 	p.timeline = p.timeline.WithAppliedFilter(&applied)
 	{
 		nextQuery := p.timeline.Query()
@@ -74,7 +74,7 @@ func TestAppliedFilterBaselineAndDraftProtection(t *testing.T) {
 	s.current().timeline = s.current().timeline.WithHidden(map[string]bool{"main": true})
 	requested := currentFilter(s, p)
 	before := *p.timeline.AppliedFilter()
-	next := installedFilterState(requested.Query, requested)
+	next := history.InstalledFilter(requested.Query, requested)
 	p.timeline = p.timeline.WithAppliedFilter(&next)
 	s.pushUndo(undoCommand{Stored: savedUndo{Kind: "filter", PageID: p.ID(), Worktree: p.repo.Path, Before: before, After: next}})
 	p.timeline = p.timeline.WithQuery(requested.Query)

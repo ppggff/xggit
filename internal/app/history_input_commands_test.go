@@ -17,13 +17,13 @@ func TestHistoryInputPreparationOwnsTargetAndDoesNotPublish(t *testing.T) {
 	a, p, _ := readingFixture(t)
 	text := "First"
 	before := a.UIState().Token
-	old := historyInputSnapshot(p)
+	old := p.timeline.InputSnapshot()
 	v, err := a.prepareHistoryCommand(history.Plan{Command: "history.search", Query: &text, Kind: "message"})
 	if err != nil {
 		t.Fatal(err)
 	}
 	text = "changed external pointer"
-	if v.inputs == nil || v.inputs.Text() != "First" || !reflect.DeepEqual(historyInputSnapshot(p), old) || a.UIState().Token != before || p.primaryJob.Busy {
+	if v.inputs == nil || v.inputs.Text() != "First" || !reflect.DeepEqual(p.timeline.InputSnapshot(), old) || a.UIState().Token != before || p.primaryJob.Busy {
 		t.Fatal("preparation wrote live inputs or retained argument pointer")
 	}
 	if _, err := a.prepareHistoryCommand(history.Plan{Command: "future.unhandled"}); err == nil {

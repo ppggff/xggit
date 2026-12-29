@@ -120,7 +120,7 @@ func TestHistoryFullScanPausedPaginationAndResume(t *testing.T) {
 	if p.scan.tracking.Result() == nil || p.scan.tracking.Result().Len() != 1 {
 		t.Fatal("expected one Git match")
 	}
-	if _, visible := historyProjection(p).index.Lookup(p.scan.tracking.Result().ID(0)); visible {
+	if _, visible := historyProjection(p).Index().Lookup(p.scan.tracking.Result().ID(0)); visible {
 		t.Fatalf("missing body %+v %v", p.scan.tracking.Result().IDs(), p.scan.tracking.Failure())
 	}
 	matches := p.scan.tracking.Result()
@@ -146,13 +146,13 @@ func TestHistoryRetrySchedule(t *testing.T) {
 		progress := b.state.Progress()
 		progress.Retry = time.Time{}
 		b.state = history.Enrich(nil, progress, history.Messages{})
-		b.failed(errors.New("connection reset by peer"), now)
+		b.state = b.state.Failed(errors.New("connection reset by peer"), now)
 		if delay == 0 && !b.state.Progress().Retry.IsZero() || delay != 0 && b.state.Progress().Retry.Sub(now) != delay*time.Second || b.state.Progress().Done != 512 {
 			t.Fatal(delay, b)
 		}
 	}
 	b = historyEnrichment{}
-	b.failed(errors.New("Permission denied"), now)
+	b.state = b.state.Failed(errors.New("Permission denied"), now)
 	if !b.state.Progress().Retry.IsZero() {
 		t.Fatal("authentication retried")
 	}
@@ -260,7 +260,7 @@ func TestHistoryBackgroundFloatAndStaleActions(t *testing.T) {
 	if resume == nil || wait(a.ExecuteUICommand(*resume)).Status != "completed" || s.suspension.Paused() || b.state.Progress().Done != 100 || b.state.Hidden() {
 		t.Fatal("panel resume")
 	}
-	b.failed(errors.New("Permission denied"), time.Now())
+	b.state = b.state.Failed(errors.New("Permission denied"), time.Now())
 	tt.Frame()
 	if err := tt.Click("重试"); err != nil {
 		t.Fatal(err, tt.Texts())
@@ -503,7 +503,7 @@ func testHistoryNativePreviousWaitsForFullList(t *testing.T, leavePage bool) {
 		oldest = ""
 	}
 	deadline := time.After(8 * time.Second)
-	for p.historyLocate().status == "running" {
+	for p.historyLocate().Status == "running" {
 		select {
 		case fn := <-queue:
 			fn()
@@ -511,7 +511,7 @@ func testHistoryNativePreviousWaitsForFullList(t *testing.T, leavePage bool) {
 			t.Fatal("queued previous did not settle")
 		}
 	}
-	if p.historyLocate().status != "complete" || p.scan.tracking.Result().Len() != 2 || p.scan.tracking.Pending() != "" ||
+	if p.historyLocate().Status != "complete" || p.scan.tracking.Result().Len() != 2 || p.scan.tracking.Pending() != "" ||
 		p.timeline.Find().Current != oldest || p.CommitID() != selected {
 		t.Fatalf("wrong complete locate target or selection: %+v, wanted %s", p.timeline.Find(), oldest)
 	}

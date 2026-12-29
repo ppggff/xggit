@@ -7,6 +7,7 @@ import (
 	"reflect"
 	"testing"
 	"xggit/internal/feature"
+	"xggit/internal/feature/history"
 	"xggit/internal/feature/undo"
 
 	"xggit/internal/bookmark"
@@ -24,7 +25,7 @@ func TestUndoReadPreparationDoesNotPublishCandidateState(t *testing.T) {
 			original := undo.SaveEntries(s.undo.Entries(false))
 			q := fileSelectionQueue(a)
 			result := a.ExecuteUICommand(a.pageCommandRequest("history.undo", `{}`))
-			if result.Status != "accepted" || !s.undoRun.busy || !sameFilterState(before, currentFilter(s, p)) || !reflect.DeepEqual(query, p.timeline.Query()) || s.undo.Len(true) != 0 {
+			if result.Status != "accepted" || !s.undoRun.busy || !history.SameFilter(before, currentFilter(s, p)) || !reflect.DeepEqual(query, p.timeline.Query()) || s.undo.Len(true) != 0 {
 				t.Fatal("candidate modified business state before its read", result.Status, result.Error)
 			}
 			data, err := a.workspaceSnapshot()
@@ -285,7 +286,7 @@ func TestUndoLateReadCannotModifyReplacementWithSameStableIDs(t *testing.T) {
 			}
 			late()
 			result, _ = a.UICommandResult(result.RequestID)
-			if result.Status != "canceled" || len(presentationFacts(result, "undo.applied")) != 0 || !reflect.DeepEqual(original, undo.SaveEntries(s.undo.Entries(false))) || !sameFilterState(before, currentFilter(s, p)) || replacement.timeline.Draft().Text() != "replacement unpublished input" || s.undoRun.busy || s.undoRun.current != nil {
+			if result.Status != "canceled" || len(presentationFacts(result, "undo.applied")) != 0 || !reflect.DeepEqual(original, undo.SaveEntries(s.undo.Entries(false))) || !history.SameFilter(before, currentFilter(s, p)) || replacement.timeline.Draft().Text() != "replacement unpublished input" || s.undoRun.busy || s.undoRun.current != nil {
 				t.Fatal("late inverse modified replaced owner or stack", result.Status, result.Error)
 			}
 		})

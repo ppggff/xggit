@@ -9,6 +9,7 @@ import (
 	"xggit/internal/feature"
 	"xggit/internal/feature/detail"
 	"xggit/internal/feature/export"
+	"xggit/internal/feature/history"
 	"xggit/internal/feature/pages"
 	"xggit/internal/feature/search"
 	"xggit/internal/gitread"
@@ -68,8 +69,8 @@ func (h openingSource) WorkingTree() gitread.Capability {
 }
 func (h openingSource) RetryBlocked() string { return retryQueryDisabled(h.origin) }
 func (h openingSource) RetryGuard() error {
-	if p := h.origin; hasHistory(p) && p.historyFilter().reading {
-		return historyReadNotReady()
+	if p := h.origin; hasHistory(p) && p.historyFilter().Reading {
+		return history.ReadNotReady()
 	}
 	return nil
 }

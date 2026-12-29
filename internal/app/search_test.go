@@ -10,14 +10,14 @@ func TestActionSearchPreservesHistoryFilter(t *testing.T) {
 		p := newPage(&gitread.Repo{Path: "/repo"}, "history", "history")
 		p.timeline = p.timeline.WithQuery(gitread.Query{Kind: "作者", Text: "Alice"})
 		p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithKind(kind).WithText("abcdef"))
-		text, k, _ := shownHistorySearch(p)
+		text, k, _ := p.timeline.ShownSearch()
 		if text != "Alice" || k != "作者" {
 			t.Fatal("action became a history filter")
 		}
 		saved := capturePage(p)
 		q := newPage(p.repo, "history", "history")
 		applyPageInputs(q, saved)
-		text, k, _ = shownHistorySearch(q)
+		text, k, _ = q.timeline.ShownSearch()
 		if q.timeline.Draft().Kind() != kind || q.timeline.Draft().Text() != "abcdef" || text != "Alice" || k != "作者" {
 			t.Fatal("restore mixed action and applied query")
 		}
@@ -44,6 +44,6 @@ func TestSearchRegexpInputAndAppliedHistoryRemainIndependent(t *testing.T) {
 }
 
 func shownRegexp(p *page) bool {
-	_, _, on := shownHistorySearch(p)
+	_, _, on := p.timeline.ShownSearch()
 	return on
 }

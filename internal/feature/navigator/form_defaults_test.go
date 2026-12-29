@@ -34,6 +34,12 @@ func TestRecentLabelShowsStoredTargetVersion(t *testing.T) {
 	if label() != "name · new · 正则表达式" {
 		t.Fatal(label())
 	}
+	other := v
+	other.Path = "unrelated"
+	other.Label = "other"
+	if got := RecentLabel(Records([]Record{{Kind: "commit"}, other, v}), RecordID(v), title, same, same); got != "name · new · 正则表达式" {
+		t.Fatal("unrelated label", got)
+	}
 	if RecentLabel(Recents{}, "missing", nil, nil, nil) != "missing" {
 		t.Fatal("unknown recent")
 	}

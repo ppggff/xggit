@@ -94,7 +94,7 @@ func TestCommandQueryActiveFilterEdits(t *testing.T) {
 					if old.Status != "completed" || !slices.Equal(p.historyIndex.IDs(), []string{first}) {
 						t.Fatal("locate edit replaced the filter", old.Status)
 					}
-					for p.historyLocate().status == "running" {
+					for p.historyLocate().Status == "running" {
 						fileSelectionApply(t, f.queue)
 					}
 				} else if old.Status != "canceled" || p.historyIndex.Len() != 0 {
@@ -196,7 +196,7 @@ func TestCommandQueryFilterAdmissionDuringLoad(t *testing.T) {
 			} else if r := f.wait(pending); r.Status != "completed" {
 				t.Fatal(id, r.Status, r.Error)
 			}
-			for p.historyLocate().status == "running" {
+			for p.historyLocate().Status == "running" {
 				fileSelectionApply(t, f.queue)
 			}
 			ready := f.locateState(t)

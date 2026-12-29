@@ -96,7 +96,7 @@ func TestHistoryLocateMembershipAndPausedPreview(t *testing.T) {
 		deadline := time.After(5 * time.Second)
 		// During the scan even the large-history preview must progress solely
 		// on owner callbacks. Render once afterwards to check highlighting.
-		for p.historyLocate().status == "running" {
+		for p.historyLocate().Status == "running" {
 			select {
 			case fn := <-q:
 				fn()
@@ -105,7 +105,7 @@ func TestHistoryLocateMembershipAndPausedPreview(t *testing.T) {
 			}
 		}
 		tt.Frame()
-		if p.historyLocate().status != "complete" {
+		if p.historyLocate().Status != "complete" {
 			t.Fatal("scan failure", p.scan.tracking.Failure())
 		}
 	}
@@ -211,7 +211,7 @@ func TestHistoryLocateWakeOwnership(t *testing.T) {
 		t.Fatal("inactive page started a scan")
 	}
 	readRun(t, a, wait, "page.activate", cmdexec.Address{Page: p.ID()})
-	for p.historyLocate().status == "running" {
+	for p.historyLocate().Status == "running" {
 		queued()()
 	}
 	if p.scan.tracking.Result().Len() != 1 || p.scan.tracking.Result().ID(0) != p.timeline.ID(0) || a.historyWake != nil {
@@ -221,7 +221,7 @@ func TestHistoryLocateWakeOwnership(t *testing.T) {
 	canceled := queued()
 	readRun(t, a, wait, "history.find", historyMenuInput{Mode: "cancel"})
 	canceled()
-	if a.historyWake != nil || p.scan.task.Busy || p.historyLocate().status != "canceled" {
+	if a.historyWake != nil || p.scan.task.Busy || p.historyLocate().Status != "canceled" {
 		t.Fatal("canceled query restarted")
 	}
 	readRun(t, a, wait, "history.find", historyMenuInput{Mode: "retry"})
@@ -235,7 +235,7 @@ func TestHistoryLocateWakeOwnership(t *testing.T) {
 		t.Fatal("duplicate dispatch")
 	}
 	queued()()
-	if p.historyLocate().status != "complete" || p.scan.tracking.Result().Len() != 1 {
+	if p.historyLocate().Status != "complete" || p.scan.tracking.Result().Len() != 1 {
 		t.Fatal("retry lost result")
 	}
 }
@@ -262,7 +262,7 @@ func TestHistoryLocateRestoreReplacesPendingWake(t *testing.T) {
 		t.Fatal("restored query inherited an obsolete timer or movement")
 	}
 	deadline := time.After(4 * time.Second)
-	for p.historyLocate().status == "running" {
+	for p.historyLocate().Status == "running" {
 		select {
 		case f := <-q:
 			f()
@@ -294,7 +294,7 @@ func TestCanceledLocateSurvivesHistoryReads(t *testing.T) {
 				readRun(t, a, wait, "page.refresh", cmdexec.Empty{})
 			case "filter-failure":
 				got := wait(a.ExecuteUICommand(a.pageCommandRequest("history.search", `{"query":"[","kind":"message","regexp":true}`)))
-				if got.Status != "failed" || p.historyFilter().status != "failed" {
+				if got.Status != "failed" || p.historyFilter().Status != "failed" {
 					t.Fatal(got.Status, got.Error)
 				}
 			case "filter-cancel":
@@ -303,14 +303,14 @@ func TestCanceledLocateSurvivesHistoryReads(t *testing.T) {
 					t.Fatal(got.Status, got.Error)
 				}
 				readRun(t, a, wait, "task.cancel", a.cancelArguments(p.jobRefs(a.current())[pageHistorySlot]))
-				if p.historyFilter().status != "canceled" {
-					t.Fatal(p.historyFilter().status)
+				if p.historyFilter().Status != "canceled" {
+					t.Fatal(p.historyFilter().Status)
 				}
 			case "filter-success":
 				readRun(t, a, wait, "history.search", historyMenuInput{Mode: "set", Query: cmdexec.Text("/message First")})
 			}
-			if p.historyLocate().status != "canceled" || !historySearchState(a.current(), p).Stopped || p.timeline.Find().Pinned != term || a.historyWake != nil || p.scan.task.Busy || p.scan.tracking.Result() != nil || p.scan.tracking.Indexed() {
-				t.Fatalf("canceled locate restarted or retained old index: status=%s wake=%t", p.historyLocate().status, a.historyWake != nil)
+			if p.historyLocate().Status != "canceled" || !historySearchState(a.current(), p).Stopped || p.timeline.Find().Pinned != term || a.historyWake != nil || p.scan.task.Busy || p.scan.tracking.Result() != nil || p.scan.tracking.Indexed() {
+				t.Fatalf("canceled locate restarted or retained old index: status=%s wake=%t", p.historyLocate().Status, a.historyWake != nil)
 			}
 			want := 5
 			if mode == "filter-success" {
@@ -323,7 +323,7 @@ func TestCanceledLocateSurvivesHistoryReads(t *testing.T) {
 				readRun(t, a, wait, "history.find", historyMenuInput{Mode: "retry"})
 			}
 			deadline := time.After(5 * time.Second)
-			for p.historyLocate().status == "running" {
+			for p.historyLocate().Status == "running" {
 				select {
 				case fn := <-q:
 					fn()
@@ -331,8 +331,8 @@ func TestCanceledLocateSurvivesHistoryReads(t *testing.T) {
 					t.Fatal("retry stalled")
 				}
 			}
-			if p.historyLocate().status != "complete" || p.scan.tracking.Result().Len() != want {
-				t.Fatal(p.historyLocate().status, p.scan.tracking.Result().Len(), want)
+			if p.historyLocate().Status != "complete" || p.scan.tracking.Result().Len() != want {
+				t.Fatal(p.historyLocate().Status, p.scan.tracking.Result().Len(), want)
 			}
 		})
 	}
@@ -390,7 +390,7 @@ func TestInvalidLocateDropsQueuedJump(t *testing.T) {
 			t.Fatal("previous scan stalled")
 		}
 	}
-	if p.historyLocate().status != "invalid" || p.scan.tracking.Step() != "" || p.scan.tracking.Pending() != "" || p.timeline.Find().Current != "" || p.historyRevealSerial != serial || p.scan.tracking.Result().Len() != 2 {
+	if p.historyLocate().Status != "invalid" || p.scan.tracking.Step() != "" || p.scan.tracking.Pending() != "" || p.timeline.Find().Current != "" || p.historyRevealSerial != serial || p.scan.tracking.Result().Len() != 2 {
 		t.Fatal("invalid draft inherited queued jump", p.timeline.Find(), p.scan.tracking.Step(), p.historyRevealSerial, serial)
 	}
 }
@@ -413,7 +413,7 @@ func TestInvalidLocateDiscardsLateWindow(t *testing.T) {
 	if p.scan.tracking.Result() == nil || p.scan.tracking.Result().Len() != 1 {
 		t.Fatal("expected one Git match")
 	}
-	if _, visible := historyProjection(p).index.Lookup(p.scan.tracking.Result().ID(0)); visible {
+	if _, visible := historyProjection(p).Index().Lookup(p.scan.tracking.Result().ID(0)); visible {
 		t.Fatal("expected hit outside loaded window")
 	}
 	readRun(t, a, wait, "history.find", historyMenuInput{Direction: "next"})
@@ -426,10 +426,10 @@ func TestInvalidLocateDiscardsLateWindow(t *testing.T) {
 	case <-deadline:
 		t.Fatal("target read stalled")
 	}
-	before, serial := historyReadingRowsToken(p), p.historyRevealSerial
+	before, serial := p.timeline.ReadingRowsToken(p.commandInstance), p.historyRevealSerial
 	readRun(t, a, wait, "history.find", historyMenuInput{Query: cmdexec.Text("/message First OR")})
 	deliver()
-	if p.historyLocate().status != "invalid" || p.scan.tracking.Pending() != "" || p.scan.task.Busy || p.historyRevealSerial != serial || historyReadingRowsToken(p) != before {
+	if p.historyLocate().Status != "invalid" || p.scan.tracking.Pending() != "" || p.scan.task.Busy || p.historyRevealSerial != serial || p.timeline.ReadingRowsToken(p.commandInstance) != before {
 		t.Fatal("late target replaced the window")
 	}
 }

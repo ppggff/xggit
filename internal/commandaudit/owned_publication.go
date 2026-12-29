@@ -3,7 +3,8 @@ package commandaudit
 // Host publication is part of the caller's existing authority. Keep both
 // ends under review and refuse callbacks captured for later use.
 var publicationAccess = map[string]hostAction{
-	"installTodoTarget": {receiver: "page", callers: []string{"app/page_creation_commands.go:*App.openTodoPageDestination"}},
+	"installLocatedReading": {receiver: "page", callers: []string{"app/history_location_execution.go:*App.publishHistoryLocation"}},
+	"installTodoTarget":     {receiver: "page", callers: []string{"app/page_creation_commands.go:*App.openTodoPageDestination"}},
 
 	// Only the original publisher of a page may replace its value or repository.
 	"bindPageRepository": {receiver: "page", callers: []string{
@@ -159,10 +160,9 @@ var publicationAccess = map[string]hostAction{
 
 	// Only the accepted transition can supersede a waiting page or detail.
 	"clearPrimaryTarget": {receiver: "page", callers: []string{
-		"app/history_location_execution.go:*App.publishHistoryLocation",
 		"app/history_read_result.go:*App.installHistoryResult",
 		"app/history_read_result.go:*App.prepareHistoryRead",
-		"app/locate.go:clearRestoreForLocatedCommit",
+		"app/locate.go:*page.installLocatedReading",
 		"app/page_restore_read.go:*App.installRestoredPageRead",
 	}},
 	"markPrimaryReady": {receiver: "page", callers: []string{

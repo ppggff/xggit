@@ -3,41 +3,26 @@ package app
 // Cross-feature coordination. Combine the selected rows with the active detail and navigation
 // state.
 
-import "xggit/internal/gitread"
+import (
+	"xggit/internal/feature/history"
+)
 
-type UIHistorySelectionState struct {
-	ProjectionToken string `json:"projectionToken"`
-	SelectionToken  string `json:"selectionToken"`
-	Count           int    `json:"count"`
-	Cursor          string `json:"cursor,omitempty"`
-	CursorVisible   bool   `json:"cursorVisible"`
-}
-
-type UIReadingTarget struct {
-	Commit     string             `json:"commit,omitempty"`
-	Comparison gitread.Comparison `json:"comparison"`
-	File       string             `json:"file,omitempty"`
-}
+type UIHistorySelectionState = history.SelectionState
+type UIReadingTarget = history.ReadingTarget
 
 func populateHistoryReadingState(state *UIPageState, p *page) {
-	s := &UIHistorySelectionState{ProjectionToken: historyProjectionToken(p), SelectionToken: historySelectionToken(p), Count: p.timeline.Selected().Len()}
-	s.Cursor, s.CursorVisible = historyGraphCursor(p), p.timeline.Row() >= 0 && p.timeline.Row() < p.timeline.Visible()
-	state.SelectionState = s
-	state.ReadingPending = p.detail.Next().Selected || p.detailJob.Busy || p.fileJob.Busy
-	if p.CommitID() != "" {
-		state.SelectedTarget = &UIReadingTarget{Commit: p.CommitID(), Comparison: p.Comparison()}
-		if !state.ReadingPending && detailMatchesSnapshot(p) {
-			state.SelectedTarget.File = p.CurrentPath()
-		}
+	state.SelectionState = p.timeline.SelectionState(historyProjectionToken(p), historySelectionToken(p))
+	status := history.DetailStatus{Selection: p.detail.Next().Selected, Detail: p.detailJob.Busy, File: p.fileJob.Busy, DetailError: p.detailJob.Err, FileError: p.fileJob.Err}
+	state.ReadingPending = status.Pending()
+	if target := status.Selected(history.ReadingTarget{Commit: p.CommitID(), Comparison: p.Comparison(), File: p.CurrentPath()}, func() bool { return detailMatchesSnapshot(p) }); target != nil {
+		state.SelectedTarget = target
 	}
 	display := renderedDetailPage(p)
-	if (!detailTargetPending(p) || display.loadingSnapshot) && display.CommitID() != "" && (display.detail.shown != nil || display.loadingSnapshot || display.CurrentPath() != "" || display.info.Notice() != "") {
-		state.DisplayedTarget = &UIReadingTarget{Commit: display.CommitID(), Comparison: display.Comparison(), File: display.CurrentPath()}
+	shown := history.ReadingTarget{Commit: display.CommitID(), Comparison: display.Comparison(), File: display.CurrentPath()}
+	if target := shown.Displayed(detailTargetPending(p), display.loadingSnapshot, display.detail.shown != nil, display.info.Notice() != ""); target != nil {
+		state.DisplayedTarget = target
 	}
 	if !state.ReadingPending {
-		state.ReadingError = p.detailJob.Err
-		if state.ReadingError == "" {
-			state.ReadingError = p.fileJob.Err
-		}
+		state.ReadingError = status.ErrorText()
 	}
 }

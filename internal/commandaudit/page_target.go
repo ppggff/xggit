@@ -174,7 +174,7 @@ func isEquality(n ast.Node) bool {
 // These edges cross from a delivery into a separately reviewed navigation
 // transaction or a projection. New callers still undergo the full check.
 var deliveryPorts = map[string][]string{
-	"App.describeSidebarMenu":         {"App.newNavigationMenuPlan", "App.navigationReferenceMenu", "App.navigationGroupMenu", "App.navigationScopeMenu"},
+	"App.describeSidebarMenu":         {"App.newNavigationMenuPlan"},
 	"App.sidebarReferenceKey":         {"sidebarReferenceTarget"},
 	"App.syncReadingSettings":         {"App.reconcileAutomation"},
 	"App.bindSidebarCommands":         {"App.describeSidebarMenu", "App.sidebarQuickActions"},

@@ -7,6 +7,7 @@ import (
 	"context"
 	"xggit/internal/feature/discussion"
 	"xggit/internal/feature/history"
+	"xggit/internal/feature/navigator"
 	"xggit/internal/feature/pages"
 
 	"github.com/egoist/mygo/ui"
@@ -25,7 +26,7 @@ type pageBehavior struct {
 
 	// target completes the description that finds this page again. A kind found
 	// by revision and path has a locator instead.
-	target  func(*page, *navPageTarget) bool
+	target  func(*page) *navPageTarget
 	locator func(*page) (revision, path string)
 
 	// revive checks a saved description and returns the one a page opened from
@@ -49,30 +50,30 @@ func behaviorOf(kind pagekind.Kind) pageBehavior {
 		v.target = queryTarget
 	case pagekind.Revision:
 		v = historyBehavior()
-		v.target, v.revive, v.reopen = queryTarget, reviveRevision, (*App).reopenRevision
+		v.target, v.revive, v.reopen = queryTarget, navigator.ReviveRevision, (*App).reopenRevision
 	case pagekind.File:
 		v = historyBehavior()
 		v.locator = fileLocator
 	case pagekind.Working:
-		v.details, v.top, v.target = hasFileRoots, filesTop, workingTarget
+		v.details, v.top, v.target = hasFileRoots, filesTop, navigator.WorkingTarget[*page]
 	case pagekind.Stash:
 		v.details, v.target = hasFileRoots, stashTarget
 	case pagekind.Compare:
 		v.details, v.top, v.target = comparisonHasDetails, filesTop, comparisonTarget
-		v.revive, v.reopen = reviveComparison, (*App).reopenComparison
+		v.revive, v.reopen = navigator.ReviveComparison, (*App).reopenComparison
 	case pagekind.Artifact:
 		v.settled, v.target = (*page).hasSource, artifactTarget
 		v.view, v.refresh, v.restore = (*App).artifactPageView, (*App).refreshArtifactPage, (*App).restoreArtifactPage
 	case pagekind.Search:
 		v.ready, v.settled, v.details, v.top = searchReady, primaryCompleted, hasMatches, searchTop
-		v.target, v.revive, v.reopen = searchTarget, reviveSearch, (*App).reopenSearch
+		v.target, v.revive, v.reopen = searchTarget, navigator.ReviveSearch, (*App).reopenSearch
 		v.view, v.refresh, v.restore = (*App).matchesView, (*App).refreshSearchPage, (*App).restoreSearchPage
 	case pagekind.Blame:
-		v.ready, v.settled, v.top, v.locator = blameShown, blameShown, blameTop, blameLocator
+		v.ready, v.settled, v.top, v.locator = blameShown, blameShown, blameTop, navigator.BlameLocator[*page]
 		v.view, v.refresh = (*App).blameView, (*App).refreshBlamePage
 	case pagekind.Tag:
 		v.ready, v.settled, v.top = tagShown, hasTag, tagTop
-		v.target, v.revive, v.reopen = tagTarget, reviveTag, (*App).reopenTag
+		v.target, v.revive, v.reopen = tagTarget, navigator.ReviveTag, (*App).reopenTag
 		v.view, v.refresh, v.restore = (*App).tagView, (*App).refreshTagPage, (*App).restoreTagPage
 	case pagekind.Todo:
 		v.settled, v.details, v.top = discussion.TodoSettled[*page], todoHasDetails, todoTop

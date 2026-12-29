@@ -232,6 +232,9 @@ func workspaceResultSource(r *Report, rel string, file *ast.File) {
 		if fn == nil || (!history && !detail && !historyRange && fn.Name.Name != "installPageMetadata" && !(rel == "internal/app/repository_session.go" && (fn.Name.Name == "installReferences" || fn.Name.Name == "receivePageMetadata" || fn.Name.Name == "installPlaceholder"))) {
 			continue
 		}
+		if historyRange && slices.Contains([]string{"resolve", "historyRangeFor", "appliedHistoryRange"}, fn.Name.Name) {
+			issue("retired history range adapter " + fn.Name.Name)
+		}
 		for _, field := range fn.Type.Params.List {
 			switch field.Type.(type) {
 			case *ast.FuncType, *ast.InterfaceType, *ast.ChanType:
@@ -256,12 +259,11 @@ func workspaceResultSource(r *Report, rel string, file *ast.File) {
 		}
 		body := nodePublicationText(fn.Body)
 		guards := map[string][]string{
-			"historyMode":                   {"execution == nil", "lifecycleOf(execution) == nil && undoOf(execution) == nil", "missing_history_contract"},
-			"beginHistoryRead":              {"(plan.execution == nil) != plan.snapshot", "plan.snapshot && parent != nil", "plan.resources", "cmdkernel.DiscardCanceledRead", "next != nil && published && plan.installed && err == nil", "a.beginHistoryRead(&fill, plan.task)", "p.timeline.PrepareRead(", "worker.Load(ctx)"},
-			"sourceCurrent":                 {"readtarget.SameRepository(plan.page.repo, plan.repo)", "plan.page.historyRangeFor(plan.read.Query, &plan.requestedFilter)", "scope.resolve(plan.owner, plan.page.repo)", "plan.read.Query.Tips", "plan.page.historyIndex != plan.read.Index", "slices.Equal(plan.page.timeline.Tips(), tips)", "plan.observedTips"},
-			"historyRangeFor":               {"p.timeline.RangeFor(q, scope, p.Kind() == pagekind.File)"},
-			"resolve":                       {"r.Resolve(repo, s.refs, s.worktrees)"},
-			"installHistoryRange":           {"installedFilterState(q, scope)", "p.timeline, p.historyIndex = p.timeline.Installed(q, applied, started), index"},
+			"historyMode":                   {"execution == nil", "!history.CommandRead(lifecycleOf(execution) != nil, undoOf(execution) != nil)", "!a.taskOwnerAllowed(execution, a.commands.activeTask)", "missing_history_contract"},
+			"beginHistoryRead":              {"(plan.execution == nil) != plan.snapshot", "plan.snapshot && parent != nil", "plan.resources", "cmdkernel.DiscardCanceledRead", "next != nil && published && plan.installed && err == nil", "a.beginHistoryRead(&fill, plan.task)", "p.timeline.PrepareRead(plan.repo, plan.window.Request, opts)", "worker.Load(ctx)", "start.WorkerPlan(plan.window.Request.Query, p.historyIndex, len(plan.owner.refs))", "fill.window = plan.window.Expanded(next, windows != nil, plan.repo.Endpoint.Host != \"\", p.CommitID(), p.timeline.Selected().Revision())"},
+			"sourceCurrent":                 {"readtarget.SameRepository(plan.page.repo, plan.repo)", "check := plan.window.SourceCheck()", "plan.page.timeline.AcceptsSource(check, plan.page.Kind(), plan.page.historyIndex, plan.page.repo, plan.owner.refs, plan.owner.worktrees)"},
+			"prepareHistoryRead":            {"a.liveOpenPageGuard(s, p)", "p.restorePending()", "p.timeline.ReadFilters(origin, p.filterOwner(), p.queries)", "p.timeline.PrepareWindow(input, p.repo, s.refs, s.worktrees)", "window.StopDetail()"},
+			"installHistoryRange":           {"history.InstalledFilter(q, scope)", "p.timeline, p.historyIndex = p.timeline.Installed(q, applied, started), index"},
 			"installPlaceholder":            {`s.pages = workspacenav.Of(newPage(s.repo, "历史", pagekind.History))`},
 			"receivePageMetadata":           {"s.repo.Path == fresh.Repo.Path", "s.repo = fresh.Repo", "s.installReferences(fresh)"},
 			"installReferences":             {"s.refs, s.worktrees, s.stashes = fresh.Refs, fresh.Worktrees, fresh.Stashes"},
@@ -269,8 +271,8 @@ func workspaceResultSource(r *Report, rel string, file *ast.File) {
 			"historyReadCurrent":            {"plan.installed", "a.closing", "plan.sourceCurrent()", "plan.guard.Matches(a.liveOpenPageGuard(plan.owner, p))", "p.primaryJob.Seq == plan.generation", "p.primary.Owns(plan.generation)", "a.commands.active == plan.execution", "a.commands.activeTask == plan.task", "a.taskBinding == plan.resources.binding"},
 			"readRestoredHistory":           {"!a.pageRestoreContinuationCurrent(origin)", "plan.resources = origin.resources"},
 			"readRepositoryHistory":         {"origin.generation != a.openJob.Seq", "a.taskBinding != origin.resources.binding", "s.pages.At(0) != p", "plan.snapshot = true"},
-			"publishCommandHistoryResult":   {"!a.historyReadCurrent(plan)", "plan.snapshot", "plan.task == nil", "plan.task.Kernel.Commit", "a.prepareUndoHistoryPublication", "a.persistUndoPublication"},
-			"installSnapshotHistoryResult":  {"!a.historyReadCurrent(plan)", "!plan.snapshot", "plan.execution != nil", "plan.task != nil", "a.installHistoryResult"},
+			"publishCommandHistoryResult":   {"!history.ValidResult(result.failure, result.data.Index, plan.repo, plan.window.Request.Query)", "publication.Effects(", "history.ChangedFilter(", "!a.historyReadCurrent(plan)", "plan.snapshot", "plan.task == nil", "plan.task.Kernel.Commit", "a.prepareUndoHistoryPublication", "a.persistUndoPublication"},
+			"installSnapshotHistoryResult":  {"history.SnapshotResult(result.failure, result.data.Index, plan.repo, plan.window.Request.Query, plan.external != nil)", "history.InvalidSnapshot", "!a.historyReadCurrent(plan)", "!plan.snapshot", "plan.execution != nil", "plan.task != nil", "a.installHistoryResult"},
 			"continueCommandHistoryResult":  {"plan.snapshot", "plan.execution == nil", "a.commands.active != plan.execution"},
 			"continueSnapshotHistoryResult": {"plan.snapshot", "plan.execution == nil", "a.readSnapshotHistoryDetail"},
 			"readCommandDetail":             {"e == nil", "lifecycleOf(e) == nil && selectionOf(e) == nil && undoOf(e) == nil", "a.commands.active != e", "missing_detail_contract"},
@@ -303,12 +305,24 @@ func workspaceResultSource(r *Report, rel string, file *ast.File) {
 // generation and dynamic reference checks at the functions that use them.
 func historyReadBoundary(r *Report, rel string, file *ast.File) {
 	checks := map[string][]string{
-		"range.go:traversal":  {"scope.ReferenceMode", "scope.Included", "scope.Hidden"},
-		"range.go:Resolve":    {"r.Dynamic()", "ReferenceTips(repo, refs, worktrees, r.mode, r.included, r.hidden)"},
-		"read.go:PrepareRead": {"v.Index.CanReuseSummaries(repo, v.Binding)", "v.Expansion == nil", "s.Previous()", "!v.Dirty", "req.CanStage(repo)"},
-		"read.go:Load":        {"v.progress.WithContext(ctx)", "v.expansion.Advance(ctx, v.repo, v.request)", "historyread.ReadWindow(ctx, v.repo, v.request)"},
-		"read.go:Installed":   {"s.draft.Follow(started, s.query, q)", "s.WithQuery(q).WithAppliedFilter(&applied)"},
-		"location.go:Read":    {"fresh.Identity() != r.Identity()", "scope.Refreshed(ctx, fresh)"},
+		"continuation.go:CommandRead":    {"return command || undo"},
+		"publication.go:ValidResult":     {"err != nil || index.Matches(repo, q)"},
+		"publication.go:SnapshotResult":  {"!ValidResult(err, index, repo, q)", "return InvalidSnapshot"},
+		"publication.go:Effects":         {"HistoryWindowFact.Set(&fact.Before, current)", "HistoryWindowFact.Set(&fact.After, &next)", "feature.BodyFact.Of(&body)", "v.Configures()"},
+		"dispatch.go:WorkerPlan":         {"v.HasLifecycle", "!v.Saved", "!v.External", "!v.Dirty", "q.MessageTraversal()", "v.More && !v.Replacing"},
+		"window_dispatch.go:Passive":     {"w.Record, w.RecordPage, w.RecordUndo, w.Advance = false, false, false, false"},
+		"window_dispatch.go:Expanded":    {"w.More, w.Continuing, w.ReplaceWindow = true, true, true", "w.Record, w.RecordPage, w.RecordUndo = false, false, false", "w.Request = ExpansionRequest(w.Request, shared, remote)", "w.Expansion, w.SelectedID, w.ExpansionSelection = next, selected, revision"},
+		"window_dispatch.go:SourceCheck": {"Request: w.Request", "Requested: w.Requested", "More: w.More", "Expanding: w.Expansion != nil", "ObservedTips: w.ObservedTips"},
+		"window_dispatch.go:Update":      {"More: w.More", "Replace: w.ReplaceWindow", "External: external", "Expansion: w.Expansion != nil", "Advance: w.Advance", "Continuing: w.Continuing", "Live: w.Live", "Saved: saved", "Record: w.Record"},
+		"dispatch.go:ExpansionRequest":   {"!shared || remote || !r.Query.BranchTraversal()", "r.Previous = historyread.PreviousWindow{}"},
+		"admission.go:AcceptsSource":     {"v.Request.Query.Tips", "v.More && !v.Expanding", "index != v.Request.Index", "slices.Equal(s.Tips(), tips)", "tips = v.ObservedTips", "s.RangeFor(v.Request.Query, &v.Requested, kind == pagekind.File)", "scope.Resolve(repo, refs, trees)", "scope.Dynamic()", "slices.Equal(sorted, current)"},
+		"admission.go:PrepareWindow":     {"s.AppliedRange(file).Resolve(repo, refs, trees).Tips", "v.Queries.EditBase(s)", "req.Index = v.Index", "InstalledFilter(q, r.Requested)", "req.Query = q.Clone()"},
+		"range.go:traversal":             {"scope.ReferenceMode", "scope.Included", "scope.Hidden"},
+		"range.go:Resolve":               {"r.Dynamic()", "ReferenceTips(repo, refs, worktrees, r.mode, r.included, r.hidden)"},
+		"read.go:PrepareRead":            {"v.Index.CanReuseSummaries(repo, v.Binding)", "v.Expansion == nil", "s.Previous()", "!v.Dirty", "req.CanStage(repo)"},
+		"read.go:Load":                   {"v.progress.WithContext(ctx)", "v.expansion.Advance(ctx, v.repo, v.request)", "historyread.ReadWindow(ctx, v.repo, v.request)"},
+		"read.go:Installed":              {"s.draft.Follow(started, s.query, q)", "s.WithQuery(q).WithAppliedFilter(&applied)"},
+		"location.go:Read":               {"fresh.Identity() != r.Identity()", "scope.Refreshed(ctx, fresh)"},
 	}
 	for _, d := range file.Decls {
 		fn, ok := d.(*ast.FuncDecl)

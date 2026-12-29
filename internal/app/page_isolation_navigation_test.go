@@ -34,7 +34,7 @@ func TestPageIsolationColdVisitPreservesLiveDraft(t *testing.T) {
 	v.Query.Text = ""
 	p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("unsubmitted").WithFilter(gitread.HistoryFilter{Path: "draft/path", Since: "2026-01-01"}))
 	before := captureInputs(p)
-	s.navigation = trailFixture([]visit{{page: p, saved: &v}, currentVisit(p)}, 1)
+	s.navigation = trailFixture([]visit{{Page: p, Saved: &v}, currentVisit(p)}, 1)
 	readRun(t, a, wait, "navigation.back", cmdexec.Empty{})
 	if !reflect.DeepEqual(before, captureInputs(p)) {
 		t.Fatal("cold visit replaced live draft")
@@ -55,14 +55,14 @@ func TestPageIsolationNavigationDifferentQueryCreatesIndependentContext(t *testi
 	s := a.current()
 	old := currentVisit(p)
 	saved := capturePage(p)
-	old.saved = &saved
+	old.Saved = &saved
 	readRun(t, a, wait, "history.search", historyMenuInput{Page: p.ID(), Query: cmdexec.Text("First"), Kind: "message"})
 	p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("unsubmitted newer draft"))
 	before := capturePage(p)
 	s.navigation = trailFixture([]visit{old, currentVisit(p)}, 1)
 	readRun(t, a, wait, "navigation.back", cmdexec.Empty{})
 	opened := s.current()
-	if opened == p || s.pages.Len() != 2 || s.pages.At(0) != p || opened.timeline.Query().Text != old.query.Text {
+	if opened == p || s.pages.Len() != 2 || s.pages.At(0) != p || opened.timeline.Query().Text != old.Query.Text {
 		t.Fatal("different query overwrote existing page")
 	}
 	if !reflect.DeepEqual(before, capturePage(p)) {

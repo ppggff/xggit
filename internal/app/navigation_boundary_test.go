@@ -122,7 +122,7 @@ func TestNavigationFrozenMenuCannotRetargetLaterReferenceOrPage(t *testing.T) {
 				t.Fatal(err)
 			}
 			if change == "unchanged" {
-				if a.commands.Len() != roots+1 || !a.isStarred(s, row) {
+				if a.commands.Len() != roots+1 || !row.Starred(a.prefs.Stars[s.repo.Identity()]) {
 					t.Fatal("real menu did not publish favorite")
 				}
 			} else if a.navigationMenuValid(frame.plan) || a.commands.Len() != roots || cmdkernel.Key(a.prefs.Stars) != before {
@@ -165,10 +165,10 @@ func TestSidebarGroupLayoutMenuUsesOriginalProjection(t *testing.T) {
 		}})
 		_, view := a.sidebarRowsSnapshot(s)
 		if stale {
-			if err == nil || a.commands.Len() != 0 || !view.closed("BRANCHES") {
+			if err == nil || a.commands.Len() != 0 || !view.Closed("BRANCHES") {
 				t.Fatal("stale menu changed branch expansion", err)
 			}
-		} else if err != nil || a.commands.Len() != 1 || view.closed("BRANCHES") {
+		} else if err != nil || a.commands.Len() != 1 || view.Closed("BRANCHES") {
 			t.Fatal("group menu did not expand original branch group", err)
 		}
 	}
@@ -291,5 +291,164 @@ func TestNavigationSnapshotInstallDoesNotRequestFocusOrReplay(t *testing.T) {
 	_ = ui.NewTester(a.paletteView, 700, 600)
 	if a.navigator.Focus() || a.navigator.SelectedID() != "missing" || a.commands.Len() != roots {
 		t.Fatal("rendering restored navigator replayed selection/focus")
+	}
+}
+
+func TestNavigatorReportRejectsUnknownFieldsAndUnboundActions(t *testing.T) {
+	a := sidebarFixture(t)
+	auxiliaryRun(t, a, "navigation.open", cmdexec.Empty{})
+	var frame navigationFrame
+	_ = ui.NewTester(func(c *ui.Context) { frame = a.navigatorProjection(c) }, 680, 540)
+	v := frame.model.Values().Navigator
+	roots := a.commands.Len()
+	if len(v.Rows) == 0 {
+		t.Fatal("missing candidates")
+	}
+	act := func(kind navigationview.ActionKind, target string) navigationui.Action {
+		return navigationui.Action{Kind: kind, Target: target, Scene: frame.scene, Token: frame.token, Source: "palette"}
+	}
+	run := func(kind navigationview.ActionKind, target string) error {
+		return a.consumeNavigatorReport(frame, navigationui.Report{Scene: frame.scene, Reading: v.Reading, Actions: []navigationui.Action{act(kind, target)}})
+	}
+	bad := navigationui.Report{Scene: frame.scene, Reading: v.Reading, Inputs: []navigationui.Input{{Key: "sidebar"}}}
+	if err := a.consumeNavigatorReport(frame, bad); err == nil || err == errStaleNavigatorEvent {
+		t.Fatal("accepted foreign text input", err)
+	}
+	bad.Inputs = nil
+	bad.Reading.Version++
+	if err := a.consumeNavigatorReport(frame, bad); err == nil || err == errStaleNavigatorEvent {
+		t.Fatal("accepted stale reading", err)
+	}
+	if err := run(navigationview.Activate, "missing"); err != errStaleNavigatorEvent {
+		t.Fatal("unoffered candidate", err)
+	}
+	if err := run(navigationview.MenuAction, "missing"); err != errStaleNavigatorEvent {
+		t.Fatal("unoffered menu", err)
+	}
+	plan := a.newNavigationMenuPlan(a.current())
+	item := recordMenuItem(plan, "close", "panel.close", navigatorInput{Panel: "navigator"}, false, false)
+	frame.includeMenu(plan)
+	request := plan.requests[item.Key]
+	delete(plan.requests, item.Key)
+	if err := run(navigationview.MenuAction, item.Key); err == nil || err.Error() != "引用菜单缺少正式命令" {
+		t.Fatal("menu submitted without original command", err)
+	}
+	if a.commands.Len() != roots || !a.navigator.Open() {
+		t.Fatal("rejected event ran a command")
+	}
+	plan.requests[item.Key] = request
+	if err := run(navigationview.MenuAction, item.Key); err != nil || a.navigator.Open() || a.commands.Len() != roots+1 {
+		t.Fatal("bound menu", err)
+	}
+	if r := mustUICommandResult(t, a, a.commands.LatestID()); r.CommandID != "panel.close" || r.Status != "completed" {
+		t.Fatal("unexpected command", r.Status)
+	}
+}
+
+func TestNavigatorReportDoesNotRepeatSelectionOrHideAdmissionFailure(t *testing.T) {
+	a := sidebarFixture(t)
+	auxiliaryRun(t, a, "navigation.open", cmdexec.Empty{})
+	var frame navigationFrame
+	project := func() { _ = ui.NewTester(func(c *ui.Context) { frame = a.navigatorProjection(c) }, 720, 530) }
+	project()
+	id := frame.model.Values().Navigator.Rows[0].ID
+	auxiliaryRun(t, a, "navigation.select", navigatorInput{Target: id})
+	project()
+	roots := a.commands.Len()
+	report := navigationui.Report{Scene: frame.scene, Reading: frame.model.Values().Navigator.Reading, Actions: []navigationui.Action{{
+		Kind: navigationview.Select, Target: id, Scene: frame.scene, Token: frame.token, Source: "internal",
+	}}}
+	if err := a.consumeNavigatorReport(frame, report); err != nil || a.commands.Len() != roots || a.navigator.SelectedID() != id {
+		t.Fatal("selection repeated", err)
+	}
+	// The selected menu target lost its command. Do not fall through to a
+	// later command or silently clear the still-open panel.
+	plan := a.newNavigationMenuPlan(a.current())
+	item := recordMenuItem(plan, "invalid", "unknown.menu.command", cmdexec.Empty{}, false, false)
+	frame.includeMenu(plan)
+	report.Actions[0].Kind, report.Actions[0].Target, report.Actions[0].Source = navigationview.MenuAction, item.Key, "menu"
+	if err := a.consumeNavigatorReport(frame, report); err == nil || err == errStaleNavigatorEvent || !a.navigator.Open() {
+		t.Fatal("invalid command was hidden", err)
+	}
+	project()
+	report.Scene, report.Reading = frame.scene, frame.model.Values().Navigator.Reading
+	report.Actions[0] = navigationui.Action{Kind: navigationview.Select, Scene: frame.scene, Token: frame.token, Source: "internal", Target: "unknown"}
+	if err := a.consumeNavigatorReport(frame, report); err == nil || err == errStaleNavigatorEvent || a.navigator.SelectedID() != id {
+		t.Fatal("invalid selection accepted", err)
+	}
+}
+
+func TestNavigatorActivationFailureStaysWithOriginalPanel(t *testing.T) {
+	a := sidebarFixture(t)
+	auxiliaryRun(t, a, "navigation.open", cmdexec.Empty{})
+	var frame navigationFrame
+	_ = ui.NewTester(func(c *ui.Context) { frame = a.navigatorProjection(c) }, 640, 480)
+	id := frame.model.Values().Navigator.Rows[0].ID
+	choice := frame.candidates[id]
+	choice.Disabled = "已失效"
+	frame.candidates[id] = choice
+	roots := a.commands.Len()
+	err := a.consumeNavigatorReport(frame, navigationui.Report{Scene: frame.scene, Reading: frame.model.Values().Navigator.Reading, Actions: []navigationui.Action{{
+		Kind: navigationview.Activate, Scene: frame.scene, Token: frame.token, Source: "palette", Target: id,
+	}}})
+	if err == nil || err.Error() != choice.Disabled || a.navigator.Err() != choice.Disabled || !a.navigator.Open() || a.commands.Len() != roots {
+		t.Fatal("disabled target", err)
+	}
+	a.executeNavigator(navCandidate{Kind: "unknown"})
+	if a.navigator.Err() != a.tr("未知命令") || a.commands.Len() != roots {
+		t.Fatal("unknown target dispatched", a.navigator.Err())
+	}
+	a.executeNavigator(navCandidate{Kind: "command", Command: "unregistered.command"})
+	if a.navigator.Err() == "" || !a.navigator.Open() {
+		t.Fatal("unknown command succeeded")
+	}
+}
+
+func TestSidebarReportRejectsForeignInputAndStaleMenuWithoutRetargeting(t *testing.T) {
+	a := sidebarFixture(t)
+	s := a.current()
+	var frame sidebarFrame
+	_ = ui.NewTester(func(c *ui.Context) { frame = a.sidebarProjection(c, s) }, 720, 570)
+	view := frame.model.Values().Sidebar
+	bad := navigationui.Report{Scene: frame.scene, Reading: view.Reading, Inputs: []navigationui.Input{{Key: "navigation"}}}
+	roots := a.commands.Len()
+	if err := a.consumeSidebarReport(frame, bad); err == nil || err.Error() != "未知侧栏输入" {
+		t.Fatal("foreign input", err)
+	}
+	bad.Inputs = nil
+	bad.Reading.Position.Row = -1
+	if err := a.consumeSidebarReport(frame, bad); err == nil || err.Error() != "无效侧栏阅读位置" {
+		t.Fatal("invalid position", err)
+	}
+	bad.Reading = view.Reading
+	action := navigationui.Action{Kind: navigationview.Preference, Scene: frame.scene, Token: frame.token, Source: "button", Name: "unknown"}
+	bad.Actions = []navigationui.Action{action}
+	if err := a.consumeSidebarReport(frame, bad); err == nil || err.Error() != "未知侧栏偏好" {
+		t.Fatal("unexpected preference", err)
+	}
+	target := navigationcommand.Target{Area: "row", Index: -1}
+	port := a.bindSidebarCommands(frame)
+	if len(port.QuickActions(target)) != 0 || port.Menu(target).Scope != "" {
+		t.Fatal("missing row offered actions")
+	}
+	bad.Actions[0] = navigationui.Action{Kind: navigationview.SidebarMenu, Scene: frame.scene, Token: frame.token, Source: "menu", SidebarTarget: target, Scope: "removed"}
+	if err := a.consumeSidebarReport(frame, bad); err == nil || err.Error() != "原侧栏菜单已失效" {
+		t.Fatal("unknown menu", err)
+	}
+	bad.Actions[0].Kind, bad.Actions[0].Source = navigationview.SidebarQuick, "button"
+	if err := a.consumeSidebarReport(frame, bad); err == nil || err.Error() != "原侧栏快捷操作已失效" {
+		t.Fatal("unknown quick action", err)
+	}
+	if a.commands.Len() != roots {
+		t.Fatal("rejected sidebar action was published")
+	}
+	bad.Actions[0] = action
+	bad.Actions[0].Name, bad.Actions[0].Value = "mode", "invalid-mode"
+	if err := a.consumeSidebarReport(frame, bad); err == nil {
+		t.Fatal("invalid mode accepted")
+	}
+	s.commandEpoch++
+	if _, plan := a.describeSidebarMenu(frame, target); plan != nil {
+		t.Fatal("stale menu plan")
 	}
 }

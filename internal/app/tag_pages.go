@@ -117,7 +117,7 @@ func (h tagHost) selectRow() {
 		return
 	}
 	context := sidebarContext(h.owner, h.origin)
-	h.origin.bindSidebarRows(h.a.sideRows(&context), h.row)
+	h.origin.bindSidebarRows(h.a.cachedSidebarRows(&context, nil).List(), h.row)
 }
 
 func (h tagHost) Read(e *cmdexec.Execution, v tag.Page) {
@@ -169,39 +169,25 @@ func opensTag(e *cmdexec.Execution, p *page) *tag.Open {
 
 // A tag that has no history opens its own page from the sidebar. It stays one
 // sidebar.navigate command, which also moves the cursor.
-func (a *App) resolveSidebarTag(args sidebar.Navigate) (tag.Host, feature.Intent[tag.Host], *session, error) {
-	if args.Direction != "activate" {
-		return nil, nil, nil, nil
-	}
+func (a *App) resolveSidebarTag(d sidebar.Destination) (tag.Host, feature.Intent[tag.Host], *session, error) {
 	s := a.current()
 	if s == nil || s.current() == nil {
 		return nil, nil, nil, fmt.Errorf("请先打开仓库")
 	}
-	key := args.Target
-	if key == "" {
-		key = s.current().sidebar.Cursor()
+	if a.closing {
+		return nil, nil, nil, fmt.Errorf("应用正在关闭")
 	}
-	rows, _ := a.sidebarRowsSnapshot(s)
-	for _, row := range rows {
-		if sidebarRowKey(row) != key || row.Kind != "tag" || row.Header || row.Folder || refname.HasHistory(s.refs, row.Target) {
-			continue
-		}
-		if a.closing {
-			return nil, nil, nil, fmt.Errorf("应用正在关闭")
-		}
-		target, err := a.commandTarget(true, commandInput{Repository: s.repo.Identity(), Page: s.current().ID()})
-		if err != nil {
-			return nil, nil, nil, err
-		}
-		h := newTagHost(target)
-		h.row = key
-		v, err := tag.Prepare(h, tag.OpenRequest{Target: row.Target, Worktree: s.repo.Path})
-		if err != nil {
-			return nil, nil, nil, err
-		}
-		return h, v, s, nil
+	target, err := a.commandTarget(true, commandInput{Repository: s.repo.Identity(), Page: s.current().ID()})
+	if err != nil {
+		return nil, nil, nil, err
 	}
-	return nil, nil, nil, nil
+	h := newTagHost(target)
+	h.row = d.Key
+	v, err := tag.Prepare(h, tag.OpenRequest{Target: d.Row.Target, Worktree: s.repo.Path})
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	return h, v, s, nil
 }
 
 // shownTag is the tag the page is for.

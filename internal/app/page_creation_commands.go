@@ -40,15 +40,12 @@ func (a *App) searchRecordStates(s *session) ([]UISearchRecordState, int) {
 	return out, len(items)
 }
 
-func (a *App) resolveSidebarPageCreation(args sidebar.Navigate) (*readLifecycleIntent, error) {
+func (a *App) resolveSidebarPageCreation(d sidebar.Destination) (*readLifecycleIntent, error) {
 	s := a.current()
 	if s == nil {
 		return nil, nil
 	}
-	row, key, ok := args.PageRow(func() string { return s.current().sidebar.Cursor() }, func() []sidebar.Row { rows, _ := a.sidebarRowsSnapshot(s); return rows })
-	if !ok {
-		return nil, nil
-	}
+	row, key := d.Row, d.Key
 	request, ok := pages.SidebarRequest(cmdexec.Address{Repository: a.repositoryCommandKey(s)}, row.Kind, row.Target, row.Path, func() string { return s.repo.Head })
 	if !ok {
 		return nil, nil

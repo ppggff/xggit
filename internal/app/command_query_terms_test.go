@@ -131,7 +131,7 @@ func TestCommandQueryTermParity(t *testing.T) {
 			}
 			check := func(want int) observed {
 				t.Helper()
-				for p.timeline.Find().Enabled && p.historyLocate().status == "running" {
+				for p.timeline.Find().Enabled && p.historyLocate().Status == "running" {
 					fileSelectionApply(t, f.queue)
 				}
 				s := f.pageState(t).HistorySearch
@@ -142,7 +142,7 @@ func TestCommandQueryTermParity(t *testing.T) {
 				restored := saved.Query.Terms()
 				if scope == "locate" {
 					terms, ids = s.Locate, nil
-					if matches := p.historyLocate().matches; matches != nil {
+					if matches := p.historyLocate().Matches; matches != nil {
 						ids = matches.IDs()
 					}
 					if v.Find.Count != len(ids) {
@@ -293,7 +293,7 @@ func TestCommandQueryTermSmallEditLargeExpression(t *testing.T) {
 		readRun(t, a, f.wait, "history.find", run)
 		readRun(t, a, f.wait, "history.find", historyMenuInput{Mode: "pin"})
 	}
-	for p.historyLocate().status == "running" {
+	for p.historyLocate().Status == "running" {
 		fileSelectionApply(t, f.queue)
 	}
 	before := f.pageState(t).HistorySearch.Locate

@@ -6,9 +6,7 @@ package app
 import (
 	"context"
 	"fmt"
-	"maps"
-	"slices"
-	"strings"
+	"xggit/internal/preferences"
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
@@ -16,9 +14,6 @@ import (
 	"xggit/internal/feature/history"
 	"xggit/internal/gitread"
 	"xggit/internal/pagekind"
-	"xggit/internal/readtarget"
-	"xggit/internal/refname"
-	"xggit/internal/searchterm"
 
 	"github.com/egoist/mygo/ui"
 )
@@ -107,7 +102,7 @@ func (a *App) newHistoryLocationExecution(result cmdexec.Result, v *historyLocat
 	if err != nil {
 		return nil, err
 	}
-	k, err := cmdkernel.New(context.Background(), cmdkernel.Start{ExecutionID: result.RequestID, CommandID: result.CommandID, Target: w.Target, Guard: w.Guard, Binding: w.Binding})
+	k, err := cmdexec.StartKernel(result, cmdkernel.Start{Target: w.Target, Guard: w.Guard, Binding: w.Binding})
 	if err != nil {
 		return nil, err
 	}
@@ -127,30 +122,17 @@ func (a *App) applyHistoryLocation(e *cmdexec.Execution) error {
 			return err
 		}
 	} else if v.sideKey != "" || v.searchInputs != nil {
-		before, after := e.Kernel.Result.Target.Clone(), e.Kernel.Result.Target.Clone()
-		kind := "history.location.requested"
+		original := v.source.timeline.Draft().Text()
 		if v.sideKey != "" {
-			before.Reference = s.current().sidebar.Cursor()
-			after.Reference = v.sideKey
-			kind = "sidebar.cursor.applied"
-		} else {
-			before.Reference = v.source.timeline.Draft().Text()
+			original = s.current().sidebar.Cursor()
 		}
-		if err := e.Kernel.Commit(a.liveLocationOrigin(v), []cmdkernel.Effect{{Kind: kind, Before: before, After: after}}, func() cmdkernel.StateToken {
+		event := history.LocationInput(e.Kernel.Result.Target, v.sideKey, original)
+		if err := e.Kernel.Commit(a.liveLocationOrigin(v), []cmdkernel.Effect{event}, func() cmdkernel.StateToken {
 			if v.sideKey != "" {
 				a.installSidebarCursor(s, v.sideKey)
 			}
 			if v.searchInputs != nil {
-				args := v.searchInputs
-				if args.Query != nil {
-					v.source.timeline = v.source.timeline.WithDraft(v.source.timeline.Draft().WithText(*args.Query))
-				}
-				if args.Kind != "" {
-					v.source.timeline = v.source.timeline.WithDraft(v.source.timeline.Draft().WithKind(searchterm.Kind(args.Kind)))
-				}
-				if args.Regexp != nil {
-					v.source.timeline = v.source.timeline.WithDraft(v.source.timeline.Draft().WithRegexp(*args.Regexp))
-				}
+				v.source.timeline = v.source.timeline.WithLocationDraft(*v.searchInputs)
 			}
 			return a.uiStateToken()
 		}); err != nil {
@@ -173,34 +155,18 @@ func (a *App) applyHistoryLocation(e *cmdexec.Execution) error {
 		s.stopWorktreeRead()
 	}
 	v.source.stopLocationRead()
-	scope := p.appliedHistoryRange().Range
-	q := scope.Query()
-	// Preserve the old successful history until the prepared location is ready.
 	if v.refreshScope {
 		v.refsVersion = p.historyRefsVersion(s)
-	} else {
-		q = scope.Resolve(p.repo, s.refs, s.worktrees)
-		if hasHistory(p) && !p.primaryJob.Busy && slices.Equal(p.timeline.Tips(), q.Tips) {
-			for _, c := range p.timeline.All() {
-				if c.OID == v.oid {
-					return a.publishHistoryLocation(e, history.Located{KeepWindow: true, Commit: c}, false)
-				}
-			}
-		}
-
 	}
-	scope = scope.Starting(q, a.historyBatchSize())
-	snapshot, folds, r := p.historyIndex, p.timeline.Folds(), p.repo
-	all, auto := a.prefs.HistoryBatch == 0, a.prefs.AutoHistoryLimit
-	if hasHistory(p) && !v.refreshScope {
+	options := history.LocationInputState{Target: v.target, OID: v.oid, Kind: p.Kind(), Busy: p.primaryJob.Busy, Latest: v.latest, Refresh: v.refreshScope, All: a.prefs.HistoryBatch == 0, PageSize: preferences.HistoryPageSize(a.prefs.HistoryBatch), AutoLimit: a.prefs.AutoHistoryLimit}
+	r := p.repo
+	request, cached := p.timeline.PrepareLocation(options, r, s.refs, s.worktrees, p.historyIndex)
+	if cached != nil {
+		return a.publishHistoryLocation(e, *cached, false)
+	}
+	if options.StopPrimary() {
 		p.stopPrimaryRead()
 	}
-	latest, refreshScope := v.latest, v.refreshScope
-	target, wasHistory := v.oid, hasHistory(p)
-	if target == "" {
-		target = v.target
-	}
-	request := history.Location{Scope: scope, Index: snapshot, Folds: folds, Target: target, All: all, Latest: latest, Refresh: refreshScope, FromHistory: wasHistory, AutoLimit: auto}
 	a.withLocationBinding(e, func() {
 		a.taskRepo(v.source.locationReadSlot(), r, "locate-commit", func(ctx context.Context) (func(), error) {
 			prepared, outside, err := request.Read(ctx, r)
@@ -226,43 +192,28 @@ func (a *App) publishHistoryLocation(e *cmdexec.Execution, prepared history.Loca
 	// Prepare reveal/fold geometry on a detached page before the model swap.
 	destination := p
 	if outside {
-		label := a.short(prepared.Commit.OID)
-		if strings.HasPrefix(v.reference, "refs/") {
-			label = refname.Label(v.reference)
-		}
-		destination = newPage(p.repo, "筛选外 · "+label, pagekind.Revision)
+		destination = newPage(p.repo, prepared.OutsideTitle(v.reference, a.short), pagekind.Revision)
 	}
-	detached := *destination
-	detached.timeline = detached.timeline.WithFolds(maps.Clone(destination.timeline.Folds()))
-	detached.timeline = detached.timeline.WithoutSelection()
-	if !prepared.KeepWindow {
-		detached.timeline = detached.timeline.Accept(prepared.Commits, prepared.Layout)
-	}
-	if !revealCommit(&detached, prepared.Commit.OID) {
-		return fmt.Errorf("定位结果中缺少目标提交")
+	preview, err := destination.timeline.PreviewLocation(prepared)
+	if err != nil {
+		return err
 	}
 	// Returning to the same page after navigating away preserves the Git
 	// result, but ends the original request's permission to move focus.
 	originActive := v.activate && a.current() == s && s.current() == v.origin &&
 		a.navigationFocus() == v.focus
-	if v.refreshScope && (!originActive || a.workspacePanelOpen() || p.parkedReading() != v.dormant || p.primaryJob.Busy) {
-		return fmt.Errorf("view_changed")
+	check := history.LocationCheck{Refresh: v.refreshScope, Outside: outside, Latest: v.latest, Dormant: v.dormant != nil, Active: originActive}
+	if v.refreshScope {
+		check.Panel, check.SameSnapshot, check.Busy = a.workspacePanelOpen(), p.parkedReading() == v.dormant, p.primaryJob.Busy
 	}
-	if v.refreshScope && p.historyRefsVersion(s) != v.refsVersion {
-		return fmt.Errorf("view_changed")
+	if err := check.Validate(func() bool { return p.historyRefsVersion(s) == v.refsVersion }); err != nil {
+		return err
 	}
-	metadata := prepared.Metadata
-	if metadata != nil {
-		if !v.refreshScope || outside || prepared.KeepWindow || !readtarget.SameRepository(p.repo, metadata.Repo) {
-			return fmt.Errorf("view_changed")
-		}
-		if p.repo.Head == metadata.Repo.Head && p.repo.Branch == metadata.Repo.Branch &&
-			slices.Equal(s.refs, metadata.Refs) && slices.Equal(s.worktrees, metadata.Worktrees) && slices.Equal(s.stashes, metadata.Stashes) {
-			metadata = nil
-		}
+	metadata, err := check.UpdatedMetadata(prepared, p.repo, s.refs, s.worktrees, s.stashes)
+	if err != nil {
+		return err
 	}
-	// Protect both activation and a visible destination updated without activation.
-	if !outside && (!originActive || destination == v.origin) && !a.allowCommentPublication(s, p) {
+	if check.Handoff(destination == v.origin) && !a.allowCommentPublication(s, p) {
 		return fmt.Errorf("评论输入尚未交接")
 	}
 	opening, err := a.preparePageOpen(s, p, pageOpenPlan{destination: destination, create: outside, activate: originActive})
@@ -273,20 +224,14 @@ func (a *App) publishHistoryLocation(e *cmdexec.Execution, prepared history.Loca
 	// creates a separate filtered-out page. Its Effect names that destination.
 	e.Attach(&historySelectionIntent{owner: s, page: p})
 	err = a.locationCommitTask(e, p, "publish-location", func(task *cmdexec.Task) error {
-		before := a.historyTarget(s, p)
-		after := before.Clone()
-		after.ObjectIDs = []string{prepared.Commit.OID}
-		after.DestinationPageID = destination.ID()
+		before, after := prepared.Targets(a.historyTarget(s, p), destination.ID())
 		live := a.typedTaskGuard(e, &cmdexec.Slot{}, 0)
 		if metadata != nil {
 			// The observed HEAD and reference counts belong to this location.
 			// No independent refresh request or separate commit is made.
 			old := a.lifecycleValue(s, p, p.repo, "open")
 			fresh := a.lifecycleValue(s, p, metadata.Repo, "refreshed")
-			old.Operation, fresh.Operation = e.Result.CommandID, e.Result.CommandID
-			fresh.References, fresh.Worktrees, fresh.Stashes = len(metadata.Refs), len(metadata.Worktrees), len(metadata.Stashes)
-			feature.LifecycleFact.Set(&before, &old)
-			feature.LifecycleFact.Set(&after, &fresh)
+			before, after = history.WithMetadata(before, after, old, fresh, e.Result.CommandID, metadata)
 		}
 		return task.Kernel.Commit(live, []cmdkernel.Effect{{Kind: "history.location.applied", Before: before, After: after}}, func() cmdkernel.StateToken {
 			opening.install()
@@ -302,30 +247,26 @@ func (a *App) publishHistoryLocation(e *cmdexec.Execution, prepared history.Loca
 					s.installPageMetadata(destination, *metadata)
 				}
 				destination.installHistoryRange(prepared.Query, prepared.Index, destination.historyBaseline(s), destination.timeline.Draft())
-				destination.timeline = destination.timeline.WithStart(prepared.Query.Skip)
-				destination.timeline = destination.timeline.WithCanFold(prepared.CanFold)
-				destination.timeline = destination.timeline.WithMore(prepared.Index != nil && prepared.Query.Skip+len(prepared.Commits) < prepared.Index.Len())
+				destination.timeline = destination.timeline.LocationWindow(prepared)
 			}
-			if v.latest || v.dormant != nil && !outside {
+			if check.ShowDetail() {
 				destination.installDetailState(destination.info.WithFocused(false))
 				destination.installDetailState(destination.info.WithHidden(false))
 				destination.installComparisonState(destination.compare.WithOnly(false))
 			}
 			destination.markPrimaryReady()
-			if v.dormant != nil && !outside {
+			if check.RestoreDetail() {
 				destination.installPendingDetail(destination.detail.DropReading())
 			}
-			destination.timeline = destination.timeline.WithRowsOf(detached.timeline)
-			destination.timeline = destination.timeline.WithFolds(detached.timeline.Folds())
-			destination.clearPrimaryTarget()
-			destination.installPendingDetail(destination.detail.ReopenFile(""))
+			destination.timeline = destination.timeline.LocationRows(preview)
+			destination.installLocatedReading()
 			return a.uiStateToken()
 		})
 	})
 	if err != nil {
 		return err
 	}
-	intent, err := a.resolveHistorySelection(history.SelectRequest{Repository: s.repo.Identity(), Page: destination.ID(), Mode: "replace", Commits: []string{prepared.Commit.OID}, Cursor: prepared.Commit.OID})
+	intent, err := a.resolveHistorySelection(prepared.Selection(s.repo.Identity(), destination.ID()))
 	if err != nil {
 		return err
 	}

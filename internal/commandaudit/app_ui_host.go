@@ -191,12 +191,16 @@ func appUIHostSource(r *Report, rel string, file *ast.File) {
 // These are value fields/enum names and the current-pass assembly slots already
 // constrained by the detail/shell/filebody gates. They are not callback ports.
 func appHostValueMember(rel, fn, member string) bool {
+	if rel == "internal/feature/sidebar/opening.go" {
+		return fn == "EnabledItem" && member == "item.Children"
+	}
+	if rel == "internal/feature/history/menu.go" {
+		return (fn == "MenuValues" || fn == "OfferMenu") && member == "item.Children"
+	}
+
 	file := strings.TrimPrefix(rel, "internal/app/")
 	fields := map[string][]string{
 		"filetree_projection.go":   {"node.Menu"},
-		"history_projection.go":    {"item.Children"},
-		"history_command_port.go":  {"item.Children"},
-		"sidebar_command_port.go":  {"item.Children"},
 		"shell_header_host.go":     {"v.Menu"},
 		"navigation_projection.go": {"row.Menu"},
 

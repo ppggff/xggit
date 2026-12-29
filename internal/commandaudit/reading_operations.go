@@ -12,7 +12,7 @@ import (
 // executable field even when a new caller is outside the UI call graph.
 // The declaring methods are reviewed separately, including their branches.
 var readingOperations = map[string][]string{
-	"App.prepareHistoryCommand":        {"applyHistoryLoad", "applyHistoryFold", "applyReferenceScope", "applyHistoryOrdering", "applyHistoryInputs", "applyHistoryStep", "applyFileReadingOptions", "applyMainHistory", "openIdentitySearch", "applyRelatedHistory"},
+	"App.prepareHistoryCommand":        {"applyHistoryLoad", "applyHistoryFold", "applyReferenceScope", "applyHistoryConfiguration", "applyHistoryInputs", "applyHistoryStep", "applyFileReadingOptions", "applyMainHistory", "openIdentitySearch", "openRelatedReferences"},
 	"App.preparePageRequest":           {"applyPageRequest"},
 	"App.prepareVisit":                 {"applyRecentVisit"},
 	"App.prepareDiscussionRead":        {"applyTodoOpen", "openCollaborationLocation"},

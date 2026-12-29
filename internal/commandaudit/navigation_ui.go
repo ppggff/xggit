@@ -71,8 +71,8 @@ func navigationUISource(r *Report, rel string, file *ast.File) {
 	view, model := strings.HasPrefix(rel, "internal/navigationui/"), strings.HasPrefix(rel, "internal/navigationview/")
 	host := slices.Contains([]string{"internal/app/navigation_host.go", "internal/app/navigation_components.go", "internal/app/sidebar_list.go", "internal/app/versions_host.go"}, rel)
 	navigatorSource := rel == "internal/app/navigator_sources.go"
-	port := rel == "internal/app/sidebar_reference_read.go"
-	menu := slices.Contains([]string{"internal/app/navigation_menus.go", "internal/app/sidebar_menus.go", "internal/app/sidebar_command_port.go"}, rel)
+	port := rel == "internal/app/sidebar_reference_read.go" || rel == "internal/feature/sidebar/membership.go"
+	menu := slices.Contains([]string{"internal/app/navigation_menus.go", "internal/feature/sidebar/opening.go", "internal/feature/sidebar/events.go", "internal/app/sidebar_command_port.go"}, rel)
 	if !view && !model && !host && !navigatorSource && !port && !menu {
 		return
 	}
@@ -110,23 +110,39 @@ func navigationUISource(r *Report, rel string, file *ast.File) {
 				"consumeVersions": {"a.versions.Check(h, frame, report)", "a.versions.Order(h, frame, token, action)", "a.ExecuteUICommand(UICommandRequest", "token = a.versions.Token(h)"},
 
 				"navigatorFrameValid":           {"a.commandRun() != frame.run", "a.navigatorScene() != frame.scene", "a.navigator.Context() != frame.owner", "frame.owner.commandEpoch != frame.epoch", "frame.page.commandInstance != frame.pageInstance"},
-				"consumeNavigatorReport":        {"a.navigatorToken() != expected", "action.Scene != frame.scene", "action.Token != frame.token", "frame.candidates[action.Target]", "a.navigationMenuValid(plan)", "plan.requests[action.Target]"},
+				"Matches":                       {"c.FromMenu() && c.Scope != \"\" && menu.Scope == c.Scope && valid() && EnabledItem(menu.Items, c.Target)"},
+				"Quick":                         {"c.Kind == navigationview.SidebarQuick && c.Source == \"button\"", "!row.Header && !row.Folder", "quick.View.Key == c.Target"},
+				"Describe":                      {"opening.Frame, target, opening.MenuToken, opening.Admission, opening.Sequence, items", "resolve()"},
+				"Interpret":                     {"e.Scene != scene || e.Token != token", "e.Source != \"button\" && e.Source != \"menu\" && e.Source != \"shortcut\" && e.Source != \"internal\"", "step.Input.Target, step.Input.Direction, step.Input.ProjectionToken = e.Target, e.Direction, expected", "step.Input.Tree, step.Input.Expanded, step.Input.ProjectionToken = \"sidebar\", cmdexec.Bool(e.Enabled), expected"},
+				"Continue":                      {"s.continues && status == \"completed\""},
+				"AcceptPosition":                {"pos.Row < 0", "math.IsNaN(pos.Offset)", "math.IsInf(pos.Offset, 0)", "r.Version == current && pos.Offset >= 0"},
+				"consumeNavigatorReport":        {"a.navigatorToken() != expected", "action.Scene != frame.scene", "action.Token != frame.token", "frame.candidates[action.Target]", "a.navigationMenuValid(plan)", "plan.requests[action.Target]", "sequence.Interpret(", "n.ResolveSubmit(sequence, &v, frame.candidates, candidate, ok)", "a.executeNavigator(candidate)", "a.invokeCommand(step.ID, action.Source, step.Input)", "expected = a.navigatorToken()"},
 				"sidebarFrameValid":             {"a.current() == owner", "owner.commandEpoch == frame.epoch", "frame.page.commandInstance == frame.pageInstance", "owner.current() == frame.page", "a.commandRun() == frame.run", "a.sidebarScene(owner) == frame.scene"},
-				"consumeSidebarReport":          {"!a.sidebarFrameValid(frame)", "a.sidebarProjectionToken(owner) != expected", "action.Scene != frame.scene", "action.Token != frame.token", "a.resolveSidebarAction(frame, action)", "a.ExecuteUICommand(request)"},
-				"describeSidebarMenu":           {"!a.sidebarFrameValid(frame)", "a.sidebarProjectionToken(frame.owner) != frame.token", "sidebarFrameRow(frame, target)", "a.commands.Admission()", "frame.page.primaryJob.Seq"},
-				"resolveSidebarAction":          {"menu.Scope == action.Scope", "a.navigationMenuValid(plan)", "enabledSidebarMenuItem(menu.Items, action.Target)", "plan.requests[action.Target]", "sidebarFrameRow(frame, action.SidebarTarget)", "quick.view.Key == action.Target"},
-				"sidebarFrameRow":               {"target.Index < 0", "target.Index >= len(frame.sidebarRows)", "target.Row == sidebarRowKey(row)"},
+				"consumeSidebarReport":          {"!a.sidebarFrameValid(frame)", "a.sidebarProjectionToken(owner) != expected", "report.Scene != frame.scene", "event.Interpret(frame.scene, frame.token, expected)", "args.Repository, args.Page = a.repositoryCommandKey(owner), frame.page.ID()", "a.invokeCommand(step.ID, action.Source, args)", "Source: action.Source", "Scene: action.Scene", "Token: action.Token", "!step.Continue(result.Status)", "expected = a.sidebarProjectionToken(owner)", "sidebar.AcceptPosition(report.Reading, frame.page.sideReading.Version())", "a.resolveSidebarAction(frame, action)", "a.ExecuteUICommand(request)"},
+				"describeSidebarMenu":           {"!a.sidebarFrameValid(frame)", "a.sidebarProjectionToken(frame.owner) != frame.token", "sidebarFrameRow(frame, target)", "a.commands.Admission()", "frame.page.primaryJob.Seq", "m.Describe(opener, target, frame.model,"},
+				"resolveSidebarAction":          {"choice.FromMenu()", "choice.Matches(menu,", "a.navigationMenuValid(plan)", "plan.requests[action.Target]", "choice.Quick(", "sidebarFrameRow(frame, action.SidebarTarget)", "a.sidebarQuickActions(frame.owner, row)", "page.Needs(quick.Command, quick.Args.Page, quick.Args.Kind, quick.Args.Panel)", "quick.Args.Page = frame.page.ID()"},
+				"sidebarFrameRow":               {"target.Index < 0", "target.Index >= frame.sidebarRows.Len()", "target.Row == sidebar.RowKey(row)", "frame.sidebarRows.At(target.Index)"},
 				"navigationMenuValid":           {"a.current() != plan.owner", "plan.owner.commandEpoch != plan.epoch", "plan.owner.current() != plan.page", "plan.page.commandInstance != plan.pageInstance", "plan.primary.commandInstance != plan.primaryInstance", "a.navigationMenuToken(plan.owner) == plan.token"},
 				"renderNavigationMenu":          {"a.navigationMenuValid(plan)", "frame.model.Values().Sidebar.Menu", "action.Token != plan.token", "plan.requests[action.Target]", "a.ExecuteUICommand(request)"},
 				"sidebarReferenceReadCurrent":   {"a.commandRun() != read.run", "!a.foregroundPage(read.owner, read.page)", "read.focus != a.navigationFocus()", "read.owner.commandEpoch != read.epoch", "read.page.commandInstance != read.instance", "read.page.repo != read.repository", "read.page.referenceJob.Seq != read.generation", "!read.page.membership.Reading(read.key, read.generation)", "key == read.key"},
 				"installSidebarReferenceRead":   {"!a.sidebarReferenceReadCurrent(read)", "read.page.referenceJob.Seq == read.generation", "read.page.membership = read.page.membership.Delivered(read.generation, visible, err)", "read.page.membership.Invalidated()"},
-				"maintainSidebarReferenceReads": {"owner.current().membership.Key() != key", "p.membership = sidebar.StartMembership(key, read.generation)", "owner.current().stopReferenceRead()", "a.configuredExecutionForLocation", "a.newExecutionBinding(executor)", "preparationErr := resources.err", "resources.binding == nil", "resources.err = nil", "a.runTask(nil, nil, p.referenceReadSlot()", "a.installSidebarReferenceRead(read, nil, preparationErr)", "a.installSidebarReferenceRead(read, visible, err)", "read.generation = p.referenceJob.Seq"},
+				"maintainSidebarReferenceReads": {"a.sidebarReferenceKey(owner)", "page.membership.Leave(owner == a.current() && page == owner.current(), page.referenceJob.Busy)", "owner.current().sidebar.WantsReferences(a.closing, owner == a.current(), p != nil)", "p.membership.Plan(key, p.restorePending(), p.primaryJob.Busy, a.win != nil || a.uiPost != nil)", "if plan.Reset", "if !plan.Start", "p.membership = sidebar.StartMembership(key, read.generation)", "owner.current().stopReferenceRead()", "a.newExecutionBinding(executor)", "preparationErr := resources.err", "resources.binding == nil", "resources.err = nil", "a.runTask(nil, nil, p.referenceReadSlot()", "a.installSidebarReferenceRead(read, nil, preparationErr)", "a.installSidebarReferenceRead(read, visible, err)", "read.generation = p.referenceJob.Seq"},
+			}
+			if rel == "internal/feature/sidebar/membership.go" {
+				required = map[string][]string{
+					"ReferenceTarget": {"owner == none", "p := current(owner)", "p == absent || !history(p)"},
+					"ReferenceKey":    {"run, identity, location, FullScope(q), refs, executor, errorKey"},
+					"Plan":            {"reset := restoring || m.Key() != \"\" && m.Key() != key", "!loading && !restoring && key != m.Key() && window"},
+					"WantsReferences": {"!closing && foreground && s.Scope() == References && history"},
+				}
+			}
+			if rel == "internal/app/sidebar_reference_read.go" {
+				required["sidebarReferenceKey"] = []string{"a.configuredExecutionForLocation(p.repo.Location())", "p.timeline.Query()", "sidebar.ReferenceKey(a.commandRun(), identity, p.repo.Location(), query, owner.refs, executor, err)"}
 			}
 			// Configuration resolution is a closed, pure key helper; the maintainer
 			// must call it before deciding a replacement target is still loading.
 			if fn.Name.Name == "maintainSidebarReferenceReads" {
-				required[fn.Name.Name] = slices.DeleteFunc(required[fn.Name.Name], func(s string) bool { return s == "a.configuredExecutionForLocation" })
-				if strings.Index(body, "a.sidebarReferenceKey(owner)") > strings.Index(body, "if p.primaryJob.Busy") || strings.Contains(body, ".OnResult =") || strings.Contains(body, ".Observe(") || strings.Contains(body, ".AlsoObserve(") {
+				if strings.Index(body, "a.sidebarReferenceKey(owner)") > strings.Index(body, "p.membership.Plan(") || strings.Index(body, "if plan.Reset") > strings.Index(body, "if !plan.Start") || strings.Contains(body, ".OnResult =") || strings.Contains(body, ".Observe(") || strings.Contains(body, ".AlsoObserve(") {
 					issue("derived read loses early invalidation or final failure port")
 				}
 			}
@@ -153,12 +169,12 @@ func navigationUISource(r *Report, rel string, file *ast.File) {
 				calls := map[string][]string{
 					"prepareNavigatorPresentation":   {"a.navigator.Presentation", "navigatorContext", "a.navigator.Context", "localeText"},
 					"navigationSource":               {"a.collectNavigatorSources"},
-					"prepareSidebarPresentation":     {"sidebarCursorIndex", "owner.current", "owner.current().sidebar.Cursor", "owner.current().sideReading.Showing"},
+					"prepareSidebarPresentation":     {"rows.CursorIndex", "owner.current", "owner.current().sidebar.Cursor", "owner.current().sideReading.Showing"},
 					"captureSidebarComponentReading": {"owner.current", "a.navigationUI.SidebarReading", "a.sidebarScene", "reading.Reading.Valid", "owner.current().sideReading.Version", "owner.current().sideReading.At"},
 				}
 				beforeAfter := map[string]string{
 					"prepareNavigatorPresentation":   "a.navigator.Presentation(navigatorContext(a.navigator.Context()), localeText([]string{a.prefs.Language}), a.navigationSource)",
-					"prepareSidebarPresentation":     "owner.current().sideReading.Showing(sidebarCursorIndex(rows, owner.current().sidebar.Cursor()))",
+					"prepareSidebarPresentation":     "owner.current().sideReading.Showing(rows.CursorIndex(owner.current().sidebar.Cursor()))",
 					"captureSidebarComponentReading": "owner.current().sideReading.At(reading.Reading.Position)",
 				}
 				ast.Inspect(fn.Body, func(n ast.Node) bool {
@@ -447,6 +463,18 @@ func navigationProjectionSource(r *Report, rel string, file *ast.File) {
 			r.Violations = append(r.Violations, "navigation derived projection writes business state: "+rel+":"+name)
 		}
 		switch name {
+		case "Interpret", "ResolveSubmit":
+			if rel == "internal/feature/navigator/events.go" {
+				required := map[string][]string{
+					"Interpret":     {`action.Source != "button" && action.Source != "shortcut" && action.Source != "menu" && action.Source != "internal" && action.Source != "palette"`, "action.Target == selected", "ProjectionToken: expected", "r.input = true", "r.selection = true"},
+					"ResolveSubmit": {"target := v.Selected", "sequence.input || sequence.selection", "target = n.Row()", "sequence.input && target >= 0 && target < n.Count()", "return n.Candidate(target), true", "target >= 0 && target < len(v.Rows)", "offered[v.Rows[target].ID]"},
+				}
+				for _, guard := range required[name] {
+					if !strings.Contains(nodePublicationText(fn.Body), guard) {
+						r.Violations = append(r.Violations, "navigation missing original candidate guard: "+rel+" "+guard)
+					}
+				}
+			}
 		case "Presentation":
 			expected := "{ if !n.open { return n.withoutSource() } selected := n.selectedID n = n.Capture(load).Refresh(context, text) n.selectedID = selected return n }"
 			if strings.Join(strings.Fields(nodePublicationText(fn.Body)), " ") != expected {

@@ -62,16 +62,16 @@ func fileTreeHostSource(r *Report, rel string, file *ast.File) {
 			return true
 		})
 		required := map[string][]string{
-			"fileTreeRowMenu":             {"p.files.Listed(target)", "!copyPathKnown(p, target)", "!a.fileTreeFrameValid(f)", "menu := files.Actions{}"},
+			"fileTreeRowMenu":             {"p.files.RowMenu(target, files.RowContext{", "return copyPathKnown(p, path)", "return a.fileTreeFrameValid(f)", "copyPathValues(p, path)", "p.LocationFor(p.repo, file, side).Target(history)", "pages.ValidFile(p.repo.EmptyTree, rev, path)"},
 			"fileTreeFrameValid":          {"a.current() == f.owner", "f.owner.current() == f.page", "f.guard.Matches", "f.token == a.fileTreeFrameToken"},
-			"consumeFileTreeReport":       {"report.Scene != f.scene", "!a.fileTreeFrameValid(f)", "action.Token != original", "action.Dispatch(port)", "source: action.Source"},
+			"consumeFileTreeReport":       {"files.Admit(f.scene, report.Scene, f.page != nil && f.page.loadingSnapshot", "a.foregroundPage(f.owner, f.page) && f.scene == a.fileTreeScene(f.owner, f.page)", "f.page.files.AcceptsPose(f.page.commandInstance, report.Rows, report.Reading, meta.PendingRestore)", "!a.fileTreeFrameValid(f)", "return a.fileTreeFrameValid(f)", "action.Dispatch(port)", "source: action.Source", "events.Deliver(report.Actions, report.Error)", "f.token = a.fileTreeFrameToken(f.owner, f.page)"},
 			"execute":                     {"!m.app.fileTreeFrameValid(m.frame)", "request.Source = m.source", "m.app.ExecuteUICommand(request)"},
 			"submit":                      {"input.WithOwner(cmdexec.Address{", "m.frame.guard.Owner.PageID", "m.frame.guard.Owner.RepoIdentity", "m.execute(UICommandRequest{"},
-			"Choose":                      {"actions[key]", "m.app.fileTreeRowMenu(m.frame, row)", "m.execute(UICommandRequest{Version: UICommandSchema, ID: action.Command, Arguments: action.Arguments})"},
-			"filesComponentPose":          {"p.detail.PlacePending()", "p.filesSource.owner != p", "p.filesSource.native.Read()", "report.Scene != p.filesSource.scene", "report.Rows != fileTreeRowsToken(p)", "report.Reading.Version != p.files.Place().Version", "viewstate.ValidCoordinate"},
-			"directoryDerivedCurrent":     {"read.run == a.commandRun()", "p.directoryRead == read", "p.treeJob.Seq == read.generation", "a.foregroundPage(read.owner, p)", "read.focus == a.navigationFocus()", "list.Expanded(read.dir)", "read.browsed.Current()", "read.configuration == a.directoryConfiguration(p)"},
-			"installDirectoryDerivedRead": {"!a.directoryDerivedCurrent(read)", "p.treeJob.Seq == read.generation", "p.directoryRead = nil", "p.files = p.listedFiles().WithDirectory(next, true)"},
-			"maintainDirectoryReads":      {"!a.directoryDerivedCurrent(read)", "p.treeJob.Stop()", "a.snapshotReadResources", "resources.err = nil", "resources.binding == nil", "a.runTask(nil, nil, &p.treeJob", "a.installDirectoryDerivedRead(read, nil, preparationErr)", "a.installDirectoryDerivedRead(read, entries, err)", "read.generation = p.treeJob.Seq"},
+			"Choose":                      {"m.frame.actions.Choice(key, row,", "m.app.fileTreeRowMenu(m.frame, row)", "m.execute(UICommandRequest{Version: UICommandSchema, ID: action.Command, Arguments: action.Arguments})"},
+			"filesComponentPose":          {"p.detail.PlacePending()", "p.filesSource.owner != p", "p.filesSource.native.Read()", "report.Scene != p.filesSource.scene", "!p.files.AcceptsPose(p.commandInstance, report.Rows, report.Reading, p.restoreUnfinished() || p.detail.PlacePending())"},
+			"directoryDerivedCurrent":     {"read.run == a.commandRun()", "p.directoryRead == read", "p.treeJob.Seq == read.generation", "a.foregroundPage(read.owner, p)", "read.focus == a.navigationFocus()", "read.query.Current(p.files, p.Mode(), p.info.Hidden(),", "return a.directoryConfiguration(p)"},
+			"installDirectoryDerivedRead": {"!a.directoryDerivedCurrent(read)", "p.treeJob.Seq == read.generation", "p.directoryRead = nil", "p.files = p.listedFiles().WithDirectory(next, true)", "read.query.Result(p.files.Directory(), entries, err)"},
+			"maintainDirectoryReads":      {"!a.directoryDerivedCurrent(read)", "p.treeJob.Stop()", "a.snapshotReadResources", "resources.err = nil", "resources.binding == nil", "a.runTask(nil, nil, &p.treeJob", "a.installDirectoryDerivedRead(read, nil, preparationErr)", "a.installDirectoryDerivedRead(read, entries, err)", "read.generation = p.treeJob.Seq", "p.files.NextFolder(files.FolderDemand{", "plan.Stop", "plan.Query(host, a.directoryConfiguration(p))", "source.Folder(ctx, dir)"},
 		}
 		if rel == "internal/feature/files/folders.go" {
 			required = map[string][]string{
@@ -80,7 +80,32 @@ func fileTreeHostSource(r *Report, rel string, file *ast.File) {
 				"TaskGuard":     {"v.here()", "tree-job", "Generation: generation"},
 			}
 		}
-		if slices.Contains([]string{"internal/feature/files/folders.go", "internal/app/filetree_reading.go", "internal/app/filetree_projection.go", "internal/app/filetree_host.go", "internal/app/directory_derived_read.go"}, rel) {
+		if rel == "internal/feature/files/derived.go" {
+			required = map[string][]string{
+				"Current":    {"mode == 1", "s.Directory() != nil", "!s.Options().Whole()", "!s.Reading().Paused", "!s.Hidden()", "!panelHidden", "s.Expanded(q.folder)", "q.browsed.Current()", "q.configuration == configuration()"},
+				"Query":      {"browsed: Browse(h)", "folder: p.Folder", "configuration: configuration"},
+				"NextFolder": {"d.Loading", "d.Mode != 1", "s.Directory() == nil", "s.Options().Whole()", "d.Detail", "d.Selection", "d.Restoring", "s.Hidden()", "d.PanelHidden", "d.Busy", "!r.All && !r.Retry && !s.Expanded(r.Folder)", "s.Reading().Paused", "!d.Window", "s.Unread()"},
+				"Result":     {"next.WithFailure(q.folder, err.Error())", "next.WithFolder(q.folder, entries)"},
+			}
+		}
+		if rel == "internal/feature/files/row_menu.go" {
+			required = map[string][]string{
+				"RowMenu": {"s.Listed(target)", "!c.Known(target) || c.Loading || !c.Valid()", "menu := Actions{}", "c.Destination(file, side, true)", "c.Destination(file, side, false)", "args.Repository, args.Page = c.Repository, c.Page"},
+			}
+		}
+		if rel == "internal/feature/files/events.go" {
+			required = map[string][]string{
+				"Admit":       {"reported != scene", "if loading", "!foreground()", "!active"},
+				"AcceptsPose": {"rows == s.Rows(instance)", "r.Version == s.Place().Version", "r.Position.Row >= 0", "viewstate.ValidCoordinate(r.Position.Offset)", "pending && s.Tree().RootCount() == 0"},
+				"Deliver":     {"action.Scene != m.Scene || action.Token != m.Token || !m.Current()", "action.Source != \"button\" && action.Source != \"menu\"", "m.Dispatch(action)", "m.Advance()"},
+				"BoundTarget": {"Repository: owner.RepoIdentity", "Page: owner.PageID"},
+				"Choice":      {"a = describe(row)", "a[key]", "if !ok"},
+			}
+		}
+		if rel == "internal/app/filetree_host.go" && (fn.Name.Name == "Filter" || fn.Name.Name == "SearchAll") {
+			required[fn.Name.Name] = []string{"files.BoundTarget(m.frame.guard.Owner)"}
+		}
+		if slices.Contains([]string{"internal/feature/files/events.go", "internal/feature/files/row_menu.go", "internal/feature/files/derived.go", "internal/feature/files/folders.go", "internal/app/filetree_reading.go", "internal/app/filetree_projection.go", "internal/app/filetree_host.go", "internal/app/directory_derived_read.go"}, rel) {
 			for _, guard := range required[fn.Name.Name] {
 				if !strings.Contains(body, guard) {
 					issue("original source or result guard missing " + fn.Name.Name + ":" + guard)

@@ -24,7 +24,7 @@ func TestReadingKeyOwnerScopeAndAliases(t *testing.T) {
 	legacy.Comparison.Old = oid
 	q := pageFor(r, legacy)
 	k := p.readingKey()
-	if !q.matchesReading(k) || k != q.readingKey() || navPageLocator(p) == navPageLocator(q) {
+	if !q.matchesReading(k) || k != q.readingKey() || pageIdentityFor(p).Key == pageIdentityFor(q).Key {
 		t.Fatal("source spelling must normalize only in memory")
 	}
 	for _, repo := range []*gitread.Repo{{Path: "/b", Common: r.Common}, {Path: r.Path, Common: "/another"}} {
@@ -88,7 +88,7 @@ func TestNavigationRestoresDistinctSidesInOneComparisonTab(t *testing.T) {
 	p := showFile(t, a, req, wait)(r)
 	first := currentVisit(p)
 	saved := capturePage(p)
-	first.saved = &saved
+	first.Saved = &saved
 	target := p.ReadingTarget()
 	target.Side = 1
 	p.installTarget(target)

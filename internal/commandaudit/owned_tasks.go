@@ -9,7 +9,8 @@ type hostAction struct {
 }
 
 var taskAccess = map[string]hostAction{
-	"avatarReadSlot": {receiver: "page", callers: []string{"app/task_cancel_commands.go:*page.jobRefs"}},
+	"supersedeNavigation": {receiver: "App", callers: []string{"app/history_read_commands.go:*App.applyMainHistory", "app/navigator_recent_typed.go:*App.rebuildRecentTypedPage"}},
+	"avatarReadSlot":      {receiver: "page", callers: []string{"app/task_cancel_commands.go:*page.jobRefs"}},
 	"chooserSlot": {receiver: "App", callers: []string{
 		"app/browse_pages.go:browseHost.Slot",
 		"app/task_cancel_commands.go:*App.commandJobRefs",
@@ -147,7 +148,7 @@ var taskAccess = map[string]hostAction{
 		"app/history_read_result.go:stopHistoryDetailReads",
 		"app/history_selection_execution.go:*App.applyHistorySelection",
 		"app/page_slots.go:*App.retirePage",
-		"app/page_visits.go:*App.applyVisit",
+		"app/page_visits.go:restoreHistoryWindow",
 		"app/pages.go:*session.stop",
 		"app/task_cancel_commands.go:cancelPageRead",
 	}},
@@ -161,7 +162,7 @@ var taskAccess = map[string]hostAction{
 		"app/history_selection_execution.go:*App.applyHistorySelection",
 		"app/page_slots.go:*App.retirePage",
 		"app/page_values.go:cancelResultOpen",
-		"app/page_visits.go:*App.applyVisit",
+		"app/page_visits.go:restoreHistoryWindow",
 		"app/pages.go:*session.stop",
 		"app/search_pages.go:searchHost.StopOpening",
 		"app/search_read_result.go:*App.beginSearchRead",
@@ -172,7 +173,7 @@ var taskAccess = map[string]hostAction{
 		"app/app.go:*App.addPage",
 		"app/app.go:*App.switchWorktree",
 		"app/fixed_file_commands.go:*App.applyFixedFileNavigation",
-		"app/navigator_recent_typed.go:*App.rebuildRecentTypedPage",
+		"app/page_values.go:*App.supersedeNavigation",
 		"app/page_slots.go:*App.retirePage",
 		"app/page_visits.go:*App.applyVisit",
 		"app/pages.go:*session.stop",
@@ -198,8 +199,7 @@ var taskAccess = map[string]hostAction{
 		"app/catalog_activation_commands.go:*App.applyCatalogActivation",
 		"app/undo.go:*session.bindUndoRead",
 		"app/history_location_execution.go:*App.applyHistoryLocation",
-		"app/locate.go:clearRestoreForLocatedCommit",
-		"app/page_visits.go:*App.applyVisit",
+
 		"app/page_visits.go:restoreHistoryWindow",
 	}},
 	"stopRecentRead": {receiver: "session", callers: []string{"app/page_values.go:cancelResultOpen", "app/pages.go:*session.stop"}},
@@ -211,8 +211,7 @@ var taskAccess = map[string]hostAction{
 	}},
 	"stopRepositoryOpen": {receiver: "App", callers: []string{
 		"app/connections_pages.go:*App.stopSSHWindow",
-		"app/history_read_commands.go:*App.applyMainHistory",
-		"app/navigator_recent_typed.go:*App.rebuildRecentTypedPage",
+		"app/page_values.go:*App.supersedeNavigation",
 		"app/pages.go:*App.retireRepository",
 	}},
 	"stopSearchRead": {receiver: "page", callers: []string{
@@ -229,7 +228,7 @@ var taskAccess = map[string]hostAction{
 		"app/history_read_result.go:stopHistoryDetailReads",
 		"app/history_selection_execution.go:*App.applyHistorySelection",
 		"app/page_slots.go:*App.retirePage",
-		"app/page_visits.go:*App.applyVisit",
+		"app/page_visits.go:restoreHistoryWindow",
 		"app/pages.go:*session.stop",
 		"app/task_cancel_commands.go:cancelPageRead",
 	}},
@@ -241,7 +240,7 @@ var taskAccess = map[string]hostAction{
 		"app/history_read_result.go:stopHistoryDetailReads",
 		"app/history_selection_execution.go:*App.applyHistorySelection",
 		"app/page_slots.go:*App.retirePage",
-		"app/page_visits.go:*App.applyVisit",
+		"app/page_visits.go:restoreHistoryWindow",
 		"app/pages.go:*session.stop",
 		"app/task_cancel_commands.go:cancelDirectoryRead",
 	}},
@@ -251,7 +250,7 @@ var taskAccess = map[string]hostAction{
 		"app/app.go:*App.switchWorktree",
 		"app/fixed_file_commands.go:*App.applyFixedFileNavigation",
 		"app/history_location_execution.go:*App.applyHistoryLocation",
-		"app/history_read_commands.go:*App.applyMainHistory",
+		"app/page_values.go:*App.supersedeNavigation",
 		"app/history_selection_execution.go:*App.applyHistorySelection",
 		"app/page_slots.go:*App.retirePage",
 		"app/pages.go:*session.stop",

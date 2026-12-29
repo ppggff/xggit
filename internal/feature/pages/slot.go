@@ -99,3 +99,12 @@ func (p Primary[S]) Stop(read uint64) Primary[S] { p.stop(read); return p }
 func (p Primary[S]) Drop(read uint64) Primary[S] { p.drop(read); return p }
 
 func (p Primary[S]) Clear() Primary[S] { p.clear(); return p }
+
+// PendingReading gives the unverified restore or pending blame precedence
+// over a previously saved list. The owner keeps both snapshots.
+func PendingReading[T any](restore, list *T) *T {
+	if restore != nil {
+		return restore
+	}
+	return list
+}

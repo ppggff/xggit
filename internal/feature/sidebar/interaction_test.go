@@ -106,17 +106,17 @@ func TestInteractionReprojectsBeforePublishingAndPreservesOtherValues(t *testing
 			t.Fatal(facts)
 		}
 		candidate, reading, installed := v.Install(s.WithSort("recent"), Reading{}.Showing(1))
-		if candidate.Cursor() != RowKey(header) || candidate.Sort() != "recent" || !candidate.Closed(Branches) || !candidate.Closed(active) || s.Closed(Branches) || s.Cursor() != key || reading.Index() != 0 || reading.Serial() != 1 || reading.Cursor() != 0 || !slices.Equal(installed, []Row{header}) {
+		if candidate.Cursor() != RowKey(header) || candidate.Sort() != "recent" || !candidate.Closed(Branches) || !candidate.Closed(active) || s.Closed(Branches) || s.Cursor() != key || reading.Index() != 0 || reading.Serial() != 1 || reading.Cursor() != 0 || !slices.Equal(installed.rows, []Row{header}) {
 			t.Fatal(candidate, reading, installed)
 		}
 		if filter == "" && candidate.FilterCollapsed()[Branches] || filter != "" && candidate.Collapsed()[Branches] {
 			t.Fatal("overwrote the other expansion map")
 		}
-		installed[0].Target = "bad"
+		installed.rows[0].Target = "bad"
 		a.Cursor = "bad"
 		_, again := v.Targets(cmdkernel.Owner{}, "")
 		_, _, copy := v.Install(s, Reading{})
-		if copy[0] != header || InteractionFact.In(again).Cursor != RowKey(header) {
+		if copy.At(0) != header || InteractionFact.In(again).Cursor != RowKey(header) {
 			t.Fatal("interaction lent display or receipt state")
 		}
 	}

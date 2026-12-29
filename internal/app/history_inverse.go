@@ -10,59 +10,26 @@ import (
 	"xggit/internal/feature/history"
 	"xggit/internal/feature/undo"
 	"xggit/internal/gitread"
-	"xggit/internal/historyread"
+	"xggit/internal/preferences"
 )
 
 type filterState = history.Filter
 
-func cloneFlags(v map[string]bool) map[string]bool {
-	r := map[string]bool{}
-	for k, on := range v {
-		if on {
-			r[k] = true
-		}
+func (p *page) filterOwner() history.FilterPage {
+	var worktree string
+	if p.repo != nil {
+		worktree = p.repo.Path
 	}
-	return r
+	return history.FilterPage{Kind: p.Kind(), Worktree: worktree, Source: p.SourceRevision()}
 }
-func filterQuery(q gitread.Query) gitread.Query { return historyread.FilterQuery(q) }
 func currentFilter(s *session, p *page) filterState {
-	q := p.timeline.Query()
-	q.Follow = p.timeline.Follow()
-	source := p.SourceRevision()
-	if hasHistory(p) {
-		source = ""
-	} // Displayed blob revision is not a query owner.
-	scope := []string{string(p.Kind()), p.repo.Path, source}
-	// Tips identify a frozen page. Elsewhere they only resolve the references.
-	if p.Kind().Traits().ScopedHistory && !p.dynamicReferences() {
-		scope = append(scope, p.timeline.Tips()...)
-	}
-	return filterState{ReferenceMode: p.timeline.ReferenceMode(), Context: scope, Query: filterQuery(q), Included: cloneFlags(p.timeline.Included()), Hidden: cloneFlags(p.timeline.Hidden())}
+	return p.timeline.CurrentFilter(p.filterOwner())
 }
 
 // appliedFilter describes the displayed list. The selected references can
 // differ from it after a scope read fails or is canceled.
 func appliedFilter(s *session, p *page) filterState {
-	v, applied := currentFilter(s, p), p.historyBaseline(s)
-	v.ReferenceMode, v.Included, v.Hidden = applied.ReferenceMode, applied.Included, applied.Hidden
-	return v
-}
-
-func sameFilterState(a, b filterState) bool { return history.SameFilter(a, b) }
-func installedFilterState(q gitread.Query, requested filterState) filterState {
-	requested.Query = filterQuery(q)
-	return requested
-}
-
-func cloneFilterState(v *filterState) *filterState {
-	if v == nil {
-		return nil
-	}
-	out := *v
-	out.Query = v.Query.Clone()
-	out.Context = append([]string(nil), v.Context...)
-	out.Included, out.Hidden = cloneFlags(v.Included), cloneFlags(v.Hidden)
-	return &out
+	return p.timeline.DisplayedFilter(p.filterOwner())
 }
 
 type historyInverse struct{ history.Inverse }
@@ -70,16 +37,9 @@ type historyInverse struct{ history.Inverse }
 func (r historyInverse) ready(_ *App, s *session, c undoCommand, redo bool) string {
 	p := findUndoPage(s, c.PageID)
 	if p == nil || p.repo.Path != c.Worktree || p.restorePending() || p.primaryJob.Busy {
-		return "目标历史不可用或正在加载"
+		return history.UnavailableHistory
 	}
-	expected := c.After
-	if redo {
-		expected = c.Before
-	}
-	if r.ScopeOnly() {
-		return r.Blocked(p.historyBaseline(s), expected, p.dynamicReferences())
-	}
-	return r.Blocked(appliedFilter(s, p), expected, p.dynamicReferences())
+	return r.CheckReplay(p.timeline, p.filterOwner(), c.Before, c.After, redo)
 }
 func (r historyInverse) target(_ *App, s *session, c undoCommand, t *cmdkernel.Target) {
 	p := findUndoPage(s, c.PageID)
@@ -89,13 +49,8 @@ func (r historyInverse) target(_ *App, s *session, c undoCommand, t *cmdkernel.T
 	r.describe(t, appliedFilter(s, p))
 }
 func (r historyInverse) describe(t *cmdkernel.Target, f filterState) {
-	if r.ScopeOnly() {
-		scope := referenceScopeValue(f.Included, f.Hidden, f.ReferenceMode)
-		referenceScopeFact.Set(t, &scope)
-		undo.UndoFact.In(*t).StateKey = scope.Key
-	} else {
-		undo.UndoFact.In(*t).StateKey = cmdkernel.Key(f)
-	}
+	key := r.BindFilter(t, f)
+	undo.UndoFact.In(*t).StateKey = key
 }
 
 type historyReplay struct {
@@ -111,17 +66,8 @@ func (r historyInverse) prepareInverse(a *App, v *undoReplayIntent) (inversePlan
 		return nil, fmt.Errorf("原逆向页面已关闭")
 	}
 	v.page, v.reads = p, true
-	target := c.Before
-	if v.redo {
-		target = c.After
-	}
-	var tips []string
-	if p.dynamicReferences() {
-		tips = history.ReferenceTips(p.repo, s.refs, s.worktrees, target.ReferenceMode, target.Included, target.Hidden)
-	} else {
-		tips = p.timeline.Tips()
-	}
-	return &historyReplay{r, target, r.Query(p.timeline, target, tips, a.historyBatchSize())}, nil
+	target, q := r.Replay(p.timeline, p.Kind(), c.Before, c.After, v.redo, preferences.HistoryPageSize(a.prefs.HistoryBatch), p.repo, s.refs, s.worktrees)
+	return &historyReplay{r, target, q}, nil
 }
 func (r *historyReplay) applyInverse(a *App, e *cmdexec.Execution, v *undoReplayIntent) error {
 	s, p := v.owner, v.page

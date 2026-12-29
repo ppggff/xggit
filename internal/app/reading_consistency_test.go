@@ -53,14 +53,14 @@ func TestConsistencyLocateRestoresInstalledHistoryRange(t *testing.T) {
 			})
 			q := fileSelectionQueue(b)
 			b.readRestoredPage(s, cold)
-			for cold.primaryJob.Busy || cold.detailJob.Busy || cold.fileJob.Busy || cold.treeJob.Busy || cold.historyLocate().status == "running" {
+			for cold.primaryJob.Busy || cold.detailJob.Busy || cold.fileJob.Busy || cold.treeJob.Busy || cold.historyLocate().Status == "running" {
 				fileSelectionApply(t, q)
 			}
 			if !slices.Equal(cold.historyIndex.IDs(), want) || cold.CommitID() != old || cold.CurrentPath() != v.CurrentPath {
 				t.Fatal("wrong window or restored detail", cold.historyIndex.IDs(), cold.CommitID(), cold.CurrentPath())
 			}
 			hits := cold.scan.tracking.Result().IDs()
-			if cold.historyLocate().status != "complete" || !slices.Equal(hits, want) || !cold.historyIndex.Matches(cold.repo, cold.timeline.Query()) {
+			if cold.historyLocate().Status != "complete" || !slices.Equal(hits, want) || !cold.historyIndex.Matches(cold.repo, cold.timeline.Query()) {
 				t.Fatalf("restored locate disagrees with the installed index: hits %v, want %v, tips %v", hits, want, cold.timeline.Query().Tips)
 			}
 			if !slices.Equal(capturePage(cold).Query.Tips, []string{want[0]}) || b.commands.Len() != 0 {
@@ -101,7 +101,7 @@ func TestConsistencyDateHighlights(t *testing.T) {
 			}
 		}
 		limit := time.After(5 * time.Second)
-		for p.historyLocate().status == "running" {
+		for p.historyLocate().Status == "running" {
 			select {
 			case fn := <-q:
 				fn()
@@ -110,8 +110,8 @@ func TestConsistencyDateHighlights(t *testing.T) {
 			}
 		}
 		tt.Frame()
-		if p.historyLocate().status != "complete" || p.scan.tracking.Result().Len() != tc.want || frame.model.Count() != 3 {
-			t.Fatalf("%s: status %s, hits %d, rows %d", tc.text, p.historyLocate().status, p.scan.tracking.Result().Len(), frame.model.Count())
+		if p.historyLocate().Status != "complete" || p.scan.tracking.Result().Len() != tc.want || frame.model.Count() != 3 {
+			t.Fatalf("%s: status %s, hits %d, rows %d", tc.text, p.historyLocate().Status, p.scan.tracking.Result().Len(), frame.model.Count())
 		}
 		for i := 0; i < frame.model.Count(); i++ {
 			row := frame.model.Row(i)
@@ -158,7 +158,7 @@ func TestConsistencyLocateMatchesGitRows(t *testing.T) {
 	} {
 		readRun(t, a, wait, "history.find", historyMenuInput{Mode: "expression", Query: cmdexec.Text(tc.expr)})
 		limit := time.After(5 * time.Second)
-		for p.historyLocate().status == "running" {
+		for p.historyLocate().Status == "running" {
 			select {
 			case fn := <-q:
 				fn()
@@ -167,8 +167,8 @@ func TestConsistencyLocateMatchesGitRows(t *testing.T) {
 			}
 		}
 		tt.Frame()
-		if p.historyLocate().status != "complete" || p.scan.tracking.Result().Len() != tc.want {
-			t.Fatalf("%s: status %s, hits %d", tc.expr, p.historyLocate().status, p.scan.tracking.Result().Len())
+		if p.historyLocate().Status != "complete" || p.scan.tracking.Result().Len() != tc.want {
+			t.Fatalf("%s: status %s, hits %d", tc.expr, p.historyLocate().Status, p.scan.tracking.Result().Len())
 		}
 		for i := range frame.model.Count() {
 			row := frame.model.Row(i)
@@ -597,14 +597,14 @@ func TestConsistencyHistorySelectionSnapshot(t *testing.T) {
 	readRun(t, a, wait, "history.select", historyChoiceInput{Mode: "all", ProjectionToken: historyProjectionToken(p)})
 	both := p.displayedHistory()
 	again := p.displayedHistory()
-	if len(both.selected) != 2 || !both.isSelected(old) || !both.isSelected(next) || &both.selected[0] != &again.selected[0] {
+	if len(both.Selected) != 2 || !both.IsSelected(old) || !both.IsSelected(next) || &both.Selected[0] != &again.Selected[0] {
 		t.Fatal("ordinary history rebuilt the selection")
 	}
 	var frame historyFrame
 	ui.NewTester(func(c *ui.Context) { frame = a.projectHistory(c, a.current(), p) }, 900, 480)
 	frame.model.Values().Selected[0] = "modified"
 	a.UIState().Repositories[0].Pages[0].Selected[0] = "modified"
-	if !p.displayedHistory().isSelected(old) || !p.displayedHistory().isSelected(next) {
+	if !p.displayedHistory().IsSelected(old) || !p.displayedHistory().IsSelected(next) {
 		t.Fatal("external selection aliases cache")
 	}
 	selectOne := func(id string) historyTable {
@@ -614,7 +614,7 @@ func TestConsistencyHistorySelectionSnapshot(t *testing.T) {
 	}
 	first := selectOne(old)
 	second := selectOne(next)
-	if !first.isSelected(old) || first.isSelected(next) || !second.isSelected(next) || second.isSelected(old) || len(both.selected) != 2 || !both.isSelected(next) || !both.isSelected(old) {
+	if !first.IsSelected(old) || first.IsSelected(next) || !second.IsSelected(next) || second.IsSelected(old) || len(both.Selected) != 2 || !both.IsSelected(next) || !both.IsSelected(old) {
 		t.Fatal("selection changed an earlier snapshot")
 	}
 	copy := *p
@@ -626,7 +626,7 @@ func TestConsistencyHistorySelectionSnapshot(t *testing.T) {
 	if copy.timeline.Selected().Revision() != p.timeline.Selected().Revision() {
 		t.Fatal("the copy needs the same revision")
 	}
-	if got := copy.displayedHistory(); !got.isSelected(old) || got.isSelected(next) {
+	if got := copy.displayedHistory(); !got.IsSelected(old) || got.IsSelected(next) {
 		t.Fatal("copied page reused a different owner's snapshot")
 	}
 }

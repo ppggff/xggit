@@ -28,8 +28,8 @@ func BenchmarkPublishedHistoryProjection(b *testing.B) {
 					if build {
 						p.timeline = p.timeline.WithGraph(graph.BuildIndexed(cs, nil))
 					}
-					p.historyProjection = historyProjectionState{}
-					if i, ok := historyProjection(p).index.Lookup(cs[size-1].OID); !ok || i != size-1 {
+					p.historyProjection = history.RowProjection{}
+					if i, ok := historyProjection(p).Index().Lookup(cs[size-1].OID); !ok || i != size-1 {
 						b.Fatal("lost last visible row")
 					}
 				}
@@ -64,7 +64,7 @@ func BenchmarkDisplayedHistorySelection(b *testing.B) {
 			b.ReportAllocs()
 			for b.Loop() {
 				table := p.displayedHistory()
-				if !table.isSelected(p.timeline.ID(1)) || table.adjacent(false) != p.timeline.ID(1) {
+				if !table.IsSelected(p.timeline.ID(1)) || table.AdjacentCommit(false) != p.timeline.ID(1) {
 					b.Fatal("lost selection or adjacent row")
 				}
 			}

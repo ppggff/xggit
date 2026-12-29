@@ -215,7 +215,7 @@ func TestSourcePublicationAndCompactSnapshots(t *testing.T) {
 	b.Add(item{ID: v.ID, Kind: "page", Page: 2, Recent: true, Rank: 8, Star: true, Default: true, Target: "captured", Path: "a", SourceID: "other", Title: "new"})
 	b.BeginCommits(1, "repo", "work", "source", "project · ", 7, 50)
 	c := gitread.Commit{OID: "abcdef012345", Message: "subject\n\nprivate contents", Author: "name"}
-	b.AddCommit(&c)
+	b.AddCommit(c.OID, c.Subject(), c.Author, len(c.Message))
 	source := b.Publish()
 	c.Message = "new body"
 	if source.Len() != 1 || source.Commits().Len() != 1 {
@@ -453,7 +453,7 @@ func TestRankCompactRowsRetainFullKeysAndChoiceBoundaries(t *testing.T) {
 	b.BeginCommits(3, "repo", "tree", "source", "prefix · ", 7, 60)
 	var all []item
 	for i := 59; i >= 0; i-- {
-		b.AddCommit(&gitread.Commit{OID: fmt.Sprintf("%040x", i), Message: "release", Author: "person"})
+		b.AddCommit(fmt.Sprintf("%040x", i), "release", "person", len("release"))
 	}
 	source := b.Publish()
 	for i := range source.Commits().Len() {
@@ -566,7 +566,7 @@ func TestRefreshSkipsDisabledFallbackAndPreservesDirtyOwner(t *testing.T) {
 func TestCompactCommitSnapshotExposesOnlyAValue(t *testing.T) {
 	b := NewBuilder[int, int](1)
 	b.BeginCommits(1, "repo", "tree", "src", "title", 7, 1)
-	b.AddCommit(&gitread.Commit{OID: "123456789"})
+	b.AddCommit("123456789", "", "", 0)
 	source := b.Publish()
 	published := source.Commits()
 	if !published.Present() || reflect.TypeOf(published).Kind() != reflect.Struct {

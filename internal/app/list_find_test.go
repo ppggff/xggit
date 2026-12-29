@@ -28,7 +28,7 @@ func TestHistoryListFindRevealsCompleteMatchesAndRestoresWithoutMoving(t *testin
 	s := a.current()
 	readRun(t, a, wait, "history.search", historyMenuInput{Query: cmdexec.Text("")})
 	before := p.timeline.Query().Clone()
-	commits := historyReadingRowsToken(p)
+	commits := p.timeline.ReadingRowsToken(p.commandInstance)
 	selection, job := historySelectionToken(p), p.primaryJob.Seq
 	queue := make(chan func(), 32)
 	a.uiPost = func(fn func()) { queue <- fn }
@@ -37,7 +37,7 @@ func TestHistoryListFindRevealsCompleteMatchesAndRestoresWithoutMoving(t *testin
 	awaitLocate := func() {
 		t.Helper()
 		deadline := time.After(5 * time.Second)
-		for p.historyLocate().status == "running" {
+		for p.historyLocate().Status == "running" {
 			select {
 			case fn := <-queue:
 				fn()
@@ -45,8 +45,8 @@ func TestHistoryListFindRevealsCompleteMatchesAndRestoresWithoutMoving(t *testin
 				t.Fatal("locate did not settle")
 			}
 		}
-		if p.historyLocate().status != "complete" {
-			t.Fatal("locate did not complete", p.historyLocate().status)
+		if p.historyLocate().Status != "complete" {
+			t.Fatal("locate did not complete", p.historyLocate().Status)
 		}
 	}
 	tt := ui.NewTester(func(c *ui.Context) { a.historyView(c, s, p) }, 1100, 650)
@@ -74,7 +74,7 @@ func TestHistoryListFindRevealsCompleteMatchesAndRestoresWithoutMoving(t *testin
 	if frame.model.Count() != 2 || frame.model.Values().FindStatus != "2 / 2" || !strings.Contains(frame.model.Row(0).FindPreview, "Reading Fixture") || len(frame.model.Row(0).AuthorMatches) != 1 {
 		t.Fatal("author match was not projected as a visible highlight", frame.model.Values().FindStatus)
 	}
-	if p.primaryJob.Seq != job || !reflect.DeepEqual(p.timeline.Query(), before) || historyReadingRowsToken(p) != commits || historySelectionToken(p) != selection {
+	if p.primaryJob.Seq != job || !reflect.DeepEqual(p.timeline.Query(), before) || p.timeline.ReadingRowsToken(p.commandInstance) != commits || historySelectionToken(p) != selection {
 		t.Fatal("locate changed the applied Git query, rows or selection")
 	}
 	tt.Frame()
@@ -90,7 +90,7 @@ func TestHistoryListFindRevealsCompleteMatchesAndRestoresWithoutMoving(t *testin
 	readRun(t, a, wait, "history.find", historyMenuInput{Query: cmdexec.Text("missing")})
 	readRun(t, a, wait, "history.find", historyMenuInput{Direction: "next"})
 	awaitLocate()
-	if _, total := p.historyFindResults().Position(p.timeline.Find().Current); p.timeline.Find().Current != "" || total != 0 || historyReadingRowsToken(p) != commits {
+	if _, total := p.historyFindResults().Position(p.timeline.Find().Current); p.timeline.Find().Current != "" || total != 0 || p.timeline.ReadingRowsToken(p.commandInstance) != commits {
 		t.Fatal("no-result locate changed the list or carried over a previous hit")
 	}
 }
@@ -258,7 +258,7 @@ func TestHistoryFindConditionsFollowDraftAndKeepSnapshots(t *testing.T) {
 	p := newPage(&gitread.Repo{Path: t.TempDir()}, "History", "history")
 	f := workspacesnapshot.AppListFind{Enabled: true, Query: "storage"}
 	first := p.resolveLocate(f)
-	if first.key == "" || len(first.terms) != 1 {
+	if first.Key() == "" || len(first.Terms()) != 1 {
 		t.Fatal("missing literal condition")
 	}
 	f.Current = "another row"
@@ -270,12 +270,12 @@ func TestHistoryFindConditionsFollowDraftAndKeepSnapshots(t *testing.T) {
 		t.Helper()
 		want := searchterm.Of(f)
 		got := p.resolveLocate(f)
-		if !slices.Equal(got.terms, want) || got.key != gitread.EncodeTerms(want) {
-			t.Fatalf("stale resolution for %+v: got %v, want %v", f, got.terms, want)
+		if !slices.Equal(got.Terms(), want) || got.Key() != gitread.EncodeTerms(want) {
+			t.Fatalf("stale resolution for %+v: got %v, want %v", f, got.Terms(), want)
 		}
 		if len(want) != 0 {
 			want[0].Text = "edited"
-			if got.terms[0].Text == "edited" {
+			if got.Terms()[0].Text == "edited" {
 				t.Fatal("command edit mutated published conditions")
 			}
 		}
@@ -284,22 +284,22 @@ func TestHistoryFindConditionsFollowDraftAndKeepSnapshots(t *testing.T) {
 	check()
 	f.Regexp = true
 	check()
-	f.Pinned = first.key
+	f.Pinned = first.Key()
 	check()
 	f.Editing = "0"
 	check()
-	f = workspacesnapshot.AppListFind{Enabled: true, Query: "/message x OR", PreviousTerms: first.key}
+	f = workspacesnapshot.AppListFind{Enabled: true, Query: "/message x OR", PreviousTerms: first.Key()}
 	check()
 	f.PreviousTerms = ""
 	check()
 	f.Query = "/message x OR /author y"
 	check()
-	if snapshot.locateConditions != first || first.terms[0].Text != "storage" {
+	if snapshot.locateConditions != first || first.Terms()[0].Text != "storage" {
 		t.Fatal("editing a query changed the old page")
 	}
 
 	list := p.historyListProjection()
-	p.scan = historyScan{tracking: history.Track(p.resolveLocate(f).key, nil, nil, time.Time{}).Delivered(history.Matched([]string{"hidden"}))}
+	p.scan = historyScan{tracking: history.Track(p.resolveLocate(f).Key(), nil, nil, time.Time{}).Delivered(history.Matched([]string{"hidden"}))}
 	if allocs := testing.AllocsPerRun(100, func() {
 		if i, n := p.findInHistoryList(list, f).Position("hidden"); i != 1 || n != 1 {
 			t.Fatal("lost complete results")

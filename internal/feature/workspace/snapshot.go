@@ -37,28 +37,42 @@ func writeLongList(e *jsontext.Encoder, values *[]string) error {
 	return e.WriteToken(jsontext.EndArray)
 }
 
-// Installing a string override has a cost even when the encoder falls
-// back to its default. Select it only if a saved trail contains a long list.
-func hasLongVisit(state *workspacesnapshot.State) bool {
-	for i := range state.Sessions {
-		if longTrail(state.Sessions[i].Trail.Visits) {
-			return true
+// A snapshot can borrow large immutable lists for the duration of one
+// encode. Cache at most one repeated array. An equal prefix with a
+// different length, or an independent copy, must still encode separately.
+func visitLists(s *workspacesnapshot.State) (long bool, repeated []string) {
+	var first []string
+	inspect := func(pages []workspacesnapshot.AppSavedPage) bool {
+		for i := range pages {
+			ids := pages[i].Query.Tips
+			if len(ids) < LargeVisitTips {
+				continue
+			}
+			long = true
+			if len(ids) > 2048 {
+				continue
+			}
+			if first == nil {
+				first = ids
+				continue
+			}
+			if len(first) == len(ids) && &first[0] == &ids[0] {
+				return true
+			}
+		}
+		return false
+	}
+	for i := range s.Sessions {
+		if inspect(s.Sessions[i].Trail.Visits) {
+			return true, first
 		}
 	}
-	for _, s := range state.SourceReadings {
-		if longTrail(s.Trail.Visits) {
-			return true
+	for _, session := range s.SourceReadings {
+		if inspect(session.Trail.Visits) {
+			return true, first
 		}
 	}
-	return false
-}
-func longTrail(pages []workspacesnapshot.AppSavedPage) bool {
-	for i := range pages {
-		if len(pages[i].Query.Tips) >= LargeVisitTips {
-			return true
-		}
-	}
-	return false
+	return long, nil
 }
 
 // For large checkpoints, stream directly into a new buffer sized from the
@@ -73,9 +87,18 @@ func (previous SnapshotSize) Marshal(wire workspacesnapshot.State) ([]byte, erro
 		return json.Marshal(wire)
 	}
 	// Leave room for small changes, such as adding a visit to a long trail.
-	out := make(snapshotOutput, 0, min(int(previous+previous/16), sessionstate.MaxBytes))
+	capacity := min(int(previous+previous/16), sessionstate.MaxBytes)
+	long, ids := visitLists(&wire)
+	if ids != nil {
+		t := trailEncoders.Get().(*trailEncoder)
+		if t.prepare(ids) {
+			return t.encode(capacity, wire, ids)
+		}
+		trailEncoders.Put(t)
+	}
+	out := make(snapshotOutput, 0, capacity)
 	var err error
-	if hasLongVisit(&wire) {
+	if long {
 		err = jsonv2.MarshalWrite(&out, wire, json.DefaultOptionsV1(), stringLists)
 	} else {
 		err = jsonv2.MarshalWrite(&out, wire, json.DefaultOptionsV1())

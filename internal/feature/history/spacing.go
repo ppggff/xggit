@@ -2,8 +2,10 @@ package history
 
 import (
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
+	"xggit/internal/navigationview"
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
@@ -52,4 +54,59 @@ func (v *Spacing) Apply(h Host, e *cmdexec.Execution) error {
 		return fmt.Errorf("%s", h.Text("分支图间距已变化，请重新选择"))
 	}
 	return h.SetSpacing(e, *v)
+}
+
+// RevealLane takes an already synchronized native offset. Only the
+// additional movement requested here advances the reading version.
+func (s State) RevealLane(width float32, spacing int) (float32, bool) {
+	before := s.GraphX()
+	if s.Row() < 0 || s.Row() >= s.Visible() {
+		return before, false
+	}
+
+	if width <= 0 {
+		width = 140
+	}
+
+	x := historyview.GraphLaneX(s.Lane(s.Row()), spacing)
+	if x < s.GraphX()+historyview.GraphInset {
+		s = s.WithGraphX(max(0, x-historyview.GraphInset))
+	}
+	if x > s.GraphX()+width-historyview.GraphTail {
+		s = s.WithGraphX(max(0, x-width+historyview.GraphTail))
+	}
+	s = s.WithGraphX(min(s.GraphX(), max(0, historyview.GraphCanvasWidth(s.Lanes(), spacing)-width)))
+	return s.GraphX(), s.GraphX() != before
+}
+
+func SpacingMenu(current int, tr func(string) string, item func(string, int, bool, bool) navigationview.MenuItem) historyview.MenuItem {
+	spacings := []int{historyview.MinGraphLaneSpacing, historyview.DefaultGraphLaneSpacing, 32, 40, historyview.MaxGraphLaneSpacing}
+	if !slices.Contains(spacings, current) {
+		spacings = append(spacings, current)
+		slices.Sort(spacings)
+	}
+	var children []navigationview.MenuItem
+	for _, spacing := range spacings {
+		label := tr("%d 点")
+		if spacing == historyview.DefaultGraphLaneSpacing {
+			label = tr("%d 点（默认）")
+		}
+		children = append(children, item(fmt.Sprintf(label, spacing), spacing, false, spacing == current))
+	}
+	children = append(children, navigationview.MenuItem{Separator: true},
+		item(tr("缩小 1 点"), current-1, current <= historyview.MinGraphLaneSpacing, false),
+		item(tr("增大 1 点"), current+1, current >= historyview.MaxGraphLaneSpacing, false))
+	items := MenuValues(children)
+	items = append(items, historyview.MenuItem{Separator: true}, historyview.MenuItem{
+		Key: historyview.GraphSpacingInputKey, Label: tr("自定义间距…"), InputValue: strconv.Itoa(current),
+	})
+	return historyview.MenuItem{Label: tr("分支图间距"), Children: items}
+}
+
+func (v Spacing) NeedsWrite() bool { return v.from != v.to }
+func (v Spacing) Persist(write func(int) error, text func(string) string) error {
+	if err := write(v.to); err != nil {
+		return fmt.Errorf("%s: %w", text("保存分支图间距失败"), err)
+	}
+	return nil
 }

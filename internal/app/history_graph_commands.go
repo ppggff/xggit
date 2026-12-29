@@ -18,20 +18,8 @@ type UIHistoryGraphSummary = history.GraphSummary
 
 var graphFact = history.GraphFact
 
-type UIHistoryGraphCandidate struct {
-	Commit    string `json:"commit"`
-	Collapsed bool   `json:"collapsed"`
-	Foldable  bool   `json:"foldable"`
-	Visible   bool   `json:"visible"`
-}
-
-type UIHistoryGraphState struct {
-	UIHistoryGraphSummary
-	ProjectionToken string                    `json:"projectionToken"`
-	FoldableCount   int                       `json:"foldableCount"`
-	Candidates      []UIHistoryGraphCandidate `json:"candidates"`
-	Omitted         int                       `json:"omitted"`
-}
+type UIHistoryGraphCandidate = history.GraphCandidate
+type UIHistoryGraphState = history.GraphState
 
 func historyGraphCursor(p *page) string          { return p.timeline.Cursor() }
 func remapHistoryGraphCursor(p *page, id string) { p.timeline = p.timeline.Remapped(id) }
@@ -40,43 +28,17 @@ func historyGraphState(p *page) *UIHistoryGraphState {
 	if !hasHistory(p) {
 		return nil
 	}
-	v := &UIHistoryGraphState{UIHistoryGraphSummary: historyGraphSummary(p), ProjectionToken: historyProjectionToken(p)}
-	v.FoldableCount = p.timeline.FoldableCount()
-	projection := historyProjection(p)
-	first := p.timeline.CommitKey()
-	if projection.mergeSource != first || projection.commitCount != p.timeline.Len() {
-		projection.mergeSource, projection.commitCount = first, p.timeline.Len()
-		projection.mergeCount = 0
-		projection.mergeIDs = projection.mergeIDs[:0]
-		for i := range p.timeline.Len() {
-			if p.timeline.IsMerge(i) {
-				projection.mergeCount++
-				if len(projection.mergeIDs) < 128 {
-					projection.mergeIDs = append(projection.mergeIDs, p.timeline.ID(i))
-				}
-			}
-		}
-	}
-	v.Omitted = projection.mergeCount - len(projection.mergeIDs)
-	v.Candidates = make([]UIHistoryGraphCandidate, 0, len(projection.mergeIDs))
-	for _, id := range projection.mergeIDs {
-		_, visible := projection.index.Lookup(id)
-		v.Candidates = append(v.Candidates, UIHistoryGraphCandidate{Commit: id, Collapsed: p.timeline.Folded(id), Foldable: p.timeline.Foldable(id), Visible: visible})
-	}
-	return v
+	token := historyProjectionToken(p)
+	return p.historyProjection.Graph(p.timeline, token)
 }
 
 type historyFoldIntent = history.Fold
 
-func historyGraphSummary(p *page) UIHistoryGraphSummary { return p.timeline.GraphSummary() }
-func historyFoldRequest(args history.Plan) history.FoldRequest {
-	return history.FoldRequest{Target: args.Target, Mode: args.Mode, ProjectionToken: args.ProjectionToken}
-}
 func prepareHistoryFold(p *page, args history.Plan) (*historyFoldIntent, error) {
 	if reason := historyConditionsFor(p).Disabled("history.fold", ""); reason != "" {
 		return nil, fmt.Errorf("%s", reason)
 	}
-	return p.timeline.PrepareFold(historyFoldRequest(args), historyProjectionToken(p), p.hasComparisonTable())
+	return p.timeline.PrepareFold(args.FoldRequest(), historyProjectionToken(p), p.hasComparisonTable())
 }
 func (a *App) applyHistoryFold(v *readLifecycleIntent) error {
 	p := v.origin
@@ -84,11 +46,10 @@ func (a *App) applyHistoryFold(v *readLifecycleIntent) error {
 	if err != nil {
 		return err
 	}
-	if !v.originGuard.Matches(a.liveOpenPageGuard(v.owner, p)) || *now != *v.fold {
-		return fmt.Errorf("历史图已变化，请重新查询")
+	if err := v.fold.Check(now, v.originGuard.Matches(a.liveOpenPageGuard(v.owner, p))); err != nil {
+		return err
 	}
-
-	next, changed := p.timeline.ApplyFold(v.fold, historyFoldRequest(v.historyPlan), p.historyViewportPosition())
+	next, changed := p.timeline.ApplyFold(v.fold, v.historyPlan.FoldRequest(), p.historyViewportPosition())
 	if !changed {
 		return nil
 	}
@@ -96,7 +57,7 @@ func (a *App) applyHistoryFold(v *readLifecycleIntent) error {
 	if !a.publishReadModel(a.commands.active, "history.graph.applied", before, after, func() {
 		p.timeline = next
 		p.restoreHistoryPosition(next.Position())
-		if v.historyPlan.Mode == "reveal" && next.Row() >= 0 {
+		if v.historyPlan.RevealFold(next) {
 			p.revealHistoryRow(next.Row(), ui.Center)
 		}
 	}) {
@@ -112,12 +73,9 @@ func (a *App) fold(p *page, id string, on bool) {
 }
 
 func (a *App) foldFrom(p *page, id string, on bool, source string) {
-	if !p.timeline.Foldable(id) && !p.timeline.Folded(id) {
+	mode, ok := p.timeline.FoldAction(id, on)
+	if !ok {
 		return
-	}
-	mode := "expand"
-	if on {
-		mode = "collapse"
 	}
 	if s := a.sessionForPage(p); s != nil {
 		a.invokePageCommand("history.fold", source, s, p, historyFoldInput{Mode: mode, Target: id, ProjectionToken: historyProjectionToken(p)})

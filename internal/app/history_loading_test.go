@@ -103,13 +103,13 @@ func TestHistoryBatchPreferenceMigrationAndDraft(t *testing.T) {
 	a.applySettings()
 	a.save()
 	a.load()
-	if a.prefs.HistoryBatch != 0 || a.historyBatchSize() != 1000 {
+	if a.prefs.HistoryBatch != 0 || preferences.HistoryPageSize(a.prefs.HistoryBatch) != 1000 {
 		t.Fatal("all preference not retained")
 	}
 	installSettingsViewFixture(a)
 	editForm(a, func(f *preferences.Form) { f.HistoryBatch = 500 })
 	a.applySettings()
-	if a.historyBatchSize() != 500 || preferences.HistoryBatch(2000) != 1000 || preferences.HistoryBatch(-1) != 200 {
+	if preferences.HistoryPageSize(a.prefs.HistoryBatch) != 500 || preferences.HistoryBatch(2000) != 1000 || preferences.HistoryBatch(-1) != 200 {
 		t.Fatal("batch normalization")
 	}
 }

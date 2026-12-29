@@ -205,7 +205,7 @@ func TestConditionSummaryGroupsReferenceLabels(t *testing.T) {
 		nextQuery.Kind = "提交信息"
 		p.timeline = p.timeline.WithQuery(nextQuery)
 	}
-	got := history.SummarizeConditions(historyConditions(p), localeText(nil))
+	got := history.SummarizeConditions(p.timeline.PageFilters(p.Kind(), localeText(nil)), localeText(nil))
 	if got != "引用：a、v1 · 隐藏：origin/old · 提交信息：fix" {
 		t.Fatal(got)
 	}
@@ -259,7 +259,7 @@ func TestSidebarDisplayModesAndLegacyRestore(t *testing.T) {
 		{"隐藏的", "tag", "hidden", true}, {"隐藏的", "remote", "inside", false}, {"隐藏的", "working", "", false},
 	} {
 		s.current().sidebar = s.current().sidebar.WithMode(tc.mode)
-		if got := sidebarAllows(s, tc.kind, tc.target); got != tc.want {
+		if got := sidebarSource(s).Allows(tc.kind, tc.target); got != tc.want {
 			t.Fatal(tc, got)
 		}
 	}

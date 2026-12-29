@@ -15,7 +15,7 @@ import (
 func trailPageIDs(s *session) []string {
 	var ids []string
 	for _, v := range s.navigation.All() {
-		ids = append(ids, v.page.ID())
+		ids = append(ids, v.Page.ID())
 	}
 	return ids
 }

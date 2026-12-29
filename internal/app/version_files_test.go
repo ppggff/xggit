@@ -70,8 +70,8 @@ func TestVersionFilesFixedRevisionOpenReuseAndRestore(t *testing.T) {
 			}
 			readRun(t, a, wait, "navigation.files.activate", cmdexec.Empty{})
 			p := s.current()
-			if p == origin || p.Kind() != "file" || navPageLocator(p) != tip || p.timeline.Query().Path != "other.txt" || p.timeline.Len() != 2 {
-				t.Fatal("opened moving HEAD or lost history", p.Kind(), navPageLocator(p))
+			if p == origin || p.Kind() != "file" || pageIdentityFor(p).Key != tip || p.timeline.Query().Path != "other.txt" || p.timeline.Len() != 2 {
+				t.Fatal("opened moving HEAD or lost history", p.Kind(), pageIdentityFor(p).Key)
 			}
 			readRun(t, a, wait, "navigation.files.open", cmdexec.Empty{})
 			readRun(t, a, wait, "navigation.files.activate", cmdexec.Empty{})

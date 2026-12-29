@@ -75,7 +75,7 @@ func TestVersionFilesRealSSH(t *testing.T) {
 		}
 		readRun(t, a, wait, "navigation.files.activate", tabExample{Path: "README.md", Kind: kind})
 		page := s.current()
-		if navPageLocator(page) != r.Head || page.timeline.Query().Path != "README.md" || kind == "history" && page.timeline.Len() == 0 || kind == "blame" && len(page.blame.Lines()) == 0 {
+		if pageIdentityFor(page).Key != r.Head || page.timeline.Query().Path != "README.md" || kind == "history" && page.timeline.Len() == 0 || kind == "blame" && len(page.blame.Lines()) == 0 {
 			t.Fatal("wrong SSH open")
 		}
 		t.Log(kind, r.Head, versionWindow(a).Count)

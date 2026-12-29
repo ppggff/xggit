@@ -69,7 +69,7 @@ App.fileTreeUI files runtime -
 App.historyRows history derived -
 App.branchBudget history runtime -
 App.historyMount history runtime -
-App.historyReportKey history runtime -
+App.historyProofs history runtime -
 App.historyUI history runtime -
 App.historyWake history runtime -
 App.bindingFactory kernel runtime -

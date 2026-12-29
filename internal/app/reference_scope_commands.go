@@ -5,7 +5,7 @@ package app
 
 import (
 	"xggit/internal/feature/history"
-	"xggit/internal/pagekind"
+	"xggit/internal/preferences"
 )
 
 type referenceScopeIntent = history.ScopeChange
@@ -15,41 +15,20 @@ var referenceScopeFact = history.ScopeFact
 
 const referenceScopeSummaryBytes = history.SummaryBytes
 
-func referenceScopeValue(included, hidden map[string]bool, modes ...string) referenceScopeSummary {
-	return history.SummarizeScope(included, hidden, modes...)
-}
+type UIReferenceScopeState = history.ReferenceState
 
-type UIReferenceScopeState struct {
-	Input         referenceScopeSummary  `json:"input"`
-	Applied       *referenceScopeSummary `json:"applied,omitempty"`
-	HistoryPageID string                 `json:"historyPageId"`
-	Loading       bool                   `json:"loading"`
-	Error         string                 `json:"error,omitempty"`
-}
-
-func referenceScopeState(s *session) *UIReferenceScopeState {
-	return pageReferenceScopeState(s.current())
-}
 func pageReferenceScopeState(p *page) *UIReferenceScopeState {
-	if p == nil || !p.dynamicReferences() {
+	if p == nil {
 		return nil
 	}
-	v := &UIReferenceScopeState{Input: pageReferenceScopeValue(p), HistoryPageID: p.ID(), Loading: p.primaryJob.Busy, Error: p.primaryJob.Err}
-	v.Applied = p.timeline.AppliedScope()
-	return v
+	return p.timeline.ReferenceState(p.Kind(), p.ID(), p.primaryJob.Busy, p.primaryJob.Err)
 }
 
 func prepareReferenceScope(id string, args history.Plan, s *session, p *page) (*referenceScopeIntent, error) {
-	if id != "history.condition.remove" && id != "history.scope" {
+	if !history.ScopeCommand(id) {
 		return nil, nil
 	}
-	var keys []string
-	if id == "history.condition.remove" {
-		for _, condition := range historyConditions(p) {
-			keys = append(keys, condition.Key)
-		}
-	}
-	return p.timeline.PrepareScope(id, history.ScopeRequest{Mode: args.Mode, Enabled: args.Enabled, Target: args.Target}, historyConditionsFor(p), p.Kind() == pagekind.History, keys, s.refs)
+	return p.timeline.PlanScope(id, args, historyConditionsFor(p), p.Kind(), s.refs, localeText(nil))
 }
 func (a *App) applyReferenceScope(v *readLifecycleIntent) error {
 	s, p := v.owner, v.origin
@@ -63,11 +42,9 @@ func (a *App) applyReferenceScope(v *readLifecycleIntent) error {
 	if scope == nil {
 		// Canceling an Undo can remove the last reference condition. An all
 		// action still clears any remaining text/path conditions normally.
-		a.applyHistoryConfiguration(v)
-		return nil
+		return a.applyHistoryConfiguration(v)
 	}
-	changed := scope.HasChanges()
-	if !changed {
+	if !scope.HasChanges() {
 		return nil
 	}
 	if a.foregroundPage(s, p) {
@@ -81,16 +58,7 @@ func (a *App) applyReferenceScope(v *readLifecycleIntent) error {
 	}) {
 		return nil
 	}
-	if changed {
-		keys := scope.Removed()
-		if v.historyPlan.Target == "all" {
-			keys = []string{"all"}
-		}
-		q := withoutHistoryConditions(p, p.conditionBase(), keys...)
-		q.Tips, q.Skip, q.Limit = s.tips(p), 0, a.historyBatchSize()
-		// Removing mixed reference/text/path conditions retains the existing
-		// whole-filter action and Undo semantics.
-		a.historyMode(s, p, false, !scope.OnlyReferences() && a.prefs.HistoryBatch == 0, q)
-	}
+	q, all := scope.Refresh(v.historyPlan.Target, p.conditionBase(), p.Kind(), s.tips(p), preferences.HistoryPageSize(a.prefs.HistoryBatch), a.prefs.HistoryBatch == 0)
+	a.historyMode(s, p, false, all, q)
 	return nil
 }

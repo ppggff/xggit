@@ -93,7 +93,7 @@ func (p *page) archiveDisplayedFilePose(display *page) {
 	if report, ok := p.fileBodyComponentPose(); ok {
 		display.installBodyComponentPose(report)
 	}
-	if report, ok := p.filesComponentPose(); ok && report.Rows == fileTreeRowsToken(display) {
+	if report, ok := p.filesComponentPose(); ok && report.Rows == display.files.Rows(display.commandInstance) {
 		display.installFilesState(display.files.At(report.Reading.Position, report.Reading.Anchor, true))
 	}
 }

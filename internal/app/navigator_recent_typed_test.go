@@ -14,6 +14,7 @@ import (
 	"xggit/internal/feature/search"
 	"xggit/internal/operation"
 	"xggit/internal/pagekind"
+	"xggit/internal/preferences"
 	"xggit/internal/searchread"
 	"xggit/internal/workspacenav"
 
@@ -109,7 +110,7 @@ func TestRecentCompareSearchRebuildRealGit(t *testing.T) {
 					t.Fatal(got)
 				}
 				p := s.current()
-				if p == origin || p.Kind() != v.PageKind || navPageLocator(p) != v.Target || s.pages.Len() != 2 || origin.files.Options().Filter() != "origin draft" {
+				if p == origin || p.Kind() != v.PageKind || pageIdentityFor(p).Key != v.Target || s.pages.Len() != 2 || origin.files.Options().Filter() != "origin draft" {
 					t.Fatal("wrong reconstruction")
 				}
 				if p.Kind() == "search" {
@@ -277,7 +278,7 @@ func TestRecentCompareSearchLatePublicationAndCancellation(t *testing.T) {
 					}
 				case "reuse-appeared":
 					appeared = newPage(s.repo, "appeared", v.PageKind)
-					init, err := behaviorOf(v.PageKind).reopen(a, context.Background(), s.repo, v.PageTarget, a.recentHistoryPolicy())
+					init, err := behaviorOf(v.PageKind).reopen(a, context.Background(), s.repo, v.PageTarget, preferences.HistoryReadPolicy(a.prefs.HistoryBatch, a.prefs.AutoHistoryLimit))
 					if err != nil {
 						t.Fatal(err)
 					}
@@ -339,7 +340,7 @@ func TestRecentCompareSearchWorkspaceRestoreDoesNotReplay(t *testing.T) {
 			t.Cleanup(s.stop)
 			b.restoreSession(s)
 			q := s.current()
-			if navPageLocator(q) != v.Target || b.commands.Len() != 0 || s.recentJob.Busy {
+			if pageIdentityFor(q).Key != v.Target || b.commands.Len() != 0 || s.recentJob.Busy {
 				t.Fatal("restore replayed recent open")
 			}
 			b.readRestoredPage(s, q)
@@ -352,7 +353,7 @@ func TestRecentCompareSearchWorkspaceRestoreDoesNotReplay(t *testing.T) {
 					t.Fatal("restore timeout")
 				}
 			}
-			if q.ID() != p.ID() || q.timeline.Draft().Text() != p.timeline.Draft().Text() || q.files.Options().Filter() != p.files.Options().Filter() || navPageLocator(q) != v.Target || b.commands.Len() != 0 || len(b.actions.Snapshot()) != 0 {
+			if q.ID() != p.ID() || q.timeline.Draft().Text() != p.timeline.Draft().Text() || q.files.Options().Filter() != p.files.Options().Filter() || pageIdentityFor(q).Key != v.Target || b.commands.Len() != 0 || len(b.actions.Snapshot()) != 0 {
 				t.Fatal("workspace lost reading/draft or replayed command", capturePage(q))
 			}
 			if kind == "search-subset" && (!reflect.DeepEqual(p.search.Subset(), q.search.Subset()) || q.search.Query().Text != v.PageTarget.Text || len(q.search.Matches()) != 1) {

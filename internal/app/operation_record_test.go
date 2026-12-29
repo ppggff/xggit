@@ -157,7 +157,7 @@ func TestScopedRefMenuCapturesStateBeforeMutation(t *testing.T) {
 	tt := ui.NewTester(func(c *ui.Context) {
 		c.SetTheme(colors.Theme(""))
 		plan := a.newNavigationMenuPlan(s)
-		frame := navigationMenuFixture(plan, a.navigationScopeMenu(plan))
+		frame := navigationMenuFixture(plan, a.sidebarMenu(plan).Scope())
 		ui.MenuButton(c.Key(plan.token), "范围", func(m *ui.Menu) { renderNavigationMenuFixture(a, m, frame) })
 	}, 757, 100)
 	if err := tt.Click("范围"); err != nil {

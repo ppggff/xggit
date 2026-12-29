@@ -225,3 +225,12 @@ func TestListsThatDoNotReactToThePointer(t *testing.T) {
 		t.Error("another field is taken for a list")
 	}
 }
+
+func TestHistoryPageSizeBoundsEvenUnboundedLoading(t *testing.T) {
+	for input, want := range map[int]int{-1: 200, 0: 1000, 1: 1, 999: 999, 1100: 1000} {
+		v := Values{HistoryBatch: input}
+		if got := HistoryPageSize(v.HistoryBatch); got != want || v.HistoryBatch != input {
+			t.Fatal(input, got)
+		}
+	}
+}

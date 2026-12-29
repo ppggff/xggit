@@ -8,6 +8,7 @@ import (
 	"slices"
 	"sort"
 	"strings"
+	"xggit/internal/pagekind"
 
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature"
@@ -137,7 +138,7 @@ func (p State) PrepareScope(id string, args ScopeRequest, c Conditions, main boo
 			}
 		}
 	}
-	v := &ScopeChange{target: target, mode: p.ReferenceMode(), included: activeFlags(p.included), hidden: activeFlags(p.hidden), before: p.Scope(), conditions: conditions}
+	v := &ScopeChange{target: target, mode: p.ReferenceMode(), included: ActiveFlags(p.included), hidden: ActiveFlags(p.hidden), before: p.Scope(), conditions: conditions}
 	v.onlyReferences = true
 	for _, key := range conditions {
 		v.onlyReferences = v.onlyReferences && (strings.HasPrefix(key, "include:") || strings.HasPrefix(key, "hide:"))
@@ -192,7 +193,9 @@ func ScopeField(mode, name string) bool {
 	return true
 }
 
-func activeFlags(v map[string]bool) map[string]bool {
+// ActiveFlags removes disabled references and keeps the empty set non-nil
+// for query checkpoints and inverse identities.
+func ActiveFlags(v map[string]bool) map[string]bool {
 	m := make(map[string]bool)
 	for id, on := range v {
 		if on {
@@ -228,4 +231,42 @@ func NormalizeScope(out map[string]string) {
 	if out["enabled"] == "" {
 		out["enabled"] = "true"
 	}
+}
+
+type ReferenceState struct {
+	Input         ScopeSummary  `json:"input"`
+	Applied       *ScopeSummary `json:"applied,omitempty"`
+	HistoryPageID string        `json:"historyPageId"`
+	Loading       bool          `json:"loading"`
+	Error         string        `json:"error,omitempty"`
+}
+
+func (s State) ReferenceState(kind pagekind.Kind, id string, busy bool, err string) *ReferenceState {
+	if !s.PageReferences(kind) {
+		return nil
+	}
+	return &ReferenceState{Input: s.Scope(), HistoryPageID: id, Loading: busy, Error: err, Applied: s.AppliedScope()}
+}
+func ScopeCommand(id string) bool { return id == "history.condition.remove" || id == "history.scope" }
+func (s State) PlanScope(id string, args Plan, c Conditions, kind pagekind.Kind, refs []gitread.Ref, text func(string) string) (*ScopeChange, error) {
+	if !ScopeCommand(id) {
+		return nil, nil
+	}
+	var keys []string
+	if id == "history.condition.remove" {
+		keys = s.conditionKeys(kind, text)
+	}
+	return s.PrepareScope(id, ScopeRequest{Mode: args.Mode, Enabled: args.Enabled, Target: args.Target}, c, kind == pagekind.History, keys, refs)
+}
+
+// Refresh runs after publication. The new tips and current edit base are
+// sampled at that point so an interrupted Undo cannot leak a transient scope.
+func (v *ScopeChange) Refresh(target string, base gitread.Query, kind pagekind.Kind, tips []string, batch int, all bool) (gitread.Query, bool) {
+	keys := v.Removed()
+	if target == "all" {
+		keys = []string{"all"}
+	}
+	q := WithoutConditions(base, kind == pagekind.File, keys...)
+	q.Tips, q.Skip, q.Limit = tips, 0, batch
+	return q, !v.OnlyReferences() && all
 }

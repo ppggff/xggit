@@ -3,6 +3,7 @@ package pages
 import (
 	"context"
 	"fmt"
+	"path"
 	"xggit/internal/detailread"
 	"xggit/internal/filecontent"
 	"xggit/internal/gitread"
@@ -103,4 +104,22 @@ func (s State) ListedTarget(visiting bool, files []gitread.File) (readtarget.Rea
 		return s.target, false
 	}
 	return s.target.Renamed(files)
+}
+
+// ReopenedTitle uses the path the reader verified, including a rename.
+func (l Load) ReopenedTitle(short func(string) string) string {
+	if l.SinglePath == "" {
+		return "比较 · " + short(l.Comparison.Old) + " → " + short(l.Comparison.New)
+	}
+	title := path.Base(l.SinglePath)
+	if l.Mode == 1 {
+		return "文件 · " + title
+	}
+	return title
+}
+func (l Load) EmptyChangeNotice() string {
+	if l.Content == nil && len(l.Files) == 0 {
+		return "此范围没有文件改动"
+	}
+	return ""
 }

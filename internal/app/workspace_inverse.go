@@ -7,6 +7,7 @@ import (
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature/history"
+	"xggit/internal/feature/sidebar"
 	"xggit/internal/feature/undo"
 	"xggit/internal/feature/workspace"
 )
@@ -17,9 +18,9 @@ func (r closedPageInverse) ValidEntry(c undoCommand, execute bool) bool {
 	return workspace.ValidClosed(c.PageID, c.Closed, c.Index, execute, func(v *savedPage) string { return v.PageID })
 }
 func sameClosedPage(a, b savedPage) bool {
-	sidebar := sameSidebarIntent(a.Sidebar, b.Sidebar)
+	sameSidebar := sidebar.SameIntent(a.Sidebar, b.Sidebar)
 	query := history.SamePageQuery(a.Query, b.Query)
-	return workspace.SamePage(checkpoints.page.Encoded(a), checkpoints.page.Encoded(b), sidebar, query)
+	return workspace.SamePage(checkpoints.page.Encoded(a), checkpoints.page.Encoded(b), sameSidebar, query)
 }
 func (r closedPageInverse) ready(_ *App, s *session, c undoCommand, redo bool) string {
 	p := findUndoPage(s, c.PageID)

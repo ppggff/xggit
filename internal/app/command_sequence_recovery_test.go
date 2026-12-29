@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"reflect"
 	"testing"
+	"xggit/internal/feature/history"
 	"xggit/internal/gitread"
 )
 
@@ -103,7 +104,7 @@ func TestSequenceScopeInverseCheckpointKeepsPublishedFlags(t *testing.T) {
 	if r.Status != "completed" {
 		t.Fatal(r)
 	}
-	before := cloneFlags(s.current().timeline.Included())
+	before := history.ActiveFlags(s.current().timeline.Included())
 	undo := a.ExecuteUICommand(a.pageCommandRequest("history.undo", `{}`))
 	defer a.cancelUICommands()
 	if undo.Status != "accepted" || !reflect.DeepEqual(s.current().timeline.Included(), before) {

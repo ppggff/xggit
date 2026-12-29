@@ -27,18 +27,17 @@ func (h *historyHost) display(plan history.Plan) (feature.Intent[history.Host], 
 	case "history.columns":
 		change.columns = true
 		change.plan = func(a *App, p *page) (before, after feature.PresentationSummary, swap func(), stored *prefs, err error) {
-			if p == nil || p.restoreUnfinished() {
+			if p == nil {
 				err = fmt.Errorf("请等待页面恢复完成")
 				return
 			}
-			var layout ui.TableLayout
-			layout, err = a.prepareHistoryColumns(p, *plan.Columns)
+			tab := a.tabLayouts[p.Kind()]
+			layout, err := plan.ColumnChange(p.Kind(), tablecolumns.Columns(tab.Primary), p.restoreUnfinished())
 			if err != nil {
 				return
 			}
-			tab := a.tabLayouts[p.Kind()]
-			before, after = feature.ColumnsPresentation("history-columns", tablecolumns.Columns(tab.Primary)), feature.ColumnsPresentation("history-columns", tablecolumns.Columns(layout))
-			tab.Primary = layout
+			before, after = layout.Before, layout.After
+			tab.Primary = ui.TableLayout(layout.Layout)
 			swap = func() { a.setTabLayout(p.Kind(), tab) }
 			return
 		}

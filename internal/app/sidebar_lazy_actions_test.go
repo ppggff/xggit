@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"testing"
 	"time"
+	"xggit/internal/feature/sidebar"
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/refname"
@@ -255,7 +256,7 @@ func TestSidebarLazyQuickActionUsesOriginalPageAndReference(t *testing.T) {
 	ensureUndoStorage(t, a)
 	for _, row := range a.sideRows(s) {
 		if row.Kind == "worktree" && row.Path == s.repo.Path {
-			p.sidebar = p.sidebar.WithCursor(sidebarRowKey(row))
+			p.sidebar = p.sidebar.WithCursor(sidebar.RowKey(row))
 			break
 		}
 	}
@@ -283,7 +284,9 @@ func TestSidebarLazyQuickActionUsesOriginalPageAndReference(t *testing.T) {
 		applied        func() bool
 	}{
 		{"＋", "history.scope", func() bool { return p.timeline.Included()[target] }},
-		{"☆", "favorite.set", func() bool { return a.isStarred(s, sideRow{Kind: "branch", Target: target}) }},
+		{"☆", "favorite.set", func() bool {
+			return (sideRow{Kind: "branch", Target: target}).Starred(a.prefs.Stars[s.repo.Identity()])
+		}},
 		{"隐藏此引用", "history.scope", func() bool { return p.timeline.Hidden()[target] }},
 	} {
 		row, ok := tt.Find(name)

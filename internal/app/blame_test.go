@@ -1,6 +1,8 @@
 package app
 
 import (
+	"xggit/internal/feature/history"
+
 	"github.com/egoist/mygo/ui"
 
 	"testing"
@@ -17,7 +19,10 @@ func TestExplicitBlameLocationSupersedesSavedHistorySelection(t *testing.T) {
 	p.detail.PendingDetail = p.detail.KeepPath("old.go")
 	canceled := false
 	p.primaryJob.Cancel = func() { canceled = true }
-	clearRestoreForLocatedCommit(p)
+	if (history.LocationInputState{Kind: p.Kind()}).StopPrimary() {
+		p.stopPrimaryRead()
+	}
+	p.installLocatedReading()
 	if !canceled || p.parkedReading() != nil || p.restoring() || p.listTarget() != nil || p.detail.Next().Path != "" {
 		t.Fatal("saved selection can override explicit location")
 	}

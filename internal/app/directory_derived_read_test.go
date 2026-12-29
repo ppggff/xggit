@@ -6,6 +6,7 @@ import (
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature/files"
+	"xggit/internal/feature/sidebar"
 	"xggit/internal/gitread"
 	"xggit/internal/workspacenav"
 )
@@ -75,5 +76,46 @@ func TestDirectoryBatchExpansionPublishesOneRootAndActualTargets(t *testing.T) {
 	bad := a.ExecuteUICommand(a.pageCommandRequest("tree.expand", string(cmdexec.EncodeArgs(treeExample{Tree: "files", TreeChanges: []cmdexec.DirectoryChange{{Target: "deep", Expanded: true, Recursive: true}, {Target: "deep/nested", Expanded: true}}}))))
 	if bad.Status != "rejected" || a.commands.Len() != roots || cmdkernel.Key(capturePage(p)) != beforeState {
 		t.Fatal("overlapping batch partly applied", bad)
+	}
+}
+
+// Navigation may be followed immediately by a second job in the same
+// slot. Retire the obsolete pointer without canceling that newer reader.
+func TestDirectoryReadWithoutForegroundCannotSettleReplacementJob(t *testing.T) {
+	a, s, p := selectionFixture(t, 2, 40)
+	second := newPage(s.repo, "other", "history")
+	if a.directoryDerivedCurrent(nil) {
+		t.Fatal("absent read is current")
+	}
+	a.installDirectoryDerivedRead(nil, nil, nil)
+	a.sessions.Append(&session{})
+	if key, _, err := a.sidebarReferenceKey(a.sessions.At(1)); err == nil || key != "" {
+		t.Fatal("empty session acquired a reference key")
+	}
+	roots := a.commands.Len()
+	gen := p.treeJob.Start(p.repo.Location(), "rebuild-directory")
+	read := &directoryDerivedRead{owner: s, page: p, focus: a.navigationFocus(), generation: gen, run: a.commandRun()}
+	p.directoryRead = read
+	p.files = p.files.WithRead("opened")
+	ref := p.referenceJob.Start(p.repo.Location(), "references")
+	p.membership = sidebar.StartMembership("old", ref)
+	side := &sidebarReferenceRead{owner: s, page: p, generation: ref, key: "old"}
+	s.pages.Append(second)
+	s.pages.SelectAt(1)
+	a.maintainDirectoryReads()
+	a.maintainSidebarReferenceReads()
+	if p.directoryRead != nil || p.treeJob.Busy || p.files.Reading().Folder != "" || p.referenceJob.Busy || p.membership.Key() != "" {
+		t.Fatal("background page kept requests")
+	}
+	p.directoryRead = read
+	next := p.treeJob.Start(p.repo.Location(), "new directory")
+	p.files = p.files.WithRead("replacement")
+	newer := p.referenceJob.Start(p.repo.Location(), "new references")
+	p.membership = sidebar.StartMembership("new", newer)
+	a.maintainDirectoryReads()
+	a.installDirectoryDerivedRead(read, []gitread.File{{Path: "opened/late"}}, fmt.Errorf("late"))
+	a.installSidebarReferenceRead(side, map[string]bool{"old": true}, fmt.Errorf("late"))
+	if p.directoryRead != nil || !p.treeJob.Busy || p.treeJob.Seq != next || p.treeJob.Err != "" || p.files.Reading().Folder != "replacement" || !p.membership.Reading("new", newer) || p.referenceJob.Err != "" || a.commands.Len() != roots {
+		t.Fatal("stale report changed newer ownership")
 	}
 }

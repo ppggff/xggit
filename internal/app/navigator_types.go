@@ -5,6 +5,7 @@ package app
 
 import (
 	"xggit/internal/feature/navigator"
+	"xggit/internal/gitread"
 )
 
 type navCandidate = navigator.Candidate[*session, *page]
@@ -15,10 +16,6 @@ type navigatorSource = navigator.Source[*session, *page]
 
 const navigatorVisibleLimit = navigator.VisibleLimit
 
-func navID(parts ...string) string { return navigator.ID(parts...) }
 func navigatorContext(s *session) navigator.Context[*session] {
-	if s == nil {
-		return navigator.Context[*session]{}
-	}
-	return navigator.Context[*session]{Owner: s, Common: s.repo.Identity(), Worktree: s.repo.Path, Unavailable: s.unavailable.Present()}
+	return navigator.ContextFor(s, func(owner *session) (*gitread.Repo, bool) { return owner.repo, owner.unavailable.Present() })
 }

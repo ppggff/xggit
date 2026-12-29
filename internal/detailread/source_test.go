@@ -64,3 +64,38 @@ func TestCanceledTreeCannotPublishCachedPathAndStatistics(t *testing.T) {
 		t.Fatal("canceled read returned partial state", got, err)
 	}
 }
+
+// A missing worktree yields a nonfatal blob error first. Cancel after
+// the metadata check so the result cannot be accepted as a partial file.
+type cancelAfterFileMetadata struct {
+	context.Context
+	checks int
+	cancel context.CancelFunc
+}
+
+func (c *cancelAfterFileMetadata) Err() error {
+	err := c.Context.Err()
+	c.checks++
+	if c.checks == 2 {
+		c.cancel()
+	}
+	return err
+}
+func TestCancellationAfterFileMetadataOverridesPartialBlob(t *testing.T) {
+	r := &gitread.Repo{}
+	req := FileRequest{Scope: "untracked", Mode: 1, File: gitread.File{Mode: "100644", Path: "missing", Status: "?"}, Limit: 100}
+	got, err := ReadFile(t.Context(), r, req)
+	if err != nil || got.BlobError == nil || got.Revision != "WORKTREE" {
+		t.Fatal("expected a partial working file", got, err)
+	}
+	ctx, stop := context.WithCancel(t.Context())
+	defer stop()
+	part, err := ReadFile(&cancelAfterFileMetadata{Context: ctx, cancel: stop}, r, req)
+	if !errors.Is(err, context.Canceled) || part.BlobError == nil || part.Path != req.File.Path {
+		t.Fatal("cancellation lost after lookup", part, err)
+	}
+	req.Strict = true
+	if _, err := ReadFile(t.Context(), r, req); err == nil || err.Error() != got.BlobError.Error() {
+		t.Fatal("strict request hid file failure", err)
+	}
+}

@@ -23,7 +23,7 @@ func draftFixture(t *testing.T) (*App, *page, func(cmdexec.Result) cmdexec.Resul
 }
 
 func filterConditionKeys(a *App, p *page) (keys []string) {
-	for _, c := range historyConditions(p) {
+	for _, c := range p.timeline.PageFilters(p.Kind(), localeText(nil)) {
 		if strings.HasPrefix(c.Key, "filter:") {
 			keys = append(keys, c.Key)
 		}
@@ -83,7 +83,7 @@ func TestStoppedHistoryEditKeepsAppliedConditions(t *testing.T) {
 				a, p, wait := draftFixture(t)
 				readRun(t, a, wait, "history.filter.add", historyMenuInput{Path: "README.md"})
 				readRun(t, a, wait, "history.search", historyMenuInput{Kind: "message", Query: cmdexec.Text("First")})
-				applied, conditions := p.timeline.Query().Clone(), historyConditions(p)
+				applied, conditions := p.timeline.Query().Clone(), p.timeline.PageFilters(p.Kind(), localeText(nil))
 				id, args := "history.filter.add", historyExample{Path: "deep"}
 				switch edit {
 				case "remove":
@@ -94,7 +94,7 @@ func TestStoppedHistoryEditKeepsAppliedConditions(t *testing.T) {
 					id, args = "history.filters.clear", historyExample{}
 				}
 				startAndStop(t, a, p, wait, stop, id, args)
-				if !reflect.DeepEqual(p.timeline.Query(), applied) || !reflect.DeepEqual(historyConditions(p), conditions) || p.timeline.Len() != 1 {
+				if !reflect.DeepEqual(p.timeline.Query(), applied) || !reflect.DeepEqual(p.timeline.PageFilters(p.Kind(), localeText(nil)), conditions) || p.timeline.Len() != 1 {
 					t.Fatal("conditions no longer describe the list", p.timeline.Query(), applied)
 				}
 				if p.queries.Failed() == nil || reflect.DeepEqual(p.queries.Failed().Query.Filters, applied.Filters) && p.queries.Failed().Query.Text == applied.Text {
@@ -177,7 +177,7 @@ func TestSavedInputsRepeatAppliedConditionsAndMigrate(t *testing.T) {
 	}
 	restored := newPage(p.repo, "history", "history")
 	applyPageInputs(restored, saved)
-	if restored.timeline.Draft() != p.timeline.Draft() || !reflect.DeepEqual(filterQuery(restored.timeline.Query()), filterQuery(p.timeline.Query())) {
+	if restored.timeline.Draft() != p.timeline.Draft() || !reflect.DeepEqual(historyread.FilterQuery(restored.timeline.Query()), historyread.FilterQuery(p.timeline.Query())) {
 		t.Fatal("restored page differs", restored.timeline.Draft(), restored.timeline.Query())
 	}
 
@@ -381,26 +381,26 @@ func TestScopeEditUndoesTheEditItReplaces(t *testing.T) {
 	} {
 		t.Run(tc.id, func(t *testing.T) {
 			a, p, wait, ref, _ := referenceFixture(t)
-			first := filterQuery(p.timeline.Query())
+			first := historyread.FilterQuery(p.timeline.Query())
 			readRun(t, a, wait, "history.filter.add", historyMenuInput{Path: "deep"})
-			before := filterQuery(p.timeline.Query())
+			before := historyread.FilterQuery(p.timeline.Query())
 			startHistoryRead(t, a, p, tc.id, tc.args)
 			readRun(t, a, wait, "history.scope", historyMenuInput{Mode: "only", Target: ref})
-			after := filterQuery(p.timeline.Query())
+			after := historyread.FilterQuery(p.timeline.Query())
 			if reflect.DeepEqual(before, after) || !p.timeline.Included()[ref] {
 				t.Fatal("the replaced edit was dropped", after, p.timeline.Included())
 			}
 			readRun(t, a, wait, "history.undo", cmdexec.Empty{})
-			if !reflect.DeepEqual(filterQuery(p.timeline.Query()), before) || len(p.timeline.Included()) != 0 {
+			if !reflect.DeepEqual(historyread.FilterQuery(p.timeline.Query()), before) || len(p.timeline.Included()) != 0 {
 				t.Fatal("undo left part of the change", p.timeline.Query(), p.timeline.Included())
 			}
 			readRun(t, a, wait, "history.redo", cmdexec.Empty{})
-			if !reflect.DeepEqual(filterQuery(p.timeline.Query()), after) || !p.timeline.Included()[ref] {
+			if !reflect.DeepEqual(historyread.FilterQuery(p.timeline.Query()), after) || !p.timeline.Included()[ref] {
 				t.Fatal("redo lost part of the change", p.timeline.Query(), p.timeline.Included())
 			}
 			readRun(t, a, wait, "history.undo", cmdexec.Empty{})
 			readRun(t, a, wait, "history.undo", cmdexec.Empty{})
-			if !reflect.DeepEqual(filterQuery(p.timeline.Query()), first) {
+			if !reflect.DeepEqual(historyread.FilterQuery(p.timeline.Query()), first) {
 				t.Fatal("the older undo is blocked", p.timeline.Query())
 			}
 		})
@@ -523,11 +523,11 @@ func TestEditKeepsTheScopeItReplaces(t *testing.T) {
 				t.Fatal("the edit lost the scope being read", after, p.timeline.Included(), p.timeline.Query().Tips)
 			}
 			readRun(t, a, wait, "history.undo", cmdexec.Empty{})
-			if !sameFilterState(appliedFilter(s, p), before) || !p.timeline.Included()[main] || p.timeline.Included()[topic] {
+			if !history.SameFilter(appliedFilter(s, p), before) || !p.timeline.Included()[main] || p.timeline.Included()[topic] {
 				t.Fatal("undo did not return to the list before both changes", p.timeline.Included(), p.timeline.Query())
 			}
 			readRun(t, a, wait, "history.redo", cmdexec.Empty{})
-			if !sameFilterState(appliedFilter(s, p), after) || !p.timeline.Included()[topic] {
+			if !history.SameFilter(appliedFilter(s, p), after) || !p.timeline.Included()[topic] {
 				t.Fatal("redo differs", p.timeline.Included(), p.timeline.Query())
 			}
 		})
@@ -555,18 +555,18 @@ func TestStoppedScopeDoesNotTakePartInUndo(t *testing.T) {
 				readRun(t, a, wait, "history.scope", historyMenuInput{Mode: "only", Target: main})
 				before := appliedFilter(s, p)
 				startAndStop(t, a, p, wait, stop, "history.scope", historyExample{Mode: "only", Target: topic})
-				if !p.timeline.Included()[topic] || !sameFilterState(appliedFilter(s, p), before) {
+				if !p.timeline.Included()[topic] || !history.SameFilter(appliedFilter(s, p), before) {
 					t.Fatal("the stopped selection should stay separate", p.timeline.Included())
 				}
 				if tc.id != "" {
 					readRun(t, a, wait, tc.id, tc.args)
 					readRun(t, a, wait, "history.undo", cmdexec.Empty{})
-					if !sameFilterState(appliedFilter(s, p), before) || !p.timeline.Included()[main] || p.timeline.Included()[topic] {
+					if !history.SameFilter(appliedFilter(s, p), before) || !p.timeline.Included()[main] || p.timeline.Included()[topic] {
 						t.Fatal("undo went to a list that was never shown", p.timeline.Included(), p.timeline.Query())
 					}
 				}
 				readRun(t, a, wait, "history.undo", cmdexec.Empty{})
-				if !sameFilterState(appliedFilter(s, p), first) || len(p.timeline.Included()) != 0 {
+				if !history.SameFilter(appliedFilter(s, p), first) || len(p.timeline.Included()) != 0 {
 					t.Fatal("the earlier undo is blocked", p.timeline.Included(), p.timeline.Query())
 				}
 			})
@@ -606,7 +606,7 @@ func TestUndoReceiptDescribesTheList(t *testing.T) {
 			}
 			want := cmdkernel.Key(applied)
 			if kind == "scope" {
-				want = referenceScopeValue(applied.Included, applied.Hidden, applied.ReferenceMode).Key
+				want = history.SummarizeScope(applied.Included, applied.Hidden, applied.ReferenceMode).Key
 			}
 			if undo.UndoFact.In(facts[0].Before).StateKey != want {
 				t.Fatal("the receipt describes a selection that was never listed")
@@ -658,13 +658,13 @@ func TestUndoOnAnAuthorPageAfterItsScopeChanges(t *testing.T) {
 		for range steps {
 			readRun(t, a, wait, "history.undo", cmdexec.Empty{})
 		}
-		if !sameFilterState(appliedFilter(s, p), first) {
+		if !history.SameFilter(appliedFilter(s, p), first) {
 			t.Fatal("undo differs", p.timeline.Query(), p.timeline.Included())
 		}
 		for range steps {
 			readRun(t, a, wait, "history.redo", cmdexec.Empty{})
 		}
-		if !sameFilterState(appliedFilter(s, p), after) {
+		if !history.SameFilter(appliedFilter(s, p), after) {
 			t.Fatal("redo differs", p.timeline.Query(), p.timeline.Included())
 		}
 		if past := s.undo.Entries(false); past[len(past)-1].Kind == "filter" {

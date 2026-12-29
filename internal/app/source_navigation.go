@@ -5,6 +5,7 @@ package app
 
 import (
 	"slices"
+	"xggit/internal/feature/workspace"
 	"xggit/internal/gitread"
 	"xggit/internal/pagekind"
 	"xggit/internal/readtarget"
@@ -77,48 +78,26 @@ func (a *App) installRepositoryOrder(order []*session, active *session) {
 // Recovered placeholders retain their order. A live duplicate contributes
 // its open pages and worktree registry before the final selection is installed.
 func (a *App) installSessionState(s *session, path string, restoring, activate bool) {
-	previous := a.current()
 	a.initializeSessionReadingOptions(s)
 	a.finishStartupPaths(path, s.repo.Location())
-	var order []*session
-	replaced := false
-	for _, old := range a.sessions.All() {
-		switch {
-		case !replaced && old.unavailable.Present() && (old.repo.Location() == path || old.repo.Location() == s.repo.Location()):
-			order = append(order, s)
-			replaced = true
-		case restoring && !old.unavailable.Present() && old.repo.Identity() == s.repo.Identity():
-			if s.workPages == nil {
-				s.workPages = map[string]*page{s.repo.Path: s.pages.At(0)}
-			}
-			for key, p := range old.workPages {
-				if s.workPages[key] == nil {
-					s.workPages[key] = p
-				}
-			}
-			if old.repo.Path != s.repo.Path && s.workPages[old.repo.Path] == nil && old.pages.Len() > 0 {
-				s.workPages[old.repo.Path] = old.pages.At(0)
-			}
-			if old.pages.Len() > 1 {
-				s.pages.Append(old.pages.Snapshot()[1:]...)
-			}
-			s.inheritVisits(old)
-		default:
-			order = append(order, old)
+	order, active, merged := workspace.Installation(a.sessions.All(), a.current(), s, path, restoring, activate,
+		func(x *session) (*gitread.Repo, bool) { return x.repo, x.unavailable.Present() })
+	for _, old := range merged {
+		updated := workspace.Worktrees[*page]{Path: s.repo.Path, Pages: s.pages.Snapshot(), Main: s.workPages}
+		prior := workspace.Worktrees[*page]{Path: old.repo.Path, Pages: old.pages.Snapshot(), Main: old.workPages}
+		mains, extra := updated.Merged(prior)
+		s.workPages = mains
+		if len(extra) > 0 {
+			s.pages.Append(extra...)
 		}
+		s.inheritVisits(old)
 	}
-	if !replaced {
-		order = append(order, s)
-	}
-	if activate || !slices.Contains(order, previous) {
-		previous = s
-	}
-	a.installRepositoryOrder(order, previous)
+	a.installRepositoryOrder(order, active)
 }
 
 func preserveMergedReading(s, old *session) {
-	if old.pages.Len() > 0 {
-		s.installWorktreeMain(old.repo, old.pages.At(0), false)
-		s.pages.Select(old.current())
+	if main, selected, ok := workspace.MergedReading(old.pages.Snapshot(), old.current()); ok {
+		s.installWorktreeMain(old.repo, main, false)
+		s.pages.Select(selected)
 	}
 }

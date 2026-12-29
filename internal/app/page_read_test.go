@@ -298,8 +298,8 @@ func TestRestoredPageReadInstallsWithoutAReceipt(t *testing.T) {
 		read := a.newPageRead(s, p, &p.primaryJob, nil)
 		installed := false
 		ok := read.publish(a, pageReadResult{body: bodySummary{Status: tc.status}, nested: tc.nested, install: func() { installed = true }})
-		if ok != tc.installed || installed != tc.installed || s.navigation.At(0).historyGeneration != tc.visitGeneration {
-			t.Error(tc, ok, installed, s.navigation.At(0).historyGeneration)
+		if ok != tc.installed || installed != tc.installed || s.navigation.At(0).HistoryGeneration != tc.visitGeneration {
+			t.Error(tc, ok, installed, s.navigation.At(0).HistoryGeneration)
 		}
 	}
 }

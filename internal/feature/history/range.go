@@ -93,5 +93,11 @@ func (r Range) SameScope(other Range) bool {
 	return r.mode == other.mode && maps.Equal(r.included, other.included) && maps.Equal(r.hidden, other.hidden)
 }
 func SameReferences(a, b Filter) bool {
-	return a.ReferenceMode == b.ReferenceMode && maps.Equal(activeFlags(a.Included), activeFlags(b.Included)) && maps.Equal(activeFlags(a.Hidden), activeFlags(b.Hidden))
+	return a.ReferenceMode == b.ReferenceMode && maps.Equal(ActiveFlags(a.Included), ActiveFlags(b.Included)) && maps.Equal(ActiveFlags(a.Hidden), ActiveFlags(b.Hidden))
+}
+
+func (r Range) FirstPage(repo *gitread.Repo, refs []gitread.Ref, trees []gitread.Worktree, limit int) gitread.Query {
+	q := r.Resolve(repo, refs, trees)
+	q.Skip, q.Limit = 0, limit
+	return q
 }

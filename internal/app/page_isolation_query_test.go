@@ -6,20 +6,21 @@ import (
 	"xggit/internal/cmdexec"
 	"xggit/internal/feature/history"
 	"xggit/internal/gitread"
+	"xggit/internal/preferences"
 )
 
 func TestPageIsolationAppliedRefreshKeepsNewScopeIntent(t *testing.T) {
 	a, p, wait, main, topic := referenceFixture(t)
 	s := a.current()
 	readRun(t, a, wait, "history.scope", historyMenuInput{Page: p.ID(), Mode: "only", Target: main})
-	applied := cloneFilterState(p.timeline.AppliedFilter())
+	applied := history.SubmittedFilter(p.timeline.AppliedFilter())
 	p.timeline = p.timeline.WithReferenceMode("selected")
 	p.timeline = p.timeline.WithIncluded(map[string]bool{topic: true})
 	p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("unsubmitted draft"))
-	p.queries = history.RestoreQueries(&QueryFailure{Kind: "history", Status: "failed", Scope: &filterState{ReferenceMode: "selected", Included: cloneFlags(p.timeline.Included())}, Error: "fixture failure"}, nil)
+	p.queries = history.RestoreQueries(&QueryFailure{Kind: "history", Status: "failed", Scope: &filterState{ReferenceMode: "selected", Included: history.ActiveFlags(p.timeline.Included())}, Error: "fixture failure"}, nil)
 	before := captureInputs(p)
 	prepareHistoryRefresh(p)
-	q := restoreHistoryQuery(s, p, *p.listTarget(), a.historyBatchSize())
+	q := restoreHistoryQuery(s, p, *p.listTarget(), preferences.HistoryPageSize(a.prefs.HistoryBatch))
 	context := *p
 	context.timeline = context.timeline.WithReferenceMode(applied.ReferenceMode)
 	context.timeline = context.timeline.WithIncluded(applied.Included).WithHidden(applied.Hidden)

@@ -18,6 +18,8 @@ func TestWorkspaceResultPortsCannotReturnGenericOrAmbientPublication(t *testing.
 		{"escape.go", `func helper(){s.installPageMetadata(p,metadata)}`},
 		{"pages.go", `func (s *session) installPageMetadata(){p.repo = fresh.Repo}`},
 		{"history_range.go", `func(r historyRange) resolve(){s.referenceTips(repo,r.mode,r.included,nil)}`},
+		{"history_range.go", `func(p *page) historyRangeFor(){p.timeline.RangeFor(q,nil,false)}`},
+		{"history_range.go", `func(p *page) appliedHistoryRange(){p.timeline.AppliedRange(false)}`},
 		{"history_read_result.go", `func(plan *historyReadPlan) sourceCurrent() bool {return readtarget.SameRepository(plan.page.repo,plan.repo)}`},
 		{"escape.go", `func helper(){apply:=a.publishCommandDetailResult;_ = apply}`},
 		{"escape.go", `type View struct{Plan *detailReadPlan}`},
@@ -98,6 +100,51 @@ func TestWorkspaceNavigationDependenciesStayInHost(t *testing.T) {
 		issues, err := applicationProcessDependencies(root)
 		if err != nil || !strings.Contains(strings.Join(issues, "\n"), "workspace navigation") {
 			t.Fatal(tc, issues, err)
+		}
+	}
+}
+
+func TestHistoryAdmissionRetainsSourceAndWindowGuards(t *testing.T) {
+	for _, source := range []string{
+		`func(s State)AcceptsSource()bool{return true}`,
+		`func(s State)PrepareWindow(){ q=s.Query() }`,
+	} {
+		root := t.TempDir()
+		writeSource(t, root, "host.go", "package app")
+		path := filepath.Join(root, "internal", "feature", "history", "admission.go")
+		if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte("package history;"+source), 0600); err != nil {
+			t.Fatal(err)
+		}
+		r, err := Scan(root)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(strings.Join(Check(r, reviewed(r)), "\n"), "history read guard missing admission.go") {
+			t.Fatal(source)
+		}
+	}
+}
+
+func TestHistoryExpansionGuardsStayWithThePreparedWindow(t *testing.T) {
+	for _, source := range []string{"func(w PreparedWindow)SourceCheck(){}", "func(w PreparedWindow)Expanded(){w.Request=ExpansionRequest(w.Request,shared,remote)}", "func(w PreparedWindow)Passive(){w.Record=false}"} {
+		root := t.TempDir()
+		writeSource(t, root, "host.go", "package app")
+		path := filepath.Join(root, "internal", "feature", "history", "window_dispatch.go")
+		if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte("package history;"+source), 0600); err != nil {
+			t.Fatal(err)
+		}
+		r, err := Scan(root)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(strings.Join(Check(r, reviewed(r)), "\n"), "history read guard missing window_dispatch.go") {
+			t.Fatal(source)
 		}
 	}
 }

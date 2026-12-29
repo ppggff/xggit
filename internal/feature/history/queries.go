@@ -40,11 +40,7 @@ func cloneFailure(v *QueryFailure) *QueryFailure {
 	}
 	out := *v
 	out.Query = v.Query.Clone()
-	if f := v.Scope; f != nil {
-		// Query checkpoints historically keep only enabled flags and coalesce
-		// empty context lists to nil. Keep this different from a live Filter.
-		out.Scope = &Filter{ReferenceMode: f.ReferenceMode, Context: append([]string(nil), f.Context...), Query: f.Query.Clone(), Included: activeFlags(f.Included), Hidden: activeFlags(f.Hidden)}
-	}
+	out.Scope = SubmittedFilter(v.Scope)
 	return &out
 }
 
@@ -152,4 +148,28 @@ func (q Queries) FailureState(page func() RetryContext) *FailureState {
 	}
 	reason := q.RetryDisabled(page())
 	return &FailureState{QueryFailure: *failure, CanRetry: reason == "", Disabled: reason}
+}
+
+// A failure can surface after the old traversal becomes visible again.
+// While a new job owns the slot, never display the previous retry action.
+func (q Queries) FilterView(f Filtering, retry func() RetryContext) FilterStatus {
+	if f.Busy || q.failed == nil || q.failed.Kind != "history" {
+		return f.Status()
+	}
+	f.Failed, f.Interrupted, f.Retry = true, q.failed.Status == "interrupted", q.RetryDisabled(retry()) == ""
+	v := f.Status()
+	v.Failure = q.Failed()
+	return v
+}
+func (q Queries) EditBase(s State) gitread.Query {
+	if r := q.RunningHistory(); r != nil {
+		return ConditionBase(gitread.Query{}, &r.Query, s.follow)
+	}
+	return ConditionBase(s.Query(), nil, s.follow)
+}
+func (q Queries) EditScope(baseline func() Filter) Filter {
+	if r := q.RunningHistory(); r != nil && r.Scope != nil {
+		return *r.Scope
+	}
+	return baseline()
 }

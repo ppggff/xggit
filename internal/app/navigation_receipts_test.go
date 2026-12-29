@@ -66,7 +66,7 @@ func TestNavigationReceiptDedupNoPaintInferenceAndTerminalRelease(t *testing.T) 
 	a.refreshTheme()
 	tt := ui.NewTester(func(c *ui.Context) { a.beginWorkspaceFrame(); a.workspace(c, s) }, 1100, 800)
 	tt.Frame()
-	if s.navigation.Len() != count || s.navigation.Index() != index || s.navigation.At(index).commit.OID == p.CommitID() {
+	if s.navigation.Len() != count || s.navigation.Index() != index || s.navigation.At(index).Commit.OID == p.CommitID() {
 		t.Fatal("painting inferred a navigation effect")
 	}
 }
@@ -153,7 +153,7 @@ func TestNavigationReceiptBackRefreshAndColdRecoveryKeepForwardTrail(t *testing.
 	recent, _ := json.Marshal(a.prefs.NavigatorRecent)
 	back := a.ExecuteUICommand(a.pageCommandRequest("navigation.back", `{}`))
 	finishHistorySelection(t, a, q, back)
-	if s.navigation.Len() != count || !s.navigation.Can(1) || s.navigation.At(s.navigation.Index()).commit.OID != p.timeline.ID(1) {
+	if s.navigation.Len() != count || !s.navigation.Can(1) || s.navigation.At(s.navigation.Index()).Commit.OID != p.timeline.ID(1) {
 		t.Fatal("back appended or dropped future", s.navigation.Len(), s.navigation.Index())
 	}
 	refresh := a.ExecuteUICommand(a.pageCommandRequest("page.refresh", `{}`))
@@ -210,8 +210,8 @@ func TestNavigationReceiptLocatedLoadUpdatesExistingWindow(t *testing.T) {
 	count := s.navigation.Len()
 	readRun(t, a, wait, "history.load", historyMenuInput{Mode: "all"})
 	v := s.navigation.At(s.navigation.Index())
-	if s.navigation.Len() != count || v.start != 0 || v.commits.Len() != 7 || !visitAlreadyObserved(&s.navigation, p) {
-		t.Fatal("prefix completion left stale visit", v.start, v.commits.Len(), s.navigation.Len())
+	if s.navigation.Len() != count || v.Start != 0 || v.Commits.Len() != 7 || !visitAlreadyObserved(&s.navigation, p) {
+		t.Fatal("prefix completion left stale visit", v.Start, v.Commits.Len(), s.navigation.Len())
 	}
 }
 
@@ -239,7 +239,7 @@ func TestNavigationReceiptDelayedBodyDoesNotReinsertAdmissionOrigin(t *testing.T
 	current, _ := a.UICommandResult(pending.RequestID)
 	done := waitReadLifecycle(t, a, q, current)
 	n := &a.current().navigation
-	if done.Status != "completed" || n.Len() != before+1 || n.At(n.Index()-1).commit.OID != laterOID {
+	if done.Status != "completed" || n.Len() != before+1 || n.At(n.Index()-1).Commit.OID != laterOID {
 		t.Fatal("delayed publication inserted stale origin", done.Status, before, n.Len(), n.Index())
 	}
 }
@@ -254,7 +254,7 @@ func TestNavigationReceiptColdPageActivationKeepsSavedDestination(t *testing.T) 
 	s.pages.Append(cold)
 	r := auxiliaryRun(t, a, "page.activate", cmdexec.Address{Page: cold.ID()})
 	n := &s.navigation
-	if n.At(n.Index()).page != cold || n.At(n.Index()).saved == nil || n.At(n.Index()).saved.SourceRev != p.repo.Head {
+	if n.At(n.Index()).Page != cold || n.At(n.Index()).Saved == nil || n.At(n.Index()).Saved.SourceRev != p.repo.Head {
 		t.Fatal("cold activated destination not saved")
 	}
 	count := n.Len()
@@ -268,7 +268,7 @@ func TestNavigationReceiptColdPageActivationKeepsSavedDestination(t *testing.T) 
 	case <-time.After(10 * time.Second):
 		t.Fatal("cold recovery missing")
 	}
-	if n.Len() != count || n.At(n.Index()).page != cold || a.commands.Len() != 2 {
+	if n.Len() != count || n.At(n.Index()).Page != cold || a.commands.Len() != 2 {
 		t.Fatal("recovery appended/replayed navigation", n.Len(), a.commands.Len())
 	}
 }
@@ -290,7 +290,7 @@ func TestNavigationReceiptColdIdentityKeepsSnapshotUntilHistoryBody(t *testing.T
 	case <-time.After(10 * time.Second):
 		t.Fatal("missing restore identity")
 	}
-	if cold.listTarget() == nil || s.navigation.At(s.navigation.Index()).saved == nil {
+	if cold.listTarget() == nil || s.navigation.At(s.navigation.Index()).Saved == nil {
 		t.Fatal("identity phase discarded cold history snapshot")
 	}
 	var late func()

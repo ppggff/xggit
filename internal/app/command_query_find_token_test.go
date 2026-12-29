@@ -135,7 +135,7 @@ func TestCommandQueryFindTokenHistoryLifetime(t *testing.T) {
 	// A result delivery changes the list's searchable state even when the
 	// final count happens to equal the provisional count.
 	running := f.locateState(t)
-	for p.historyLocate().status == "running" {
+	for p.historyLocate().Status == "running" {
 		fileSelectionApply(t, f.queue)
 	}
 	complete := f.locateState(t)
@@ -262,7 +262,7 @@ func TestCommandQueryFindTokenFailureDelivery(t *testing.T) {
 	a, p := f.app, f.page
 	readRun(t, a, f.wait, "history.find", historyMenuInput{Mode: "expression", Query: cmdexec.Text("/regex /hash [")})
 	start := f.locateState(t)
-	for p.historyLocate().status == "running" {
+	for p.historyLocate().Status == "running" {
 		fileSelectionApply(t, f.queue)
 	}
 	failed := f.locateState(t)
@@ -286,7 +286,7 @@ func TestCommandQueryFindTokenIndexIdentity(t *testing.T) {
 		t.Fatal("expected an independent index", err)
 	}
 	p.historyIndex = replacement
-	if historyProjectionToken(p) != rows || p.historyLocate().status != "running" {
+	if historyProjectionToken(p) != rows || p.historyLocate().Status != "running" {
 		t.Fatal("expected identical rows and phase")
 	}
 	f.rejectFindToken(t, original.Find.ViewToken)

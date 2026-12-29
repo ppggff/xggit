@@ -49,7 +49,7 @@ func TestHistorySelectionPaintsConsistentFileListAndDiff(t *testing.T) {
 		return bytes.Clone(img.Pix[img.PixOffset(pane.Min.X, pane.Min.Y):])
 	}
 	pixels := capture()
-	old := detailPaint{fileTreeRowsToken(p), a.fileBodyDocumentIdentity(p), p.CurrentPath()}
+	old := detailPaint{p.files.Rows(p.commandInstance), a.fileBodyDocumentIdentity(p), p.CurrentPath()}
 	assertPaints := func(wanted detailPaint) {
 		t.Helper()
 		if len(paints) == 0 {
@@ -76,7 +76,7 @@ func TestHistorySelectionPaintsConsistentFileListAndDiff(t *testing.T) {
 		t.Fatal(done)
 	}
 	tt.Frame()
-	want := detailPaint{fileTreeRowsToken(p), a.fileBodyDocumentIdentity(p), p.CurrentPath()}
+	want := detailPaint{p.files.Rows(p.commandInstance), a.fileBodyDocumentIdentity(p), p.CurrentPath()}
 	assertPaints(want)
 	if want.rows == old.rows || want.document == old.document || bytes.Equal(pixels, capture()) {
 		t.Fatal("resolved selection did not replace both file rows and diff")

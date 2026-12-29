@@ -6,7 +6,6 @@ package app
 import (
 	"slices"
 	"xggit/internal/feature/navigator"
-	"xggit/internal/gitread"
 	"xggit/internal/workspacesnapshot"
 )
 
@@ -48,15 +47,15 @@ func (a *App) restoreNavigatorContext() {
 
 func captureTrail(s *session) savedTrail {
 	return navigator.CaptureTrail[*page](s.navigation.At, s.navigation.Len(), s.navigation.Index(),
-		func(v visit) *savedPage { return v.saved },
+		func(v visit) *savedPage { return v.Saved },
 		func(v visit, stop navigator.Stop[*page]) savedPage {
 			saved := pageSnapshot(stop.Page)
 			saved.Query, saved.Inputs, saved.Commit = stop.Query, nil, stop.Commit
 			saveTarget(&saved, stop.Target)
-			saved.Parent, saved.Selected = v.parent, slices.Clone(v.selected)
+			saved.Parent, saved.Selected = v.Parent, slices.Clone(v.Selected)
 			if saved.Reading != nil {
 				reading := *saved.Reading
-				reading.HistoryCursor = navigator.VisitCursor(v.cursor, stop.Commit)
+				reading.HistoryCursor = navigator.VisitCursor(v.Cursor, stop.Commit)
 				saved.Reading = &reading
 			}
 			return saved
@@ -67,10 +66,6 @@ func restoreTrail(s *session, v savedTrail) {
 	s.navigation = navigator.RebindTrail(v, s.pages.Snapshot(), s.workPages,
 		func(p *page) string { return p.ID() }, func(v savedPage) string { return v.PageID },
 		func(p *page, saved savedPage) visit {
-			var cursor string
-			if saved.Reading != nil {
-				cursor = saved.Reading.HistoryCursor
-			}
-			return visit{page: p, needsRestore: true, query: saved.Query, start: saved.Query.Skip, commit: gitread.Commit{OID: saved.Commit}, ReadingTarget: saved.target(), parent: saved.Parent, selected: slices.Clone(saved.Selected), cursor: navigator.VisitCursor(cursor, saved.Commit), saved: &saved}
+			return (visit{Page: p, NeedsRestore: true}).Captured(saved, visitReading(&saved))
 		})
 }

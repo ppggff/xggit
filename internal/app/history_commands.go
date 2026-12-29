@@ -4,14 +4,11 @@ package app
 // tab, or reuse the original page's read lifecycle.
 
 import (
-	"fmt"
-
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature"
 	"xggit/internal/feature/history"
 	"xggit/internal/feature/search"
-	"xggit/internal/pagekind"
 )
 
 type historyHost struct {
@@ -27,8 +24,7 @@ func historyConditionsFor(p *page) history.Conditions {
 	if p == nil {
 		return history.Conditions{}
 	}
-	filter := p.historyFilter()
-	return history.Conditions{History: hasHistory(p), Table: p.hasCommitTable(), File: p.Kind() == pagekind.File, Search: p.Kind() == pagekind.Search, Dynamic: p.dynamicReferences(), Restoring: p.restoreUnfinished(), Busy: p.primaryJob.Busy, Reading: filter.reading, Editable: filter.editable, More: p.timeline.More(), Start: p.timeline.Start(), Visible: p.timeline.Visible() > 0, Searched: p.timeline.Criteria().Text != "" || p.timeline.ExactCount() > 0}
+	return p.timeline.PageConditions(p.Kind(), p.hasComparisonTable(), p.restoreUnfinished(), p.primaryJob.Busy, p.historyFilter())
 }
 func (h *historyHost) SelectionPage(args history.SelectRequest) (history.Projection, map[string]bool, error) {
 	s, p, err := h.a.historySelectionPage(cmdexec.Address{Repository: args.Repository, Page: args.Page})
@@ -42,7 +38,7 @@ func (h *historyHost) SelectionPage(args history.SelectRequest) (history.Project
 func (h *historyHost) InstallSelection(choice *history.Choice) (feature.Intent[history.Host], error) {
 	a := h.a
 	v := a.bindSelection(h.owner, h.page, choice)
-	if !choice.Unchanged() || !v.ready && v.reuse == nil {
+	if choice.NeedsHandoff(v.ready, v.reuse != nil) {
 		if err := a.handoffCollaborationInput(v.owner, v.page); err != nil {
 			return nil, err
 		}
@@ -52,43 +48,31 @@ func (h *historyHost) InstallSelection(choice *history.Choice) (feature.Intent[h
 
 func (h *historyHost) location(id string, args history.Plan) (feature.Intent[history.Host], error) {
 	a := h.a
-	var v *historyLocationIntent
-	var err error
-	if id == "history.latest" || id == "history.locate" {
-		latest := id == "history.latest"
-		if latest {
-			args.Target = "HEAD"
-		}
-		v, err = a.resolveHistoryLocation(args)
-		if err == nil && (latest || h.source == "automation") {
-			main := v.owner.pages.At(0)
-			if !v.activate || main == nil || main.Kind() != pagekind.History || main.repo.Location() != v.source.repo.Location() || main.primaryJob.Busy {
-				return nil, fmt.Errorf("主历史尚未就绪")
-			}
-			// A dormant tab already owns its saved query. Let the location
-			// read rebuild it once, without activating the old selection first.
-			if saved := main.parkedReading(); saved != nil {
-				if !main.inputsRestored || saved.Kind != main.Kind() || saved.Path != main.repo.Location() {
-					return nil, fmt.Errorf("主历史尚未就绪")
-				}
-				v.dormant = saved
-			}
-			if !latest && args.Target == "HEAD" {
-				v.oid = ""
-			}
-			v.refreshScope = true
-			v.history = main
-			v.historyGuard = a.historyOwnerGuard(v.owner, main)
-			if latest {
-				v.latest = true
-				v.target, v.reference, v.oid = "latest", "", ""
-			}
-		}
-	} else {
-		return nil, fmt.Errorf("missing location contract: %s", id)
-	}
+	route, err := args.LocateRoute(id, h.source)
 	if err != nil {
 		return nil, err
+	}
+	v, err := a.resolveHistoryLocation(route.Request)
+	if err != nil {
+		return nil, err
+	}
+	if route.Main {
+		main := v.owner.pages.At(0)
+		facts := history.MainLocation{Active: v.activate, Present: main != nil}
+		if main != nil && v.activate && main.repo != nil {
+			facts.Kind, facts.SameRepository, facts.Busy = main.Kind(), main.repo.Location() == v.source.repo.Location(), main.primaryJob.Busy
+			v.dormant = main.parkedReading()
+			if saved := v.dormant; saved != nil {
+				facts.Dormant, facts.Inputs = true, main.inputsRestored
+				facts.MatchingSnapshot = saved.Kind == main.Kind() && saved.Path == main.repo.Location()
+			}
+		}
+		if err := facts.Check(); err != nil {
+			return nil, err
+		}
+		v.target, v.reference, v.oid = route.MainTarget(v.target, v.reference, v.oid)
+		v.refreshScope, v.history, v.latest = true, main, route.Latest
+		v.historyGuard = a.historyOwnerGuard(v.owner, main)
 	}
 	return coordinateLocation[history.Host](a, v), nil
 }
@@ -123,26 +107,26 @@ func (s *codeStep) TaskGuard(generation uint64) cmdkernel.Guard {
 }
 
 func (h *historyHost) Coordinate(plan history.Plan) (feature.Intent[history.Host], error) {
-	switch plan.Command {
-	case "history.find", "history.background", "history.columns":
-		return h.display(plan)
-	}
 	a := h.a
-	switch plan.Command {
-	case "history.latest", "history.locate":
+	switch plan.CommandPath() {
+	case history.DisplayCommand:
+		return h.display(plan)
+	case history.LocationCommand:
 		return h.location(plan.Command, plan)
-	case "history.search":
-		location, err := a.resolveSearchLocation(plan)
-		if err != nil {
-			return nil, err
+	case history.InputsCommand:
+		if plan.Command == "history.search" {
+			location, err := a.resolveSearchLocation(plan)
+			if err != nil {
+				return nil, err
+			}
+			if location != nil {
+				return coordinateLocation[history.Host](a, location), nil
+			}
+			if err := h.page.timeline.CheckSearch(plan, h.Conditions()); err != nil {
+				return nil, err
+			}
 		}
-		if location != nil {
-			return coordinateLocation[history.Host](a, location), nil
-		}
-		if err := h.page.timeline.CheckSearch(plan, h.Conditions()); err != nil {
-			return nil, err
-		}
-	case "search.navigate":
+	case history.StepCommand:
 		_, source, step, err := a.resolveSearchStep(plan)
 		if err != nil {
 			return nil, err

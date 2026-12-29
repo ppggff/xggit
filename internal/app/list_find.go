@@ -4,9 +4,6 @@ package app
 // with page delivery, task slots and native focus.
 
 import (
-	"fmt"
-
-	"xggit/internal/cmdkernel"
 	"xggit/internal/feature"
 	"xggit/internal/feature/history"
 	"xggit/internal/listfind"
@@ -30,45 +27,25 @@ func (p *page) historyFindResults() historyFindCache {
 }
 
 func (p *page) findInHistoryList(list historyListProjection, find workspacesnapshot.AppListFind) historyFindCache {
-	local := list.mode != ""
-	if !local && find.Enabled {
-		key := p.resolveLocate(find).key
-		if v, complete := history.ResolvedResult(find, list.key, key, p.completeLocate(key)); complete {
-			return v
-		}
-	}
-	if !local && !find.Enabled {
+	if list.ClearCriteria(find) {
 		p.locateConditions = nil
 	}
-	var blocks history.Messages
-	if p.enrich.state.Current(p.historyIndex) {
-		blocks = p.enrich.state.Blocks()
+	result, cache := list.FindRows(find, p.historyFindCache, p.enrich.state, p.historyIndex, func() (string, *history.Matches) {
+		key := p.resolveLocate(find).Key()
+		return key, p.completeLocate(key)
+	})
+	if cache {
+		p.historyFindCache = result
 	}
-	p.historyFindCache = p.historyFindCache.Search(list.layout, list.key, find, local, blocks)
-	return p.historyFindCache
+	return result
 }
-func (p *page) filteredHistoryList(list historyListProjection, find workspacesnapshot.AppListFind, results historyFindCache) historyListProjection {
-	if list.mode == "" || find.Enabled || results.Query() == "" {
-		return list
-	}
-	list.layout = results.Filtered(list.layout)
-	list.key = cmdkernel.Key([]string{list.key, results.Query()})
-	return list
-}
+
 func (p *page) historyFindPlan(args history.Plan, focus navigationFocus) (before, after feature.PresentationSummary, swap func(), stored *prefs, err error) {
 	swap = func() {}
-	if !p.hasCommitTable() {
-		err = fmt.Errorf("当前页面没有历史列表")
-		return
-	}
-
-	if err = args.ValidateEdit(); err != nil {
+	if err = args.CheckFind(p.hasCommitTable(), func() history.FilterStatus { return p.historyFilter() }); err != nil {
 		return
 	}
 	local := p.hasComparisonTable()
-	if err = p.historyFilter().checkEdit(); err != nil {
-		return
-	}
 	old := p.activeHistoryFind()
 
 	before = history.FindSummary(old, p.historyRevealSerial)
@@ -77,43 +54,32 @@ func (p *page) historyFindPlan(args history.Plan, focus navigationFocus) (before
 		after, swap, err = p.historyLocateAction(args, focus, before)
 		return
 	}
-	var rows history.FindResult
-	if local && args.Direction != "" && args.Mode == "" && args.Query == nil {
-		rows = p.historyFindResults()
-	}
-	change, err := history.PrepareFind(old, args, local, rows, before.Serial)
+	change, err := history.PrepareFind(old, args, local, args.FindRows(local, p.historyFindResults), before.Serial)
 	if err != nil {
 		return
 	}
-	next, row := change.Next, change.Row
+	row := change.Row
 	after = change.After
 	swap = func() {
 		p.historyFindIntent++
-		if old != next {
+		update := change.Update(old, local)
+		p.timeline = p.timeline.ApplyFind(update)
+		if update.Input {
 			p.historyFindRevision++
 		}
-		if change.ReadingChanged {
+		if update.Reading {
 			p.historyReadingVersion++
 		}
 		if local {
-			p.installComparisonState(p.compare.WithFind(next))
-		} else {
-			p.timeline = p.timeline.WithFind(next)
+			p.installComparisonState(p.compare.WithFind(change.Next))
 		}
-		if change.ClearTerms {
-			p.timeline = p.timeline.WithTermSelection(history.Terms{})
+		if update.Reset {
+			p.resetScan()
+		} else if update.DropMove {
+			p.dropLocateMove()
 		}
-		if !local {
-			if change.Reset {
-				p.resetScan()
-			} else if change.DropMove {
-				// Retain the previous hits but revoke all pending movement.
-				p.dropLocateMove()
-			}
-			if change.FocusText {
-				p.timeline = p.timeline.WithConditionFocus("text")
-				p.historyFocusSerial++
-			}
+		if update.FocusText {
+			p.historyFocusSerial++
 		}
 		if row >= 0 {
 			p.revealHistoryRow(row, ui.Center)

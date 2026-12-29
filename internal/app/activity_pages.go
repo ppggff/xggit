@@ -83,7 +83,7 @@ func (h activityHost) Tasks() []activity.Task {
 		for _, p := range s.pages.All() {
 			enrichment := p.enrich.state
 			label, action, mode := p.backgroundStatus(s, time.Now(), a.prefs.Language)
-			if activity.ShowEnrichment(label, func() bool { return enrichment.Current(p.historyIndex) }, func() bool { return p.historyFilter().reading }) {
+			if activity.ShowEnrichment(label, func() bool { return enrichment.Current(p.historyIndex) }, func() bool { return p.historyFilter().Reading }) {
 				request := a.backgroundRequest(s, p, mode)
 				progress := enrichment.Progress()
 				out = append(out, activity.Enrichment(p.ID(), progress.Generation, mode, repoName(s), p.Title(), progress.Failure, label, action, activityRequest(&request)))

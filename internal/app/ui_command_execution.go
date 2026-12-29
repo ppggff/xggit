@@ -4,7 +4,6 @@ package app
 // ownership, receipts, window handoff and completion.
 
 import (
-	"context"
 	"errors"
 	"xggit/internal/feature/sequence"
 
@@ -34,7 +33,7 @@ func (a *App) ExecuteUICommand(req UICommandRequest) cmdexec.Result {
 			// Standalone queries remain unrecorded; a query called by a sequence
 			// still receives an independently inspectable execution identity.
 			if d, ok := findCommand(result.CommandID); ok && d.handler.query() {
-				kernel, err := cmdkernel.New(context.Background(), cmdkernel.Start{ExecutionID: result.RequestID, CommandID: result.CommandID})
+				kernel, err := cmdexec.StartKernel(result, cmdkernel.Start{})
 				if err == nil {
 					resultContract := d.contract.info().Result
 					kernel.EffectContract = &resultContract

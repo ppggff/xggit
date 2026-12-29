@@ -26,3 +26,24 @@ func EnabledKeys(m map[string]bool) []string {
 	slices.Sort(out)
 	return out
 }
+
+// The query exposes each page independently, including background pages. These
+// values are observations; the durable serializer uses the full savedSidebar.
+type PageReport struct {
+	Token             string   `json:"token"`
+	Filter            string   `json:"filter"`
+	Preferences       *Report  `json:"preferences"`
+	Collapsed         []string `json:"collapsed"`
+	FilteredCollapsed []string `json:"filteredCollapsed"`
+	RequestedCursor   string   `json:"requestedCursor"`
+	Cursor            string   `json:"cursor"`
+}
+
+func PageState(s State, remotes []string, rows []Row, token string) *PageReport {
+	d := DescribeSidebar(s, remotes, rows)
+	return &PageReport{
+		Token: token, Filter: d.Filter, Preferences: d.Preferences,
+		Collapsed: EnabledKeys(s.Collapsed()), FilteredCollapsed: EnabledKeys(s.FilterCollapsed()),
+		RequestedCursor: d.Requested, Cursor: d.Cursor,
+	}
+}

@@ -196,7 +196,7 @@ func (p *page) comparisonListCommit(oid string) gitread.Commit {
 	if oid == "" || !p.hasComparisonTable() {
 		return gitread.Commit{}
 	}
-	return p.displayedHistory().layout.Find(oid)
+	return p.displayedHistory().Layout.Find(oid)
 }
 
 func (p *page) hasComparisonTable() bool { return p.comparison().Table() }

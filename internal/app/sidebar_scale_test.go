@@ -3,6 +3,7 @@ package app
 import (
 	"fmt"
 	"testing"
+	"xggit/internal/feature/sidebar"
 
 	"xggit/internal/gitread"
 	"xggit/internal/workspacenav"
@@ -38,7 +39,7 @@ func BenchmarkSidebarReferencePages(b *testing.B) {
 			s.references = sessionReferences{}
 			for _, p := range s.pages.All() {
 				p.sidebarRefOrder = sidebarRefOrder{}
-				p.sidebarRowsProjection = sidebarRowsProjection{}
+				p.sidebarRowsProjection = sidebar.Projection{}
 			}
 			a.cachedSidebarRows(s, nil)
 			for _, p := range s.pages.All() {
@@ -53,10 +54,10 @@ func BenchmarkSidebarReferencePages(b *testing.B) {
 		a.cachedSidebarRows(s, nil)
 		b.ReportAllocs()
 		for b.Loop() {
-			s.current().sidebarRowsProjection = sidebarRowsProjection{}
+			s.current().sidebarRowsProjection = sidebar.Projection{}
 			got := a.cachedSidebarRows(s, nil)
 			groups := 0
-			for _, row := range got.rows {
+			for _, row := range got.List().All() {
 				if row.Header {
 					groups++
 				} else if row.Kind != "working" {
@@ -72,11 +73,11 @@ func BenchmarkSidebarReferencePages(b *testing.B) {
 		a, s := sidebarScaleFixture(1)
 		p := s.current()
 		p.sidebar = p.sidebar.WithCollapsed(map[string]bool{"REMOTE / origin": false})
-		rows := a.cachedSidebarRows(s, nil).rows
-		if len(rows) < 2400 {
-			b.Fatal(len(rows))
+		rows := a.cachedSidebarRows(s, nil).List()
+		if rows.Len() < 2400 {
+			b.Fatal(rows.Len())
 		}
-		p.sidebar = p.sidebar.WithCursor(sidebarRowKey(rows[len(rows)-1]))
+		p.sidebar = p.sidebar.WithCursor(sidebar.RowKey(rows.At(rows.Len() - 1)))
 		b.ReportAllocs()
 		for b.Loop() {
 			state := a.pageSidebarState(s, p, s.referenceLookup())

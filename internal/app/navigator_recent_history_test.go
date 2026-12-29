@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 	"xggit/internal/feature/navigator"
+	"xggit/internal/preferences"
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
@@ -48,7 +49,7 @@ func recentHistoryFixture(t *testing.T, a *App, kind string) navVisit {
 		t.Fatal("unknown fixture", kind)
 	}
 	p := newPage(s.repo, "提交信息 · stored query", "revision")
-	init, err := readRecentHistoryPage(context.Background(), s.repo, navigator.CanonicalQuery(q), a.recentHistoryPolicy())
+	init, err := readRecentHistoryPage(context.Background(), s.repo, navigator.CanonicalQuery(q), preferences.HistoryReadPolicy(a.prefs.HistoryBatch, a.prefs.AutoHistoryLimit))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -95,7 +96,7 @@ func TestRecentHistoryRebuildRealGit(t *testing.T) {
 					t.Fatal(got)
 				}
 				p := a.current().current()
-				if navPageLocator(p) != v.Target || !reflect.DeepEqual(navigator.CanonicalQuery(p.timeline.Query()), *v.PageTarget.Query) || p.timeline.Draft().Text() != v.PageTarget.Query.Text || p.timeline.Draft().Filter() != (gitread.HistoryFilter{}) || p.timeline.Start() != 0 || p.Title() != v.Label {
+				if pageIdentityFor(p).Key != v.Target || !reflect.DeepEqual(navigator.CanonicalQuery(p.timeline.Query()), *v.PageTarget.Query) || p.timeline.Draft().Text() != v.PageTarget.Query.Text || p.timeline.Draft().Filter() != (gitread.HistoryFilter{}) || p.timeline.Start() != 0 || p.Title() != v.Label {
 					t.Fatal("wrong applied query", p.timeline.Query(), p.timeline.Draft().Text())
 				}
 				want := 1
@@ -150,7 +151,7 @@ func TestRecentHistoryUsesCurrentLoadPolicyAndFrozenTips(t *testing.T) {
 			if mode == "paged" {
 				want = 1
 			}
-			if p.timeline.Len() != want || p.timeline.More() != (mode == "paged") || p.timeline.ID(0) != origin.CommitID() || navPageLocator(p) != v.Target {
+			if p.timeline.Len() != want || p.timeline.More() != (mode == "paged") || p.timeline.ID(0) != origin.CommitID() || pageIdentityFor(p).Key != v.Target {
 				t.Fatal("policy or branch movement changed target", p.timeline.Query(), p.timeline.Commits())
 			}
 			if !reflect.DeepEqual(before, viewerFingerprint(t, origin.repo.Path)) {
@@ -252,7 +253,7 @@ func TestRecentHistoryOrdinaryEntriesRecordOnlySuccess(t *testing.T) {
 				}
 			}
 			p := s.current()
-			if p.Kind() != "revision" || a.prefs.NavigatorRecent.Len() == 0 || a.prefs.NavigatorRecent.At(0).PageKind != "revision" || a.prefs.NavigatorRecent.At(0).Target != navPageLocator(p) {
+			if p.Kind() != "revision" || a.prefs.NavigatorRecent.Len() == 0 || a.prefs.NavigatorRecent.At(0).PageKind != "revision" || a.prefs.NavigatorRecent.At(0).Target != pageIdentityFor(p).Key {
 				t.Fatal("ordinary entry not recorded")
 			}
 			saved, _ := json.Marshal(a.prefs.NavigatorRecent)
@@ -289,7 +290,7 @@ func TestRecentHistoryFailedAndDraftQueriesDoNotReplaceAppliedTarget(t *testing.
 	readRun(t, a, wait, "navigation.recent.open", navigatorInput{Target: navigator.RecordID(v)})
 	p := a.current().current()
 	failed := wait(a.ExecuteUICommand(a.pageCommandRequest("history.search", `{"query":"[","kind":"message","regexp":true}`)))
-	if failed.Status != "failed" || navPageLocator(p) != v.Target || a.prefs.NavigatorRecent.At(0).Target != v.Target {
+	if failed.Status != "failed" || pageIdentityFor(p).Key != v.Target || a.prefs.NavigatorRecent.At(0).Target != v.Target {
 		t.Fatal("failed predicate replaced applied target", failed)
 	}
 	p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("C draft not submitted"))
@@ -300,7 +301,7 @@ func TestRecentHistoryFailedAndDraftQueriesDoNotReplaceAppliedTarget(t *testing.
 		t.Fatal("replayed failed query or draft", q.timeline.Query(), q.timeline.Draft().Text())
 	}
 	readRun(t, a, wait, "history.search", historyMenuInput{Query: cmdexec.Text("Reading Fixture"), Kind: "author"})
-	if a.prefs.NavigatorRecent.At(0).Target != navPageLocator(q) || a.prefs.NavigatorRecent.At(0).Target == v.Target || a.prefs.NavigatorRecent.At(0).PageTarget.Query.Kind != "作者" {
+	if a.prefs.NavigatorRecent.At(0).Target != pageIdentityFor(q).Key || a.prefs.NavigatorRecent.At(0).Target == v.Target || a.prefs.NavigatorRecent.At(0).PageTarget.Query.Kind != "作者" {
 		t.Fatal("successful new predicate not remembered")
 	}
 }

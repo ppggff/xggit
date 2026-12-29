@@ -135,3 +135,7 @@ func (v PageJobs) Stop() PageStop {
 	}
 	return PageStop{}
 }
+
+// A result open owns the file read only on its code search page. Do not
+// stop an unrelated file read on the page being left.
+func CancelSearchFile(kind pagekind.Kind, busy bool) bool { return busy && kind == pagekind.Search }

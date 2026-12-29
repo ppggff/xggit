@@ -15,29 +15,24 @@ import (
 // Applied expanded directories demand metadata. This is a page reading lifetime,
 // never an execution wrapper, persisted action or replayed public command.
 type directoryDerivedRead struct {
-	focus                   navigationFocus
-	owner                   *session
-	page                    *page
-	browsed                 files.Browsed
-	generation              uint64
-	run, configuration, dir string
+	focus      navigationFocus
+	owner      *session
+	page       *page
+	query      files.FolderQuery
+	generation uint64
+	run        string
 }
 
 func (a *App) directoryConfiguration(p *page) string {
 	executor, err := a.configuredExecutionForLocation(p.repo.Location())
-	message := ""
-	if err != nil {
-		message = err.Error()
-	}
-	return cmdkernel.Key([]any{fmt.Sprintf("%p", p.repo), p.repo.Location(), executor, message})
+	return files.DirectoryConfiguration(p.repo, executor, err)
 }
 func (a *App) directoryDerivedCurrent(read *directoryDerivedRead) bool {
 	if read == nil || read.page == nil {
 		return false
 	}
 	p := read.page
-	list := p.files
-	return !a.closing && read.run == a.commandRun() && p.directoryRead == read && p.treeJob.Seq == read.generation && read.focus == a.navigationFocus() && a.foregroundPage(read.owner, p) && p.Mode() == 1 && list.Directory() != nil && !list.Options().Whole() && !list.Reading().Paused && !p.files.Hidden() && !p.info.Hidden() && list.Expanded(read.dir) && read.browsed.Current() && read.configuration == a.directoryConfiguration(p)
+	return !a.closing && read.run == a.commandRun() && p.directoryRead == read && p.treeJob.Seq == read.generation && read.focus == a.navigationFocus() && a.foregroundPage(read.owner, p) && read.query.Current(p.files, p.Mode(), p.info.Hidden(), func() string { return a.directoryConfiguration(p) })
 }
 
 func (p *page) endDirectoryRead() { p.files = p.files.WithoutRead() }
@@ -57,12 +52,7 @@ func (a *App) installDirectoryDerivedRead(read *directoryDerivedRead, entries []
 	}
 	p.directoryRead = nil
 	p.endDirectoryRead()
-	next := p.files.Directory()
-	if err != nil {
-		next = next.WithFailure(read.dir, err.Error())
-	} else {
-		next = next.WithFolder(read.dir, entries)
-	}
+	next := read.query.Result(p.files.Directory(), entries, err)
 	p.files = p.listedFiles().WithDirectory(next, true)
 	rememberDetail(p)
 }
@@ -82,27 +72,25 @@ func (a *App) maintainDirectoryReads() {
 				}
 				p.directoryRead = nil
 			}
-			list := p.files
-			if a.closing || owner != a.current() || owner.current() != p || p.loadingSnapshot || p.Mode() != 1 || list.Directory() == nil || list.Options().Whole() || p.detailJob.Busy || p.detail.Next().Selected || p.restoreUnfinished() || p.files.Hidden() || p.info.Hidden() {
+			if a.closing || owner != a.current() || owner.current() != p {
 				continue
 			}
-			if p.treeJob.Busy {
-				if reading := list.Reading(); !reading.All && !reading.Retry && !list.Expanded(reading.Folder) {
-					p.treeJob.Stop()
-					p.endDirectoryRead()
-					p.directoryRead = nil
-				}
+			plan := p.files.NextFolder(files.FolderDemand{
+				Mode: p.Mode(), Loading: p.loadingSnapshot, Detail: p.detailJob.Busy, Selection: p.detail.Next().Selected,
+				Restoring: p.restoreUnfinished(), PanelHidden: p.info.Hidden(), Busy: p.treeJob.Busy, Window: a.win != nil || a.uiPost != nil,
+			})
+			if plan.Stop {
+				p.treeJob.Stop()
+				p.endDirectoryRead()
+				p.directoryRead = nil
 				continue
 			}
-			if list.Reading().Paused || a.win == nil && a.uiPost == nil {
-				continue
-			}
-			dir := list.Unread()
+			dir := plan.Folder
 			if dir == "" {
 				continue
 			}
-			browsed := files.Browse(availabilityContext{App: a, owner: owner, page: p}.filesHost())
-			read := &directoryDerivedRead{focus: a.navigationFocus(), owner: owner, page: p, browsed: browsed, run: a.commandRun(), configuration: a.directoryConfiguration(p), dir: dir}
+			host := availabilityContext{App: a, owner: owner, page: p}.filesHost()
+			read := &directoryDerivedRead{focus: a.navigationFocus(), owner: owner, page: p, query: plan.Query(host, a.directoryConfiguration(p)), run: a.commandRun()}
 			resources := a.snapshotReadResources(p.repo.Location())
 			preparationErr := resources.err
 			resources.err = nil
@@ -111,12 +99,12 @@ func (a *App) maintainDirectoryReads() {
 			}
 			p.directoryRead = read
 			p.files = p.files.WithRead(dir)
-			repo, revision := p.repo, p.Comparison().New
-			a.runTask(nil, nil, &p.treeJob, repo.Location(), "rebuild-directory", resources, cmdkernel.DiscardCanceledRead, func(ctx context.Context) (func(), error) {
+			source := host.Entries()
+			a.runTask(nil, nil, &p.treeJob, source.Location, "rebuild-directory", resources, cmdkernel.DiscardCanceledRead, func(ctx context.Context) (func(), error) {
 				if preparationErr != nil {
 					return func() { a.installDirectoryDerivedRead(read, nil, preparationErr) }, preparationErr
 				}
-				entries, err := repo.TreeDirectory(ctx, revision, dir)
+				entries, err := source.Folder(ctx, dir)
 				return func() { a.installDirectoryDerivedRead(read, entries, err) }, err
 			})
 			read.generation = p.treeJob.Seq

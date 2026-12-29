@@ -311,3 +311,30 @@ func (p Projection) Choose(args SelectRequest, present map[string]bool) (*Choice
 	intent.target.SelectionKey = intent.next.SelectionToken(p.Instance)
 	return intent, nil
 }
+
+// Resolve shares the declared and internal selection admission path. The
+// host binds the actual page and any explicit request fields exactly once.
+func (v SelectRequest) Resolve(lookup func(SelectRequest) (Projection, map[string]bool, error)) (*Choice, error) {
+	p, present, err := lookup(v)
+	if err != nil {
+		return nil, err
+	}
+	return p.Choose(v, present)
+}
+
+func (c *Choice) NeedsHandoff(ready, reuse bool) bool { return !c.Unchanged() || !ready && !reuse }
+
+// HasSelectedCommit checks the same set as SelectedCommits without
+// cloning commit bodies for a menu enablement check. A stale or incomplete
+// index cannot decide absence.
+func (p Projection) HasSelectedCommit() bool {
+	if p.Index != nil {
+		for id := range p.State.selected.All() {
+			if i, ok := p.Index.Lookup(id); ok && i < p.State.Len() && p.State.ID(i) == id {
+				return true
+			}
+			break
+		}
+	}
+	return p.State.HasSelection()
+}

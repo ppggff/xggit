@@ -117,7 +117,7 @@ func TestLargeListEscapingMatchesWorkspaceV2(t *testing.T) {
 		}
 		s := workspacesnapshot.State{Version: 2, Sessions: []workspacesnapshot.AppSavedSession{{Pages: []workspacesnapshot.AppSavedPage{{Selected: ids, Query: workspacesnapshot.GitreadQuery{Tips: ids}}}}}}
 		s.Sessions[0].Trail.Visits = s.Sessions[0].Pages
-		if hasLongVisit(&s) != (n >= LargeVisitTips) {
+		if long, _ := visitLists(&s); long != (n >= LargeVisitTips) {
 			t.Fatal(n)
 		}
 		want, err := json.Marshal(s)

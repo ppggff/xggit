@@ -25,38 +25,16 @@ func detachedSidebarContext(s *session) session {
 	return sidebarContext(s, &p)
 }
 
-// The query exposes each page independently, including background pages. These
-// values are observations; the durable serializer uses the full savedSidebar.
-type UIPageSidebarState struct {
-	Token             string          `json:"token"`
-	Filter            string          `json:"filter"`
-	Preferences       *sidebar.Report `json:"preferences"`
-	Collapsed         []string        `json:"collapsed"`
-	FilteredCollapsed []string        `json:"filteredCollapsed"`
-	RequestedCursor   string          `json:"requestedCursor"`
-	Cursor            string          `json:"cursor"`
-}
+type UIPageSidebarState = sidebar.PageReport
 
 func (a *App) pageSidebarState(s *session, p *page, refs *sessionReferences) *UIPageSidebarState {
 	view := sidebarContext(s, p)
 	projection := a.cachedSidebarRows(&view, refs)
-	return &UIPageSidebarState{
-		Token: a.sidebarPageTokenForRows(s, p, projection.key), Filter: p.sidebar.Filter(),
-		Preferences: sidebar.NewReport(p.sidebar, refs.remoteGroups),
-		Collapsed:   sidebar.EnabledKeys(p.sidebar.Collapsed()), FilteredCollapsed: sidebar.EnabledKeys(p.sidebar.FilterCollapsed()),
-		RequestedCursor: p.sidebar.Cursor(), Cursor: sidebarEffectiveCursor(projection.rows, p.sidebar.Cursor()),
-	}
+	return projection.Page(p.sidebar, refs.remoteGroups, projection.Token(a.sidebarBinding(s, p)))
 }
-
-func sameSidebarIntent(a, b *savedSidebar) bool { return sidebar.SameIntent(a, b) }
 
 func (p *page) initialSidebar()       { p.sidebar = p.sidebar.WithSort("名称") }
 func (p *page) invalidateMembership() { p.membership = p.membership.Invalidated() }
 
-// arrangedFavorites makes a sidebar show the favorites in the order that the
-// user gave them.
-func arrangedFavorites(v sidebar.State) sidebar.State {
-	return v.WithOrder(sidebar.Favorites, sidebar.Order{Order: sidebar.Custom})
-}
-func (p *page) installFavoriteOrder()  { p.sidebar = arrangedFavorites(p.sidebar) }
+func (p *page) installFavoriteOrder()  { p.sidebar = p.sidebar.ArrangedFavorites() }
 func (p *page) useSelectedReferences() { p.sidebar = p.sidebar.WithMode("选定引用") }

@@ -41,3 +41,15 @@ func (v Load) Window() Window { return v.window }
 func (v Load) Matches(s State, index *gitread.HistoryIndex) bool {
 	return v.window == s.Window(index) && s.QueryMatches(v.query)
 }
+
+// Continue rechecks the applied traversal after handoff. An editable draft
+// is never submitted, and all includes an omitted prefix of a located window.
+func (v *Load) Continue(s State, index *gitread.HistoryIndex, c Conditions, mode string, unlimited bool, current func() bool) (bool, error) {
+	if reason := c.Disabled("history.load", mode); reason != "" {
+		return false, fmt.Errorf("%s", reason)
+	}
+	if !current() || !v.Matches(s, index) {
+		return false, fmt.Errorf("历史范围已变化，请重新加载")
+	}
+	return mode == "all" || unlimited, nil
+}

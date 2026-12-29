@@ -10,6 +10,7 @@ import (
 	"time"
 	"xggit/internal/feature"
 	"xggit/internal/feature/navigator"
+	"xggit/internal/feature/sidebar"
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
@@ -158,8 +159,8 @@ func TestHistoryLocationSidebarAndPaletteAreSingleExecutions(t *testing.T) {
 			count := len(a.actions.Snapshot())
 			var result cmdexec.Result
 			if entry == "sidebar" {
-				result = a.ExecuteUICommand(a.pageCommandRequest("sidebar.navigate", string(cmdexec.EncodeArgs(historyMenuInput{Direction: "activate", Target: sidebarRowKey(row)}))))
-				if s.current().sidebar.Cursor() != sidebarRowKey(row) || result.Receipts[0].Effects[0].Kind != "sidebar.cursor.applied" {
+				result = a.ExecuteUICommand(a.pageCommandRequest("sidebar.navigate", string(cmdexec.EncodeArgs(historyMenuInput{Direction: "activate", Target: sidebar.RowKey(row)}))))
+				if s.current().sidebar.Cursor() != sidebar.RowKey(row) || result.Receipts[0].Effects[0].Kind != "sidebar.cursor.applied" {
 					t.Fatal(result)
 				}
 			} else {

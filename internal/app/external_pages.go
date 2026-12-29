@@ -8,6 +8,8 @@ import (
 	"maps"
 	"slices"
 	"time"
+	"xggit/internal/feature/history"
+	"xggit/internal/preferences"
 
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature/external"
@@ -207,10 +209,11 @@ func (a *App) readExternalPage(s *session, p *page) {
 		p.bindPageRepository(s.repo)
 	}
 	if hasHistory(p) {
-		q := restoreHistoryQuery(s, p, saved, a.historyBatchSize())
+		q := restoreHistoryQuery(s, p, saved, preferences.HistoryPageSize(a.prefs.HistoryBatch))
 		plan := &historyReadPlan{owner: s, page: p, repo: p.repo, guard: a.liveOpenPageGuard(s, p), saved: &saved,
-			read:       historyread.WindowRequest{Query: q, All: a.prefs.HistoryBatch == 0, RestoreCount: saved.LoadedCount, AutoLimit: a.prefs.AutoHistoryLimit, Folds: maps.Clone(p.timeline.Folds()), Anchors: append(append([]string{saved.TopCommit, saved.Commit}, saved.Selected...), externalHistoryBoundary(p)...)},
-			selectedID: p.CommitID(), restoredCommit: p.Commit(), requestedFilter: p.historyBaseline(s)}
+			window: history.PreparedWindow{
+				Request:    historyread.WindowRequest{Query: q, All: a.prefs.HistoryBatch == 0, RestoreCount: saved.LoadedCount, AutoLimit: a.prefs.AutoHistoryLimit, Folds: maps.Clone(p.timeline.Folds()), Anchors: append(append([]string{saved.TopCommit, saved.Commit}, saved.Selected...), externalHistoryBoundary(p)...)},
+				SelectedID: p.CommitID(), RestoredCommit: p.Commit(), Requested: p.historyBaseline(s)}}
 		plan.snapshot, plan.resources = true, resources
 		plan.external = &externalPageRead{display: a.externalDisplay(), key: externalPageKey(s, p)}
 		a.beginHistoryRead(plan, nil)

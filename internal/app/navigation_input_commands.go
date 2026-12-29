@@ -4,73 +4,37 @@ package app
 // workspace identities.
 
 import (
-	"fmt"
 	"xggit/internal/cmdexec"
-	"xggit/internal/cmdkernel"
 	"xggit/internal/feature"
 	"xggit/internal/feature/navigator"
 	"xggit/internal/feature/sequence"
 )
 
-type UINavigatorCandidate struct {
-	ID         string           `json:"id"`
-	Kind       string           `json:"kind"`
-	Title      string           `json:"title"`
-	Disabled   string           `json:"disabledReason,omitempty"`
-	Activation UICommandRequest `json:"activation"`
-}
-type UINavigatorState struct {
-	FocusRequested     bool                   `json:"focusRequested"`
-	Token              string                 `json:"token"`
-	Open               bool                   `json:"open"`
-	Query              string                 `json:"query"`
-	Category           string                 `json:"category"`
-	Selected           string                 `json:"selected"`
-	RequestedSelection string                 `json:"requestedSelection"`
-	Count              int                    `json:"count"`
-	Total              int                    `json:"total"`
-	Candidates         []UINavigatorCandidate `json:"candidates"`
-}
+type UINavigatorCandidate = navigator.ObservedCandidate[UICommandRequest]
+type UINavigatorState = navigator.ObservedState[UICommandRequest]
 
 func (a *App) navigatorToken() string {
-	n := a.navigator
-	ids := []string{}
-	for i := range n.Count() {
-		v := n.Candidate(i)
-		ids = append(ids, v.ID+":"+v.Disabled+":"+a.navigatorCandidateIdentity(v))
-	}
 	focus := a.navigationFocus()
-	return fmt.Sprintf("navigator:%s:%d:%d:%d:%s", a.commandRun(), n.Revision(), focus.repository, focus.page, cmdkernel.Key(struct {
-		Query, Category string
-		IDs             []string
-	}{n.Query(), n.Category(), ids}))
+	return a.navigator.Token(a.commandRun(), focus.repository, focus.page, a.navigatorCandidateIdentity)
 }
 func navigatorActivation(v navCandidate) (string, feature.Destination) {
 	id, args := navigatorCommand(v)
-	if v.Kind == "command" {
+	return v.Activation(id, args, func(id string) navigator.FormPolicy {
 		if sequence.UserCommand(id) {
-			return "commands.open", feature.Destination{Target: id}
+			return navigator.FormPolicy{User: true}
 		}
 		d, ok := findCommand(id)
-		query := v.Command == "search-history" || v.Command == "search-code"
-		if ok && (d.form.previewState || !d.form.navigatorDirect && !query && commandNeedsForm(d)) {
-			return "commands.open", feature.Destination{Target: id}
+		if !ok {
+			return navigator.FormPolicy{}
 		}
-	}
-	return id, args
+		return navigator.FormPolicy{Known: true, Preview: d.form.previewState, Direct: d.form.navigatorDirect, NeedsForm: commandNeedsForm(d)}
+	})
 }
 func (a *App) navigatorUIState() UINavigatorState {
-	n := a.navigator
-	v := UINavigatorState{Token: a.navigatorToken(), Open: a.navigator.Open(), Query: n.Query(), Category: navigator.CategoryID(n.Category()), Selected: n.EffectiveSelection(), RequestedSelection: n.SelectedID(), Count: n.Count(), Total: n.Total(), Candidates: []UINavigatorCandidate{}}
-	v.FocusRequested = n.Focus()
-	if a.navigator.Open() {
-		for i := range n.Count() {
-			m := n.Candidate(i)
-			id, args := navigatorActivation(m)
-			v.Candidates = append(v.Candidates, UINavigatorCandidate{m.ID, m.Kind, m.Title, m.Disabled, UICommandRequest{Version: UICommandSchema, ID: id, Arguments: cmdexec.EncodeArgs(args), Source: "palette"}})
-		}
-	}
-	return v
+	return navigator.Observe(a.navigator, a.navigatorToken(), func(m navCandidate) UICommandRequest {
+		id, args := navigatorActivation(m)
+		return UICommandRequest{Version: UICommandSchema, ID: id, Arguments: cmdexec.EncodeArgs(args), Source: "palette"}
+	})
 }
 
 type navigatorHost struct {

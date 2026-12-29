@@ -165,7 +165,6 @@ history_input_commands.go history coordination
 history_inverse.go history coordination
 history_list.go history coordination
 history_load_commands.go history coordination
-history_loading.go history coordination
 history_locate.go history coordination
 history_location.go history coordination
 history_location_execution.go history coordination
@@ -181,7 +180,6 @@ history_requests.go history coordination
 history_rows_cache.go history mount
 history_scan.go history coordination
 history_search.go history coordination
-history_search_bar.go history mount
 history_selection.go history coordination
 history_selection_execution.go history coordination
 history_selection_state.go history coordination
@@ -316,14 +314,12 @@ shell_header_host.go app mount
 shell_host.go app mount
 shell_notices.go panels coordination
 shell_progress.go app coordination
-sidebar.go sidebar coordination
 sidebar_checkpoint.go sidebar coordination
 sidebar_command_port.go sidebar mount
 sidebar_commands.go sidebar coordination
 sidebar_host.go sidebar coordination
 sidebar_list.go sidebar mount
 sidebar_location.go sidebar coordination
-sidebar_menus.go sidebar mount
 sidebar_order.go sidebar coordination
 sidebar_projection.go sidebar mount
 sidebar_reference_read.go sidebar coordination
@@ -349,7 +345,6 @@ ui_command_panel.go palette coordination
 ui_command_persistence.go palette coordination
 ui_command_types.go kernel coordination
 ui_commands.go kernel registry
-ui_content.go history mount
 ui_state.go cli coordination
 ui_state_observation.go cli coordination
 ui_state_wire.go cli coordination

@@ -204,3 +204,23 @@ func Zoom(percent int) int {
 	}
 	return 100
 }
+
+// HistoryPageSize limits each read even if the preference requests every
+// commit. Zero still means continue through all subsequent pages.
+func HistoryPageSize(batch int) int {
+	n := HistoryBatch(batch)
+	if n == 0 {
+		return 1000
+	}
+	return n
+}
+
+// HistoryPolicy is copied at admission. Workers never access live settings.
+type HistoryPolicy struct {
+	Batch, AutoLimit int
+	All              bool
+}
+
+func HistoryReadPolicy(batch, autoLimit int) HistoryPolicy {
+	return HistoryPolicy{Batch: HistoryPageSize(batch), AutoLimit: autoLimit, All: batch == 0}
+}

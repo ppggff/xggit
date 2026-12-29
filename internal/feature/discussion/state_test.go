@@ -224,3 +224,19 @@ func TestTodoOpeningHonorsTheAddressedListAndKeepsAnUntargetedEditor(t *testing.
 		t.Fatal(fresh.View())
 	}
 }
+
+func TestVisibleCollapsedReturnsAnIndependentEnabledSet(t *testing.T) {
+	s := State{}
+	if s.VisibleCollapsed() == nil {
+		t.Fatal("empty set")
+	}
+	s.panel.Collapsed = map[string]bool{"a": true, "b": false}
+	v := s.VisibleCollapsed()
+	if len(v) != 1 || !v["a"] {
+		t.Fatal(v)
+	}
+	delete(v, "a")
+	if !s.VisibleCollapsed()["a"] {
+		t.Fatal("view modified live folds")
+	}
+}

@@ -83,7 +83,7 @@ func TestReferenceDropdownTypesAndReset(t *testing.T) {
 	roots := a.commands.Len()
 	tt := ui.NewTester(func(c *ui.Context) {
 		plan := a.newNavigationMenuPlan(s)
-		frame := navigationMenuFixture(plan, a.navigationScopeMenu(plan))
+		frame := navigationMenuFixture(plan, a.sidebarMenu(plan).Scope())
 		ui.MenuButton(c.Key(plan.token), "引用筛选", func(m *ui.Menu) { renderNavigationMenuFixture(a, m, frame) })
 	}, 400, 300)
 	if err := tt.Click("引用筛选"); err != nil {

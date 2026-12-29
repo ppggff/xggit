@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 	"xggit/internal/cmdexec"
+	"xggit/internal/feature/sidebar"
 	"xggit/internal/feature/workspace"
 	"xggit/internal/gitread"
 	"xggit/internal/stdreader"
@@ -124,14 +125,14 @@ func TestKeyboardSidebarCursorIdentityAndCommands(t *testing.T) {
 	settleKeyboard(tt)
 	tt.Key(0, ui.KeyDown)
 	settleKeyboard(tt)
-	if s.current().sideReading.Cursor() != 0 || s.current().sidebar.Cursor() != sidebarRowKey(s.current().sidebarRows[0]) {
+	if s.current().sideReading.Cursor() != 0 || s.current().sidebar.Cursor() != sidebar.RowKey(s.current().sidebarRows.At(0)) {
 		t.Fatal("sidebar cursor did not move", s.current().sideReading.Cursor())
 	}
 	// Activate a group through the same stable command used by keyboard and clicks.
 	var key string
-	for _, r := range s.current().sidebarRows {
+	for _, r := range s.current().sidebarRows.All() {
 		if r.Header && r.Target == "BRANCHES" {
-			key = sidebarRowKey(r)
+			key = sidebar.RowKey(r)
 		}
 	}
 	themeRun(t, a, "sidebar.navigate", sidebarInput{Direction: "activate", Target: key})
@@ -153,10 +154,10 @@ func TestKeyboardSidebarCursorIdentityAndCommands(t *testing.T) {
 	if a.prefs.OpenSessions[0].Pages[0].Sidebar.Cursor != key || a.UIState().Repositories[0].SidebarCursorKey != key {
 		t.Fatal("cursor not in saved/queryable state")
 	}
-	s.current().sidebarRows = []sideRow{{Kind: "branch", Target: "other"}, {Header: true, Target: "BRANCHES", Group: "BRANCHES"}}
-	key = sidebarRowKey(s.current().sidebarRows[1])
+	s.current().sidebarRows = sidebar.RowsOf([]sideRow{{Kind: "branch", Target: "other"}, {Header: true, Target: "BRANCHES", Group: "BRANCHES"}})
+	key = sidebar.RowKey(s.current().sidebarRows.At(1))
 	s.current().sidebar = s.current().sidebar.WithCursor(key)
-	s.current().sideReading = s.current().sideReading.Showing(sidebarCursorIndex(s.current().sidebarRows, s.current().sidebar.Cursor()))
+	s.current().sideReading = s.current().sideReading.Showing(s.current().sidebarRows.CursorIndex(s.current().sidebar.Cursor()))
 	if s.current().sideReading.Cursor() != 1 {
 		t.Fatal("identity not restored after reorder")
 	}
@@ -245,13 +246,13 @@ func TestKeyboardSidebarFallbackIdentityMatchesVisibleCursor(t *testing.T) {
 		s.pages = workspacenav.Of(newPage(s.repo, "history", "history"))
 	}
 	s.current().sidebar = s.current().sidebar.WithCursor("deleted")
-	s.current().sidebarRows = []sideRow{{Header: true, Group: "BRANCHES", Target: "BRANCHES"}}
-	s.current().sideReading = s.current().sideReading.Showing(sidebarCursorIndex(s.current().sidebarRows, s.current().sidebar.Cursor()))
+	s.current().sidebarRows = sidebar.RowsOf([]sideRow{{Header: true, Group: "BRANCHES", Target: "BRANCHES"}})
+	s.current().sideReading = s.current().sideReading.Showing(s.current().sidebarRows.CursorIndex(s.current().sidebar.Cursor()))
 	if s.current().sideReading.Cursor() != 0 || s.current().sidebar.Cursor() != "deleted" {
 		t.Fatal("derived fallback wrote requested business selection")
 	}
-	s.current().sidebarRows = nil
-	s.current().sideReading = s.current().sideReading.Showing(sidebarCursorIndex(s.current().sidebarRows, s.current().sidebar.Cursor()))
+	s.current().sidebarRows = sidebar.RowList{}
+	s.current().sideReading = s.current().sideReading.Showing(s.current().sidebarRows.CursorIndex(s.current().sidebar.Cursor()))
 	if s.current().sideReading.Cursor() != -1 || s.current().sidebar.Cursor() != "deleted" {
 		t.Fatal("empty derived list changed requested selection")
 	}
@@ -260,7 +261,7 @@ func TestKeyboardSidebarFallbackIdentityMatchesVisibleCursor(t *testing.T) {
 func TestKeyboardSidebarButtonEnterAndOtherInputRestoration(t *testing.T) {
 	a, s, p, tt := keyboardFixture(t)
 	var label string
-	for _, r := range s.current().sidebarRows {
+	for _, r := range s.current().sidebarRows.All() {
 		if r.Header && r.Target == "BRANCHES" {
 			label = r.DisplayLabel(localeText(nil))
 		}
@@ -273,7 +274,7 @@ func TestKeyboardSidebarButtonEnterAndOtherInputRestoration(t *testing.T) {
 	}
 	// Keep the button focused while its keyboard-list cursor describes another row.
 	s.current().sideReading = s.current().sideReading.Showing(0)
-	s.current().sidebar = s.current().sidebar.WithCursor(sidebarRowKey(s.current().sidebarRows[0]))
+	s.current().sidebar = s.current().sidebar.WithCursor(sidebar.RowKey(s.current().sidebarRows.At(0)))
 	tt.Key(0, ui.KeyEnter)
 	settleKeyboard(tt)
 	if s.current().sidebar.Closed("BRANCHES") {

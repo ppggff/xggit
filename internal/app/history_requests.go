@@ -8,6 +8,7 @@ import (
 	"xggit/internal/bookmark"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
+	"xggit/internal/feature/history"
 
 	"xggit/internal/gitread"
 )
@@ -18,7 +19,7 @@ func (a *App) history(s *session, p *page, more bool) {
 
 func (a *App) historyMode(s *session, p *page, more, all bool, applied ...gitread.Query) {
 	execution := a.commands.active
-	if execution == nil || execution.Kernel == nil || lifecycleOf(execution) == nil && undoOf(execution) == nil || !a.taskOwnerAllowed(execution, a.commands.activeTask) {
+	if execution == nil || execution.Kernel == nil || !history.CommandRead(lifecycleOf(execution) != nil, undoOf(execution) != nil) || !a.taskOwnerAllowed(execution, a.commands.activeTask) {
 		a.reportError("历史读取缺少正式执行合同")
 		if execution != nil && execution.Kernel != nil {
 			execution.Fail("missing_history_contract", a.error)
@@ -39,22 +40,23 @@ func (a *App) continueCommandHistoryResult(plan *historyReadPlan, follow history
 		return
 	}
 	s, p := plan.owner, plan.page
-	if plan.record && !plan.more {
+	actions := plan.window.Followup(follow.chosenRecent != nil, follow.needsFiles)
+	if actions.Search {
 		a.rememberSearch(plan.repo, plan.recordValue)
 	}
-	if plan.recordPage {
+	if actions.Page {
 		a.rememberNavigator(navCandidate{Kind: "page", Owner: s, Page: p, Common: plan.repo.Identity(), Worktree: plan.repo.Path, Title: p.Title()})
 	}
-	if plan.advance {
+	if actions.Advance {
 		if err := a.stepHistory(plan.execution, s, p, 1); err != nil {
 			plan.execution.Fail("history_navigation_failed", err.Error())
 		}
 		return
 	}
-	if follow.chosenRecent != nil {
+	if actions.Recent {
 		a.recent(s, bookmark.Bookmark{Kind: "commit", Target: follow.chosenRecent.OID, Label: follow.chosenRecent.Subject()})
 	}
-	if follow.needsFiles {
+	if actions.Detail {
 		a.readCommandDetail(plan.execution, p)
 	}
 }
@@ -66,14 +68,14 @@ func (a *App) continueSnapshotHistoryResult(plan *historyReadPlan, follow histor
 }
 
 func (a *App) retryQuery(s *session, p *page) error {
-	if reason := retryQueryDisabled(p); reason != "" {
-		return fmt.Errorf("%s", reason)
+	f, err := p.queries.Retry(p.queryRetryContext())
+	if err != nil {
+		return err
 	}
-	f := failedQuery(p)
 	if a.current() == s && s.current() == p {
 		s.locateJob.Stop()
 	}
-	if f.Kind == "code" {
+	if f.CodeSearch() {
 		a.searchText(p, f.Query.Text, f.Query.Regexp, true)
 	} else {
 		p.retryHistory = f
@@ -92,10 +94,11 @@ func (a *App) applyHistoryInputs(e *cmdexec.Execution) error {
 		return fmt.Errorf("历史输入已变化，请重新执行")
 	}
 	p := v.origin
+	route := v.inputs.Route(v.id, v.historyPlan.Mode, v.route)
 	b, z, changed := v.inputs.Targets()
 	if changed {
 		if !a.publishReadModel(e, "history.inputs.applied", b, z, func() {
-			convert := v.historyPlan.Mode == "convert"
+			convert := route.Convert
 			p.timeline = p.timeline.EditedInputs(v.inputs, convert)
 			if convert {
 				p.historyFindRevision++
@@ -108,14 +111,14 @@ func (a *App) applyHistoryInputs(e *cmdexec.Execution) error {
 			return err
 		}
 	}
-	if v.route == "code.search" {
+	if route.OpenCode {
 		return v.pageAction.Apply(pageDestination{a, e, v})
 	}
-	if v.id == "history.search" && v.inputs.Kind() == "版本代码" {
+	if route.Search {
 		a.search(p)
 		return nil
 	}
-	p.recordSearch = v.id == "history.search"
+	p.recordSearch = route.Record
 	a.readHistoryQuery(v.owner, p, v.inputs.Request())
 	return nil
 }
@@ -160,12 +163,7 @@ func historyRowForMetadata(p *page, id string) gitread.Commit {
 	if id == p.CommitID() {
 		return p.Commit()
 	}
-	for _, co := range p.timeline.All() {
-		if co.OID == id {
-			return p.fullHistoryRow(co)
-		}
-	}
-	return gitread.Commit{}
+	return p.timeline.MetadataRow(id, p.historyIndex, p.enrich.state)
 }
 
 func (p *page) requestSearchRecord() { p.recordSearch = true }

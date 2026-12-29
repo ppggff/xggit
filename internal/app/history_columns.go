@@ -4,31 +4,18 @@ package app
 // pages.
 
 import (
-	"fmt"
-
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature"
 	"xggit/internal/feature/history"
-	"xggit/internal/pagekind"
 	"xggit/internal/tablecolumns"
-
-	"github.com/egoist/mygo/ui"
 )
 
 func (a *App) historyColumnsState(p *page) *feature.ColumnsState {
-	if p.historyState() == nil && (p == nil || p.Kind() != pagekind.Compare) {
+	if p == nil {
 		return nil
 	}
-	return feature.NewColumnsState(tablecolumns.Columns(a.tabLayouts[p.Kind()].Primary))
-}
-
-func (a *App) prepareHistoryColumns(p *page, args feature.ColumnsRequest) (ui.TableLayout, error) {
-	if p.historyState() == nil && (p == nil || p.Kind() != pagekind.Compare) {
-		return ui.TableLayout{}, fmt.Errorf("当前页面不支持历史列布局")
-	}
-	layout, err := history.ArrangeColumns(tablecolumns.Columns(a.tabLayouts[p.Kind()].Primary), args)
-	return ui.TableLayout(layout), err
+	return history.ColumnState(p.Kind(), tablecolumns.Columns(a.tabLayouts[p.Kind()].Primary))
 }
 
 // saveColumns writes the workspace file and reports whether there is one.
@@ -42,13 +29,7 @@ func (a *App) saveColumns(e *cmdexec.Execution) (bool, error) {
 
 func (a *App) saveReadingColumns(e *cmdexec.Execution, after feature.PresentationSummary) error {
 	kept, err := a.saveColumns(e)
-	if err != nil {
-		return fmt.Errorf("列布局已应用，会话保存失败：%w", err)
-	}
-	if kept {
-		if !a.publishReadModel(e, e.Result.CommandID+".saved", cmdkernel.Target{}, cmdkernel.Target{Facts: cmdkernel.Facts{feature.PresentationFact.Of(&after)}}, func() {}) {
-			return fmt.Errorf("列布局保存结算已失效")
-		}
-	}
-	return nil
+	return feature.ConfirmColumns(kept, err, func() bool {
+		return a.publishReadModel(e, e.Result.CommandID+".saved", cmdkernel.Target{}, cmdkernel.Target{Facts: cmdkernel.Facts{feature.PresentationFact.Of(&after)}}, func() {})
+	})
 }

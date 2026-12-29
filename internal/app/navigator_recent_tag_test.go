@@ -92,7 +92,7 @@ func TestRecentTagRebuildFrozenObjectsRealGit(t *testing.T) {
 					t.Fatal(done)
 				}
 				p := a.current().current()
-				if p.Kind() != "tag" || !p.tagContent.Loaded() || p.tagContent.Info().OID != v.PageTarget.Revision || p.tagContent.Info().Name != v.PageTarget.Name || navPageLocator(p) != v.Target {
+				if p.Kind() != "tag" || !p.tagContent.Loaded() || p.tagContent.Info().OID != v.PageTarget.Revision || p.tagContent.Info().Name != v.PageTarget.Name || pageIdentityFor(p).Key != v.Target {
 					t.Fatal("changed frozen tag", p.tagContent)
 				}
 				if kind == "blob" && p.tagContent.Info().TargetType != "blob" || kind == "tree" && p.tagContent.Info().TargetType != "tree" {

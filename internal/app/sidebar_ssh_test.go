@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"xggit/internal/feature/sidebar"
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/workspacenav"
@@ -52,7 +53,7 @@ func TestSidebarRealSSHStateLeafAndOwnedCancellation(t *testing.T) {
 	key := ""
 	for _, row := range a.sideRows(s) {
 		if row.Group == "收藏" && row.Kind == "commit" && row.Target == target {
-			key = sidebarRowKey(row)
+			key = sidebar.RowKey(row)
 		}
 	}
 	if key == "" {

@@ -60,11 +60,11 @@ func TestBackgroundFileSideUpdatesOnlyOriginalVisit(t *testing.T) {
 	wait = waitReadQueue(a, q, t)
 	change := a.ExecuteUICommand(a.pageCommandRequest("file.side", `{"side":"old"}`))
 	readRun(t, a, wait, "page.activate", cmdexec.Address{Page: origin.ID()})
-	latest := s.navigation.At(s.navigation.Index()).saved
+	latest := s.navigation.At(s.navigation.Index()).Saved
 	if result := wait(change); result.Status != "completed" {
 		t.Fatal(result)
 	}
-	if s.current() != origin || s.navigation.At(s.navigation.Index()).saved != latest || s.navigation.At(i).Side != 1 {
+	if s.current() != origin || s.navigation.At(s.navigation.Index()).Saved != latest || s.navigation.At(i).Side != 1 {
 		t.Fatal("completion replaced the active visit or lost the originating side")
 	}
 	readRun(t, a, wait, "navigation.back", cmdexec.Empty{})

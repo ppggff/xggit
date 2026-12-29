@@ -124,3 +124,19 @@ func (x *Index) visit(head Head, include func(string) bool, add func(Badge)) {
 		add(headBadge(head.OID))
 	}
 }
+
+// Description identifies the repository reference independently of its row style.
+func (b Badge) Description(t func(string) string) string {
+	kind := map[string]string{"branch": "本地分支", "remote": "远程分支", "tag": "标签", "worktree": "工作区 HEAD"}[b.Kind]
+	text := t(kind) + " · " + b.Target
+	switch {
+	case b.Upstream != "":
+		text += "\n" + t("上游分支") + " · " + b.Upstream
+	case b.Path != "":
+		text += "\n" + b.Path
+		if b.Branch != "" {
+			text += "\nHEAD → " + b.Branch
+		}
+	}
+	return text
+}

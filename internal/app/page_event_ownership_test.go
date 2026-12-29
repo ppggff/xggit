@@ -43,7 +43,7 @@ func TestPageEventOwnershipAcrossNavigation(t *testing.T) {
 			for name, scene := range scenes {
 				original[name] = scene()
 			}
-			pose := filetreeui.Report{Scene: tree.scene, Rows: fileTreeRowsToken(p), Reading: filetreeview.Reading{Version: p.files.Place().Version, Position: stdwidgets.ListPosition{Row: 8, Offset: 2}}}
+			pose := filetreeui.Report{Scene: tree.scene, Rows: p.files.Rows(p.commandInstance), Reading: filetreeview.Reading{Version: p.files.Place().Version, Position: stdwidgets.ListPosition{Row: 8, Offset: 2}}}
 			edit := markdownui.Report{HasReading: true, Y: 77, Actions: []markdownui.Action{{Kind: markdownui.OutlineFilter, Value: "stale"}}}
 			switch mode {
 			case "page":

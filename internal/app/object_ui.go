@@ -58,7 +58,7 @@ func (a *App) objectUI(req automation.Request, r automation.ObjectRequest, t add
 	nav := cli.ObjectNavigation{Page: p.ID(), Table: p.hasCommitTable(),
 		Commit: func(prev bool) (string, bool) {
 			table := p.displayedHistory()
-			return table.adjacent(prev), table.mode != ""
+			return table.AdjacentCommit(prev), table.Mode != ""
 		},
 		File:    func(prev bool) (string, string) { return a.displayedFiles(s, p).Adjacent(prev) },
 		Pending: func() bool { return detailTargetPending(p) },
@@ -115,7 +115,7 @@ func (a *App) objectFiles(s *session, p *page, repo objectRepo) cli.ObjectFiles 
 		Generation: p.files.Generation(), Options: list.Options(), Count: list.Count(),
 		InOrder: p.files.InOrder, Highlighted: list.Highlighted, Row: list.Row,
 		Address: func(file gitread.File) (address.Address, bool) {
-			return p.listedTarget(file).FixedAddress(repo.Repository, p.repo.EmptyTree)
+			return cli.ListedAddress(p.repo, p.ReadingTarget(), p.Mode(), p.files.Directory() != nil, p.SinglePath() != "", file).FixedAddress(repo.Repository, p.repo.EmptyTree)
 		},
 	}
 }

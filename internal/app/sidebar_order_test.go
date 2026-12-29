@@ -125,7 +125,7 @@ func TestFavoriteMoveInFilteredOrderPreservesHiddenAndOtherRepository(t *testing
 	// A move from an automatic sort adopts that complete ordering, without dropping filtered-out entries.
 	s.current().sidebar = s.current().sidebar.WithFilter("")
 	s.current().sidebar = s.current().sidebar.WithOrder("收藏", sidebar.Order{Order: "名称"})
-	sorted := a.sortedBookmarks(s, "收藏")
+	sorted := a.sidebarSource(s).Bookmarks("收藏")
 	move(sorted[len(sorted)-1], "first")
 	if a.prefs.Stars[s.repo.Common][0] != sorted[len(sorted)-1] || len(a.prefs.Stars[s.repo.Common]) != 4 {
 		t.Fatal(a.prefs.Stars)
@@ -194,7 +194,7 @@ func TestGroupMenuAndFavoriteReorderAreLocalized(t *testing.T) {
 		a.prefs.Language = locale
 		tt := ui.NewTester(func(c *ui.Context) {
 			plan := a.newNavigationMenuPlan(s)
-			frame := navigationMenuFixture(plan, a.navigationGroupSortMenu(plan, "BRANCHES"))
+			frame := navigationMenuFixture(plan, a.sidebarMenu(plan).GroupSort("BRANCHES"))
 			ui.MenuButton(c.Key(plan.token), "group", func(m *ui.Menu) { renderNavigationMenuFixture(a, m, frame) })
 		}, 280, 300)
 		tt.SetLocale(locale)
@@ -219,7 +219,7 @@ func TestFavoriteRecentVisitLeavesUnknownItemsInCustomOrder(t *testing.T) {
 	a.prefs.Stars[s.repo.Common] = append([]bookmark.Bookmark(nil), raw...)
 	a.prefs.Recent[s.repo.Common] = []bookmark.Bookmark{known}
 	s.current().sidebar = s.current().sidebar.WithOrder("收藏", sidebar.Order{Order: "最近访问"})
-	if got := a.sortedBookmarks(s, "收藏"); !reflect.DeepEqual(got, []bookmark.Bookmark{known, unknownZ, unknownA}) {
+	if got := a.sidebarSource(s).Bookmarks("收藏"); !reflect.DeepEqual(got, []bookmark.Bookmark{known, unknownZ, unknownA}) {
 		t.Fatal(got)
 	}
 	if !reflect.DeepEqual(a.prefs.Stars[s.repo.Common], raw) {

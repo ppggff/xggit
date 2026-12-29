@@ -187,7 +187,7 @@ func TestHistoryFoldSavedTrailHasItsOwnCursorAndLegacyReading(t *testing.T) {
 	readRun(t, a, wait, "history.select", historyChoiceInput{Mode: "replace", Commits: []string{side}, Cursor: side})
 	readRun(t, a, wait, "history.fold", historyFoldInput{Mode: "collapse", Target: merge})
 	first := currentVisit(p)
-	if len(first.selected) != 1 || first.selected[0] != side {
+	if len(first.Selected) != 1 || first.Selected[0] != side {
 		t.Fatal("trail lost hidden selection")
 	}
 	readRun(t, a, wait, "history.fold", historyFoldInput{Mode: "expand-all"})

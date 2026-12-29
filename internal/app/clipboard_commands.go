@@ -4,7 +4,6 @@ package app
 // owner before writing.
 
 import (
-	"context"
 	"encoding/json"
 	"fmt"
 	"iter"
@@ -126,7 +125,7 @@ func (a *App) newClipboardExecution(result cmdexec.Result, v *clipboardIntent) (
 	if err != nil {
 		return nil, err
 	}
-	k, err := cmdkernel.New(context.Background(), cmdkernel.Start{ExecutionID: result.RequestID, CommandID: result.CommandID, Guard: plan.Guard, Target: plan.Target})
+	k, err := cmdexec.StartKernel(result, cmdkernel.Start{Guard: plan.Guard, Target: plan.Target})
 	if err != nil {
 		return nil, err
 	}
@@ -213,7 +212,7 @@ func (a *App) clipboardChoices(repository, id string) (clipboard.PageChoices, bo
 			return outline.Blocks()
 		},
 		Conditions: func(add func(string)) {
-			for _, c := range historyConditions(p, a.prefs.Language) {
+			for _, c := range p.timeline.PageFilters(p.Kind(), localeText([]string{a.prefs.Language})) {
 				add(c.Key)
 			}
 		},

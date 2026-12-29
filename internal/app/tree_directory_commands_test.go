@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"reflect"
 	"testing"
+	"xggit/internal/feature/sidebar"
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/filetreeui"
@@ -174,11 +175,11 @@ func TestDirectoryExplicitBackgroundAndSidebarParity(t *testing.T) {
 	a.sessions.SelectAt(0)
 	for _, row := range a.sideRows(s) {
 		if row.Header {
-			readRun(t, a, wait, "tree.expand", treeExample{Tree: "sidebar", Target: sidebarRowKey(row), Expanded: cmdexec.Bool(false)})
+			readRun(t, a, wait, "tree.expand", treeExample{Tree: "sidebar", Target: sidebar.RowKey(row), Expanded: cmdexec.Bool(false)})
 			if !s.current().sidebar.Closed(row.Target) {
 				t.Fatal("sidebar command did not collapse")
 			}
-			readRun(t, a, wait, "sidebar.navigate", sidebarInput{Direction: "open", Target: sidebarRowKey(row)})
+			readRun(t, a, wait, "sidebar.navigate", sidebarInput{Direction: "open", Target: sidebar.RowKey(row)})
 			if s.current().sidebar.Closed(row.Target) {
 				t.Fatal("sidebar keyboard did not use same state")
 			}
@@ -209,7 +210,7 @@ func TestDirectoryStateCopiesBulkFormAndTagAction(t *testing.T) {
 	}
 	s := a.current()
 	s.refs = []gitread.Ref{{Name: "refs/tags/blob", Kind: "tag", TargetType: "blob"}}
-	if navAction(navCandidate{Kind: "tag", Target: "refs/tags/blob", Owner: s}) != "Enter 查看标签详情" {
+	if (navCandidate{Kind: "tag", Target: "refs/tags/blob", Owner: s}).ActionHint(localeText(nil), candidateReferences) != "Enter 查看标签详情" {
 		t.Fatal("blob tag falsely advertises commit location")
 	}
 }
@@ -275,7 +276,7 @@ func TestDirectorySidebarQueryAndRejectedCommandDoNotWriteDefaults(t *testing.T)
 		t.Fatal("pure admission initialized defaults", r)
 	}
 	for _, entry := range first.Repositories[0].SidebarDirectories {
-		if entry.Key == sidebarRowKey(sideRow{Header: true, Target: "BRANCHES"}) && entry.Expanded {
+		if entry.Key == sidebar.RowKey(sideRow{Header: true, Target: "BRANCHES"}) && entry.Expanded {
 			t.Fatal("query ignored default collapsed state")
 		}
 	}
