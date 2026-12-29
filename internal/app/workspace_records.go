@@ -53,6 +53,7 @@ type savedSearchPanel = search.SavedPanel
 type pageReading struct {
 	SourceDigest     string  `json:",omitempty"`
 	DiffDigest       string  `json:",omitempty"`
+	PendingReveal    string  `json:",omitempty"`
 	DiffSplitPercent float32 `json:",omitempty"`
 	savedTag
 	savedBlame

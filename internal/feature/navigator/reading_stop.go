@@ -32,19 +32,25 @@ func (v ReadingStop[O, S, W]) Stop() Stop[O] {
 	return Stop[O]{Page: v.Page, Commit: v.Commit.OID, Target: v.ReadingTarget, Start: v.Start, Query: v.Query}
 }
 
+// Only the active visit may take a later placement. A page can represent
+// multiple visits and its current drafts do not belong to any frozen stop.
+func (v ReadingStop[O, S, W]) currentSnapshot(current O, capture func(O, *S) *S) *S {
+	var absent O
+	if current == absent || v.Page != current || v.Saved == nil {
+		return v.Saved
+	}
+	return capture(current, v.Saved)
+}
+
 // Leaving refreshes only the current stop, inside an accepted page switch.
 // Changing a viewport is neither a new visit nor a reason to trim forward history.
 func Leaving[O comparable, S, W any](trail Trail[O, ReadingStop[O, S, W]], from, to O, capture func(O, *S) *S) Trail[O, ReadingStop[O, S, W]] {
 	i, ok := trail.IndexAt(0)
-	var absent O
-	if !ok || from == absent || from == to {
+	if !ok || from == to {
 		return trail
 	}
 	v := trail.At(i)
-	if v.Page != from || v.Saved == nil {
-		return trail
-	}
-	saved := capture(from, v.Saved)
+	saved := v.currentSnapshot(from, capture)
 	if saved == v.Saved {
 		return trail
 	}

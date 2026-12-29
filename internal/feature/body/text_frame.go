@@ -39,6 +39,17 @@ type TextInput struct {
 	Preview, Layout          int
 }
 
+// TextSurface gives native mounting and saved placement the same target.
+func TextSurface(kind pagekind.Kind, preview int) string {
+	if preview == 2 {
+		return "preview"
+	}
+	if preview == 0 && kind != pagekind.Artifact {
+		return "diff"
+	}
+	return "source"
+}
+
 func (s State) TextFrame(in TextInput) TextFrame {
 	source := s.model.HasSource()
 	ready := in.Ready || in.Kind == pagekind.Artifact && source && !in.FileBusy
@@ -46,17 +57,14 @@ func (s State) TextFrame(in TextInput) TextFrame {
 	if in.Delivery.Version == in.Version {
 		frame.Values.Delivery = in.Delivery
 	}
-	switch {
-	case in.Preview == 2:
-		frame.Values.Kind = "preview"
-	case in.Preview == 0 && in.Kind != pagekind.Artifact:
-		frame.Values.Kind = "diff"
+	frame.Values.Kind = TextSurface(in.Kind, in.Preview)
+	switch frame.Values.Kind {
+	case "diff":
 		frame.Targets[0] = "new"
 		if in.Layout == 0 {
 			frame.Targets = [2]string{"old", "new"}
 		}
-	default:
-		frame.Values.Kind = "source"
+	case "source":
 		frame.Targets[0] = "source"
 	}
 	if frame.Values.Disabled || !source && !s.model.HasPatch() {

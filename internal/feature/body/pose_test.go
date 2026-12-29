@@ -96,7 +96,7 @@ func TestVisitViewportMatchesEachDocumentAndKeepsItsOwnControls(t *testing.T) {
 	a := sourceForPlacement(t)
 	first := stdreader.ReadingState{Find: "visit", Folds: [][2]int{{1, 2}}, Selections: []editor.Selection{{Head: 1}}}
 	saved := Documents{Code: &first}
-	if got, moved := saved.AtViewport(a); moved || got.Code != &first {
+	if got, moved := saved.AtViewport(a, Viewport{}, "source"); moved || got.Code != &first {
 		t.Fatal("an unmounted document reset its checkpoint")
 	}
 	live := a.Reading()
@@ -104,14 +104,14 @@ func TestVisitViewportMatchesEachDocumentAndKeepsItsOwnControls(t *testing.T) {
 	live.Code.X, live.Code.Y, live.Code.AnchorLine, live.Code.AnchorOffset = 3, 22, 1, 1.5
 	live.Code.Selections = []editor.Selection{{Head: 2}}
 	ready := a.WithReading(live).WithPose("source", live, 0, 0)
-	visit, moved := saved.AtViewport(ready)
+	visit, moved := saved.AtViewport(ready, Viewport{}, "source")
 	if !moved || visit.Code.Find != "visit" || visit.Code.Y != 22 || visit.Code.AnchorOffset != 1.5 || visit.Code.Selections[0].Head != 2 || !reflect.DeepEqual(visit.Code.Folds, first.Folds) {
 		t.Fatal("source visit", visit.Code)
 	}
-	if _, changed := visit.AtViewport(ready); changed || visit.Revisit(ready).Reposition {
+	if _, changed := visit.AtViewport(ready, Viewport{}, "source"); changed || visit.Revisit(ready, Viewport{}, "source").Reposition {
 		t.Fatal("unchanged snapshot moved")
 	}
-	back := saved.Revisit(ready)
+	back := saved.Revisit(ready, Viewport{}, "source")
 	if !back.Reposition || back.Reveal || back.Reading.Code.Y != 0 || back.Reading.Code.Find != "current" || back.Reading.Code.Selections[0].Head != 1 {
 		t.Fatal("return replayed a command or restored a stale draft", back)
 	}
@@ -122,7 +122,7 @@ func TestVisitViewportMatchesEachDocumentAndKeepsItsOwnControls(t *testing.T) {
 	}
 	stale := saved
 	stale.SourceDigest = "another version"
-	if _, moved := stale.AtViewport(ready); moved || stale.Revisit(ready).Reposition || saved.Revisit(State{}).Reposition {
+	if _, moved := stale.AtViewport(ready, Viewport{}, "source"); moved || stale.Revisit(ready, Viewport{}, "source").Reposition || saved.Revisit(State{}, Viewport{}, "source").Reposition {
 		t.Fatal("stale source changed position")
 	}
 
@@ -139,14 +139,14 @@ func TestVisitViewportMatchesEachDocumentAndKeepsItsOwnControls(t *testing.T) {
 	earlier := stdreader.DiffReadingState{Revealed: [][2]int{{2, 4}}}
 	earlier.Sides[0].Find = "saved"
 	d := Documents{Diff: &earlier}
-	changed, ok := d.AtViewport(compare)
+	changed, ok := d.AtViewport(compare, Viewport{}, "diff")
 	if !ok || changed.Diff.Y != 76 || !changed.Diff.OldActive || !changed.Diff.HasSelection || changed.Diff.Sides[0].Find != "saved" || !reflect.DeepEqual(changed.Diff.Revealed, earlier.Revealed) {
 		t.Fatal("diff visit", changed.Diff)
 	}
-	if _, ok = changed.AtViewport(compare); ok || changed.Revisit(compare).Reposition {
+	if _, ok = changed.AtViewport(compare, Viewport{}, "diff"); ok || changed.Revisit(compare, Viewport{}, "diff").Reposition {
 		t.Fatal("same diff moved")
 	}
-	restored := d.Revisit(compare)
+	restored := d.Revisit(compare, Viewport{}, "diff")
 	if !restored.Reposition || restored.Reveal || restored.Reading.Diff.Y != 0 || restored.Reading.Diff.Sides[0].Find != "current" {
 		t.Fatal("diff restore", restored)
 	}
@@ -155,7 +155,127 @@ func TestVisitViewportMatchesEachDocumentAndKeepsItsOwnControls(t *testing.T) {
 		t.Fatal("shared diff viewport")
 	}
 	d.DiffDigest = "other"
-	if _, ok = d.AtViewport(compare); ok || d.Revisit(compare).Reposition {
+	if _, ok = d.AtViewport(compare, Viewport{}, "diff"); ok || d.Revisit(compare, Viewport{}, "diff").Reposition {
 		t.Fatal("changed patch borrowed another visit")
+	}
+}
+
+func TestPendingRevealBelongsToTheAcceptedCaret(t *testing.T) {
+	s := New().WithModel(textModel(t))
+	reading := s.Reading()
+	reading.Code.Selections = []editor.Selection{{Anchor: 4, Head: 3}}
+	for i := range reading.Diff.Sides {
+		reading.Diff.Sides[i].Selections = []editor.Selection{{Head: i + 2}}
+	}
+	first := (Viewport{}).Place(true)
+	second := first.Place(true)
+	for _, pair := range [][2]uint64{{1, 1}, {2, 1}, {1, 2}, {2, 0}} {
+		if got := second.Acknowledge(pair[0], Feedback{Delivery: pair[1]}); got != second {
+			t.Fatal("stale or missing feedback consumed the newer request", pair)
+		}
+	}
+	done := second.Acknowledge(2, Feedback{Delivery: 2})
+	if done.Version() != 2 || done.Delivery().Kind != "" {
+		t.Fatal("current acknowledgement lost or version reused", done)
+	}
+	if aged, move := second.ReadingDelivery(filereading.Position{}); move || aged != second {
+		t.Fatal("no movement invalidated the current delivery")
+	}
+	for _, target := range []string{"source", "old", "new"} {
+		surface := "diff"
+		if target == "source" {
+			surface = "source"
+		}
+		reading.Diff.OldActive = target == "old"
+		live := s.WithReading(reading)
+		d := Documents{}.Capture(live, &reading, second, surface)
+		if d.PendingReveal != target {
+			t.Fatalf("pending %q, want %q", d.PendingReveal, target)
+		}
+		pending := SavedReading{}.WithPending(SavedReading{Documents: d})
+		if pending.PendingReveal != target || pending.Code == d.Code || pending.Diff == d.Diff {
+			t.Fatal("waiting state did not own its target")
+		}
+		closed, moved := d.AtViewport(live, done, surface)
+		if !moved || closed.PendingReveal != "" || d.PendingReveal != target {
+			t.Fatal("confirmation at zero is a transition", target)
+		}
+		if _, again := closed.AtViewport(live, done, surface); again {
+			t.Fatal("confirmed viewport changed twice")
+		}
+		next, updated := closed.AtViewport(live, second, surface)
+		if !updated || next.PendingReveal != target {
+			t.Fatal("new request for same caret missing")
+		}
+		if pos := d.Revisit(live, done, surface); !pos.Reposition || !pos.Reveal {
+			t.Fatal("warm return forgot request", target)
+		}
+		if pos := closed.Revisit(live, second, surface); !pos.Reposition || pos.Reveal {
+			t.Fatal("warm return retained a superseded request", target)
+		}
+		if d.Revisit(live, done, "preview").Reveal {
+			t.Fatal("non-text preview consumed a reveal")
+		}
+		view := RestoreView{Surface: surface}
+		_, restored := s.RestoredReading(pending, CheckpointTarget{}, CheckpointTarget{}, view, done)
+		if restored.Version() != 3 || restored.Delivery().Kind != "reveal" {
+			t.Fatal("cold return lost request", target)
+		}
+		view.SourceDigest, view.DiffDigest = "different", "different"
+		if _, stale := s.RestoredReading(pending, CheckpointTarget{}, CheckpointTarget{}, view, second); stale.Delivery().Kind != "" {
+			t.Fatal("content changed", target)
+		}
+		stale := d
+		stale.SourceDigest, stale.DiffDigest = "other", "other"
+		if stale.Revisit(live, done, surface).Reveal {
+			t.Fatal("foreign placement accepted")
+		}
+		if target != "source" {
+			other := *d.Diff
+			other.OldActive = !other.OldActive
+			d.Diff = &other
+			if d.pending(live, surface) {
+				t.Fatal("request followed the opposite side")
+			}
+		}
+	}
+	for _, pose := range []stdreader.ReadingState{{}, {Selections: []editor.Selection{{Head: 1000000}}}, {Selections: []editor.Selection{{Head: -1}}}} {
+		if (Documents{Code: &pose, PendingReveal: "source"}).pending(s, "source") {
+			t.Fatal("bad saved caret", pose)
+		}
+	}
+	unknown := Documents{Code: &reading.Code, PendingReveal: "other"}
+	if unknown.pending(s, "source") {
+		t.Fatal("unrecognized request")
+	}
+	if d := (Documents{}).Capture(s, &reading, (Update{Configure: true, Edge: "after"}).Delivery(first), "source"); d.PendingReveal != "" {
+		t.Fatal("one-shot expansion stored")
+	}
+}
+
+func TestPendingRevealDoesNotFollowMutableContent(t *testing.T) {
+	doc := textModel(t).Document().WithMutableReading(true, []byte("diff"), nil)
+	m, err := filereading.New(doc, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := New().WithModel(m)
+	r := s.Reading()
+	r.Code.Selections = []editor.Selection{{Head: 2}}
+	r.Diff.Sides[1].Selections = []editor.Selection{{Head: 2}}
+	source, patch := doc.ReadingDigests()
+	target := CheckpointTarget{Revision: "WORKTREE"}
+	target.Target.Scope = "unstaged"
+	for _, surface := range []string{"source", "diff"} {
+		active := (Viewport{}).Place(true)
+		frozen := SavedReading{Documents: Documents{}.Capture(s, &r, active, surface)}
+		for _, pair := range [][2]string{{source, patch}, {"changed", patch}, {source, "changed"}, {"", ""}} {
+			view := RestoreView{SourceDigest: pair[0], DiffDigest: pair[1], Surface: surface, LiveViewport: true}
+			_, result := s.RestoredReading(frozen, target, target, view, active)
+			want := surface == "source" && pair[0] == source || surface == "diff" && pair[1] == patch
+			if (result.Delivery().Kind == "reveal") != want {
+				t.Fatalf("surface=%q digests=%v reveal=%v want=%v", surface, pair, result.Delivery(), want)
+			}
+		}
 	}
 }

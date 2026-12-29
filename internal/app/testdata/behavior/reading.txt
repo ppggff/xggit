@@ -3531,6 +3531,19 @@ state
 +          "matches": 11,
 +          "current": 0
 saved
+@ .Sessions[0].Trail.Visits[1].Reading
++        "PendingReveal": "source",
+@ .Sessions[0].Trail.Visits[1].Reading.Code
+-         "Selections": null,
+@ .Sessions[0].Trail.Visits[1].Reading.Code
++         "Selections": [
++          {
++           "Anchor": 21,
++           "Head": 27
++          }
++         ],
+@ .Sessions[0].Pages[0].Reading
++       "PendingReveal": "source",
 @ .Sessions[0].Pages[0].Reading.Code
 -        "Selections": null,
 @ .Sessions[0].Pages[0].Reading.Code
@@ -3613,6 +3626,12 @@ state
 @ .repositories[0].pages[0].content.sides[0].find
 +          "current": 1
 saved
+@ .Sessions[0].Trail.Visits[1].Reading.Code.Selections[0]
+-           "Anchor": 21,
+-           "Head": 27
+@ .Sessions[0].Trail.Visits[1].Reading.Code.Selections[0]
++           "Anchor": 301,
++           "Head": 307
 @ .Sessions[0].Pages[0].Reading.Code.Selections[0]
 -          "Anchor": 21,
 -          "Head": 27
@@ -3684,6 +3703,10 @@ state
 +          "matches": 0,
 +          "current": -1
 saved
+@ .Sessions[0].Trail.Visits[1].Reading
+-        "PendingReveal": "source",
+@ .Sessions[0].Pages[0].Reading
+-       "PendingReveal": "source",
 @ .Sessions[0].Pages[0].Reading.Code
 -        "FindOpen": true,
 @ .Sessions[0].Pages[0].Reading.Code
@@ -3868,6 +3891,16 @@ state
 @ .repositories[0].pages[0].content.sides[0].goto
 +          "valid": false
 saved
+@ .Sessions[0].Trail.Visits[1].Reading
++        "PendingReveal": "source",
+@ .Sessions[0].Trail.Visits[1].Reading.Code.Selections[0]
+-           "Anchor": 301,
+-           "Head": 307
+@ .Sessions[0].Trail.Visits[1].Reading.Code.Selections[0]
++           "Anchor": 79,
++           "Head": 79
+@ .Sessions[0].Pages[0].Reading
++       "PendingReveal": "source",
 @ .Sessions[0].Pages[0].Reading.Code.Selections[0]
 -          "Anchor": 301,
 -          "Head": 307
@@ -3961,6 +3994,10 @@ state
 +           "columnByte": 1
 +          }
 saved
+@ .Sessions[0].Trail.Visits[1].Reading
+-        "PendingReveal": "source",
+@ .Sessions[0].Pages[0].Reading
+-       "PendingReveal": "source",
 @ .Sessions[0].Pages[0].Reading.Code
 -        "GoToOpen": false,
 -        "GoToText": "12"
@@ -4189,15 +4226,6 @@ saved
 -        "ShowWhitespace": false,
 @ .Sessions[0].Trail.Visits[1].ReadingOptions
 +        "ShowWhitespace": true,
-@ .Sessions[0].Trail.Visits[1].Reading.Code
--         "Selections": null,
-@ .Sessions[0].Trail.Visits[1].Reading.Code
-+         "Selections": [
-+          {
-+           "Anchor": 79,
-+           "Head": 79
-+          }
-+         ],
 @ .Sessions[0].Trail.Visits[1].Reading.Code
 -         "Find": "",
 @ .Sessions[0].Trail.Visits[1].Reading.Code

@@ -122,13 +122,13 @@ func TestCLIShowReusesExactReadingTarget(t *testing.T) {
 	if open(file) != source || s.pages.Len() != count {
 		t.Fatal("line jump duplicated source")
 	}
-	pos := source.bodyReadingVersion
+	pos := source.bodyViewport.Version()
 	if pos == 0 || bodyReaderViewForTest(t, source, "source").Cursor.Line != 2 {
 		t.Fatal("missing reveal")
 	}
 	file = automation.GitRequest{Old: head, New: head, Path: file.Path}
 	readRun(t, a, wait, "page.activate", cmdexec.Address{Page: p.ID()})
-	if open(file) != source || source.bodyReadingVersion != pos || s.pages.Len() != count {
+	if open(file) != source || source.bodyViewport.Version() != pos || s.pages.Len() != count {
 		t.Fatal("reopen reset reading")
 	}
 	readRun(t, a, wait, "page.activate", cmdexec.Address{Page: p.ID()})
@@ -153,7 +153,7 @@ func TestCLIShowReusesExactReadingTarget(t *testing.T) {
 		t.Fatal("incorrect comparison reuse")
 	}
 	diff.Start, diff.End, diff.Side = 1, 1, "new"
-	if open(diff) != d || d.bodyReadingVersion == 0 {
+	if open(diff) != d || d.bodyViewport.Version() == 0 {
 		t.Fatal("diff line did not reuse page")
 	}
 	diff.Start, diff.End, diff.Side = 0, 0, "old"

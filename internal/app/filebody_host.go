@@ -10,7 +10,6 @@ import (
 	"xggit/internal/collaboration"
 	"xggit/internal/feature/body"
 	"xggit/internal/filebodyui"
-	"xggit/internal/filebodyview"
 
 	"github.com/egoist/mygo/ui"
 )
@@ -25,7 +24,7 @@ func (a *App) consumeFileBodyReport(f fileBodyFrame, report filebodyui.Report) e
 	// Discard only its passive report, before registering inputs or consuming
 	// reading delivery. Explicit actions and provisional source folds still fail.
 	loading := f.page != nil && f.page.loadingSnapshot && f.owner != nil && a.current() == f.owner && f.owner.current() != nil && renderedDetailPage(f.owner.current()) == f.page && f.scene == a.fileBodyScene(f.owner, f.page) && f.token == a.fileBodyFrameToken(f.owner, f.page)
-	if (!loading && !a.fileBodyFrameValid(f)) || !f.page.bodySource.native.Owns(report.Mount) || report.ReadingVersion != f.page.bodyReadingVersion {
+	if (!loading && !a.fileBodyFrameValid(f)) || !f.page.bodySource.native.Owns(report.Mount) || report.ReadingVersion != f.page.bodyViewport.Version() {
 		if feedback.Passive(&values, f.model, report.Reading.Code.Folds) {
 			return nil
 		}
@@ -132,9 +131,7 @@ func (a *App) consumeFileBodyReport(f fileBodyFrame, report filebodyui.Report) e
 	if !a.fileBodyFrameValid(f) {
 		return nil
 	}
-	if feedback.Acknowledges(values.Delivery.Version, f.page.bodyDelivery.Version) {
-		f.page.bodyDelivery = filebodyview.Delivery{}
-	}
+	f.page.bodyViewport = f.page.bodyViewport.Acknowledge(values.Delivery.Version, feedback)
 	a.consumeDocumentFocus(report.ReaderFocusConsumed, values.ReaderFocusSerial)
 	if report.DiffSplitPercent != 0 {
 		value, err := feedback.SplitValue(&values, f.model.Options().Layout)
@@ -198,8 +195,7 @@ func (a *App) bindFileBodySource(f fileBodyFrame) {
 func (a *App) revealCommentLine(p *page, side string, number int) {
 	if after, ok := p.fileBody.CommentReading(side, number, a.fileBodyDiffOptions(p)); ok {
 		p.fileBody = p.fileBody.WithReading(after)
-		p.bodyReadingVersion++
-		p.bodyDelivery = filebodyview.Delivery{Kind: "reveal", Version: p.bodyReadingVersion}
+		p.bodyViewport = p.bodyViewport.Place(true)
 	}
 }
 

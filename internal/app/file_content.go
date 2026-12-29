@@ -8,14 +8,13 @@ import (
 	"xggit/internal/feature/clipboard"
 	"xggit/internal/filereading"
 
-	"xggit/internal/filebodyview"
 	"xggit/internal/filecontent"
 )
 
 // installFileContent replaces the page's document. Execution and snapshot
 // ports validate the original target before they call it.
 func (a *App) installFileContent(p *page, v *filecontent.Content) {
-	p.bodyDelivery = filebodyview.Delivery{}
+	p.bodyViewport = p.bodyViewport.Detached()
 	plan := body.PlanInstallation(v, p.SinglePath(), p.Side())
 	var instance uint64
 	if plan.Outline {
@@ -44,8 +43,7 @@ func (a *App) installFileContent(p *page, v *filecontent.Content) {
 	if after, reveal, consume := p.fileBody.SourceLine(p.notes.Line(), func() filereading.DiffOptions { return a.fileBodyDiffOptions(p) }); consume {
 		if reveal {
 			p.fileBody = p.fileBody.WithReading(after)
-			p.bodyReadingVersion++
-			p.bodyDelivery = filebodyview.Delivery{Kind: "reveal", Version: p.bodyReadingVersion}
+			p.bodyViewport = p.bodyViewport.Place(true)
 		}
 		p.installDiscussionState(p.notes.WithLine(0))
 	}

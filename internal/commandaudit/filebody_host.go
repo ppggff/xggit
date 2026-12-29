@@ -97,7 +97,7 @@ func fileBodyHostSource(r *Report, rel string, file *ast.File) {
 				"consumeFileBodyReport": {"report.Token != f.token", "!f.page.bodySource.native.Owns(report.Mount)", "!f.page.acceptsBodyPose(report)", "report.Scene != f.scene", "report.DocumentID != f.document", "!a.fileBodyFrameValid(f)", "action.Token != original", "f.requests[action.Key]", "a.ExecuteUICommand"},
 				"bindFileBodySource":    {"f.repoLifetime, f.pageLifetime", "a.fileBodyUI.Source(f.scene)"},
 				"fileBodyComponentPose": {"p.bodySource.native.Read()", "p.acceptsBodyPose(report)"},
-				"acceptsBodyPose":       {"p.bodySource.owner != p", "p.bodySourceModel != p.fileBody.Model()", "!p.bodyRepoLifetime.Current()", "!p.bodyPageLifetime.Current()", "!p.bodySource.native.Owns(report.Mount)", "report.Scene != p.bodySource.scene", "report.DocumentID != p.bodySource.document", "report.ReadingVersion != p.bodyReadingVersion", "p.fileBody.AcceptsPose(report.Reading, report.ImageX, report.ImageY)"},
+				"acceptsBodyPose":       {"p.bodySource.owner != p", "p.bodySourceModel != p.fileBody.Model()", "!p.bodyRepoLifetime.Current()", "!p.bodyPageLifetime.Current()", "!p.bodySource.native.Owns(report.Mount)", "report.Scene != p.bodySource.scene", "report.DocumentID != p.bodySource.document", "report.ReadingVersion != p.bodyViewport.Version()", "p.fileBody.AcceptsPose(report.Reading, report.ImageX, report.ImageY)"},
 				"publishFileBody":       {"if (plan.execution != nil || result.Failure == nil) && !plan.input.Matches(plan.repo, plan.resources.binding, result) {"},
 				"readSnapshotFileBody":  {"origin.execution != nil", "origin.task != nil", "!a.pageRestoreContinuationCurrent(origin)", "plan.snapshot, plan.resources = origin.snapshot, origin.resources"},
 			}
@@ -109,7 +109,7 @@ func fileBodyHostSource(r *Report, rel string, file *ast.File) {
 		}
 		if rel == "internal/app/filebody_host.go" && fn.Name.Name == "consumeFileBodyReport" {
 			guard := strings.Index(body, "!f.page.bodySource.native.Owns(report.Mount)")
-			for _, effect := range []string{"a.registerNativeInput(", "a.keyboardUI.RegisterOverlay(", "f.page.installBodyComponentPose("} {
+			for _, effect := range []string{"a.registerNativeInput(", "a.keyboardUI.RegisterOverlay(", "f.page.installBodyComponentPose(", "f.page.bodyViewport.Acknowledge("} {
 				at := strings.Index(body, effect)
 				if at >= 0 && (guard < 0 || at < guard) {
 					issue("registers input or reading before mount validation")

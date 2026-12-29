@@ -200,7 +200,7 @@ func TestReadingOverlayIdentityAcrossSidesAndFiles(t *testing.T) {
 				state.Sides[i].GoToText = fmt.Sprint(i + 1)
 			}
 			restoreBodyDiffFixture(p, state)
-			p.bodyReadingVersion++
+			p.bodyViewport = p.bodyViewport.Place(false)
 			key := pageFocusKey(p, "diff")
 			var ids []uint64
 			tt = ui.NewTester(func(c *ui.Context) {
@@ -224,7 +224,7 @@ func TestReadingOverlayIdentityAcrossSidesAndFiles(t *testing.T) {
 			state = p.fileBodyReadingValue().Diff
 			state.Sides[0].FindOpen, state.Sides[0].GoToOpen = false, false
 			restoreBodyDiffFixture(p, state)
-			p.bodyReadingVersion++
+			p.bodyViewport = p.bodyViewport.Place(false)
 			settleKeyboard(tt)
 			if len(ids) != 1 || ids[0] != rightID || a.UIState().Focus.Region != "content" {
 				t.Fatalf("closing old side replaced the new-side input identity/focus: ids=%v right=%d focus=%+v", ids, rightID, a.UIState().Focus)
@@ -298,7 +298,7 @@ func TestReadingBarsOptionsNavigationAndRestore(t *testing.T) {
 				for _, label := range []string{"查找文本", "关闭文件内查找", "区分大小写", "全词匹配", "正则表达式", "仅选中范围", "上一个匹配", "下一个匹配"} {
 					r, ok := tt.Find(a.tr(label))
 					if !ok || r.W < 12 || r.H < 12 || r.X < 0 || r.Y < 0 || r.X+r.W > 640 || r.Y+r.H > 480 {
-						t.Fatalf("%s clipped: %v found=%v error=%s focus=%+v preview=%d delivery=%+v focusRequest=%+v coreFind=%+v", label, r, ok, a.error, a.UIState().Focus, p.Preview(), p.bodyDelivery, a.readerFocus, p.fileBodyReadingValue().Code)
+						t.Fatalf("%s clipped: %v found=%v error=%s focus=%+v preview=%d delivery=%+v focusRequest=%+v coreFind=%+v", label, r, ok, a.error, a.UIState().Focus, p.Preview(), p.bodyViewport.Delivery(), a.readerFocus, p.fileBodyReadingValue().Code)
 					}
 				}
 				if err := tt.Click(a.tr("区分大小写")); err != nil {

@@ -46,8 +46,7 @@ func (a *App) restoreNavigatorContext() {
 }
 
 func captureTrail(s *session) savedTrail {
-	return navigator.CaptureTrail[*page](s.navigation.At, s.navigation.Len(), s.navigation.Index(),
-		func(v visit) *savedPage { return v.Saved },
+	return navigator.CaptureTrail(s.navigation, s.current(), departingViewport,
 		func(v visit, stop navigator.Stop[*page]) savedPage {
 			saved := pageSnapshot(stop.Page)
 			saved.Query, saved.Inputs, saved.Commit = stop.Query, nil, stop.Commit

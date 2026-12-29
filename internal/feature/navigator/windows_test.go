@@ -206,3 +206,37 @@ func TestLeavingOnlyChangesTheCurrentFrozenStop(t *testing.T) {
 		t.Fatal("damaged prior trail, forward stop or restore status")
 	}
 }
+
+func TestCaptureTrailOnlyChecksTheActiveVisit(t *testing.T) {
+	old := sampleVisit{Page: 2, Saved: &FrozenTips{Path: "previous"}}
+	mid := sampleVisit{Page: 1, Start: 3}
+	now := sampleVisit{Page: 2, Saved: &FrozenTips{Path: "current"}}
+	trail := sampleTrail{}.Push(old).Push(mid).Push(now)
+	calls := 0
+	capture := func(page int, saved *FrozenTips) *FrozenTips {
+		calls++
+		if page != 2 || saved != now.Saved {
+			t.Fatal("overwrote another visit", page, saved)
+		}
+		return &FrozenTips{Path: "placed"}
+	}
+	live := func(v sampleVisit, s Stop[int]) FrozenTips {
+		if v.Page != 1 || s.Query.Skip != 3 {
+			t.Fatal("lost live stop", v)
+		}
+		return FrozenTips{Path: "live"}
+	}
+	for _, page := range []int{2, 3, 0} {
+		out := CaptureTrail(trail, page, capture, live)
+		want := "current"
+		if page == 2 {
+			want = "placed"
+		}
+		if len(out.Visits) != 3 || out.Index != 2 || out.Visits[0].Path != "previous" || out.Visits[1].Path != "live" || out.Visits[2].Path != want || trail.At(2).Saved != now.Saved {
+			t.Fatal("wrong active visit or mutated original", out)
+		}
+	}
+	if calls != 1 || CaptureTrail(sampleTrail{}, 2, capture, live).Visits != nil {
+		t.Fatal("unexpected capture", calls)
+	}
+}

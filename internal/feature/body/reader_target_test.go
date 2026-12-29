@@ -74,11 +74,11 @@ func TestReaderObservationOrderDetachedCursorAndDelivery(t *testing.T) {
 	if _, ok := (*UIContentState)(nil).Observed("page", "source", "new", "token"); ok {
 		t.Fatal("absent document")
 	}
-	if v, d, f := (ReaderUpdate{FocusText: true, Reveal: true}).PageDelivery(3); v != 4 || d.Kind != "reveal" || d.Version != 4 || f != "body" {
-		t.Fatal(v, d, f)
+	if v, f := (ReaderUpdate{FocusText: true, Reveal: true}).PageDelivery(Viewport{version: 3}); v.Version() != 4 || v.Delivery().Kind != "reveal" || v.Delivery().Version != 4 || f != "body" {
+		t.Fatal(v, f)
 	}
-	if v, d, f := (ReaderUpdate{Focus: "find"}).PageDelivery(6); v != 7 || d.Kind != "" || f != "find" {
-		t.Fatal(v, d, f)
+	if v, f := (ReaderUpdate{Focus: "find"}).PageDelivery(Viewport{version: 6}); v.Version() != 7 || v.Delivery().Kind != "" || f != "find" {
+		t.Fatal(v, f)
 	}
 	r := ReaderRequest{Mode: "find", Source: "original"}
 	bound := r.Bound("s", "p", "resolved", "doc")

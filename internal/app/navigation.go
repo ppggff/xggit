@@ -32,7 +32,7 @@ func departingViewport(p *page, saved *savedPage) *savedPage {
 	if !ok {
 		return saved
 	}
-	docs, moved := prior.AtViewport(p.fileBody)
+	docs, moved := prior.AtViewport(p.fileBody, p.bodyViewport, p.bodySurface())
 	if !moved {
 		return saved
 	}

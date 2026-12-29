@@ -69,6 +69,7 @@ func DecodeBodyPage(v *workspacesnapshot.AppSavedPage) (out Saved) {
 // Trust is checked only when installing a newly read document.
 type Documents struct {
 	SourceDigest, DiffDigest string
+	PendingReveal            string
 	Code                     *stdreader.ReadingState
 	Diff                     *stdreader.DiffReadingState
 }
@@ -100,12 +101,14 @@ func DecodeBodyReading(v *workspacesnapshot.AppPageReading) (out Preview) {
 
 func EncodeVerifiedDocuments(v Documents, out *workspacesnapshot.AppPageReading) {
 	out.SourceDigest, out.DiffDigest = v.SourceDigest, v.DiffDigest
+	out.PendingReveal = v.PendingReveal
 	out.Code = workspacecodec.Pointer(v.Code, workspacecodec.EncodeReadingState)
 	out.Diff = workspacecodec.Pointer(v.Diff, workspacecodec.EncodeDiffReadingState)
 }
 
 func DecodeVerifiedDocuments(v *workspacesnapshot.AppPageReading) (out Documents) {
 	out.SourceDigest, out.DiffDigest = v.SourceDigest, v.DiffDigest
+	out.PendingReveal = v.PendingReveal
 	out.Code = workspacecodec.Pointer(v.Code, workspacecodec.DecodeReadingState)
 	out.Diff = workspacecodec.Pointer(v.Diff, workspacecodec.DecodeDiffReadingState)
 	return out

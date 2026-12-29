@@ -23,8 +23,7 @@ func installBodyFixtureDocument(p *page, document filebodyview.Document, hasSour
 	}
 	p.fileBody = p.fileBody.WithModel(model).WithReading(reading)
 	p.bodyDocumentVersion++
-	p.bodyReadingVersion++
-	p.bodyDelivery = filebodyview.Delivery{}
+	p.bodyViewport = p.bodyViewport.Place(false)
 }
 func setBodySourceFixture(p *page, state *stdreader.State) {
 	document := p.bodyDocumentValue()
@@ -126,15 +125,13 @@ func restoreBodySourceFixture(p *page, value stdreader.ReadingState) {
 	reading := p.fileBody.Reading()
 	reading.Code = value
 	p.fileBody = p.fileBody.WithReading(reading)
-	p.bodyReadingVersion++
-	p.bodyDelivery = filebodyview.Delivery{}
+	p.bodyViewport = p.bodyViewport.Place(false)
 }
 func restoreBodyDiffFixture(p *page, value stdreader.DiffReadingState) {
 	reading := p.fileBody.Reading()
 	reading.Diff = value
 	p.fileBody = p.fileBody.WithReading(reading)
-	p.bodyReadingVersion++
-	p.bodyDelivery = filebodyview.Delivery{}
+	p.bodyViewport = p.bodyViewport.Place(false)
 }
 func bodySideForTest(a *App, p *page) editor.DiffSide {
 	if a.prefs.Layout == 0 && p.fileBodyReadingValue().Diff.OldActive {

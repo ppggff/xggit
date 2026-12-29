@@ -5,7 +5,6 @@ import (
 	"xggit/internal/readingcontrol"
 
 	"xggit/internal/cmdkernel"
-	"xggit/internal/filebodyview"
 	"xggit/internal/gitread"
 	"xggit/internal/pagekind"
 )
@@ -81,17 +80,12 @@ func (t ReaderTarget) TextIdentity(run, scene, source, identity, lifetime string
 }
 
 // A focus request for a page concerns its body, never an adjacent input.
-func (u ReaderUpdate) PageDelivery(version uint64) (uint64, filebodyview.Delivery, string) {
-	version++
-	var delivery filebodyview.Delivery
-	if u.Reveal {
-		delivery = filebodyview.Delivery{Kind: "reveal", Version: version}
-	}
+func (u ReaderUpdate) PageDelivery(v Viewport) (Viewport, string) {
 	focus := u.Focus
 	if u.FocusText {
 		focus = "body"
 	}
-	return version, delivery, focus
+	return v.Place(u.Reveal), focus
 }
 
 // Bound uses the resolved source (including a default requested by an

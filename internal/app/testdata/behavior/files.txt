@@ -3595,6 +3595,8 @@ state
 +       "currentHunk": 1,
 +       "insideHunk": true,
 saved
+@ .Sessions[0].Trail.Visits[1].Reading
++        "PendingReveal": "new",
 @ .Sessions[0].Trail.Visits[1].Reading.Diff.Sides[1]
 -           "Selections": null,
 @ .Sessions[0].Trail.Visits[1].Reading.Diff.Sides[1]
@@ -3604,6 +3606,8 @@ saved
 +             "Head": 223
 +            }
 +           ],
+@ .Sessions[0].Pages[1].Reading
++       "PendingReveal": "new",
 @ .Sessions[0].Pages[1].Reading.Diff.Sides[1]
 -          "Selections": null,
 @ .Sessions[0].Pages[1].Reading.Diff.Sides[1]
@@ -3884,6 +3888,8 @@ state
 @ .jobs[30]
 +    "generation": 6,
 saved
+@ .Sessions[0].Trail.Visits[1].Reading
+-        "PendingReveal": "new",
 @ .Sessions[0].Trail.Visits[1].Reading.Diff.Sides[1]
 -           "Selections": [
 -            {
@@ -3901,6 +3907,8 @@ saved
 -       "Side": 0,
 @ .Sessions[0].Trail.Visits[1]
 +       "Side": 1,
+@ .Sessions[0].Pages[1].Reading
+-       "PendingReveal": "new",
 @ .Sessions[0].Pages[1].Reading.Diff.Sides[1]
 -          "Selections": [
 -           {
@@ -13993,6 +14001,7 @@ saved
 +       "AppliedSearch": "",
 +       "AppliedSearchRegexp": false,
 +       "Reading": {
++        "PendingReveal": "source",
 +        "ImageX": 0,
 +        "ImageY": 0,
 +        "InfoX": 0,
@@ -14173,6 +14182,7 @@ saved
 +       "SearchRecordsFilter": ""
 +      },
 +      "Reading": {
++       "PendingReveal": "source",
 +       "ImageX": 0,
 +       "ImageY": 0,
 +       "InfoX": 0,
@@ -15811,6 +15821,8 @@ state
 @ .commands[235]
 +    "disabledReason": "请等待读取完成",
 saved
+@ .Sessions[0].Trail.Visits[5].Reading
+-        "PendingReveal": "source",
 @ .Sessions[0].Trail.Visits[5].Reading
 -        "Code": {
 -         "Selections": [
@@ -33256,6 +33268,7 @@ saved
 +        "SearchRecordsFilter": ""
 +       },
 +       "Reading": {
++        "PendingReveal": "source",
 +        "ImageX": 0,
 +        "ImageY": 0,
 +        "InfoX": 0,
@@ -35357,6 +35370,7 @@ saved
 -       "SearchRecordsFilter": ""
 -      },
 -      "Reading": {
+-       "PendingReveal": "source",
 -       "ImageX": 0,
 -       "ImageY": 0,
 -       "InfoX": 0,

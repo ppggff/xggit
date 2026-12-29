@@ -62,7 +62,7 @@ func TestFileBodyIndependentArtifactAndWorktreeSnapshotContinuation(t *testing.T
 			if !q.hasSource() || !bytes.Equal(q.fileBody.Raw(), want) || bodyTextForTest(t, q, "source") != string(want) || q.fileJob.Result != "ok" {
 				t.Fatal("installed identity did not continue actual body", q.fileJob.Result, q.fileJob.Err, a.error)
 			}
-			if q.restoring() || q.fileJob.Command != nil || a.commands.Len() != count || q.bodyDelivery.Kind != "" {
+			if q.restoring() || q.fileJob.Command != nil || a.commands.Len() != count || q.bodyViewport.Delivery().Kind != "" {
 				t.Fatal("snapshot continuation replayed a command or navigation")
 			}
 			if kind == "artifact" {

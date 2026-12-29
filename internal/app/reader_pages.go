@@ -57,7 +57,7 @@ func (h *bodyHost) InstallReader(r body.ReaderRequest, u body.ReaderUpdate) {
 	case "page":
 		p := m.page
 		p.fileBody = p.fileBody.WithReading(u.Pose)
-		p.bodyReadingVersion, p.bodyDelivery, u.Focus = u.PageDelivery(p.bodyReadingVersion)
+		p.bodyViewport, u.Focus = u.PageDelivery(p.bodyViewport)
 	case "diagnostic":
 		a.installDiagnosticReading(u.Reading, u.Reveal, u.FocusText)
 	case "definition", "command-output":

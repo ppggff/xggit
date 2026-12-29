@@ -108,7 +108,7 @@ func TestFileBodyUIRealSSHReadingArtifactFailureCancelAndSnapshot(t *testing.T) 
 	for q.primaryJob.Busy || q.fileJob.Busy {
 		fileSelectionApply(t, queue)
 	}
-	if !q.hasSource() || !bytes.Equal(want, q.fileBody.Raw()) || a.commands.Len() != count || q.fileJob.Command != nil || q.bodyDelivery.Kind != "" {
+	if !q.hasSource() || !bytes.Equal(want, q.fileBody.Raw()) || a.commands.Len() != count || q.fileJob.Command != nil || q.bodyViewport.Delivery().Kind != "" {
 		t.Fatal("remote direct snapshot lost bound body or replayed action", q.fileJob.Err, a.error)
 	}
 	t.Log("headless SDK body + owned real OpenSSH/native Git: source Find/GoTo, actual artifact failure, cancellation/late-result rejection/PID release, independent snapshot continuation; original fixture fingerprint retained")

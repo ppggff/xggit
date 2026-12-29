@@ -60,33 +60,57 @@ func Presentations(before, after feature.PresentationSummary) (cmdkernel.Target,
 
 func (u Update) ChangesPreview(current int) bool { return u.Show && u.Preview != current }
 
-// Delivery follows the original order. The host has already archived and
-// invalidated the old placement when the preview changes.
-func (u Update) Delivery(version uint64, pending filebodyview.Delivery) (uint64, filebodyview.Delivery) {
-	if u.Reveal {
-		version++
-		pending = filebodyview.Delivery{Kind: "reveal", Version: version}
-	}
-	if u.Configure {
-		from := version
-		version++
-		pending = filebodyview.Delivery{}
-		if u.Edge != "" {
-			pending = filebodyview.Delivery{Kind: "expand", FromVersion: from, Version: version, Region: u.Region, Direction: u.Direction, Edge: u.Edge}
-		}
-	}
-	return version, pending
+// Viewport is the native half of one document's placement. Every replacement
+// invalidates reports from the preceding reading. Only an outstanding reveal
+// may cross a checkpoint, never a frame version, focus or expansion gesture.
+type Viewport struct {
+	version  uint64
+	delivery filebodyview.Delivery
 }
 
-// Placement is consumed only when a file target requests a new position.
-// Repositioning without a reveal invalidates any older queued expansion.
-func ReadingDelivery(pos filereading.Position, version uint64) (uint64, filebodyview.Delivery, bool) {
+func (v Viewport) Version() uint64                 { return v.version }
+func (v Viewport) Delivery() filebodyview.Delivery { return v.delivery }
+
+func (v Viewport) Detached() Viewport {
+	return Viewport{version: v.version}
+}
+
+// Place supersedes the previous placement, even if both select the same caret.
+func (v Viewport) Place(reveal bool) Viewport {
+	next := Viewport{version: v.version + 1}
+	if reveal {
+		next.delivery = filebodyview.Delivery{Kind: "reveal", Version: next.version}
+	}
+	return next
+}
+
+// Acknowledge consumes the placement only for the frame that displayed it.
+// An action within that frame may already have installed a newer request.
+func (v Viewport) Acknowledge(sent uint64, feedback Feedback) Viewport {
+	if feedback.Acknowledges(sent, v.delivery.Version) {
+		return v.Detached()
+	}
+	return v
+}
+
+func (u Update) Delivery(v Viewport) Viewport {
+	if u.Reveal {
+		v = v.Place(true)
+	}
+	if u.Configure {
+		from := v.version
+		v = v.Place(false)
+		if u.Edge != "" {
+			v.delivery = filebodyview.Delivery{Kind: "expand", FromVersion: from, Version: v.version, Region: u.Region, Direction: u.Direction, Edge: u.Edge}
+		}
+	}
+	return v
+}
+
+// Opening the same reader without a line does not replace its position.
+func (v Viewport) ReadingDelivery(pos filereading.Position) (Viewport, bool) {
 	if !pos.Reposition {
-		return version, filebodyview.Delivery{}, false
+		return v, false
 	}
-	version++
-	if pos.Reveal {
-		return version, filebodyview.Delivery{Kind: "reveal", Version: version}, true
-	}
-	return version, filebodyview.Delivery{}, true
+	return v.Place(pos.Reveal), true
 }

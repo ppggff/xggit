@@ -134,11 +134,11 @@ var pageParts = map[string]map[string][]string{
 		"filebody_result.go:installFileBodyResult":         {"p.fileBody.WithArtifactRead"},
 		"markdown_host.go:consumeMarkdownReport":           {"p.fileBody.Scrolled"},
 
-		"reader_pages.go:InstallReader":                           {"p.fileBody.WithReading"},
-		"page_reading_options.go:installEditorOverride":           {"p.fileBody.WithContext"},
-		"body_pages.go:installReadingPosition":                    {"dest.fileBody.WithReading"},
-		"body_checkpoint.go:installBodyPage":                      {"p.fileBody.Restored"},
-		"body_checkpoint.go:restoreReadingPreview":                {"p.fileBody.RestoredReading"},
+		"reader_pages.go:InstallReader":                 {"p.fileBody.WithReading"},
+		"page_reading_options.go:installEditorOverride": {"p.fileBody.WithContext"},
+		"body_pages.go:installReadingPosition":          {"dest.fileBody.WithReading"},
+		"body_checkpoint.go:installBodyPage":            {"p.fileBody.Restored"},
+
 		"working_comment_locations.go:openWorkingCommentLocation": {"q.fileBody.WithFull"},
 		"body_checkpoint.go:installBodyReading":                   {"p.fileBody.At"},
 		"body_checkpoint.go:installImageScale":                    {"p.fileBody.WithZoom"},
@@ -471,6 +471,11 @@ func pagePartSource(r *Report, rel string, file *ast.File) {
 							if step := pageInstallations[method.Name.Name]; step.where == where && field == step.field {
 								continue // The entire body is checked at the declaration.
 							}
+						}
+						// Only the checked file checkpoint can install a restored pair.
+						// Both values must come from, and return to, the same reader.
+						if field == ".fileBody" && where == "body_checkpoint.go:restoreReadingPreview" && nodePublicationText(x) == "p.fileBody, p.bodyViewport = p.fileBody.RestoredReading(v.bodyFields(), target, now, view, p.bodyViewport)" {
+							continue
 						}
 						// Row delivery returns the immutable history and its native
 						// reveal requests together. Both must come from the receiving page.

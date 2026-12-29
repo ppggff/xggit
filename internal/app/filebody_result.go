@@ -9,7 +9,6 @@ import (
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/feature/body"
-	"xggit/internal/filebodyview"
 
 	"xggit/internal/gitread"
 	"xggit/internal/readtarget"
@@ -97,8 +96,7 @@ func (a *App) installFileBodyResult(plan *fileBodyRead, result body.Result) {
 	} else {
 		p.fileBody = p.fileBody.WithArtifactRead(result)
 		p.bodyDocumentVersion++
-		p.bodyReadingVersion++
-		p.bodyDelivery = filebodyview.Delivery{}
+		p.bodyViewport = p.bodyViewport.Place(false)
 		restoreReadingPreview(p)
 	}
 }

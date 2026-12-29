@@ -13,16 +13,18 @@ func OrderedDrafts(drafts map[string]collaboration.Draft, filter string) []colla
 			items = append(items, d)
 		}
 	}
-	slices.SortFunc(items, func(a, b collaboration.Draft) int {
-		if a.Updated > b.Updated {
-			return -1
-		}
-		if a.Updated < b.Updated {
-			return 1
-		}
-		return strings.Compare(a.ID, b.ID)
-	})
+	slices.SortFunc(items, compareDrafts)
 	return items
+}
+
+func compareDrafts(a, b collaboration.Draft) int {
+	if a.Updated > b.Updated {
+		return -1
+	}
+	if a.Updated < b.Updated {
+		return 1
+	}
+	return strings.Compare(a.ID, b.ID)
 }
 
 // GrantSummary excludes stored verifiers. Older grants still use Space to

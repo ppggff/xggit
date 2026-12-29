@@ -80,9 +80,9 @@ func TestOutlineUsesCurrentComponentAndSourceIdentity(t *testing.T) {
 	v.SourceDigest = "old"
 	state := New().WithModel(textModel(t)).WithOutline(NewOutline(&filecontent.Outline{}, 34))
 	site := CheckpointTarget{Revision: "WORKTREE"}
-	stale := state.RestoredReading(v, site, site, "new", "", false)
-	live := state.RestoredReading(v, site, site, "new", "", true)
-	same := state.RestoredReading(v, site, site, "old", "", false)
+	stale, _ := state.RestoredReading(v, site, site, RestoreView{SourceDigest: "new", LiveViewport: false, Surface: "source"}, Viewport{})
+	live, _ := state.RestoredReading(v, site, site, RestoreView{SourceDigest: "new", LiveViewport: true, Surface: "source"}, Viewport{})
+	same, _ := state.RestoredReading(v, site, site, RestoreView{SourceDigest: "old", LiveViewport: false, Surface: "source"}, Viewport{})
 	if stale.Preview().MarkdownY != 0 || live.Preview().MarkdownY != 9 || same.Preview().MarkdownY != 9 || stale.Preview().TOCFilter != "typed" {
 		t.Fatal("viewport policy")
 	}

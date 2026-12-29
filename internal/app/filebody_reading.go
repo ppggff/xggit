@@ -27,7 +27,7 @@ func (p *page) fileBodyComponentPose() (filebodyui.Report, bool) {
 }
 
 func (p *page) acceptsBodyPose(report filebodyui.Report) bool {
-	if p.bodySource.owner != p || p.bodySourceModel != p.fileBody.Model() || !p.bodyRepoLifetime.Current() || !p.bodyPageLifetime.Current() || !p.bodySource.native.Owns(report.Mount) || report.Scene != p.bodySource.scene || report.DocumentID != p.bodySource.document || report.ReadingVersion != p.bodyReadingVersion {
+	if p.bodySource.owner != p || p.bodySourceModel != p.fileBody.Model() || !p.bodyRepoLifetime.Current() || !p.bodyPageLifetime.Current() || !p.bodySource.native.Owns(report.Mount) || report.Scene != p.bodySource.scene || report.DocumentID != p.bodySource.document || report.ReadingVersion != p.bodyViewport.Version() {
 		return false
 	}
 	return p.fileBody.AcceptsPose(report.Reading, report.ImageX, report.ImageY)

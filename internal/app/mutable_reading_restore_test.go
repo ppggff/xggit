@@ -56,16 +56,7 @@ func TestMutableReadingThroughWorkspaceRestore(t *testing.T) {
 				p.fileBody = p.fileBody.WithReading(pose)
 				p.installPageState(p.WithPreview(2))
 				p.fileBody = p.fileBody.WithPanel(true, "saved filter", p.fileBody.Outline().Target()).Scrolled(p.fileBody.Outline().X(), 450, false)
-				a.captureSessions()
-				data, err := json.Marshal(checkpoints.session.Encoded(a.prefs.OpenSessions[0]))
-				if err != nil {
-					t.Fatal(err)
-				}
-				var wire workspacesnapshot.AppSavedSession
-				if err = json.Unmarshal(data, &wire); err != nil {
-					t.Fatal(err)
-				}
-				saved := checkpoints.session.Decoded(wire)
+				saved := roundTripViewerSession(t, a)
 				if change == "legacy" { // Round-trip the v2 reading fields known to the previous build.
 					reading := saved.Pages[saved.Active].Reading
 					reading.SourceDigest, reading.DiffDigest = "", ""
@@ -90,33 +81,7 @@ func TestMutableReadingThroughWorkspaceRestore(t *testing.T) {
 					creationGit(t, dir, "add", "README.md")
 					write(first)
 				}
-				repo, err := gitread.Open(t.Context(), dir)
-				if err != nil {
-					t.Fatal(err)
-				}
-				queue := make(chan func(), 100)
-				b := &App{prefs: defaults(), actions: operation.New(), startup: startupState{}.WithSessions([]savedSession{saved}), uiPost: func(fn func()) { queue <- fn }}
-				s := &session{repo: repo, pages: workspacenav.Of(newPage(repo, "history", "history"))}
-				b.sessions = workspacenav.Of(s)
-				b.refreshTheme()
-				t.Cleanup(s.stop)
-				b.restoreSession(s)
-				q := s.current()
-				b.readRestoredPage(s, q)
-				deadline := time.After(10 * time.Second)
-				for q.primaryJob.Busy || q.detailJob.Busy || q.fileJob.Busy {
-					checkpoint := pageSnapshot(q)
-					original := saved.Pages[saved.Active].Reading
-					if checkpoint.Reading == nil || checkpoint.Reading.SourceDigest != original.SourceDigest || checkpoint.Reading.DiffDigest != original.DiffDigest {
-						t.Fatal("checkpoint lost or relabelled pending reading")
-					}
-					select {
-					case fn := <-queue:
-						fn()
-					case <-deadline:
-						t.Fatal("restore timed out")
-					}
-				}
+				b, q := reopenViewerSession(t, dir, saved)
 				if string(q.fileBody.Raw()) != next || q.ID() != p.ID() || b.commands.Len() != 0 {
 					t.Fatalf("restore target: %s/%q %s", q.Scope(), q.fileBody.Raw(), b.error)
 				}
@@ -148,4 +113,50 @@ func TestMutableReadingThroughWorkspaceRestore(t *testing.T) {
 			})
 		}
 	}
+}
+
+func roundTripViewerSession(t *testing.T, a *App) savedSession {
+	t.Helper()
+	a.captureSessions()
+	data, err := json.Marshal(checkpoints.session.Encoded(a.prefs.OpenSessions[0]))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var wire workspacesnapshot.AppSavedSession
+	if err = json.Unmarshal(data, &wire); err != nil {
+		t.Fatal(err)
+	}
+	return checkpoints.session.Decoded(wire)
+}
+
+func reopenViewerSession(t *testing.T, dir string, saved savedSession) (*App, *page) {
+	t.Helper()
+	repo, err := gitread.Open(t.Context(), dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	queue := make(chan func(), 100)
+	b := &App{prefs: defaults(), actions: operation.New(), startup: startupState{}.WithSessions([]savedSession{saved}), uiPost: func(fn func()) { queue <- fn }}
+	s := &session{repo: repo, pages: workspacenav.Of(newPage(repo, "history", "history"))}
+	b.sessions = workspacenav.Of(s)
+	b.refreshTheme()
+	t.Cleanup(s.stop)
+	b.restoreSession(s)
+	q := s.current()
+	b.readRestoredPage(s, q)
+	deadline := time.After(10 * time.Second)
+	for q.primaryJob.Busy || q.detailJob.Busy || q.fileJob.Busy {
+		checkpoint := pageSnapshot(q)
+		original := saved.Pages[saved.Active].Reading
+		if checkpoint.Reading == nil || checkpoint.Reading.SourceDigest != original.SourceDigest || checkpoint.Reading.DiffDigest != original.DiffDigest || checkpoint.Reading.PendingReveal != original.PendingReveal {
+			t.Fatal("checkpoint lost or relabelled pending reading")
+		}
+		select {
+		case fn := <-queue:
+			fn()
+		case <-deadline:
+			t.Fatal("restore timed out")
+		}
+	}
+	return b, q
 }

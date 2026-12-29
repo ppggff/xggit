@@ -512,6 +512,7 @@ type AppListFind struct {
 type AppPageReading struct {
 	SourceDigest         string            `json:",omitempty"`
 	DiffDigest           string            `json:",omitempty"`
+	PendingReveal        string            `json:",omitempty"`
 	DiffSplitPercent     float32           `json:",omitempty"`
 	TagX                 float32           `json:",omitempty"`
 	TagY                 float32           `json:",omitempty"`

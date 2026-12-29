@@ -124,8 +124,8 @@ func TestFileBodyRemountDoesNotReplayConsumedFocusOrNavigation(t *testing.T) {
 	themeRun(t, a, "content.goto.apply", textExample{Target: "source"})
 	settleKeyboard(tt)
 	original := p.fileBodyReadingValue().Code
-	if original.Y <= 0 || p.bodyDelivery.Kind != "" || a.readerFocus.Kind != "" {
-		t.Fatal("native publication not consumed", original.Y, p.bodyDelivery, a.readerFocus)
+	if original.Y <= 0 || p.bodyViewport.Delivery().Kind != "" || a.readerFocus.Kind != "" {
+		t.Fatal("native publication not consumed", original.Y, p.bodyViewport.Delivery(), a.readerFocus)
 	}
 	count := a.commands.Len()
 	shown = false
@@ -164,7 +164,7 @@ func TestFileBodyRemountDoesNotReplayConsumedFocusOrNavigation(t *testing.T) {
 	setBodySourceFixture(q, textCode("fixture.txt", []byte(p.bodyDocumentValue().Values().Source)))
 	installFileBodyFixture(q)
 	restoreReadingPreview(q)
-	if q.bodyDelivery.Kind != "" || !reflect.DeepEqual(q.fileBodyReadingValue().Code.Selections, after.Selections) {
+	if q.bodyViewport.Delivery().Kind != "" || !reflect.DeepEqual(q.fileBodyReadingValue().Code.Selections, after.Selections) {
 		t.Fatal("snapshot installs user request")
 	}
 }
@@ -225,8 +225,8 @@ func TestFileBodyCoalescedDraftPublishesActualPrefix(t *testing.T) {
 	if a.commands.Len() != before+1 || result.Status == "completed" || result.Status == "rejected" || len(result.Receipts) != 1 || reading.GoToText != "invalid new draft" || !reading.GoToOpen {
 		t.Fatal("failed trailing action discarded published raw prefix", result.Status, reading)
 	}
-	if a.readerFocus != focusBefore || p.bodyDelivery.Kind != "" {
-		t.Fatal("failed goto requested focus or viewport navigation", a.readerFocus, p.bodyDelivery)
+	if a.readerFocus != focusBefore || p.bodyViewport.Delivery().Kind != "" {
+		t.Fatal("failed goto requested focus or viewport navigation", a.readerFocus, p.bodyViewport.Delivery())
 	}
 }
 
@@ -449,7 +449,9 @@ func TestFileBodyCompareWorkingMountLifetime(t *testing.T) {
 func TestCurrentRendererFailureDelivery(t *testing.T) {
 	a, p, wait := readingFixture(t)
 	p.installPageState(p.WithPreview(1))
-	p.bodyReadingVersion = 7
+	for range 7 {
+		p.bodyViewport = p.bodyViewport.Place(false)
+	}
 	a.fileBodyUI = filebodyui.New()
 	var got filebodyui.Report
 	var frame fileBodyFrame
@@ -476,7 +478,7 @@ func TestCurrentRendererFailureDelivery(t *testing.T) {
 		accepted = a.consumeFileBodyReport(f, got)
 	}, 700, 500)
 	if accepted == nil || accepted.Error() != got.Error {
-		t.Fatalf("swallowed current renderer error %q, report version=%d page version=%d", got.Error, got.ReadingVersion, p.bodyReadingVersion)
+		t.Fatalf("swallowed current renderer error %q, report version=%d page version=%d", got.Error, got.ReadingVersion, p.bodyViewport.Version())
 	}
 	readRun(t, a, wait, "todo.open", cmdexec.Address{Page: p.ID()})
 	if err := a.consumeFileBodyReport(frame, got); err != nil {
@@ -542,6 +544,18 @@ func TestFileBodyReportKeepsPageAndReaderBoundTogether(t *testing.T) {
 	var f fileBodyFrame
 	var original filebodyui.Report
 	_ = ui.NewTester(func(c *ui.Context) {
+		// An accepted caret has no native owner until both the session
+		// and the installed document generation are available.
+		waiting := &page{repo: p.repo, fileBody: p.fileBody, bodyViewport: p.bodyViewport}
+		for _, pending := range []struct {
+			owner *session
+			page  *page
+		}{{nil, p}, {s, waiting}} {
+			frame, err := a.projectFileBodySurface(c, pending.owner, pending.page)
+			if err == nil || len(frame.readers) != 0 || len(frame.requests) != 0 {
+				t.Fatal("unverified reader produced a usable mount")
+			}
+		}
 		var err error
 		f, err = a.projectFileBodySurface(c, s, p)
 		if err != nil {

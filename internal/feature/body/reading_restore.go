@@ -46,6 +46,7 @@ type SavedReading struct {
 
 func (v SavedReading) WithPending(saved SavedReading) SavedReading {
 	v.SourceDigest, v.DiffDigest = saved.SourceDigest, saved.DiffDigest
+	v.PendingReveal = saved.PendingReveal
 	v.Code = nil
 	if saved.Code != nil {
 		r := readingcontrol.CloneReading(*saved.Code)
@@ -89,11 +90,23 @@ func (v SavedReading) WithoutFile() SavedReading {
 	v.TOCOpen, v.TOCFilter = false, ""
 	return v
 }
-func (s State) RestoredReading(v SavedReading, saved, now CheckpointTarget, sourceDigest, diffDigest string, live bool) State {
+
+// RestoreView describes the document that was actually installed. LiveViewport
+// is only true for an external refresh of the foreground reader.
+type RestoreView struct {
+	SourceDigest, DiffDigest string
+	Surface                  string
+	LiveViewport             bool
+}
+
+// RestoredReading installs the reading and its delivery in one transition.
+// A stale caret may never become a pending native operation on a new document.
+func (s State) RestoredReading(v SavedReading, saved, now CheckpointTarget, view RestoreView, viewport Viewport) (State, Viewport) {
+	reveal := false
 	sameRevision := saved.Revision == "" || saved.Revision == now.Revision
-	sourceMatches := sameRevision && (!readtarget.Mutable(now.Revision) || sourceDigest != "" && sourceDigest == v.SourceDigest)
+	sourceMatches := sameRevision && (!readtarget.Mutable(now.Revision) || view.SourceDigest != "" && view.SourceDigest == v.SourceDigest)
 	if s.Model() != nil {
-		document := SavedDocument{StaleSource: !sourceMatches, StaleDiff: readtarget.MutableComparison(now.Target.Comparison, now.Target.Scope) && (diffDigest == "" || diffDigest != v.DiffDigest), LiveViewport: live}
+		document := SavedDocument{StaleSource: !sourceMatches, StaleDiff: readtarget.MutableComparison(now.Target.Comparison, now.Target.Scope) && (view.DiffDigest == "" || view.DiffDigest != v.DiffDigest), LiveViewport: view.LiveViewport}
 		if s.Model().HasSource() {
 			document.Code = v.Code
 		}
@@ -101,15 +114,24 @@ func (s State) RestoredReading(v SavedReading, saved, now CheckpointTarget, sour
 			document.Diff = v.Diff
 		}
 		s = s.WithSavedDocument(document)
+		// A changed document must never inherit an outstanding request,
+		// including when a live refresh retains its old scroll coordinates.
+		if v.pending(s, view.Surface) {
+			if v.PendingReveal == "source" {
+				reveal = !document.StaleSource && document.Code != nil && view.SourceDigest == v.SourceDigest
+			} else {
+				reveal = !document.StaleDiff && document.Diff != nil && view.DiffDigest == v.DiffDigest
+			}
+		}
 	}
 	if s.Outline() != nil {
 		x, y := v.MarkdownX, v.MarkdownY
-		if !sourceMatches && !live {
+		if !sourceMatches && !view.LiveViewport {
 			x, y = 0, 0
 		}
 		s = s.RestoredPanel(v.TOCOpen, v.TOCFilter, x, y, v.DiagramModes)
 	}
-	return s
+	return s, viewport.Place(reveal)
 }
 func (s State) RestorablePreview(mode int, path string, markdown bool) bool {
 	switch mode {

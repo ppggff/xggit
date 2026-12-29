@@ -56,7 +56,6 @@ import (
 	"xggit/internal/feature/versions"
 	"xggit/internal/feature/workspace"
 	"xggit/internal/filebodyui"
-	"xggit/internal/filebodyview"
 	"xggit/internal/filecontent"
 	"xggit/internal/filereading"
 	"xggit/internal/filetreeui"
@@ -266,8 +265,7 @@ type page struct {
 	fileBody body.State
 
 	bodyDocumentVersion                uint64
-	bodyReadingVersion                 uint64
-	bodyDelivery                       filebodyview.Delivery
+	bodyViewport                       body.Viewport
 	bodySource                         pageSource[filebodyui.Source]
 	bodyRepoLifetime, bodyPageLifetime workspacenav.Lifetime
 	bodySourceModel                    *filereading.Model

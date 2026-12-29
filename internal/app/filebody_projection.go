@@ -48,7 +48,7 @@ func (a *App) fileBodyScene(owner *session, p *page) string {
 	return a.pageMountScene("file-body", owner, detailMountPage(p))
 }
 func (a *App) fileBodyFrameToken(owner *session, p *page) string {
-	return cmdkernel.Key([]any{a.fileBodyScene(owner, p), a.fileBodyDocumentIdentity(p), p.bodyReadingVersion, p.Preview(), p.fileBody.Zoom(), p.fileBody.Fit(), p.loadingSnapshot, p.fileJob.Seq, p.fileJob.Busy, p.detailJob.Seq, p.detailJob.Busy, p.primaryJob.Seq, p.primaryJob.Busy, a.readerFocus, a.prefs.Font, a.prefs.FontSize, a.prefs.Typefaces["diff"], a.prefs.Typefaces["source"], a.prefs.TabSize, a.effectiveReadingOptions(p), a.tabLayouts[p.Kind()].DiffSplit, a.prefs.DiffMarkerPosition, a.pageDiffContext(p)})
+	return cmdkernel.Key([]any{a.fileBodyScene(owner, p), a.fileBodyDocumentIdentity(p), p.bodyViewport.Version(), p.Preview(), p.fileBody.Zoom(), p.fileBody.Fit(), p.loadingSnapshot, p.fileJob.Seq, p.fileJob.Busy, p.detailJob.Seq, p.detailJob.Busy, p.primaryJob.Seq, p.primaryJob.Busy, a.readerFocus, a.prefs.Font, a.prefs.FontSize, a.prefs.Typefaces["diff"], a.prefs.Typefaces["source"], a.prefs.TabSize, a.effectiveReadingOptions(p), a.tabLayouts[p.Kind()].DiffSplit, a.prefs.DiffMarkerPosition, a.pageDiffContext(p)})
 }
 func (a *App) fileBodyFrameValid(frame fileBodyFrame) bool {
 	return !a.closing && frame.owner != nil && frame.page != nil && a.current() == frame.owner && frame.owner.current() == frame.page && frame.preview == frame.page.Preview() && frame.scene == a.fileBodyScene(frame.owner, frame.page) && frame.guard.Matches(a.liveHistoryGuard(frame.owner, frame.page)) && frame.document == a.fileBodyDocumentIdentity(frame.page) && frame.token == a.fileBodyFrameToken(frame.owner, frame.page)
@@ -70,7 +70,7 @@ func (a *App) projectFileBodyText(c *ui.Context, owner *session, p *page) (fileB
 	frame.token = a.fileBodyFrameToken(owner, p)
 	pageOptions := a.effectiveReadingOptions(p)
 	in := body.TextInput{Kind: p.Kind(), Scene: frame.scene, Token: frame.token, Document: frame.document,
-		Version: p.bodyReadingVersion, Delivery: p.bodyDelivery, Loading: p.loadingSnapshot,
+		Version: p.bodyViewport.Version(), Delivery: p.bodyViewport.Delivery(), Loading: p.loadingSnapshot,
 		FileBusy: p.fileJob.Busy, Ready: !p.loadingSnapshot && contentAvailable(p), Preview: p.Preview(), Layout: pageOptions.Layout}
 	textFrame := p.fileBody.TextFrame(in)
 	text := english.Text([]string{c.Locale()})

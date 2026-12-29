@@ -165,11 +165,10 @@ page.compare compare state ComparisonCommon,ComparisonCompact,ComparisonFileHist
 page.compared compare content -
 page.blameSource blame runtime -
 page.blame blame state BlameLine,BlameRow,Reading.Blame
-page.fileBody body state ArtifactKind,DiffContext,FullContext,Reading.Code,Reading.Diff,Reading.SourceDigest,Reading.DiffDigest,Reading.MarkdownX,Reading.MarkdownY,Reading.TOCOpen,Reading.TOCFilter,Reading.ImageX,Reading.ImageY,Reading.DiagramModes,Reading.Zoom,Reading.ImageFit
-page.bodyDelivery body runtime -
+page.fileBody body state ArtifactKind,DiffContext,FullContext,Reading.Code,Reading.Diff,Reading.SourceDigest,Reading.DiffDigest,Reading.PendingReveal,Reading.MarkdownX,Reading.MarkdownY,Reading.TOCOpen,Reading.TOCFilter,Reading.ImageX,Reading.ImageY,Reading.DiagramModes,Reading.Zoom,Reading.ImageFit
 page.bodyDocumentVersion body runtime -
 page.bodyPageLifetime body runtime -
-page.bodyReadingVersion body runtime -
+page.bodyViewport body runtime -
 page.bodyRepoLifetime body runtime -
 page.bodySource body runtime -
 page.bodySourceModel body runtime -

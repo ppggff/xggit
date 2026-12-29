@@ -9,7 +9,6 @@ import (
 	"xggit/internal/cmdexec"
 	"xggit/internal/feature"
 	"xggit/internal/feature/body"
-	"xggit/internal/filebodyview"
 	"xggit/internal/filereading"
 )
 
@@ -54,14 +53,13 @@ func (h bodyHost) PublishBody(e *cmdexec.Execution, kind string, before, after f
 			h.a.cancelKeyboardTransfer()
 			if u.ChangesPreview(p.Preview()) {
 				p.captureBodyComponentPose()
-				p.bodyReadingVersion++
-				p.bodyDelivery = filebodyview.Delivery{}
+				p.bodyViewport = p.bodyViewport.Place(false)
 				p.installPreview(u.Preview)
 			}
 			p.installDetailState(p.info.WithHidden(false))
 			rememberDetail(p)
 		}
-		p.bodyReadingVersion, p.bodyDelivery = u.Delivery(p.bodyReadingVersion, p.bodyDelivery)
+		p.bodyViewport = u.Delivery(p.bodyViewport)
 		if u.Configure {
 			h.a.configurePageDiff(p)
 		}
@@ -75,7 +73,7 @@ func (p *page) installBodyState(next body.State) { p.fileBody = next }
 func (p *page) copyDisplayedBody(snapshot *page) {
 	snapshot.fileBody = p.fileBody.Shown(p.fileBodyReadingValue())
 	snapshot.bodyDocumentVersion = p.bodyDocumentVersion
-	snapshot.bodyReadingVersion = p.bodyReadingVersion
+	snapshot.bodyViewport = p.bodyViewport.Detached()
 	snapshot.markdownInstance = p.markdownInstance
 	snapshot.md = p.md
 }
@@ -96,19 +94,19 @@ func (p *page) takeReadingVisit() bool {
 }
 
 func (dest *page) installReadingPosition(p filereading.Position) {
-	version, delivery, move := body.ReadingDelivery(p, dest.bodyReadingVersion)
+	next, move := dest.bodyViewport.ReadingDelivery(p)
 	if !move {
 		return
 	}
 	dest.installBodyState(dest.fileBody.WithReading(p.Reading))
-	dest.bodyReadingVersion, dest.bodyDelivery = version, delivery
+	dest.bodyViewport = next
 }
 
 // A new document invalidates any queued reveal or expansion from the old
 // document. Its next view starts with no command to deliver.
 func (p *page) clearBodyDocument() {
 	p.fileBody = p.fileBody.Cleared()
-	p.bodyDelivery = filebodyview.Delivery{}
+	p.bodyViewport = p.bodyViewport.Detached()
 	p.bodyDocumentVersion++
 }
 

@@ -18,16 +18,20 @@ func ReadTrail[P any](wire workspacesnapshot.AppSavedTrail, visits []P) SavedTra
 	return SavedTrail[P]{Visits: visits, Index: wire.Index}
 }
 
-// CaptureTrail must not refresh a frozen visit with its page's later draft.
-// A live stop uses its own query window, commit and cursor.
-func CaptureTrail[O comparable, V Visit[O], P any](at func(int) V, count, index int, frozen func(V) *P, live func(V, Stop[O]) P) SavedTrail[P] {
-	out := SavedTrail[P]{Index: index}
-	if count > 0 {
-		out.Visits = make([]P, 0, count)
+// CaptureTrail checkpoints the active visit exactly as when leaving it,
+// without modifying the trail. Retain every other visit's frozen values.
+func CaptureTrail[O comparable, P, W any](n Trail[O, ReadingStop[O, P, W]], current O, capture func(O, *P) *P, live func(ReadingStop[O, P, W], Stop[O]) P) SavedTrail[P] {
+	out := SavedTrail[P]{Index: n.Index()}
+	if n.Len() > 0 {
+		out.Visits = make([]P, 0, n.Len())
 	}
-	for i := range count {
-		v := at(i)
-		if saved := frozen(v); saved != nil {
+	for i := range n.Len() {
+		v := n.At(i)
+		saved := v.Saved
+		if i == out.Index {
+			saved = v.currentSnapshot(current, capture)
+		}
+		if saved != nil {
 			out.Visits = append(out.Visits, *saved)
 			continue
 		}

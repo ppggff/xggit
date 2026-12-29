@@ -160,7 +160,7 @@ var readingEdges = map[string][]string{
 	"content.go:setLoadedFileStats":                                {"LoadedStats", "WithFile", "WithCount"},
 	"body/installation.go:PlanRead":                                {"ArtifactKind"},
 	"body/installation.go:SourceLine":                              {"HasSource", "PlanReader", "Reading"},
-	"filebody_host.go:consumeFileBodyReport":                       {"Owns", "fileBodyFrameValid", "acceptsBodyPose", "FoldsChanged", "FoldEdit", "RecognizedField", "Interpret", "Edit", "ExecuteUICommand", "invokeCommand", "Passive", "Acknowledges", "OverlayRegion", "SplitValue"},
+	"filebody_host.go:consumeFileBodyReport":                       {"Owns", "fileBodyFrameValid", "acceptsBodyPose", "FoldsChanged", "FoldEdit", "RecognizedField", "Interpret", "Edit", "ExecuteUICommand", "invokeCommand", "Passive", "Acknowledge", "OverlayRegion", "SplitValue"},
 	"filebody_host.go:revealCommentLine":                           {"CommentReading", "WithReading"},
 	"body/events.go:CommentReading":                                {"CommentLines", "PlanReader", "Reading"},
 	"body/events.go:Interpret":                                     {"Atoi", "Key"},
@@ -261,10 +261,17 @@ var readingEdges = map[string][]string{
 	"navigation.go:visitDocuments":                                 {"Model", "restoreUnfinished", "Pending", "Visiting", "ID", "Location", "CommitID", "bodyCheckpointTarget", "readVerifiedDocumentsFields"},
 	"navigation.go:departingViewport":                              {"visitDocuments", "AtViewport", "writeVerifiedDocumentsFields"},
 	"navigation_receipts.go:projectTrail":                          {"FirstDestination", "Contains", "Leaving", "pushVisit", "navigationSnapshot"},
-	"navigator/reading_stop.go:Leaving":                            {"IndexAt", "At", "Replaced"},
+	"navigator/visits.go:CaptureTrail":                             {"currentSnapshot", "At", "Index", "Stop", "live"},
+	"navigator/reading_stop.go:Leaving":                            {"IndexAt", "At", "currentSnapshot", "Replaced"},
+	"body/pose.go:caret":                                           {"validTextPose", "textLength"},
+	"body/pose.go:pending":                                         {"caret"},
+	"body/delivery.go:Acknowledge":                                 {"Acknowledges", "Detached"},
+	"body/delivery.go:ReadingDelivery":                             {"Place"},
+	"body/reader_target.go:PageDelivery":                           {"Place"},
+	"body_checkpoint.go:captureBodyReading":                        {"fileBodyReadingValue", "Capture", "bodySurface"},
 	"body/pose.go:AtViewport":                                      {"placed", "documentPositions"},
-	"body/pose.go:Revisit":                                         {"Reading", "placed", "documentPositions"},
-	"body/pose.go:documentPositions":                               {"ReadingDigests", "HasSource", "HasPatch"},
+	"body/pose.go:Revisit":                                         {"Reading", "placed", "documentPositions", "pending"},
+	"body/pose.go:documentPositions":                               {"ReadingDigests", "HasSource", "HasPatch", "caret"},
 	"body/pose.go:placed":                                          {"samePlacement", "sameDiffPlacement", "Placed"},
 	"detail_requests.go:readCommandDetail":                         {"prepareDetailRead", "KeepsReading", "capturePage", "beginDetailRead"},
 	"detail/read.go:KeepsReading":                                  {"HeadScopedTarget"},
@@ -489,8 +496,8 @@ var readingEdges = map[string][]string{
 	"read_lifecycle.go:applyReadLifecycle":                         {"focusJobs", "readingFence"},
 	"read_lifecycle.go:beginReadLifecycle":                         {"Target", "SetReadingTarget"},
 	"history/resume.go:Resume":                                     {"Resolve"},
-	"body/reading_restore.go:RestoredReading":                      {"Mutable", "MutableComparison", "WithSavedDocument", "RestoredPanel"},
-	"body_checkpoint.go:restoreReadingPreview":                     {"MayRestore", "RestoredReading", "RestorablePreview", "installPreview", "DropReading"},
+	"body/reading_restore.go:RestoredReading":                      {"Mutable", "MutableComparison", "WithSavedDocument", "RestoredPanel", "pending", "Place"},
+	"body_checkpoint.go:restoreReadingPreview":                     {"MayRestore", "RestoredReading", "RestorablePreview", "installPreview", "DropReading", "TextSurface"},
 	"reader_commands.go:fieldKey":                                  {"ReaderFieldKey"},
 	"palette/display.go:FieldKey":                                  {"ReaderFieldKey"},
 	"command_sequence_context.go:sequenceLeafOwner":                {"Resolve", "commandNeedsPage", "Contains", "Present"},
@@ -1043,7 +1050,7 @@ func visitPlacementInPublication(body *ast.BlockStmt) bool {
 		for _, inner := range same.Body.List {
 			checked, ok := inner.(*ast.IfStmt)
 			if ok && checked.Init != nil && nodePublicationText(checked.Init) == "docs, ok := visitDocuments(p, v.Saved)" && nodePublicationText(checked.Cond) == "ok" &&
-				len(checked.Body.List) == 1 && nodePublicationText(checked.Body.List[0]) == "p.installReadingPosition(docs.Revisit(p.fileBody))" {
+				len(checked.Body.List) == 1 && nodePublicationText(checked.Body.List[0]) == "p.installReadingPosition(docs.Revisit(p.fileBody, p.bodyViewport, p.bodySurface()))" {
 				return true
 			}
 		}
@@ -1052,10 +1059,10 @@ func visitPlacementInPublication(body *ast.BlockStmt) bool {
 }
 
 func TestVisitPlacementRejectsBypasses(t *testing.T) {
-	const install = "p.installReadingPosition(docs.Revisit(p.fileBody))"
+	const install = "p.installReadingPosition(docs.Revisit(p.fileBody, p.bodyViewport, p.bodySurface()))"
 	const checked = "if plan.Same {if docs,ok:=visitDocuments(p,v.Saved);ok{" + install + "}}"
 	const valid = `a.publishReadLifecycle(e,"navigation.applied",before,after,func(){` + checked + "})"
-	for i, sample := range []string{valid, checked, valid + ";" + install, strings.Replace(valid, "navigation.applied", "page.created", 1), strings.Replace(valid, "v.Saved", "foreign", 1), strings.Replace(valid, install, "go "+install, 1)} {
+	for i, sample := range []string{valid, checked, valid + ";" + install, strings.Replace(valid, "navigation.applied", "page.created", 1), strings.Replace(valid, "v.Saved", "foreign", 1), strings.Replace(valid, install, "go "+install, 1), strings.Replace(valid, "p.bodyViewport", "foreign", 1), strings.Replace(valid, "p.bodySurface()", "other", 1)} {
 		block, err := parser.ParseFile(token.NewFileSet(), "visit.go", "package app\nfunc applyVisit(){"+sample+"}", 0)
 		if err != nil {
 			t.Fatal(err)
@@ -1442,7 +1449,14 @@ func TestReadingArchitectureRejectsBypasses(t *testing.T) {
 		{"navigation.go", `func visitDocuments(){p.ID();p.CommitID();readVerifiedDocumentsFields(saved.Reading)}`},
 		{"navigation.go", `func departingViewport(){AtViewport();writeVerifiedDocumentsFields()}`},
 		{"navigation_receipts.go", `func projectTrail(){FirstDestination();Contains();pushVisit();navigationSnapshot()}`},
+		{"navigator/visits.go", `func CaptureTrail(){At();Index();Stop();live()}`},
 		{"navigator/reading_stop.go", `func Leaving(){IndexAt();At();Push()}`},
+		{"body/pose.go", `func caret(){textLength()}`},
+		{"body/pose.go", `func pending(){return true}`},
+		{"body/delivery.go", `func Acknowledge(){Detached()}`},
+		{"body/delivery.go", `func ReadingDelivery(){return}`},
+		{"body/reader_target.go", `func PageDelivery(){return}`},
+		{"body_checkpoint.go", `func captureBodyReading(){fileBodyReadingValue();Capture()}`},
 		{"body/pose.go", `func Revisit(){Reading();placed()}`},
 		{"body/pose.go", `func documentPositions(){HasSource();HasPatch()}`},
 		{"body/pose.go", `func placed(){samePlacement();Placed()}`},
@@ -1456,6 +1470,21 @@ func TestReadingArchitectureRejectsBypasses(t *testing.T) {
 		}
 		if len(auditReadingFunc(c.file, f.Decls[0].(*ast.FuncDecl))) == 0 {
 			t.Error("accepted", c.source)
+		}
+	}
+}
+
+func TestRestoredBodyAndViewportHaveOneOwner(t *testing.T) {
+	const pair = "p.fileBody, p.bodyViewport = p.fileBody.RestoredReading(v.bodyFields(), target, now, view, p.bodyViewport)"
+	for i, sample := range []string{pair, strings.Replace(pair, "p.bodyViewport =", "q.bodyViewport =", 1), strings.Replace(pair, ", p.bodyViewport)", ", q.bodyViewport)", 1), strings.Replace(pair, "p.fileBody.RestoredReading", "q.fileBody.RestoredReading", 1), strings.Replace(pair, ", p.bodyViewport =", " =", 1)} {
+		f, err := parser.ParseFile(token.NewFileSet(), "body_checkpoint.go", "package app;func restoreReadingPreview(){"+sample+"}", 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var r Report
+		pagePartSource(&r, "internal/app/body_checkpoint.go", f)
+		if (len(r.Violations) == 0) != (i == 0) {
+			t.Fatal(sample, r.Violations)
 		}
 	}
 }

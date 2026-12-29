@@ -160,6 +160,13 @@ func TestDraftOverviewOrdersAndRedactsClientDetails(t *testing.T) {
 	drafts := map[string]collaboration.Draft{
 		"b": {ID: "b", Space: "s", Updated: 30}, "a": {ID: "a", Space: "s", Updated: 30}, "older": {ID: "older", Space: "s", Updated: 2}, "other": {ID: "other", Space: "else", Updated: 40},
 	}
+	// A map supplies no order. Exercise both age directions independently
+	// of the input permutation chosen for sorting the overview.
+	if compareDrafts(drafts["b"], drafts["older"]) >= 0 || compareDrafts(drafts["older"], drafts["b"]) <= 0 ||
+		compareDrafts(drafts["a"], drafts["b"]) >= 0 || compareDrafts(drafts["b"], drafts["a"]) <= 0 ||
+		compareDrafts(drafts["b"], drafts["b"]) != 0 {
+		t.Fatal("drafts must sort newest first, breaking ties by ID")
+	}
 	rows := OrderedDrafts(drafts, "s")
 	if len(rows) != 3 || rows[0].ID != "a" || rows[1].ID != "b" || rows[2].ID != "older" || OrderedDrafts(drafts, "")[0].ID != "other" {
 		t.Fatal(rows)

@@ -118,7 +118,7 @@ func (a *App) applyVisit(e *cmdexec.Execution, s *session, next int, v visit, ve
 		if plan.Same {
 			// One loaded page can represent several visits to different lines.
 			if docs, ok := visitDocuments(p, v.Saved); ok {
-				p.installReadingPosition(docs.Revisit(p.fileBody))
+				p.installReadingPosition(docs.Revisit(p.fileBody, p.bodyViewport, p.bodySurface()))
 			}
 			return
 		}

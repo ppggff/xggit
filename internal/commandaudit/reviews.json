@@ -4967,9 +4967,9 @@
       "reason": "页面全文及局部上下文优先于应用默认设置，取值交给正文状态解析。"
     },
     "internal/app/filebody_host.go:*App.consumeFileBodyReport": {
-      "digest": "41bce86d5df1edae04f4e83b6027115fb853cd3211f64d1d0e548718b5676610",
+      "digest": "7c2390efbc2ddbf0e0b5d3096a9af96911c5c554180389bbcd8337a862c4e5ed",
       "kind": "command-entry",
-      "reason": "文件正文只确认本帧展示过的焦点请求，不清除文件身份。 事件只能从真实宿主页取得 ID，原命令、页面与渲染身份检查不变。 正式执行前仍逐项核验原生挂载、场景、文档和旧令牌。事件含义和编辑选项由正文解释，用户修改依次进入登记请求、阅读命令或讨论命令。 启动行评论时沿用已核实的原帧，直接调用讨论内容的行解析，命令和来源检查不变。 原生报告仍核对挂载、场景、文档与版本。正文功能判断被动反馈、投递确认及 Diff 分隔线输入后，沿原阅读显式命令提交，保留每次动作后复核。 编辑入口直接用 collaboration.AnchorEditor 生成与原透传相同的目标键，仍由 submitCollaboration 提交正式的 collaboration.view，保留源仓库、页面、旧帧和编辑交接校验。"
+      "reason": "文件正文只确认本帧展示过的焦点请求，不清除文件身份。 事件只能从真实宿主页取得 ID，原命令、页面与渲染身份检查不变。 正式执行前仍逐项核验原生挂载、场景、文档和旧令牌。事件含义和编辑选项由正文解释，用户修改依次进入登记请求、阅读命令或讨论命令。 启动行评论时沿用已核实的原帧，直接调用讨论内容的行解析，命令和来源检查不变。 原生报告仍核对挂载、场景、文档与版本。正文功能判断被动反馈、投递确认及 Diff 分隔线输入后，沿原阅读显式命令提交，保留每次动作后复核。 编辑入口直接用 collaboration.AnchorEditor 生成与原透传相同的目标键，仍由 submitCollaboration 提交正式的 collaboration.view，保留源仓库、页面、旧帧和编辑交接校验。 原生事件仍核对帧、场景、挂载与文档。完成交接前重验，旧帧的确认无法消耗较新的请求。"
     },
     "internal/app/filebody_host.go:*App.fileView": {
       "digest": "ba2948deede12620459bf9975d11f9d4d4efb76f9dd206b0bd287498dbee0b3c",
@@ -4982,9 +4982,9 @@
       "reason": "H17: Runtime identity includes original page instance, document generation, comparison/source target and canonical model pointer; replacement invalidates old UI targets. 使用页实例、已安装正文版本、路径及比较来源标识正文。冻结副本与同一已安装正文共享文档身份。 *App.fileBodyDocumentIdentity 采用原文档和文件位置投影正文，保持可见帧有效期。 挂载仍包含原始页面实例和路径，文档功能固定字段顺序。"
     },
     "internal/app/filebody_projection.go:*App.fileBodyFrameToken": {
-      "digest": "f772137e40155134d25f96069e3bb679dd6d0e1ee298aeb433d321f3766a4ae7",
+      "digest": "718336a24b83d7f2c64fc2fbf3ca4b0c88e8b15f790bcf2a9e044295e05e9f43",
       "kind": "execution",
-      "reason": "帧令牌使用原场景、文档、预览、缩放与读取版本，只用于拒绝过期动作。 *App.fileBodyFrameToken 采用原文档和文件位置投影正文，保持可见帧有效期。"
+      "reason": "帧令牌使用原场景、文档、预览、缩放与读取版本，只用于拒绝过期动作。 *App.fileBodyFrameToken 采用原文档和文件位置投影正文，保持可见帧有效期。 帧身份读取当前正文视口版本，仍按控件来源和输入约束隔离旧回报。"
     },
     "internal/app/filebody_projection.go:*App.fileBodyFrameValid": {
       "digest": "39c4dbe0ef614ba6ebfeac1e84c249c2d97089510010986a2ac644f4b9a2baf0",
@@ -4997,9 +4997,9 @@
       "reason": "仓库与页的前台代次共同标识连续显示的原生阅读场景。 正文采用共用挂载键，原文件版本与阅读原语仍由正文协议校验。 已核对的冻结正文使用原标签的组件场景，原快照和待安装目标的命令归属仍分离。"
     },
     "internal/app/filebody_projection.go:*App.projectFileBodyText": {
-      "digest": "63f58e578e8d8dc8fb8a3feec82407c4ed13f9b96cf62860b432c4fae7f87082",
+      "digest": "8c82caecb0625f00d3b1bda8e958a174649aaa2fb7863f3b7a62a688b020c0d5",
       "kind": "execution",
-      "reason": "正文展示保留仓库与页面各自的选择代次，离开再返回仍能拒绝过期手势。 基于有效组及正文权限投影标记，未授权时不提供行段标记。 *App.projectFileBodyText 采用原文档和文件位置投影正文，保持可见帧有效期。 正文决定文档有效性、显示侧、交付和控件标签。宿主核实原页、挂载与焦点，按场景绑定阅读器和讨论。 正文标签使用显式语言，源码和编辑状态不经过翻译。"
+      "reason": "正文展示保留仓库与页面各自的选择代次，离开再返回仍能拒绝过期手势。 基于有效组及正文权限投影标记，未授权时不提供行段标记。 *App.projectFileBodyText 采用原文档和文件位置投影正文，保持可见帧有效期。 正文决定文档有效性、显示侧、交付和控件标签。宿主核实原页、挂载与焦点，按场景绑定阅读器和讨论。 正文标签使用显式语言，源码和编辑状态不经过翻译。 从同一不可变视口读出代次和展示请求，只在匹配文档的投影内交给组件。"
     },
     "internal/app/filebody_reading.go:*App.capturePageBodyReading": {
       "digest": "ab3f0f616163525cba7405e5f1c4d90ac5f8ea8b4679f022ee5b279a11c691c2",
@@ -5062,9 +5062,9 @@
       "reason": "仍须通过页面代次、同一工作树比较来源和正文姿态身份三项检查。"
     },
     "internal/app/filebody_result.go:*App.installFileBodyResult": {
-      "digest": "541a5f904a659b0410ecc53f2e2a608ee802f12cf72739f975992558e53e0577",
+      "digest": "0ffd4adb9f4aea26d55a1fd8a29e195b22f5b5ea46fba7c2525186bec4bec907",
       "kind": "execution",
-      "reason": "按原请求分别安装文件或补丁，文件同步详情，补丁安装独立文档和预览恢复值。 独立文件交付后只按对应的详情状态结束等待。 按原文件完成顺序安装已结算的详情状态。 先保存原生姿态，文件与产物分别安装，产物在替换模型时使用本次结果的独立内容。 依据正文请求的已核验来源安装文件或独立生成物，共用同一文件判断，不串用阅读状态。"
+      "reason": "按原请求分别安装文件或补丁，文件同步详情，补丁安装独立文档和预览恢复值。 独立文件交付后只按对应的详情状态结束等待。 按原文件完成顺序安装已结算的详情状态。 先保存原生姿态，文件与产物分别安装，产物在替换模型时使用本次结果的独立内容。 依据正文请求的已核验来源安装文件或独立生成物，共用同一文件判断，不串用阅读状态。 发布新产物时废弃旧交付再恢复经过检查的预览，不带入上一个文档的光标请求。"
     },
     "internal/app/filebody_result.go:*App.prepareFileBodyRead": {
       "digest": "16b740af310a577e4d54a291d7ec172de53feaefeca7f9251d168ef1fad4ef0b",
@@ -7782,9 +7782,9 @@
       "reason": "绑定原生正文时保留文档身份和挂载寿命，拒绝替换文档后的迟到报告。"
     },
     "internal/app/filebody_reading.go:*page.acceptsBodyPose": {
-      "digest": "8284c978c60ab2ce19a220c0dcf5dff5b2931a5eb773c5897a20bd12b098251b",
+      "digest": "834e3a12ee233cf1f8f1c259427f166036c057afd38466528496986c533114de",
       "kind": "execution",
-      "reason": "回收阅读位置前核对来源、模型、仓库与页面寿命、挂载和投递版本。 原始挂载、场景、阅读版本和模型均匹配后，正文检查坐标与两侧选区。"
+      "reason": "回收阅读位置前核对来源、模型、仓库与页面寿命、挂载和投递版本。 原始挂载、场景、阅读版本和模型均匹配后，正文检查坐标与两侧选区。 回报必须仍属当前阅读版本，并通过原挂载、文档、寿命、选区和坐标检查。"
     },
     "internal/app/filebody_reading.go:*page.installBodyComponentPose": {
       "digest": "ecbed9df739870eafffdb6829b5ee71b63b0adf363065a3329c46cf947100e8f",
@@ -7827,9 +7827,9 @@
       "reason": "页面开启动作仍先交付新页继承的阅读选项，原回执控制加入和选择。"
     },
     "internal/app/page_visits.go:*App.applyVisit": {
-      "digest": "68da9a9e3dd776691ab99d0fe1b1144a79766b4adaff23a6ffb2e53f15cc3a71",
+      "digest": "4ad038089b367a7fb1da46dafb9cc0f412969b3b3b07b5f06580d26ee411e456",
       "kind": "execution",
-      "reason": "恢复访问记录时沿用提交中断规则与旧副本优先级，不自动发起重试。 按原位置复制保存和恢复的查询，访问记录与工作区快照互不影响。 访问使用页面功能的阅读选项转换，仍交接原有展示位置。 到访记录只在原导航提交中重设对应的详情目标。 导航继续按访问记录安装本页的详情目标。 *App.applyVisit 按原到访内容选择或核验已装页面，提交时只允许同页种类、模式或提交值。 访问记录只复制启用引用，比较过滤后的查询。 用历史功能解释旧游标并限制回访揭示。 应用协调当前真实页、待恢复页、任务和生命周期提交。到达计划由导航判断，查询、折叠和选择按同一快照安装，用户草稿保留，提交成功才重读。 由宿主先按原顺序停读，再生成分离历史值，只在生命周期核验通过时安装行集；最终选择仍走原显示原语。 在 navigation.applied 接受的同一发布内记录离开的访问。已加载的同一目标只接收经身份核验的阅读位置，未重新执行定位命令。"
+      "reason": "恢复访问记录时沿用提交中断规则与旧副本优先级，不自动发起重试。 按原位置复制保存和恢复的查询，访问记录与工作区快照互不影响。 访问使用页面功能的阅读选项转换，仍交接原有展示位置。 到访记录只在原导航提交中重设对应的详情目标。 导航继续按访问记录安装本页的详情目标。 *App.applyVisit 按原到访内容选择或核验已装页面，提交时只允许同页种类、模式或提交值。 访问记录只复制启用引用，比较过滤后的查询。 用历史功能解释旧游标并限制回访揭示。 应用协调当前真实页、待恢复页、任务和生命周期提交。到达计划由导航判断，查询、折叠和选择按同一快照安装，用户草稿保留，提交成功才重读。 由宿主先按原顺序停读，再生成分离历史值，只在生命周期核验通过时安装行集；最终选择仍走原显示原语。 在 navigation.applied 接受的同一发布内记录离开的访问。已加载的同一目标只接收经身份核验的阅读位置，未重新执行定位命令。 同一目标在原导航提交内结合自己的视口与当前展示面恢复。保持草稿，不能重放命令或焦点。"
     },
     "internal/app/navigation.go:*session.isWorktreeMain": {
       "digest": "0336288767a377b58cb6f68fa509d50b0aa98a105b97cda5d75f1ab93e28d6b8",
@@ -9177,9 +9177,9 @@
       "reason": "重用页前比较已显示版本与目标锚点，保留旧的输入交接和来源检查。 同一待加载目标继续参与评论定位，避免误用其他已读页面。 *App.reuseCommentPage 对照原文件、版本及页面内容判断索引和复用，保持源身份。 优先核实未验证的恢复快照及待交付阅读，页面重用条件与原命令来源未变。 待恢复页只按保存身份预选，读取完成仍要比对实际内容，过期则不能激活。"
     },
     "internal/app/filebody_host.go:*App.revealCommentLine": {
-      "digest": "150e616b7e2695bfa04f13dd0a6539ae71898df9ccc0c361cffa225c6ba625d2",
+      "digest": "3834ceaea0fc707ddbc421284acc5691cbfa671ac011bd4c9b17a7043a11261f",
       "kind": "execution",
-      "reason": "评论位置映射到已装补丁的对应侧，安装跳转后的阅读值并更新揭示投递。 由正文确认原始补丁侧和评论行，仅接收有效的位置并向原页交付一次定位。"
+      "reason": "评论位置映射到已装补丁的对应侧，安装跳转后的阅读值并更新揭示投递。 由正文确认原始补丁侧和评论行，仅接收有效的位置并向原页交付一次定位。 已通过校验的评论行与当前选区同步发布，等待本代次控件确认。"
     },
     "internal/collaborationui/comments.go:*commentRenderer.commentContent": {
       "digest": "fe925b8e784e6b7619626540369e6829ed723b7661d45bb10a37088ec3e899b8",
@@ -18953,8 +18953,8 @@
     },
     "internal/app/file_content.go:*App.installFileContent": {
       "kind": "execution",
-      "digest": "194efa29306bebba401c5255325a0385953b01d6c8000e0f9660a2258e637d61",
-      "reason": "安装文件内容时仍更新版本、路径和讨论锚点，不发起额外阅读操作。 交付文件后同时安装源版本和路径，不覆盖其他字段。 按正文安装方案处理提示、侧别与定位，预览配置后恢复原阅读，再兑现仍匹配路径的行评论请求。"
+      "digest": "0b3a8d3de5957165ae6466dc849a6670148d3e053a0a8b0adc4e664f79f61475",
+      "reason": "安装文件内容时仍更新版本、路径和讨论锚点，不发起额外阅读操作。 交付文件后同时安装源版本和路径，不覆盖其他字段。 按正文安装方案处理提示、侧别与定位，预览配置后恢复原阅读，再兑现仍匹配路径的行评论请求。 替换文档先解除旧投递。显式行号和讨论目标使用相同的定位版本，恢复只认原文档。"
     },
     "internal/app/session_references.go:commitRowBadges": {
       "kind": "execution",
@@ -22303,8 +22303,8 @@
     },
     "internal/app/body_pages.go:bodyHost.PublishBody": {
       "kind": "execution",
-      "digest": "3b7bf1a94b83d14af6139bf46b248bea18041b28662878be43da4a9532802554",
-      "reason": "正文发布仍在原提交内展开详情，保留阅读版本与交付顺序。 bodyHost.PublishBody 从同一正文目标取值，文件统计不再共享可写指针，扩读和提交仍由原命令负责。 正文确定前后事实与交付顺序，原命令在提交内保存旧阅读、切换预览和配置差异。"
+      "digest": "0e93af4f54da6685d784dda2726f63adf0570330dfaed5688c285fd93a5eddb7",
+      "reason": "正文发布仍在原提交内展开详情，保留阅读版本与交付顺序。 bodyHost.PublishBody 从同一正文目标取值，文件统计不再共享可写指针，扩读和提交仍由原命令负责。 正文确定前后事实与交付顺序，原命令在提交内保存旧阅读、切换预览和配置差异。 切换预览先接收原控件位置，再使旧代次失效。正文自身按顺序计算新交付。"
     },
     "internal/app/content.go:setLoadedFileStats": {
       "kind": "execution",
@@ -22363,8 +22363,8 @@
     },
     "internal/app/reader_pages.go:*bodyHost.InstallReader": {
       "kind": "execution",
-      "digest": "2cc5f7f15192346bcde363c0331779c1713ab326820fb2fe3ff5275a5c167957",
-      "reason": "阅读命令完成时仍只为非空焦点更新发起一次请求。 文件阅读由正文决定交付版本和焦点，诊断及命令输出仍交回对应安装入口。"
+      "digest": "5dc95ceede96590094f400b8420eab751181c27a94dd8de4c8e9e318f0c6b829",
+      "reason": "阅读命令完成时仍只为非空焦点更新发起一次请求。 文件阅读由正文决定交付版本和焦点，诊断及命令输出仍交回对应安装入口。 页面上的已验证阅读命令交给当前视口推进代次。焦点仍独立交付，其他作用域的路由未变。"
     },
     "internal/app/reader_pages.go:*bodyHost.Reader": {
       "kind": "execution",
@@ -26523,8 +26523,8 @@
     },
     "internal/feature/discussion/overview.go:OrderedDrafts": {
       "kind": "execution",
-      "digest": "00234ebffb90a8e8679c912808f5f3a4c3d2b5a97bb962273156d2283037102e",
-      "reason": "先按空间过滤，再按更新时间倒序和标识排序，未修改源草稿表。"
+      "digest": "7999d75c0d2e48e31b3a4f4842e276215b742204693be562f0d051450f1269b7",
+      "reason": "先按空间过滤，再按更新时间倒序和标识排序，未修改源草稿表。 排序只用新生成的列表，比较委托给同包的纯函数。"
     },
     "internal/feature/discussion/overview.go:VisibleGrants": {
       "kind": "execution",
@@ -28833,8 +28833,8 @@
     },
     "internal/app/body_checkpoint.go:captureBodyReading": {
       "kind": "execution",
-      "digest": "8c043fb8124092a995776cee2feb47f8aaa640c8c05786d2f042d778963d67d9",
-      "reason": "正文快照沿用正文和目录原版本，命令阅读副本只复制选区、查找和跳行位置，不共享可改切片。 先交接匹配的旧位置，再按已发布文档补充当前阅读和经过版本检查的原生预览。 通过等待记录查询未显示位置，捕获不会启动文件读取。"
+      "digest": "f3c92df1745e8979129441d8a91955abf15928241527dae787a78914a16d7999",
+      "reason": "正文快照沿用正文和目录原版本，命令阅读副本只复制选区、查找和跳行位置，不共享可改切片。 先交接匹配的旧位置，再按已发布文档补充当前阅读和经过版本检查的原生预览。 通过等待记录查询未显示位置，捕获不会启动文件读取。 同一文档的阅读值和当前交付一起采集，已确认时不写入待显示标记。"
     },
     "internal/app/body_checkpoint.go:captureWaitingReading": {
       "kind": "execution",
@@ -28863,8 +28863,8 @@
     },
     "internal/app/body_checkpoint.go:restoreReadingPreview": {
       "kind": "execution",
-      "digest": "4b4bdb153784de8c9788c7066a46f92990c04054ed110c537a70c02360507128",
-      "reason": "恢复预览时沿用已保存的文件列表选择和阅读位置。 先消费同一读取的快照，正文功能按身份、指纹、视口与能力判定，仍只交接同一文件树。 恢复预览沿用已保存的位置，只有原安装路径可以丢弃已消费记录。 已消费位置通过详情所有者清理。 restoreReadingPreview 按已显示文件读取检查点目标，保留过期内容与预览恢复条件。"
+      "digest": "477fa1e669378dbd66fa0af3cf6aebe55f14dc834760efeb38d50fd777426fe1",
+      "reason": "消费原始读取快照，在目标匹配后将正文位置与经内容和侧别核验的视口同次安装。仍按能力恢复预览和文件列表，不提交跳转命令。"
     },
     "internal/app/catalog_checkpoint.go:captureCatalogWindow": {
       "kind": "execution",
@@ -34568,8 +34568,8 @@
     },
     "internal/app/body_pages.go:*page.copyDisplayedBody": {
       "kind": "execution",
-      "digest": "0739e659f408b9c487913cbd2ab9d9a28b1d4c39e2d1947de4a60188ba92d0b4",
-      "reason": "冻结正文只保留已显示文件、阅读位置、文档版本及原 Markdown 句柄，不复制等待任务。"
+      "digest": "0000135b0eaeeb647fc07e0c3310b673b0e4451ff98c3d366ae7c2e90f8ebf36",
+      "reason": "冻结正文只保留已显示文件、阅读位置、文档版本及原 Markdown 句柄，不复制等待任务。 载入时的旧画面只借用版本和分离位置，不接管旧展示请求。"
     },
     "internal/app/body_pages.go:*page.installBodyState": {
       "kind": "execution",
@@ -35168,8 +35168,8 @@
     },
     "internal/app/navigator_checkpoint.go:captureTrail": {
       "kind": "execution",
-      "digest": "ee8cc1de11327eabe23cf2e980e5ed2972c31b0ee58eb30ac2ce5a9b51f6978b",
-      "reason": "按轨迹已有顺序逐项索引，冻结快照优先，应用连接实际页面和当前阅读值。 使用导航记录的原阅读目标和已保存页面，仍按应用存档类型编码，未序列化运行时句柄。"
+      "digest": "c400a6ba78a831271fd0c91674f6a956e60020cf1bd87b848fcffa47cbf76992",
+      "reason": "按轨迹已有顺序逐项索引，冻结快照优先，应用连接实际页面和当前阅读值。 使用导航记录的原阅读目标和已保存页面，仍按应用存档类型编码，未序列化运行时句柄。 仅当前页面的活动访问用离开时的同一规则采集位置，其他访问、输入和原有访问顺序不变。"
     },
     "internal/app/navigator_checkpoint.go:restoreTrail": {
       "kind": "execution",
@@ -35408,8 +35408,8 @@
     },
     "internal/app/body_pages.go:*page.clearBodyDocument": {
       "kind": "execution",
-      "digest": "211a684aadbc6c643292ed63e5aaf1b747309817ec6332123ff07a2611d3a64b",
-      "reason": "替换文档时丢弃旧正文、滚动投递与展开请求，并更新文档代次。"
+      "digest": "051440abdb54e24c1072f86fc04d9daed81b4dca61580fa2c1641f3405bda1a9",
+      "reason": "替换文档时丢弃旧正文、滚动投递与展开请求，并更新文档代次。 旧文档离开时丢弃未确认的交付，同时以文档版本隔离迟到反馈。"
     },
     "internal/app/detail_state.go:*page.forgetDisplayedDetail": {
       "kind": "execution",
@@ -35998,8 +35998,8 @@
     },
     "internal/app/body_pages.go:*page.installReadingPosition": {
       "kind": "execution",
-      "digest": "829a7fbe3304c5104c0160d579f01b7a4e3daf479ba8a3c438fceda166ce8782",
-      "reason": "仅新页打开或核验后的激活安装定位结果，保留无变化时不递增版本和仅定位行时揭示的规则。 由目标位置决定是否推进版本，保持不重定位时原交付与状态不变。"
+      "digest": "c8b081f9f238b22b9ef2e78255da26475e3382705286aed31909c7f99d53bad6",
+      "reason": "仅新页打开或核验后的激活安装定位结果，保留无变化时不递增版本和仅定位行时揭示的规则。 由目标位置决定是否推进版本，保持不重定位时原交付与状态不变。 仅在已核验的打开或访问提交中安装阅读值。无显式移动保留正在等待的目标，替换时更新交付代次。"
     },
     "internal/feature/body/reuse.go:State.SameDocument": {
       "kind": "execution",
@@ -39163,8 +39163,8 @@
     },
     "internal/feature/navigator/visits.go:CaptureTrail": {
       "kind": "execution",
-      "digest": "d7afc9bd7b68f63f431522e8d1f285525f80ece79c5b7a87c31d269c9118cac3",
-      "reason": "轨迹原序按已知数量逐项读取。保留已冻结页面，否则使用该停留点的查询起点。"
+      "digest": "22745e7932e9ff6c3d3bee5776f7a435d158baa63e58bbd48ec1440458788bdf",
+      "reason": "逐项保持冻结记录次序。只将活动访问的当前位置交给存档，其他快照和原轨迹保持不动。无冻结值时使用当次的查询窗口。"
     },
     "internal/feature/navigator/visits.go:ReadTrail": {
       "kind": "execution",
@@ -39318,13 +39318,13 @@
     },
     "internal/feature/body/checkpoint.go:DecodeVerifiedDocuments": {
       "kind": "execution",
-      "digest": "b2eba4d084c29d758a795b0a1c8d5b340b89bb1a9159057aa9bc752aee633613",
-      "reason": "保存内容指纹和有无阅读状态，原文与差异嵌套选择独立复制，等待安装时再验证内容。"
+      "digest": "e78fa7322deb431064cfbeb4c3cb1fdb385af603550e36035c42da6426b5df8a",
+      "reason": "保存内容指纹和有无阅读状态，原文与差异嵌套选择独立复制，等待安装时再验证内容。 从页面记录读出可选目标，激活前另行核验目标侧、摘要和选区。"
     },
     "internal/feature/body/checkpoint.go:EncodeVerifiedDocuments": {
       "kind": "execution",
-      "digest": "773c3f806165f13027077999a0b178bf9210d5782ad1ed6e4dd8ee40f85cfd3c",
-      "reason": "保存内容指纹和有无阅读状态，原文与差异嵌套选择独立复制，等待安装时再验证内容。"
+      "digest": "4b4423a051d578341a4c40aab3dab6c8d3d80c9a8fde73fb9af000377572ad51",
+      "reason": "保存内容指纹和有无阅读状态，原文与差异嵌套选择独立复制，等待安装时再验证内容。 只编码光标所属的待显示面。版本、临时操作、焦点和原生对象不会落盘。"
     },
     "internal/feature/history/checkpoint.go:DecodeAppliedHistory": {
       "kind": "execution",
@@ -39948,13 +39948,13 @@
     },
     "internal/app/body_checkpoint.go:readVerifiedDocumentsFields": {
       "kind": "execution",
-      "digest": "ecf1e239bc04c2ae6d0d0f11162e0c9d8dd8a58b3813c17c1c084cf45d810b47",
-      "reason": "对应复制文档及其指纹，原文和差异状态不交换。"
+      "digest": "cc7b3d3a8a20e98801b40237c840ed9b3c4beb5266b2749f15d1262fa80f1df5",
+      "reason": "对应复制文档及其指纹，原文和差异状态不交换。 仅读出该份快照的目标侧与已有摘要、位置，不携带任务或焦点。"
     },
     "internal/app/body_checkpoint.go:writeVerifiedDocumentsFields": {
       "kind": "execution",
-      "digest": "e88193221b32f0231fb3cdd327fe1627de0fe370e0c5a8efe95afc417bb2ff37",
-      "reason": "对应复制文档及其指纹，原文和差异状态不交换。"
+      "digest": "18adb83816a4706873d0e46f0461c28fc751a4f97646448a5f984866a60c94df",
+      "reason": "对应复制文档及其指纹，原文和差异状态不交换。 待显示目标仅写入原阅读的正文记录，随原选区保存。"
     },
     "internal/app/compare_checkpoint.go:readComparisonInputsFields": {
       "kind": "execution",
@@ -40278,8 +40278,8 @@
     },
     "internal/feature/body/reading_restore.go:SavedReading.WithPending": {
       "kind": "execution",
-      "digest": "0f3e947bba8fcce8e3cfecaba53c72ea6e715d1091e5297b38d4989ac81361b2",
-      "reason": "深复制匹配的旧阅读位置、两侧选区与图表，保留当前图片位置和缩放。"
+      "digest": "4fc7797f70f611aeb4c36b84a36ca38f1266b89fdb7fdeaff3864a4508d52015",
+      "reason": "深复制匹配的旧阅读位置、两侧选区与图表，保留当前图片位置和缩放。 随对应选区和内容摘要复制等待中的展示目标，继续分离可改切片。"
     },
     "internal/feature/body/reading_restore.go:SavedReading.WithoutFile": {
       "kind": "execution",
@@ -40298,8 +40298,8 @@
     },
     "internal/feature/body/reading_restore.go:State.RestoredReading": {
       "kind": "execution",
-      "digest": "849e7a1e83717ba3e7564f04d627dddcfad10ae862686100471da887f2f1ca71",
-      "reason": "独立检查可变源码和差异指纹，沿用实况视口例外和原有目录恢复策略。"
+      "digest": "e28b38b32d7746b1bd64dd8ece6fe8cd752794d976d9620258121517cdfad96d",
+      "reason": "独立检查可变源码和差异指纹，沿用实况视口例外和原有目录恢复策略。 冷恢复在内容核验后一起交付正文和视口，过期内容即使保留实时滚动也不能复用定位。"
     },
     "internal/feature/history/resume.go:InputState.SaveForPage": {
       "kind": "execution",
@@ -44466,11 +44466,6 @@
       "digest": "7a20ba2511a0ea7f026ae983ba763436235d7f7ee6655d9fc7a4c58ae9fe8ad9",
       "reason": "各自从提交前后摘要建立独立事实，不引用页面可变状态。"
     },
-    "internal/feature/body/delivery.go:ReadingDelivery": {
-      "kind": "execution",
-      "digest": "e552c2b14cdfbc5d9306d6248eb7bc593aa3afa159602cf4fe477449c94151c5",
-      "reason": "区分无定位、仅恢复和明确显示目标，只有重新定位才推进阅读代次。"
-    },
     "internal/feature/body/delivery.go:State.Describe": {
       "kind": "execution",
       "digest": "3b3dff3b0bb19e9ea4b88192e26918a91fb6dee5a8e162f082b7912128a6541a",
@@ -44483,8 +44478,8 @@
     },
     "internal/feature/body/delivery.go:Update.Delivery": {
       "kind": "execution",
-      "digest": "d6d33088332150005639d25e72c61ef96ad54cfc609fdcf8615590f3b627b5cb",
-      "reason": "保留显示、展开和清除的先后顺序，展开命令仍核对之前的版本。"
+      "digest": "847a9f430d413cedb9f3a2c309eb5748df09085ac5f7071a462aa120100a9d38",
+      "reason": "保留展示后再更新展开区域的顺序，配置变化淘汰旧交付。"
     },
     "internal/feature/body/diff_view.go:ContextLabel": {
       "kind": "execution",
@@ -44598,8 +44593,8 @@
     },
     "internal/feature/body/reader_target.go:ReaderUpdate.PageDelivery": {
       "kind": "execution",
-      "digest": "38406468a50b0b87703f8953f7bdec4a464aa32305ed4811ba04bae0472d49c7",
-      "reason": "推进阅读版本，清除旧请求后只发送当前定位和焦点。"
+      "digest": "f4324e4f2e646e1aac2ea02c9a1244de12804e50ca644a3a5d349613bdc86f69",
+      "reason": "推进阅读版本，清除旧请求后只发送当前定位和焦点。 阅读器操作以同一放置规则推进版本，焦点仅在当前处理过程中转交。"
     },
     "internal/feature/body/reader_target.go:State.ReaderVisible": {
       "kind": "execution",
@@ -44733,8 +44728,8 @@
     },
     "internal/feature/body/text_frame.go:State.TextFrame": {
       "kind": "execution",
-      "digest": "d15f6553f018d1538d6187a655457a8049c5b24ebfb35874f3a51966e4793b62",
-      "reason": "将预览和布局解析成读取侧及只读交付，过时代次的请求与忙碌文档不激活阅读控件。"
+      "digest": "c6a97519e254eff5a9077dc9bd2cd8e4b6e4ddab0cc2fe5eddab85b0432aea03",
+      "reason": "将预览和布局解析成读取侧及只读交付，过时代次的请求与忙碌文档不激活阅读控件。 投影与恢复共用正文展示类型，保留原有控件启用和来源限制。"
     },
     "internal/feature/body/text_frame.go:TextLabels": {
       "kind": "execution",
@@ -47847,9 +47842,9 @@
       "reason": "仅接受操作历史原有的三种事件来源，先拒绝外来事件再由窗口检查撤销目标。"
     },
     "internal/app/navigation.go:departingViewport": {
-      "digest": "a77d9b11c6e98e4db989c9ab5fa4fe59455c2212b84c824bdecc8407b959fc5c",
+      "digest": "2937cf76e045ae29c481ab790d09112cc4955b4fc478ccd5927ada139f57c9f9",
       "kind": "execution",
-      "reason": "仅将正文已接收的位置交给原访问的分离副本。未移动时保留快照身份，不替换该次访问的输入。"
+      "reason": "仅将正文已接收的位置交给原访问的分离副本。未移动时保留快照身份，不替换该次访问的输入。 按原文件和版本检查后，交接当前正文的待显示目标或已确认位置。坐标相同但确认状态改变时也分离副本。"
     },
     "internal/app/navigation.go:visitDocuments": {
       "digest": "83fc5fd9511a8bb567c9d16f0f00a2e951d2f1d0aebdeba8561ac0a0898086bc",
@@ -47857,24 +47852,24 @@
       "reason": "只读核验原页面、仓库、提交和正文目标。恢复中、详情未定和临时查看都不能交接位置。"
     },
     "internal/feature/body/pose.go:Documents.AtViewport": {
-      "digest": "066bd01ea76011a443948f54d41855a75f039e6fcfa4e16bbc370d2a0ceefdb7",
+      "digest": "be51f5f9166fbe9c3d73914143eede7a681ce4f9e6d2a16ed85e3d5154be6e00",
       "kind": "execution",
-      "reason": "从正文已接收的阅读状态取得离开时的位置。没有位置时原样返回，不读取或驱动原生对象。"
+      "reason": "仅用当前已安装的阅读值交接已确认的坐标或等待中的有效光标，不借用另一访问的输入。"
     },
     "internal/feature/body/pose.go:Documents.Revisit": {
-      "digest": "6623b7617349b83f157ba10992f198031fa6dde6aab97ad5c2588fb0a93edbc5",
+      "digest": "e9bc45357d9e1061466e5132e503109fd1924b035ccb858e1a526ecfa71a5376",
       "kind": "execution",
-      "reason": "在分离的当前阅读值上恢复相同文档的位置，不移动时不创建交付，不生成定位或聚焦请求。"
+      "reason": "回访在分离副本上保留当前编辑控件。按文档位置、待显示状态和实际侧别生成放置值，不重放用户操作或焦点。"
     },
     "internal/feature/body/pose.go:Documents.placed": {
-      "digest": "c8cc685ed3788b659edb7bd2b70e6d6493f7b7d7357d97c3b80b9c9d0770d97f",
+      "digest": "085e27773a8bdc70900dd81c8c759a8c9045c33250a560db3adc29675db9f0db",
       "kind": "execution",
-      "reason": "源码与补丁分别核对内容摘要，只复制变动的视口与选择。原有查找草稿、折叠和展开区间仍归目标阅读器。"
+      "reason": "按各自摘要交接源码与 Diff 的位置，单独识别确认状态变化。保留原草稿、折叠与展开范围，不共享可变选区。"
     },
     "internal/feature/body/pose.go:documentPositions": {
-      "digest": "4f4baf5a15a1c146b9d208d404fed02917006a84c981187239f0c30d5b84e8a7",
+      "digest": "eff55b126d5daa6070021185fa06a039fa0a95f2d7bee1bd3d358bfece042fee",
       "kind": "execution",
-      "reason": "只在正文包内部按模型能力借用源码及补丁阅读值和现有摘要，不发布或保留外部可写句柄。"
+      "reason": "按模型能力借用本次阅读值。只有当前代次仍有光标展示请求时，才按文档能力提取目标。"
     },
     "internal/feature/body/pose.go:sameDiffPlacement": {
       "digest": "6344f0ee14e1a9853fde734cb854091da5586e7864a63441acb655627924c11e",
@@ -47892,9 +47887,74 @@
       "reason": "仅显式刷新工作区范围或限定文件时保留阅读快照。更换目标、切换版本不继承此次请求。"
     },
     "internal/feature/navigator/reading_stop.go:Leaving": {
-      "digest": "889cd9c0c177309cabf78807c7a76275840e0eac6431e62b0620705b921148cc",
+      "digest": "6fd3cd9cb3674b9f5af87ea379c5eac8c8b24e62f71d18f8786955a5fabab778",
       "kind": "execution",
-      "reason": "只有当前游标所指且确实离开的页面可以替换自身快照。保留旧轨迹、访问次序和前进分支。"
+      "reason": "只有当前游标所指且确实离开的页面可以替换自身快照。保留旧轨迹、访问次序和前进分支。 离开与保存只对当前访问交接，快照不变时保留原节点与共享切片。"
+    },
+    "internal/app/body_checkpoint.go:*page.bodySurface": {
+      "digest": "d355576a59ba73d0507c1a7f640aec875d16da4fd31ae552a6bdcbfc4987f7c4",
+      "kind": "execution",
+      "reason": "按当前页种类和预览模式取正文功能提供的挂载类型，不推断工作区来源。"
+    },
+    "internal/feature/body/delivery.go:Viewport.Acknowledge": {
+      "digest": "042c495dda6924ee3b8b2faf1a28b130bbbcfd5c84f57d5483a13fea30ca98ed",
+      "kind": "execution",
+      "reason": "收到的版本同时等于已发出和仍在等待的版本才清除，不能消费同一帧中后发的新动作。"
+    },
+    "internal/feature/body/delivery.go:Viewport.Delivery": {
+      "digest": "e39747e75d1ba69b6e2261a39baac93efa54c5dd92a8346123b0ff528e345593",
+      "kind": "execution",
+      "reason": "按值提供当前阅读请求给原生帧，不公开可写位置。"
+    },
+    "internal/feature/body/delivery.go:Viewport.Detached": {
+      "digest": "0d1a7c7559845ea7c6d0e71e4abeda9f45d1f59ac5d20e6c47af80b5bab43d4c",
+      "kind": "execution",
+      "reason": "清除原生投递但保留阅读代次，用于卸载、确认及只读旧画面。"
+    },
+    "internal/feature/body/delivery.go:Viewport.Place": {
+      "digest": "ec5d180f685f2ddd31127a6c215ce1d29daf6729c490b66453b928239041ae67",
+      "kind": "execution",
+      "reason": "新位置更新阅读代次并取代之前的展示或展开。只在要求显示光标时发出原生请求。"
+    },
+    "internal/feature/body/delivery.go:Viewport.ReadingDelivery": {
+      "digest": "5bcee062eff7b1d1e56c5d71efac28dff67de5e597f0f6c67a0cde35e99f2844",
+      "kind": "execution",
+      "reason": "只在有新位置的访问中替换原视口。未指定行且不改变方向时保留已有请求。"
+    },
+    "internal/feature/body/delivery.go:Viewport.Version": {
+      "digest": "fe53e1f9646df3c3157474d67310c2999d935e08d03151df08265ce380220fb0",
+      "kind": "execution",
+      "reason": "只返回当前阅读代次，用于校验帧及交付身份。"
+    },
+    "internal/feature/body/pose.go:Documents.Capture": {
+      "digest": "7acd5b3b69b599f5fee4fb02889fcb27c0b41a08bfdd6ac148dd41c5081bbc66",
+      "kind": "execution",
+      "reason": "采集已安装的源码、补丁及匹配的待显示目标，不覆盖另一份等待内容。"
+    },
+    "internal/feature/body/pose.go:Documents.caret": {
+      "digest": "a2570095aac5280df60423e5ffe45be00e03235ee86bb11b341b2f82a85b3f3f",
+      "kind": "execution",
+      "reason": "只为当前显示文档和有效选区返回源码或 Diff 侧。没有光标、越界和预览模式均拒绝。"
+    },
+    "internal/feature/body/pose.go:Documents.pending": {
+      "digest": "d284c7ef7faa6789b375d56ef60c1849cd6652bbd8d2a772836bd27f5b67718b",
+      "kind": "execution",
+      "reason": "只认可与当前有效光标同侧的待显示目标，不把普通顶部阅读判成请求。"
+    },
+    "internal/feature/body/text_frame.go:TextSurface": {
+      "digest": "fd7376c1af2969ab307eb2341bfa1506536398923bdd6c14a906ab631e4a5933",
+      "kind": "execution",
+      "reason": "由页面种类和预览值选择源码、补丁或预览，保持产物例外。"
+    },
+    "internal/feature/navigator/reading_stop.go:ReadingStop[O, S, W].currentSnapshot": {
+      "digest": "003fa5f1bb0dee8f62747bde2aff072665eb8b05462d2ade3cd8f6b6248cb946",
+      "kind": "execution",
+      "reason": "仅为非空、仍属当前页面且有已存记录的访问请求更新位置。"
+    },
+    "internal/feature/discussion/overview.go:compareDrafts": {
+      "digest": "ef5c5642728ddd1d3e03fba5b322b65750c95663387ca569f7939fa1cc279922",
+      "kind": "execution",
+      "reason": "只按更新时间倒序、同时间标识升序比较两个草稿值，不读写会话、存档或凭据。"
     }
   },
   "commands": {

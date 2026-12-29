@@ -589,6 +589,9 @@ Reading.MatchesColumns.Order
   history,tag,file,blame,search,compare,working,stash,todo: -
 Reading.MatchesColumns.Widths
   history,tag,file,blame,search,compare,working,stash,todo: -
+Reading.PendingReveal
+  tag,blame,search,todo: -
+  history,file,compare,working,stash: Reading.PendingReveal="changed"
 Reading.SearchSplit
   history,tag,file,blame,search,compare,working,stash,todo: -
 Reading.SearchX

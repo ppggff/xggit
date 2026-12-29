@@ -5,8 +5,9 @@ package app
 
 import (
 	"xggit/internal/feature/body"
-	"xggit/internal/filebodyview"
 )
+
+func (p *page) bodySurface() string { return body.TextSurface(p.Kind(), p.Preview()) }
 
 func (p *page) bodyCheckpointTarget() body.CheckpointTarget {
 	return body.CheckpointTarget{Target: p.ReadingTarget(), Kind: p.Kind(), Path: p.CurrentPath(), Revision: p.SourceRevision(), Artifact: p.fileBody.ArtifactKind(), Mode: p.Mode()}
@@ -30,18 +31,8 @@ func captureBodyReading(p *page, v *pageReading) {
 		reading = reading.WithPending(pending.readingWithPageContext(p).bodyFields())
 	}
 	if p.hasSource() || p.hasDiff() {
-		src, diff := p.fileBody.Model().Document().ReadingDigests()
 		pose := p.fileBodyReadingValue()
-		if p.hasSource() {
-			reading.SourceDigest = src
-			code := pose.Code
-			reading.Code = &code
-		}
-		if p.hasDiff() {
-			reading.DiffDigest = diff
-			value := pose.Diff
-			reading.Diff = &value
-		}
+		reading.Documents = reading.Documents.Capture(p.fileBody, &pose, p.bodyViewport, p.bodySurface())
 	}
 	if outline := p.fileBody.Outline(); outline != nil {
 		id, pose, ok := p.md.SnapshotReading()
@@ -95,10 +86,9 @@ func restoreReadingPreview(p *page) {
 		return
 	}
 	if v := saved.readingWithPageContext(p); v != nil {
-		p.bodyReadingVersion++
-		p.bodyDelivery = filebodyview.Delivery{}
 		source, diff := p.bodyDocumentValue().ReadingDigests()
-		p.fileBody = p.fileBody.RestoredReading(v.bodyFields(), target, now, source, diff, saved.liveViewport)
+		view := body.RestoreView{SourceDigest: source, DiffDigest: diff, LiveViewport: saved.liveViewport, Surface: body.TextSurface(p.Kind(), saved.Preview)}
+		p.fileBody, p.bodyViewport = p.fileBody.RestoredReading(v.bodyFields(), target, now, view, p.bodyViewport)
 		p.installFilesState(p.files.MovedTo(v.Files, v.FilesAnchor))
 	}
 	if p.fileBody.RestorablePreview(saved.Preview, p.CurrentPath(), p.md != nil) {
@@ -148,12 +138,13 @@ func writeBodyReadingFields(v *pageReading, s body.Preview) {
 
 func readVerifiedDocumentsFields(v *pageReading) body.Documents {
 	return body.Documents{
-		SourceDigest: v.SourceDigest, DiffDigest: v.DiffDigest, Code: v.Code,
+		SourceDigest: v.SourceDigest, DiffDigest: v.DiffDigest, PendingReveal: v.PendingReveal, Code: v.Code,
 		Diff: v.Diff,
 	}
 }
 
 func writeVerifiedDocumentsFields(v *pageReading, s body.Documents) {
 	v.SourceDigest, v.DiffDigest, v.Code = s.SourceDigest, s.DiffDigest, s.Code
+	v.PendingReveal = s.PendingReveal
 	v.Diff = s.Diff
 }
