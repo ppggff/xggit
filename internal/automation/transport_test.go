@@ -4,7 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"io"
+	"net"
 	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -150,6 +152,50 @@ func TestQueryBounds(t *testing.T) {
 	for _, r := range []Request{{Method: "execute"}, {Method: "state", Query: "x"}, {Method: "result", Run: "x"}, {Method: "wait", Run: "x", RequestID: "y", WaitMillis: 15001}, {Method: "commands", Query: strings.Repeat("x", 257)}} {
 		if Validate(r) == nil {
 			t.Fatal("unbounded query accepted", r)
+		}
+	}
+}
+
+// Both clients own a single request. The peer must be allowed to finish
+// sending the response, then the client must release its own transport.
+func TestCallFinishesReadingBeforeReleasingLoopback(t *testing.T) {
+	const instance = "aaaa0000-0000-4000-8000-000000000001"
+	for _, local := range []bool{false, true} {
+		var requests atomic.Int32
+		var closeRequested atomic.Bool
+		released := make(chan struct{}, 1)
+		server := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			io.Copy(io.Discard, r.Body)
+			requests.Add(1)
+			closeRequested.Store(r.Close)
+			w.Header().Set("X-Xggit-Instance", instance)
+			w.Header().Set("X-Xggit-Run", "run")
+			io.WriteString(w, `{"key":"received","ready":true}`)
+		}))
+		server.Config.ConnState = func(_ net.Conn, state http.ConnState) {
+			if state == http.StateClosed {
+				select {
+				case released <- struct{}{}:
+				default:
+				}
+			}
+		}
+		server.Start()
+		t.Cleanup(server.Close)
+		info := Discovery{Version: 1, Instance: instance, URL: server.URL + "/query"}
+		req := Request{Method: "state"}
+		if local {
+			info.Version, info.Run = CLIProtocol, "run"
+			req = Request{Local: true, Protocol: CLIProtocol, Instance: info.Instance, Run: info.Run, Method: "cli.object", Arguments: json.RawMessage(`{"action":"read","uri":"xggit://ui/history/latest"}`)}
+		}
+		got, err := call(t.Context(), info, req)
+		if err != nil || !got.Ready || got.Key != "received" || requests.Load() != 1 || closeRequested.Load() {
+			t.Fatalf("local=%t, got=%v err=%v requests=%d close=%t", local, got, err, requests.Load(), closeRequested.Load())
+		}
+		select {
+		case <-released:
+		case <-time.After(3 * time.Second):
+			t.Fatalf("client left its loopback connection open, local=%t", local)
 		}
 	}
 }

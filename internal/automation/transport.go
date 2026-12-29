@@ -347,7 +347,7 @@ func call(ctx context.Context, d Discovery, req Request) (Response, error) {
 	// Each call owns a fresh transport and closes it after the body is read.
 	// Let the local client finish reading before closing the loopback socket.
 	// Sending Connection: close here could lose a completed operation's reply.
-	transport := &http.Transport{Proxy: nil, DisableKeepAlives: !req.Local}
+	transport := &http.Transport{Proxy: nil}
 	if req.Local {
 		// Retry connection setup only. Once any request bytes could have been
 		// sent, a navigation or publication must never be transparently replayed.
