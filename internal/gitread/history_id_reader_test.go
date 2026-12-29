@@ -80,6 +80,27 @@ func TestHistoryIDReaderIndependentRestarts(t *testing.T) {
 	}
 }
 
+func TestListedHistoryRejectsMalformedBatchWithoutPartialMatches(t *testing.T) {
+	ids := []string{strings.Repeat("a", 40), strings.Repeat("b", 40), strings.Repeat("c", 40)}
+	calls := 0
+	binding := NewBinding(Executor{})
+	binding.runner = fakeGitRunner{stream: func(_ context.Context, q gitQuery, parse func(io.Reader) error) gitResult {
+		input, err := io.ReadAll(q.Input)
+		if err != nil || calls >= 2 || string(input) != ids[calls]+"\n" {
+			t.Fatalf("batch %d input %q, error %v", calls+1, input, err)
+		}
+		calls++
+		if calls == 1 {
+			return gitResult{Err: parse(strings.NewReader(ids[0] + "\x00"))}
+		}
+		return gitResult{Err: parse(strings.NewReader("broken\x00"))}
+	}}
+	got, err := (&Repo{}).listedHistoryIDs(WithBinding(t.Context(), binding), Query{Text: "example"}, "作者", historyIDList{ids: ids, batchSize: 1})
+	if err == nil || got != nil || calls != 2 {
+		t.Fatalf("got %v, error %v after %d batches", got, err, calls)
+	}
+}
+
 func BenchmarkHistoryLogInput(b *testing.B) {
 	for _, n := range []int{200, 78_228} {
 		var input, output strings.Builder

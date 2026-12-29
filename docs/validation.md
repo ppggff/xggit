@@ -1,5 +1,9 @@
 # 验证与已知问题
 
+## 历史筛选损坏批次的确定性回归
+
+2026-12-30。以测试运行器模拟第二批 Git 输出损坏，`TestListedHistoryRejectsMalformedBatchWithoutPartialMatches` 连续 30 次通过。直接检查覆盖文件，确认命中 `listedHistoryIDs` 的解析错误返回。此项没有调用外部 Git 进程或改变生产代码。
+
 ## 按命令登记完整表单规则，统一排序选项
 
 2026-12-29。以阅读生命周期合入点为基线。使用系统 Go 构建缓存，独立副本和状态，未访问日用仓库数据。
