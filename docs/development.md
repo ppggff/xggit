@@ -90,6 +90,8 @@ python3 scripts/test-release-profile.py
 2. 文件排序的取值和展示顺序在 `filelist.SortChoices`。新的比较字段由 `files.fileOrder` 实现。用独立预期补全 `TestDeclaredFileOrders` 的行序，核对声明、菜单勾选、表单、状态、回执和重启恢复。仓库目录排序用 `browse` 的目录选项和 `TestOrder`。
 3. 先运行 `./scripts/go.sh test ./internal/filelist ./internal/feature/files ./internal/feature/browse ./internal/feature/palette` 和 `./scripts/go.sh test ./internal/app -run 'Test(DeclaredFileOrders|DeclaredFormsUseDetachedDefaultsAndSuggestions|CommandFormsRejectSplitRegistration)$'`。涉及其他功能时还要跑对应的包内测试。公开参数或菜单真的改变时，再核对相关录制与合同。
 
+菜单打开和选择可能处在不同帧。新增状态时，要区分影响操作对象或可用性的变化和单纯显示进度。用 `./scripts/go.sh test ./internal/feature/external` 及 `./scripts/go.sh test ./internal/app -run 'TestCommand(Menu|Execution)'` 同时检查手势能正常完成、目标变化后手势失效、查询仍显示进度。
+
 #### 增加一种页面读取
 
 1. 先写明谁发起、哪一页等待、什么会让结果失效、成功后是否有下一段读取。能在现有类型中增加一个目标时，沿用它的启动和交付过程。

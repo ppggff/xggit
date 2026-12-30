@@ -193,6 +193,15 @@ func TestFreshnessLeavesOutTimesThatAreNotKnown(t *testing.T) {
 	}
 }
 
+func TestCommandFreshnessRetainsResultsAndAvailability(t *testing.T) {
+	display := Freshness{Supported: true, Paused: true, Pending: true, Error: "offline",
+		Checking: true, NextCheck: "next", LastChecked: "last"}
+	target := Freshness{Supported: true, Paused: true, Pending: true, Error: "offline"}
+	if got := display.ForCommand(); got != target || target.ForCommand() != target {
+		t.Fatal("check status changed the command target", got)
+	}
+}
+
 func TestCheckReadsReferencesOnlyWhenTheyChanged(t *testing.T) {
 	dir := t.TempDir()
 	git := func(args ...string) {

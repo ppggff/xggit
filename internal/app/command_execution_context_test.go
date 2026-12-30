@@ -1,14 +1,17 @@
 package app
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"reflect"
 	"testing"
+	"time"
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/collaboration"
+	"xggit/internal/feature/external"
 	"xggit/internal/gitread"
 
 	"github.com/egoist/mygo/ui"
@@ -189,4 +192,85 @@ func TestCommandExecutionObservationIncludesWorkingDetails(t *testing.T) {
 		}
 	}
 	t.Fatal("working page missing")
+}
+
+// A native menu opens in one frame and delivers its choice in another.
+// Cross those frames with each phase of a repository check. The public
+// status must still change, even when the command target stays the same.
+func TestCommandMenuSurvivesRepositoryCheckProgress(t *testing.T) {
+	a, s, _, _ := keyboardFixture(t)
+	openTestPanel(t, a, "commands.open", formExample{Target: "ui.state"})
+	menu := ui.NewTester(a.commandPanelView, 1100, 760)
+	now := time.Unix(1400000000, 0)
+	choose := func(id string, update func()) {
+		t.Helper()
+		spec, ok := a.formDefinition(id)
+		if !ok || a.commandPanel.ID() == id {
+			t.Fatal("invalid command selection fixture", id)
+		}
+		if err := menu.Click("选择命令"); err != nil {
+			t.Fatal(err)
+		}
+		before, key := a.UIState(), a.commandPanelProjectionToken()
+		count := a.commands.Len()
+		update()
+		same := key == a.commandPanelProjectionToken()
+		after := a.UIState()
+		if before.Token != after.Token || before.Repositories[0].Freshness == after.Repositories[0].Freshness {
+			t.Fatal("check progress must be visible without changing the model revision", id)
+		}
+		if err := menu.ChooseMenuItem(spec.Title + " · " + id); err != nil {
+			t.Fatal(err)
+		}
+		menu.Frame()
+		if !same || !a.commandPanel.Open() || a.commandPanel.ID() != id || a.commands.Len() != count+1 {
+			t.Errorf("check progress interrupted %s: stable=%v selected=%s commands=%d", id, same, a.commandPanel.ID(), a.commands.Len()-count)
+		}
+	}
+	choose("panel.close", func() { s.externalJob.Busy = true })
+	choose("interface.zoom", func() {
+		s.externalJob.Busy = false
+		s.external, _ = s.external.Observed(now, s.external.Check(s.repo, false, "", false), external.Found{}, nil, nil)
+	})
+	choose("history.find", func() { s.external = s.external.CheckAt(now.Add(time.Minute)) })
+}
+
+// Keep the selection bound to its original target. Changing the actual
+// data or authorization while the menu is up must not select a new form.
+func TestCommandMenuRejectsChangedTargets(t *testing.T) {
+	a, s, p, _ := keyboardFixture(t)
+	p.installPageState(p.WithPreview(1))
+	openTestPanel(t, a, "commands.open", formExample{Target: "interface.zoom"})
+	menu := ui.NewTester(a.commandPanelView, 1100, 760)
+	spec, _ := a.formDefinition("panel.close")
+	reject := func(name string, change func()) {
+		t.Helper()
+		if err := menu.Click("选择命令"); err != nil {
+			t.Fatal(name, err)
+		}
+		key, count := a.commandPanelProjectionToken(), a.commands.Len()
+		change()
+		if key == a.commandPanelProjectionToken() {
+			t.Fatal(name, "command target did not change")
+		}
+		if err := menu.ChooseMenuItem(spec.Title + " · panel.close"); err != nil {
+			t.Fatal(name, err)
+		}
+		menu.Frame()
+		if a.commandPanel.ID() != "interface.zoom" || a.commands.Len() != count {
+			t.Fatal(name, "stale selection was applied")
+		}
+	}
+	reject("content permission", func() { a.prefs.AutomationContentRead = !a.prefs.AutomationContentRead })
+	reject("same-sized replacement", func() {
+		setBodySourceFixture(p, textCode("test.go", []byte("package test\n")))
+		installFileBodyFixture(p)
+	})
+	reject("selection", func() { p.timeline = p.timeline.Adding("new") })
+	reject("pending refresh", func() { p.refreshPending = true })
+	reject("changed contents", func() { p.externalDirty = true })
+	reject("failed check", func() { s.external = s.external.Failed(time.Unix(1400000000, 0), time.Minute, errors.New("offline")) })
+	reject("window paused", func() { a.externalWindow = a.externalWindow.WithForeground(false) })
+	reject("page instance", func() { p.commandInstance++ })
+	reject("repository source", func() { s.commandEpoch++ })
 }

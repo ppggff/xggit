@@ -156,5 +156,9 @@ func (a *App) commandExecutionContext() (string, commandObservation) {
 	state.CommandOutput = UICommandOutputState{}
 	state.Readers = body.RevisionReaders(state.Readers)
 	state.Operations = a.operations.Choices(state.Operations)
+	for i := range state.Repositories {
+		repo := &state.Repositories[i]
+		repo.Freshness = repo.Freshness.ForCommand()
+	}
 	return palette.ExecutionContext(observed, observed.Builtins, state.Commands)
 }

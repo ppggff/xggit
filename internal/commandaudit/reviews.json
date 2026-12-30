@@ -9013,8 +9013,8 @@
     },
     "internal/app/command_projection.go:*App.commandExecutionContext": {
       "kind": "execution",
-      "reason": "面板执行保持原目标语义，完整检查页面、复制目标、工作区评论、进度、新鲜度、用户定义及内置命令可用性。查询和选集改用同一内容指纹，继续排除焦点、展示错误、面板输出及描述性操作记录。仅返回临时校验键和本次命令描述。 What the user has chosen in the history is taken by operations.Engine.Choices, with the same fields as before. 由已观察的命令列重建轻量选择列表，不读取新目录。 Passes one masked observation to palette for both the context key and choice descriptors.",
-      "digest": "106662accaab508360e4194544d049a5d62f467fa285be5264acd9bd47cee47a"
+      "reason": "面板用同一次独立观察计算命令目标和可用列表，核对仓库、页面、查询与选集指纹、阅读文档、复制目标、工作区评论、进度、权限和用户定义。排除焦点、展示错误、命令输出、描述性操作记录及仓库检查的调度进度。外部变化功能仍提供检查结果与可用性，手势不借用新目标。",
+      "digest": "7432b1d3405679f0ffe24e30ca1a84afe0e302a124c06ff1dfc1e5e2350ab816"
     },
     "internal/app/command_projection.go:*App.commandPanelObservation": {
       "kind": "execution",
@@ -11195,6 +11195,11 @@
       "kind": "execution",
       "digest": "9b241ae2dbb3ff823d8a0055af281a3484e9fb4bdeeb0a1ed85dba2dc364a39c",
       "reason": "Turns a result into the next value and the change to install. An error keeps what was seen and delays the next check. A repository with another identity is refused with a message, and nothing is installed. The first check no longer needs its own condition for references: it always reads them in full, so the comparison with what the application lists replaces the one with the empty observation."
+    },
+    "internal/feature/external/state.go:Freshness.ForCommand": {
+      "kind": "execution",
+      "reason": "只从仓库检查状态的值副本中去掉进行中标志与前后两次检查时间。保留是否支持、暂停、待刷新和错误，既不启动检查，也不改变 UI 状态查询和存档。",
+      "digest": "128908e91dd7d6cd33ccfd8651f9a93b339480d7b0d7a224e6ac4513def93ee4"
     },
     "internal/feature/external/state.go:Interval": {
       "kind": "execution",

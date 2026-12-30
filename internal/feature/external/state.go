@@ -127,6 +127,14 @@ type Freshness struct {
 	Error       string `json:"error,omitempty"`
 }
 
+// ForCommand keeps what a check found and whether checks are available.
+// The scheduler can start, finish or reschedule an unchanged check between
+// a gesture and its delivery. Those transitions belong to the status display.
+func (f Freshness) ForCommand() Freshness {
+	f.Checking, f.NextCheck, f.LastChecked = false, "", ""
+	return f
+}
+
 // Freshness describes the checks of a repository. A pending one has pages that
 // do not show the latest changes yet.
 func (r Repository) Freshness(supported, paused, checking, pending bool) Freshness {
