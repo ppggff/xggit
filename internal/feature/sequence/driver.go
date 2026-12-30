@@ -22,7 +22,6 @@ type Coordinator interface {
 	Committed(cmdkernel.StateToken)
 	CloseFrame(FrameResult)
 	Post(func())
-	Workspace(cmdkernel.Target) WorkspaceChange
 	Complete(Completion)
 }
 

@@ -63,7 +63,7 @@ func (r *Driver) resume(h Coordinator) bool {
 	step.RequestID = result.RequestID
 	step.Error = cmdkernel.CloneError(result.Error)
 	step.Effect = hasEffects(r.replay != NoReplay, result)
-	step.Outputs = outputs(result, h.Workspace)
+	step.Outputs = outputs(result)
 	frame := r.stack[len(r.stack)-1]
 	frame.results[step.StepID] = *step
 	frame.effect = frame.effect || step.Effect

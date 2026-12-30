@@ -108,6 +108,15 @@ python3 scripts/test-release-profile.py
 2. 如果命令操作的是一份会变化的结果，在原有 `commandForm` 中声明 `subject`。例如同一个复制命令可以指向历史通知、当前输出或 CLI 报告。只有操作报告时才绑定报告的版本。新控件从 `Panel.Gesture` 取得按下与交付所需的同一标识，新种类必须有明确分支。异步任务继续通过原任务和回执发布。
 3. 跑 `./scripts/go.sh test ./internal/app -run '^Test(CommandGestures|CommandReport|CommandSubjects|CommandPanelSession|CommandMenu|CommandExecution|CommandUI)'`。至少验证无关更新后只提交一次、换目标后零提交、原会话已关闭后零提交。即使最终状态看起来相同，也要验证中途离开过的手势。另确认外部旧版本请求仍被拒绝。
 
+#### 让组合继续操作打开的页面
+
+打开与复用优先沿用已有的页面到达回执。新类型要在 `feature.PublishedPage` 说明结果是否交接后续目标。更新内容只报告归属，保留原有的交接。无需让各个调用方重新解释目标或读取事后的前台。验证同一份定义连续打开两次，核对步骤的页面输出、真正变化的页面和未选中页面。再加入后台更新、切页、关闭重开对照。
+
+```sh
+./scripts/go.sh test ./internal/feature ./internal/feature/sequence ./internal/feature/navigator
+./scripts/go.sh test ./internal/app -run '^TestSequence(NewPage|Navigation|Publication|ExplicitNewPage)'
+```
+
 #### 增加一种页面读取
 
 1. 先写明谁发起、哪一页等待、什么会让结果失效、成功后是否有下一段读取。能在现有类型中增加一个目标时，沿用它的启动和交付过程。

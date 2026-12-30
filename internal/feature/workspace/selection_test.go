@@ -8,6 +8,7 @@ import (
 	"testing"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
+	"xggit/internal/feature"
 	"xggit/internal/gitread"
 	"xggit/internal/workspacenav"
 )
@@ -77,15 +78,15 @@ func TestClosingPublishesForwardAndStagesReverse(t *testing.T) {
 	if !slices.Equal(captured, []string{"c3", "a1"}) {
 		t.Fatal(captured)
 	}
-	before := cmdkernel.Target{DestinationPageID: "original", Facts: cmdkernel.Facts{WorkspaceFact.Of(&Summary{ActivePage: "main"})}}
-	effects := Effects(Change{Action: ClosePage}, before, before, targets, func(p string) (string, *Summary, *Summary) {
-		return p, &Summary{ActivePage: p, PageOpen: true}, &Summary{ActivePage: "next"}
+	before := cmdkernel.Target{DestinationPageID: "original", Facts: cmdkernel.Facts{feature.WorkspaceFact.Of(&feature.WorkspaceSummary{ActivePage: "main"})}}
+	effects := Effects(Change{Action: ClosePage}, before, before, targets, func(p string) (string, *feature.WorkspaceSummary, *feature.WorkspaceSummary) {
+		return p, &feature.WorkspaceSummary{ActivePage: p, PageOpen: true}, &feature.WorkspaceSummary{ActivePage: "next"}
 	})
-	if len(effects) != 3 || WorkspaceFact.In(before).ActivePage != "main" || before.DestinationPageID != "original" {
+	if len(effects) != 3 || feature.WorkspaceFact.In(before).ActivePage != "main" || before.DestinationPageID != "original" {
 		t.Fatal(effects, before)
 	}
 	for i, f := range effects {
-		if f.Kind != "page.closed" || f.Before.DestinationPageID != targets[i] || f.After.DestinationPageID != targets[i] || !WorkspaceFact.In(f.Before).PageOpen || WorkspaceFact.In(f.After).PageOpen {
+		if f.Kind != "page.closed" || f.Before.DestinationPageID != targets[i] || f.After.DestinationPageID != targets[i] || !feature.WorkspaceFact.In(f.Before).PageOpen || feature.WorkspaceFact.In(f.After).PageOpen {
 			t.Fatal(i, f)
 		}
 	}
@@ -113,7 +114,7 @@ func TestInverseAndReceiptUseTheSameOrder(t *testing.T) {
 	if next.Current() != "new" || original.Contains("new") || !slices.Equal(Inverse(next, true, "new", 0).Snapshot(), original.Snapshot()) {
 		t.Fatal(next, original)
 	}
-	describe := func(repos workspacenav.Tabs[int]) *Summary {
+	describe := func(repos workspacenav.Tabs[int]) *feature.WorkspaceSummary {
 		return Describe(repos, 2, next, 2, "new", func(int) workspacenav.Tabs[string] { return original }, func(i int) (string, string) { return strconv.Itoa(i), "src" }, func(s string) string { return s })
 	}
 	if got := describe(workspacenav.Of(2, 1)); !got.RepositoryOpen || !got.PageOpen || got.ActiveRepository != "2" || got.ActivePage != "new" || got.ActiveSourceID != "src" {
@@ -122,7 +123,7 @@ func TestInverseAndReceiptUseTheSameOrder(t *testing.T) {
 	if got := describe(workspacenav.Of(1)); got.RepositoryOpen || got.PageOpen || got.ActivePage != "main" {
 		t.Fatal(got)
 	}
-	if got := describe(workspacenav.Of[int]()); *got != (Summary{}) {
+	if got := describe(workspacenav.Of[int]()); *got != (feature.WorkspaceSummary{}) {
 		t.Fatal(got)
 	}
 	id := func(s *string) string { return *s }

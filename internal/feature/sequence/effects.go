@@ -6,75 +6,38 @@ import (
 	"xggit/internal/feature"
 )
 
-// WorkspaceChange is the only additional fact supplied by the workspace
-// owner. A present fact can explicitly clear an earlier page or repository.
-type WorkspaceChange struct {
-	Present, Open    bool
-	Repository, Page string
-}
-
-type WorkspaceOf func(cmdkernel.Target) WorkspaceChange
-
-func outputs(result cmdexec.Result, workspace WorkspaceOf) map[string]string {
+// Report the last actual destination. A later body, panel or selection
+// receipt can add other outputs without redirecting a binding to its owner.
+func outputs(result cmdexec.Result) map[string]string {
 	out := map[string]string{"requestId": result.RequestID, "commandId": result.CommandID, "status": result.Status, "actionId": result.ActionID}
+	var page feature.PageResult
 	for _, receipt := range result.Receipts {
 		for _, effect := range receipt.Effects {
-			writeOutputs(out, effect.After, workspace)
+			next := feature.PublishedPage(effect)
+			if next.Handoff || next.Workspace || !page.Handoff && !page.Workspace && next.Address != (cmdkernel.Owner{}) {
+				page = next
+			}
+			writeOutputs(out, effect.After)
 		}
+	}
+	if page.Workspace || page.Address.PageID != "" {
+		out["page"] = page.Address.PageID
+	}
+	if page.Workspace || page.Address.RepoIdentity != "" {
+		out["repository"] = page.Address.RepoIdentity
 	}
 	return out
 }
-func writeOutputs(out map[string]string, t cmdkernel.Target, workspace WorkspaceOf) {
-	if t.Owner.RepoIdentity != "" {
-		out["repository"] = t.Owner.RepoIdentity
-	}
-	if t.Owner.PageID != "" {
-		out["page"] = t.Owner.PageID
-	}
-	if t.DestinationPageID != "" {
-		out["page"] = t.DestinationPageID
-	}
+
+func writeOutputs(out map[string]string, t cmdkernel.Target) {
 	if t.Path != "" {
 		out["path"] = t.Path
-	}
-	if l := feature.LifecycleFact.In(t); l != nil {
-		if l.PageID != "" {
-			out["page"] = l.PageID
-		}
-		if l.Repository != "" {
-			out["repository"] = l.Repository
-		}
-	}
-	if w := workspace(t); w.Present {
-		out["repository"], out["page"] = w.Repository, w.Page
 	}
 	if t.CursorOID != "" {
 		out["commit"] = t.CursorOID
 	} else if len(t.ObjectIDs) == 1 {
 		out["commit"] = t.ObjectIDs[0]
 	}
-}
-
-type Destination struct {
-	Repository, Page string
-	ChangeOwner      bool
-}
-
-func DestinationOf(effect cmdkernel.Effect, workspace WorkspaceChange) Destination {
-	t := effect.After
-	d := Destination{Repository: t.Owner.RepoIdentity, Page: t.DestinationPageID, ChangeOwner: t.DestinationPageID != "" || effect.Kind == "page.created" || effect.Kind == "tag.page.created"}
-	if l := feature.LifecycleFact.In(t); l != nil {
-		if l.PageID != "" {
-			d.Page = l.PageID
-		}
-		if l.Repository != "" {
-			d.Repository = l.Repository
-		}
-	}
-	if workspace.Present && workspace.Open && workspace.Page != "" {
-		d.Repository, d.Page, d.ChangeOwner = workspace.Repository, workspace.Page, true
-	}
-	return d
 }
 
 // MarkPaired updates only the detached summary prepared by a paired

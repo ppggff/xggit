@@ -5,18 +5,9 @@ import (
 	"slices"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
+	"xggit/internal/feature"
 	"xggit/internal/workspacenav"
 )
-
-type Summary struct {
-	ActiveRepository string `json:"activeRepository"`
-	ActiveSourceID   string `json:"activeSourceId,omitempty"`
-	ActivePage       string `json:"activePage"`
-	RepositoryOpen   bool   `json:"repositoryOpen"`
-	PageOpen         bool   `json:"pageOpen"`
-}
-
-var WorkspaceFact = cmdkernel.NewFact[Summary](360, "workspace")
 
 type Action string
 
@@ -279,14 +270,14 @@ func Inverse[P comparable](tabs workspacenav.Tabs[P], redo bool, page P, index i
 
 // Describe compares the requested tab against the candidate and reports
 // its actual foreground repository, which may be a different one.
-func Describe[R, P comparable](repositories workspacenav.Tabs[R], owner R, candidate workspacenav.Tabs[P], s R, p P, pages func(R) workspacenav.Tabs[P], identity func(R) (string, string), pageID func(P) string) *Summary {
+func Describe[R, P comparable](repositories workspacenav.Tabs[R], owner R, candidate workspacenav.Tabs[P], s R, p P, pages func(R) workspacenav.Tabs[P], identity func(R) (string, string), pageID func(P) string) *feature.WorkspaceSummary {
 	order := func(r R) workspacenav.Tabs[P] {
 		if owner == r {
 			return candidate
 		}
 		return pages(r)
 	}
-	w := &Summary{RepositoryOpen: repositories.Contains(s)}
+	w := &feature.WorkspaceSummary{RepositoryOpen: repositories.Contains(s)}
 	w.PageOpen = w.RepositoryOpen && order(s).Contains(p)
 	var zero R
 	var none P

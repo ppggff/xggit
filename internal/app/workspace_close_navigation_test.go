@@ -6,8 +6,8 @@ import (
 	"path/filepath"
 	"reflect"
 	"testing"
+	"xggit/internal/feature"
 	"xggit/internal/feature/discussion"
-	"xggit/internal/feature/workspace"
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/collaboration"
@@ -36,7 +36,7 @@ func TestWorkspaceCloseUndoRestoresMiddleSlotAndDraftBeforeRead(t *testing.T) {
 		if len(facts) != 1 {
 			t.Fatalf("%s facts: %v", kind, facts)
 		}
-		before, after := workspace.WorkspaceFact.In(facts[0].Before), workspace.WorkspaceFact.In(facts[0].After)
+		before, after := feature.WorkspaceFact.In(facts[0].Before), feature.WorkspaceFact.In(facts[0].After)
 		if before == nil || after == nil || before.ActivePage != from.ID() || after.ActivePage != to.ID() || after.ActiveSourceID != source || after.ActiveRepository != s.repo.Identity() || before.PageOpen == open || after.PageOpen != open || !after.RepositoryOpen {
 			t.Fatalf("%s workspace: before=%+v after=%+v", kind, before, after)
 		}
@@ -103,7 +103,7 @@ func TestWorkspaceBackgroundClosePreservesPendingFocusAndTrail(t *testing.T) {
 		{"repo.close", cmdexec.Address{Repository: other.repo.Identity()}},
 	} {
 		r := readRun(t, a, wait, step.id, step.args)
-		after := workspace.WorkspaceFact.In(r.Receipts[0].Effects[0].After)
+		after := feature.WorkspaceFact.In(r.Receipts[0].Effects[0].After)
 		if a.current() != s || s.current() != p || a.navigationFocus() != generation || a.keyboard != focus || !reflect.DeepEqual(captureTrail(s), trail) || after.ActivePage != p.ID() || after.ActiveSourceID != a.repositoryCommandKey(s) {
 			t.Fatal(step.id, "changed the foreground or its pending input", a.keyboard, after)
 		}
@@ -130,7 +130,7 @@ func TestWorkspaceRepositoryCloseSelectsAdjacentRepositoryAndItsPage(t *testing.
 				if len(facts) != 1 || a.sessions.Contains(s) || a.current().current() != step.want {
 					t.Fatal(id, "wrong repository successor", r.Status)
 				}
-				before, after := workspace.WorkspaceFact.In(facts[0].Before), workspace.WorkspaceFact.In(facts[0].After)
+				before, after := feature.WorkspaceFact.In(facts[0].Before), feature.WorkspaceFact.In(facts[0].After)
 				if before.ActivePage != step.close.ID() || !before.RepositoryOpen || after.ActivePage != step.want.ID() || after.ActiveSourceID != a.repositoryCommandKey(a.current()) || after.ActiveRepository != a.current().repo.Identity() || after.RepositoryOpen || after.PageOpen {
 					t.Fatal(id, "incorrect repository-close receipt", before, after)
 				}

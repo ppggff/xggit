@@ -6,6 +6,7 @@ package app
 import (
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
+	"xggit/internal/feature"
 	"xggit/internal/feature/history"
 	"xggit/internal/feature/sidebar"
 	"xggit/internal/feature/undo"
@@ -28,8 +29,8 @@ func (r closedPageInverse) ready(_ *App, s *session, c undoCommand, redo bool) s
 	return r.Blocked(redo, p != nil, active, active && sameClosedPage(pageSnapshot(p), *c.Closed))
 }
 func (closedPageInverse) target(a *App, s *session, c undoCommand, t *cmdkernel.Target) {
-	workspace.WorkspaceFact.Set(t, a.workspaceTabs(s).value(a, s, findUndoPage(s, c.PageID)))
-	undo.UndoFact.In(*t).StateKey = cmdkernel.Key(workspace.WorkspaceFact.In(*t).PageOpen)
+	feature.WorkspaceFact.Set(t, a.workspaceTabs(s).value(a, s, findUndoPage(s, c.PageID)))
+	undo.UndoFact.In(*t).StateKey = cmdkernel.Key(feature.WorkspaceFact.In(*t).PageOpen)
 }
 func (r closedPageInverse) prepareInverse(_ *App, v *undoReplayIntent) (inversePlan, error) {
 	v.watchFocus = true
@@ -52,8 +53,8 @@ func (closedPageInverse) applyInverse(a *App, e *cmdexec.Execution, v *undoRepla
 	s, p := v.owner, v.page
 	after := v.before.Clone()
 	next := workspaceTabs{a.sessions, s, workspace.Inverse(s.pages, v.redo, p, v.command.Index)}
-	workspace.WorkspaceFact.Set(&after, next.value(a, s, p))
-	undo.UndoFact.In(after).StateKey = cmdkernel.Key(workspace.WorkspaceFact.In(after).PageOpen)
+	feature.WorkspaceFact.Set(&after, next.value(a, s, p))
+	undo.UndoFact.In(after).StateKey = cmdkernel.Key(feature.WorkspaceFact.In(after).PageOpen)
 	return a.commitInverse(e, v, after, func() {
 		if v.redo {
 			a.retirePage(s, p)

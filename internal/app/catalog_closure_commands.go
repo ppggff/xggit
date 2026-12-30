@@ -11,7 +11,6 @@ import (
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature"
 	"xggit/internal/feature/catalog"
-	"xggit/internal/feature/workspace"
 )
 
 type catalogClosureIntent struct {
@@ -97,8 +96,8 @@ func (a *App) applyCatalogClosure(e *cmdexec.Execution, v *catalogClosureIntent)
 			return a.lifecycleValue(s, s.current(), s.repo, phase)
 		},
 		func(s *session) (cmdkernel.FactValue, cmdkernel.FactValue) {
-			before := workspace.WorkspaceFact.Of(a.workspaceTabs(nil).value(a, s, s.current()))
-			after := workspace.WorkspaceFact.Of(plan.tabs.value(a, s, s.current()))
+			before := feature.WorkspaceFact.Of(a.workspaceTabs(nil).value(a, s, s.current()))
+			after := feature.WorkspaceFact.Of(plan.tabs.value(a, s, s.current()))
 			return before, after
 		})
 	if err != nil {

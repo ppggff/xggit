@@ -85,9 +85,6 @@ type sequenceBridge struct {
 }
 
 func (h sequenceBridge) Closing() bool { return h.a.closing }
-func (h sequenceBridge) Workspace(t cmdkernel.Target) sequence.WorkspaceChange {
-	return sequenceWorkspace(t)
-}
 func (h sequenceBridge) Observe() sequence.Observation {
 	state := h.a.UIState()
 	return sequence.Observation{Version: UICommandSchema, RequestID: operation.Token(), Token: state.Token, Origin: commandOrigin(&state)}

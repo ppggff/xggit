@@ -6,8 +6,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"xggit/internal/feature"
 	"xggit/internal/feature/navigator"
-	"xggit/internal/feature/workspace"
 
 	"xggit/internal/bookmark"
 	"xggit/internal/cmdexec"
@@ -469,7 +469,7 @@ func TestWorkspaceNavigatorEnterMatchesExplicitPageActivation(t *testing.T) {
 	auxiliaryRun(t, a, "repo.activate", cmdexec.Address{Repository: a.repositoryCommandKey(first)})
 	direct := auxiliaryRun(t, a, "page.activate", cmdexec.Address{Page: target.ID()})
 	facts := presentationFacts(direct, "page.activated")
-	if keyboard == nil || len(facts) != 1 || *workspace.WorkspaceFact.In(keyboard.Before) != *workspace.WorkspaceFact.In(facts[0].Before) || *workspace.WorkspaceFact.In(keyboard.After) != *workspace.WorkspaceFact.In(facts[0].After) {
+	if keyboard == nil || len(facts) != 1 || *feature.WorkspaceFact.In(keyboard.Before) != *feature.WorkspaceFact.In(facts[0].Before) || *feature.WorkspaceFact.In(keyboard.After) != *feature.WorkspaceFact.In(facts[0].After) {
 		t.Fatal("keyboard and public command disagree", keyboard, direct)
 	}
 }

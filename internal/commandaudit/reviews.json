@@ -547,9 +547,9 @@
       "reason": "来源页面仍打开、筛选值和代次均未变化时才请求功能计算关闭后的面板与回执，在原守卫中安装。 Rechecks the replay binding and the live owner guard before the original guarded close publication."
     },
     "internal/app/panel_coordination.go:*App.coordinateCommittedPanels": {
-      "digest": "1513f8be077808bbe4b9d9f11a49ff076076b299106b546a0378df7903245b48",
+      "digest": "eb564fad288591dab110869f2b2d35b40ee62f771dd4b95764da5e5358f4c120",
       "kind": "execution",
-      "reason": "面板协调仅观察原命令已提交的正文就绪状态，未成功读取不能提前触发后续页面动作。 Follows committed effects on the active execution, refreshing live session identities after each dismissal and checking navigation readiness against the actual current page."
+      "reason": "面板协调仅观察原命令已提交的正文就绪状态，未成功读取不能提前触发后续页面动作。 Follows committed effects on the active execution, refreshing live session identities after each dismissal and checking navigation readiness against the actual current page. 导航就绪检查使用共享的已提交地址。窗口身份、原会话及完成条件仍由各面板核实。"
     },
     "internal/app/panel_coordination.go:*App.preparePanelCoordination": {
       "digest": "7c570d491a096422a361f5374f7c5b37ad9996d1cc21f2a484e71ebcfad2f6ff",
@@ -817,9 +817,9 @@
       "reason": "H20：Tag以实际固定对象/名称匹配的已加载payload报告ready，避免把identity成功当正文成功；原固定文件逻辑保持。 2026-12-23：Blame 是否就绪由槽位的已显示标志决定，空文件也算已读到。 2026-12-23：等待恢复的判断合并为一个查询，各类页面的就绪条件不变。 2026-12-23：搜索页未重建的存档改从首层槽位读取，就绪条件不变。 2026-12-23：Blame 是否读到改问 State.Shown，条件不变。 各类型的判断移到类型表，没有这项能力的类型仍返回假。"
     },
     "internal/app/navigation_receipts.go:*App.consumeNavigationReceipt": {
-      "digest": "f92a85fcec3fe6651ca2a7dec3fe965d7129371d7d9b2458a790fefcc6314103",
+      "digest": "c894446fe4aab6337fbee5893053aba8c5e774c32526d89ff8ebc4b0efc8a8e3",
       "kind": "execution",
-      "reason": "页面内容回执按有范围的历史及按路径恢复特征写入最近记录，保留提交、查询和文件路径各自的来源。 *App.consumeNavigationReceipt 仍按实际效果和原执行定位目标页，未增加导航提交入口。 原执行和递增序号经导航模块核对。保留实际阅读、前台、撤销与焦点校验，仅在原发布链上依次应用轨迹、最近访问和书签。 仅查询获准前台的撤销进度，逆操作回执不新增访问。"
+      "reason": "页面内容回执按有范围的历史及按路径恢复特征写入最近记录，保留提交、查询和文件路径各自的来源。 *App.consumeNavigationReceipt 仍按实际效果和原执行定位目标页，未增加导航提交入口。 原执行和递增序号经导航模块核对。保留实际阅读、前台、撤销与焦点校验，仅在原发布链上依次应用轨迹、最近访问和书签。 仅查询获准前台的撤销进度，逆操作回执不新增访问。 使用共享回执地址，原投影游标、可见性与前台条件仍分别核验。"
     },
     "internal/app/navigator_recent.go:*App.openRecentPage": {
       "digest": "8a09b97afb3bb80e294af764f9891249f192688f399456bff98d34750087006d",
@@ -917,9 +917,9 @@
       "reason": "已发布关闭后释放该计划准确session的任务；不重新按当前前台查找目标，不创建新用户根或删除Git/用户配置。"
     },
     "internal/app/catalog_closure_commands.go:*App.applyCatalogClosure": {
-      "digest": "bf5ebc3cd7c29e64ee7748698494712c485f909c2ca9c949529c005192b44155",
+      "digest": "9844d15df28e598df4f83c158cc31a893a334b998134aba9da35ed4509290090",
       "kind": "execution",
-      "reason": "移除目录成功后才使导航候选失效。 沿原命令保存、发布、安装、退休，目录包生成关闭与继任回执，工作区事实仍来自原窗口两次快照。 保留保存工作区、提交归档、再保存关闭快照的先后顺序。目录按实际保存进度生成结果和关闭、激活事实。"
+      "reason": "移除目录成功后才使导航候选失效。 沿原命令保存、发布、安装、退休，目录包生成关闭与继任回执，工作区事实仍来自原窗口两次快照。 保留保存工作区、提交归档、再保存关闭快照的先后顺序。目录按实际保存进度生成结果和关闭、激活事实。 关闭前后的标签快照沿用相同的工作区事实编号、字段及次序，未用幸存的前台页替换被关闭的目标。"
     },
     "internal/app/catalog_closure_commands.go:*App.catalogClosureFailure": {
       "digest": "270777f9c0630776fe9ee68d0f8c3b65bc38860a7fb895627ee10780f84429ca",
@@ -1017,9 +1017,9 @@
       "reason": "目录激活在原两个成功分支标记导航待刷新，不提前切换候选。 只为搜索页各拍一次快照，由已保存的搜索状态判断空查询。 *App.installCatalogActivation 沿用原目录激活入口及页面标识，读取、安装和切换阶段没有合并。 仅合并搜索页是否需要恢复的只读查询，原安装与执行保护不变。 使用目录包的发现值收集器，保存与原执行协调时机未变。"
     },
     "internal/app/catalog_activation_commands.go:*App.observeCatalogActivationSteering": {
-      "digest": "9e18b86cb5ac0ebacd006900f46b6afa2b807297e81c847f14bbf48593a36844",
+      "digest": "c03fed2e5178250aabdca227ed6f755e5a767ff138d04845b037f6f3be216bdc",
       "kind": "execution",
-      "reason": "仓库激活的导航冲突仍检查所有已登记的旧执行。"
+      "reason": "比较工作区前后同一组仓库、来源和页标识。其余回执按共享地址确认可见前台，只有晚到的显式导航才撤销旧激活。"
     },
     "internal/app/catalog_activation_commands.go:*App.prepareCatalogActivation": {
       "digest": "344733c4e270c59918cd7bb8aa0e0273ded570e901ec5577908683a471a3e990",
@@ -2352,9 +2352,9 @@
       "reason": "到达的回执按既有祖先链传递，持久化快照仍只从实际发布目标生成。 Reads only whether this run has stopped. Traverses the original live task barriers from child to root to attach the actual receipt. 按原子命令到外层序列的顺序收集观察者，已停止的序列不再参与，原回执只交付一次。"
     },
     "internal/app/command_sequence_context.go:*App.captureSequenceContext": {
-      "digest": "470cbdeac84347f3d203af73055f98ceb92cfead2deb504f6c4df04b04ee1e71",
+      "digest": "a137ace5b936f3dd2d1662d0daff443c99e908faed4b3f9593ffb115aedb5f0f",
       "kind": "execution",
-      "reason": "组合步骤从类型化工作区事实中读取实际激活的仓库和页，不用事后前台覆盖已提交的显式目标。 Offers the real publication before applying its destination to still-captured sources and fresh page incarnations. *App.captureSequenceContext 保持步骤来源与页面的实际归属，未引入新的回执写入。"
+      "reason": "只在运行中的原步骤发布正式去向时转移组合目标。按来源、工作树及页面查找唯一活实例，核对冻结的会话世代和已有页实例，失配不回退到旧页，普通读取不授权新实例。"
     },
     "internal/app/command_sequence_execution.go:*App.executeSequenceLeaf": {
       "digest": "8cb2918736d9b33af4138564ecb51dbf5947f5f953cb621c5e723079c1bc8acd",
@@ -2638,8 +2638,8 @@
     },
     "internal/app/workspace_commands.go:*App.applyWorkspace": {
       "kind": "execution",
-      "digest": "8a031ce4a116c8676308b8bac8b5dc8546e48ca34626586a2edda6fd62509ecf",
-      "reason": "工作区变更仍按原路径停止工作树读取，发布标签顺序不变。 提交前复验原会话、标签和关闭范围，真实效果保持正序，逆向记录保持倒序。只有原提交回调退休并安装标签。 *App.applyWorkspace 对照实际页面 ID 生成并提交同一变更计划，关闭记录顺序与发布条件不变。 功能决定是否收集关闭页与停止任务。只有原执行能检测撤销投影是否缺失，实际关闭和激活仍在同一提交内。 工作区通过只读查询获取逆操作忙碌状态，原读写交接和回执不变。"
+      "digest": "72ba5438ecb10507a3722557a1209055ab49e79ddc0a4cd488bf638f18ec4f76",
+      "reason": "工作区变更仍按原路径停止工作树读取，发布标签顺序不变。 提交前复验原会话、标签和关闭范围，真实效果保持正序，逆向记录保持倒序。只有原提交回调退休并安装标签。 *App.applyWorkspace 对照实际页面 ID 生成并提交同一变更计划，关闭记录顺序与发布条件不变。 功能决定是否收集关闭页与停止任务。只有原执行能检测撤销投影是否缺失，实际关闭和激活仍在同一提交内。 工作区通过只读查询获取逆操作忙碌状态，原读写交接和回执不变。 仅将权威的工作区前后快照改由共享事实类型承载，保留实时防护与提交边界。"
     },
     "internal/historyread/restore.go:Restore": {
       "digest": "eb45146fb1caf19245dfd0fdf63e320732562ca9bd56f53fe95316775eeebaf8",
@@ -26958,8 +26958,8 @@
     },
     "internal/app/navigation_receipts.go:*App.navigationEffectPage": {
       "kind": "execution",
-      "digest": "ed1e49eeabfaae4adf6fd7a0f1752b54efdafdbea821dd5fa4117c737635cd49",
-      "reason": "通过已提交的工作区和导航事实查找来源、页面与存活标签，跳过不能作为真实读取目标的占位。 *App.navigationEffectPage 仍按实际效果和原执行定位目标页，未增加导航提交入口。 工作区事实优先，提供活动仓库和实时标签的只读枚举，导航按来源、页面地址与工作区核验。"
+      "digest": "2641cd9f41602abe58cf494daaa0d343f10c5bc5221e6fe4d24789d89bb3689d",
+      "reason": "按发布时的实际标签次序提供只读索引，不可用会话不提供页面。按同一仓库、工作树、来源及页标识核对，不创建迭代器、不修改标签。"
     },
     "internal/app/navigation_receipts.go:*App.projectComparison": {
       "kind": "execution",
@@ -28358,8 +28358,8 @@
     },
     "internal/app/workspace_inverse.go:closedPageInverse.applyInverse": {
       "kind": "execution",
-      "digest": "4032be199b2717284cfbf95fd9a530e40d9885c750df820524ceb7159ea0cc32",
-      "reason": "关闭页逆向先计算新顺序、页面存在性和撤销目标键，再由原逆向提交同时安装名单并按需回收。 使用原候选的页面、索引和独立副本，不提前发布。 候选标签由工作区值计算，只有原逆向提交能退休与安装。"
+      "digest": "2976c9996e77dc6e2325917b2f42c75122dcef90048ca3bc31f2787144a6f0ce",
+      "reason": "关闭页逆向先计算新顺序、页面存在性和撤销目标键，再由原逆向提交同时安装名单并按需回收。 使用原候选的页面、索引和独立副本，不提前发布。 候选标签由工作区值计算，只有原逆向提交能退休与安装。 共享工作区事实绑定真实的候选页序，状态键仍取目标存续位。"
     },
     "internal/app/workspace_inverse.go:closedPageInverse.prepareInverse": {
       "kind": "execution",
@@ -28373,8 +28373,8 @@
     },
     "internal/app/workspace_inverse.go:closedPageInverse.target": {
       "kind": "execution",
-      "digest": "4ee7ecf9ed384eed9b4d5a67e8b8a3dbd23a0d9f174a384bc826e3f6bc9aef4a",
-      "reason": "逆向目标仅从当前标签值取工作区事实，以页面是否仍打开生成旧式状态键。 使用候选的页面标识和已保存端点确认当前页。"
+      "digest": "003e8a6b5c78a5be04ad030b61a63c2d22f2c3a84c600d4d9280fdace7fd3fc9",
+      "reason": "通过共享工作区事实记录已保存端点对应页面的打开状态，逆向校验不采纳前台替代页。"
     },
     "internal/app/workspace_inverse.go:sameClosedPage": {
       "kind": "execution",
@@ -29638,8 +29638,8 @@
     },
     "internal/app/workspace_commands.go:*App.beginWorkspace": {
       "kind": "execution",
-      "digest": "1c7c50fa75c8f067eac8d76e65a38655b006b7200b3cb9ee879ef6cc4c6687e6",
-      "reason": "开始工作区执行前核验实时标签成员，基于候选顺序构建原目标事实，结束时释放持有的页面与集合。 从原目录和标签生成只读预览，最终提交前仍需校验原守卫。 *App.beginWorkspace 对照实际页面 ID 生成并提交同一变更计划，关闭记录顺序与发布条件不变。"
+      "digest": "1648434a7d467285c49f2dfebfb069aff9a111b0ab1cd698d9cf1d5405c2b8a7",
+      "reason": "开始工作区执行前核验实时标签成员，基于候选顺序构建原目标事实，结束时释放持有的页面与集合。 从原目录和标签生成只读预览，最终提交前仍需校验原守卫。 *App.beginWorkspace 对照实际页面 ID 生成并提交同一变更计划，关闭记录顺序与发布条件不变。 仍以原页为操作对象，候选活动页通过同一编号的共享事实发布。"
     },
     "internal/app/workspace_commands.go:*App.repositoryCommandKey": {
       "kind": "execution",
@@ -38546,11 +38546,6 @@
       "digest": "1960b7a520814f9654278d3580dd3ffbf1fb3f2c6a61bca3124cdbf294674583",
       "reason": "Derives focus readiness from displayed list type, selection, restore and read state, with only the selected preview resolved."
     },
-    "internal/app/command_sequence_context.go:sequenceWorkspace": {
-      "kind": "execution",
-      "digest": "1d042c07f6a1407ece8bfa9155fbe1e7cd87336b2af4ed873ab6faba29070167",
-      "reason": "Reads the committed workspace fact into a detached presence, repository and page identity."
-    },
     "internal/app/command_sequence_model.go:*App.sequenceAdmission": {
       "kind": "execution",
       "digest": "e03e60d1d9cf022598112b28b1921d640cf4ede8c43987ef745995d769318373",
@@ -38611,11 +38606,6 @@
       "digest": "b3036d856b3f379ff78a0b137615107025f91dc28913122f8ade7ce021be2a00",
       "reason": "Returns a leaf result only after its tasks terminate and clears the active binding."
     },
-    "internal/app/command_sequence_execution.go:sequenceBridge.Workspace": {
-      "kind": "execution",
-      "digest": "7d8198e85ead4639542bbe7946b49068c9f2a7addf23912271a555e0cb1da8e2",
-      "reason": "Reads only the committed workspace destination for the current step's outputs."
-    },
     "internal/feature/sequence/admission.go:Admission.Disabled": {
       "kind": "execution",
       "digest": "d91dff1c85f8e07638fa6b9c13a342addb80dd5270d9ba5bd99f7ba80a37a653",
@@ -38656,11 +38646,6 @@
       "digest": "7b3de2e498a93e47e6be3cb57d817d7ba3c7077719999d9081f859e0eccc5380",
       "reason": "Reports only the immutable definition identifier of an admitted plan."
     },
-    "internal/feature/sequence/effects.go:DestinationOf": {
-      "kind": "execution",
-      "digest": "61fcc6bbee99c565901d03a52df056182606e63ac728eb0d514de1867665ee93",
-      "reason": "Resolves page and repository from the actual destination, lifecycle and explicit workspace facts, preserving owner change conditions."
-    },
     "internal/feature/sequence/effects.go:MarkPaired": {
       "kind": "execution",
       "digest": "a7c67d388eab6aa262aa5950649dc4f5df5c3a40a6d4fd485381af60330bc8e4",
@@ -38678,13 +38663,13 @@
     },
     "internal/feature/sequence/effects.go:outputs": {
       "kind": "execution",
-      "digest": "e652090f230241714ebeb0f77ef59916daec5e1b572306c1d3e398210a6e370b",
-      "reason": "Derives outputs in publication order from the actual leaf result and its receipts."
+      "digest": "342b5eff0b033620eebf67575e4dfd04666c6e8b7a0d8eb17a394598a478447c",
+      "reason": "正式去向优先于后到的正文和面板事实，沿用最后一次有效交接和明确空工作区。绑定读取与后续隐式操作相同的页面地址。"
     },
     "internal/feature/sequence/effects.go:writeOutputs": {
       "kind": "execution",
-      "digest": "c9643b40f0307d3cc39b8b9a547b8d689e67bec454e958091feb0f60ae840c9e",
-      "reason": "Preserves workspace precedence, explicit empty owners and cursor or single-object commit identity."
+      "digest": "cc6d00841d7791ff3c261a4d3c1412baa00f53dd14d30ea7e2689d9b38cfc8a2",
+      "reason": "仅追加已发布的路径及光标或单一对象标识，页面输出归统一的交接投影。"
     },
     "internal/feature/sequence/target.go:CheckGroup": {
       "kind": "execution",
@@ -38723,8 +38708,8 @@
     },
     "internal/feature/sequence/advance.go:*Driver.resume": {
       "kind": "execution",
-      "digest": "b282ff3e6c09624aaca872c995b382f2c12896de99d0d11a2df7dbe1f7188942",
-      "reason": "Consumes a terminal child only once, propagating status, actual effects, committed token and declared outputs before another step can start."
+      "digest": "28534f975fcb013f3e3dc6fbd7292cb425664fe26f5fcbcab1f3413ff8106490",
+      "reason": "Consumes a terminal child only once, propagating status, actual effects, committed token and declared outputs before another step can start. 终态步骤直接投影自身回执，无需调用宿主重取工作区。"
     },
     "internal/feature/sequence/driver.go:*Driver.Capture": {
       "kind": "execution",
@@ -40508,8 +40493,8 @@
     },
     "internal/feature/workspace/selection.go:Effects": {
       "kind": "execution",
-      "digest": "47cf2009244035c1d086faafeb0205c3a037da061e2b4774742afc1b6dcfa365",
-      "reason": "一般变更生成单个效果，关闭范围按原顺序复制独立前后目标与真实页面事实。"
+      "digest": "820de4f95b5ac639f027195afba6b56be941a03657e4e9694da801e48fb3069f",
+      "reason": "每个关闭对象保留自己的端点和共享的工作区事实，逐个复制后再安装，不交换主次目标。"
     },
     "internal/feature/workspace/tabs.go:ByID": {
       "kind": "execution",
@@ -40523,8 +40508,8 @@
     },
     "internal/feature/workspace/tabs.go:Describe": {
       "kind": "execution",
-      "digest": "4f8f7dff29aeadfec457da270dda37f795864552c37a58cc9c0ff04a51a5cf28",
-      "reason": "从候选和实有标签值计算前台身份及目标是否仍在，不保存宿主实例。"
+      "digest": "2955ceb989cc837a52d30783e8a0d095f80617e6163571768d1ec909bf62fdab",
+      "reason": "按候选标签和实有标签投影共享摘要，保持活动仓库、来源、页面和目标存续位的原有语义。"
     },
     "internal/feature/workspace/tabs.go:ForUndo": {
       "kind": "execution",
@@ -43541,15 +43526,10 @@
       "digest": "fea6f1895296c4c2806bc3d00ea3ac7e625e77f3806b2d6f6aa5764ff345e8cd",
       "reason": "仅在原执行内按需保存已写目标键，不为其他执行复用。"
     },
-    "internal/feature/navigator/receipts.go:AddressOf": {
-      "kind": "execution",
-      "digest": "db028328519201bcef8813166c4639190db5bd710802b4962a474365e731609b",
-      "reason": "按工作区、生命周期、显式目标页和执行所有者的原次序选择导航地址。"
-    },
     "internal/feature/navigator/receipts.go:EffectPage": {
       "kind": "execution",
-      "digest": "9878d0a30776955bdfc51beffd162c6f7f0a07c19c18a05b613749957a7d8712",
-      "reason": "排除不可用会话，依次核实页面、仓库、工作区和目录来源。"
+      "digest": "c7c7e322c7688e910f70a53e339b188d629fc2c0861036293735245c29e25afa",
+      "reason": "在宿主提供的只读范围内逐项核对仓库、工作树、来源和页标识。有效匹配必须唯一，重复或缺失都不按前台顺序猜测。"
     },
     "internal/feature/navigator/receipts.go:RebuildOnly": {
       "kind": "execution",
@@ -48375,6 +48355,16 @@
       "digest": "123e7eee5bf6ee7f394afe76583022e897966248ea0f569d74e63a3ae12cb436",
       "kind": "execution",
       "reason": "在一次同步观察内用同一份表单摘要组成原格式的令牌，保留运行、会话、分类及定位修订。"
+    },
+    "internal/feature/page_result.go:PublishedPage": {
+      "kind": "execution",
+      "digest": "8961e2611860da9695f2574a5e9d33808994105fde10ab20f2691d7cecc3cf2a",
+      "reason": "只读已提交效果，依次采用工作区、生命周期、显式页面和执行主体。明确区分导航交接与内容观察，普通正文、后台关页和关闭仓库均不取得后续隐式操作权。"
+    },
+    "internal/feature/page_result.go:WorkspaceSummary.Active": {
+      "kind": "execution",
+      "digest": "bd439affecbe3f44157037a4c5e6c6865602382f195d2120a15976936d4e0d23",
+      "reason": "只投影已提交的前台仓库、来源和页面，不把被关闭对象的工作树拼到继任页。"
     }
   },
   "commands": {

@@ -290,11 +290,11 @@ func (a *App) finishCatalogActivation(e *cmdexec.Execution) error {
 func (a *App) observeCatalogActivationSteering(current *cmdexec.Execution, receipt cmdkernel.Receipt) {
 	steered := false
 	for _, effect := range receipt.Effects {
-		if b, z := workspace.WorkspaceFact.In(effect.Before), workspace.WorkspaceFact.In(effect.After); b != nil && z != nil {
-			steered = steered || b.ActiveRepository != z.ActiveRepository || b.ActiveSourceID != z.ActiveSourceID || b.ActivePage != z.ActivePage
+		if b, z := feature.WorkspaceFact.In(effect.Before), feature.WorkspaceFact.In(effect.After); b != nil && z != nil {
+			steered = steered || b.Active() != z.Active()
 			continue
 		}
-		s, p := a.navigationEffectPage(effect.After)
+		s, p := a.navigationEffectPage(feature.PublishedPage(effect).Address)
 		if s == nil || s != a.current() || p != s.current() || !a.navigationReadVisible(current) {
 			continue
 		}

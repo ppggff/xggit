@@ -2,9 +2,7 @@ package navigator
 
 import (
 	"encoding/json"
-	"iter"
 	"xggit/internal/cmdkernel"
-	"xggit/internal/feature"
 	"xggit/internal/gitread"
 )
 
@@ -80,47 +78,36 @@ func (v Visibility[F]) Visible(current func() F) bool {
 	return true
 }
 
-// An active workspace fact wins over lifecycle and ordinary targets. It
-// deliberately has no worktree field.
-type EffectAddress struct{ Repository, Source, Worktree, PageID string }
-
-func AddressOf(t cmdkernel.Target, active *EffectAddress) EffectAddress {
-	if active != nil {
-		return *active
-	}
-	if v := feature.LifecycleFact.In(t); v != nil {
-		return EffectAddress{v.Repository, v.SourceID, v.Worktree, v.PageID}
-	}
-	id := t.Owner.PageID
-	if t.DestinationPageID != "" {
-		id = t.DestinationPageID
-	}
-	return EffectAddress{t.Owner.RepoIdentity, t.Owner.SourceID, t.Owner.Worktree, id}
-}
-
-func EffectPage[O, P comparable](key EffectAddress, sessions iter.Seq2[int, O], available func(O) bool, pages func(O) iter.Seq2[int, P], identity func(P) (string, *gitread.Repo), source func(string) (string, bool)) (O, P) {
+// EffectPage reads a stable tab order during receipt delivery. Unavailable
+// sessions offer zero pages. Nothing retains a live tab list or its iterator.
+func EffectPage[O, P comparable](key cmdkernel.Owner, count int, session func(int) (O, int),
+	page func(O, int) (P, string, *gitread.Repo), source func(string) (string, bool)) (O, P) {
 	var noOwner O
 	var noPage P
-	if key.Repository == "" || key.PageID == "" {
+	if key.RepoIdentity == "" || key.PageID == "" {
 		return noOwner, noPage
 	}
-	for _, owner := range sessions {
-		if !available(owner) {
-			continue
-		}
-		for _, p := range pages(owner) {
-			id, repo := identity(p)
-			if id != key.PageID || repo.Identity() != key.Repository || key.Worktree != "" && repo.Path != key.Worktree {
+	var matchedOwner O
+	var matchedPage P
+	found := false
+	for i := range count {
+		owner, pages := session(i)
+		for j := range pages {
+			p, id, repo := page(owner, j)
+			if id != key.PageID || repo == nil || repo.Identity() != key.RepoIdentity || key.Worktree != "" && repo.Path != key.Worktree {
 				continue
 			}
-			if key.Source != "" {
+			if key.SourceID != "" {
 				ref, ok := source(repo.Location())
-				if !ok || ref != key.Source {
+				if !ok || ref != key.SourceID {
 					continue
 				}
 			}
-			return owner, p
+			if found {
+				return noOwner, noPage
+			}
+			matchedOwner, matchedPage, found = owner, p, true
 		}
 	}
-	return noOwner, noPage
+	return matchedOwner, matchedPage
 }

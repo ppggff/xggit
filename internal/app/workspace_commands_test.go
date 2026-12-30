@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"reflect"
 	"testing"
-	"xggit/internal/feature/workspace"
+	"xggit/internal/feature"
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/workspacenav"
@@ -24,7 +24,7 @@ func TestWorkspaceStableActivationCloseAndBackgroundTargets(t *testing.T) {
 	other := &session{repo: &r2, pages: workspacenav.Of(p2), workPages: map[string]*page{r2.Path: p2}}
 	a.sessions.Append(other)
 	r := a.ExecuteUICommand(a.pageCommandRequest("page.activate", string(cmdexec.EncodeArgs(cmdexec.Address{Page: q.ID()}))))
-	if r.Status != "completed" || s.current() != q || workspace.WorkspaceFact.In(*r.Target).ActivePage != q.ID() || workspace.WorkspaceFact.In(r.Receipts[0].Effects[0].After).ActivePage != q.ID() {
+	if r.Status != "completed" || s.current() != q || feature.WorkspaceFact.In(*r.Target).ActivePage != q.ID() || feature.WorkspaceFact.In(r.Receipts[0].Effects[0].After).ActivePage != q.ID() {
 		t.Fatal(r)
 	}
 	r = readRun(t, a, wait, "repo.activate", cmdexec.Address{Repository: r2.Identity()})
@@ -40,20 +40,20 @@ func TestWorkspaceStableActivationCloseAndBackgroundTargets(t *testing.T) {
 	other.undoRun.cancel = func() { unrelatedUndoCanceled = true }
 	r = readRun(t, a, wait, "page.close", cmdexec.Address{Page: q.ID()})
 
-	if a.current() != other || other.current() != p2 || !other.locateJob.Busy || !other.workJob.Busy || unrelatedUndoCanceled || s.pages.Len() != 1 || s.undo.Len(false) != 1 || s.undo.At(false, 0).Closed.SourceRev != q.SourceRevision() || workspace.WorkspaceFact.In(*r.Target).PageOpen {
+	if a.current() != other || other.current() != p2 || !other.locateJob.Busy || !other.workJob.Busy || unrelatedUndoCanceled || s.pages.Len() != 1 || s.undo.Len(false) != 1 || s.undo.At(false, 0).Closed.SourceRev != q.SourceRevision() || feature.WorkspaceFact.In(*r.Target).PageOpen {
 		t.Fatal(r)
 	}
-	got := workspace.WorkspaceFact.In(r.Receipts[0].Effects[0].After)
+	got := feature.WorkspaceFact.In(r.Receipts[0].Effects[0].After)
 	got.ActivePage = "external"
 	copy, _ := a.UICommandResult(r.RequestID)
-	if workspace.WorkspaceFact.In(copy.Receipts[0].Effects[0].After).ActivePage != p2.ID() {
+	if feature.WorkspaceFact.In(copy.Receipts[0].Effects[0].After).ActivePage != p2.ID() {
 		t.Fatal("workspace receipt aliases result")
 	}
 	// Closing a background repository must not cancel an unrelated app open.
 	a.openJob = cmdexec.Slot{Busy: true}
 	r = readRun(t, a, wait, "repo.close", cmdexec.Address{Repository: s.repo.Identity()})
 
-	if a.sessions.Len() != 1 || a.current() != other || !a.openJob.Busy || unrelatedUndoCanceled || workspace.WorkspaceFact.In(*r.Target).RepositoryOpen || workspace.WorkspaceFact.In(r.Receipts[0].Effects[0].After).ActivePage != p2.ID() {
+	if a.sessions.Len() != 1 || a.current() != other || !a.openJob.Busy || unrelatedUndoCanceled || feature.WorkspaceFact.In(*r.Target).RepositoryOpen || feature.WorkspaceFact.In(r.Receipts[0].Effects[0].After).ActivePage != p2.ID() {
 		t.Fatal(r)
 	}
 	a.openJob.Stop()
@@ -146,7 +146,7 @@ func TestWorkspaceUnavailableRepositoryCanClose(t *testing.T) {
 	saved := savedSession{Path: p.repo.Path}
 	s.unavailable = savedPlaceholder(saved)
 	r := a.ExecuteUICommand(a.pageCommandRequest("repo.close", `{}`))
-	if r.Status != "completed" || a.sessions.Len() != 0 || workspace.WorkspaceFact.In(r.Receipts[0].Effects[0].After).RepositoryOpen {
+	if r.Status != "completed" || a.sessions.Len() != 0 || feature.WorkspaceFact.In(r.Receipts[0].Effects[0].After).RepositoryOpen {
 		t.Fatal(r)
 	}
 }

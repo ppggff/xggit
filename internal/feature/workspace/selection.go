@@ -3,11 +3,12 @@ package workspace
 import (
 	"errors"
 	"xggit/internal/cmdkernel"
+	"xggit/internal/feature"
 )
 
 // Effects retain tab order. Each closed page needs its own identity and
 // its own pair of detached facts, even when several close in one command.
-func Effects[P any](v Change, before, after cmdkernel.Target, closed []P, describe func(P) (string, *Summary, *Summary)) []cmdkernel.Effect {
+func Effects[P any](v Change, before, after cmdkernel.Target, closed []P, describe func(P) (string, *feature.WorkspaceSummary, *feature.WorkspaceSummary)) []cmdkernel.Effect {
 	if v.Action != ClosePage {
 		return []cmdkernel.Effect{v.Effect(before, after)}
 	}
@@ -16,8 +17,8 @@ func Effects[P any](v Change, before, after cmdkernel.Target, closed []P, descri
 		from, to := before.Clone(), after.Clone()
 		id, previous, next := describe(target)
 		from.DestinationPageID, to.DestinationPageID = id, id
-		WorkspaceFact.Set(&from, previous)
-		WorkspaceFact.Set(&to, next)
+		feature.WorkspaceFact.Set(&from, previous)
+		feature.WorkspaceFact.Set(&to, next)
 		effects = append(effects, v.Effect(from, to))
 	}
 	return effects

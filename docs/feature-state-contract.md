@@ -30,7 +30,7 @@
 | --- | --- | --- |
 | 窗口的表单与输出 | 面板默认关闭。首次打开无目标时选 `ui.state`。切换仓库、页面和文件保留输入，涉及页面的动作重新核对目标。工作区存表单、滚动、阅读和展开选择。恢复打开的面板时重建状态预览，只在结果仍受限时恢复展开。 | `commands.open`、`commands.form`、`commands.output`。查 `ui.state.commandForm` 和 `commandOutput` |
 | 窗口的命令库与定义草稿 | 初始无筛选和草稿。切页和换文件保留选择、输入和阅读。重启从工作区安装草稿和筛选，已保存的用户定义从独立存储读取。写入失败保留草稿。 | `commands.library.open`、`commands.library.filter`、`commands.library.select` 和 `commands.definition.*`。查 `commandLibrary` 和 `commandDefinitions` |
-| 组合运行 | 初始无运行，执行时冻结定义及原目标。切换页面不会把后续步骤送往新页面。重启只安装最近至多 10 条记录，未结束的运行标为中断。 | 运行已保存的 `user.*`，以运行标识调用 `commands.sequence.result`、`commands.sequence.cancel`。查 `commandSequences` |
+| 组合运行 | 初始无运行，执行时冻结定义和来源。只有本次组合发布的页面去向才改变后续隐式目标，新建、复用、前进和后退共用这条规则。手动切页和内容更新不转移目标。目标消失或被替换时拒绝沿用。无独立设置，重启只安装最近至多 10 条记录，未结束的运行标为中断。 | 运行已保存的 `user.*`，以运行标识调用 `commands.sequence.result`、`commands.sequence.cancel`。查 `commandSequences` 和步骤的 `outputs.page`、`outputs.repository` |
 
 没有新增设置或工作区版本。恢复不会保存草稿、执行用户命令或重放上次结果。
 

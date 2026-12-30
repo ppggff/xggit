@@ -1,7 +1,6 @@
 package navigator
 
 import (
-	"iter"
 	"slices"
 	"strings"
 	"testing"
@@ -55,14 +54,15 @@ func TestNavigatorDeliveryOrdersAndLateReceiptIsolation(t *testing.T) {
 	emit(Delivery{History: true}, "page.restored", "")
 	emit(Delivery{}, "page.restored", "", ReconcileReading)
 	tgt := cmdkernel.Target{Owner: cmdkernel.Owner{RepoIdentity: "owner", PageID: "page"}, DestinationPageID: "destination"}
-	if v := AddressOf(tgt, nil); v.PageID != "destination" || v.Repository != "owner" {
+	if v := feature.PublishedPage(cmdkernel.Effect{After: tgt}).Address; v.PageID != "destination" || v.RepoIdentity != "owner" {
 		t.Fatal(v)
 	}
 	feature.LifecycleFact.Set(&tgt, &feature.LifecycleSummary{Repository: "repo", PageID: "operation", Location: "installed"})
-	if v := AddressOf(tgt, nil); v.PageID != "operation" || v.Repository != "repo" {
+	if v := feature.PublishedPage(cmdkernel.Effect{After: tgt}).Address; v.PageID != "operation" || v.RepoIdentity != "repo" {
 		t.Fatal(v)
 	}
-	if v := AddressOf(tgt, &EffectAddress{PageID: "active"}); v.PageID != "active" || v.Worktree != "" {
+	feature.WorkspaceFact.Set(&tgt, &feature.WorkspaceSummary{ActivePage: "active"})
+	if v := feature.PublishedPage(cmdkernel.Effect{After: tgt}).Address; v.PageID != "active" || v.Worktree != "" {
 		t.Fatal(v)
 	}
 	if InstalledRepository(cmdkernel.Effect{Kind: "repository.installed", After: tgt}) != "installed" || InstalledRepository(cmdkernel.Effect{Kind: "navigation.applied", After: tgt}) != "" {
@@ -86,23 +86,38 @@ func TestNavigatorEffectNeedsSameSourceAndFocus(t *testing.T) {
 		}
 	}
 	r := &gitread.Repo{Path: "tree"}
-	key := EffectAddress{Repository: r.Identity(), Worktree: r.Path, Source: "here", PageID: "wanted"}
-	run := func(k EffectAddress) (int, int) {
-		return EffectPage(k, slices.All([]int{1, 2}), func(o int) bool { return o == 2 }, func(int) iter.Seq2[int, int] { return slices.All([]int{1, 2}) }, func(p int) (string, *gitread.Repo) {
-			if p == 1 {
-				return "other", r
+	key := cmdkernel.Owner{RepoIdentity: r.Identity(), Worktree: r.Path, SourceID: "here", PageID: "wanted"}
+	run := func(k cmdkernel.Owner) (int, int) {
+		return EffectPage(k, 2, func(i int) (int, int) {
+			if i == 0 {
+				return 1, 0
 			}
-			return "wanted", r
+			return 2, 2
+		}, func(o, i int) (int, string, *gitread.Repo) {
+			if i == 0 {
+				return 1, "other", r
+			}
+			return 2, "wanted", r
 		}, func(string) (string, bool) { return "here", true })
 	}
 	if s, p := run(key); s != 2 || p != 2 {
 		t.Fatal(s, p)
 	}
-	key.Source = "gone"
+	if s, p := EffectPage(key, 2, func(i int) (int, int) { return i + 1, 1 },
+		func(o, i int) (int, string, *gitread.Repo) { return o, "wanted", r },
+		func(string) (string, bool) { return "here", true }); s != 0 || p != 0 {
+		t.Fatal("ambiguous address followed tab order", s, p)
+	}
+	key.Worktree = "other"
+	if s, p := run(key); s != 0 || p != 0 {
+		t.Fatal("wrong worktree")
+	}
+	key.Worktree = r.Path
+	key.SourceID = "gone"
 	if s, p := run(key); s != 0 || p != 0 {
 		t.Fatal("stale source")
 	}
-	if s, p := run(EffectAddress{}); s != 0 || p != 0 {
+	if s, p := run(cmdkernel.Owner{}); s != 0 || p != 0 {
 		t.Fatal("empty address")
 	}
 	oid := strings.Repeat("a", 40)

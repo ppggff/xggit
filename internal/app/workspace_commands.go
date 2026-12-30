@@ -14,7 +14,7 @@ import (
 	"xggit/internal/workspacenav"
 )
 
-type workspaceSummary = workspace.Summary
+type workspaceSummary = feature.WorkspaceSummary
 
 type workspaceHost struct {
 	featureHost
@@ -76,7 +76,7 @@ func (a *App) beginWorkspace(v *workspaceIntent) (feature.Start, error) {
 	}
 	repos, pages := workspace.Next(v.change, a.sessions, v.owner.pages, v.owner, v.page, v.close)
 	next := workspaceTabs{repos, v.owner, pages}
-	target := cmdkernel.Target{Owner: v.guard.Owner, DestinationPageID: v.page.ID(), Facts: cmdkernel.Facts{workspace.WorkspaceFact.Of(next.value(a, v.owner, v.page))}}
+	target := cmdkernel.Target{Owner: v.guard.Owner, DestinationPageID: v.page.ID(), Facts: cmdkernel.Facts{feature.WorkspaceFact.Of(next.value(a, v.owner, v.page))}}
 	return feature.Start{Guard: v.guard, Target: target, Release: func() { v.owner = nil; v.page = nil; v.close = nil }}, nil
 }
 
@@ -91,9 +91,9 @@ func (a *App) applyWorkspace(e *cmdexec.Execution) error {
 	current := a.workspaceTabs(s)
 	repos, pages := workspace.Next(v.change, current.repositories, current.pages, s, p, v.close)
 	next := workspaceTabs{repos, s, pages}
-	workspace.WorkspaceFact.Set(&before, current.value(a, s, p))
+	feature.WorkspaceFact.Set(&before, current.value(a, s, p))
 	after := before.Clone()
-	workspace.WorkspaceFact.Set(&after, next.value(a, s, p))
+	feature.WorkspaceFact.Set(&after, next.value(a, s, p))
 
 	handoff, err := v.change.Handoff(s.undoRun.progress.Busy(), func() bool { return undoProjectionOf(e) == nil })
 	if err != nil {

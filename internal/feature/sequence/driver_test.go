@@ -8,6 +8,7 @@ import (
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/commandschema"
+	"xggit/internal/workspacesnapshot"
 )
 
 // probeCoordinator retains no command handles. A test chooses the exact
@@ -59,11 +60,10 @@ func (h *probeCoordinator) CancelChild(cause, message string) cmdexec.Result {
 	h.result.Error = &cmdkernel.Error{Code: cause, Message: message}
 	return h.result
 }
-func (h *probeCoordinator) Committed(v cmdkernel.StateToken)           { h.commits = append(h.commits, v) }
-func (h *probeCoordinator) CloseFrame(v FrameResult)                   { h.closed = append(h.closed, v) }
-func (h *probeCoordinator) Post(fn func())                             { h.posts = append(h.posts, fn) }
-func (h *probeCoordinator) Workspace(cmdkernel.Target) WorkspaceChange { return WorkspaceChange{} }
-func (h *probeCoordinator) Complete(info Completion)                   { h.done = append(h.done, info) }
+func (h *probeCoordinator) Committed(v cmdkernel.StateToken) { h.commits = append(h.commits, v) }
+func (h *probeCoordinator) CloseFrame(v FrameResult)         { h.closed = append(h.closed, v) }
+func (h *probeCoordinator) Post(fn func())                   { h.posts = append(h.posts, fn) }
+func (h *probeCoordinator) Complete(info Completion)         { h.done = append(h.done, info) }
 
 func driverAdmission() Admission {
 	step := func(id, cmd string) commandschema.Step {
@@ -203,6 +203,49 @@ func TestNestedDriverWaitsForPublicationAndReleasesFrames(t *testing.T) {
 		t.Fatal("finished twice")
 	}
 }
+func TestNestedDestinationIsDetachedFromChildAndSavedHistory(t *testing.T) {
+	for _, page := range []string{"", "opened"} {
+		h := &probeCoordinator{}
+		d := beginDriver(t, h, nested(t))
+		parent := d.stack[0]
+		if !d.advance(h, parent) || len(d.stack) != 2 {
+			t.Fatal("nested definition missing")
+		}
+		child := d.stack[1]
+		// A child without output still has a request identity. The parent
+		// may only carry a page explicitly reported by its final step.
+		last := Step{StepID: "s", Status: "completed"}
+		if page != "" {
+			target := cmdkernel.Target{Owner: cmdkernel.Owner{RepoIdentity: "repo", PageID: page}}
+			receipt := cmdkernel.Receipt{Effects: []cmdkernel.Effect{{Kind: "page.activated", After: target}}}
+			last.Outputs = outputs(cmdexec.Result{Receipts: []cmdkernel.Receipt{receipt}})
+		}
+		child.results[last.StepID] = last
+		if !d.pop(h, child) {
+			t.Fatal("expected a parent continuation")
+		}
+		got := parent.results["a"].Outputs
+		if page != "" {
+			last.Outputs["page"] = "replaced"
+		}
+		if got["requestId"] != child.requestID || got["page"] != page {
+			t.Fatal(got)
+		}
+		// Interruption keeps committed outputs but never replays the child.
+		d.Stop(h, "interrupted", &cmdkernel.Error{Code: "closed"})
+		runs := []Run{d.Snapshot()}
+		var stored workspacesnapshot.AppSavedPanels
+		EncodeSequenceProgress(&runs, &stored)
+		runs[0].Steps[0].Outputs["page"] = "late"
+		var restored []Run
+		DecodeSequenceProgress(&stored, &restored)
+		stored.CommandSequences[0].Steps[0].Outputs["page"] = "later"
+		if restored[0].Steps[0].Outputs["page"] != page || restored[0].Status != "interrupted" || restored[0].Error.Code != "closed" || len(h.steps) != 0 {
+			t.Fatal(restored)
+		}
+	}
+}
+
 func TestCanceledBarrierAndStaleWakeCannotReplayAStep(t *testing.T) {
 	h := &probeCoordinator{waiting: true}
 	d := beginDriver(t, h, nested(t))

@@ -110,7 +110,6 @@ var controllerRules = map[string]controllerRule{
 		"Committed":   {"feature/sequence/advance.go:*Driver.resume", "feature/sequence/driver.go:*Driver.Capture"},
 		"CloseFrame":  {"feature/sequence/finish.go:*Driver.finishFrame"},
 		"Post":        {"feature/sequence/advance.go:*Driver.Schedule"},
-		"Workspace":   {"feature/sequence/advance.go:*Driver.resume"},
 		"Complete":    {"feature/sequence/finish.go:*Driver.finish"},
 	}},
 	featurePackage + "/sequence.Driver": {host: true, free: []string{"Snapshot"}, steps: map[string][]string{

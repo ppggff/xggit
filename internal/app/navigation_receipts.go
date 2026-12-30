@@ -4,7 +4,7 @@ package app
 // consume each receipt once.
 
 import (
-	"iter"
+	"xggit/internal/feature"
 	"xggit/internal/feature/catalog"
 
 	"xggit/internal/bookmark"
@@ -12,7 +12,6 @@ import (
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature/body"
 	"xggit/internal/feature/navigator"
-	"xggit/internal/feature/workspace"
 	"xggit/internal/gitread"
 )
 
@@ -66,7 +65,7 @@ func (a *App) consumeNavigationReceipt(e *cmdexec.Execution, r cmdkernel.Receipt
 		return
 	}
 	for _, f := range r.Effects {
-		s, p := a.navigationEffectPage(f.After)
+		s, p := a.navigationEffectPage(feature.PublishedPage(f).Address)
 		switch f.Kind {
 		case "reading.applied":
 			a.updateNavigationReading(n, s, p)
@@ -138,14 +137,17 @@ func (a *App) navigationReadVisible(e *cmdexec.Execution) bool {
 	return visibility.Visible(a.navigationFocus)
 }
 
-func (a *App) navigationEffectPage(t cmdkernel.Target) (*session, *page) {
-	var active *navigator.EffectAddress
-	if v := workspace.WorkspaceFact.In(t); v != nil {
-		active = &navigator.EffectAddress{Repository: v.ActiveRepository, Source: v.ActiveSourceID, PageID: v.ActivePage}
-	}
-	return navigator.EffectPage(navigator.AddressOf(t, active), a.sessions.All(), func(s *session) bool { return !s.unavailable.Present() },
-		func(s *session) iter.Seq2[int, *page] { return s.pages.All() },
-		func(p *page) (string, *gitread.Repo) { return p.ID(), p.repo }, a.navigatorSourceID)
+func (a *App) navigationEffectPage(address cmdkernel.Owner) (*session, *page) {
+	return navigator.EffectPage(address, a.sessions.Len(), func(i int) (*session, int) {
+		s := a.sessions.At(i)
+		if s.unavailable.Present() {
+			return nil, 0
+		}
+		return s, s.pages.Len()
+	}, func(s *session, j int) (*page, string, *gitread.Repo) {
+		p := s.pages.At(j)
+		return p, p.ID(), p.repo
+	}, a.navigatorSourceID)
 }
 func (a *App) projectTrail(n *navigationProjection, s *session, p *page) {
 	if n.received.FirstDestination() {

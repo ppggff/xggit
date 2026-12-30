@@ -8,7 +8,6 @@ import (
 	"testing"
 	"xggit/internal/feature/history"
 	"xggit/internal/feature/undo"
-	"xggit/internal/feature/workspace"
 
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature"
@@ -68,7 +67,7 @@ func TestReceiptFactsKeepTheirPublishedOrder(t *testing.T) {
 		feature.ConfigurationFact.Of(new(feature.ConfigurationSummary)),
 		feature.BodyFact.Of(new(bodySummary)),
 		feature.LifecycleFact.Of(new(feature.LifecycleSummary)),
-		workspace.WorkspaceFact.Of(new(workspaceSummary)),
+		feature.WorkspaceFact.Of(new(workspaceSummary)),
 		feature.TaskFact.Of(new(feature.TaskSummary)),
 		tag.ObjectFact.Of(new(tag.Object)),
 		files.FolderFact.Of(new(files.FolderSummary)),

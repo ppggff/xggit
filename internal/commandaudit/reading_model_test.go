@@ -14,6 +14,8 @@ import (
 // New adapters may authorize or reject a request, but cannot own a second
 // comparison constructor, file list reader, or published path mapping.
 var readingEdges = map[string][]string{
+	"catalog_activation_commands.go:observeCatalogActivationSteering": {"PublishedPage", "navigationEffectPage", "navigationReadVisible"},
+
 	"page_read.go:newPageRead":                                     {"liveOpenPageGuard"},
 	"page_read.go:authorized":                                      {"ReadAuthority", "Matches", "liveOpenPageGuard"},
 	"page_read.go:bindCommand":                                     {"repositoryTaskResources"},
@@ -300,8 +302,8 @@ var readingEdges = map[string][]string{
 	"navigation_receipts.go:projectReadingRecent":                  {"ReadingCandidate", "projectRecent"},
 	"navigation_receipts.go:rememberExplicitComparison":            {"ExplicitComparison", "comparisonVisitPage", "rememberNavigator"},
 	"navigation_receipts.go:navigationReadVisible":                 {"locateOf", "lifecycleOf", "Visible"},
-	"navigation_receipts.go:navigationEffectPage":                  {"In", "AddressOf", "EffectPage", "ID", "Present"},
-	"navigator/receipts.go:AddressOf":                              {"In"},
+	"navigation_receipts.go:navigationEffectPage":                  {"EffectPage", "ID", "Present"},
+	"feature/page_result.go:PublishedPage":                         {"In"},
 	"navigator/receipts.go:EffectPage":                             {"Identity", "Location"},
 	"navigation_receipts.go:projectRecent":                         {"navigatorVisit", "FirstVisit", "installNavigatorVisit"},
 	"navigation_receipts.go:projectRecentRepo":                     {"FirstRepository", "installRecentRepo"},
@@ -507,7 +509,8 @@ var readingEdges = map[string][]string{
 	"reader_commands.go:fieldKey":                                  {"ReaderFieldKey"},
 	"palette/display.go:FieldKey":                                  {"ReaderFieldKey"},
 	"command_sequence_context.go:sequenceLeafOwner":                {"Resolve", "commandNeedsPage", "Contains", "Present"},
-	"command_sequence_context.go:captureSequenceContext":           {"Capture", "DestinationOf", "sequenceWorkspace", "catalogSessionMatches", "historyOwnerGuard"},
+	"command_sequence_context.go:captureSequenceContext":           {"Capture", "PublishedPage", "navigationEffectPage", "historyOwnerGuard"},
+	"sequence/effects.go:outputs":                                  {"PublishedPage", "writeOutputs"},
 	"command_sequence_execution.go:executeUserSequence":            {"Prepare", "IssueText", "startSequencePlan"},
 	"command_sequence_execution.go:startSequencePlan":              {"NewDriver", "Grouped", "Start", "closeSequencePanels", "Drive", "executionResult", "historyOwnerGuard"},
 	"command_sequence_execution.go:newSequenceFrame":               {"New", "BeginTask", "FinishBody", "prepareCommandInvocation", "beginCommandRecord", "captureExecutionReceipts", "rememberCommandExecution"},
@@ -569,7 +572,7 @@ var readingEdges = map[string][]string{
 	"panels/draft_view.go:draftForm":                               {"DraftToken", "Key", "Clone"},
 	"panels/draft_view.go:PrepareDraft":                            {"With", "DraftFact", "Set"},
 	"panel_coordination.go:preparePanelCoordination":               {"Admit", "observedWindows", "FollowReplay", "BindReplay", "historyOwnerGuard", "Attach", "Detach", "coordinateCommittedPanels"},
-	"panel_coordination.go:coordinateCommittedPanels":              {"Next", "DismissNavigator", "OpenedUtility", "DismissSettings", "DismissActivity", "navigationEffectPage", "panelNavigationReady", "ReplayReady", "closeReplayedSearchRecords", "coordinateToolbarUse"},
+	"panel_coordination.go:coordinateCommittedPanels":              {"Next", "DismissNavigator", "OpenedUtility", "DismissSettings", "DismissActivity", "PublishedPage", "navigationEffectPage", "panelNavigationReady", "ReplayReady", "closeReplayedSearchRecords", "coordinateToolbarUse"},
 	"panel_coordination.go:closeReplayedSearchRecords":             {"Match", "liveHistoryGuard", "Matches", "CloseAfterReplay", "CommitGuard"},
 	"toolbar_use.go:coordinateToolbarUse":                          {"CheckContext", "UseEffect", "Learn", "RequireEffects", "persistPrefs", "CommitGuard"},
 	"panels/follow.go:DismissActivity":                             {"navigationPanelCommand", "ready"},
@@ -835,7 +838,7 @@ var readingEdges = map[string][]string{
 	"navigation.go:pushVisit":                               {"PushReading"},
 	"navigation_receipts.go:reconcileNavigationPage":        {"Stop", "Reconciles", "replaceVisit"},
 	"navigation_receipts.go:updateNavigationReading":        {"currentVisit", "replaceVisit", "Stop", "Same"},
-	"navigation_receipts.go:consumeNavigationReceipt":       {"updateNavigationReading", "Accept", "navigationEffectPage", "InstalledRepository", "Project", "foregroundPage", "navigationReadVisible", "projectTrail", "projectComparison", "reconcileNavigationPage", "installRecent"},
+	"navigation_receipts.go:consumeNavigationReceipt":       {"updateNavigationReading", "Accept", "PublishedPage", "navigationEffectPage", "InstalledRepository", "Project", "foregroundPage", "navigationReadVisible", "projectTrail", "projectComparison", "reconcileNavigationPage", "installRecent"},
 	"navigator_checkpoint.go:captureTrail":                  {"saveTarget"},
 	"file_selection_execution.go:FilePage":                  {"captureReadingSelection", "WithAvailability", "ClosedFilePage"},
 	"body/selection.go:live":                                {"matches", "SameComparison"},
@@ -1104,7 +1107,7 @@ func TestReadingArchitecture(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	lists = append(lists, filepath.Join(root, "internal", "readtarget", "target.go"), filepath.Join(root, "internal", "filereading", "model.go"), filepath.Join(root, "internal", "filereading", "position.go"))
+	lists = append(lists, filepath.Join(root, "internal", "feature", "page_result.go"), filepath.Join(root, "internal", "readtarget", "target.go"), filepath.Join(root, "internal", "filereading", "model.go"), filepath.Join(root, "internal", "filereading", "position.go"))
 	for _, path := range append(append(files, terms...), lists...) {
 		name := filepath.Base(path)
 		if strings.HasSuffix(name, "_test.go") {
@@ -1296,6 +1299,9 @@ func TestReadingArchitectureRejectsBypasses(t *testing.T) {
 		{"page_checkpoint.go", `func decodeReadingDestination(){out.SinglePath=v.SinglePath}`},
 		{"reader_commands.go", `func fieldKey(){Key()}`},
 		{"palette/display.go", `func FieldKey(){Key()}`},
+		{"command_sequence_context.go", `func captureSequenceContext(){Capture();navigationEffectPage();historyOwnerGuard()}`},
+		{"sequence/effects.go", `func outputs(){writeOutputs()}`},
+		{"feature/page_result.go", `func PublishedPage(){useDestinationOnly()}`},
 		{"command_sequence_context.go", `func sequenceLeafOwner(){commandNeedsPage();Contains();Present()}`},
 		{"command_sequence_execution.go", `func executeSequenceLeaf(){sequenceLeafOwner();dispatchSequenceStep()}`},
 		{"command_sequence_execution.go", `func Await(){Execution();Running();Schedule()}`},

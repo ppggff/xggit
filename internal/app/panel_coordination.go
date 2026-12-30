@@ -6,6 +6,7 @@ package app
 import (
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
+	"xggit/internal/feature"
 	"xggit/internal/feature/logs"
 	"xggit/internal/feature/panels"
 )
@@ -91,7 +92,7 @@ func (a *App) coordinateCommittedPanels(e *cmdexec.Execution) {
 				live = a.observedWindows()
 			}
 			if v.follow.DismissActivity(utility, e.Result.CommandID, effect.Kind, live, func() bool {
-				s, p := a.navigationEffectPage(effect.After)
+				s, p := a.navigationEffectPage(feature.PublishedPage(effect).Address)
 				return s != nil && s == a.current() && p == s.current() && panelNavigationReady(p)
 			}) {
 				a.coordinatePanelClose(e, "activity")

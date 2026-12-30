@@ -81,30 +81,51 @@ func TestGroupAndInverseRequireAnUnchangedStack(t *testing.T) {
 		t.Fatal("inverse stack eligibility")
 	}
 }
+func TestStepBindingsUseLastArrivalAcrossReceipts(t *testing.T) {
+	arrival := cmdkernel.Effect{Kind: "page.activated"}
+	feature.LifecycleFact.Set(&arrival.After, &feature.LifecycleSummary{Repository: "repo", PageID: "b"})
+	read := cmdkernel.Effect{Kind: "page.body.ready", After: cmdkernel.Target{Owner: cmdkernel.Owner{RepoIdentity: "other", PageID: "a"}, Path: "file"}}
+	result := cmdexec.Result{Receipts: []cmdkernel.Receipt{{Effects: []cmdkernel.Effect{arrival}}, {Effects: []cmdkernel.Effect{read}}}}
+	if got := outputs(result); got["page"] != "b" || got["repository"] != "repo" || got["path"] != "file" {
+		t.Fatal(got)
+	}
+	another := cmdkernel.Effect{Kind: "navigation.applied", After: cmdkernel.Target{Owner: cmdkernel.Owner{RepoIdentity: "repo", PageID: "c"}}}
+	result.Receipts[1].Effects = append(result.Receipts[1].Effects, another, read)
+	if got := outputs(result); got["page"] != "c" {
+		t.Fatal(got)
+	}
+	empty := cmdkernel.Effect{Kind: "repository.closed"}
+	feature.WorkspaceFact.Set(&empty.After, &feature.WorkspaceSummary{})
+	result.Receipts[1].Effects = append(result.Receipts[1].Effects, empty, read)
+	if got := outputs(result); got["page"] != "" || got["repository"] != "" {
+		t.Fatal(got)
+	}
+}
+
 func TestOnlyPublishedEffectsSupplyOutputsAndSavedAncestry(t *testing.T) {
 	target := cmdkernel.Target{Owner: cmdkernel.Owner{RepoIdentity: "owner", PageID: "old"}, DestinationPageID: "destination", Path: "path", ObjectIDs: []string{"oid"}}
 	feature.LifecycleFact.Set(&target, &feature.LifecycleSummary{Repository: "lifecycle", PageID: "new"})
 	effect := cmdkernel.Effect{Kind: "page.created", After: target}
 	outcome := cmdexec.Result{RequestID: "leaf", RootRequestID: "root", ParentRequestID: "child", StepID: "s", Receipts: []cmdkernel.Receipt{{Effects: []cmdkernel.Effect{effect}}}}
-	w := WorkspaceChange{}
-	view := func(cmdkernel.Target) WorkspaceChange { return w }
-	if got := outputs(outcome, view); got["repository"] != "lifecycle" || got["page"] != "new" || got["commit"] != "oid" || got["path"] != "path" {
+	if got := outputs(outcome); got["repository"] != "lifecycle" || got["page"] != "new" || got["commit"] != "oid" || got["path"] != "path" {
 		t.Fatal(got)
 	}
-	if d := DestinationOf(effect, w); d.Page != "new" || !d.ChangeOwner || d.Repository != "lifecycle" {
+	if d := feature.PublishedPage(effect); d.Address.PageID != "new" || !d.Handoff || d.Address.RepoIdentity != "lifecycle" {
 		t.Fatal(d)
 	}
-	w.Present = true
-	if got := outputs(outcome, view); got["page"] != "" || got["repository"] != "" {
+	w := &feature.WorkspaceSummary{}
+	feature.WorkspaceFact.Set(&effect.After, w)
+	outcome.Receipts[0].Effects[0] = effect
+	if got := outputs(outcome); got["page"] != "" || got["repository"] != "" {
 		t.Fatal("explicit empty workspace", got)
 	}
-	w.Open, w.Page, w.Repository = true, "p", "r"
-	if d := DestinationOf(effect, w); d.Page != "p" || d.Repository != "r" || !d.ChangeOwner {
+	w.RepositoryOpen, w.ActivePage, w.ActiveRepository = true, "p", "r"
+	if d := feature.PublishedPage(effect); d.Address.PageID != "p" || d.Address.RepoIdentity != "r" || !d.Handoff {
 		t.Fatal(d)
 	}
 	effect.After.CursorOID = "cursor"
 	outcome.Receipts[0].Effects[0] = effect
-	if got := outputs(outcome, view); got["commit"] != "cursor" || !hasEffects(false, outcome) || hasEffects(true, outcome) {
+	if got := outputs(outcome); got["commit"] != "cursor" || !hasEffects(false, outcome) || hasEffects(true, outcome) {
 		t.Fatal(got)
 	}
 	outcome.Receipts[0].Effects[0].Kind = "undo.applied"

@@ -7,8 +7,8 @@ import (
 	"encoding/json"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
+	"xggit/internal/feature"
 	"xggit/internal/feature/sequence"
-	"xggit/internal/feature/workspace"
 )
 
 func (a *App) sequenceLeafOwner(r *commandSequenceRun, def commandDefinition, values map[string]json.RawMessage) (*session, *page, error) {
@@ -33,37 +33,29 @@ func (a *App) sequenceLeafOwner(r *commandSequenceRun, def commandDefinition, va
 	}, values)
 }
 
-func sequenceWorkspace(t cmdkernel.Target) sequence.WorkspaceChange {
-	if site := workspace.WorkspaceFact.In(t); site != nil {
-		return sequence.WorkspaceChange{Present: true, Repository: site.ActiveRepository, Page: site.ActivePage, Open: site.RepositoryOpen}
-	}
-	return sequence.WorkspaceChange{}
-}
-
 // Capture context at actual publication, before unrelated UI input can run.
 func (a *App) captureSequenceContext(r *commandSequenceRun, receipt cmdkernel.Receipt, request cmdexec.Result) {
 	if !r.driver.Capture(sequenceBridge{a, r}, receipt, request) {
 		return
 	}
 	for _, effect := range receipt.Effects {
-		dest := sequence.DestinationOf(effect, sequenceWorkspace(effect.After))
-		if dest.Page == "" {
+		dest := feature.PublishedPage(effect)
+		if !dest.Handoff {
 			continue
 		}
-		for owner := range r.sources {
-			if dest.Repository != "" && !a.catalogSessionMatches(owner, dest.Repository) {
-				continue
-			}
-			for _, p := range owner.pages.All() {
-				if p.ID() != dest.Page {
-					continue
-				}
-				a.historyOwnerGuard(owner, p)
-				r.pages[p] = p.commandInstance
-				if dest.ChangeOwner {
-					r.owner, r.page = owner, p
-				}
-			}
+		// An unusable destination must fail the next implicit step. Retaining
+		// the origin here would silently run that step on a different page.
+		r.owner, r.page = nil, nil
+		owner, p := a.navigationEffectPage(dest.Address)
+		source := r.sources[owner]
+		if source == nil || source.epoch != owner.commandEpoch {
+			continue
 		}
+		if prior, known := r.pages[p]; known && prior != p.commandInstance {
+			continue
+		}
+		a.historyOwnerGuard(owner, p)
+		r.pages[p] = p.commandInstance
+		r.owner, r.page = owner, p
 	}
 }

@@ -10,7 +10,9 @@ import (
 	"xggit/internal/feature/sequence"
 
 	"xggit/internal/cmdexec"
+	"xggit/internal/cmdkernel"
 	"xggit/internal/commanddefs"
+	"xggit/internal/feature"
 
 	"github.com/egoist/mygo/ui"
 )
@@ -102,6 +104,8 @@ func TestSequenceWaitsForAsyncReadsAndUsesFrozenDefinition(t *testing.T) {
 		t.Fatal("definition drift or early task barrier", result, p.timeline.Query().Text)
 	}
 	run := sequenceOf(a.commands.Execution(result.RequestID))
+	late := cmdkernel.Effect{Kind: "page.activated", After: cmdkernel.Target{Owner: a.historyOwner(a.current(), p)}}
+	a.captureSequenceContext(run, cmdkernel.Receipt{Effects: []cmdkernel.Effect{late}}, result)
 	if !run.driver.Released() || run.barriers != nil || run.active != nil || run.sources != nil || run.pages != nil || run.owner != nil || run.page != nil || run.groupOwner != nil || run.inverse != nil {
 		t.Fatal("terminal run retained plan/binding/page references")
 	}
@@ -192,6 +196,105 @@ func TestSequenceNewPageOutputAndImplicitContext(t *testing.T) {
 	view := sequenceView(t, result)
 	if result.Status != "completed" || a.current().current() == p || a.current().current().timeline.Query().Text != "First" || view.Steps[0].Outputs["page"] != a.current().current().ID() {
 		t.Fatal("new page did not become the sequence context", result)
+	}
+}
+
+func TestSequenceNavigationHandsOffOnlyItsDestination(t *testing.T) {
+	a, home, _ := definitionFixture(t)
+	q := fileSelectionQueue(a)
+	wait := func(r cmdexec.Result) cmdexec.Result { return waitReadLifecycle(t, a, q, r) }
+	s := a.current()
+	open := saveSequence(t, a, `{"name":"open and filter","steps":[
+		{"command":"file.history","arguments":{"path":"README.md"}},
+		{"command":"files.filter","arguments":{"query":"chosen"}}]}`)
+	var file *page
+	for i := range 2 {
+		if i > 0 {
+			readRun(t, a, wait, "files.filter", filesExample{Query: cmdexec.Text("")})
+			readRun(t, a, wait, "page.activate", cmdexec.Address{Page: home.ID()})
+		}
+		r := drainSequence(t, a, q, a.ExecuteUICommand(a.pageCommandRequest(open, `{}`)))
+		if i == 0 {
+			file = s.current()
+		}
+		steps := sequenceView(t, r).Steps
+		if r.Status != "completed" || len(steps) != 2 || file == home || s.current() != file || steps[0].Outputs["page"] != file.ID() || steps[1].Outputs["page"] != file.ID() || home.files.Options().Filter() != "" || file.files.Options().Filter() != "chosen" {
+			t.Fatalf("run %d did not continue on the file tab: %v", i+1, steps)
+		}
+	}
+	// A single invocation traverses both directions. Updating the other
+	// tab explicitly must not make it the next implicit target.
+	id := saveSequence(t, a, fmt.Sprintf(`{"name":"trail","steps":[
+		{"command":"navigation.back"},
+		{"command":"files.filter","arguments":{"query":"home"}},
+		{"command":"navigation.forward"},
+		{"command":"files.filter","arguments":{"page":%q,"query":"other"}},
+		{"command":"files.filter","arguments":{"query":"file"}}]}`, home.ID()))
+	result := drainSequence(t, a, q, a.ExecuteUICommand(a.pageCommandRequest(id, `{}`)))
+	v := sequenceView(t, result)
+	if result.Status != "completed" || len(v.Steps) != 5 || s.current() != file || home.files.Options().Filter() != "other" || file.files.Options().Filter() != "file" {
+		t.Fatal("navigation or background update retargeted the sequence", v)
+	}
+	for i, want := range []*page{home, home, file, home, file} {
+		if v.Steps[i].Outputs["page"] != want.ID() {
+			t.Fatalf("step %d on wrong page: %v", i, v.Steps[i].Outputs)
+		}
+	}
+}
+
+func TestSequencePublicationRejectsStaleOwnersAndReplacements(t *testing.T) {
+	a, p, _ := definitionFixture(t)
+	s := a.current()
+	g := a.historyOwnerGuard(s, p)
+	next := newPage(p.repo, "new", "history")
+	s.pages.Append(next)
+	address := a.historyOwnerGuard(s, next).Owner
+	run := &commandSequenceRun{driver: &sequence.Driver{}, owner: s, page: p, sources: map[*session]*sequenceSource{s: {epoch: g.SourceEpoch, page: p}}, pages: map[*page]uint64{p: g.PageIncarnation}}
+	capture := func(to cmdkernel.Owner, kind string) {
+		t.Helper()
+		target := cmdkernel.Target{Owner: g.Owner}
+		feature.LifecycleFact.Set(&target, &feature.LifecycleSummary{Repository: to.RepoIdentity, SourceID: to.SourceID, PageID: to.PageID, Worktree: to.Worktree})
+		a.captureSequenceContext(run, cmdkernel.Receipt{Effects: []cmdkernel.Effect{{Kind: kind, After: target}}}, cmdexec.Result{})
+	}
+	assertLost := func() {
+		t.Helper()
+		if run.owner != nil || run.page != nil {
+			t.Fatal("unavailable destination fell back to the previous page")
+		}
+	}
+	other := address
+	other.SourceID = "missing"
+	capture(other, "page.activated")
+	assertLost()
+	def, _ := findCommand("files.filter")
+	repo, _ := json.Marshal(a.repositoryCommandKey(s))
+	if _, _, err := a.sequenceLeafOwner(run, def, map[string]json.RawMessage{}); err == nil {
+		t.Fatal("missing handoff let an implicit command use the foreground")
+	}
+	if owner, explicit, err := a.sequenceLeafOwner(run, def, map[string]json.RawMessage{"repository": repo}); err != nil || owner != s || explicit != p {
+		t.Fatal("explicit repository lost its own captured page", err)
+	}
+	run.sources[s].epoch++
+	capture(address, "page.created")
+	assertLost()
+	run.sources[s].epoch = g.SourceEpoch
+	run.pages[next] = next.commandInstance + 1
+	capture(address, "page.activated")
+	assertLost()
+	delete(run.pages, next)
+	capture(address, "page.created")
+	capture(g.Owner, "page.body.ready")
+	if run.owner != s || run.page != next || run.pages[next] != next.commandInstance {
+		t.Fatal("content displaced the actual destination")
+	}
+	replacement := newPage(p.repo, "replacement", "history")
+	replacement.installPageState(replacement.WithID(next.ID()))
+	s.pages.Replace(s.pages.IndexOf(next), replacement)
+	capture(address, "page.body.ready")
+	for _, args := range []map[string]json.RawMessage{{}, {"page": json.RawMessage(fmt.Sprintf("%q", next.ID()))}} {
+		if _, _, err := a.sequenceLeafOwner(run, def, args); err == nil {
+			t.Fatal("same ID authorized a new page instance", args)
+		}
 	}
 }
 func TestSequenceRestoreRetainsInterruptedRunsWithFullHistoryAndInputForms(t *testing.T) {

@@ -53,7 +53,7 @@ var receiptFacts = map[string]string{
 	"ToolbarUseFact":  "internal/feature/settings/toolbar.go",
 	"UndoFact":        "internal/feature/undo/effects.go",
 	"WindowFact":      "internal/feature/versions/state.go",
-	"WorkspaceFact":   "internal/feature/workspace/tabs.go",
+	"WorkspaceFact":   "internal/feature/page_result.go",
 }
 
 // receiptFactRead reports a call that reads a fact or pairs a value with it.
