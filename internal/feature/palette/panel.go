@@ -53,9 +53,11 @@ func formState(id string, values map[string]string) FormSummary {
 	return v
 }
 
-func formAux(id string, values map[string]string, visible bool) *feature.PanelSummary {
+// A form application describes the existing panel immediately before and
+// after changing its values. Only a window transition changes the session.
+func (p State) formFact(id string, values map[string]string) *feature.PanelSummary {
 	v := formState(id, values)
-	return &feature.PanelSummary{Panel: "commands", Visible: visible, CommandID: v.ID, Key: v.Key, Fields: v.Fields, Bytes: v.Bytes}
+	return &feature.PanelSummary{Panel: "commands", Visible: p.open, Session: p.panelSession, CommandID: v.ID, Key: v.Key, Fields: v.Fields, Bytes: v.Bytes}
 }
 
 func (p State) Summary(run string) FormSummary {
@@ -76,9 +78,7 @@ func (p State) Save() SavedPanel {
 }
 
 func (p State) Fact() *feature.PanelSummary {
-	x := formAux(p.id, p.values, p.open)
-	x.Session = p.panelSession
-	return x
+	return p.formFact(p.id, p.values)
 }
 func (p State) Open() bool                       { return p.open }
 func (p State) ID() string                       { return p.id }

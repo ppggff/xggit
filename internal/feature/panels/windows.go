@@ -100,9 +100,11 @@ func (v OpenState) Shown(before feature.PanelSummary) feature.PanelSummary {
 	if v.Panel == "ssh" {
 		next.Key = v.SSHKey
 	}
-	if v.Form != nil {
-		next = *v.Form
-		next.Visible = true
+	// A prefilled command supplies values only. It cannot reopen, close
+	// or replace the session established by the window transition above.
+	if form := v.Form; form != nil {
+		next.CommandID, next.Key = form.CommandID, form.Key
+		next.Fields, next.Bytes = form.Fields, form.Bytes
 	}
 	return next
 }

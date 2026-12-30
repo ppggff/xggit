@@ -121,8 +121,10 @@ func TestPanelFactsComeFromTheCurrentWindow(t *testing.T) {
 	if got := (CloseRequest{Panel: "settings"}).Closed(hidden, ""); got.SettingsSession != 9 || got.ProbeRunning || got.ProbeGeneration != 12 {
 		t.Fatal(got)
 	}
-	form := feature.PanelSummary{CommandID: "x", Session: 30}
-	if got := (OpenState{Panel: "commands", Form: &form}).Shown(base); got.CommandID != "x" || got.Session != 30 || !got.Visible || form.Visible {
+	form := feature.PanelSummary{CommandID: "x", Session: 30, Key: "prefill", Fields: 2, Bytes: 17}
+	op := OpenState{Panel: "commands", Form: &form}
+	if got := op.Shown(base); got.CommandID != "x" || got.Key != "prefill" || got.Fields != 2 || got.Bytes != 17 ||
+		got.Session != base.Session+1 || got != op.Shown(got) || !got.Visible || form.Visible || form.Session != 30 {
 		t.Fatal(got)
 	}
 }

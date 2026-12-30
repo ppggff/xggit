@@ -8,6 +8,8 @@ import (
 	"testing"
 	"xggit/internal/operation"
 
+	"github.com/egoist/mygo/ui"
+
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/connectionform"
@@ -98,6 +100,55 @@ func TestPanelOpenActualDraftsEffectsAndNoUnrelatedCancellation(t *testing.T) {
 			retained, _ := a.UICommandResult(r.RequestID)
 			if !feature.PanelFact.In(presentationFacts(retained, "panel.opened")[0].After).Visible {
 				t.Fatal("shared effect payload")
+			}
+		})
+	}
+}
+
+func TestCommandPanelSessionSurvivesOnlyWithinOneOpening(t *testing.T) {
+	for _, mode := range []string{"prefill", "resume", "still-open"} {
+		t.Run(mode, func(t *testing.T) {
+			a, _, _, _ := keyboardFixture(t)
+			fill := formExample{Target: "commands.library.open"}
+			openTestPanel(t, a, "commands.open", fill)
+			menu := ui.NewTester(a.commandPanelView, 1100, 760)
+			b, ok := menu.Find("关闭")
+			if !ok {
+				t.Fatal("missing panel close")
+			}
+			x, y := b.X+b.W/2, b.Y+b.H/2
+			menu.Press(x, y)
+			first := a.commandPanel.Session()
+			reopen := mode != "still-open"
+			if reopen {
+				auxiliaryRun(t, a, "panel.close", panelExample{Panel: "commands"})
+			}
+			previous := a.commandPanel.Session()
+			if mode == "resume" {
+				fill = formExample{}
+			}
+			r := openTestPanel(t, a, "commands.open", fill)
+			next := a.commandPanel.Session()
+			if first == 0 || (next != first) != reopen || !a.commandPanel.Open() {
+				t.Error("unexpected panel session", first, previous, next)
+			}
+			if reopen {
+				shown := presentationFacts(r, "panel.opened")
+				if len(shown) != 1 || feature.PanelFact.In(shown[0].Before).Session != previous || feature.PanelFact.In(shown[0].After).Session != next {
+					t.Error("open receipt lost its two window sessions", previous, next)
+				}
+			}
+			if mode != "resume" {
+				form := presentationFacts(r, "command.form.applied")
+				if len(form) != 1 || feature.PanelFact.In(form[0].Before).Session != previous || feature.PanelFact.In(form[0].After).Session != previous {
+					t.Error("applying the form changed the window session")
+				}
+			}
+			n := a.commands.Len()
+			menu.Release(x, y)
+			settleKeyboard(menu)
+			if a.commandPanel.Open() != reopen || reopen && a.commands.Len() != n || !reopen && a.commands.Len() != n+1 {
+				t.Error("close press crossed sessions or was lost in the original window", a.commandPanel.Open(), a.commands.Len()-n)
 			}
 		})
 	}

@@ -10911,7 +10911,8 @@ receipt
 +    "commandId": "history.search",
 +    "key": "ID137",
 +    "fieldCount": 5,
-+    "bytes": SIZE
++    "bytes": SIZE,
++    "session": 1
 @ .receipts[0]
 -    "executionId": "ID136",
 @ .receipts[0]
@@ -10995,7 +10996,8 @@ receipt
 +        "commandId": "history.search",
 +        "key": "ID137",
 +        "fieldCount": 5,
-+        "bytes": SIZE
++        "bytes": SIZE,
++        "session": 1
 +       },
 +       "selectionCount": 0,
 +       "owner": {}
@@ -11148,16 +11150,18 @@ receipt
 -       "auxiliary": {
 -        "panel": "commands",
 -        "visible": false,
-@ .receipts[0].effects[0].before.auxiliary
-+        "visible": true,
-@ .receipts[0].effects[1].after.auxiliary
+-        "commandId": "history.search",
 -        "key": "ID137",
-@ .receipts[0].effects[0].after.auxiliary
-+        "key": "ID141",
-@ .receipts[0].effects[1].after
+-        "fieldCount": 5,
+-        "bytes": SIZE
 -       },
 -       "selectionCount": 0,
 -       "owner": {}
+-      },
+-      "after": {
+-       "auxiliary": {
+-        "panel": "commands",
+@ .receipts[0].effects[1]
 -      }
 -     }
 -    ]
@@ -11181,13 +11185,21 @@ receipt
 -       },
 -       "selectionCount": 0,
 -       "owner": {}
--      },
--      "after": {
+@ .receipts[1].effects[0].after
 -       "toolbarUse": {
 -        "commandId": "commands.open",
 -        "count": 1,
 -        "last": 2,
 -        "key": "ID139"
+@ .receipts[0].effects[0].after
++       "auxiliary": {
++        "panel": "commands",
++        "visible": true,
++        "commandId": "history.search",
++        "key": "ID141",
++        "fieldCount": 5,
++        "bytes": SIZE,
++        "session": 1
 @ .committedToken
 -   "revision": R2
 @ .committedToken
@@ -11234,10 +11246,9 @@ receipt
 @ .target.auxiliary
 +    "visible": false,
 @ .target.auxiliary
--    "bytes": SIZE
+-    "session": 1
 @ .target.auxiliary
-+    "bytes": SIZE,
-+    "session": 1
++    "session": 2
 @ .receipts[0]
 -    "executionId": "ID142",
 @ .receipts[0]
@@ -11255,10 +11266,9 @@ receipt
 @ .receipts[0].effects[0].after.auxiliary
 +        "visible": false,
 @ .receipts[0].effects[0].after.auxiliary
--        "bytes": SIZE
+-        "session": 1
 @ .receipts[0].effects[0].after.auxiliary
-+        "bytes": SIZE,
-+        "session": 1
++        "session": 2
 -  "requestId": "ID142",
 -  "commandId": "commands.form",
 +  "requestId": "ID144",
@@ -11293,7 +11303,7 @@ receipt
 -    "key": "ID141",
 -    "fieldCount": 5,
 -    "bytes": SIZE,
--    "session": 1
+-    "session": 2
 @ .target.auxiliary
 +    "panel": "command-library",
 +    "visible": true,
@@ -11315,7 +11325,8 @@ receipt
 -        "commandId": "history.search",
 -        "key": "ID141",
 -        "fieldCount": 5,
--        "bytes": SIZE
+-        "bytes": SIZE,
+-        "session": 1
 @ .receipts[0].effects[0].before.auxiliary
 +        "panel": "command-library",
 +        "visible": false,
@@ -11329,7 +11340,7 @@ receipt
 -        "key": "ID141",
 -        "fieldCount": 5,
 -        "bytes": SIZE,
--        "session": 1
+-        "session": 2
 @ .receipts[0].effects[0].after.auxiliary
 +        "panel": "command-library",
 +        "visible": true,

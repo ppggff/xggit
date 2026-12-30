@@ -32213,8 +32213,8 @@
     },
     "internal/feature/palette/form.go:Window.prepareForm": {
       "kind": "execution",
-      "digest": "d48686d83cb8fd9ff6c2318535c69b303bb8b124200405ce10ae9920cd943406",
-      "reason": "根据目标与原令牌区分选择和编辑，验证重复、数量、枚举和布尔字段，独立构造候选后才提交，显式仓库或页面字段变化要求更新绑定。"
+      "digest": "83c608359957ec372d0faced257283388e6ce92cab5b732825af6b52836fc8dd",
+      "reason": "保留原表单版本、枚举、布尔、重复值与页面绑定检查。变更前后的表单回执使用同一面板当前的可见性和会话，开窗仍交给窗口协调。"
     },
     "internal/feature/palette/form.go:form": {
       "kind": "execution",
@@ -32423,8 +32423,8 @@
     },
     "internal/feature/palette/panel.go:State.Fact": {
       "kind": "execution",
-      "digest": "044b7b5423ea5ddb2c3f08d5252360b74c5974400e0639753c0e7f388c962a2b",
-      "reason": "从真实命令身份、字段映射、开关和面板会话派生效果事实，未重建结果。"
+      "digest": "cfb7962a66594c4e62b73cf277bedb94ce3f4cb73f8054d9e07cdae53ead6503",
+      "reason": "由当前状态和字段构造窗口事实，不单独写会话或替换结果。"
     },
     "internal/feature/palette/panel.go:State.FocusSerial": {
       "kind": "execution",
@@ -32565,11 +32565,6 @@
       "kind": "execution",
       "digest": "99f34115ee84f5769b9f7dfe4d289b4cfc9af439f98ff02d7af0770f1f83557e",
       "reason": "在原面板未打开时才更新输入寿命，并安装跨面板计划核对过的可见性与会话。"
-    },
-    "internal/feature/palette/panel.go:formAux": {
-      "kind": "execution",
-      "digest": "e66ecf2ea950f5fc2ab1270c8f7133287d21bc857fc4146a3eb298c77634b0b2",
-      "reason": "由字段摘要派生可见性及命令目标效果，用于比较真实表单前后值。"
     },
     "internal/feature/palette/panel.go:formState": {
       "kind": "execution",
@@ -33403,8 +33398,8 @@
     },
     "internal/feature/panels/windows.go:OpenState.Shown": {
       "kind": "execution",
-      "digest": "4d3801329b7c957950d652e72a76b750c13900c0fb47abaec3bd7de20c57ff03",
-      "reason": "由现有窗口和新表单计算打开后的摘要，已显示时不额外增加会话，原值保持可读。"
+      "digest": "c191a16f1da91a7c7f2670bcf95b34bbbeb064ec65e16809c5af52f218c68d09",
+      "reason": "窗口独占打开和重开的会话递增。预填仅提供命令、键、字段数和字节数，不能把已关闭的会话带回当前窗口，原摘要不变。"
     },
     "internal/feature/panels/windows.go:Opening.Diagnostic": {
       "kind": "execution",
@@ -48110,6 +48105,11 @@
       "digest": "48c802e9314effbd5f3fbdfa6912dd45483846b4bfb4e6542b3594168a27caa0",
       "kind": "execution",
       "reason": "仅使用访问的目录、折叠与另一清单重建独立集合，沿用原比较身份和原有打开版本更新规则。"
+    },
+    "internal/feature/palette/panel.go:State.formFact": {
+      "digest": "2619a8ab0388af93b58d7d5d93c08e486e6754542edcebf9d89aaa67c722e590",
+      "kind": "execution",
+      "reason": "只读取原面板会话和可见性，连同指定命令和字段的摘要形成分离值，不推进窗口生命周期。"
     }
   },
   "commands": {

@@ -82,8 +82,8 @@ func (w Window) prepareForm(h Host, args FormArgs) (*Change, error) {
 		}
 		values[field.Name] = field.Value
 	}
-	feature.PanelFact.Set(&v.before, formAux(p.id, p.values, p.open))
-	feature.PanelFact.Set(&v.after, formAux(target, values, p.open))
+	feature.PanelFact.Set(&v.before, p.Fact())
+	feature.PanelFact.Set(&v.after, p.formFact(target, values))
 	v.kind, v.changed = "command.form.applied", args.Mode == "select" || p.id != target || !reflect.DeepEqual(p.values, values)
 	v.bind = args.Mode == "select" || seen["page"] || seen["repository"]
 	v.panel = func(p State) State {
