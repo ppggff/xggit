@@ -38,16 +38,20 @@ func (d PanelDisplay) Describe(p State, choices CommandList, result cmdexec.Resu
 	v.Commands = make([]commandview.Choice, 0, choices.Count())
 	for i := range choices.Count() {
 		id, title, disabled := choices.Choice(i)
-		label := title + " · " + id
-		if disabled != "" {
-			label += " · " + disabled
-		}
-		v.Commands = append(v.Commands, commandview.Choice{ID: id, Label: label})
+		v.Commands = append(v.Commands, panelChoice(id, title, disabled))
 	}
 	if p.Limited() && !p.Expanded() {
 		v.OutputHint = fmt.Sprintf(t("结果较大，仅预览前 %d KiB；复制命令结果可获取完整 JSON（%d 字节）"), PreviewBytes/1024, len(p.JSON()))
 	}
 	return v
+}
+
+func panelChoice(id, title, disabled string) commandview.Choice {
+	label := title + " · " + id
+	if disabled != "" {
+		label += " · " + disabled
+	}
+	return commandview.Choice{ID: id, Label: label}
 }
 
 // FormDisplay reads only visible parameters. A missing definition cannot
@@ -60,7 +64,7 @@ type FormDisplay struct {
 	List        func() pagekind.List
 	Disabled    func(feature.CommandSpec) string
 	Lifetime    func(string) string
-	Suggestions func(string, string) []string
+	Suggestions func(string, string) Candidates
 	Label       func(string, string) string
 }
 
@@ -90,8 +94,13 @@ func (form FormDisplay) Fill(v *commandview.Panel, p State, d feature.CommandSpe
 		for _, choice := range param.Enum {
 			field.Choices = append(field.Choices, commandview.Choice{ID: choice, Label: EnumLabel(choice, form.Locale, form.Translate)})
 		}
-		for _, suggestion := range form.Suggestions(p.ID(), param.Name) {
-			field.Suggestions = append(field.Suggestions, commandview.Choice{ID: suggestion, Label: form.Label(p.ID(), suggestion)})
+		suggestions := form.Suggestions(p.ID(), param.Name)
+		for _, suggestion := range suggestions.IDs {
+			label, ok := suggestions.Labels[suggestion]
+			if !ok {
+				label = form.Label(p.ID(), suggestion)
+			}
+			field.Suggestions = append(field.Suggestions, commandview.Choice{ID: suggestion, Label: label})
 		}
 		v.Fields = append(v.Fields, field)
 	}

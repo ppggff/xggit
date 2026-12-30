@@ -60,16 +60,6 @@ func (f Feedback) Validate() *Error {
 	return nil
 }
 
-func (s *Server) FeedbackState() (bool, int) {
-	if s == nil {
-		return false, 0
-	}
-	l := &s.usage
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	return l.feedbackEpoch != "", len(l.feedback)
-}
-
 func (s *Server) recordFeedback(raw json.RawMessage) Response {
 	var msg feedbackMessage
 	dec := json.NewDecoder(bytes.NewReader(raw))

@@ -1,6 +1,7 @@
 package app
 
 import (
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
@@ -83,6 +84,10 @@ func TestCommandExecutionContextTracksUnfocusedPagesAndSelection(t *testing.T) {
 		other.timeline = other.timeline.WithQuery(nextQuery)
 	}
 	a.current().pages.Append(other)
+	// The command explicitly addresses the other page. Both this subject
+	// and the foreground that supplied the gesture must still match.
+	a.commandPanel.State = a.commandPanel.WithForm("files.filter", map[string]string{"page": other.ID()})
+	before := a.commandPanelObservation().panel
 	key := a.commandPanelProjectionToken()
 	assertChanged := func(name string) {
 		t.Helper()
@@ -98,6 +103,9 @@ func TestCommandExecutionContextTracksUnfocusedPagesAndSelection(t *testing.T) {
 		other.timeline = other.timeline.WithQuery(nextQuery)
 	}
 	assertChanged("background query tail")
+	if now := a.commandPanelObservation().panel; now.ChoiceToken != before.ChoiceToken || now.Token == before.Token {
+		t.Fatal("the addressed page should guard this form while allowing a different command to be chosen")
+	}
 	{
 		nextQuery := p.timeline.Query()
 		nextQuery.Exact[299] = "new"
@@ -127,8 +135,67 @@ func TestCommandExecutionContextTracksUnfocusedPagesAndSelection(t *testing.T) {
 	}
 }
 
+func TestCommandPageDependenciesUseLiveInputsAndOnlyTheirOwnJobs(t *testing.T) {
+	t.Setenv("XGGIT_STATE_DIR", t.TempDir())
+	a := stateScaleFixture("history", 1)
+	s := a.current()
+	front := s.current()
+	other := newPage(s.repo, "other", "history")
+	s.pages.Append(other)
+	s.pages.Select(front)
+	schema := json.RawMessage(`{
+		"id":"user.bound","version":1,"revision":1,"name":"bound","kind":"composite",
+		"parameters":[{"name":"tab","required":true,"type":"string"}],
+		"steps":[
+			{"id":"apply","command":"files.filter","version":1,"arguments":{"query":"picked"},"bindings":[{"source":"input","input":"tab","argument":"page"}]},
+			{"id":"again","command":"files.filter","version":1,"arguments":{"query":"next"},"bindings":[{"source":"input","input":"tab","argument":"page"}]}
+		]
+	}`)
+	// A missing user command must not inherit a builtin's availability.
+	// Installing its definition must change both direct and catalog answers.
+	summary := commandSummary{ID: "user.bound"}
+	if a.summaryDisabled(summary, commandInput{}) == "" {
+		t.Fatal("uninstalled command was offered")
+	}
+	a.commandBook.Book = a.commandBook.Load([]json.RawMessage{schema}, "scope", commandSchemas())
+	if _, reason, ok := a.commandObservationSpecs().Find(summary.ID); !ok || reason != "" || a.summaryDisabled(summary, commandInput{}) != reason {
+		t.Fatalf("installed command availability differs: found %t, reason %q", ok, reason)
+	}
+	a.commandPanel.State = a.commandPanel.WithForm("user.bound", map[string]string{"tab": other.ID()})
+	initial := a.commandPanelObservation().panel
+	other.timeline = other.timeline.WithQuery(gitread.Query{Exact: []string{"one"}})
+	updated := a.commandPanelObservation().panel
+	if initial.ChoiceToken != updated.ChoiceToken || initial.Token == updated.Token || initial.ExecuteToken == updated.ExecuteToken {
+		t.Fatal("bound form lost its page or also invalidated the command chooser")
+	}
+	a.commandPanel.State = a.commandPanel.WithForm("user.bound", map[string]string{"tab": front.ID()})
+	prior := a.commandPanelObservation()
+	other.timeline = other.timeline.WithQuery(gitread.Query{Exact: []string{"two"}})
+	current := a.commandPanelObservation()
+	if prior.revision == current.revision || prior.panel.ExecuteToken != current.panel.ExecuteToken {
+		t.Fatal("changing an input must release the old page without weakening public revisions")
+	}
+	// Jobs have their own owners. A job on a named tab cannot invalidate
+	// the chooser, and a job elsewhere cannot invalidate the bound form.
+	scope := func(owner string) (string, []UIJobState) {
+		o := a.observeState(observeForPanel)
+		o.State.Jobs = []UIJobState{{Owner: front.ID()}, {Owner: owner}, {Name: "global"}}
+		p := a.commandPanel.WithForm("user.bound", map[string]string{"tab": other.ID()})
+		targets := a.operationTargets(p, &o.State, "", commandObservation{})
+		if len(targets.pages) != 1 || targets.pages[0].ID != other.ID() {
+			t.Fatal("two bindings to the same page must use a single observation")
+		}
+		return targets.scope(&o), o.State.Jobs
+	}
+	related, kept := scope(other.ID())
+	unrelated, same := scope("unrelated")
+	if related == "" || related == unrelated || len(kept) != 2 || kept[0].Owner != front.ID() || kept[1].Name != "global" || !reflect.DeepEqual(kept, same) {
+		t.Fatal("jobs escaped their owner", kept, same)
+	}
+}
+
 func TestCommandExecutionGestureRejectsPageChanges(t *testing.T) {
-	for _, change := range []string{"stable", "background", "activate", "leave-and-return"} {
+	for _, change := range []string{"stable", "background", "addressed", "addressed-changed", "activate", "leave-and-return"} {
 		t.Run(change, func(t *testing.T) {
 			a, p, wait := readingFixture(t)
 			s := a.current()
@@ -141,7 +208,11 @@ func TestCommandExecutionGestureRejectsPageChanges(t *testing.T) {
 			}
 			s.pages.Append(other)
 			s.pages.Select(p)
-			auxiliaryRun(t, a, "commands.open", formExample{Target: "commands.library.open"})
+			form := formExample{Target: "commands.library.open"}
+			if change == "addressed" || change == "addressed-changed" {
+				form = formExample{Target: "files.filter", Fields: []cmdexec.FormField{{Name: "page", Value: other.ID()}, {Name: "query", Value: "picked"}}}
+			}
+			auxiliaryRun(t, a, "commands.open", form)
 			tt := ui.NewTester(a.commandPanelView, 1000, 700)
 			bounds, ok := tt.Find("执行命令")
 			if !ok || a.commandLibrary.Open() {
@@ -149,7 +220,7 @@ func TestCommandExecutionGestureRejectsPageChanges(t *testing.T) {
 			}
 			tt.Press(bounds.X+bounds.W/2, bounds.Y+bounds.H/2)
 			switch change {
-			case "background":
+			case "background", "addressed-changed":
 				{
 					nextQuery := other.timeline.Query()
 					nextQuery.Exact[1] = "changed"
@@ -166,14 +237,95 @@ func TestCommandExecutionGestureRejectsPageChanges(t *testing.T) {
 			roots := a.commands.Len()
 			tt.Release(bounds.X+bounds.W/2, bounds.Y+bounds.H/2)
 			settleKeyboard(tt)
-			if change == "stable" {
+			if change == "addressed" {
+				if other.files.Options().Filter() != "picked" || p.files.Options().Filter() != "" || a.commands.Len() != roots+1 {
+					t.Fatal("missed explicit background command")
+				}
+			} else if change == "stable" || change == "background" {
 				if !a.commandLibrary.Open() || a.commands.Len() != roots+1 {
 					t.Fatal("stable execute lost", a.commands.Len()-roots, a.error)
 				}
-			} else if a.commandLibrary.Open() || a.commands.Len() != roots {
+			} else if a.commandLibrary.Open() || a.commands.Len() != roots || other.files.Options().Filter() != "" {
 				t.Fatal("stale gesture retargeted", change)
 			}
 		})
+	}
+}
+
+func TestCommandMenuAndExecuteIgnoreUnrelatedGitCompletion(t *testing.T) {
+	a, home, wait := readingFixture(t)
+	readRun(t, a, wait, "file.select", fileSelectionInput{Path: "README.md"})
+	readRun(t, a, wait, "file.history", tabExample{Path: "README.md"})
+	file := a.current().current()
+	if file == home {
+		t.Fatal("missing second tab")
+	}
+	q := fileSelectionQueue(a)
+	wait = func(r cmdexec.Result) cmdexec.Result { return waitReadLifecycle(t, a, q, r) }
+	for i, path := range []string{"other.txt", "README.md", "other.txt"} {
+		readRun(t, a, wait, "page.activate", cmdexec.Address{Page: home.ID()})
+		pending := a.ExecuteUICommand(a.pageCommandRequest("file.select", string(cmdexec.EncodeArgs(fileSelectionInput{Path: path}))))
+		if pending.Status != "accepted" {
+			t.Fatal("missing read", pending.Status)
+		}
+		r := a.ExecuteUICommand(a.pageCommandRequest("page.activate", string(cmdexec.EncodeArgs(cmdexec.Address{Page: file.ID()}))))
+		if r.Status != "completed" || a.current().current() != file {
+			t.Fatal("lost foreground")
+		}
+		form := formExample{Target: "commands.library.open"}
+		if i == 2 {
+			form = formExample{Target: "files.filter", Fields: []cmdexec.FormField{{Name: "page", Value: home.ID()}, {Name: "query", Value: "unsafe"}}}
+		}
+		openTestPanel(t, a, "commands.open", form)
+		tt := ui.NewTester(a.view, 1260, 930)
+		settleKeyboard(tt)
+		button, ok := tt.Find("执行命令")
+		if !ok {
+			t.Fatal("execute missing")
+		}
+		x, y := button.X+button.W/2, button.Y+button.H/2
+		if i == 0 {
+			if err := tt.Click("选择命令"); err != nil {
+				t.Fatal(err)
+			}
+		} else {
+			tt.Press(x, y)
+		}
+		issued := projectedCommandFrame(a, false).execute
+		fileSelectionApply(t, q)
+		done, _ := a.UICommandResult(pending.RequestID)
+		if done.Status != "completed" || home.CurrentPath() != path {
+			t.Fatal("no delivery to original page", done.Status)
+		}
+		n := a.commands.Len()
+		if stale := a.ExecuteUICommand(issued); stale.Error == nil || stale.Error.Code != "stale_state" || a.commands.Len() != n {
+			t.Fatal("explicit precondition was relaxed")
+		}
+		if i == 0 {
+			d, _ := a.formDefinition("panel.close")
+			if err := tt.ChooseMenuItem(d.Title + " · panel.close"); err != nil {
+				t.Fatal(err)
+			}
+		} else {
+			tt.Release(x, y)
+		}
+		settleKeyboard(tt)
+		switch i {
+		case 0:
+			if a.commandPanel.ID() != "panel.close" || a.commands.Len() != n+1 {
+				t.Fatal("lost unrelated menu choice")
+			}
+			auxiliaryRun(t, a, "panel.close", panelExample{Panel: "commands"})
+		case 1:
+			if !a.commandLibrary.Open() || a.commands.Len() != n+1 {
+				t.Fatal("lost unrelated execution")
+			}
+			auxiliaryRun(t, a, "panel.close", panelExample{Panel: "command-library"})
+		case 2:
+			if a.commands.Len() != n || home.files.Options().Filter() != "" {
+				t.Fatal("old click modified a changed target")
+			}
+		}
 	}
 }
 

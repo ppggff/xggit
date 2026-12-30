@@ -40,34 +40,49 @@ func TestOrderedSummariesAndStableRevision(t *testing.T) {
 		t.Fatal(string(wire))
 	}
 	var rev Revision
-	old, token := rev.Observe("run", obs)
+	var report automation.ReportVersion
+	old, token := rev.Observe("run", obs, report)
 	if token.Run != "run" || token.Revision != 1 || old == rev {
 		t.Fatal(token)
 	}
-	if same, repeat := old.Observe("run", &obs); repeat != token || same != old {
+	if same, repeat := old.Observe("run", &obs, report); repeat != token || same != old {
 		t.Fatal(repeat)
 	}
 	unobserved := old
 	unobserved.initialized = false
-	if _, initial := unobserved.Observe("run", obs); initial.Revision != 2 {
+	if _, initial := unobserved.Observe("run", obs, report); initial.Revision != 2 {
 		t.Fatal("first observation skipped")
 	}
 	obs.Collections = []Collections{}
-	second, next := old.Observe("run", obs)
+	second, next := old.Observe("run", obs, report)
 	if next.Revision != 2 {
 		t.Fatal("nil and empty collections collapsed")
 	}
 	obs.Collections = append(obs.Collections, Collections{"one", "two"})
-	third, token := second.Observe("run", obs)
+	third, token := second.Observe("run", obs, report)
 	if token.Revision != 3 || second == third {
 		t.Fatal(token)
 	}
 	obs.Builtins[0][3] = "disabled"
-	if _, tok := third.Observe("run", obs); tok.Revision != 4 {
+	if _, tok := third.Observe("run", obs, report); tok.Revision != 4 {
 		t.Fatal(tok)
 	}
-	if _, tok := rev.Observe("other", obs); tok.Revision != 1 || tok.Run != "other" {
+	if _, tok := rev.Observe("other", obs, report); tok.Revision != 1 || tok.Run != "other" {
 		t.Fatal(tok)
+	}
+	// Retention and listener replacement can change the subject without
+	// changing any visible field, including the counts.
+	for i, version := range []automation.ReportVersion{
+		{Listener: 1, Revision: 2}, {Listener: 1, Revision: 3}, {Listener: 2, Revision: 3}, {},
+	} {
+		fresh, observed := rev.Observe("run", obs, version)
+		if observed.Revision != uint64(i+1) {
+			t.Fatal("lost report transition", version, observed)
+		}
+		if same, repeated := fresh.Observe("run", &obs, version); same != fresh || repeated != observed {
+			t.Fatal("unchanged report advanced the revision", version)
+		}
+		rev = fresh
 	}
 }
 func TestLoadingStatePrecedenceAndViewReadiness(t *testing.T) {

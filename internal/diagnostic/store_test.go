@@ -130,14 +130,18 @@ func TestDiskFailureDoesNotBlockMemoryAndArchiveIsSanitized(t *testing.T) {
 }
 func TestQueueOverflowAndBoundedShutdown(t *testing.T) {
 	s := New()
-	d := &diskSink{queue: make(chan diskMessage, 1), stop: make(chan struct{}), done: make(chan struct{})}
+	// Hold the writer until after Close. Each span offers a start and a
+	// completion. Let the queue fill up halfway through the next span.
+	const complete, spans = 64, 74
+	d := &diskSink{dir: t.TempDir(), queue: make(chan diskMessage, 2*complete+1), stop: make(chan struct{}), done: make(chan struct{})}
 	d.failure.Store("")
+	d.config.Store(s.config)
 	s.sink = d
-	for i := 0; i < 10; i++ {
+	for range spans {
 		_, done := s.Begin(context.Background(), "", "app", "load-file")
 		done("ok", 0)
 	}
-	if s.Status().Dropped == 0 || len(s.Snapshot()) != 10 {
+	if s.Status().Dropped != uint64(2*spans-cap(d.queue)) || len(s.Snapshot()) != spans || len(d.queue) != cap(d.queue) {
 		t.Fatal(s.Status())
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), time.Millisecond)
@@ -147,6 +151,25 @@ func TestQueueOverflowAndBoundedShutdown(t *testing.T) {
 	}
 	_, done := s.Begin(context.Background(), "", "app", "load-file")
 	done("ok", 0)
+	// The caller stopped waiting. The detached writer must still finish
+	// exactly the accepted prefix and release its budget before signalling done.
+	d.writeLoop()
+	if len(d.queue) != 0 || d.queuedBytes.Load() != 0 || d.failure.Load() != "" {
+		t.Fatal("failed to drain the original queue", len(d.queue), d.queuedBytes.Load(), d.failure.Load())
+	}
+	entries, err := readArchive(d.dir)
+	if err != nil || len(entries) != complete+1 {
+		t.Fatal("unexpected archive after shutdown", len(entries), err)
+	}
+	for i, row := range entries {
+		want := "ok"
+		if i == complete {
+			want = "running"
+		}
+		if row.ID != uint64(i+1) || row.Result != want {
+			t.Fatal("lost or replayed a queued record", i, row.ID, row.Result)
+		}
+	}
 }
 func TestCompletionAfterVisibleRingEvictionAndShutdown(t *testing.T) {
 	dir := t.TempDir()

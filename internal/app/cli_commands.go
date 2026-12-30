@@ -13,6 +13,7 @@ import (
 type cliHost struct {
 	featureHost
 	before *UIStateSnapshot
+	report automation.ReportVersion
 }
 
 // The before snapshot is captured once by ExecuteUICommand, before the query.
@@ -26,9 +27,8 @@ func (h cliHost) Context(r automation.Request) automation.Response {
 func (h cliHost) Inputs(action cli.Action) cli.Inputs {
 	a := h.a
 	return action.Inputs(a.automation.state, cli.Saved{Enabled: a.prefs.AutomationEnabled, ContentRead: a.prefs.AutomationContentRead}, a.automation.ui.MarkAdmission(), func() cli.ReportSession {
-		usage, _ := a.automation.server.UsageState()
-		feedback, _ := a.automation.server.FeedbackState()
-		return cli.ReportSession{Usage: usage, Feedback: feedback, Connection: a.settings.State.Shows("connection"), Session: a.settings.State.Session()}
+		state := a.automation.server.ReportState()
+		return cli.ReportSession{Usage: state.Usage, Feedback: state.Feedback, Connection: a.settings.State.Shows("connection"), Session: a.settings.State.Session()}
 	})
 }
 
@@ -60,8 +60,10 @@ func (h cliHost) Coordinate(change cli.Change) (feature.Intent[cli.Host], error)
 		Report: func() (bool, cli.State, bool, uint64) {
 			return a.automation.server == server, a.automation.state, a.settings.State.Shows("connection"), a.settings.State.Session()
 		},
-		ClearReport: func(usage, feedback bool) error { return server.ConfigureReports(usage, feedback, true) },
-		Live:        h.live, Text: a.tr, Active: func() int { s := a.current(); return len(a.activeCLIMarks(s, s.current())) },
+		ClearReport: func(usage, feedback bool) error {
+			return a.reportErrorFor(server.ClearReport(h.report, usage, feedback))
+		},
+		Live: h.live, Text: a.tr, Active: func() int { s := a.current(); return len(a.activeCLIMarks(s, s.current())) },
 		Publish: func() { a.automation.state = change.Apply(a.automation.state, h.live) },
 	})
 	if err != nil {

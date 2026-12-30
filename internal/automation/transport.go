@@ -70,12 +70,13 @@ type Discovery struct {
 	Token         string `json:"token"`
 }
 type Server struct {
-	usage  usageLog
-	info   Discovery
-	file   string
-	http   *http.Server
-	cancel context.CancelFunc
-	once   sync.Once
+	usage    usageLog
+	listener uint64
+	info     Discovery
+	file     string
+	http     *http.Server
+	cancel   context.CancelFunc
+	once     sync.Once
 }
 
 func DiscoveryPath(stateDir string) string {
@@ -170,7 +171,7 @@ func start(stateDir string, identity Discovery, query Query) (*Server, error) {
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	identity.URL, identity.Token = "http://"+ln.Addr().String()+"/query", randomToken(32)
-	s := &Server{info: identity, file: file, cancel: cancel}
+	s := &Server{info: identity, file: file, cancel: cancel, listener: nextListener.Add(1)}
 	busy := make(chan struct{}, 8)
 	s.http = &http.Server{ReadHeaderTimeout: 3 * time.Second, ReadTimeout: 5 * time.Second, WriteTimeout: 20 * time.Second, IdleTimeout: 15 * time.Second, MaxHeaderBytes: 8192, BaseContext: func(net.Listener) context.Context { return ctx }}
 	s.http.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

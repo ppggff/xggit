@@ -23,7 +23,7 @@ func BenchmarkCommandParameterSuggestions(b *testing.B) {
 				a.commandPanel.State = a.commandPanel.WithField("path", query.term)
 				b.ReportAllocs()
 				for b.Loop() {
-					out := a.commandSuggestions("repo.open", "path")
+					out := a.commandSuggestions("repo.open", "path").IDs
 					if len(out) > 200 || (query.name == "dense" || query.name == "exact" || query.name == "list") && len(out) != min(n, 200) {
 						b.Fatal("bad suggestions", len(out), query)
 					}

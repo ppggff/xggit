@@ -162,3 +162,49 @@ func TestCopyTargetsOnlyDescribeVisibleMetadata(t *testing.T) {
 		t.Fatal("field visibility")
 	}
 }
+func TestCopyDeclarationOwnsTargetsAndDependentFields(t *testing.T) {
+	names := kindNames()
+	seen := map[string]bool{}
+	for _, id := range names {
+		d := Describe(id)
+		if id == "" || seen[id] || d.Source == unknown || d.Kind != id {
+			t.Fatal("ambiguous kind", id)
+		}
+		seen[id] = true
+		v := map[string]string{"kind": id, "scope": "page"}
+		if FormField("repository", v) != NeedsPage("", "page", id) || FormField("page", v) != NeedsPage("", "page", id) {
+			t.Error("page policy", id)
+		}
+		if FormField("scope", v) != (id == "hash" || id == "message") {
+			t.Error("message scope", id)
+		}
+		if (d.Source == PublicNumber) != (d.NumberKind != "") || d.NumberKind != "" && (!FormField("target", v) || d.NumberKind+"-number" != id) {
+			t.Error("number selector", id)
+		}
+	}
+	names[0] = "mutated"
+	if kindNames()[0] != "hash" {
+		t.Fatal("shared enum")
+	}
+	change := func(from, to string, explicit bool) map[string]string {
+		old := map[string]string{"scope": "message-panel", "kind": from, "target": "old"}
+		v := map[string]string{"scope": "message-panel", "kind": to, "target": "old"}
+		if explicit {
+			v["target"] = "new"
+		}
+		AdjustFields(old, v, map[string]bool{"kind": true, "target": explicit})
+		if old["target"] != "old" {
+			t.Fatal("changed the prior form")
+		}
+		return v
+	}
+	if v := change("hash", "todo-number", false); v["target"] != "" || v["scope"] != "page" {
+		t.Fatal(v)
+	}
+	if v := change("hash", "message", false); v["target"] != "old" || v["scope"] != "message-panel" {
+		t.Fatal(v)
+	}
+	if v := change("todo-number", "comment-number", true); v["target"] != "new" {
+		t.Fatal(v)
+	}
+}

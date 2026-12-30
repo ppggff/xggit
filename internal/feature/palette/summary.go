@@ -232,6 +232,7 @@ type Window struct {
 	Library      Library
 	Panel        State
 	Registry     commandschema.Registry
+	Adjustment   func(string) FormAdjustment
 	Text         func(string) string
 	Run, Storage string
 	Stored       bool

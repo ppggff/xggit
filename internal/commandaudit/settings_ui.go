@@ -74,7 +74,9 @@ func settingsUISource(r *Report, rel string, file *ast.File) {
 		if fn != nil && fn.Name.IsExported() {
 			contracts := map[string][2][]string{"Categories": {{}, {"[]Choice"}}, "NormalizeCategory": {{"string"}, {"string"}}, "New": {{"Values", "[]Field", "map[string]string"}, {"Snapshot"}}, "Values": {{}, {"Values"}}, "Fields": {{}, {"[]Field"}}, "Text": {{"string"}, {"string"}}}
 			if view {
-				contracts = map[string][2][]string{"New": {{}, {"*Runtime"}}, "Render": {{"*ui.Context", "settingsview.Snapshot"}, {"Report"}}, "Reading": {{}, {"string", "settingsview.Reading", "bool"}}, "Content": {{"*ui.Context", "settingsview.Snapshot", "float32"}, {"Report"}}}
+				contracts = map[string][2][]string{"New": {{}, {"*Runtime"}}, "Render": {{"*ui.Context", "settingsview.Snapshot"}, {"Report"}}, "Reading": {{}, {"string", "settingsview.Reading", "bool"}}, "Content": {{"*ui.Context", "settingsview.Snapshot", "float32"}, {"Report"}},
+					"UsesReport": {{}, {"bool"}}, "Gesture": {{"settingsview.Values"}, {"string"}},
+				}
 			}
 			contract, known := contracts[fn.Name.Name]
 			if !known || !closedRendererAPI(fn, aliases, contract) {
@@ -111,6 +113,7 @@ func settingsUISource(r *Report, rel string, file *ast.File) {
 							allowed := slices.Contains([]string{"string", "bool", "uint64", "float32", "float64", "Kind", "Reading", "Git", "Style", "ui.Color", "viewstate.NumberInput"}, text)
 							if len(field.Names) == 1 {
 								name := field.Names[0].Name
+								allowed = allowed || x.Name.Name == "Values" && name == "CLIReportVersion" && text == "ReportVersion"
 								allowed = allowed || x.Name.Name == "Field" && name == "Options" && text == "[]Choice" || x.Name.Name == "Snapshot" && (name == "values" && text == "Values" || name == "fields" && text == "[]Field" || name == "labels" && text == "map[string]string")
 							}
 							if !allowed {

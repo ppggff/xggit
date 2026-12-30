@@ -214,6 +214,7 @@ func pageForms(add addForm) {
 		suggest: offer("target", tags(false)).For("revision", tags(true)),
 	})
 	add("task.cancel", commandForm{
+		subject:  jobsSubject.fixed,
 		defaults: fixedFields(map[string]string{"repository": "", "page": "", "generation": ""}),
 		suggest: offer("job", func(a *App, _, _ string) []string {
 			refs := a.commandJobRefs()

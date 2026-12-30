@@ -109,6 +109,7 @@ func TestFeatureRulesAndPreparationSeeTheNamedPage(t *testing.T) {
 	s.pages.Append(second)
 	s.pages.SelectAt(0)
 	asked, prepared := "", ""
+	catalogOwners := map[string]string{}
 	see := func(h sampleHost) string {
 		if h.page == nil {
 			return "none"
@@ -130,6 +131,7 @@ func TestFeatureRulesAndPreparationSeeTheNamedPage(t *testing.T) {
 		Name: "sample",
 		Rules: []feature.Rule[sampleHost]{{ID: "sample", Unavailable: func(h sampleHost, q feature.Question) string {
 			if q.Arguments == nil {
+				catalogOwners[q.Command] = see(h)
 				return "" // The command list, which every run also observes.
 			}
 			args, err := feature.Decode[sampleRequest](q.Arguments)
@@ -148,6 +150,18 @@ func TestFeatureRulesAndPreparationSeeTheNamedPage(t *testing.T) {
 			command("sample.repository", feature.AdmitExplicitOwner, feature.NeedsRepository),
 		},
 	})
+	// A single observation shares its foreground across all three rules.
+	// The next observation must resolve it again, even after a round trip.
+	for _, active := range []*page{first, second, first} {
+		s.pages.Select(active)
+		clear(catalogOwners)
+		list := a.commandObservationSpecs()
+		for _, id := range []string{"sample.page", "sample.front", "sample.repository"} {
+			if _, disabled, ok := list.Find(id); !ok || disabled != "" || catalogOwners[id] != active.ID() {
+				t.Fatalf("catalog %s: owner %q, want %q, disabled %q, found %t", id, catalogOwners[id], active.ID(), disabled, ok)
+			}
+		}
+	}
 	repository := s.repo.Identity()
 	form := func(id string, values map[string]string) string {
 		asked = ""

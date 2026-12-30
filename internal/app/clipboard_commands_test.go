@@ -271,19 +271,19 @@ func TestClipboardDoesNotCancelUndoOrRetargetNamedObjects(t *testing.T) {
 func TestClipboardFormSuggestionsUseSelectedOwnerAndContentSemantics(t *testing.T) {
 	a, p, _ := clipboardFixture(t)
 	a.selectPanelCommand("clipboard.copy")
-	if got := a.commandSuggestions("clipboard.copy", "target"); len(got) == 0 || got[0] != p.CommitID() {
+	if got := a.commandSuggestions("clipboard.copy", "target").IDs; len(got) == 0 || got[0] != p.CommitID() {
 		t.Fatal("missing current OID", got)
 	}
-	if got := a.commandSuggestions("clipboard.copy", "revision"); len(got) != 0 {
+	if got := a.commandSuggestions("clipboard.copy", "revision").IDs; len(got) != 0 {
 		t.Fatal("Git revisions offered as content CAS", got)
 	}
 	a.commandPanel.State = a.commandPanel.WithField("repository", "closed owner")
-	if got := a.commandSuggestions("clipboard.copy", "target"); len(got) != 0 {
+	if got := a.commandSuggestions("clipboard.copy", "target").IDs; len(got) != 0 {
 		t.Fatal("borrowed foreground candidates", got)
 	}
 	a.commandPanel.State = a.commandPanel.WithField("kind", "command-result")
 	a.commandPanel.result.RequestID = "fixed-result"
-	if got := a.commandSuggestions("clipboard.copy", "target"); !reflect.DeepEqual(got, []string{"fixed-result"}) {
+	if got := a.commandSuggestions("clipboard.copy", "target").IDs; !reflect.DeepEqual(got, []string{"fixed-result"}) {
 		t.Fatal("result identity suggestions", got)
 	}
 }

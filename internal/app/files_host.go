@@ -21,7 +21,7 @@ type filesHost struct {
 }
 
 func (t availabilityContext) filesHost() *filesHost {
-	return &filesHost{t.pageHost(), t.args.Page != ""}
+	return &filesHost{t.pageHost(), t.explicitPage}
 }
 
 func (h filesHost) Place() (string, cmdkernel.Guard) {
@@ -102,5 +102,5 @@ func (a *App) fileFolderOwner(addr cmdexec.Address) (*session, files.Host, error
 	if err != nil {
 		return nil, nil, err
 	}
-	return owner, availabilityContext{App: a, owner: owner, page: p, args: commandInput{Page: addr.Page, Repository: addr.Repository}}.filesHost(), nil
+	return owner, availabilityContext{App: a, owner: owner, page: p, explicitPage: addr.Page != ""}.filesHost(), nil
 }

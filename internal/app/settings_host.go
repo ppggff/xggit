@@ -5,6 +5,7 @@ package app
 import (
 	"encoding/json"
 	"fmt"
+	"xggit/internal/automation"
 	"xggit/internal/feature/cli"
 
 	"xggit/internal/feature/settings"
@@ -45,10 +46,16 @@ func (a *App) settingsFrame(c *ui.Context) settingsFrame {
 // settingsCLI is what the window says about the connection for xggitctl.
 func (a *App) settingsCLI(text func(string) string) settings.CLI {
 	instance, _ := a.cliInstance()
-	recording, calls := a.automation.server.UsageState()
-	listening, notes := a.automation.server.FeedbackState()
-	return settings.CLIObservation{Path: cli.Path(), Instance: instance, Problem: a.automation.err, Running: a.automation.server != nil,
-		Recording: recording, Listening: listening, Calls: calls, Notes: notes}.Describe(a.tr, text, a.cliReportVisible, a.cliReportPreview)
+	server := a.automation.server
+	var state automation.ReportState
+	var report automation.UsageReport
+	if a.cliReportVisible() {
+		state, report = server.ReportPreview()
+	} else {
+		state = server.ReportState()
+	}
+	return settings.CLIObservation{Version: settingsview.ReportVersion(state.Version), Path: cli.Path(), Instance: instance, Problem: a.automation.err, Running: server != nil,
+		Recording: state.Usage, Listening: state.Feedback, Calls: state.Calls, Notes: state.Notes}.Describe(a.tr, text, a.cliReportVisible, func() string { return cli.ReportPreview(report, a.tr) })
 }
 
 func (a *App) settingsView(c *ui.Context) {
@@ -94,7 +101,15 @@ func (a *App) consumeSettingsReport(f settingsFrame, report settingsui.Report) e
 		if err != nil {
 			return err
 		}
-		if result := a.invokeRawCommand(order.Command, action.Source, raw); result.Error != nil {
+		request := UICommandRequest{Version: UICommandSchema, ID: order.Command, Source: action.Source, Arguments: raw}
+		if action.UsesReport() {
+			version := automation.ReportVersion(v.CLIReportVersion)
+			if version != a.automation.server.ReportState().Version {
+				return a.reportErrorFor(automation.ErrReportChanged)
+			}
+			request = request.withReport(bindReport(version))
+		}
+		if result := a.ExecuteUICommand(request); result.Error != nil {
 			return fmt.Errorf("%s", result.Error.Message)
 		}
 		if !order.Continues {

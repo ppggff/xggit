@@ -41,7 +41,7 @@ func BenchmarkFoldParameterSuggestions(b *testing.B) {
 			b.Run(fmt.Sprintf("candidates=%d/input=%s", len(p.timeline.CanFold()), q), func(b *testing.B) {
 				b.ReportAllocs()
 				for b.Loop() {
-					got := a.commandSuggestions("history.fold", "target")
+					got := a.commandSuggestions("history.fold", "target").IDs
 					if q == "" && len(got) != min(200, len(p.timeline.CanFold())) {
 						b.Fatal("wrong candidate count", len(got))
 					}

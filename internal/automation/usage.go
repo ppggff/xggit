@@ -6,6 +6,7 @@ import (
 	"errors"
 	"slices"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -105,6 +106,40 @@ type usageLog struct {
 	revision     uint64
 }
 
+// ReportVersion identifies one observed report in this process. Reopening a
+// listener starts another identity even if both retained counts are the same.
+// No discovery credential or server handle leaves the service.
+type ReportVersion struct {
+	Listener, Revision uint64
+}
+
+var nextListener atomic.Uint64
+var ErrReportChanged = errors.New("CLI report changed")
+
+// ReportState captures both permissions, the retained counts and their shared
+// version in one read. A full buffer may change version without changing size.
+type ReportState struct {
+	Version         ReportVersion
+	Usage, Feedback bool
+	Calls, Notes    int
+}
+
+func (s *Server) reportStateLocked(state *ReportState) {
+	l := &s.usage
+	state.Version = ReportVersion{Listener: s.listener, Revision: l.revision}
+	state.Usage, state.Feedback = l.epoch != "", l.feedbackEpoch != ""
+	state.Calls, state.Notes = len(l.entries), len(l.feedback)
+}
+
+func (s *Server) ReportState() (state ReportState) {
+	if s != nil {
+		s.usage.mu.Lock()
+		s.reportStateLocked(&state)
+		s.usage.mu.Unlock()
+	}
+	return state
+}
+
 func (l *usageLog) stop() { l.install(reportPeriods{}) }
 
 // Called under mu. Replacing both periods never walks the discarded feedback.
@@ -132,13 +167,30 @@ func (s *Server) SetUsageRecording(enabled bool) error {
 	return err
 }
 
-// Clear rotates the current periods without changing consent. A configuration
-// change can revoke collection even if the endpoint cannot be updated.
-func (s *Server) ConfigureReports(usage, feedback, clear bool) error {
+// ConfigureReports can revoke collection even if publication fails. Clearing
+// retained records under unchanged consent requires a versioned ClearReport.
+func (s *Server) ConfigureReports(usage, feedback bool) error {
 	s.usage.mu.Lock()
-	err := s.configureReports(usage, feedback, clear)
+	err := s.configureReports(usage, feedback, false)
 	s.usage.mu.Unlock()
 	return err
+}
+
+// ClearReport checks the observation and rotates both periods under the same
+// lock that accepts incoming calls and feedback. Consent is never supplied by
+// a stale button or command.
+func (s *Server) ClearReport(expected ReportVersion, usage, feedback bool) error {
+	if s == nil {
+		return ErrReportChanged
+	}
+	s.usage.mu.Lock()
+	defer s.usage.mu.Unlock()
+	var state ReportState
+	s.reportStateLocked(&state)
+	if state.Version != expected {
+		return ErrReportChanged
+	}
+	return s.configureReports(usage, feedback, true)
 }
 
 func (s *Server) configureReports(usage, feedback, clear bool) error {
@@ -218,27 +270,6 @@ func (s *Server) recordUsage(raw json.RawMessage) Response {
 	return Response{Ready: true}
 }
 
-// ReportRevision identifies the combined report within this server, including
-// replacements at the retention limit. It discloses no entries or credentials.
-func (s *Server) ReportRevision() uint64 {
-	if s == nil {
-		return 0
-	}
-	s.usage.mu.Lock()
-	defer s.usage.mu.Unlock()
-	return s.usage.revision
-}
-
-func (s *Server) UsageState() (bool, int) {
-	if s == nil {
-		return false, 0
-	}
-	l := &s.usage
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	return l.epoch != "", len(l.entries)
-}
-
 type UsageReport struct {
 	Feedback        []Feedback     `json:"feedback,omitempty"`
 	TextIsUntrusted bool           `json:"textIsUntrusted,omitempty"`
@@ -252,17 +283,42 @@ type UsageReport struct {
 }
 
 func (s *Server) UsageReport() UsageReport {
-	out := UsageReport{SchemaVersion: 1, Protocol: CLIProtocol, Commands: map[string]int{}, Errors: map[string]int{}}
-	if s == nil {
-		return out
+	_, out, _ := s.readReport(nil)
+	return out
+}
+
+// ReportPreview returns the counts, version and text source for one frame.
+func (s *Server) ReportPreview() (ReportState, UsageReport) {
+	state, out, _ := s.readReport(nil)
+	return state, out
+}
+
+func (s *Server) UsageReportAt(expected ReportVersion) (UsageReport, error) {
+	_, out, err := s.readReport(&expected)
+	return out, err
+}
+
+func (s *Server) readReport(expected *ReportVersion) (ReportState, UsageReport, error) {
+	var state ReportState
+	var out UsageReport
+	if s != nil {
+		l := &s.usage
+		l.mu.Lock()
+		s.reportStateLocked(&state)
+		if expected != nil && (state.Version != *expected || l.closed) {
+			l.mu.Unlock()
+			return ReportState{}, UsageReport{}, ErrReportChanged
+		}
+		out.Entries = slices.Clone(l.entries)
+		out.Dropped = l.total - len(l.entries)
+		out.Feedback = slices.Clone(l.feedback)
+		out.TextIsUntrusted = len(l.feedback) > 0
+		l.mu.Unlock()
+	} else if expected != nil {
+		return ReportState{}, UsageReport{}, ErrReportChanged
 	}
-	l := &s.usage
-	l.mu.Lock()
-	out.Entries = slices.Clone(l.entries)
-	out.Dropped = l.total - len(l.entries)
-	out.Feedback = slices.Clone(l.feedback)
-	out.TextIsUntrusted = len(l.feedback) > 0
-	l.mu.Unlock()
+	out.SchemaVersion, out.Protocol = 1, CLIProtocol
+	out.Commands, out.Errors = map[string]int{}, map[string]int{}
 	for _, v := range out.Entries {
 		out.Commands[v.Command]++
 		if v.Result != "ok" {
@@ -270,5 +326,5 @@ func (s *Server) UsageReport() UsageReport {
 			out.Failures++
 		}
 	}
-	return out
+	return state, out, nil
 }

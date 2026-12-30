@@ -138,7 +138,7 @@ func TestAuxiliaryFormPreservesIncompleteJSONAndOwnCASIsNotSubmitted(t *testing.
 	if args.ProjectionToken != "" || a.commandPanel.Value("projectionToken") != "preserved hidden draft" {
 		t.Fatal("self-referential CAS submitted or draft deleted")
 	}
-	ids := a.commandSuggestions("commands.form", "target")
+	ids := a.commandSuggestions("commands.form", "target").IDs
 	if len(ids) != len(commandDefinitions()) {
 		t.Fatal("command ID candidates", len(ids))
 	}

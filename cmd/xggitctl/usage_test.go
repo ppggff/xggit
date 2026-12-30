@@ -40,7 +40,7 @@ func TestUsageRecordsOneSafeEventPerCLIInvocation(t *testing.T) {
 		return out.String() + diag.String()
 	}
 	invoke(5, "file", "read", "PRIVATE_PATH")
-	if on, n := s.UsageState(); on || n != 0 {
+	if state := s.ReportState(); state.Usage || state.Calls != 0 {
 		t.Fatal("enabled by default")
 	}
 	if err := s.SetUsageRecording(true); err != nil {
@@ -49,7 +49,7 @@ func TestUsageRecordsOneSafeEventPerCLIInvocation(t *testing.T) {
 	invoke(0, "guide")
 	invoke(0, "--help")
 	invoke(3, "--instance", "bbbb0000-0000-4000-8000-000000000002", "ui", "state")
-	if _, n := s.UsageState(); n != 0 {
+	if n := s.ReportState().Calls; n != 0 {
 		t.Fatal("offline or mismatched instance recorded", n)
 	}
 	if out := invoke(0, "diff", "files", "HEAD", "WORKTREE", "--all"); !strings.Contains(out, `"pages":2`) {
@@ -73,7 +73,7 @@ func TestUsageRecordsOneSafeEventPerCLIInvocation(t *testing.T) {
 		t.Fatal(err)
 	}
 	invoke(5, "file", "read", "PRIVATE_PATH")
-	if on, n := s.UsageState(); on || n != 0 {
+	if state := s.ReportState(); state.Usage || state.Calls != 0 {
 		t.Fatal("disable did not erase usage")
 	}
 }

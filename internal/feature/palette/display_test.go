@@ -53,7 +53,7 @@ func TestPanelDescriptionAndVisibleParameters(t *testing.T) {
 		Locale: "en", Translate: func(locale, text string) string { return locale + ":" + text }, Visible: When(FormField),
 		Extra: func(field string) string { return "all" }, Disabled: func(feature.CommandSpec) string { return "blocked" },
 		Lifetime:    func(key string) string { calls++; return key + "/1" },
-		Suggestions: func(id, name string) []string { return []string{id + "/" + name} }, Label: func(id, s string) string { return id + ":" + s },
+		Suggestions: func(id, name string) Candidates { return Candidates{IDs: []string{id + "/" + name}} }, Label: func(id, s string) string { return id + ":" + s },
 	}
 	if form.Fill(&v, state, feature.CommandSpec{}, false) || v.CommandLabel != "x" || v.Disabled != "en:所选命令已不可用" || calls != 0 {
 		t.Fatal(v)
@@ -65,6 +65,14 @@ func TestPanelDescriptionAndVisibleParameters(t *testing.T) {
 	f := v.Fields[0]
 	if f.Label != "en:Pick" || f.Title != "en:Pick *" || f.Lifetime != "commands/argument/choice/1" || f.Value != "one" || len(f.Choices) != 3 || f.Choices[0].Label != "en:all" || f.Choices[2].ID != "two" || f.Suggestions[0].Label != "x:x/choice" {
 		t.Fatal(f)
+	}
+	form.Suggestions = func(string, string) Candidates {
+		return Candidates{IDs: []string{"second", "first"}, Labels: map[string]string{"first": "#1", "second": "#2"}}
+	}
+	form.Label = func(string, string) string { t.Fatal("re-read a named object"); return "" }
+	v = commandview.Panel{}
+	if !form.Fill(&v, state, spec, true) || v.Fields[0].Suggestions[0].Label != "#2" || v.Fields[0].Suggestions[1].ID != "first" {
+		t.Fatal("labels must stay with the submitted IDs", v.Fields)
 	}
 }
 

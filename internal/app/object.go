@@ -75,9 +75,8 @@ func (port cliService) queryObject(ctx context.Context, req automation.Request) 
 }
 func (a *App) objectApp(req automation.Request, r automation.ObjectRequest, t address.Address) automation.Response {
 	return a.objectRepos().Application(req, r, t, cli.Build{Version: buildinfo.Version, Build: buildinfo.Build, Channel: buildinfo.Channel}, a.workspacePanelOpen, func() (bool, bool) {
-		usage, _ := a.automation.server.UsageState()
-		feedback, _ := a.automation.server.FeedbackState()
-		return usage, feedback
+		report := a.automation.server.ReportState()
+		return report.Usage, report.Feedback
 	}, a.submitObject)
 }
 func (a *App) objectCollab(req automation.Request, r automation.ObjectRequest, t address.Address, repo objectRepo) automation.Response {

@@ -154,6 +154,20 @@ func TestCommandReportChangeOnlyInvalidatesItsConsumers(t *testing.T) {
 			t.Fatal("wrong report dependency", tc)
 		}
 	}
+	for i := a.automationState().UsageCount; i < automation.UsageLimit; i++ {
+		automation.ReportUsage(t.Context(), d, automation.UsageEvent{Command: "status", Result: "ok"})
+	}
+	prior := projectedCommandFrame(a, false).execute
+	before := a.commandPanelObservation()
+	automation.ReportUsage(t.Context(), d, automation.UsageEvent{Command: "status", Result: "ok", DurationMS: 21})
+	after := a.commandPanelObservation()
+	if a.automationState().UsageCount != automation.UsageLimit || before.panel.ExecuteToken == after.panel.ExecuteToken ||
+		before.panel.Token != after.panel.Token || before.revision == after.revision {
+		t.Fatal("same-sized replacement must invalidate report consumers and explicit requests only")
+	}
+	if stale := a.ExecuteUICommand(prior); stale.Error == nil || stale.Error.Code != "stale_state" {
+		t.Fatal("explicit state token remained valid", stale.Error)
+	}
 }
 
 func TestCommandSubjectsFollowTheirOwnVersions(t *testing.T) {
@@ -166,7 +180,7 @@ func TestCommandSubjectsFollowTheirOwnVersions(t *testing.T) {
 	check := func(id, key, value, want string) {
 		t.Helper()
 		p := (palette.State{}).WithForm(id, map[string]string{key: value})
-		if got := a.subjectVersion(p, &state, "output"); got != want {
+		if got := a.operationTargets(p, &state, "output", commandObservation{}).version; got != want {
 			t.Error(id, key, value, "got", got, "want", want)
 		}
 	}
@@ -183,14 +197,24 @@ func TestCommandSubjectsFollowTheirOwnVersions(t *testing.T) {
 	check("clipboard.copy", "kind", "command-result", "output")
 	check("clipboard.copy", "kind", "notification", "active")
 	check("operations.clear", "scope", "all", "records")
+	jobs := (palette.State{}).WithForm("task.cancel", map[string]string{"job": "read"})
+	beforeJobs := a.operationTargets(jobs, &state, "", commandObservation{}).version
+	state.Jobs = []UIJobState{{Name: "read", Owner: "background", Generation: 2, Loading: true}}
+	if beforeJobs == a.operationTargets(jobs, &state, "", commandObservation{}).version {
+		t.Fatal("job cancellation lost the background job list")
+	}
+	copyReport := (palette.State{}).WithForm("clipboard.copy", map[string]string{"kind": "cli-usage"})
+	if got := a.operationTargets(copyReport, &state, "", commandObservation{}); !got.report.bound || got.version != "" {
+		t.Fatal("absent report must not inherit a later listener")
+	}
 	p := (palette.State{}).WithForm("clipboard.copy", map[string]string{"kind": "notification", "target": "stored"})
-	if got := a.subjectVersion(p, &state, ""); got != "history" {
+	if got := a.operationTargets(p, &state, "", commandObservation{}).version; got != "history" {
 		t.Fatal("stored notification bound to current toast", got)
 	}
 	p = p.WithForm("panel.close", map[string]string{"panel": "export-notice", "projectionToken": "active"})
-	first := a.subjectVersion(p, &state, "")
+	first := a.operationTargets(p, &state, "", commandObservation{}).version
 	state.Notifications.ActiveID = "replacement"
-	if first == a.subjectVersion(p, &state, "") {
+	if first == a.operationTargets(p, &state, "", commandObservation{}).version {
 		t.Fatal("export dismissal lost the original notice")
 	}
 }

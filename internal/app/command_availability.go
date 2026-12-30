@@ -5,7 +5,6 @@ package app
 
 import (
 	"xggit/internal/feature"
-
 	"xggit/internal/pagekind"
 )
 
@@ -13,11 +12,14 @@ import (
 // resolved page and arguments without temporarily activating that page.
 type availabilityContext struct {
 	*App
-	owner  *session
-	page   *page
-	args   commandInput
-	source string
-	before *UIStateSnapshot // Non-nil only while answering a query.
+	owner        *session
+	page         *page
+	explicitPage bool
+	arguments    []byte // Borrowed original JSON for feature.Question.
+	present      map[string]bool
+	source       string
+	before       *UIStateSnapshot // Non-nil only while answering a query.
+	report       reportTarget
 }
 type availabilityRule = feature.Check[availabilityContext, commandSummary]
 type availabilityProfile = feature.Availability[availabilityContext, commandSummary]
@@ -109,13 +111,23 @@ func buildCommandAvailabilityProfiles(features []registeredFeature) map[feature.
 	return profiles
 }
 
-func (a *App) registeredCommandAvailability(d commandSummary, args commandInput) string {
+func (a *App) foregroundAvailability(args commandInput) availabilityContext {
 	owner := a.current()
 	var target *page
 	if owner != nil {
 		target = owner.current()
 	}
-	return (availabilityContext{App: a, owner: owner, page: target, args: args}).reason(d)
+	return a.availabilityFor(owner, target, args)
+}
+
+// The host uses the resolved owner. A file command also needs to know
+// whether the user named a page. Keep the original JSON and which fields
+// were present so a feature can distinguish absent and empty arguments.
+func (a *App) availabilityFor(owner *session, p *page, args commandInput) availabilityContext {
+	return availabilityContext{
+		App: a, owner: owner, page: p,
+		explicitPage: args.Page != "", arguments: args.DomainRaw, present: args.Present,
+	}
 }
 
 func (a availabilityContext) reason(d commandSummary) string {

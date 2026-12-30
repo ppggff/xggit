@@ -37,6 +37,28 @@ type Action struct {
 	Kind                              ActionKind
 	Scene, Token, Name, Value, Source string
 }
+
+func (a Action) UsesReport() bool {
+	return a.Kind == UsageCopy || a.Kind == UsageReport && a.Value == "clear"
+}
+
+func (a Action) Gesture(v settingsview.Values) string {
+	return a.controlKey(v, "")
+}
+
+func (a Action) controlKey(v settingsview.Values, suffix string) string {
+	if a.UsesReport() {
+		// Only a report control needs a native key. Keep the two uint64
+		// fields separate until the original frame is actually used.
+		var buf [41]byte
+		key := strconv.AppendUint(buf[:0], v.CLIReportVersion.Listener, 10)
+		key = append(key, ':')
+		key = strconv.AppendUint(key, v.CLIReportVersion.Revision, 10)
+		return v.FormToken + ":report:" + string(key) + suffix
+	}
+	return v.FormToken + suffix
+}
+
 type Input struct {
 	Key     string
 	Element ui.Element
@@ -70,7 +92,9 @@ type Runtime struct {
 func New() *Runtime { return &Runtime{} }
 func (r *Runtime) emit(kind ActionKind, name, value, source string) {
 	v := r.frame.Values()
-	r.report.Actions = append(r.report.Actions, Action{Kind: kind, Scene: v.Scene, Token: v.FormToken, Name: name, Value: value, Source: source})
+	action := Action{Kind: kind, Scene: v.Scene, Name: name, Value: value, Source: source}
+	action.Token = action.Gesture(v)
+	r.report.Actions = append(r.report.Actions, action)
 }
 func (r *Runtime) quiet(c *ui.Context, label string) ui.Element {
 	b := ui.ButtonBase(c).Role(ui.RoleButton).Label(label).Padding(3, 5).Radius(3)
@@ -494,7 +518,7 @@ func (r *Runtime) render(c *ui.Context, frame settingsview.Snapshot, embedded bo
 										ui.Row(c.Key("cli-report-summary")).FillWidth().Gap(6).AlignItems(ui.Center).Children(func() {
 											ui.Text(c, v.CLIUsageStatus).FontSize(11).FillWidth()
 											if v.CLIReport != "" {
-												if r.quiet(c.Key(v.FormToken+":cli-report-clear"), frame.Text("清空记录")).Clicked() {
+												if r.quiet(c.Key((Action{Kind: UsageReport, Value: "clear"}).controlKey(v, ":cli-report-clear")), frame.Text("清空记录")).Clicked() {
 													r.emit(UsageReport, "", "clear", "button")
 												}
 											}
@@ -507,7 +531,7 @@ func (r *Runtime) render(c *ui.Context, frame settingsview.Snapshot, embedded bo
 											if r.quiet(c.Key(v.FormToken+":cli-report-"+kind), frame.Text(label)).Clicked() {
 												r.emit(UsageReport, "", kind, "button")
 											}
-											if r.quiet(c.Key(v.FormToken+":cli-usage-copy"), frame.Text("复制使用报告")).Clicked() {
+											if r.quiet(c.Key((Action{Kind: UsageCopy}).controlKey(v, ":cli-usage-copy")), frame.Text("复制使用报告")).Clicked() {
 												r.emit(UsageCopy, "", "", "button")
 											}
 										})

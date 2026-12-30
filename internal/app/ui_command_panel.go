@@ -54,7 +54,7 @@ func (a *App) commandFormDisabled(d UICommandSpec) string {
 				return 0, nil, err
 			}
 			return p.commandInstance, func() string {
-				return (availabilityContext{App: a, owner: owner, page: p, args: args}).reason(definition.summary())
+				return a.availabilityFor(owner, p, args).reason(definition.summary())
 			}, nil
 		},
 		Repository: func(args commandInput) (string, error) {

@@ -12,6 +12,23 @@ import (
 	"xggit/internal/stdreader"
 )
 
+func TestMenuDeliveryChecksAvailabilityOfTheSelectedItem(t *testing.T) {
+	frame := ReportTargets{Panel: commandview.Panel{ChoiceToken: "menu", Commands: []commandview.Choice{{ID: "a", Label: "Open · a"}}}}
+	live := ReportTargets{Panel: frame.Panel, Choices: CommandList{Builtins: [][4]string{{"a", "Open", "action", ""}, {"b", "Other", "action", "busy"}}}}
+	report := commandui.Report{Actions: []commandui.Action{{Kind: commandview.SelectCommand, Token: "menu", Value: "a"}}}
+	if !frame.Current(&live, &report) {
+		t.Fatal("unrelated command invalidated the menu")
+	}
+	live.Choices.Builtins[0][3] = "busy"
+	if frame.Current(&live, &report) {
+		t.Fatal("availability of the chosen command changed")
+	}
+	live.Choices.Builtins = nil
+	if frame.Current(&live, &report) {
+		t.Fatal("selected command disappeared")
+	}
+}
+
 func TestPanelActionsRequireTheirOriginalObjects(t *testing.T) {
 	base := ReportTargets{Panel: commandview.Panel{Scene: "scene", ChoiceToken: "choice", Token: "form", ExecuteToken: "request", ResultToken: "result", SequenceID: "run", SequenceRunning: true}}
 	report := commandui.Report{Actions: []commandui.Action{

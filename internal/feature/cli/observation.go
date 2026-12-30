@@ -2,6 +2,7 @@ package cli
 
 import (
 	"slices"
+	"xggit/internal/automation"
 	"xggit/internal/cmdkernel"
 )
 
@@ -28,13 +29,16 @@ type Observation[S any] struct {
 type Revision struct {
 	number      uint64
 	fingerprint [32]byte
+	report      automation.ReportVersion
 	initialized bool
 }
 
-func (r Revision) Observe(run string, snapshot any) (Revision, cmdkernel.StateToken) {
+// A full report can replace a call without changing the visible counts.
+// Compare its private identity separately so it never enters the wire data.
+func (r Revision) Observe(run string, snapshot any, report automation.ReportVersion) (Revision, cmdkernel.StateToken) {
 	fingerprint := cmdkernel.StateFingerprint(snapshot)
-	if !r.initialized || fingerprint != r.fingerprint {
-		r = Revision{number: r.number + 1, fingerprint: fingerprint, initialized: true}
+	if !r.initialized || fingerprint != r.fingerprint || report != r.report {
+		r = Revision{number: r.number + 1, fingerprint: fingerprint, report: report, initialized: true}
 	}
 	return r, cmdkernel.StateToken{Run: run, Revision: r.number}
 }

@@ -69,9 +69,16 @@ func revisionInWorktree(a *App, _ string, v map[string]string) {
 type suggestionProvider func(a *App, id, name string) []string
 type candidateSource func(*App, *palette.Suggestions)
 
-func offer(field string, source suggestionProvider) palette.Offer[suggestionProvider] {
-	var none palette.Offer[suggestionProvider]
-	return none.For(field, source)
+type fieldProvider func(*App, string, string) palette.Candidates
+type fieldOffer palette.Offer[fieldProvider]
+
+func (o fieldOffer) For(field string, source suggestionProvider) fieldOffer {
+	return fieldOffer(palette.Offer[fieldProvider](o).For(field, func(a *App, id, name string) palette.Candidates {
+		return palette.Candidates{IDs: source(a, id, name)}
+	}))
+}
+func offer(field string, source suggestionProvider) fieldOffer {
+	return fieldOffer(nil).For(field, source)
 }
 
 func ranked(fill candidateSource) suggestionProvider {

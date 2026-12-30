@@ -80,6 +80,44 @@ func TestCollaborationNumbersUseSamePublishedObjectsInTodoAndDiff(t *testing.T) 
 
 	readRun(t, a, wait, "todo.open", cmdexec.Empty{})
 	p = s.current()
+	todo := collabRun(t, a, p, "todo.create", collaboration.Request{Title: "Private task title"}).Data.(collaboration.Result).ID
+	openTestPanel(t, a, "commands.open", formExample{Target: "clipboard.copy"})
+	for _, tc := range []struct{ kind, id, want string }{
+		{"todo-number", todo, fmt.Sprintf("#%d", store.PublicNumber(space, "todo", todo))},
+		{"thread-number", thread.ID, publicThread},
+		{"comment-number", reply.ID, publicReply},
+	} {
+		auxiliaryRun(t, a, "commands.form", formExample{Mode: "edit", Fields: []cmdexec.FormField{{Name: "kind", Value: tc.kind}}})
+		if a.commandPanel.Value("target") != "" || tc.want == "#0" {
+			t.Fatal("inherited an incompatible object", tc.kind)
+		}
+		settleKeyboard(tt)
+		if err := tt.Click("选择"); err != nil {
+			t.Fatal(tc.kind, err)
+		}
+		if err := tt.ChooseMenuItem(tc.want); err != nil {
+			t.Fatal(tc.kind, err)
+		}
+		settleKeyboard(tt)
+		if a.commandPanel.Value("target") != tc.id {
+			t.Fatal("public label did not select the object ID", tc.kind)
+		}
+		frame := projectedCommandFrame(a, false)
+		var args map[string]string
+		if json.Unmarshal(frame.execute.Arguments, &args) != nil || args["target"] != tc.id || args["kind"] != tc.kind {
+			t.Fatal("target omitted on submit", tc.kind)
+		}
+		checkCopy("执行命令", tc.want)
+		if a.commandPanel.result.Status != "completed" {
+			t.Fatal(a.commandPanel.result.Error)
+		}
+	}
+	saved, n := a.snapshotCommandPanel(), a.commands.Len()
+	a.restoreCommandPanel(saved)
+	if a.commandPanel.Value("target") != reply.ID || a.commands.Len() != n || tt.Clipboard() != publicReply {
+		t.Fatal("draft restoration lost or replayed the copy")
+	}
+	auxiliaryRun(t, a, "panel.close", panelExample{Panel: "commands"})
 	collabRun(t, a, p, "collaboration.view", collaboration.Request{Kind: "filter", Title: publicThread})
 	m := a.collaborationModel(s, p, false, nil)
 	if len(m.Entries) != 1 || m.Entries[0].PublicNumber != thread.PublicNumber {

@@ -47,10 +47,10 @@ func commandUISource(r *Report, rel string, file *ast.File) {
 			}
 			body := nodePublicationText(fn.Body)
 			required := map[string][]string{
-				"commandFrameTargets":            {"a.commandWindow().LibraryToken()", "a.commandPanelObservation().panel"},
-				"projectCommandPanel":            {"seen := a.commandPanelObservation()", "expected := seen.revision", "Expected: &expected", "Arguments: a.panelCommandArguments(d)"},
-				"commandExecutionContext":        {"a.observeState(observeForPanel)", "state.CommandForm, state.Token", "state.commandTargets()", "a.subjectVersion(p, state, v.ResultToken)", "revision: revision"},
-				"Current":                        {"t.Library == live.Library", "!t.Accepts(live, commandview.EditField)", "!t.Accepts(live, commandview.ReaderAction)", "action.Token != t.Token(action.Kind)", "!t.Accepts(live, action.Kind)"},
+				"commandFrameTargets":            {"a.commandWindow().LibraryToken()", "seen := a.commandPanelObservation()", "Panel: seen.panel", "Choices: seen.choices"},
+				"projectCommandPanel":            {"seen := a.commandPanelObservation()", "expected := seen.revision", "Expected: &expected", "Arguments: a.panelCommandArguments(d)", ".withReport(seen.report)"},
+				"commandExecutionContext":        {"a.observeState(observeForPanel)", "state.CommandForm, state.Token", "state.commandTargets()", "a.operationTargets(p, state, v.ResultToken, list)", "addressed := dependencies.scope(&observed)", "v.ChoiceToken, form.Token, p.PageTarget(), addressed", "report: dependencies.report", "revision: revision"},
+				"Current":                        {"t.Library == live.Library", "!t.Accepts(live, commandview.EditField)", "!t.Accepts(live, commandview.ReaderAction)", "action.Token != t.Token(action.Kind)", "!t.Accepts(live, action.Kind)", "live.Choices.Find(action.Value)", "slices.Contains(t.Panel.Commands, panelChoice(action.Value, title, disabled))"},
 				"Accepts":                        {"key := t.Token(kind)", "key != \"\" && key == live.Token(kind)"},
 				"commandFrameValid":              {"a.commandRun() != f.run", "a.commandBook.store != f.store", "a.commandLibrary.Session() == f.session", "a.commandPanel.Session() == f.session"},
 				"consumeCommandReport":           {"a.commandFrameValid(f)", "live := a.commandFrameTargets(f.library)", "!original.Current(&live, &report)", "action.Scene != scene", "action.Token != original.Token(action.Kind)", "live = a.commandFrameTargets(f.library)", "!expected.Accepts(&live, action.Kind)", "a.acceptCommandSource(f, native)", "a.ExecuteUICommand(UICommandRequest", "request := f.execute", "Plan(&v, action)", "palette.ChangedFolds(body.Reading.Folds, native.Reading.Folds)", "palette.InputKeys(f.library, &v, &body)"},

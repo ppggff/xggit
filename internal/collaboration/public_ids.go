@@ -1,6 +1,7 @@
 package collaboration
 
 import (
+	"cmp"
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
@@ -10,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 )
 
@@ -260,6 +262,9 @@ func (s *Store) publicNumber(kind, id string) uint64 {
 func (s *Store) PublicNumber(space, kind, id string) uint64 {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	return s.scopedNumber(space, kind, id)
+}
+func (s *Store) scopedNumber(space, kind, id string) uint64 {
 	var owner string
 	switch kind {
 	case "todo":
@@ -273,6 +278,58 @@ func (s *Store) PublicNumber(space, kind, id string) uint64 {
 		return 0
 	}
 	return s.publicNumber(kind, id)
+}
+
+// NumberTarget pairs a stable object ID with its public label in one read.
+type NumberTarget struct {
+	ID     string
+	Number uint64
+}
+
+// NumberTargets offers only identifiers accepted by PublicNumber. Keep a
+// bounded prefix in public-number order. No message, patch or draft is read
+// into the menu, even when the store holds other repositories.
+func (s *Store) NumberTargets(space, kind, query string, limit int) []NumberTarget {
+	if space == "" || limit <= 0 {
+		return nil
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.closed || s.publicIDs == nil {
+		return nil
+	}
+	query = strings.TrimSpace(query)
+	digits := strings.TrimPrefix(query, "#")
+	var rows []NumberTarget
+	add := func(id string) {
+		n := s.scopedNumber(space, kind, id)
+		if n == 0 || len(rows) == limit && n >= rows[len(rows)-1].Number {
+			return
+		}
+		if query != "" && !strings.HasPrefix(id, query) && !strings.HasPrefix(strconv.FormatUint(n, 10), digits) {
+			return
+		}
+		i, _ := slices.BinarySearchFunc(rows, n, func(v NumberTarget, n uint64) int { return cmp.Compare(v.Number, n) })
+		if len(rows) == limit {
+			rows = rows[:limit-1]
+		}
+		rows = slices.Insert(rows, i, NumberTarget{id, n})
+	}
+	switch kind {
+	case "todo":
+		for id := range s.state.Todos {
+			add(id)
+		}
+	case "thread":
+		for id := range s.state.Threads {
+			add(id)
+		}
+	case "comment":
+		for id := range s.state.Comments {
+			add(id)
+		}
+	}
+	return rows
 }
 
 func (s *Store) NumberedSnapshot() State {

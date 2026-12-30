@@ -8,8 +8,9 @@ import (
 	"xggit/internal/feature/palette"
 )
 
-func (a *App) commandSuggestions(id, name string) []string {
-	return commandFormFor(id).suggest.Candidates(name, func(source suggestionProvider) []string { return source(a, id, name) }, a.commandPanel.Value, palette.Sources{
+func (a *App) commandSuggestions(id, name string) palette.Candidates {
+	sources := palette.Offer[fieldProvider](commandFormFor(id).suggest)
+	return sources.Candidates(name, func(source fieldProvider) palette.Candidates { return source(a, id, name) }, a.commandPanel.Value, palette.Sources{
 		Repositories: a.sessions.Len(),
 		Repository:   func(i int) string { return a.sessions.At(i).repo.Identity() },
 		Pages:        func(i int) int { return a.sessions.At(i).pages.Len() },

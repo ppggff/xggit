@@ -145,11 +145,11 @@ func TestDeclaredFormsUseDetachedDefaultsAndSuggestions(t *testing.T) {
 				if _, offered := d.form.suggest(param.Name); !offered {
 					continue
 				}
-				items := a.commandSuggestions(d.ID, param.Name)
+				items := a.commandSuggestions(d.ID, param.Name).IDs
 				if len(items) > 0 {
 					want := slices.Clone(items)
 					items[0] = "modified by form"
-					if got := a.commandSuggestions(d.ID, param.Name); !slices.Equal(got, want) {
+					if got := a.commandSuggestions(d.ID, param.Name).IDs; !slices.Equal(got, want) {
 						t.Fatalf("%s.%s leaked mutable suggestions", d.ID, param.Name)
 					}
 				}

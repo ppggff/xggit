@@ -73,6 +73,7 @@ var controllerRules = map[string]controllerRule{
 		"RestoreReading":   {"app/ui_command_persistence.go:*App.restoreCommandPanel"},
 	}},
 	featurePackage + "/palette.Book": {host: true, free: []string{"Ready", "Entry", "Entries", "EntryCount", "Editing", "Draft", "HasDraft", "DraftCount", "Status", "Revision", "Key", "HasEntry", "UsedBy", "SameDraft", "Check", "Dirty", "Save", "Drafts"}, steps: map[string][]string{
+		"Operands":              {"app/command_targets.go:*App.operationTargets"},
 		"LegacyDefinitionFocus": {"app/palette_checkpoint.go:installLegacyDefinitionFocus"},
 		"Load":                  {"app/command_definition_drafts.go:*App.loadCommandDefinitions"},
 		"Unavailable":           {"app/command_definition_drafts.go:*App.loadCommandDefinitions"},

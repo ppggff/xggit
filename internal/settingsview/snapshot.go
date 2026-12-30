@@ -50,12 +50,18 @@ type Git struct {
 	Error, Current, CurrentPath, Probe, Failure, FailureDetail, CancelKey, JobError, JobErrorDetail string
 	ProbeDisabled, Busy, SettingsBusy                                                               bool
 }
+
+// ReportVersion is the detached identity of the observed CLI report.
+// No service handle or discovery credentials enter the view.
+type ReportVersion struct{ Listener, Revision uint64 }
+
 type Values struct {
 	NoResultHover                                                       bool
 	InvalidField, Category, ValidationMessage                           string
 	SearchQuery, RevealedField                                          string
 	Scene, FormToken, SampleFont                                        string
 	CLIReport, CLIUsageStatus, CLIStatus, CLIHint, CLIInstance, CLIPath string
+	CLIReportVersion                                                    ReportVersion
 	UpdateResult, UpdateCheckLabel, UpdateCheckReason                   string
 	SampleSize                                                          float32
 	Session, RevealVersion                                              uint64

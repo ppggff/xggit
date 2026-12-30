@@ -37,6 +37,7 @@ type panelProjection struct {
 	panel    commandview.Panel
 	choices  commandObservation
 	revision cmdkernel.StateToken
+	report   reportTarget
 }
 
 func (a *App) commandPanelObservation() panelProjection {
@@ -111,7 +112,7 @@ func (a *App) projectCommandPanel(c *ui.Context, f *commandFrame, values *comman
 	fields := palette.FormDisplay{Locale: c.Locale(), Translate: localize, Visible: form.visible, Extra: form.extraChoice, List: a.panelList, Disabled: a.commandFormDisabled, Lifetime: a.textLifetime, Suggestions: a.commandSuggestions, Label: a.commandSuggestionLabel}
 	if fields.Fill(&v, p.State, d, ok) {
 		expected := seen.revision
-		f.execute = UICommandRequest{Version: UICommandSchema, ID: p.ID(), Arguments: a.panelCommandArguments(d), Expected: &expected, Source: "console"}
+		f.execute = UICommandRequest{Version: UICommandSchema, ID: p.ID(), Arguments: a.panelCommandArguments(d), Expected: &expected, Source: "console"}.withReport(seen.report)
 	}
 	f.output = p.output
 	values.Panel = v
@@ -151,7 +152,8 @@ func (a *App) commandExecutionContext(p palette.State, source string) panelProje
 		v.CurrentStep = run.CurrentStep(registeredStepTitle, a.tr)
 	}
 	form, revision := state.CommandForm, state.Token
-	subject := a.subjectVersion(p, state, v.ResultToken)
+	list := commandObservation{Builtins: observed.Builtins, Users: state.Commands}
+	dependencies := a.operationTargets(p, state, v.ResultToken, list)
 	targets := state.commandTargets()
 	targets.Readers = body.RevisionReaders(state.Readers)
 	targets.Operations = a.operations.Choices(state.Operations)
@@ -162,9 +164,13 @@ func (a *App) commandExecutionContext(p palette.State, source string) panelProje
 		repo.Freshness = fresh
 	}
 	observed.State = targets
-	context, choices := palette.ExecutionContext(observed, observed.Builtins, state.Commands)
-	v.ChoiceToken = palette.PanelToken(revision.Run, form.ID, "", source, context, p.Session())
-	v.Token = fmt.Sprintf("%s:%s:%d", v.ChoiceToken, form.Token, p.PageTarget())
-	v.ExecuteToken = v.Token + ":" + result.Status + ":" + subject
-	return panelProjection{panel: v, choices: choices, revision: revision}
+	addressed := dependencies.scope(&observed)
+	// Built-in definitions are immutable. The chosen item's label and live
+	// availability are checked at delivery. User definitions remain versioned.
+	observed.Builtins = nil
+	context, choices := palette.ExecutionContext(observed, list.Builtins, list.Users)
+	v.ChoiceToken = palette.PanelToken(revision.Run, form.ID, a.prefs.Language, source, context, p.Session())
+	v.Token = fmt.Sprintf("%s:%s:%d:%s", v.ChoiceToken, form.Token, p.PageTarget(), addressed)
+	v.ExecuteToken = v.Token + ":" + result.Status + ":" + dependencies.version + ":" + dependencies.disabled
+	return panelProjection{panel: v, choices: choices, revision: revision, report: dependencies.report}
 }

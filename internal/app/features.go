@@ -54,14 +54,18 @@ func registeredFeatures() []registeredFeature {
 		bindFeature(external.Feature(), observationHost),
 		bindFeature(presentation.Feature(), func(t availabilityContext) presentation.Host { return displayHost{featureHost{t.App}, t.page} }),
 		bindFeature(pages.Feature(), func(t availabilityContext) pages.Host { return openingHost{featureHost{t.App}, t.owner, t.page} }),
-		bindFeature(clipboard.Feature(), func(t availabilityContext) clipboard.Host { return &clipboardHost{featureHost: featureHost{t.App}} }),
+		bindFeature(clipboard.Feature(), func(t availabilityContext) clipboard.Host {
+			return &clipboardHost{featureHost: featureHost{t.App}, report: t.report.version}
+		}),
 		bindFeature(panels.Feature(), func(t availabilityContext) panels.Host { return panelsHost{featureHost{t.App}} }),
 		bindFeature(tasks.Feature(), func(t availabilityContext) tasks.Host {
 			return &taskHost{featureHost: featureHost{t.App}, owner: t.owner, page: t.page}
 		}),
 		bindFeature(palette.Feature(), func(t availabilityContext) palette.Host { return paletteHost{featureHost{t.App}} }),
 		bindFeature(sequence.Feature(), func(t availabilityContext) sequence.Host { return sequenceHost{featureHost{t.App}} }),
-		bindFeature(cli.Feature(), func(t availabilityContext) cli.Host { return cliHost{featureHost{t.App}, t.before} }),
+		bindFeature(cli.Feature(), func(t availabilityContext) cli.Host {
+			return cliHost{featureHost: featureHost{t.App}, before: t.before, report: t.report.version}
+		}),
 		bindFeature(undo.Feature(), func(t availabilityContext) undo.Host { return undoHost{featureHost{t.App}, t.owner} }),
 		bindFeature(workspace.Feature(), func(t availabilityContext) workspace.Host { return workspaceHost{featureHost{t.App}, t.owner, t.page} }),
 		bindFeature(about.Feature(), func(t availabilityContext) about.Host { return aboutHost{featureHost{t.App}} }),
@@ -80,7 +84,7 @@ func registeredFeatures() []registeredFeature {
 		bindFeature(theme.Feature(), func(t availabilityContext) theme.Host { return t.themeHost() }),
 		bindFeature(restart.Feature(), func(t availabilityContext) restart.Host { return t.restartHost() }),
 		bindFeature(history.Feature(), func(t availabilityContext) history.Host {
-			return &historyHost{featureHost: featureHost{t.App}, owner: t.owner, page: t.page, source: t.source, present: t.args.Present}
+			return &historyHost{featureHost: featureHost{t.App}, owner: t.owner, page: t.page, source: t.source, present: t.present}
 		}),
 		bindFeature(discussion.Feature(), func(t availabilityContext) discussion.Host { return &discussionHost{featureHost: featureHost{t.App}} }),
 		bindFeature(detail.Feature(), func(t availabilityContext) detail.Host { return &detailHost{pageHost: t.pageHost()} }),

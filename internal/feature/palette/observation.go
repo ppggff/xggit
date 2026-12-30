@@ -14,6 +14,17 @@ type CommandList struct {
 
 func (o CommandList) Count() int { return len(o.Builtins) + len(o.Users) }
 
+// A different command becoming available must not discard this choice.
+func (o CommandList) Find(id string) (title, disabled string, ok bool) {
+	for i := range o.Count() {
+		k, title, disabled := o.Choice(i)
+		if k == id {
+			return title, disabled, true
+		}
+	}
+	return "", "", false
+}
+
 // The panel and navigator need labels and live availability, without a copy
 // of every command's parameter tree and result contracts.
 func (o CommandList) Choice(i int) (id, title, disabled string) {

@@ -6,18 +6,17 @@ import (
 	"iter"
 	"slices"
 	"strconv"
-	"strings"
 	"xggit/internal/feature"
 	"xggit/internal/gitread"
 )
 
-func (r Request) fromPage(p Page) (Value, string, error) {
+func (r Request) fromPage(p Page, d Definition) (Value, string, error) {
 	var v Value
 	var err error
 	kind, target := r.Kind, r.Target
-	switch kind {
-	case "todo-number", "thread-number", "comment-number":
-		number, ok := p.Number(strings.TrimSuffix(kind, "-number"), target)
+	switch d.Source {
+	case PublicNumber:
+		number, ok := p.Number(d.NumberKind, target)
 		if !ok {
 			return Value{}, "", fmt.Errorf("协作存储不可用")
 		}
@@ -25,7 +24,7 @@ func (r Request) fromPage(p Page) (Value, string, error) {
 			return Value{}, "", fmt.Errorf("公开编号不可用")
 		}
 		v.Text = fmt.Sprintf("#%d", number)
-	case "hash", "short-hash", "message", "author-name", "author-email", "committer-name", "committer-email":
+	case commit:
 		co, blame := p.Commit(target, kind == "hash")
 		if blame && target != "" && kind == "message" {
 			return Value{}, "", fmt.Errorf("Blame 行尚未读取完整提交信息")
@@ -40,7 +39,7 @@ func (r Request) fromPage(p Page) (Value, string, error) {
 			return v, target, nil
 		}
 		v.Text = CommitText(co, kind, p.Short)
-	case "diagram", "markdown-code":
+	case diagram, codeBlock:
 		raw, ok := p.Markdown()
 		if !ok {
 			return Value{}, "", fmt.Errorf("Markdown 文件尚未读取")
@@ -49,23 +48,23 @@ func (r Request) fromPage(p Page) (Value, string, error) {
 		if err == nil {
 			v.Path, v.Revision = p.File()
 		}
-	case "path":
+	case currentPath:
 		path, _ := p.File()
 		if path == "" || target != "" && target != path {
 			return Value{}, "", fmt.Errorf("文件路径已变化")
 		}
 		v.Text, target, v.Path = path, path, path
-	case "condition":
+	case condition:
 		v.Text, err = p.Condition(target)
-	case "artifact":
+	case artifact:
 		var ready bool
 		target, v.Text, ready = p.Artifact()
 		if !ready {
 			return Value{}, "", fmt.Errorf("Diff/Patch 尚未读取")
 		}
-	case "tag-object", "tag-target":
+	case tag:
 		target, v.Text, err = p.Tag(kind == "tag-object")
-	case "submodule-recorded", "submodule-head":
+	case module:
 		module := p.Module()
 		if module == nil {
 			return Value{}, "", fmt.Errorf("子模块尚未读取")
@@ -75,7 +74,7 @@ func (r Request) fromPage(p Page) (Value, string, error) {
 			v.Text = module.LocalHead
 		}
 	default:
-		if !MetadataKind(kind) {
+		if !d.metadata() {
 			return Value{}, "", fmt.Errorf("复制内容类型无效")
 		}
 		v.Text, err = p.Metadata(kind, target)

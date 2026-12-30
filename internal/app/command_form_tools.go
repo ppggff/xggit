@@ -49,8 +49,8 @@ func panelForms(add addForm) {
 	add("ui.state", commandForm{previewState: true})
 	add("panel.close", commandForm{
 		initial: fixedFields(map[string]string{"panel": "commands"}),
-		subject: func(p palette.State) commandSubject {
-			switch p.Value("panel") {
+		subject: func(p commandInput) commandSubject {
+			switch p.Panel {
 			case "notification":
 				return noticeSubject
 			case "export-notice":
@@ -60,8 +60,8 @@ func panelForms(add addForm) {
 		},
 	})
 	add("notification.history", commandForm{subject: historySubject.fixed})
-	add("automation.report", commandForm{subject: func(p palette.State) commandSubject {
-		if p.Value("kind") == "clear" {
+	add("automation.report", commandForm{explicitContext: true, subject: func(p commandInput) commandSubject {
+		if p.Kind == "clear" {
 			return reportSubject
 		}
 		return noSubject
@@ -131,8 +131,10 @@ func diagnosticForms(add addForm) {
 	values := func(a *App, id string, v map[string]string) {
 		maps.Copy(v, a.logs.FormValues(a.logsHost(), id))
 	}
-	suggestions := func(string) (suggestionProvider, bool) {
-		return func(a *App, id, name string) []string { return a.logs.Suggestions(id, name) }, true
+	suggestions := func(string) (fieldProvider, bool) {
+		return func(a *App, id, name string) palette.Candidates {
+			return palette.Candidates{IDs: a.logs.Suggestions(id, name)}
+		}, true
 	}
 
 	base := commandForm{hideVersion: true, defaults: values, suggest: suggestions}

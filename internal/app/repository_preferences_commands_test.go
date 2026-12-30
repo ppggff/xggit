@@ -279,12 +279,12 @@ func TestRepositoryPreferenceBackgroundOwnerCandidatesAndGuards(t *testing.T) {
 			a.commandPanel.State = a.commandPanel.WithField("page", p.ID())
 		}
 		a.commandPanel.State = a.commandPanel.WithField(field, "")
-		got := a.commandSuggestions(id, field)
+		got := a.commandSuggestions(id, field).IDs
 		if !slices.Contains(got, want) || slices.Contains(got, unwanted) {
 			t.Fatal("form ignored owner", id, got)
 		}
 		a.commandPanel.State = a.commandPanel.WithField("repository", "closed-repository")
-		if got := a.commandSuggestions(id, field); len(got) != 0 {
+		if got := a.commandSuggestions(id, field).IDs; len(got) != 0 {
 			t.Fatal("invalid owner fell back to foreground", id, got)
 		}
 	}
@@ -361,7 +361,7 @@ func TestRepositoryPreferenceSidebarDefaultFolderCompatibility(t *testing.T) {
 	if fields["sort"] != "recent" || fields["foldersFirst"] != true || fields["starredFirst"] != nil {
 		t.Fatal(fields)
 	}
-	if got := a.commandSuggestions("sidebar.configure", "sort"); !slices.Equal(got, []string{"name", "recent"}) {
+	if got := a.commandSuggestions("sidebar.configure", "sort").IDs; !slices.Equal(got, []string{"name", "recent"}) {
 		t.Fatal(got)
 	}
 	b := &App{prefs: defaults()}

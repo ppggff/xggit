@@ -16,7 +16,8 @@ type paletteHost struct{ featureHost }
 func (h paletteHost) Window() palette.Window { return h.a.commandWindow() }
 func (a *App) commandWindow() palette.Window {
 	w := a.commandOutputWindow(a.commandRun())
-	return palette.Window{Panel: w.Panel, Run: w.Run, OutputID: w.OutputID, Output: w.Output, Book: a.commandBook.Book, Library: a.commandLibrary, Registry: commandSchemas(), Text: a.tr, Stored: a.commandBook.store != nil, Storage: fmt.Sprintf("%p", a.commandBook.store)}
+	return palette.Window{Panel: w.Panel, Run: w.Run, OutputID: w.OutputID, Output: w.Output, Book: a.commandBook.Book, Library: a.commandLibrary, Registry: commandSchemas(), Text: a.tr, Stored: a.commandBook.store != nil, Storage: fmt.Sprintf("%p", a.commandBook.store),
+		Adjustment: func(id string) palette.FormAdjustment { return commandFormFor(id).adjust }}
 }
 func (a *App) commandOutputWindow(run string) palette.Window {
 	if doc := a.commandPanel.output; doc != nil {

@@ -108,6 +108,12 @@ python3 scripts/test-release-profile.py
 2. 如果命令操作的是一份会变化的结果，在原有 `commandForm` 中声明 `subject`。例如同一个复制命令可以指向历史通知、当前输出或 CLI 报告。只有操作报告时才绑定报告的版本。新控件从 `Panel.Gesture` 取得按下与交付所需的同一标识，新种类必须有明确分支。异步任务继续通过原任务和回执发布。
 3. 跑 `./scripts/go.sh test ./internal/app -run '^Test(CommandGestures|CommandReport|CommandSubjects|CommandPanelSession|CommandMenu|CommandExecution|CommandUI)'`。至少验证无关更新后只提交一次、换目标后零提交、原会话已关闭后零提交。即使最终状态看起来相同，也要验证中途离开过的手势。另确认外部旧版本请求仍被拒绝。
 
+#### 让参数、候选和操作指向同一对象
+
+- 新的复制格式在 `internal/feature/clipboard/kinds.go` 选用已有来源，在对应内容生成函数处理格式。需要新的对象类型时，同时确定来源、必要参数、候选和执行时的复核方式。显示名称与实际参数不同时，字段的 `palette.Candidates` 同时提供标识和标签，避免显示时逐项重新查找。切换种类时，随声明调整不兼容的旧值，显式传入的字段优先。草稿恢复只安装保存的值。
+- 对依赖版本的操作，在该命令的 `commandForm.subject` 中按准入参数声明。窗口在按下时取得目标，服务在实际修改或取样时再次核验。已保存组合在安装目录时通过 `commandschema.BindInputs` 把步骤字段映射回输入，观察时读取现场输入值。依赖上一步结果的字段等那一步真实完成后再绑定。
+- 对同一份数据分别走直接执行、表单选择和已保存组合。验证无关变化不丢操作，相关变化会拒绝旧操作，长任务等待后不重新选择对象。可先跑 `./scripts/go.sh test ./internal/commandschema ./internal/feature/{palette,sequence,clipboard} ./internal/automation` 和 `./scripts/go.sh test ./internal/app -run '^Test(ReportGestures|CollaborationNumbers|CommandMenu|CommandExecution|CommandPageDependencies|CommandReport|SequenceNavigation)'`。
+
 #### 让组合继续操作打开的页面
 
 打开与复用优先沿用已有的页面到达回执。新类型要在 `feature.PublishedPage` 说明结果是否交接后续目标。更新内容只报告归属，保留原有的交接。无需让各个调用方重新解释目标或读取事后的前台。验证同一份定义连续打开两次，核对步骤的页面输出、真正变化的页面和未选中页面。再加入后台更新、切页、关闭重开对照。

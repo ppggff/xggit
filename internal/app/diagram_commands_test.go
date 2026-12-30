@@ -87,7 +87,7 @@ func TestDiagramClipboardNestedRenderIndicesAndCommandButton(t *testing.T) {
 			}
 			a.selectPanelCommand("clipboard.copy")
 			a.commandPanel.State = a.commandPanel.WithField("kind", "diagram")
-			if got := a.commandSuggestions("clipboard.copy", "target"); !reflect.DeepEqual(got, []string{strconv.Itoa(block.Index)}) {
+			if got := a.commandSuggestions("clipboard.copy", "target").IDs; !reflect.DeepEqual(got, []string{strconv.Itoa(block.Index)}) {
 				t.Fatal("diagram candidates", got)
 			}
 			snapshot := a.snapshotCommandPanel()

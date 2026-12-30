@@ -16,14 +16,44 @@ import (
 const UICommandSchema = 1
 
 type UICommandSpec = feature.CommandSpec
+
+// Only gestures with a local subject carry a capture. Keep the common
+// request small: the shell and every page build menus of these each frame.
+// A captured observation is immutable and cannot be supplied through JSON.
+type commandCapture struct {
+	candidate *navCandidate
+	report    reportTarget
+}
+
 type UICommandRequest struct {
 	Version   int                   `json:"version"`
 	ID        string                `json:"id"`
 	Arguments json.RawMessage       `json:"arguments,omitempty"`
 	Expected  *cmdkernel.StateToken `json:"expected,omitempty"`
 	Source    string                `json:"source,omitempty"`
-	candidate *navCandidate
+	capture   *commandCapture
 	sequence  *sequenceInvocation
+}
+
+func (r UICommandRequest) capturedReport() reportTarget {
+	if r.sequence != nil && r.sequence.run != nil {
+		return r.sequence.run.report
+	}
+	if r.capture != nil {
+		return r.capture.report
+	}
+	return reportTarget{}
+}
+
+func (r UICommandRequest) withReport(report reportTarget) UICommandRequest {
+	if report.bound {
+		capture := &commandCapture{report: report}
+		if r.capture != nil {
+			capture.candidate = r.capture.candidate
+		}
+		r.capture = capture
+	}
+	return r
 }
 
 type uiCommandRuntime struct {
@@ -56,6 +86,6 @@ func (a *App) commandRun() string {
 // before display details are restored, advances it.
 func (a *App) observeRevision(run string, observation *uiStateObservation) cmdkernel.StateToken {
 	var token cmdkernel.StateToken
-	a.commands.revision, token = a.commands.revision.Observe(run, observation)
+	a.commands.revision, token = a.commands.revision.Observe(run, observation, observation.State.Automation.ReportVersion)
 	return token
 }

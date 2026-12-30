@@ -69,6 +69,24 @@ func TestClipboardMenusReadOnlyTheAddressedSource(t *testing.T) {
 	check("diagram", "4", "6")
 	check("condition", "key")
 	check("hash", "abc", "def")
+	check("todo-number")
+	check("cli-ai")
+	h.Page = func(repo, page string) (PageChoices, bool) {
+		return PageChoices{Numbers: func(kind, query string, limit int) []string {
+			if kind != "thread" || query != "#7" || limit != 128 {
+				t.Fatal(kind, query, limit)
+			}
+			return []string{"thread-id"}
+		}}, true
+	}
+	field["target"] = "#7"
+	check("thread-number", "thread-id")
+	field["scope"] = "message-panel"
+	h.Message = func() (string, bool) { t.Fatal("used a hidden field from an earlier copy kind"); return "", false }
+	check("thread-number", "thread-id")
+	if !NeedsPage("", field["scope"], field["kind"]) || !FormField("page", field) || FormField("scope", field) {
+		t.Fatal("restored form and submission disagree about the owner")
+	}
 }
 func TestDuplicateRowsDoNotConsumeTheClipboardLimit(t *testing.T) {
 	calls := 0

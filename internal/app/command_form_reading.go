@@ -207,8 +207,8 @@ func fileForms(add addForm) {
 		}),
 	})
 	add("artifact.open", commandForm{initial: fixedFields(map[string]string{"kind": "diff"})})
-	add("reader.control", commandForm{page: palette.PageScope, subject: func(p palette.State) commandSubject {
-		if p.Value("scope") == "command-output" {
+	add("reader.control", commandForm{page: palette.PageScope, subject: func(p commandInput) commandSubject {
+		if p.Scope == "command-output" {
 			return outputSubject
 		}
 		return noSubject
@@ -216,7 +216,8 @@ func fileForms(add addForm) {
 }
 
 func transferForms(add addForm) {
-	clipboardChoices := func(a *App, _ string, name string) []string { return a.clipboardSuggestions(name) }
+	var choices palette.Offer[fieldProvider]
+	choices = choices.For("target", (*App).clipboardSuggestions).For("revision", (*App).clipboardSuggestions)
 	// Export-only version fields deliberately suppress general suggestions.
 	noChoices := func(*App, string, string) []string { return nil }
 	exportFields := offer("revision", noChoices).For("projectionToken", noChoices).For("selectionToken", noChoices)
@@ -225,15 +226,16 @@ func transferForms(add addForm) {
 		explicitContext: true,
 		page:            clipboard.NeedsPage,
 		visible:         palette.When(clipboard.FormField),
-		subject: func(p palette.State) commandSubject {
-			switch p.Value("kind") {
-			case "cli-usage":
+		adjust:          clipboard.AdjustFields,
+		subject: func(p commandInput) commandSubject {
+			switch clipboard.Describe(p.Kind).Source {
+			case clipboard.UsageReport:
 				return reportSubject
-			case "notification":
+			case clipboard.Notification:
 				return noticeTextSubject
-			case "command-result":
+			case clipboard.CommandResult:
 				return outputSubject
-			case "operation":
+			case clipboard.Operation:
 				return operationSubject
 			}
 			return noSubject
@@ -244,7 +246,7 @@ func transferForms(add addForm) {
 				v["target"] = s.current().CommitID()
 			}
 		},
-		suggest: offer("target", clipboardChoices).For("revision", clipboardChoices),
+		suggest: fieldOffer(choices),
 	})
 	add("results.export", commandForm{
 		initial: fixedFields(map[string]string{"mode": "all", "format": "csv", "projectionToken": "", "selectionToken": ""}),

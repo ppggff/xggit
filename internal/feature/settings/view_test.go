@@ -165,8 +165,8 @@ func TestTheWindowShowsTheRestOfTheApplication(t *testing.T) {
 			t.Error(outcome, v.UpdateResult)
 		}
 	}
-	v := h.window(WindowInput{Updates: Updates{Checking: true, Unusable: "busy"}, CLI: CLI{"i", "p", "s", "u", "r"}}).Values()
-	if v.UpdateResult != "{尚未检查更新}" || v.UpdateCheckLabel != "{正在检查更新…}" || v.UpdateCheckReason != "busy" || v.CLIInstance != "i" || v.CLIPath != "p" || v.CLIStatus != "s" || v.CLIUsageStatus != "u" || v.CLIReport != "r" || v.NoResultHover {
+	v := h.window(WindowInput{Updates: Updates{Checking: true, Unusable: "busy"}, CLI: CLI{Instance: "i", Path: "p", Status: "s", Usage: "u", Report: "r", ReportVersion: settingsview.ReportVersion{Listener: 8, Revision: 12}}}).Values()
+	if v.UpdateResult != "{尚未检查更新}" || v.UpdateCheckLabel != "{正在检查更新…}" || v.UpdateCheckReason != "busy" || v.CLIInstance != "i" || v.CLIPath != "p" || v.CLIStatus != "s" || v.CLIUsageStatus != "u" || v.CLIReport != "r" || v.CLIReportVersion != (settingsview.ReportVersion{Listener: 8, Revision: 12}) || v.NoResultHover {
 		t.Errorf("%+v", v)
 	}
 	h.store.values.ListHoverDisabled = []string{"settings-results"}

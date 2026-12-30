@@ -11,6 +11,13 @@ import (
 // returning no candidates.
 type Offer[T any] func(field string) (T, bool)
 
+// Candidates keeps submitted IDs and optional presentation labels from
+// the same field observation. Ordinary fields only supply IDs.
+type Candidates struct {
+	IDs    []string
+	Labels map[string]string
+}
+
 func (previous Offer[T]) For(field string, provider T) Offer[T] {
 	return func(name string) (T, bool) {
 		if field == name {
@@ -55,7 +62,7 @@ type Sources struct {
 	Requests     func() []string
 }
 
-func (source Offer[T]) Candidates(name string, resolve func(T) []string, current func(string) string, defaults Sources) []string {
+func (source Offer[T]) Candidates(name string, resolve func(T) Candidates, current func(string) string, defaults Sources) Candidates {
 	if source != nil {
 		if provider, ok := source(name); ok {
 			return resolve(provider)
@@ -63,7 +70,7 @@ func (source Offer[T]) Candidates(name string, resolve func(T) []string, current
 	}
 	needle := current(name)
 	if name == "path" {
-		return pathSuggestions(needle, defaults.Paths)
+		return Candidates{IDs: pathSuggestions(needle, defaults.Paths)}
 	}
 	out := NewSuggestions(needle)
 	switch name {
@@ -96,7 +103,7 @@ func (source Offer[T]) Candidates(name string, resolve func(T) []string, current
 	case "requestId":
 		out.Add(defaults.Requests()...)
 	}
-	return out.Values()
+	return Candidates{IDs: out.Values()}
 }
 
 // Only file paths use a callback. Keep the bounded buffer for the other

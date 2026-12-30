@@ -32,6 +32,7 @@ type Theme struct{ ID, Name string }
 // CLI is the connection for the command line tool.
 type CLI struct {
 	Instance, Path, Status, Usage, Report string
+	ReportVersion                         settingsview.ReportVersion
 }
 
 // Updates is the check for updates that the window can start.
@@ -70,7 +71,7 @@ func (c *Engine) Window(h Host, in WindowInput) settingsview.Snapshot {
 		NoResultHover: h.Store().Values().NoListHover("settings-results"), Category: s.Category(), Scene: c.Scene(h), FormToken: c.Token(h),
 		Session: s.session, Open: s.open, SampleFont: form.Font, SampleSize: form.FontSize, Reading: h.Reading(s.reading), NumbersValid: true,
 		SearchQuery: at.query, RevealedField: at.field, RevealVersion: at.reveals,
-		CLIInstance: in.CLI.Instance, CLIPath: in.CLI.Path, CLIStatus: in.CLI.Status, CLIUsageStatus: in.CLI.Usage, CLIReport: in.CLI.Report,
+		CLIInstance: in.CLI.Instance, CLIPath: in.CLI.Path, CLIStatus: in.CLI.Status, CLIUsageStatus: in.CLI.Usage, CLIReport: in.CLI.Report, CLIReportVersion: in.CLI.ReportVersion,
 		CLIHint:      h.Text("允许本机程序读取已登记仓库（含 SSH）、控制窗口并发表讨论。"),
 		UpdateResult: lastCheck(in.Updates.Last, t), UpdateCheckLabel: t("立即检查"), UpdateCheckReason: in.Updates.Unusable,
 		Style: style(in.Paint),
@@ -449,7 +450,7 @@ type Order struct {
 // which leave it at the expected token.
 func (c *Engine) Fits(h Host, frame settingsview.Snapshot, expected string, action settingsui.Action) error {
 	v := frame.Values()
-	if action.Scene != v.Scene || action.Token != v.FormToken || c.Scene(h) != v.Scene || c.Token(h) != expected {
+	if action.Scene != v.Scene || action.Token != action.Gesture(v) || c.Scene(h) != v.Scene || c.Token(h) != expected {
 		return errors.New("设置草稿已变化，请重新查询")
 	}
 	return nil
@@ -513,6 +514,7 @@ func (c *Engine) Order(frame settingsview.Snapshot, updates, expected string, ac
 }
 
 type CLIObservation struct {
+	Version                       settingsview.ReportVersion
 	Path, Instance, Problem       string
 	Running, Recording, Listening bool
 	Calls, Notes                  int
@@ -526,6 +528,7 @@ func (o CLIObservation) Describe(status, text func(string) string, visible func(
 		v.Status = status("已启动")
 	}
 	if o.Recording || o.Listening {
+		v.ReportVersion = o.Version
 		v.Usage = fmt.Sprintf(text("调用 %d 条 · 反馈 %d 条"), o.Calls, o.Notes)
 		if visible() {
 			v.Report = preview()

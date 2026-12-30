@@ -12,7 +12,7 @@ func TestCommandCatalogAccessOwnsReturnedFields(t *testing.T) {
 		a.prefs.Language = lang
 		original := commandDefinitions()
 		first := a.UICommands()
-		options := a.commandSuggestions("commands.form", "target")
+		options := a.commandSuggestions("commands.form", "target").IDs
 		if len(first) == 0 || len(first) != len(original) || len(first) != len(options) {
 			t.Fatal("catalog length")
 		}
@@ -29,7 +29,7 @@ func TestCommandCatalogAccessOwnsReturnedFields(t *testing.T) {
 			first[i].Parameters[0].Fields[0].Enum[0] = "public"
 			options[i] = "other"
 			fresh := commandDefinitionAt(i)
-			if !reflect.DeepEqual(fresh.UICommandSpec, d.UICommandSpec) || a.UICommands()[i].Parameters[0].Fields[0].Enum[0] != d.Parameters[0].Fields[0].Enum[0] || a.commandSuggestions("commands.open", "target")[i] != d.ID {
+			if !reflect.DeepEqual(fresh.UICommandSpec, d.UICommandSpec) || a.UICommands()[i].Parameters[0].Fields[0].Enum[0] != d.Parameters[0].Fields[0].Enum[0] || a.commandSuggestions("commands.open", "target").IDs[i] != d.ID {
 				t.Fatal("nested mutable schema escaped the registry")
 			}
 			changed = true

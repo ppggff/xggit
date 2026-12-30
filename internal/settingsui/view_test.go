@@ -7,6 +7,22 @@ import (
 	"xggit/internal/settingsview"
 )
 
+func TestReportKeysAreBoundToTheOriginalFrame(t *testing.T) {
+	v := settingsview.Values{FormToken: "form", CLIReportVersion: settingsview.ReportVersion{Listener: 1, Revision: 23}}
+	other := v
+	other.CLIReportVersion = settingsview.ReportVersion{Listener: 12, Revision: 3}
+	for _, action := range []Action{{Kind: UsageCopy}, {Kind: UsageReport, Value: "clear"}, {Kind: UsageReport, Value: "hide"}, {Kind: Edit}} {
+		key := action.Gesture(v)
+		if key == "" || action.controlKey(v, ":button") != key+":button" || (key != action.Gesture(other)) != action.UsesReport() {
+			t.Fatal("control and action disagree", action.Kind, key)
+		}
+	}
+	v.CLIReportVersion = settingsview.ReportVersion{Listener: ^uint64(0), Revision: ^uint64(0)}
+	if key := (Action{Kind: UsageCopy}).Gesture(v); key != "form:report:18446744073709551615:18446744073709551615" {
+		t.Fatal("truncated observation", key)
+	}
+}
+
 func TestSearchFollowsProjectedCategoryAndWrapGroup(t *testing.T) {
 	r := New()
 	r.frame = settingsview.New(settingsview.Values{Scene: "open", FormToken: "before", SearchQuery: "折行"},

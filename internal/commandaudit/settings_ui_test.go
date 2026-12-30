@@ -11,6 +11,8 @@ func TestSettingsBoundaryRejectsOwnersExecutorsCallbacksAndSharedContainers(t *t
 	for _, tc := range []struct{ file, source, want string }{
 		{"internal/settingsui/nested/helper.go", `import a "xggit/internal/app";func helper(a *a.App){}`, "imports authority"},
 		{"internal/settingsui/helper.go", `import x "xggit/internal/gitread";var owner *x.Repo`, "imports authority"},
+		{"internal/settingsui/helper.go", `func(a Action)Gesture(fn func())string{return ""}`, "API permits hidden"},
+		{"internal/settingsui/helper.go", `func(a Action)UsesReport()func(){return nil}`, "API permits hidden"},
 		{"internal/settingsui/helper.go", `func Render(c *Context,s Snapshot,hidden func())Report{return Report{}}`, "API permits hidden"},
 		{"internal/settingsui/helper.go", `type Hidden map[string]string;func New(hidden Hidden)*Runtime{return nil}`, "API permits hidden"},
 		{"internal/settingsui/helper.go", `type Carrier struct{Run func();Owner error}`, "stores callback"},
@@ -23,6 +25,8 @@ func TestSettingsBoundaryRejectsOwnersExecutorsCallbacksAndSharedContainers(t *t
 		{"internal/settingsui/search.go", `func(r *Runtime)searchBar(c *Context){r.pendingSearchKey="activate"}`, "lacks fixed form identity"},
 		{"internal/settingsui/view.go", `func(r *Runtime)menu(c *Context){ui.MenuButton(c,name,build)}`, "lacks fixed form identity"},
 		{"internal/settingsview/helper.go", `type Field struct{Hidden []string}`, "projection leaks authority"},
+		{"internal/settingsview/helper.go", `type Values struct{CLIReportVersion *ReportVersion}`, "projection leaks authority"},
+		{"internal/settingsview/helper.go", `type ReportVersion struct{Listener uint64; Owner []string}`, "projection leaks authority"},
 		{"internal/settingsview/helper.go", `type Hidden struct{Owner *App}`, "projection leaks authority"},
 		{"internal/settingsview/snapshot.go", `func cloneField(f Field)Field{return f}`, "shares nested options"},
 		{"internal/settingsview/snapshot.go", `func(s Snapshot)Fields()[]Field{return s.fields}`, "returns shared container"},

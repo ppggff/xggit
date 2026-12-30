@@ -212,6 +212,7 @@ var executionAnchors = map[string]bool{
 	"panelAux":        true,
 	"themeEditorView": true, "themeFrame": true, "consumeThemeReport": true, "cancelThemeFile": true, "themeHost": true, "themeList": true, "paint": true, "refreshTheme": true, "windowBackground": true,
 	"commandDisabled": true, "commandDisabledWith": true, "summaryDisabled": true, "draftFormState": true, "panelsHost.EditDraft": true,
+	"availabilityContext.disabled": true,
 	"taskWithOptions": true, "gitTaskResources": true, "runTask": true, "fileTask": true, "completeTask": true, "typedTaskGuard": true,
 	"saving": true, "exportHost": true, "install": true,
 	"commandNeedsForm": true, "panelCommandArguments": true, "navigatorHost.Panel": true, "navigatorHost.Visit": true, "navigatorHost.CanStep": true, "versionsRepository.OpenFile": true,

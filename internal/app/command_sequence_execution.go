@@ -33,7 +33,7 @@ func (a *App) startSequencePlan(req UICommandRequest, result cmdexec.Result, pla
 	if err != nil {
 		return reject("unavailable", err)
 	}
-	r := &commandSequenceRun{driver: driver, sources: map[*session]*sequenceSource{}, pages: map[*page]uint64{}, inverse: plan.replay, redo: plan.redo}
+	r := &commandSequenceRun{driver: driver, sources: map[*session]*sequenceSource{}, pages: map[*page]uint64{}, inverse: plan.replay, redo: plan.redo, report: req.capturedReport()}
 	if plan.prepared.Grouped() {
 		r.groupOwner = a.current()
 	}
@@ -227,5 +227,6 @@ func (a *App) finishSequenceRun(r *commandSequenceRun, info sequence.Completion)
 	r.inverse, r.sources, r.pages = nil, nil, nil
 	r.barriers, r.active = nil, nil
 	r.owner, r.page = nil, nil
+	r.report = reportTarget{}
 	r.groupOwner, r.groupEntries = nil, nil
 }

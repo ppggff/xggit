@@ -11,6 +11,47 @@ import (
 	"testing"
 )
 
+func TestNumberTargetsAreBoundedAndScopedLikeCopy(t *testing.T) {
+	s := &Store{state: NewState(), publicIDs: &publicIDs{publicLedger: publicLedger{Numbers: map[string]uint64{}}}}
+	for n := 1; n <= 140; n++ {
+		id := fmt.Sprintf("todo-%03d", n)
+		s.state.Todos[id] = Todo{ID: id, Space: "here", Title: "private"}
+		s.publicIDs.Numbers["todo:"+id] = uint64(n)
+	}
+	s.state.Todos["foreign"] = Todo{ID: "foreign", Space: "there"}
+	s.publicIDs.Numbers["todo:foreign"] = 141
+	s.state.Threads["same"] = Thread{ID: "same", Space: "there"}
+	s.state.Comments["note"] = Comment{ID: "note", Thread: "same"}
+	s.publicIDs.Numbers["thread:same"] = 142
+	s.publicIDs.Numbers["comment:note"] = 143
+	for _, tc := range []struct {
+		space, kind, query string
+		limit              int
+		want               []string
+	}{
+		{"here", "todo", "", 3, []string{"todo-001", "todo-002", "todo-003"}},
+		{"here", "todo", "#13", 3, []string{"todo-013", "todo-130", "todo-131"}},
+		{"here", "todo", "todo-140", 1, []string{"todo-140"}},
+		{"there", "thread", "", 1, []string{"same"}}, {"there", "comment", "143", 1, []string{"note"}},
+		{"here", "comment", "", 1, nil}, {"here", "thread", "", 1, nil}, {"here", "todo", "foreign", 1, nil},
+		{"here", "missing", "", 1, nil}, {"", "todo", "", 1, nil}, {"here", "todo", "", 0, nil},
+	} {
+		got := s.NumberTargets(tc.space, tc.kind, tc.query, tc.limit)
+		if !slices.EqualFunc(got, tc.want, func(v NumberTarget, id string) bool { return v.ID == id }) {
+			t.Fatal(tc, got)
+		}
+		for _, item := range got {
+			if item.Number == 0 || s.PublicNumber(tc.space, tc.kind, item.ID) != item.Number {
+				t.Fatal("suggested an unavailable object", tc, item)
+			}
+		}
+	}
+	s.closed = true
+	if len(s.NumberTargets("here", "todo", "", 1)) != 0 {
+		t.Fatal("closed store returned candidates")
+	}
+}
+
 func TestPublicNumbersSurviveBusinessRestore(t *testing.T) {
 	dir := t.TempDir()
 	legacy := NewState()

@@ -9,6 +9,10 @@ import (
 	"xggit/internal/feature"
 )
 
+// FormAdjustment reconciles dependent values after all supplied fields have
+// passed validation. It never sees a live draft or a restored snapshot.
+type FormAdjustment func(before, after map[string]string, submitted map[string]bool)
+
 // Form definitions never expose an executable handler.
 func (w Window) parameters(id string) ([]feature.Parameter, bool) {
 	if spec, ok := w.Registry.Lookup(id); ok {
@@ -61,6 +65,14 @@ func (w Window) prepareForm(h Host, args FormArgs) (*Change, error) {
 	if len(args.Fields) > 128 {
 		return nil, fmt.Errorf("参数草稿过多")
 	}
+	var adjust FormAdjustment
+	var prior map[string]string
+	if w.Adjustment != nil && len(args.Fields) > 0 {
+		adjust = w.Adjustment(target)
+		if adjust != nil {
+			prior = maps.Clone(values)
+		}
+	}
 	seen := map[string]bool{}
 	for _, field := range args.Fields {
 		if seen[field.Name] {
@@ -81,6 +93,9 @@ func (w Window) prepareForm(h Host, args FormArgs) (*Change, error) {
 			return nil, fmt.Errorf("参数草稿选项无效：%s", field.Name)
 		}
 		values[field.Name] = field.Value
+	}
+	if adjust != nil {
+		adjust(prior, values, seen)
 	}
 	feature.PanelFact.Set(&v.before, p.Fact())
 	feature.PanelFact.Set(&v.after, p.formFact(target, values))

@@ -34,7 +34,7 @@ func TestFoldSuggestionsUseAllAndOnlyCurrentCommits(t *testing.T) {
 		p.timeline = p.timeline.WithGraph(layout)
 		for _, q := range []string{"", "merge", "rg", "e", "b", "stale", "unknown", "a"} {
 			a.commandPanel.State = a.commandPanel.WithField("target", q)
-			got := a.commandSuggestions("history.fold", "target")
+			got := a.commandSuggestions("history.fold", "target").IDs
 			want := allParameterSuggestions([]string{"merge", "right", "b"}, q)
 			if !slices.Equal(got, want) || (got == nil) != (want == nil) {
 				t.Fatal(q, got, want)
@@ -54,7 +54,7 @@ func TestFoldSuggestionsUseAllAndOnlyCurrentCommits(t *testing.T) {
 		p.timeline = p.timeline.WithCanFold(nextCanFold)
 	}
 	a.commandPanel.State = a.commandPanel.WithField("target", "")
-	if got := a.commandSuggestions("history.fold", "target"); !slices.Equal(got, []string{"b", "merge", "new"}) {
+	if got := a.commandSuggestions("history.fold", "target").IDs; !slices.Equal(got, []string{"b", "merge", "new"}) {
 		t.Fatal("used stale positions", got)
 	}
 }

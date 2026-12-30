@@ -11,26 +11,26 @@ import (
 func TestOffersKeepEmptyOverridesAndBoundTheVisibleHistory(t *testing.T) {
 	var offer Offer[int]
 	offer = offer.For("target", 1).For("revision", 2)
-	resolve := func(id int) []string {
+	resolve := func(id int) Candidates {
 		if id == 2 {
-			return nil
+			return Candidates{}
 		}
 		if id != 1 {
 			t.Fatal(id)
 		}
-		return Ranked("z", func(out *Suggestions) { out.Add("a", "z") })
+		return Candidates{IDs: Ranked("z", func(out *Suggestions) { out.Add("a", "z") })}
 	}
-	if got := offer.Candidates("revision", resolve, nil, Sources{}); got != nil {
+	if got := offer.Candidates("revision", resolve, nil, Sources{}).IDs; got != nil {
 		t.Fatal(got)
 	}
-	if got := offer.Candidates("target", resolve, nil, Sources{}); !slices.Equal(got, []string{"a", "z"}) {
+	if got := offer.Candidates("target", resolve, nil, Sources{}).IDs; !slices.Equal(got, []string{"a", "z"}) {
 		t.Fatal(got)
 	}
 	if SuggestionLabel("raw", false, nil) != "raw" || SuggestionLabel("raw", true, func(string) string { return "label" }) != "label" {
 		t.Fatal("label")
 	}
 	override := offer.For("target", 2)
-	if got := override.Candidates("target", resolve, nil, Sources{}); got != nil {
+	if got := override.Candidates("target", resolve, nil, Sources{}).IDs; got != nil {
 		t.Fatal("last provider lost", got)
 	}
 	if id, ok := offer("target"); !ok || id != 1 {
@@ -45,7 +45,7 @@ func TestOffersKeepEmptyOverridesAndBoundTheVisibleHistory(t *testing.T) {
 		},
 	}
 	for name, count := range map[string]int{"target": 101, "revision": 4, "repository": 1, "page": 1, "path": 1, "adapter": 3, "requestId": 1, "other": 0} {
-		got := (Offer[int])(nil).Candidates(name, nil, func(string) string { return "" }, site)
+		got := (Offer[int])(nil).Candidates(name, nil, func(string) string { return "" }, site).IDs
 		if len(got) != count {
 			t.Fatal(name, len(got))
 		}
@@ -53,7 +53,7 @@ func TestOffersKeepEmptyOverridesAndBoundTheVisibleHistory(t *testing.T) {
 	if calls != 100 {
 		t.Fatal(calls)
 	}
-	if got := offer.Candidates("path", nil, func(string) string { return "" }, site); !slices.Equal(got, []string{"path"}) {
+	if got := offer.Candidates("path", nil, func(string) string { return "" }, site).IDs; !slices.Equal(got, []string{"path"}) {
 		t.Fatal(got)
 	}
 }

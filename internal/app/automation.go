@@ -79,7 +79,7 @@ func (a *App) reconcileAutomation() {
 func (a *App) syncCLIUsage() {
 	a.automation.state = a.automation.state.WithReport(0)
 	a.automation.err = ""
-	if err := a.automation.server.ConfigureReports(a.prefs.CLIUsageRecording, a.prefs.CLIFeedback, false); err != nil {
+	if err := a.automation.server.ConfigureReports(a.prefs.CLIUsageRecording, a.prefs.CLIFeedback); err != nil {
 		a.automation.err = a.tr("无法更新 CLI 使用记录状态")
 	}
 }

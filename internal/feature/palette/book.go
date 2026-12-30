@@ -18,6 +18,7 @@ type Entry struct {
 	Record         *commandschema.Definition
 	Raw            json.RawMessage
 	Issues         []commandschema.Issue
+	operands       []commandschema.Operand
 }
 
 func decodeDefinitionEntries(raw []json.RawMessage) []Entry {
@@ -94,7 +95,25 @@ func validateDefinitionCatalog(entries []Entry, reg commandschema.Registry) []En
 			break
 		}
 	}
+	return withOperands(entries, catalog)
+}
+
+func withOperands(entries []Entry, catalog map[string]*commandschema.Definition) []Entry {
+	for i := range entries {
+		e := &entries[i]
+		if e.Record != nil && !e.Record.Archived && len(e.Issues) == 0 {
+			e.operands = e.Record.Operands(catalog)
+		}
+	}
 	return entries
+}
+
+func (b Book) Operands(id string, visit func(commandschema.Operand)) {
+	if e := b.entry(id); e != nil {
+		for _, op := range e.operands {
+			visit(op)
+		}
+	}
 }
 
 func (r *Book) entry(id string) *Entry {
@@ -170,6 +189,7 @@ func (b Book) Drafts() map[string]*Draft {
 func (b Book) EntryCount() int { return len(b.entries) }
 
 func (v Entry) clone() Entry {
+	v.operands = nil
 	v.Record = commandschema.Copy(v.Record)
 	v.Issues = slices.Clone(v.Issues)
 	v.Raw = slices.Clone(v.Raw)
@@ -235,7 +255,11 @@ func (b Book) SameDraft(id string, d *Draft) bool {
 
 // WithEntries installs a detached copy of an already checked in-memory catalog.
 // Files and workspace snapshots go through the validating loaders.
-func (b Book) WithEntries(values []Entry) Book { b.entries = Book{entries: values}.Entries(); return b }
+func (b Book) WithEntries(values []Entry) Book {
+	entries := Book{entries: values}.Entries()
+	b.entries = withOperands(entries, definitionCatalog(entries))
+	return b
+}
 
 // WithDrafts takes a detached in-memory value, preserving a draft's current
 // version. Workspace restore resets native references and starts a new version.

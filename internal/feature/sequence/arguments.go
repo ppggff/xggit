@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
-	"slices"
 	"xggit/internal/commandschema"
 )
 
@@ -46,20 +45,18 @@ func Arguments(inputs map[string]json.RawMessage, results map[string]Step, step 
 	if err := json.Unmarshal(step.Arguments, &values); err != nil {
 		return nil, err
 	}
+	commandschema.BindInputs(step, inputs, values)
 	for _, binding := range step.Bindings {
 		if binding.Source == "input" {
-			if value, ok := inputs[binding.Input]; ok {
-				values[binding.Argument] = slices.Clone(value)
-			}
-		} else {
-			result, ok := results[binding.Step]
-			if !ok || result.Status != "completed" {
-				return nil, fmt.Errorf("前序步骤尚未成功")
-			}
-			value := result.Outputs[binding.Field]
-			raw, _ := JSON(value)
-			values[binding.Argument] = raw
+			continue
 		}
+		result, ok := results[binding.Step]
+		if !ok || result.Status != "completed" {
+			return nil, fmt.Errorf("前序步骤尚未成功")
+		}
+		value := result.Outputs[binding.Field]
+		raw, _ := JSON(value)
+		values[binding.Argument] = raw
 	}
 	return JSON(values)
 }

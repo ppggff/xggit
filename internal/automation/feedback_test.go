@@ -58,7 +58,7 @@ func TestReportRevocationRetriesUnpublishedPeriods(t *testing.T) {
 	if err := s.SetUsageRecording(false); err == nil {
 		t.Fatal("missing endpoint")
 	}
-	if on, n := s.UsageState(); on || n != 0 {
+	if state := s.ReportState(); state.Usage || state.Calls != 0 {
 		t.Fatal("revoked collector remained live")
 	}
 	if err := os.Rename(file+".held", file); err != nil {
@@ -89,8 +89,8 @@ func TestReportClearCannotReenableOrReplaceAnotherListener(t *testing.T) {
 		t.Fatal(err)
 	}
 	ReportUsage(t.Context(), d, UsageEvent{Command: "status", Result: "ok"})
-	before, rev := s.UsageReport(), s.ReportRevision()
-	if len(before.Entries) != 1 || s.ConfigureReports(true, true, true) == nil || s.ReportRevision() != rev {
+	observed, before := s.ReportPreview()
+	if len(before.Entries) != 1 || s.ClearReport(observed.Version, true, true) == nil || s.ReportState() != observed {
 		t.Fatal("stale clear changed the collection settings")
 	}
 	other, err := StartCLI(dir, instance, "second", testQuery)
@@ -98,7 +98,7 @@ func TestReportClearCannotReenableOrReplaceAnotherListener(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer other.Close()
-	if err := s.ConfigureReports(true, false, true); err == nil || !reflect.DeepEqual(before, s.UsageReport()) || s.ReportRevision() != rev {
+	if err := s.ClearReport(observed.Version, true, false); err == nil || !reflect.DeepEqual(before, s.UsageReport()) || s.ReportState() != observed {
 		t.Fatal("old listener changed its report")
 	}
 	if now, err := ReadDiscoveryFile(file); err != nil || now.Run != "second" {
@@ -117,8 +117,9 @@ func TestFeedbackRetentionAndEpochs(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer s.Close()
-	configure := func(usage, feedback, clear bool) Discovery {
-		if err := s.ConfigureReports(usage, feedback, clear); err != nil {
+	discovery := func(err error) Discovery {
+		t.Helper()
+		if err != nil {
 			t.Fatal(err)
 		}
 		d, err := ReadDiscoveryFile(DiscoveryPath(dir))
@@ -127,23 +128,23 @@ func TestFeedbackRetentionAndEpochs(t *testing.T) {
 		}
 		return d
 	}
-	d := configure(true, true, false)
+	d := discovery(s.ConfigureReports(true, true))
 	events := func(i int) json.RawMessage {
 		b, _ := json.Marshal(feedbackMessage{d.FeedbackEpoch, Feedback{Kind: "unclear", Problem: fmt.Sprint("Problem ", i)}})
 		return b
 	}
 	const count = 1000
-	start := s.ReportRevision()
+	start := s.ReportState().Version
 	for i := range count {
 		if r := s.recordFeedback(events(i)); r.Error != nil {
 			t.Fatal(r.Error)
 		}
 	}
-	saved := s.ReportRevision()
+	saved := s.ReportState().Version
 	if r := s.recordFeedback(events(0)); r.Error != nil || string(r.Data) != `{"status":"duplicate","localOnly":true}` {
 		t.Fatal("first report was forgotten", r)
 	}
-	if start == saved || saved != s.ReportRevision() {
+	if start == saved || saved != s.ReportState().Version {
 		t.Fatal("only newly accepted feedback should change the report")
 	}
 	report := s.UsageReport()
@@ -163,13 +164,13 @@ func TestFeedbackRetentionAndEpochs(t *testing.T) {
 		t.Fatal("accepted unknown field")
 	}
 	ReportUsage(t.Context(), d, UsageEvent{Command: "status", Result: "ok"})
-	if next := configure(true, false, false); next.UsageEpoch != d.UsageEpoch || next.FeedbackEpoch != "" {
+	if next := discovery(s.ConfigureReports(true, false)); next.UsageEpoch != d.UsageEpoch || next.FeedbackEpoch != "" {
 		t.Fatal("coupled settings")
 	}
 	if r := s.UsageReport(); len(r.Entries) != 1 || len(r.Feedback) != 0 {
 		t.Fatal(r)
 	}
-	reopened := configure(true, true, false)
+	reopened := discovery(s.ConfigureReports(true, true))
 	if r := s.recordFeedback(events(77)); r.Error == nil {
 		t.Fatal("accepted stale feedback")
 	}
@@ -177,7 +178,7 @@ func TestFeedbackRetentionAndEpochs(t *testing.T) {
 	if r := s.recordFeedback(events(0)); r.Error != nil || len(s.UsageReport().Feedback) != 1 {
 		t.Fatal("disabled period retained deduplication state")
 	}
-	next := configure(true, true, true)
+	next := discovery(s.ClearReport(s.ReportState().Version, true, true))
 	ReportUsage(t.Context(), d, UsageEvent{Command: "status", Result: "ok"})
 	if r := s.UsageReport(); len(r.Entries) != 0 || len(r.Feedback) != 0 || next.UsageEpoch == d.UsageEpoch {
 		t.Fatal("late report")

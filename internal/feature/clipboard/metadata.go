@@ -19,14 +19,6 @@ type Target struct {
 
 type Option struct{ Kind, Target, Label, Text string }
 
-func MetadataKind(kind string) bool {
-	switch kind {
-	case "file-name", "file-path", "file-absolute", "file-old-path", "ref-name", "ref-full", "worktree-path", "hunk-header", "hunk-section":
-		return true
-	}
-	return false
-}
-
 func Paths(target, old string, folder bool, repo *gitread.Repo) []Option {
 	values := []Option{{"file-name", target, "复制名称", path.Base(target)}, {"file-path", target, "复制仓库相对路径", target}}
 	if !folder {
@@ -92,31 +84,4 @@ func targetLists(first, second []Option) []Target {
 	}
 	return out
 }
-func FormField(field string, values map[string]string) bool {
-	kind := values["kind"]
-	if kind == "notification" {
-		return field != "repository" && field != "page" && field != "scope"
-	}
-	if field == "repository" || field == "page" {
-		if values["scope"] == "message-panel" {
-			return false
-		}
-		return kind != "command-result" && kind != "operation"
-	}
-	if field == "target" {
-		return MetadataKind(kind) || kind == "diagram" || kind == "markdown-code" || kind == "condition" || kind == "operation" || kind == "command-result" || kind == "hash" || kind == "short-hash" || kind == "message" || strings.HasPrefix(kind, "author-") || strings.HasPrefix(kind, "committer-")
-	}
-	return true
-}
-
-func NeedsPage(_, scope, kind string) bool {
-	switch kind {
-	case "command-result", "operation", "notification", "cli-connection", "cli-ai", "cli-usage":
-		return false
-	}
-	return scope == "page" || scope == ""
-}
-
-// TextKey is the content revision shared with the Markdown index builder
-// and with the command that eventually writes the selected text.
 func TextKey(text string) string { return cmdkernel.Key(text) }

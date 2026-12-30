@@ -99,7 +99,7 @@ func TestRecentCompareSearchRebuildRealGit(t *testing.T) {
 					t.Fatal(recent)
 				}
 				a.selectPanelCommand("navigation.recent.open")
-				if suggestions := a.commandSuggestions("navigation.recent.open", "target"); !slicesContain(suggestions, recent.ID) {
+				if suggestions := a.commandSuggestions("navigation.recent.open", "target").IDs; !slicesContain(suggestions, recent.ID) {
 					t.Fatal("recent command suggests wrong target", suggestions)
 				}
 				result := a.ExecuteUICommand(a.pageCommandRequest("navigation.recent.open", string(cmdexec.EncodeArgs(navigatorInput{Target: recent.ID}))))

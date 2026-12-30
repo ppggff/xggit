@@ -210,7 +210,8 @@ func TestCombinedHistoryRejectsPartialMatchesOnRefFailure(t *testing.T) {
 	binding.runner = fakeGitRunner{
 		stream: func(_ context.Context, q gitQuery, parse func(io.Reader) error) gitResult {
 			if q.Operation != "log" {
-				t.Fatalf("unexpected traversal %s", q.Operation)
+				t.Errorf("unexpected traversal %s", q.Operation)
+				return gitResult{Err: failure}
 			}
 			return gitResult{Err: parse(strings.NewReader(id + "\x00"))}
 		},
@@ -227,5 +228,12 @@ func TestCombinedHistoryRejectsPartialMatchesOnRefFailure(t *testing.T) {
 	got, err := (&Repo{Head: id}).HistoryIndex(WithBinding(t.Context(), binding), query)
 	if got != nil || !errors.Is(err, failure) {
 		t.Fatalf("got index %v and error %v", got, err)
+	}
+	// The loaded-history path fans out by author and committer. A failed
+	// metadata read must stop both workers without publishing their matches.
+	wanted := map[string]bool{}
+	err = (&Repo{Head: id}).addListedMetadata(WithBinding(t.Context(), binding), query, historyIDList{ids: []string{id}}, wanted)
+	if !errors.Is(err, failure) || len(wanted) != 0 {
+		t.Fatalf("loaded search leaked a partial match %v on failure %v", wanted, err)
 	}
 }

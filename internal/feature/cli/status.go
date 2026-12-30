@@ -6,26 +6,29 @@ import (
 )
 
 type Status struct {
-	FeedbackEnabled     bool           `json:"feedbackEnabled"`
-	FeedbackActive      bool           `json:"feedbackActive"`
-	FeedbackCount       int            `json:"feedbackCount"`
-	ReportVisible       bool           `json:"reportVisible"`
-	UsageRecording      bool           `json:"usageRecording"`
-	UsageActive         bool           `json:"usageActive"`
-	UsageCount          int            `json:"usageCount"`
-	MarkCount           int            `json:"markCount"`
-	ContentRead         bool           `json:"contentRead"`
-	ContextLimits       map[string]int `json:"contextLimits"`
-	ResultNotifications string         `json:"resultNotifications"`
-	Enabled             bool           `json:"enabled"`
-	Running             bool           `json:"running"`
-	ReadOnly            bool           `json:"readOnly"`
-	Error               string         `json:"error,omitempty"`
-	InstanceID          string         `json:"instanceId,omitempty"`
-	RunID               string         `json:"runId,omitempty"`
-	Protocol            int            `json:"protocol"`
-	CLIPath             string         `json:"cliPath,omitempty"`
-	StateDirectory      string         `json:"stateDirectory"`
+	// Only the admission snapshot uses the report version. UI gestures
+	// opt in separately and the public status exposes no listener handle.
+	ReportVersion       automation.ReportVersion `json:"-"`
+	FeedbackEnabled     bool                     `json:"feedbackEnabled"`
+	FeedbackActive      bool                     `json:"feedbackActive"`
+	FeedbackCount       int                      `json:"feedbackCount"`
+	ReportVisible       bool                     `json:"reportVisible"`
+	UsageRecording      bool                     `json:"usageRecording"`
+	UsageActive         bool                     `json:"usageActive"`
+	UsageCount          int                      `json:"usageCount"`
+	MarkCount           int                      `json:"markCount"`
+	ContentRead         bool                     `json:"contentRead"`
+	ContextLimits       map[string]int           `json:"contextLimits"`
+	ResultNotifications string                   `json:"resultNotifications"`
+	Enabled             bool                     `json:"enabled"`
+	Running             bool                     `json:"running"`
+	ReadOnly            bool                     `json:"readOnly"`
+	Error               string                   `json:"error,omitempty"`
+	InstanceID          string                   `json:"instanceId,omitempty"`
+	RunID               string                   `json:"runId,omitempty"`
+	Protocol            int                      `json:"protocol"`
+	CLIPath             string                   `json:"cliPath,omitempty"`
+	StateDirectory      string                   `json:"stateDirectory"`
 }
 
 type Settings struct{ Enabled, ContentRead, Feedback, Usage bool }
@@ -50,9 +53,9 @@ type RunStatus struct {
 }
 
 func ServiceStatus(server *automation.Server, opts Settings, current RunStatus) Status {
-	active, count := server.UsageState()
-	feedback, n := server.FeedbackState()
-	return Status{ReportVisible: current.ReportVisible, FeedbackEnabled: opts.Feedback, FeedbackActive: feedback, FeedbackCount: n, UsageRecording: opts.Usage, UsageActive: active, UsageCount: count, MarkCount: current.MarkCount, ContentRead: opts.ContentRead, ContextLimits: map[string]int{"lines": ContextLines, "bytes": ContextBytes},
+	report := server.ReportState()
+	return Status{ReportVersion: report.Version, ReportVisible: current.ReportVisible, FeedbackEnabled: opts.Feedback, FeedbackActive: report.Feedback, FeedbackCount: report.Notes,
+		UsageRecording: opts.Usage, UsageActive: report.Usage, UsageCount: report.Calls, MarkCount: current.MarkCount, ContentRead: opts.ContentRead, ContextLimits: map[string]int{"lines": ContextLines, "bytes": ContextBytes},
 		Enabled: opts.Enabled, Running: server != nil, ReadOnly: false, Error: current.Error,
 		InstanceID: current.Instance, RunID: current.Run, Protocol: automation.CLIProtocol, CLIPath: Path(), StateDirectory: current.Directory}
 }

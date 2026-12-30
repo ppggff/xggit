@@ -34,9 +34,11 @@
 
 没有新增设置或工作区版本。恢复不会保存草稿、执行用户命令或重放上次结果。
 
-从菜单中选择命令通过 `commands.form` 的 `select` 模式更换当前表单，不执行所选命令。菜单打开后，如果后台检查只改变了 `ui.state.repositories[].freshness` 的 `checking`、`lastChecked` 或 `nextCheck`，选择仍交给原表单会话。检查结果有误、工作区待刷新，或仓库、页面、文件内容、选区、权限已经改变时，原手势不能改动新目标。检查信息只属于当前仓库的运行期。切页仍核对目标，重启只安装已保存的表单，不重放菜单选择。
+从菜单中选择命令通过 `commands.form` 的 `select` 模式更换当前表单，不执行所选命令。后台检查进度、未引用页的查询和文件读取变化不影响选择或执行。菜单核对前台会话和所选项的身份、标题与可用性。当前表单指定的后台页变化不妨碍改选，只有编辑和执行该表单还要核对指定页。相关页面实例、文件内容、查询、选区、来源、权限或待刷新状态变化时，旧手势失效。切走又切回也要核对连续的前台会话。原始查询和外部版本仍覆盖整个工作区。重启只安装已保存的表单，不重放菜单选择。
 
 提示到期、CLI 用量或反馈增加、文件缓存统计改变时，普通表单仍可选择、编辑和执行。相关数据照常在 `ui.state.notifications`、`automation`、`filePayloadCache` 中可查，外部请求的 `expected` 仍严格生效。`panel.close` 关闭通知时核对原提示，`notification.history` 核对历史版本，`clipboard.copy` 按复制来源检查对象，`automation.report` 清空时检查原报告。展开输出、正文操作和取消运行分别绑定原输出、原阅读器和原运行。操作标识和报告版本只属于本次运行，不保存为设置，重启不重放。
+
+编号复制的命令仍为 `clipboard.copy`，`kind` 取 `todo-number`、`thread-number` 或 `comment-number`，`target` 是内部对象 ID。对象属于指定页所在的仓库协作空间。表单显示对应种类的公开编号，可按 `#` 加编号前缀或对象 ID 筛选，最多列出 128 项。新开编号表单默认不选对象，显式指定优先。切换类别或来源时移除不兼容的旧目标。表单值属于命令面板，随现有草稿恢复，重启不复制。查 `commandForm`、`drafts.commandArguments` 和复制回执。没有新增设置。
 
 目标要求、显示条件、候选和分阶段默认值是命令声明的一部分。宿主在启动时把每条命令的窗口规则绑定一次。候选和初值按当前选择的仓库或页面读取，当前表单持有自己的字段副本。打开或编辑表单不执行目标命令。没有新增设置、工作区字段或查询字段。
 
@@ -162,7 +164,7 @@
 | 归属 | 默认值、切换及重启 | 操作与查询 |
 | --- | --- | --- |
 | 应用连接 | 新安装默认关闭。显式配置同时设置连接和正文读取，切仓、切页、换文件都保留已保存设置。恢复工作区不会触发设置命令。 | `automation.configure`、`automation.status` 和 `ui.state.automation` 的 `enabled`、`running`、`contentRead` |
-| 本次运行的报告 | 报告初始隐藏，只对当前连接设置会话有效。重启、关闭服务或重新配置记录后不自动打开。清空须校验原会话且报告已显示。 | `automation.report` 的 `show`、`hide`、`clear`，查 `automation.reportVisible` |
+| 本次运行的报告 | 报告初始隐藏，只对当前连接设置会话有效。重启、关闭服务或重新配置记录后不自动打开。清空须校验原会话且报告已显示。复制、清空绑定同一监听器和内容版本，直接请求、设置、预设和嵌套组合均适用。 | `automation.report` 的 `show`、`hide`、`clear` 及 `clipboard.copy` 的 `cli-usage`，查 `automation.reportVisible`、`automation.usageCount`、`automation.feedbackCount` 及请求结果 |
 | 本次运行的页面标记 | 默认无标记。作者与授权、页面、文档或阅读姿态不符时不显示。撤销正文许可移除含行号的组，关闭连接或重启清空所有组。 | `ui.mark.set`、`ui.mark.clear`，查 `automation.markCount` 和获准页面的 `cli.ui.state` |
 | 查询与跳转 | 状态令牌、上下文版本、轮询回执和来源引用只对原运行有效。打开目标交由页面功能保存已落位的阅读状态。切换和恢复均不重新发送请求。 | `ui.state`、`ui.commands`、`ui.result`、`automation.context`、`ui.show`，查 `token`、`repositories`、`jobs` 与 `activePage` |
 
@@ -380,6 +382,7 @@ HEAD 驱动的工作区比较仍按工作树、范围、模式、路径及侧别
 - `cliFeedback` 是应用偏好，默认关闭。`settings.edit` 修改草稿，`settings.apply` 保存后独立于 `cliUsageRecording` 生效。切仓、切页、换文件不改变开关，恢复草稿不启用，重启按已保存选择开启空的接收时段。仅反馈开启时不产生调用记录。
 - `automation.status` 及 `ui.state.automation` 提供 `feedbackEnabled`、`feedbackActive`、`feedbackCount` 和 `reportVisible`。本机「设置 → 命令行与自动化」用 `automation.report kind=show|hide|clear`。只有展开时允许清空，清空两类数据并更新收集代次，开关不变。预览只在当前设置会话的连接分类显示，不持久化、不重放。`clipboard.copy kind=cli-usage` 可复制两类数据，原始文字不进入命令回执。
 - `automation.report` 清空失败不产生已清空的回执。已接收的内容、去重记录、预览、收集时段和报告版本保持不变，原设置会话可重试。关闭某项时仍立即停收并清除该项，关联的旧调用标识随调用记录清除。配置同步可以重试未能发布的关闭状态。沿用原有查询、默认值与会话归属，无新增偏好或存档字段。
+- 开始操作后收到反馈或调用记录，即便最近 200 条的总数未变，旧的清空和复制也不得处理新记录。重复反馈没有新增内容，不使手势失效。设置里的普通输入不依赖报告版本。组合等待中仍核对开始操作时的报告，失效时保留已提交步骤及其回执，不重放。
 - `feedback send` 提交的主动反馈按问题去重，不设条数上限，`status` 只返回 `feedback.enabled/localOnly/help`。关闭接收清除反馈，关闭调用记录清除自动记录及反馈中的 `callId`，停用连接或退出清除两者。客户端不能读取和清空记录。已复制文本仍由系统剪贴板管理。
 
 ### 文件批量、字节范围和行内续读

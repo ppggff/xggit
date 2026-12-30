@@ -61,12 +61,20 @@ func (a *App) executeUICommand(req UICommandRequest) cmdexec.Result {
 	); failure != nil {
 		return reject(failure.Code, failure.Message)
 	}
+	// A direct request first sees its subject at admission. A gesture or
+	// an enclosing sequence may already own an earlier observation.
 	if !known {
+		if !req.capturedReport().bound {
+			req = req.withReport(bindReport(before.Automation.ReportVersion))
+		}
 		return a.executeUserSequence(req, result)
 	}
 	args, refusal := a.admitCommandInput(d, req.Arguments)
 	if refusal != nil {
 		return reject(refusal.Code, refusal.Message)
+	}
+	if d.form.subject != nil && d.form.subject(args) == reportSubject && !req.capturedReport().bound {
+		req = req.withReport(bindReport(before.Automation.ReportVersion))
 	}
 	if req.sequence == nil && d.contract.result == feature.ResultUndo {
 		if sequence.InverseBusy(a.sequences.live, a.current(), func(run *commandSequenceRun) (*session, bool) { return run.owner, run.inverse != nil }) {
@@ -89,8 +97,8 @@ func (a *App) executeUICommand(req UICommandRequest) cmdexec.Result {
 	if route.prepare == nil {
 		return reject("missing_handler", "命令缺少正式执行处理器")
 	}
-	if route.candidate && req.candidate != nil {
-		if err := a.validateNav(*req.candidate); err != nil {
+	if route.candidate && req.capture != nil && req.capture.candidate != nil {
+		if err := a.validateNav(*req.capture.candidate); err != nil {
 			return reject("invalid_target", err.Error())
 		}
 	}

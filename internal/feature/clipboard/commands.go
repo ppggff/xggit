@@ -56,7 +56,7 @@ func Feature() feature.Feature[Host] {
 				ID:               "clipboard.copy",
 				Title:            "复制查看内容",
 				Action:           "copy",
-				Parameters:       []feature.Parameter{{Name: "scope", Title: "复制来源", Type: "string", Enum: []string{"page", "message-panel"}}, {Name: "kind", Title: "复制内容", Type: "string", Required: true, Enum: []string{"hash", "short-hash", "message", "author-name", "author-email", "committer-name", "committer-email", "path", "file-name", "file-path", "file-absolute", "file-old-path", "ref-name", "ref-full", "worktree-path", "hunk-header", "hunk-section", "condition", "artifact", "tag-object", "tag-target", "submodule-recorded", "submodule-head", "command-result", "operation", "notification", "diagram", "markdown-code", "todo-number", "thread-number", "comment-number", "cli-connection", "cli-ai", "cli-usage"}}, {Name: "target", Title: "提交/条件/结果/记录身份", Type: "string"}, {Name: "revision", Title: "预期内容摘要", Type: "string"}, {Name: "repository", Title: "仓库身份", Type: "string"}, {Name: "page", Title: "页面 ID", Type: "string"}},
+				Parameters:       []feature.Parameter{{Name: "scope", Title: "复制来源", Type: "string", Enum: []string{"page", "message-panel"}}, {Name: "kind", Title: "复制内容", Type: "string", Required: true, Enum: kindNames()}, {Name: "target", Title: "提交/条件/结果/记录身份", Type: "string"}, {Name: "revision", Title: "预期内容摘要", Type: "string"}, {Name: "repository", Title: "仓库身份", Type: "string"}, {Name: "page", Title: "页面 ID", Type: "string"}},
 				CheckTypes:       true,
 				CheckTargetFirst: true,
 				Admission:        feature.AdmitResolved,
@@ -91,9 +91,10 @@ func Resolve(h Host, r Request) (Value, error) {
 	var v Value
 	var err error
 	kind, target := r.Kind, r.Target
+	d := Describe(kind)
 	if r.Scope == "message-panel" {
 		co, open := h.Window().Message()
-		if !open || co.OID == "" || target != "" && target != co.OID || kind != "hash" && kind != "message" {
+		if !open || co.OID == "" || target != "" && target != co.OID || !d.messagePanel() {
 			return Value{}, fmt.Errorf("提交信息面板已变化")
 		}
 		target, v.Text, v.Revision = co.OID, co.Message, co.OID
@@ -101,22 +102,22 @@ func Resolve(h Host, r Request) (Value, error) {
 			v.Text = target
 		}
 	} else {
-		switch kind {
-		case "cli-usage":
+		switch d.Source {
+		case UsageReport:
 			v.Text, err = h.Window().Usage()
-		case "cli-ai":
+		case assistant:
 			v.Text, err = h.Window().Assistant()
-		case "cli-connection":
+		case connection:
 			v.Text, err = h.Window().Connection()
-		case "command-result":
+		case CommandResult:
 			id, text := h.Window().Result()
 			if text == "" || target != "" && target != id {
 				return Value{}, fmt.Errorf("命令结果已变化，请重新选择")
 			}
 			v.Text, target = text, id
-		case "operation":
+		case Operation:
 			v.Text, err = h.Window().Operation(target)
-		case "notification":
+		case Notification:
 			v.Text = h.Window().Notice(target)
 			if v.Text == "" {
 				return Value{}, fmt.Errorf("原通知已变化")
@@ -126,7 +127,7 @@ func Resolve(h Host, r Request) (Value, error) {
 			if e != nil {
 				return Value{}, e
 			}
-			v, target, err = r.fromPage(p)
+			v, target, err = r.fromPage(p, d)
 			if v.Pending.SummaryOnly {
 				return v, err
 			}

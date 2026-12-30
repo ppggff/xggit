@@ -72,7 +72,7 @@ func bindFeature[H feature.Host](f feature.Feature[H], host func(availabilityCon
 			panic("availability rule without a condition: " + string(rule.ID))
 		}
 		out.rules = append(out.rules, featureRule{rule.ID, func(a availabilityContext, d commandSummary) string {
-			return rule.Unavailable(host(a), feature.Question{Command: d.ID, Arguments: a.args.DomainRaw})
+			return rule.Unavailable(host(a), feature.Question{Command: d.ID, Arguments: a.arguments})
 		}, rule.Windowless, rule.AllowUnavailable, rule.First})
 	}
 	for _, c := range f.Commands {
@@ -100,6 +100,7 @@ func bindFeature[H feature.Host](f feature.Feature[H], host func(availabilityCon
 				return nil, err
 			}
 			target.source = req.Source
+			target.report = req.capturedReport()
 			h := host(target)
 			v, err := c.Prepare(h, req.Arguments)
 			if err != nil {
@@ -130,7 +131,7 @@ func bindFeature[H feature.Host](f feature.Feature[H], host func(availabilityCon
 				}
 				if _, ok := v.Intent.(feature.PageReader); ok {
 					invocation.owner = target.owner
-					return target.readingPage(prepareFeatureIntent(d.ID, h, v.Intent, invocation)), nil
+					return target.readingPage(prepareFeatureIntent(d.ID, h, v.Intent, invocation), args.Address()), nil
 				}
 				return prepareFeatureIntent(d.ID, h, v.Intent, invocation), nil
 			}
@@ -142,12 +143,12 @@ func bindFeature[H feature.Host](f feature.Feature[H], host func(availabilityCon
 
 // readingPage lets a feature's command read its page anew. The reads are guarded,
 // recorded and ended as those of the application's own commands.
-func (t availabilityContext) readingPage(prepared *preparedCommand) *preparedCommand {
+func (t availabilityContext) readingPage(prepared *preparedCommand, address cmdexec.Address) *preparedCommand {
 	id, begin := prepared.id, prepared.begin
 	s, p := t.owner, t.page
 	v := &readLifecycleIntent{
 		id: id, route: id, location: p.repo.Location(), owner: s, origin: p, startFocus: t.navigationFocus(),
-		activate: pages.ReadOwner{Foreground: t.current() == s, Focused: s != nil && s.current() == p}.WantsFocus(t.args.Address()),
+		activate: pages.ReadOwner{Foreground: t.current() == s, Focused: s != nil && s.current() == p}.WantsFocus(address),
 	}
 	prepared.begin = func(result cmdexec.Result) (*cmdexec.Execution, error) {
 		e, err := begin(result)
@@ -236,7 +237,7 @@ func (a *App) commandTarget(needs bool, args commandInput) (availabilityContext,
 	if err != nil && needs && args.Page == "" {
 		return availabilityContext{}, err
 	}
-	return availabilityContext{App: a, owner: owner, page: page, args: args}, err
+	return a.availabilityFor(owner, page, args), err
 }
 
 // linkedCommand joins a feature's decision to one of the shared page

@@ -18,6 +18,7 @@ type SuggestionSource struct {
 	Page       func(repository, page string) (PageChoices, bool)
 }
 type PageChoices struct {
+	Numbers      func(kind, query string, limit int) []string
 	Refs         []gitread.Ref
 	Worktrees    []gitread.Worktree
 	Worktree     func() string
@@ -38,31 +39,41 @@ func (h SuggestionSource) Suggestions(field string, value func(string) string) [
 	if field == "revision" {
 		return nil
 	} // The revision here is a content digest.
-	if value("scope") == "message-panel" {
+	kind := value("kind")
+	d := Describe(kind)
+	if d.usesMessage(value("scope")) {
 		if id, ok := h.Message(); ok {
 			return []string{id}
 		}
 		return nil
 	}
-	kind := value("kind")
-	switch kind {
-	case "command-result":
+	switch d.Source {
+	case CommandResult:
 		if id := h.Result(); id != "" {
 			return []string{id}
 		}
 		return nil
-	case "operation":
+	case Operation:
 		return h.Operations(suggestionLimit)
-	case "notification":
+	case Notification:
 		out := make([]string, 0, h.Notices)
 		for i := h.Notices - 1; i >= 0; i-- {
 			out = append(out, h.Notice(i))
 		}
 		return out
 	}
+	if !d.target() {
+		return nil
+	}
 	page, ok := h.Page(value("repository"), value("page"))
 	if !ok {
 		return nil
+	}
+	if d.Source == PublicNumber {
+		if page.Numbers == nil {
+			return nil
+		}
+		return page.Numbers(d.NumberKind, value("target"), suggestionLimit)
 	}
 	return page.suggestions(kind)
 }
@@ -75,18 +86,19 @@ func (p PageChoices) suggestions(kind string) []string {
 			seen[v] = true
 		}
 	}
-	if MetadataKind(kind) {
-		switch kind {
-		case "ref-name", "ref-full":
+	d := Describe(kind)
+	if d.metadata() {
+		switch d.Source {
+		case reference:
 			for _, ref := range p.Refs {
 				add(ref.Name)
 			}
-		case "worktree-path":
+		case worktree:
 			add(p.Worktree())
 			for _, w := range p.Worktrees {
 				add(w.Path)
 			}
-		case "hunk-header", "hunk-section":
+		case header:
 			for _, v := range p.Headers() {
 				if v.Kind == kind {
 					add(v.Target)
@@ -100,17 +112,17 @@ func (p PageChoices) suggestions(kind string) []string {
 		}
 		return out
 	}
-	switch kind {
-	case "markdown-code", "diagram":
-		diagram := kind == "diagram"
-		for _, b := range p.Blocks(diagram) {
-			if diagram || !b.Open {
+	switch d.Source {
+	case codeBlock, diagram:
+		isDiagram := d.Source == diagram
+		for _, b := range p.Blocks(isDiagram) {
+			if isDiagram || !b.Open {
 				add(strconv.Itoa(b.Index))
 			}
 		}
-	case "condition":
+	case condition:
 		p.Conditions(add)
-	default:
+	case commit:
 		if p.Blame {
 			for line := range p.Lines() {
 				add(line.OID)

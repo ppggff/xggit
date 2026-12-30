@@ -14,6 +14,7 @@ import (
 type ReportTargets struct {
 	Library string
 	Panel   commandview.Panel
+	Choices CommandList
 }
 
 func (t *ReportTargets) Token(kind commandview.ActionKind) string {
@@ -41,6 +42,12 @@ func (t *ReportTargets) Current(live *ReportTargets, r *commandui.Report) bool {
 	for _, action := range r.Actions {
 		if action.Token != t.Token(action.Kind) || !t.Accepts(live, action.Kind) {
 			return false
+		}
+		if action.Kind == commandview.SelectCommand {
+			title, disabled, ok := live.Choices.Find(action.Value)
+			if !ok || !slices.Contains(t.Panel.Commands, panelChoice(action.Value, title, disabled)) {
+				return false
+			}
 		}
 	}
 	return true

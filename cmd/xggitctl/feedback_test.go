@@ -46,7 +46,7 @@ func TestFeedbackDiscoveryAndSubmission(t *testing.T) {
 	if v := invoke(6, send...); v["error"].(map[string]any)["code"] != "feedback_disabled" {
 		t.Fatal(v)
 	}
-	if err = s.ConfigureReports(false, true, false); err != nil {
+	if err = s.ConfigureReports(false, true); err != nil {
 		t.Fatal(err)
 	}
 	if v := read(); v["feedback"] == nil || v["callId"] != nil {
@@ -58,7 +58,7 @@ func TestFeedbackDiscoveryAndSubmission(t *testing.T) {
 	if v := invoke(0, send...); v["status"] != "duplicate" {
 		t.Fatal(v)
 	}
-	if err = s.ConfigureReports(true, true, false); err != nil {
+	if err = s.ConfigureReports(true, true); err != nil {
 		t.Fatal(err)
 	}
 	v := read()
@@ -78,7 +78,7 @@ func TestFeedbackDiscoveryAndSubmission(t *testing.T) {
 	if len(report.Feedback) != 2 || len(report.Entries) != 1 || report.Feedback[1].CallID != call || report.Entries[0].CallID != call || strings.Contains(string(b), "PRIVATE") || !report.TextIsUntrusted {
 		t.Fatal(string(b))
 	}
-	if err = s.ConfigureReports(false, true, false); err != nil {
+	if err = s.ConfigureReports(false, true); err != nil {
 		t.Fatal(err)
 	}
 	if r := s.UsageReport(); len(r.Entries) != 0 || len(r.Feedback) != 2 || r.Feedback[1].CallID != "" {

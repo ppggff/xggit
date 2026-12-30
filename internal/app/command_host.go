@@ -18,7 +18,8 @@ func (a *App) commandFrameTargets(library bool) palette.ReportTargets {
 	if library {
 		return palette.ReportTargets{Library: a.commandWindow().LibraryToken()}
 	}
-	return palette.ReportTargets{Panel: a.commandPanelObservation().panel}
+	seen := a.commandPanelObservation()
+	return palette.ReportTargets{Panel: seen.panel, Choices: seen.choices}
 }
 func (a *App) commandFrameValid(f commandFrame) bool {
 	if a.closing || a.commandRun() != f.run || a.commandBook.store != f.store {

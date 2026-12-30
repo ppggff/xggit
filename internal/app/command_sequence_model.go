@@ -30,6 +30,7 @@ type sequenceBarrier struct {
 	anchor    *cmdkernel.Task
 }
 type commandSequenceRun struct {
+	report          reportTarget
 	barriers        []sequenceBarrier
 	active          *cmdexec.Execution
 	driver          *sequence.Driver

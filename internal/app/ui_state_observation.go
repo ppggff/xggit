@@ -14,8 +14,11 @@ func (a *App) uiStateToken() cmdkernel.StateToken { return a.observeUIState(fals
 type commandObservation = palette.CommandList
 
 func (a *App) commandObservationSpecs() commandObservation {
+	// All builtins describe the same foreground in this observation. A form
+	// or a later observation resolves its own owner and arguments again.
+	foreground := a.foregroundAvailability(commandInput{})
 	return palette.ObserveCommands(commandObservationCount(), func(i int) (string, string, string, bool) {
 		d := commandObservationDefinition(i)
-		return d.ID, a.tr(d.Title), a.summaryDisabled(d, commandInput{}), commandBinding(d.handler).Query
+		return d.ID, a.tr(d.Title), foreground.disabled(d), commandBinding(d.handler).Query
 	}, func() []UICommandSpec { return a.commandWindow().UserSpecs(userCommandContract, a.sequenceDisabled) })
 }

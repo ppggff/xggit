@@ -81,7 +81,7 @@ func TestRecentTagRebuildFrozenObjectsRealGit(t *testing.T) {
 					t.Fatal(state)
 				}
 				a.selectPanelCommand("navigation.recent.open")
-				if !slicesContain(a.commandSuggestions("navigation.recent.open", "target"), state.ID) {
+				if !slicesContain(a.commandSuggestions("navigation.recent.open", "target").IDs, state.ID) {
 					t.Fatal("no command candidate")
 				}
 				r := a.ExecuteUICommand(a.pageCommandRequest("navigation.recent.open", string(cmdexec.EncodeArgs(navigatorInput{Target: state.ID}))))

@@ -130,6 +130,10 @@ func TestLocalViewAndServerIdentityDoNotDrift(t *testing.T) {
 	if Connected(automation.Request{Instance: "i"}, "i", nil) {
 		t.Fatal("missing protocol")
 	}
+	old := automation.Request{Protocol: automation.CLIProtocol, Instance: "i", Run: "old", Method: "cli.status"}
+	if r := Serve(old, "i", func() string { return "new" }, nil, nil, nil); r.Error == nil || r.Error.Code != "connection_changed" {
+		t.Fatal("restarted listener served the previous session", r)
+	}
 	req := automation.Request{Method: "cli.ui.show", Local: true, Arguments: json.RawMessage("{\"target\":\"1\"}")}
 	original := strings.Repeat("1", 64)
 	view := func(find bool) (string, automation.Response) {
@@ -188,6 +192,22 @@ func TestLocalViewAndServerIdentityDoNotDrift(t *testing.T) {
 	}
 	if r := handle(t.Context(), req); r.Error != nil || !called {
 		t.Fatal(r)
+	}
+}
+
+func TestReportIdentityOnlyBindsItsOwnConsumers(t *testing.T) {
+	status := ServiceStatus(nil, Settings{Enabled: true, Usage: true}, RunStatus{ReportVisible: true})
+	status.ReportVersion = automation.ReportVersion{Listener: 109, Revision: 223}
+	status.UsageCount, status.FeedbackCount = 7, 9
+	access := status.CommandAccess()
+	if !access.UsageRecording || !access.ReportVisible || access.ReportVersion != (automation.ReportVersion{}) || access.UsageCount != 0 || access.FeedbackCount != 0 {
+		t.Fatal("ordinary commands require consent and visibility only")
+	}
+	first, err := json.Marshal(status)
+	status.ReportVersion = automation.ReportVersion{}
+	next, nextErr := json.Marshal(status)
+	if err != nil || nextErr != nil || string(first) != string(next) || !strings.Contains(string(first), `"usageCount":7`) {
+		t.Fatal("listener identity escaped into public status or counts were hidden")
 	}
 }
 

@@ -235,3 +235,23 @@ func TestAdditionalSubmissionTypes(t *testing.T) {
 		t.Fatal(d)
 	}
 }
+func TestOperandsFollowOnlyInstalledCatalog(t *testing.T) {
+	id := "user.action"
+	row := Entry{ID: id, Record: &commandschema.Definition{ID: id, Steps: []commandschema.Step{{Command: "clipboard.copy", Arguments: []byte(`{"kind":"hash"}`)}}}}
+	original := Book{}.WithEntries([]Entry{row})
+	row.Record.Steps[0].Arguments = []byte(`{"kind":"cli-usage"}`)
+	next := original.WithCatalog(Book{}.WithEntries([]Entry{row}))
+	check := func(b Book, want string) {
+		t.Helper()
+		got := ""
+		b.Operands(id, func(op commandschema.Operand) { got = op.Value("kind", nil) })
+		if got != want {
+			t.Fatal(got, want)
+		}
+	}
+	check(original, "hash")
+	check(next, "cli-usage")
+	row.Record.Archived = true
+	check(original.WithEntries([]Entry{row}), "")
+	check(Book{}, "")
+}

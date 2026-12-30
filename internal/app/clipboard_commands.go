@@ -9,10 +9,12 @@ import (
 	"iter"
 	"time"
 	"xggit/internal/agentguide"
+	"xggit/internal/automation"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature"
 	"xggit/internal/feature/clipboard"
+	"xggit/internal/feature/palette"
 	"xggit/internal/feature/panels"
 	"xggit/internal/filecontent"
 	"xggit/internal/gitread"
@@ -46,9 +48,10 @@ func clipboardOf(e *cmdexec.Execution) *clipboardIntent { return cmdexec.ValueOf
 
 type clipboardHost struct {
 	featureHost
-	owner *session
-	page  *page
-	guard cmdkernel.Guard
+	report automation.ReportVersion
+	owner  *session
+	page   *page
+	guard  cmdkernel.Guard
 }
 
 func (h *clipboardHost) Ready() bool              { return h.a.clipboard.ready }
@@ -57,12 +60,15 @@ func (h *clipboardHost) Message() (gitread.Commit, bool) {
 	return h.a.messagePanel.Commit(), h.a.messagePanel.Open()
 }
 func (h *clipboardHost) Usage() (string, error) {
-	active, _ := h.a.automation.server.UsageState()
-	feedback, _ := h.a.automation.server.FeedbackState()
-	if !active && !feedback {
+	s := h.a.automation.server
+	if current := s.ReportState(); !current.Usage && !current.Feedback {
 		return "", fmt.Errorf("%s", h.a.tr("CLI 使用记录未开启"))
 	}
-	raw, err := json.MarshalIndent(h.a.automation.server.UsageReport(), "", "  ")
+	report, err := s.UsageReportAt(h.report)
+	if err != nil {
+		return "", h.a.reportErrorFor(err)
+	}
+	raw, err := json.MarshalIndent(report, "", "  ")
 	return string(raw), err
 }
 func (h *clipboardHost) Assistant() (string, error) {
@@ -177,7 +183,8 @@ func (a *App) writeClipboardIntent(e *cmdexec.Execution) error {
 
 // Suggestions inspect existing models only and never initialize command guards,
 // read Git, or borrow candidates from an unrelated foreground owner.
-func (a *App) clipboardSuggestions(field string) []string {
+func (a *App) clipboardSuggestions(_ string, field string) palette.Candidates {
+	var out palette.Candidates
 	source := clipboard.SuggestionSource{
 		Message: func() (string, bool) {
 			if !a.messagePanel.Open() {
@@ -188,16 +195,31 @@ func (a *App) clipboardSuggestions(field string) []string {
 		Result:     func() string { return a.commandPanel.result.RequestID },
 		Operations: func(limit int) []string { return a.operations.Names(limit) },
 		Notices:    a.notices.Count(), Notice: func(i int) string { return a.notices.At(i).ID },
-		Page: a.clipboardChoices,
+		Page: func(repo, page string) (clipboard.PageChoices, bool) {
+			return a.clipboardChoices(repo, page, &out)
+		},
 	}
-	return source.Suggestions(field, func(key string) string { return a.commandPanel.Value(key) })
+	out.IDs = source.Suggestions(field, a.commandPanel.Value)
+	return out
 }
-func (a *App) clipboardChoices(repository, id string) (clipboard.PageChoices, bool) {
+func (a *App) clipboardChoices(repository, id string, out *palette.Candidates) (clipboard.PageChoices, bool) {
 	s, p, err := a.commandOwnerPage(cmdexec.Address{Repository: repository, Page: id}, func(p *page) bool { return p != nil })
 	if err != nil {
 		return clipboard.PageChoices{}, false
 	}
 	return clipboard.PageChoices{
+		Numbers: func(kind, query string, limit int) []string {
+			if a.collaboration.store == nil {
+				return nil
+			}
+			rows := a.collaboration.store.NumberTargets(a.collaborationSpace(s), kind, query, limit)
+			ids := make([]string, len(rows))
+			out.Labels = make(map[string]string, len(rows))
+			for i, row := range rows {
+				ids[i], out.Labels[row.ID] = row.ID, fmt.Sprintf("#%d", row.Number)
+			}
+			return ids
+		},
 		Refs: s.refs, Worktrees: s.worktrees, Worktree: func() string { return p.repo.Path }, Path: p.CurrentPath(), Commit: p.CommitID(),
 		Paths:   func() []string { return p.files.Tree().Keys() },
 		Headers: func() []copyValue { return a.copyHeaderValues(p) },

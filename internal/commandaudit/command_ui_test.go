@@ -27,6 +27,15 @@ func TestCommandBoundaryRejectsOwnersCallbacksAndOldExecutionUI(t *testing.T) {
 		{"internal/commandview/snapshot.go", `func (p Panel) Gesture(kind ActionKind) string { return p.Scene }`, "fixed native identity missing"},
 		{"internal/commandui/panel.go", `func(r *Runtime)Panel(c *ui.Context,frame commandview.Snapshot)Report{_=c.Key(panel.Scene);return Report{}}`, "fixed native identity missing"},
 		{"internal/app/command_projection.go", `func(a *App)projectCommandPanel(){seen:=a.commandPanelObservation(); expected:=a.uiStateToken()}`, "original owner or native edit guard missing"},
+		{"internal/app/command_projection.go", `func(a *App)commandExecutionContext(){
+			observed:=a.observeState(observeForPanel)
+			form,revision:=state.CommandForm,state.Token
+			dependencies:=a.operationTargets(p,state,v.ResultToken,list)
+			observed.State=state.commandTargets()
+			addressed:=dependencies.scope(&observed)
+			v.ChoiceToken=addressed
+			return panelProjection{report:dependencies.report,revision:revision}
+		}`, "original owner or native edit guard missing"},
 		{"internal/feature/palette/actions.go", `func(t *ReportTargets)Accepts(live *ReportTargets, kind commandview.ActionKind)bool{return true}`, "original owner or native edit guard missing"},
 		{"internal/feature/palette/actions.go", `func(t *ReportTargets)Current(live *ReportTargets, r *commandui.Report)bool{return t.Library==live.Library}`, "original owner or native edit guard missing"},
 		{"internal/commandview/helper.go", `type Hidden struct{Owner *ui.Theme}`, "projection or report leaks authority field"},

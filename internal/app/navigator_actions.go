@@ -64,7 +64,11 @@ func (a *App) executeNavigator(v navCandidate) {
 		}
 	}
 	candidate := v.ActivationCandidate(id)
-	result := a.ExecuteUICommand(UICommandRequest{Version: UICommandSchema, ID: id, Arguments: cmdexec.EncodeArgs(args), Source: "palette", candidate: candidate})
+	request := UICommandRequest{Version: UICommandSchema, ID: id, Arguments: cmdexec.EncodeArgs(args), Source: "palette"}
+	if candidate != nil {
+		request.capture = &commandCapture{candidate: candidate}
+	}
+	result := a.ExecuteUICommand(request)
 	if result.Error != nil {
 		a.navigator = a.navigator.Failed(result.Error.Message)
 	}

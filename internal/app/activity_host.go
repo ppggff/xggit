@@ -58,7 +58,7 @@ func (a *App) consumeActivity(f activityFrame, actions []activityui.Action) erro
 		request := UICommandRequest{Version: UICommandSchema, ID: chosen.Command, Arguments: chosen.Arguments, Source: "button"}
 		if chosen.Recent != "" {
 			candidate := f.recents[chosen.Recent]
-			request.candidate = &candidate
+			request.capture = &commandCapture{candidate: &candidate}
 		}
 		if result := a.ExecuteUICommand(request); result.Error != nil {
 			return fmt.Errorf("%s", result.Error.Message)

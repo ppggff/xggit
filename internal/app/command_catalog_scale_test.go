@@ -46,7 +46,7 @@ func BenchmarkCommandCatalogAccess(b *testing.B) {
 		a := stateScaleFixture("history", 1)
 		b.ReportAllocs()
 		for b.Loop() {
-			if len(a.commandSuggestions("commands.open", "target")) != commandObservationCount() {
+			if len(a.commandSuggestions("commands.open", "target").IDs) != commandObservationCount() {
 				b.Fatal("incomplete options")
 			}
 		}

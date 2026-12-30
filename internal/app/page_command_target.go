@@ -33,13 +33,16 @@ func (a *App) commandDisabledWith(d commandDefinition, args commandInput) string
 	return a.summaryDisabled(d.summary(), args)
 }
 func (a *App) summaryDisabled(d commandSummary, args commandInput) string {
+	return a.foregroundAvailability(args).disabled(d)
+}
+func (a availabilityContext) disabled(d commandSummary) string {
 	if a.restarts.Pending() && !commandBinding(d.handler).Query {
 		return a.tr("重启请求正在处理")
 	}
 	if sequence.UserCommand(d.ID) {
 		return a.sequenceDisabled(d.ID)
 	}
-	return a.registeredCommandAvailability(d, args)
+	return a.reason(d)
 }
 
 // d owns an isolated copy of its parameters, obtained by index or ID.
