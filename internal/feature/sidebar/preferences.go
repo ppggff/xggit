@@ -104,72 +104,80 @@ func (s State) Group(group string) Order {
 	return Order{Order: order, FoldersFirst: s.FoldersFirst()}
 }
 
-// Scope is the mode, or All when the saved one is unknown.
-func (s State) Scope() string {
-	if slices.Contains([]string{References, Selected, Hidden}, s.mode) {
-		return s.mode
-	}
-	return All
+// The first mode is the fallback for a missing or unknown saved name.
+type modeChoice struct{ id, label string }
+
+func modes() []modeChoice {
+	return []modeChoice{{"all", All}, {"references", References}, {"selected", Selected}, {"hidden", Hidden}}
 }
+
+func (s State) modeChoice() modeChoice {
+	choices := modes()
+	for _, choice := range choices {
+		if choice.label == s.mode {
+			return choice
+		}
+	}
+	return choices[0]
+}
+
+// Scope returns the saved name, ModeID its stable command value.
+func (s State) Scope() string  { return s.modeChoice().label }
+func (s State) ModeID() string { return s.modeChoice().id }
+
+func modeFor(id string) (string, bool) {
+	for _, choice := range modes() {
+		if choice.id == id {
+			return choice.label, true
+		}
+	}
+	return "", false
+}
+
+func baseOrders() []string { return []string{ByName, ByCommit} }
+
+func baseOrderOf(id string) (name string, first, ok bool) {
+	id, first = strings.CutPrefix(id, "folders-")
+	name, ok = orderOf(baseOrders(), id)
+	return name, first, ok
+}
+
+const folderPrefix = foldersFirst + " · "
 
 // FoldersFirst reports whether groups without an order of their own list
 // folders before the rest.
 func (s State) FoldersFirst() bool { return strings.HasPrefix(s.sort, foldersFirst) }
 
-// BaseOrder is the command ID of the order that such groups follow.
 func (s State) BaseOrder() string {
-	if strings.HasSuffix(KnownSort(s.sort), ByCommit) {
-		return "recent"
-	}
-	return "name"
+	return OrderID(strings.TrimPrefix(KnownSort(s.sort), folderPrefix))
 }
 
-// KnownSort is the saved order that groups follow, or the first one when it is
-// unknown.
+// KnownSort accepts a saved order with or without the folder prefix.
 func KnownSort(value string) string {
-	if slices.Contains([]string{ByName, ByCommit, foldersFirst + " · " + ByName, foldersFirst + " · " + ByCommit}, value) {
+	if slices.Contains(baseOrders(), strings.TrimPrefix(value, folderPrefix)) {
 		return value
 	}
 	return ByName
 }
 
-// sorted changes the order and the place of the folders independently. It also
-// takes the older command IDs, which name both.
+// sorted keeps the legacy command IDs that included the folder flag.
 func (s State) sorted(order string, folders *bool) (State, bool) {
 	first := s.FoldersFirst()
-	switch order {
-	case "":
+	if order == "" {
 		order = s.BaseOrder()
-	case "name", "recent":
-	case "folders-name", "folders-recent":
-		order, first = strings.TrimPrefix(order, "folders-"), true
-	default:
+	}
+	name, prefixed, ok := baseOrderOf(order)
+	if !ok {
 		return s, false
 	}
+	first = first || prefixed
 	if folders != nil {
 		first = *folders
 	}
-	name := ByName
-	if order == "recent" {
-		name = ByCommit
-	}
 	if first {
-		name = foldersFirst + " · " + name
+		name = folderPrefix + name
 	}
 	return s.WithSort(name), true
-}
-
-var modes = map[string]string{"all": All, "references": References, "selected": Selected, "hidden": Hidden}
-
-// ModeID is the command ID of the mode.
-func (s State) ModeID() string {
-	scope := s.Scope()
-	for id, mode := range modes {
-		if mode == scope {
-			return id
-		}
-	}
-	return ""
 }
 
 func (s State) sortID() string {

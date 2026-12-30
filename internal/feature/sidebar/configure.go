@@ -4,7 +4,6 @@ import (
 	"errors"
 	"fmt"
 	"strconv"
-	"strings"
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
@@ -118,7 +117,7 @@ func (args Configure) change(s State) (State, error) {
 		s = s.WithFilter(*args.Query).WithFilterCollapsed(nil)
 	}
 	if args.Mode != "" {
-		mode, ok := modes[args.Mode]
+		mode, ok := modeFor(args.Mode)
 		if !ok {
 			return s, errArguments
 		}
@@ -151,7 +150,7 @@ func (args Configure) changeGroup(s State) (State, error) {
 	}
 	o := s.Group(group)
 	if args.Sort != "" {
-		order, ok := orderOf(group, args.Sort)
+		order, ok := orderOf(Choices(group), args.Sort)
 		if !ok {
 			return s, errArguments
 		}
@@ -172,8 +171,8 @@ func (args Configure) changeGroup(s State) (State, error) {
 	return s.WithOrder(group, o), nil
 }
 
-func orderOf(group, id string) (string, bool) {
-	for _, choice := range Choices(group) {
+func orderOf(orders []string, id string) (string, bool) {
+	for _, choice := range orders {
 		if OrderID(choice) == id {
 			return choice, true
 		}
@@ -235,8 +234,8 @@ func Asks(argument string, values map[string]string) bool {
 
 // A root-level folders-first preset has a separate persisted flag.
 func NormalizeForm(out map[string]string) {
-	if out["group"] == "" && (out["sort"] == "folders-name" || out["sort"] == "folders-recent") {
-		out["sort"], out["foldersFirst"] = strings.TrimPrefix(out["sort"], "folders-"), "true"
+	if name, first, ok := baseOrderOf(out["sort"]); out["group"] == "" && ok && first {
+		out["sort"], out["foldersFirst"] = OrderID(name), "true"
 	}
 }
 

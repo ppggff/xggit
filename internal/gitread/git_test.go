@@ -8,6 +8,8 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+
+	"xggit/internal/historyorder"
 )
 
 func fixture(t *testing.T) (string, func(...string) string) {
@@ -279,7 +281,7 @@ func TestHistoryOrderingAndPaging(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, order := range []string{"", "date", "topo"} {
+	for _, order := range append([]string{""}, historyorder.Values()...) {
 		q := Query{Tips: []string{merge}, Order: order, Limit: 100}
 		all, err := r.History(context.Background(), q)
 		if err != nil || len(all) != 6 {

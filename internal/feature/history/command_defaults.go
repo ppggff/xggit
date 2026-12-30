@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"strconv"
 	"xggit/internal/gitread"
+	"xggit/internal/historyorder"
 	"xggit/internal/historyread"
 )
 
@@ -24,10 +25,10 @@ func ScopeDefaults(v map[string]string, branch string, refs []gitread.Ref) {
 	}
 }
 func OrderDefault(s State) string {
-	if s.Criteria().Order == "topo" {
-		return "topo"
+	if choice, ok := historyorder.Lookup(s.Criteria().Order); ok {
+		return choice.Value
 	}
-	return "date"
+	return historyorder.Default
 }
 
 func FileDefaults(v map[string]string, onlyFile, follow bool) {

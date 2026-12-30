@@ -108,7 +108,7 @@ func (in Source) Rows(order RefOrder) ([]Row, State) {
 
 	// Sorted refs are contiguous by branch, remote name and tag group.
 	// Count a whole closed unfiltered group without allocating its leaves.
-	all := filter == "" && in.State.Scope() == "全部"
+	all := filter == "" && in.State.Scope() == All
 	for refs.Len() > 0 {
 		first := refs.At(0)
 		group := refname.Group(first)

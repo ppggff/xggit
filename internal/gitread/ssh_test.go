@@ -292,6 +292,11 @@ func TestSSHTransportOwnerCancellationIsSynchronous(t *testing.T) {
 	}
 	directory := transport.directory
 	defer os.RemoveAll(directory)
+	parent, cancel := context.WithCancel(t.Context())
+	cancel()
+	if err := transport.commandContext(parent).Err(); !errors.Is(err, context.Canceled) {
+		t.Fatal("already canceled parent left a command runnable", err)
+	}
 	// Exercise shutdown without control-command latency hiding an async race.
 	transport.directory = ""
 	cmd := sshCommand(context.Background(), cfg, remoteRequest{Op: "git", Args: []string{"--version"}})

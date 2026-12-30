@@ -3,6 +3,7 @@ package history
 import (
 	"xggit/internal/cmdexec"
 	"xggit/internal/gitread"
+	"xggit/internal/historyorder"
 	"xggit/internal/historyview"
 	"xggit/internal/searchterm"
 )
@@ -78,6 +79,11 @@ func (controls Controls) SearchCommands(v *historyview.Values, timeline State, s
 	v.CloseFilters = controls.Control(controls.Text("关闭筛选条"), "close", "layout.panel", MenuInput{Panel: "filters", Visible: cmdexec.Bool(false)}, false, false)
 	v.OnlyFileControl = controls.Control(controls.Text("详情仅看此文件"), "", "file.history.configure", MenuInput{OnlyFile: cmdexec.Bool(!v.OnlyFile)}, false, v.OnlyFile)
 	v.FollowControl = controls.Control(controls.Text("追溯改名前的历史"), "", "file.history.configure", MenuInput{Follow: cmdexec.Bool(!timeline.Follow())}, false, timeline.Follow())
-	v.More = []historyview.MenuItem{controls.Item(controls.Text("日期优先（保持父子顺序）"), "history.order", MenuInput{Sort: "date"}, false, timeline.Criteria().Order != "topo"), controls.Item(controls.Text("拓扑分组（连续展示支线）"), "history.order", MenuInput{Sort: "topo"}, false, timeline.Criteria().Order == "topo"), {Separator: true}, controls.Item(controls.Text("路径与日期…"), "layout.panel", MenuInput{Panel: "filters", Visible: cmdexec.Bool(!timeline.FiltersOpen())}, false, timeline.FiltersOpen()), controls.Item(controls.Text("清除历史条件"), "history.filters.clear", MenuInput{}, false, false)}
+	orders, selected := historyorder.Choices(), OrderDefault(timeline)
+	v.More = make([]historyview.MenuItem, 0, len(orders)+3)
+	for _, order := range orders {
+		v.More = append(v.More, controls.Item(controls.Text(order.Label), "history.order", MenuInput{Sort: order.Value}, false, order.Value == selected))
+	}
+	v.More = append(v.More, historyview.MenuItem{Separator: true}, controls.Item(controls.Text("路径与日期…"), "layout.panel", MenuInput{Panel: "filters", Visible: cmdexec.Bool(!timeline.FiltersOpen())}, false, timeline.FiltersOpen()), controls.Item(controls.Text("清除历史条件"), "history.filters.clear", MenuInput{}, false, false))
 	v.ResultMenu = controls.ResultMenu(status)
 }

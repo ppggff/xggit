@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 	"xggit/internal/gitread"
+	"xggit/internal/historyorder"
 	"xggit/internal/historyread"
 	"xggit/internal/pagekind"
 	"xggit/internal/searchread"
@@ -73,7 +74,7 @@ func CanonicalQuery(q gitread.Query) gitread.Query {
 		q.Kind = "提交"
 	}
 	if q.Order == "" {
-		q.Order = "date"
+		q.Order = historyorder.Default
 	}
 	slices.Sort(q.Tips)
 	q.Tips = slices.Compact(q.Tips)
@@ -174,7 +175,10 @@ func validRecentHistoryPath(p string) bool {
 	return !strings.ContainsRune(p, 0) && !path.IsAbs(p) && p != ".." && !strings.HasPrefix(path.Clean(p), "../")
 }
 func ValidHistoryQuery(q *gitread.Query) bool {
-	if q == nil || len(q.Tips) == 0 || q.Skip != 0 || q.Limit != 0 || q.Order != "date" && q.Order != "topo" {
+	if q == nil || len(q.Tips) == 0 || q.Skip != 0 || q.Limit != 0 {
+		return false
+	}
+	if _, ok := historyorder.Lookup(q.Order); !ok {
 		return false
 	}
 	if !q.ValidSearch() {

@@ -52,14 +52,14 @@ func (p Projection) controls(v navigationview.Sidebar, in Appearance, text func(
 	v.Cursor, v.AllClosed = -1, p.AllCollapsed()
 	v.Reading = navigationview.Reading{Position: in.Reading.Position(), Version: in.Reading.Version()}
 	v.RevealSerial, v.RevealIndex = in.Reading.Serial(), in.Reading.Index()
-	for _, sort := range []string{"名称", "最近提交"} {
+	for _, sort := range baseOrders() {
 		v.Sorts = append(v.Sorts, navigationview.Choice{ID: OrderID(sort), Label: text(sort)})
 	}
-	for _, mode := range []struct{ id, label string }{{"all", "全部"}, {"references", "仅引用"}, {"selected", "选定引用"}, {"hidden", "隐藏的"}} {
+	for _, mode := range modes() {
 		v.Modes = append(v.Modes, navigationview.Choice{ID: mode.id, Label: text(mode.label)})
 	}
 	v.Empty = text("当前条件没有匹配的条目")
-	if in.State.Scope() == "隐藏的" {
+	if in.State.Scope() == Hidden {
 		v.Empty = text("没有手动隐藏的引用")
 	}
 	// The keyboard follows the first matching key. As in the original

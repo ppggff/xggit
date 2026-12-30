@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 	"xggit/internal/gitread"
+	"xggit/internal/historyorder"
 	"xggit/internal/historyread"
 	"xggit/internal/historyview"
 	"xggit/internal/navigationview"
@@ -29,6 +30,38 @@ func toolbarProbe() (Controls, map[string]MenuInput) {
 func probeField(name, value, label, placeholder string) historyview.Field {
 	return historyview.Field{Key: name, Lifetime: "frame", Value: value, Label: label, Placeholder: placeholder}
 }
+func TestHistoryOrderMenuMatchesFormAndCommand(t *testing.T) {
+	choices := historyorder.Choices()
+	var values []string
+	for _, cmd := range Feature().Commands {
+		if d := cmd.Definition(); d.ID == "history.order" {
+			values = d.Parameters[0].Enum
+		}
+	}
+	if !slices.Equal(values, historyorder.Values()) {
+		t.Fatal("history.order schema", values)
+	}
+	for _, id := range append(slices.Clone(values), "") {
+		c, seen := toolbarProbe()
+		s := linear().WithQuery(gitread.Query{Order: id})
+		v := historyview.Values{}
+		c.SearchCommands(&v, s, MenuStatus{})
+		if len(v.More) <= len(choices) || !v.More[len(choices)].Separator {
+			t.Fatal("missing history orders", v.More)
+		}
+		if id == "" {
+			id = historyorder.Default
+		}
+		for i, order := range choices {
+			item := v.More[i]
+			if !strings.HasPrefix(item.Key, "history.order/") || seen[item.Key].Sort != order.Value ||
+				item.Label != order.Label || item.Checked != (order.Value == id) || OrderDefault(s) != id {
+				t.Fatal(id, item, seen[item.Key].Sort, OrderDefault(s))
+			}
+		}
+	}
+}
+
 func TestHistoryCommandsRegisterOnlyOfferedActions(t *testing.T) {
 	c, seen := toolbarProbe()
 	c.EditBlocked = EditBlocked(false, FilterStatus{})

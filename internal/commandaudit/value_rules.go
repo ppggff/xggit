@@ -10,6 +10,7 @@ import (
 // sharedUses names the packages that features and the application share, and
 // everything each may use from other packages; nil is all of a package.
 var sharedUses = map[string]map[string][]string{
+	"historyorder": {},
 	// The palette and the sequence planner share the shape of a command, never its executor.
 	"commandschema": {"bytes": {"Equal", "NewReader", "TrimSpace"}, "encoding/json": {"Delim", "Marshal", "NewDecoder", "RawMessage", "Unmarshal"}, "fmt": {"Errorf", "Sprintf"}, "io": {"EOF"}, "slices": nil, "strings": nil, "unicode": nil, "unicode/utf8": nil},
 	// It may say what would run Git for a source, but not run it.

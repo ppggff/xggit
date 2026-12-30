@@ -17458,13 +17458,13 @@
     },
     "internal/feature/sidebar/configure.go:Configure.change": {
       "kind": "execution",
-      "digest": "b81d71e575dcb8efb94c01f37a938b815bc0fb8278b0b98494c762294d0dcef6",
-      "reason": "Returns another sidebar value and refuses arguments that do not belong together, as before. Nothing is installed."
+      "digest": "40c898719628d25af82a0d8a096123b5910a65345db1c77edaa1b54adbd52d23",
+      "reason": "从模式表反查英文值，未知值返回参数错误，只改待提交的侧栏副本。"
     },
     "internal/feature/sidebar/configure.go:Configure.changeGroup": {
       "kind": "execution",
-      "digest": "8c61ced9298b416a90ec6439c13a4bd7d37e8a03324f358cfc2913f67292a011",
-      "reason": "Returns another sidebar value and refuses arguments that do not belong together, as before. Nothing is installed."
+      "digest": "7ce5a4dd91fb640b6ea8d7d096a34c8f430c14d55cf041a889ad6b6299c22f89",
+      "reason": "只在所选分组允许的顺序中解析命令参数，保留目录与收藏能力判断。"
     },
     "internal/feature/sidebar/configure.go:Feature": {
       "kind": "execution",
@@ -17473,8 +17473,8 @@
     },
     "internal/feature/sidebar/configure.go:orderOf": {
       "kind": "execution",
-      "digest": "d55a09acaef9ecb8c00db8aaae5abcd6f0218d05c874ed601141f554ecef866b",
-      "reason": "Maps between what is saved, what the window shows and the IDs of commands. The saved texts are the same."
+      "digest": "1056fb29ff09df10c603e1927aa5de727f8d0fad4996e57fc7f72eee9139a115",
+      "reason": "只在调用方给出的有效范围内按稳定排序标识寻找显示名称。"
     },
     "internal/feature/sidebar/configure.go:prepareConfigure": {
       "kind": "execution",
@@ -17513,8 +17513,8 @@
     },
     "internal/feature/sidebar/preferences.go:KnownSort": {
       "kind": "execution",
-      "digest": "2d12a3d9ad8ea00df96e4fb3b1880e0ebc64bdf90860680dafc716bd20684beb",
-      "reason": "Maps between what is saved, what the window shows and the IDs of commands. The saved texts are the same."
+      "digest": "9b5b4d3f923a9d5930f3b84b4a83acf2d12a671dcfb6be551fc85ac186157d38",
+      "reason": "允许存档中的单一目录前缀和已声明根层顺序，未知值仍按名称显示。"
     },
     "internal/feature/sidebar/preferences.go:NewReport": {
       "kind": "execution",
@@ -17533,8 +17533,8 @@
     },
     "internal/feature/sidebar/preferences.go:State.BaseOrder": {
       "kind": "execution",
-      "digest": "dc726eeafb7ab3542f1a0c6eebc544fd404dff5a41a3a1bb9eb7ff1c0220af1e",
-      "reason": "Reads the state; a group without an order of its own follows the page as before."
+      "digest": "42cb6d9fed09daad6326685db412fdf6ee4150d2c2f5a3ebba916fed1d616edc",
+      "reason": "从已核对的存档顺序去除目录前缀，按公共排序映射返回命令标识。"
     },
     "internal/feature/sidebar/preferences.go:State.FoldersFirst": {
       "kind": "execution",
@@ -17548,13 +17548,13 @@
     },
     "internal/feature/sidebar/preferences.go:State.ModeID": {
       "kind": "execution",
-      "digest": "baf9eb361e545e8bb03f3f4875e340c00b7a0b00de1923e426c919a424ba2ff8",
-      "reason": "Reads the state; a group without an order of its own follows the page as before."
+      "digest": "2bbd1ab755d12f193c3f4210d0d3262d3d320c194be2d7f4aa165ba236ca7b9e",
+      "reason": "由当前存档模式的同一匹配结果提供稳定命令值，供查询和表单复用。"
     },
     "internal/feature/sidebar/preferences.go:State.Scope": {
       "kind": "execution",
-      "digest": "247f06433997eba3dd2b180ba50ba9fcd2a05d508f659c9af4e5c9ce9d33f38c",
-      "reason": "Reads the state; a group without an order of its own follows the page as before."
+      "digest": "d26139ac04c00f0abb04715a57420cb71d81f45a9d17c261b590b6e4155dceb2",
+      "reason": "取当前模式的存档名称供过滤与显示复用，保持缺省规则。"
     },
     "internal/feature/sidebar/preferences.go:State.sortID": {
       "kind": "execution",
@@ -17563,8 +17563,8 @@
     },
     "internal/feature/sidebar/preferences.go:State.sorted": {
       "kind": "execution",
-      "digest": "5e1f8b902fd3f8a823972e45717dabb121d40b3b4244450caf2dc5414a1e514c",
-      "reason": "Returns another value with the order and the place of the folders, which change independently. The older command IDs still name both."
+      "digest": "d3d2fdce6082b8acd46fb65c53939b1e84211e56db541cfa3fb6e26fb048bb8f",
+      "reason": "在副本上合并根层顺序和目录优先，显式布尔值优先于旧预设，非法输入不提交。"
     },
     "internal/feature/sidebar/preferences.go:isRemote": {
       "kind": "execution",
@@ -23893,8 +23893,8 @@
     },
     "internal/feature/history/commands.go:Feature": {
       "kind": "execution",
-      "digest": "5c38af71828f50e56ea1b8eae2cef2bbb4be9da3e894c7d354404928946b1673",
-      "reason": "历史登记明确选择共享结果页规则，保留原操作选择、可用性与目标类型。"
+      "digest": "3a7bb8b7e2206dfc4647b98277935a0d8bd1b61fdbcf947db563f296b4d05efa",
+      "reason": "历史排序命令从遍历表取得独立合法值，仍由 prepareHistoryOrder 接收页面目标和过滤撤销合同。"
     },
     "internal/feature/history/commands.go:selectRows": {
       "kind": "execution",
@@ -27708,8 +27708,8 @@
     },
     "internal/feature/navigator/target.go:CanonicalQuery": {
       "kind": "execution",
-      "digest": "dc3845e0d600dca40efb2b56a7a1cfbb8a4bb80ee483a2b81e78d1f5d9e814db",
-      "reason": "复制查询后清除分页，为空分类和次序补默认值，对提示、精确集合和筛选项排序去重。"
+      "digest": "c919d39c95082357257462cbcb04ff14cb2553764af1c69ef8b45eabfe05be1a",
+      "reason": "规范化查询副本时仅给空顺序补默认遍历，保持原引用与路径归一规则。"
     },
     "internal/feature/navigator/target.go:CanonicalSubset": {
       "kind": "execution",
@@ -27758,8 +27758,8 @@
     },
     "internal/feature/navigator/target.go:ValidHistoryQuery": {
       "kind": "execution",
-      "digest": "cb7efed0a4ed80a3298ab3954fb4035f636422b5d99bdc71548b183de9a47980",
-      "reason": "固定历史只接受已规范的根和选择，核对搜索类型、排序、日期及各组路径，拒绝分页目标。"
+      "digest": "af76cf510b61fdf2749d732cec1e4d23b60d17c2aba9ca4541c14da8b87eddee",
+      "reason": "最近目标必须已规范化，按声明拒绝空或未知顺序，继续核对分页、引用及路径。"
     },
     "internal/feature/navigator/target.go:validRecentHistoryPath": {
       "kind": "execution",
@@ -27938,8 +27938,8 @@
     },
     "internal/feature/sidebar/order.go:Source.Allows": {
       "kind": "execution",
-      "digest": "84af3475a89ccd0816383c9ca385703dc936afb58e828c9314a2900a27d8b687",
-      "reason": "依据当前范围、动态引用模式、隐藏和已读成员关系判断单项可见性。"
+      "digest": "7fcf79c1c7b5c3c36ba988de0fdf764fc9642f479e151903f38b60be55b810ea",
+      "reason": "用模式声明的名称判断可见性，保留引用成员、动态范围和隐藏过滤。"
     },
     "internal/feature/sidebar/order.go:Source.Bookmarks": {
       "kind": "execution",
@@ -28098,8 +28098,8 @@
     },
     "internal/feature/sidebar/rows.go:Source.Rows": {
       "kind": "execution",
-      "digest": "5ffda489b84b18a93f3cd9f432d9329e02e5112d3e6849153b703fa8db1c9d0f",
-      "reason": "侧栏行读取值句柄，空句柄按没有引用处理，沿用工作区和收藏的投影规则。"
+      "digest": "1c6dec3f0706ccde5b1a8c41ffa3d6d4766e6d2236586bc9a16dd125ff44a48a",
+      "reason": "仅在无筛选且范围为全部时走整组计数捷径，仍按原规则生成行。"
     },
     "internal/feature/sidebar/rows.go:directBranchRows": {
       "kind": "execution",
@@ -37808,8 +37808,8 @@
     },
     "internal/feature/history/command_defaults.go:OrderDefault": {
       "kind": "execution",
-      "digest": "10746195faa3f5b68610bad17fdbaca3a96ec7da37303ff51ce318f372aad22e",
-      "reason": "只为已应用的拓扑排序返回 topo，其余用日期顺序。"
+      "digest": "e616c82b6206a1e4d86479e82dbd7979d9ec918c9fe6cd282ac96dd62526d0f9",
+      "reason": "按当前页查询匹配已声明的排序，旧空值和未知值仅在表单显示时回退。"
     },
     "internal/feature/history/command_defaults.go:ScopeDefaults": {
       "kind": "execution",
@@ -37958,8 +37958,8 @@
     },
     "internal/feature/sidebar/configure.go:NormalizeForm": {
       "kind": "execution",
-      "digest": "d5ae6af17b8d782cff194f3eb75ca119e444eee12cfc410d8a43eaa6068344a4",
-      "reason": "只为根分组拆开目录优先预设，保留指定分组的独立排序。"
+      "digest": "f0ceb45a5027fc5b7f734c2c5b9c7b92db2503f32b5f98fc75cc7c9622bd2d48",
+      "reason": "只拆分根层已知的旧版目录优先预设，不把未知值变成合法排序。"
     },
     "internal/feature/theme/state.go:CommandDefaults": {
       "kind": "execution",
@@ -37998,13 +37998,13 @@
     },
     "internal/feature/sidebar/suggestions.go:SuggestModes": {
       "kind": "execution",
-      "digest": "da78aa519c6bd3f80306fbe33667108e2807aa8ce98ae3fc861b2ca36ec3aa4d",
-      "reason": "提供原表单的三个固定范围候选，未改变当前范围。"
+      "digest": "b0ecc12d654caeaf4649d6982348cc8ad0ca48d2db132075fd8bfe3bd64914c8",
+      "reason": "命令表单列出模式声明中所有标识，包括选定引用，仅传递候选。"
     },
     "internal/feature/sidebar/suggestions.go:SuggestOrders": {
       "kind": "execution",
-      "digest": "45fc17a3ddd1956c9cad8a6f4da511cbe6e4a605142e990472687a48b3bec43a",
-      "reason": "根据分组提供可用顺序，根级保持按名称和最近排序的约定。"
+      "digest": "f77a0126da970bc272d5d9cb8645cd411e0da58ba0bab888e3bff7dd12a3b856",
+      "reason": "分别枚举根层和指定分组支持的顺序，交给原候选过滤器。"
     },
     "internal/feature/palette/candidates.go:*Suggestions.FavoritePaths": {
       "kind": "execution",
@@ -43073,8 +43073,8 @@
     },
     "internal/feature/history/toolbar.go:Controls.SearchCommands": {
       "kind": "execution",
-      "digest": "e6407d7e811de2809b889ee8454ef8ec52980780a747cafcde9ff1e230bdc634",
-      "reason": "保留查询和清理模式、文件跟随、排序、筛选与导出控件的命令和可用条件。 原查找控件继续使用已登记的命令，引用模式由同一历史状态判定。"
+      "digest": "b5aa51fbdee670d1ccb53bf6e5185aaf52aa2517b37ac5a77a96dff6035612e0",
+      "reason": "按遍历表生成各项的文案、勾选和 history.order 参数，仍经原菜单注册目标，保留筛选动作。"
     },
     "internal/feature/history/toolbar.go:Controls.Toolbar": {
       "kind": "execution",
@@ -44028,8 +44028,8 @@
     },
     "internal/feature/sidebar/frame.go:Projection.controls": {
       "kind": "execution",
-      "digest": "d7b495ac0ba5c562ac4c5a0585f18571f0c64a18a55223275d8bc3bb08b27800",
-      "reason": "保留双光标语义与过滤、显示范围、列选项和恢复位置。视觉轮廓取最后一个同键行，键盘仍取第一个。 文本取自调用方绑定的语言，显示顺序及游标规则不变。"
+      "digest": "ea7ffb13281aeed18b96a8b76b1b6581719a11f80b12bafaaf9c26ffecc3d554",
+      "reason": "从根层顺序和模式声明投影侧栏选项，保留隐藏提示、阅读与键盘索引。"
     },
     "internal/feature/sidebar/membership.go:Membership.Leave": {
       "kind": "execution",
@@ -48150,6 +48150,46 @@
       "digest": "303920a922837c15f239623483433e1f8f67d3a73777aa9036914b4847781852",
       "kind": "execution",
       "reason": "只取原命令库版本或面板针对当前操作声明的对象键，不修改原生模型或请求。"
+    },
+    "internal/feature/sidebar/preferences.go:State.modeChoice": {
+      "digest": "01fcbc913af70f1181c712d69fc18c4e1669d886b13649fa9f6a397f3a7c31d8",
+      "kind": "execution",
+      "reason": "仅匹配当前侧栏保存的模式名称，未知时回退到声明中的全部模式。"
+    },
+    "internal/feature/sidebar/preferences.go:baseOrderOf": {
+      "digest": "a355ec449f4b48f23f1168fe46c2f55d5db15b3042a5f933e2b680071c41004f",
+      "kind": "execution",
+      "reason": "区分根层旧目录前缀与有效顺序，分别返回前缀标志和校验结果。"
+    },
+    "internal/feature/sidebar/preferences.go:baseOrders": {
+      "digest": "b3b230ef8e221a86ae08231ed1143454483ea399560fafa5bd4941f5d3ab8c75",
+      "kind": "execution",
+      "reason": "提供独立的根层排序名称序列，不借用任意分组的额外选项。"
+    },
+    "internal/feature/sidebar/preferences.go:modeFor": {
+      "digest": "279c119164fe780d982cee3e7c09230f7c0978b9a5c7c0c50fe2c483a9f08f69",
+      "kind": "execution",
+      "reason": "仅将已声明的侧栏模式参数映射为存档名称，保留未知标志。"
+    },
+    "internal/feature/sidebar/preferences.go:modes": {
+      "digest": "0248b689214984b5294ae33e30c7491eded559af5f2533f3c69b5a9cd28ab65d",
+      "kind": "execution",
+      "reason": "按侧栏菜单顺序声明稳定标识与原存档名称，供投影、候选及参数校验共用。"
+    },
+    "internal/historyorder/order.go:Choices": {
+      "digest": "207fcbbf6ea1bdebd87b7ed1932b8b4285b9390536ee54d515ae9eafd1f7c0c5",
+      "kind": "execution",
+      "reason": "提供独立的历史顺序清单，限定稳定值、菜单文案及对应 Git 参数。"
+    },
+    "internal/historyorder/order.go:Lookup": {
+      "digest": "7fbbeaf874a114575dc04ea86ca592aa630e8fba372a5cd69a77a42da00af56d",
+      "kind": "execution",
+      "reason": "按完整稳定标识严格匹配历史顺序，不将用户输入直接当作 Git 参数。"
+    },
+    "internal/historyorder/order.go:Values": {
+      "digest": "9b4c0552de4bd6c59fdc513a23e4f4be25ff47f2ace5a750023b59127baf6aac",
+      "kind": "execution",
+      "reason": "按菜单顺序生成独立的历史排序参数枚举，外部修改不影响下一次查询。"
     }
   },
   "commands": {

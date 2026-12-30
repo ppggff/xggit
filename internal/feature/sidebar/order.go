@@ -225,11 +225,11 @@ func (in Source) VisibleStars(xs []bookmark.Bookmark) []int {
 
 func (in Source) Allows(kind, target string) bool {
 	switch in.State.Scope() {
-	case "仅引用":
+	case References:
 		return refname.IsReference(kind) && !in.Hidden[target] && in.Membership.Allows(target)
-	case "选定引用":
+	case Selected:
 		return refname.IsReference(kind) && in.Dynamic && !in.Hidden[target] && (in.ReferenceMode == "all" || in.Included[target])
-	case "隐藏的":
+	case Hidden:
 		return refname.IsReference(kind) && in.Hidden[target]
 	default:
 		return true

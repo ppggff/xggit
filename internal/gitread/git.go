@@ -13,6 +13,8 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+
+	"xggit/internal/historyorder"
 )
 
 const MaxOutput = 32 << 20
@@ -497,13 +499,14 @@ func (r *Repo) HistoryPosition(ctx context.Context, q Query, id string) (int, er
 	return -1, nil
 }
 func historyArgs(q Query, format string, paged bool) ([]string, error) {
-	order := "--date-order"
-	if q.Order == "topo" {
-		order = "--topo-order"
-	} else if q.Order != "" && q.Order != "date" {
+	if q.Order == "" {
+		q.Order = historyorder.Default
+	}
+	order, ok := historyorder.Lookup(q.Order)
+	if !ok {
 		return nil, errors.New("未知历史排序")
 	}
-	args := []string{"log", order, "--no-show-signature", "-z", "--format=" + format}
+	args := []string{"log", order.Argument, "--no-show-signature", "-z", "--format=" + format}
 	if paged {
 		args = append(args, fmt.Sprintf("--max-count=%d", q.Limit), fmt.Sprintf("--skip=%d", max(0, q.Skip)))
 	}

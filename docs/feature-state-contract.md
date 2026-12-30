@@ -309,6 +309,8 @@ HEAD 驱动的工作区比较仍按工作树、范围、模式、路径及侧别
 
 菜单和命令面板共用 `sidebar.configure`。省略 `group` 时，`sort` 可取 `name` 或 `recent`，`foldersFirst` 为独立布尔值，未指定项保持原值。仍接受 `folders-name` 和 `folders-recent`，显式传入的 `foldersFirst` 优先。读取 `sidebarPreferences.order`、`sidebarPreferences.foldersFirst` 可分别获得两个值，`sidebarPreferences.sort` 继续返回原组合标识。回执中的 `order` 与 `foldersFirst` 对应此次设置的页面默认值或目标分组有效值。
 
+`sidebar.configure` 的 `mode` 候选与侧栏共用 `all`、`references`、`selected`、`hidden`。新页默认 `all`，当前值见 `sidebarPreferences.mode`。选择候选只编辑命令草稿，执行成功才改变本页。切换文件保留，切页和重启恢复对应页，不改变应用设置。
+
 ## 变更和文件树排序
 
 文件列表属于标签，初始过滤为空、按树显示、目录按需读取。`files.filter`、`files.scope` 和 `files.layout` 管理过滤、已加载或全部路径、树或路径列表。切换文件保留这些选择，切页使用各页的值。查 `filesView` 的 `filter`、`scope`、`layout` 和 `pending`。等待全路径时新输入立即生效，路径到达时保留该输入。清空过滤还原显式展开的目录。

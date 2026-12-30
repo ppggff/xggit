@@ -519,3 +519,47 @@ func TestPreferenceFormsJudgeTheirOwnTarget(t *testing.T) {
 		}
 	}
 }
+
+// A form must discover every mode the sidebar offers. The suggestions are
+// ranked for typing, independently of the menu's presentation order.
+func TestSidebarFormFindsEveryVisibleMode(t *testing.T) {
+	a, s, p, _ := keyboardFixture(t)
+	var modes []string
+	ui.NewTester(func(c *ui.Context) {
+		modes = modes[:0]
+		for _, m := range a.sidebarProjection(c, s).model.Values().Sidebar.Modes {
+			modes = append(modes, m.ID)
+		}
+	}, 1100, 720)
+	if !slices.Equal(modes, []string{"all", "references", "selected", "hidden"}) {
+		t.Fatal("menu order", modes)
+	}
+	for _, id := range modes {
+		result := preferenceRun(t, a, "sidebar.configure", preferenceExample{Mode: id})
+		if result.Status != "completed" || p.sidebar.ModeID() != id || a.commandFormDefaults("sidebar.configure")["mode"] != id || a.UIState().Repositories[0].SidebarPreferences.Mode != id {
+			t.Fatal("mode did not round-trip", id, result.Status, p.sidebar.ModeID())
+		}
+	}
+	openTestPanel(t, a, "commands.open", formExample{Target: "sidebar.configure"})
+	slices.Sort(modes)
+	// A complete value opens the full menu again so it can be replaced.
+	for _, text := range append([]string{"", "sel"}, modes...) {
+		want := modes
+		if text == "sel" {
+			want = []string{"selected"}
+		}
+		a.commandPanel.State = a.commandPanel.WithField("mode", text)
+		panel := projectedCommandFrame(a, false).model.Values().Panel
+		var got []string
+		for _, f := range panel.Fields {
+			if f.Name == "mode" {
+				for _, v := range f.Suggestions {
+					got = append(got, v.ID)
+				}
+			}
+		}
+		if !slices.Equal(got, want) {
+			t.Fatalf("mode %q offered %v, want %v", text, got, want)
+		}
+	}
+}

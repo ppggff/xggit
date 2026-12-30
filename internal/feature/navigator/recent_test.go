@@ -11,6 +11,7 @@ import (
 	"xggit/internal/bookmark"
 
 	"xggit/internal/gitread"
+	"xggit/internal/historyorder"
 	"xggit/internal/pagekind"
 	"xggit/internal/searchread"
 )
@@ -96,6 +97,13 @@ func TestRecentTargetCanonicalizationAndValidation(t *testing.T) {
 	q := CanonicalQuery(raw)
 	if raw.Skip != 10 || raw.Tips[0] != b || raw.Filters[0].Path != "z" || q.Skip != 0 || q.Limit != 0 || q.Kind != "提交" || q.Order != "date" || !slices.Equal(q.Tips, []string{a, b}) || len(q.Exact) != 1 || len(q.Filters) != 4 || q.Filters[1].Until != "u" || q.Filters[2].Since != "new" || !ValidHistoryQuery(&q) {
 		t.Fatal(q)
+	}
+	for _, order := range historyorder.Values() {
+		candidate := q
+		candidate.Order = order
+		if !ValidHistoryQuery(&candidate) || CanonicalQuery(candidate).Order != order {
+			t.Fatal("recent visit lost a declared order", order)
+		}
 	}
 	empty := CanonicalQuery(gitread.Query{Filters: []gitread.HistoryFilter{}, Tips: []string{}, Exact: []string{}})
 	if empty.Tips != nil || empty.Exact != nil || empty.Filters != nil {

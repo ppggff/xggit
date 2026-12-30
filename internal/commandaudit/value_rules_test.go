@@ -8,6 +8,9 @@ import (
 
 func TestValueRulesKeepToValues(t *testing.T) {
 	for _, c := range []struct{ file, source, want string }{
+		{"internal/historyorder/extra.go", `package historyorder
+import "os/exec"
+var start = exec.Command`, "value rules import authority: internal/historyorder/extra.go:os/exec"},
 		{"internal/preferences/extra.go", "package preferences\nimport \"os\"\nfunc Write() { os.WriteFile(\"x\", nil, 0600) }\n", "value rules import authority: internal/preferences/extra.go:os"},
 		{"internal/bookmark/extra.go", "package bookmark\nimport \"xggit/internal/exampleui\"\nvar _ exampleui.Action\n", "value rules import authority: internal/bookmark/extra.go"},
 		{"internal/preferences/extra.go", "package preferences\nimport . \"strings\"\nvar _ = ToLower\n", "value rules import authority: internal/preferences/extra.go:strings"},

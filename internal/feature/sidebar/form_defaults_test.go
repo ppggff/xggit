@@ -41,7 +41,7 @@ func TestFormChoicesUseTheVisibleGroupAndFolders(t *testing.T) {
 	}
 	ids = nil
 	SuggestModes(func(v ...string) { ids = v })
-	if !slices.Equal(ids, []string{"all", "references", "hidden"}) {
+	if !slices.Equal(ids, []string{"all", "references", "selected", "hidden"}) {
 		t.Fatal(ids)
 	}
 	ids = nil
