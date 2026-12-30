@@ -86,80 +86,115 @@ func ReportUsage(ctx context.Context, d Discovery, v UsageEvent) {
 	_, _ = call(ctx, d, Request{Method: "cli.usage", Local: true, Protocol: d.Version, Instance: d.Instance, Run: d.Run, Arguments: b})
 }
 
-type usageLog struct {
-	feedbackEpoch string
-	feedback      []Feedback
-	feedbackSeen  map[feedbackKey]struct{}
-	mu            sync.Mutex
-	closed        bool
+// The two collections have independent lifetimes. A new epoch discards only
+// the data owned by the previous one. Neither epoch is part of a user report.
+type reportPeriods struct {
 	epoch         string
-	entries       []UsageEvent
-	total         int
-	revision      uint64
+	feedbackEpoch string
 }
 
-func (l *usageLog) stop() {
-	l.revision++
-	l.feedbackEpoch = ""
-	l.feedback = nil
-	l.feedbackSeen = nil
-	l.epoch = ""
-	l.entries = nil
-	l.total = 0
+type usageLog struct {
+	reportPeriods
+	feedback     []Feedback
+	feedbackSeen map[feedbackKey]struct{}
+	mu           sync.Mutex
+	closed       bool
+	unpublished  bool
+	entries      []UsageEvent
+	total        int
+	revision     uint64
 }
 
-func (s *Server) SetUsageRecording(enabled bool) error {
-	l := &s.usage
-	l.mu.Lock()
-	defer l.mu.Unlock()
-	return s.configureReports(enabled, l.feedbackEpoch != "", false)
-}
+func (l *usageLog) stop() { l.install(reportPeriods{}) }
 
-// Preserve the running endpoint and the other collection's independent epoch.
-func (s *Server) ConfigureReports(usage, feedback, clear bool) error {
-	s.usage.mu.Lock()
-	defer s.usage.mu.Unlock()
-	return s.configureReports(usage, feedback, clear)
-}
-func (s *Server) configureReports(usage, feedback, clear bool) error {
-	l := &s.usage
-	if l.closed || s.info.Version != CLIProtocol {
-		return errors.New("CLI connection unavailable")
+// Called under mu. Replacing both periods never walks the discarded feedback.
+func (l *usageLog) install(next reportPeriods) {
+	if next.feedbackEpoch != l.feedbackEpoch {
+		l.feedback = nil
+		l.feedbackSeen = nil
 	}
-	if !clear && usage == (l.epoch != "") && feedback == (l.feedbackEpoch != "") {
-		return nil
-	}
-	l.revision++
-	d := s.info
-	if !usage || clear {
-		l.epoch = ""
+	if l.epoch != "" && next.epoch != l.epoch {
 		l.entries = nil
 		l.total = 0
 		for i := range l.feedback {
 			l.feedback[i].CallID = ""
 		}
 	}
-	if !feedback || clear {
-		l.feedbackEpoch = ""
-		l.feedback = nil
-		l.feedbackSeen = nil
+	l.reportPeriods = next
+	l.revision++
+}
+
+func (s *Server) SetUsageRecording(enabled bool) error {
+	l := &s.usage
+	l.mu.Lock()
+	err := s.configureReports(enabled, l.feedbackEpoch != "", false)
+	l.mu.Unlock()
+	return err
+}
+
+// Clear rotates the current periods without changing consent. A configuration
+// change can revoke collection even if the endpoint cannot be updated.
+func (s *Server) ConfigureReports(usage, feedback, clear bool) error {
+	s.usage.mu.Lock()
+	err := s.configureReports(usage, feedback, clear)
+	s.usage.mu.Unlock()
+	return err
+}
+
+func (s *Server) configureReports(usage, feedback, clear bool) error {
+	l := &s.usage
+	if l.closed || s.info.Version != CLIProtocol {
+		return errors.New("CLI connection unavailable")
 	}
-	d.UsageEpoch, d.FeedbackEpoch = l.epoch, l.feedbackEpoch
-	if usage && d.UsageEpoch == "" {
-		d.UsageEpoch = randomToken(16)
+	same := usage == (l.epoch != "") && feedback == (l.feedbackEpoch != "")
+	if clear && !same {
+		return errors.New("CLI report settings changed")
 	}
-	if feedback && d.FeedbackEpoch == "" {
-		d.FeedbackEpoch = randomToken(16)
+	if !clear && same && !l.unpublished {
+		return nil
 	}
+	return l.configure(usage, feedback, clear, s.publishPeriods)
+}
+
+// Configure and incoming reports share the lock through publication. A failed
+// clear leaves the original records, deduplication set and revision intact.
+func (l *usageLog) configure(usage, feedback, clear bool, publish func(reportPeriods) error) error {
+	retained := l.reportPeriods
+	if !usage {
+		retained.epoch = ""
+	}
+	if !feedback {
+		retained.feedbackEpoch = ""
+	}
+	next := retained
+	if usage && (clear || next.epoch == "") {
+		next.epoch = randomToken(16)
+	}
+	if feedback && (clear || next.feedbackEpoch == "") {
+		next.feedbackEpoch = randomToken(16)
+	}
+	if err := publish(next); err != nil {
+		if retained != l.reportPeriods {
+			l.install(retained)
+			l.unpublished = true // Retry publication even if consent is unchanged.
+		}
+		return err
+	}
+	if next != l.reportPeriods {
+		l.install(next)
+	}
+	l.unpublished = false
+	return nil
+}
+
+func (s *Server) publishPeriods(next reportPeriods) error {
+	d := s.info
+	d.UsageEpoch, d.FeedbackEpoch = next.epoch, next.feedbackEpoch
 	current, err := ReadDiscoveryFile(s.file)
 	if err != nil || current.Token != d.Token {
 		return errors.New("CLI connection changed")
 	}
-	if err := publishDiscovery(s.file, d); err != nil {
-		return err
-	}
-	l.epoch, l.feedbackEpoch = d.UsageEpoch, d.FeedbackEpoch
-	return nil
+	return publishDiscovery(s.file, d)
 }
 
 func (s *Server) recordUsage(raw json.RawMessage) Response {

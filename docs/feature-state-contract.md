@@ -379,6 +379,7 @@ HEAD 驱动的工作区比较仍按工作树、范围、模式、路径及侧别
 
 - `cliFeedback` 是应用偏好，默认关闭。`settings.edit` 修改草稿，`settings.apply` 保存后独立于 `cliUsageRecording` 生效。切仓、切页、换文件不改变开关，恢复草稿不启用，重启按已保存选择开启空的接收时段。仅反馈开启时不产生调用记录。
 - `automation.status` 及 `ui.state.automation` 提供 `feedbackEnabled`、`feedbackActive`、`feedbackCount` 和 `reportVisible`。本机「设置 → 命令行与自动化」用 `automation.report kind=show|hide|clear`。只有展开时允许清空，清空两类数据并更新收集代次，开关不变。预览只在当前设置会话的连接分类显示，不持久化、不重放。`clipboard.copy kind=cli-usage` 可复制两类数据，原始文字不进入命令回执。
+- `automation.report` 清空失败不产生已清空的回执。已接收的内容、去重记录、预览、收集时段和报告版本保持不变，原设置会话可重试。关闭某项时仍立即停收并清除该项，关联的旧调用标识随调用记录清除。配置同步可以重试未能发布的关闭状态。沿用原有查询、默认值与会话归属，无新增偏好或存档字段。
 - `feedback send` 提交的主动反馈按问题去重，不设条数上限，`status` 只返回 `feedback.enabled/localOnly/help`。关闭接收清除反馈，关闭调用记录清除自动记录及反馈中的 `callId`，停用连接或退出清除两者。客户端不能读取和清空记录。已复制文本仍由系统剪贴板管理。
 
 ### 文件批量、字节范围和行内续读

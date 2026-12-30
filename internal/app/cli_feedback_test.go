@@ -2,6 +2,7 @@ package app
 
 import (
 	"encoding/json"
+	"os"
 	"strings"
 	"testing"
 	"xggit/internal/feature/workspace"
@@ -12,6 +13,59 @@ import (
 
 	"github.com/egoist/mygo/ui"
 )
+
+func TestReportClearFailureKeepsPreviewAndCollection(t *testing.T) {
+	a, _, _ := collaborationFixture(t)
+	a.uiPost = func(f func()) { f() }
+	t.Cleanup(func() { a.automation.server.Close() })
+	open := func() {
+		auxiliaryRun(t, a, "settings.open", cmdexec.Empty{})
+		submitSettings(a, settings.Edit{Category: "connection"})
+	}
+	open()
+	auxiliaryRun(t, a, "settings.edit", settingExample{Fields: []cmdexec.FormField{
+		{Name: "automationEnabled", Value: "true"}, {Name: "cliFeedback", Value: "true"},
+	}})
+	auxiliaryRun(t, a, "settings.apply", cmdexec.Empty{})
+	open()
+	id, _ := a.cliInstance()
+	send := func(message string) {
+		t.Helper()
+		if _, err := automation.SendFeedback(t.Context(), automationDirectory(), id, automation.Feedback{Kind: "missing", Problem: message}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	send("first question")
+	auxiliaryRun(t, a, "automation.report", actionExample{Kind: "show"})
+	s := a.automation.server
+	rev := s.ReportRevision()
+	file := automation.DiscoveryPath(automationDirectory())
+	if err := os.Rename(file, file+".held"); err != nil {
+		t.Fatal(err)
+	}
+	clear := func() cmdexec.Result {
+		return a.ExecuteUICommand(a.pageCommandRequest("automation.report", `{"kind":"clear"}`))
+	}
+	failed := clear()
+	if err := os.Rename(file+".held", file); err != nil {
+		t.Fatal(err)
+	}
+	if failed.Status != "failed" || failed.Error == nil || len(failed.Receipts) != 0 {
+		t.Fatal("failed clear reported an effect", failed.Status)
+	}
+	if v := a.automationState(); !v.ReportVisible || !v.FeedbackActive || !v.FeedbackEnabled || v.FeedbackCount != 1 ||
+		s.ReportRevision() != rev || !strings.Contains(a.cliReportPreview(), "first question") {
+		t.Fatal("failed clear changed the live report", v.ReportVisible, v.FeedbackActive, v.FeedbackCount)
+	}
+	send("second question")
+	if len(s.UsageReport().Feedback) != 2 {
+		t.Fatal("restored endpoint lost its collection period")
+	}
+	done := clear()
+	if v := a.automationState(); done.Status != "completed" || len(done.Receipts) != 1 || v.ReportVisible || !v.FeedbackActive || v.FeedbackCount != 0 {
+		t.Fatal("failed to retry clear", done.Status, len(done.Receipts))
+	}
+}
 
 func TestCLIFeedbackSettingsAndLocalReport(t *testing.T) {
 	for _, tc := range []struct{ lang, button, hide, copy, clear, note string }{

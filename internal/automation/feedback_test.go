@@ -2,9 +2,113 @@ package automation
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
+	"os"
+	"reflect"
 	"testing"
 )
+
+func TestReportPublicationFailureRespectsCollectionLifetimes(t *testing.T) {
+	original := reportPeriods{epoch: "usage", feedbackEpoch: "feedback"}
+	log := usageLog{
+		reportPeriods: original, entries: []UsageEvent{{CallID: "linked"}}, total: UsageLimit + 1,
+		feedback: []Feedback{{CallID: "linked", Problem: "first"}}, feedbackSeen: map[feedbackKey]struct{}{{problem: "first"}: {}},
+	}
+	refused := errors.New("cannot publish")
+	var offered reportPeriods
+	fail := func(p reportPeriods) error { offered = p; return refused }
+	retry := func(p reportPeriods) error { offered = p; return nil }
+	if err := log.configure(true, true, true, fail); !errors.Is(err, refused) || offered.epoch == original.epoch || offered.feedbackEpoch == original.feedbackEpoch {
+		t.Fatal("clear did not try to replace both periods")
+	}
+	if log.reportPeriods != original || log.revision != 0 || len(log.entries) != 1 || log.total != UsageLimit+1 ||
+		len(log.feedbackSeen) != 1 || len(log.feedback) != 1 || log.feedback[0].CallID != "linked" {
+		t.Fatal("publication failure partially cleared the report")
+	}
+	if err := log.configure(false, true, false, fail); !errors.Is(err, refused) || log.epoch != "" || log.feedbackEpoch != original.feedbackEpoch ||
+		log.total != 0 || len(log.entries) != 0 || len(log.feedbackSeen) != 1 || len(log.feedback) != 1 || log.feedback[0].CallID != "" || log.revision != 1 {
+		t.Fatal("revoking usage must remove only calls and their links")
+	}
+	offered = reportPeriods{}
+	if err := log.configure(false, true, false, retry); err != nil || offered != log.reportPeriods || log.unpublished || log.revision != 1 {
+		t.Fatal("retry must publish the retained period without replacing it")
+	}
+	if err := log.configure(true, false, false, fail); !errors.Is(err, refused) || log.reportPeriods != (reportPeriods{}) || len(log.feedback) != 0 || log.feedbackSeen != nil {
+		t.Fatal("failed switch started usage or retained revoked feedback")
+	}
+}
+
+func TestReportRevocationRetriesUnpublishedPeriods(t *testing.T) {
+	dir := t.TempDir()
+	s, err := StartCLI(dir, "aaaa0000-0000-4000-8000-000000000001", "run", testQuery)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	if err := s.SetUsageRecording(true); err != nil {
+		t.Fatal(err)
+	}
+	file := DiscoveryPath(dir)
+	// A failed opt-out stops the live collector immediately. The same options
+	// must still republish when the original endpoint becomes available.
+	if err := os.Rename(file, file+".held"); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SetUsageRecording(false); err == nil {
+		t.Fatal("missing endpoint")
+	}
+	if on, n := s.UsageState(); on || n != 0 {
+		t.Fatal("revoked collector remained live")
+	}
+	if err := os.Rename(file+".held", file); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SetUsageRecording(false); err != nil {
+		t.Fatal(err)
+	}
+	if current, err := ReadDiscoveryFile(file); err != nil || current.UsageEpoch != "" {
+		t.Fatal("revocation was not published on retry")
+	}
+}
+
+func TestReportClearCannotReenableOrReplaceAnotherListener(t *testing.T) {
+	dir := t.TempDir()
+	const instance = "aaaa0000-0000-4000-8000-000000000001"
+	s, err := StartCLI(dir, instance, "first", testQuery)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	if err := s.SetUsageRecording(true); err != nil {
+		t.Fatal(err)
+	}
+	file := DiscoveryPath(dir)
+	d, err := ReadDiscoveryFile(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ReportUsage(t.Context(), d, UsageEvent{Command: "status", Result: "ok"})
+	before, rev := s.UsageReport(), s.ReportRevision()
+	if len(before.Entries) != 1 || s.ConfigureReports(true, true, true) == nil || s.ReportRevision() != rev {
+		t.Fatal("stale clear changed the collection settings")
+	}
+	other, err := StartCLI(dir, instance, "second", testQuery)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer other.Close()
+	if err := s.ConfigureReports(true, false, true); err == nil || !reflect.DeepEqual(before, s.UsageReport()) || s.ReportRevision() != rev {
+		t.Fatal("old listener changed its report")
+	}
+	if now, err := ReadDiscoveryFile(file); err != nil || now.Run != "second" {
+		t.Fatal("replaced the new listener")
+	}
+	s.Close()
+	if s.SetUsageRecording(true) == nil {
+		t.Fatal("closed listener restarted recording")
+	}
+}
 
 func TestFeedbackRetentionAndEpochs(t *testing.T) {
 	dir := t.TempDir()
