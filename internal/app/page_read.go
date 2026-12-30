@@ -9,6 +9,7 @@ import (
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature"
+	"xggit/internal/feature/pages"
 	"xggit/internal/gitread"
 )
 
@@ -39,12 +40,36 @@ type pageReadResult struct {
 }
 
 func (a *App) newPageRead(s *session, p *page, slot *cmdexec.Slot, e *cmdexec.Execution) pageRead {
-	return pageRead{owner: s, page: p, repo: p.repo, slot: slot, guard: a.historyOwnerGuard(s, p), execution: e}
+	return pageRead{owner: s, page: p, repo: p.repo, slot: slot, guard: a.liveOpenPageGuard(s, p), execution: e}
 }
 
-// start reports whether the slot admitted the read. When it did not, another
-// read may still own the slot.
+// Only a new command chooses a Git execution environment. Restoration
+// and continuations keep the resources of their accepted parent instead.
+func (r *pageRead) bindCommand(a *App) {
+	r.resources = a.repositoryTaskResources(r.execution, r.slot, r.repo)
+}
+
+// History and detail have separate command and snapshot installation paths.
+// Authorize that choice before either path changes the page's waiting state.
+func (r *pageRead) authorized(a *App, snapshot bool, parent *cmdexec.Task) bool {
+	return r.owner != nil && r.page != nil && r.repo != nil && r.slot != nil && r.generation == 0 &&
+		pages.ReadAuthority(r.guard, snapshot, r.execution != nil, parent != nil) &&
+		r.guard.Matches(a.liveOpenPageGuard(r.owner, r.page))
+}
+
+// A continuation retains the original environment and guard. The new task
+// must win its own slot. Never retarget the completed read.
+func (r pageRead) nextPageRead(slot *cmdexec.Slot) pageRead {
+	r.slot, r.generation, r.task = slot, 0, nil
+	return r
+}
+
+// start reports whether the scheduler accepted the read. Rejection must
+// leave the existing owner of the slot alone.
 func (r *pageRead) start(a *App, parent *cmdexec.Task, location, operation string, work func(context.Context) (func(), error)) bool {
+	if r.slot == nil || r.generation != 0 || r.guard.PageIncarnation == 0 {
+		return false
+	}
 	previous := r.slot.Seq
 	a.runTask(r.execution, parent, r.slot, location, operation, r.resources, cmdkernel.DiscardCanceledRead, work)
 	if r.slot.Seq == previous {
@@ -54,17 +79,45 @@ func (r *pageRead) start(a *App, parent *cmdexec.Task, location, operation strin
 	return true
 }
 
-// current reports whether the page, command, task and binding are still the
-// ones this read started with. The caller adds what its own target needs.
-func (r *pageRead) current(a *App) bool {
-	return !a.closing && r.owner != nil && r.page != nil && r.resources.binding != nil && r.generation != 0 && (r.execution == nil) == (r.task == nil) &&
-		r.slot.Seq == r.generation && r.guard.Matches(a.liveOpenPageGuard(r.owner, r.page)) &&
-		a.commands.active == r.execution && a.commands.activeTask == r.task && a.taskBinding == r.resources.binding
+// The accepted restoration may resolve to a linked worktree. Keep the
+// execution, task, page incarnation, source epoch and original read intact.
+// Only the handoff to the content reader sees the confirmed repository.
+func (r pageRead) restoredWorktree(a *App) *pageRead {
+	r.repo = r.page.repo
+	r.guard.Owner = a.historyOwner(r.owner, r.page)
+	return &r
 }
 
-// discard reports whether the slot still belonged to this read.
+// An already known shallow boundary reports its notice synchronously on
+// the original caller's task, or on the command itself at the root.
+func (r *pageRead) inlineDetail(parent *cmdexec.Task) {
+	r.generation, r.task = r.slot.Seq, parent
+}
+
+// A superseded callback must not even cancel its replacement.
+func (r *pageRead) ownsSlot() bool {
+	return r.slot != nil && r.generation != 0 && r.slot.Seq == r.generation
+}
+
+func (r *pageRead) ownsPage(a *App) bool {
+	return !a.closing && r.owner != nil && r.page != nil && r.guard.PageIncarnation != 0 && r.ownsSlot() &&
+		r.guard.Matches(a.liveOpenPageGuard(r.owner, r.page)) &&
+		a.commands.active == r.execution && a.commands.activeTask == r.task
+}
+
+func (r *pageRead) bound(a *App) bool {
+	return r.resources.binding != nil && a.taskBinding == r.resources.binding &&
+		(r.execution == nil) == (r.task == nil)
+}
+
+// current checks the original page and completion context. Each reader
+// still validates its own immutable target before publishing.
+func (r *pageRead) current(a *App) bool {
+	return r.ownsPage(a) && r.bound(a)
+}
+
 func (r *pageRead) discard() bool {
-	if r.generation == 0 || r.slot.Seq != r.generation {
+	if !r.ownsSlot() {
 		return false
 	}
 	r.slot.Invalidate("canceled")

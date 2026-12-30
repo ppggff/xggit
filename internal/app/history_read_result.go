@@ -11,7 +11,6 @@ import (
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature"
 	"xggit/internal/feature/history"
-	"xggit/internal/feature/pages"
 	"xggit/internal/feature/search"
 	"xggit/internal/gitread"
 	"xggit/internal/historyread"
@@ -23,15 +22,8 @@ import (
 )
 
 type historyReadPlan struct {
+	pageRead
 	external            *externalPageRead
-	owner               *session
-	page                *page
-	repo                *gitread.Repo
-	guard               cmdkernel.Guard
-	execution           *cmdexec.Execution
-	task                *cmdexec.Task
-	resources           taskResources
-	generation          uint64
 	snapshot, installed bool
 	saved               *savedPage
 	window              history.PreparedWindow
@@ -60,8 +52,8 @@ func (a *App) prepareHistoryRead(s *session, p *page, execution *cmdexec.Executi
 	if h == nil || s == nil || p.repo == nil {
 		return nil, fmt.Errorf("历史读取缺少已安装原页面")
 	}
-	guard := a.liveOpenPageGuard(s, p)
-	if guard.PageIncarnation == 0 {
+	read := a.newPageRead(s, p, p.primaryReadSlot(), execution)
+	if read.guard.PageIncarnation == 0 {
 		return nil, fmt.Errorf("历史读取缺少已安装原页面")
 	}
 	if p.restorePending() {
@@ -96,7 +88,6 @@ func (a *App) prepareHistoryRead(s *session, p *page, execution *cmdexec.Executi
 	}
 	window := p.timeline.PrepareWindow(input, p.repo, s.refs, s.worktrees)
 	intent := makeSearchRecord(s, p, window.Request.Query, false)
-	r := p.repo
 	window.SelectedID, window.RestoredCommit = p.CommitID(), p.Commit()
 	if window.StopDetail() {
 		stopHistoryDetailReads(p)
@@ -105,7 +96,7 @@ func (a *App) prepareHistoryRead(s *session, p *page, execution *cmdexec.Executi
 		saved = nil
 		p.clearPrimaryTarget()
 	}
-	return &historyReadPlan{owner: s, page: p, repo: r, guard: guard, execution: execution, saved: saved,
+	return &historyReadPlan{pageRead: read, saved: saved,
 		window: window, recordValue: intent}, nil
 }
 
@@ -147,7 +138,7 @@ func (a *App) readRepositoryHistory(origin *repositorySnapshotRead, s *session, 
 	a.beginHistoryRead(plan, nil)
 }
 func (a *App) beginHistoryRead(plan *historyReadPlan, parent *cmdexec.Task) {
-	if plan == nil || plan.owner == nil || plan.page == nil || plan.repo == nil || !pages.ReadAuthority(plan.guard, plan.snapshot, plan.execution != nil, parent != nil) || plan.resources.binding == nil && plan.resources.err == nil {
+	if plan == nil || !plan.authorized(a, plan.snapshot, parent) || plan.resources.binding == nil && plan.resources.err == nil {
 		a.reportError("历史读取缺少执行或快照发布合同")
 		return
 	}
@@ -186,8 +177,7 @@ func (a *App) beginHistoryRead(plan *historyReadPlan, parent *cmdexec.Task) {
 	plan.window.Request.Previous = worker.Previous()
 	p.filterProgress = worker.Progress()
 
-	previous := p.primaryJob.Seq
-	a.runTask(plan.execution, parent, p.primaryReadSlot(), plan.repo.Location(), "load-history", plan.resources, cmdkernel.DiscardCanceledRead, func(ctx context.Context) (func(), error) {
+	if !plan.start(a, parent, plan.repo.Location(), "load-history", func(ctx context.Context) (func(), error) {
 		data, next, remembered, err := worker.Load(ctx)
 		result := historyReadResult{data: data, failure: err, next: next, loadedFilter: remembered}
 		return func() {
@@ -198,9 +188,9 @@ func (a *App) beginHistoryRead(plan *historyReadPlan, parent *cmdexec.Task) {
 				published = a.publishCommandHistoryResult(plan, result)
 			}
 			p.endPrimary(plan.generation)
-			if history.ContinueWindow(next, published, plan.installed, err) {
-				fill := *plan
-				fill.installed, fill.saved, fill.queryAttempt = false, nil, history.QueryAttempt{}
+			if history.ContinueWindow(next, published, plan.installed, err) && plan.current(a) {
+				fill := historyReadPlan{pageRead: plan.nextPageRead(p.primaryReadSlot()), external: plan.external,
+					snapshot: plan.snapshot, recordValue: plan.recordValue}
 				fill.window = plan.window.Expanded(next, windows != nil, plan.repo.Endpoint.Host != "", p.CommitID(), p.timeline.Selected().Revision())
 				a.beginHistoryRead(&fill, plan.task)
 			}
@@ -214,11 +204,9 @@ func (a *App) beginHistoryRead(plan *historyReadPlan, parent *cmdexec.Task) {
 				}
 			}
 		}, err
-	})
-	if p.primaryJob.Seq == previous {
-		return // Not admitted: another read may still own the job.
+	}) {
+		return
 	}
-	plan.generation, plan.task = p.primaryJob.Seq, p.primaryJob.Command
 	if start.TrackQuery(p.primaryJob.Busy, plan.window.Refresh) {
 		plan.queryAttempt = beginQuery(p, QueryFailure{Scope: &plan.window.Requested, Kind: "history", Query: plan.window.Request.Query, All: plan.window.Request.All})
 	}
@@ -241,12 +229,10 @@ func (plan *historyReadPlan) sourceCurrent() bool {
 }
 
 func (a *App) historyReadCurrent(plan *historyReadPlan) bool {
-	if plan == nil || plan.installed || a.closing || plan.owner == nil || plan.page == nil || plan.repo == nil || plan.resources.binding == nil || plan.generation == 0 {
-		return false
-	}
-	p := plan.page
-	return a.externalPageReadCurrent(plan.external, plan.owner, p) && plan.sourceCurrent() && plan.guard.Matches(a.liveOpenPageGuard(plan.owner, p)) && p.primaryJob.Seq == plan.generation && p.primary.Owns(plan.generation) && a.commands.active == plan.execution && a.commands.activeTask == plan.task && a.taskBinding == plan.resources.binding
+	return plan != nil && !plan.installed && plan.current(a) && plan.repo != nil &&
+		plan.page.primary.Owns(plan.generation) && a.externalPageReadCurrent(plan.external, plan.owner, plan.page) && plan.sourceCurrent()
 }
+
 func (a *App) prepareHistoryInstallation(plan *historyReadPlan, result historyReadResult) historyInstallation {
 	p := plan.page
 	v := p.timeline.Arrival(plan.window.Request, result.data, history.ArrivalInput{Failed: result.failure != nil, More: plan.window.More, Replacing: plan.window.ReplaceWindow, Saved: plan.saved != nil, Staged: result.next != nil, Selected: plan.window.SelectedID, Position: p.historyViewportPosition()})
@@ -542,7 +528,7 @@ func restoreHistoryReadingAnchor(p *page, next historyInstallation) {
 }
 
 func discardHistoryRead(plan *historyReadPlan) {
-	if plan != nil && !plan.installed && plan.page != nil && plan.page.primaryJob.Seq == plan.generation {
+	if plan != nil && !plan.installed && plan.page != nil && plan.ownsSlot() {
 		plan.page.settlePrimaryRead("canceled", false, "")
 		if plan.external != nil {
 			plan.page.retryExternalRead()

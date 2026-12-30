@@ -47,7 +47,7 @@ func (a *App) loadTag(p *page, remember ...bool) {
 		return
 	}
 	plan.record = len(remember) > 0 && remember[0]
-	plan.resources = a.repositoryTaskResources(e, p.primaryReadSlot(), p.repo)
+	plan.bindCommand(a)
 	a.beginTagRead(plan, a.commands.activeTask)
 }
 

@@ -54,7 +54,8 @@ func largeRepositoryCommands(b *testing.B, r *behaviorRun) func(string, string) 
 	return func(command, args string) {
 		b.Helper()
 		result := r.a.ExecuteUICommand(r.a.pageCommandRequest(command, args))
-		for deadline := time.Now().Add(time.Minute); ; {
+		deadline := time.After(time.Minute)
+		for {
 			for len(r.queue) > 0 {
 				(<-r.queue)()
 			}
@@ -69,13 +70,13 @@ func largeRepositoryCommands(b *testing.B, r *behaviorRun) func(string, string) 
 			if !busy && result.Status != "running" && result.Status != "queued" {
 				return
 			}
-			if time.Now().After(deadline) {
-				b.Fatal(command, result.Status)
-			}
+			// Only a delivery can advance the command here. Polling while Git
+			// runs would charge repeated result snapshots to the benchmark.
 			select {
 			case fn := <-r.queue:
 				fn()
-			case <-time.After(time.Millisecond):
+			case <-deadline:
+				b.Fatal(command, result.Status)
 			}
 		}
 	}

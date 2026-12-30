@@ -2577,24 +2577,24 @@
       "reason": "H3b3a：唯一新Binding工厂拼装，不读取当前taskBinding；共享transport的实际owner保持，不创建Git任务或用户根。仅绑定入口/独立读取准备可调用。"
     },
     "internal/app/page_restore_read.go:*App.beginPageRestore": {
-      "digest": "3e7f20754072a060f15637fc1ceadfcb4f5457ceef47174072cf2c6fb6ff7aff",
+      "digest": "7701a1d3c76b3ba1f640a849a39248b9e9dad3870adec8bdf400dc94ba989f12",
       "kind": "execution",
-      "reason": "恢复读取核对资源和执行后使用页面主槽，不重放触发命令。 只读取同一主槽的保存记录并按原方式发起后续任务。 *App.beginPageRestore 仍按待确认的保存页与原任务绑定恢复，只允许原恢复入口安装种类。 恢复功能决定读取类型，输入先按原快照安装，再转换旧提交并绑定恢复请求。任务与主槽仍使用原执行、资源和代次。"
+      "reason": "普通恢复先复制存档并安装输入和原页面 ID，再绑定主读取。Blame 继续走明确分支。两者都使用已核对的资源，拒绝时不占用他人的等待。"
     },
     "internal/app/page_restore_read.go:*App.continueRestoredPageRead": {
-      "digest": "2655bf86cafcc3213ae5b16f5f22cf7757290a78ec770dbc48aa5a05d2d851e1",
+      "digest": "7f0ccc2fa52d7aec4ad7a54c237d0246ed909a38bcd00b56c61c69ad5c498e76",
       "kind": "lifecycle",
-      "reason": "仅独立工作树源码直接恢复文件，工作树比较通过常规快照详情读取重建 Git 文件身份。其它标签继续沿原恢复合同，不重放命令。 2026-12-23：去掉已不会到达的 Blame 分支，其他页面的后续读取不变。 所有权检查和结束时清除已安装仓库不变，后续读取由快照的类型查表得到。 只对已核验的实际页面类型运行一次恢复回调，完成时撤销本次安装的仓库凭据。"
+      "reason": "只按完整恢复身份启动对应内容。交接仅在本次回调中有效，失败也收回，不重放命令。"
     },
     "internal/app/page_restore_read.go:*App.installRestoredPageRead": {
-      "digest": "fc2c949746ac65fe85b96505df6f7f4ef3df35999dec6a4c07cd86b2d257ee0d",
+      "digest": "022a2c2c152ac830273471b8613e0a4fdbfc7212de4501a002dc0689ff5b5748",
       "kind": "lifecycle",
-      "reason": "页面快照已核对成功才清理原主目标，随后执行原恢复流程。 仅此页恢复通过后才能更换仓库绑定并安装提交，未重放操作。"
+      "reason": "核对成功才安装仓库、输入与提交。经验证的新工作树只交给后续内容，不能改写原始身份和原执行。"
     },
     "internal/app/page_restore_read.go:*App.pageRestoreReadCurrent": {
-      "digest": "138513d307da843cc1d09cb324d6a2726dfda6849c2c0b9bf9f534202e938c77",
+      "digest": "136b4d8592b8c35c02f8ebf832608fee90daa1fc064efdaea3ca3ada884d273c",
       "kind": "lifecycle",
-      "reason": "H17: Initial identity publication still requires the exact pending snapshot pointer in addition to the original task context; post-install checks use the distinct continuation contract. 2026-12-23：原来比较存档指针，现在要求首层槽位仍在进行本次读取，迟到或已停下的结果不发布。 仍须核对原页面的主读取代次，待恢复状态改用页面功能只读接口。"
+      "reason": "只接受持有存档、尚未交接、仍属原页面和原主任务且该页还在等待的身份读取。"
     },
     "internal/app/page_restore_read.go:*App.publishCommandPageRestore": {
       "digest": "c1b3967003b20fa2e2f4351e74a4261a0569f514e18c9b122b0d42485af2dc58",
@@ -2622,9 +2622,9 @@
       "reason": "H3b3a：从已应用来源解析独立配置并新建不可变Binding，捕获实际SourceID；配置错误保留错误，不从task环境借资源。"
     },
     "internal/app/page_restore_read.go:discardPageRestoreRead": {
-      "digest": "e3706f624f698c63a186a1e2a869a8dc1faa242a5d61b24fff03e120397460af",
+      "digest": "a20045bf01624b56b13f13a53bd0f98c20fe7041a44c204dc827efd7a14f28eb",
       "kind": "execution",
-      "reason": "恢复已过期时只失效对应的主任务结果。"
+      "reason": "恢复已过期时只失效对应的主任务结果。 过期的身份核验只能使仍属自身的主任务失效，不能重标后来的读取。"
     },
     "internal/app/page_restore_read.go:pageRestoreResultMatches": {
       "digest": "49ca150f99871ec1d87aaf5e8639a86b2b65647e035907c5a94a066c2eee00fb",
@@ -5067,19 +5067,19 @@
       "reason": "按原请求分别安装文件或补丁，文件同步详情，补丁安装独立文档和预览恢复值。 独立文件交付后只按对应的详情状态结束等待。 按原文件完成顺序安装已结算的详情状态。 先保存原生姿态，文件与产物分别安装，产物在替换模型时使用本次结果的独立内容。 依据正文请求的已核验来源安装文件或独立生成物，共用同一文件判断，不串用阅读状态。 发布新产物时废弃旧交付再恢复经过检查的预览，不带入上一个文档的光标请求。"
     },
     "internal/app/filebody_result.go:*App.prepareFileBodyRead": {
-      "digest": "16b740af310a577e4d54a291d7ec172de53feaefeca7f9251d168ef1fad4ef0b",
+      "digest": "3f64de45e9897d76202cdfd3ffad3f3eee8d7c47e1ae4c2ba0ce5fa370591c25",
       "kind": "execution",
-      "reason": "正文请求从协作宿主取得原快照，保留不可用诊断且不外借缓存。 读取计划捕获同一版本、文件和展示模式，行统计副本独立。 先核实页面和请求类型，冻结原页面守卫和正文身份后才读取评论快照。"
+      "reason": "正文请求从协作宿主取得原快照，保留不可用诊断且不外借缓存。 读取计划捕获同一版本、文件和展示模式，行统计副本独立。 先核实页面和请求类型，冻结原页面守卫和正文身份后才读取评论快照。 固定文件阅读目标时一并记录发起的命令或无命令快照，后续不能更换执行。"
     },
     "internal/app/filebody_result.go:*App.readCommandFileBody": {
-      "digest": "746f15c9c9357b57df9a4f74a78324fa647836364a3baf765d39204932790aa4",
+      "digest": "72effbaf0d0b94728471f09ba86e3b3216e02e99aaa34ad60731ee633265b574",
       "kind": "execution",
-      "reason": "命令正文缺原执行时沿原拒绝路径报告。"
+      "reason": "命令正文缺原执行时沿原拒绝路径报告。 核对生命周期或撤销权限后只把该执行传入准备，执行环境取自已绑定的文件任务。"
     },
     "internal/app/filebody_result.go:*App.readSnapshotFileBody": {
-      "digest": "78ac02db05a49e37f10592cc0aed2dcfc9f99aefc67e7d4868ef3c03331799c2",
+      "digest": "c72198f81a85b5be30ce639b39ccedaea37911c6abcc465460bcb68b56ed2583",
       "kind": "execution",
-      "reason": "快照正文只在原快照与资源检查失败时报告，未改变安装路径。"
+      "reason": "快照正文只在原快照与资源检查失败时报告，未改变安装路径。 无执行和父任务且恢复交接有效才按快照准备文件内容，使用原资源。"
     },
     "internal/app/filebody_surface_projection.go:*App.projectFileBodySurface": {
       "kind": "execution",
@@ -5090,11 +5090,6 @@
       "digest": "fc3cafabbe218d0cdf036f651d0c392a438936ff64f9a72fd369ae4fb69bebf9",
       "kind": "execution",
       "reason": "判断可否重建仅运行类型表的纯校验并比对摘要，不探测仓库。 应用只查页面清单的恢复能力，记录详情、原因与重建后目标的一致性由导航功能核验。"
-    },
-    "internal/app/page_restore_read.go:*App.pageRestoreContextCurrent": {
-      "digest": "9a11e8685bf7205e6dc3ecff5be14cf113f2df67355289937736a9698b02c24d",
-      "kind": "lifecycle",
-      "reason": "H17: Shared original page/task/Binding/generation guard applies before and after identity installation; it does not conflate the two restore phases."
     },
     "internal/app/page_restore_read.go:*App.pageRestoreContinuationCurrent": {
       "digest": "c1aa8c00f3ff6c367a3e96348b7c438bd0f6b12c935867d74b10ed4ed26fc133",
@@ -5712,9 +5707,9 @@
       "reason": "搜索结果继续使用同一加载优先级，等待及失败只体现在当前导航摘要。 搜索上下文只将槽状态值提交给加载指示，原有选择与就绪条件不变。 resultNavigationState 按显示中的结果与页面版本确定导航，仍由原命令开始文件读取。 同一次查询用同一列表和选集版本生成搜索导航，历史结果继续看可见行与可加载更多状态。 读取原任务的只读状态决定是否已有上下文，搜索结果和命令行共用同一优先级。 查询同一份已冻结的结果投影及选择码，实际页面实例仍由窗口提供。"
     },
     "internal/app/search_context_result.go:*App.searchContext": {
-      "digest": "e153022e4bd193dcb182429628d16d3275cfff8adff9a8c28bad0f8ea78a21e6",
+      "digest": "52ff5b20e6af004af5cbd15b5822a51985cdc8aa13cad447403e85edd44146eb",
       "kind": "execution",
-      "reason": "搜索上下文准备保留原页面身份和读取失败语义。 *App.searchContext 保留选中匹配和修订核验，只允许原页面的上下文交付。 未发起的命中才准备读取资源，已展示内容不再重复校验两遍。"
+      "reason": "搜索上下文准备保留原页面身份和读取失败语义。 *App.searchContext 保留选中匹配和修订核验，只允许原页面的上下文交付。 未发起的命中才准备读取资源，已展示内容不再重复校验两遍。 显式读取须先核对原执行和所选结果。由已安装页面的搜索槽绑定实际环境。"
     },
     "internal/app/search_host.go:*App.consumeSearchReport": {
       "digest": "7dc560c5f25765d5c0005a4b8937417d6b221cc691339d2b70e2ade99ee95845",
@@ -6117,9 +6112,9 @@
       "reason": "标签请求以相同主槽建立页面读取计划。 *App.prepareTagRead 仍以同类型标签页和原仓库守卫核对请求与交付。 准备与交付按同一标签目标结合原仓库和页面代次核验。"
     },
     "internal/app/tag_read_result.go:*App.loadTag": {
-      "digest": "1f0333801b5f519de4669172741d03edaffd345ed268745e2781692f4c25eadf",
+      "digest": "58bb73d344f340e2f5fcafb94cc9ffcec64a255101eec1d871974ae3afb57f2b",
       "kind": "execution",
-      "reason": "标签读取资源绑定使用目标页主任务。"
+      "reason": "标签读取资源绑定使用目标页主任务。 固定对象和页面核对后，从同一 Tag 读取取得主任务的资源与父任务。"
     },
     "internal/app/tag_read_result.go:*App.readRestoredTag": {
       "digest": "ff9deca8a39d9e027e54008010abe1eeae17a40fc6f9e85d94c6199dbb2b44fa",
@@ -6902,14 +6897,14 @@
       "reason": "H26：主题值参数在UI安装私有副本，Context.Theme可写能力不能回到Core theme/themeBase或prefs，无持久状态/回调。"
     },
     "internal/app/detail_read_result.go:*App.beginDetailRead": {
-      "digest": "986f5eca1bb9612128d604aa1c55824e1eea23e64e03d38ced884ba4dafdae2d",
+      "digest": "723f4b0b893248fd61c26ff23fb07b00293eb7185c49c0d22530d299f377be1a",
       "kind": "execution",
-      "reason": "外部读取遇到 HEAD 变化且原页面仍有效时才重新要求发现仓库。 成功启动后绑定实际代次，已结束任务只停止同次等待。 *App.beginDetailRead 在原任务生命周期中安装同一页生成的状态，实际读取与延迟清理顺序保持不变。 *App.beginDetailRead 仍绑定原页面版本、比较和侧别，后台文件输入从只读记录取得。 按详情策略复用本地合并缓存、决定浅边界同步路径和补全端点，在后台交由文件列表创建目录。仍校验读取头与原任务。 页面统一核对快照与原执行互斥。详情功能只决定绑定例外、合并续读和外部重试，实际调度、页面存活与世代检查仍在窗口。"
+      "reason": "区分快照和命令后才允许占用详情。已知浅边界随原调用返回。异步结果由原任务交付。合并路径成功发布且原上下文仍有效，才以同一选择启动独立统计任务。停止和失败只清理对应请求，保留外部重试条件。"
     },
     "internal/app/detail_read_result.go:*App.detailReadCurrent": {
-      "digest": "aaa7d3009b2a7eb1a55889b802ed9c73e2e0500716971d6640f135af68e87803",
+      "digest": "df5700f8fdd6b92798bfaea26438759e7b3e0ea40382cee6e046ca2b0a9b1e83",
       "kind": "execution",
-      "reason": "详情发布除仓库、任务、姿态和执行外还核对历史选择版本。 仍核对实际任务、代次及模式和侧别指针，不允许相同值的替代请求。 保持原仓库、比较范围、模式和待请求指针的严格匹配。"
+      "reason": "先核对原页面、任务、执行和代次。只有无需读取的浅边界根命令可以没有回调绑定。仍要求对应的选择版本、详情等待、位置、比较与外部目标。"
     },
     "internal/app/detail_read_result.go:*App.detailResultMatches": {
       "digest": "662444931d3b0ae6970126d232f376756294b9314aa41bb32101987ad55041c6",
@@ -6917,59 +6912,59 @@
       "reason": "应用提供读取绑定和当前目录键，由功能核对请求版本、文件与内容来源。 文件功能验证目录身份，原仓库、执行绑定和内容匹配仍由详情功能检查。"
     },
     "internal/app/detail_read_result.go:*App.installDetailResult": {
-      "digest": "317cd4c3a644eb0126ce84bc64a6895c308d1198865cede1908016ca4d26236b",
+      "digest": "b4330c9f711f69e0fcea96132df055a5f1411337e5eca7b36a231a2c37532695",
       "kind": "execution",
-      "reason": "详情安装按列表与嵌套正文的独立结果通知正文及目录宿主。 只在原结果提交中安装对应的详情变更，延迟清理在安装完成时基于最新值执行。 *App.installDetailResult 在原任务生命周期中安装同一页生成的状态，实际读取与延迟清理顺序保持不变。 *App.installDetailResult 在原提交中通过受限的字段组合更新页面，未放开另一个页面的结果。 按原文件路径和已挂载文档判断正文可预览性。 遵循详情交付决定和原次序安装提交、目录、文件与正文，只对本次成功请求消费等待阅读。统计更新保留当前文件和视口。 按详情功能返回的视图、选区完成和通知计划安装，保留原文件与比较交接先后顺序。"
+      "reason": "详情安装按列表与嵌套正文的独立结果通知正文及目录宿主。 只在原结果提交中安装对应的详情变更，延迟清理在安装完成时基于最新值执行。 *App.installDetailResult 在原任务生命周期中安装同一页生成的状态，实际读取与延迟清理顺序保持不变。 *App.installDetailResult 在原提交中通过受限的字段组合更新页面，未放开另一个页面的结果。 按原文件路径和已挂载文档判断正文可预览性。 遵循详情交付决定和原次序安装提交、目录、文件与正文，只对本次成功请求消费等待阅读。统计更新保留当前文件和视口。 按详情功能返回的视图、选区完成和通知计划安装，保留原文件与比较交接先后顺序。 以已获准的读取槽区分详情和统计，仍一次性安装，合并计数不改变文件选择。"
     },
     "internal/app/detail_read_result.go:*App.installSnapshotDetailResult": {
-      "digest": "bb0068a92a3593e0285fd85f1ed40b582a380114d8505108fde92a6e7d87c82d",
+      "digest": "9752322ce499774589f1b82af85f9eb40d8928216155a0ff0ce1f6c9c15837f4",
       "kind": "lifecycle",
-      "reason": "详情快照失败或输入受阻保留待刷新标记，成功才完成外部观察。 原快照完成路径只清理本次保留的阅读位置，禁止替换其他未完成请求。 未消费的位置只经同一页的安装入口替换，不能借用另一个目标。 无用户执行或任务时才安装匹配快照。外部刷新失败保持旧页，普通恢复才协调导航。"
+      "reason": "详情快照失败或输入受阻保留待刷新标记，成功才完成外部观察。 原快照完成路径只清理本次保留的阅读位置，禁止替换其他未完成请求。 未消费的位置只经同一页的安装入口替换，不能借用另一个目标。 无用户执行或任务时才安装匹配快照。外部刷新失败保持旧页，普通恢复才协调导航。 仍只允许无命令、无任务的原快照，验证失败和输入受阻只处理本次读取的状态。"
     },
     "internal/app/detail_read_result.go:*App.prepareDetailRead": {
-      "digest": "b652e13710f9400ef666fc963b0a2bcb5c2358d990370e47ea83d68635e44b10",
+      "digest": "4de2468cbe7dde122863c4f0a6afc20e9269b2a433a087da8c53cd58e05e7208",
       "kind": "execution",
-      "reason": "准备详情时停止先前的正文与目录请求后才冻结读取目标。 捕获同一模式、侧别和路径，任务准备不修改已显示数据。 *App.prepareDetailRead 仍绑定原页面版本、比较和侧别，后台文件输入从只读记录取得。 读取计划取等待模式，没有待处理请求才采用已应用值。 清理原等待任务后取得同一组模式和侧别指针，再冻结页面及列表输入。 同一比较给出是否读取成对详情和实际端点，文件功能判断整树需求。原任务停止和主页面校验仍先完成。"
+      "reason": "在已打开的原页选定详情或文件槽。停止旧任务，再冻结当前阅读和选择，切换侧别仍由详情功能核验。"
     },
     "internal/app/detail_read_result.go:*App.publishCommandDetailResult": {
-      "digest": "5d23399dda762f579d563aa3c3a84a3d6298d3df98e6b974ce99c3ef9abeeac1",
+      "digest": "b10abbd42499268d02806d02283a5ebbcbbb74fa7cb06a69328c90d3200d9627",
       "kind": "execution",
-      "reason": "命令详情结果核对失败时拒绝发布并保留诊断。 *App.publishCommandDetailResult 在原提交中通过受限的字段组合更新页面，未放开另一个页面的结果。 输入交接条件由详情功能在提交前给出，原命令或任务仍独占发布权。 核验原命令、页面和任务后，选择对应的详情效果。生命周期只在同次提交成功时更新，发布失败仍归原命令。"
+      "reason": "命令详情结果核对失败时拒绝发布并保留诊断。 *App.publishCommandDetailResult 在原提交中通过受限的字段组合更新页面，未放开另一个页面的结果。 输入交接条件由详情功能在提交前给出，原命令或任务仍独占发布权。 核验原命令、页面和任务后，选择对应的详情效果。生命周期只在同次提交成功时更新，发布失败仍归原命令。 负载不符只拒绝原槽。合格结果仍在原任务或同步根的内核回执中安装，输入交接和失败顺序不变。"
     },
     "internal/app/detail_requests.go:*App.readCommandDetail": {
-      "digest": "e84652b22679cc50e27c98fb6ea3e02caaf57f80970551a35e505c8451237b5e",
+      "digest": "d22d576a9fcc21415cf33b7e07c1903a2140fe7771a8e0b23ea0db062aff5eae",
       "kind": "execution",
-      "reason": "命令详情只能随原执行读取，缺失执行时直接报告。 显式刷新单文件和工作区比较时，把原页面快照交给原读任务。只有同一请求的发布能按已核验的文件、版本与内容恢复。"
+      "reason": "命令详情只能随原执行读取，缺失执行时直接报告。 显式刷新单文件和工作区比较时，把原页面快照交给原读任务。只有同一请求的发布能按已核验的文件、版本与内容恢复。 原生命周期、选择或撤销命令授权读取。直接复用准备阶段选定的任务和仓库绑定。"
     },
     "internal/app/detail_read_result.go:*App.readFileSide": {
-      "digest": "5c438e807abeae17fedde3b0b94952e414e7f3c70d71ea8310b529dd9d3bcc4f",
+      "digest": "b0b82e1c2730799eaf858e4a7bc1fa3a391c1095fd9d0bae324f16e492a1738e",
       "kind": "execution",
-      "reason": "确认阅读执行与原页匹配后，使用详情功能给出的侧别请求与正文槽共同准备资源。 *App.readFileSide 仍绑定原页面版本、比较和侧别，后台文件输入从只读记录取得。 详情功能拒绝缺失文件的侧别请求，宿主仍先检查原执行和页面并接回原工作槽。"
+      "reason": "仅把原执行核对过的切换意图送入详情准备。文件槽和执行环境由这份计划一起确定。"
     },
     "internal/app/detail_read_result.go:*App.readRestoredDetail": {
-      "digest": "3d3b8af0add18fbbb3d22f2fe1a742cefe21b0b2c680c5414b81f7173c5eded3",
+      "digest": "e774d9eddca1dfab4efd149f33c320ca107bc598be84055f232d7c4d2f74f3ee",
       "kind": "lifecycle",
-      "reason": "恢复详情仍在原快照或资源无效时报告失败。"
+      "reason": "恢复详情仍在原快照或资源无效时报告失败。 沿已验收的恢复交接取得资源和父任务，不借用现场侧别命令。"
     },
     "internal/app/detail_requests.go:*App.readSnapshotHistoryDetail": {
-      "digest": "4fce85386fd86a1a6e629b66e1f27e4cfbbcdead98bb7c581c33663e58cc21f1",
+      "digest": "29362d65c20a3a0393da624b52373761cc28c1a2c3dd14c28ecd43690fbe6a27",
       "kind": "lifecycle",
-      "reason": "历史详情快照请求保留原快照约束与资源错误处理。"
+      "reason": "已安装的历史快照须继续满足同一无命令任务、原来源、页面与绑定条件。沿用资源，不重放用户操作。"
     },
     "internal/app/detail_read_result.go:discardDetailRead": {
-      "digest": "4c60fef41226e99c66e6a1580ab60f4fee09056b2f5afd3257a6c1a1367934c6",
+      "digest": "4901e61526df58b315e97981d28433d96a6648131ccbf682b6ad6b5a2879f7c6",
       "kind": "execution",
-      "reason": "详情快照被废弃后仅在原代次有效时允许重试。"
+      "reason": "过期或重复交付不改替代任务。仅原槽仍归本次未安装结果时标记取消并按需保留外部刷新。"
     },
     "internal/app/history_read_result.go:*App.beginHistoryRead": {
       "kind": "execution",
-      "digest": "937c6b01a66555bac3d9ca1bc069356c209f6c4ef2ae2949e84c2dd130d0b3ce",
-      "reason": "历史提交使用不可写的请求标识，补读不继承，最终完成和取消仍只结算对应请求。 *App.beginHistoryRead 由请求时的已装页面和原代次约束历史返回，不重放选择。 核对原执行和快照合同后按功能决定准备分支缓存，应用仍持有绑定、取消任务、安装结果和后续派发权。 同一窗口提供分派、已应用查询和后续补读。原槽、执行与父任务守卫保留，快照清除写记录条件。 与详情共用原页面和来源检查。只有上一段已发布、已安装且读取成功才从原任务继续。 原执行与快照约束不变。历史功能识别扩展读取，避免无效地取消已有查找意图。"
+      "digest": "987a6dd31ba4ae93a88fd355bd0b1d20e347eba8a8668957a8452d659fbb90cd",
+      "reason": "只在原执行或无命令快照核对通过后准备读取。主任务获准后才接管等待。窗口扩展还需成功发布、已安装且上下文仍有效，保留原查询来源和父任务，重新取得代次。"
     },
     "internal/app/history_requests.go:*App.continueCommandHistoryResult": {
-      "digest": "d12ae7739ec3a5e4e955e8ba49cca367dcc9f8d026383a6abfbe4a357f863f8e",
+      "digest": "caa1d9c07a3330aaf5ca9c90badb1275ec23dd6eba7578de9febb15a3f6bb282",
       "kind": "execution",
-      "reason": "H27：成功安装后沿原根记实际搜索/页面/提交访问、继续详情；搜索补窗只调用同根正式选择，失败保真实窗口前缀。 Only the type of the recent place moved to the bookmark package. When it is recorded and what it holds have not changed. *App.continueCommandHistoryResult 用同页的版本和已读提交选择下一读取目标，交出的父列表独立。 依成功读取的后续动作处理记录、导航及详情。 将同一次读取的记录与推进顺序交给窗口决定，宿主仍要求当前原执行。"
+      "reason": "H27：成功安装后沿原根记实际搜索/页面/提交访问、继续详情；搜索补窗只调用同根正式选择，失败保真实窗口前缀。 Only the type of the recent place moved to the bookmark package. When it is recorded and what it holds have not changed. *App.continueCommandHistoryResult 用同页的版本和已读提交选择下一读取目标，交出的父列表独立。 依成功读取的后续动作处理记录、导航及详情。 将同一次读取的记录与推进顺序交给窗口决定，宿主仍要求当前原执行。 已完成的命令历史安装仍须核对原任务和页面，才允许记忆搜索、前进或继续详情。快照无此入口。"
     },
     "internal/app/history_requests.go:*App.continueSnapshotHistoryResult": {
       "digest": "bd349bb3edc6be69622f93c7e7edad7a00ca83bb0383d5e9e3f2967acf559f4a",
@@ -6982,14 +6977,14 @@
       "reason": "H27：正式历史入口转原执行具体计划；默认批量/自动加载设置保持，nil不作为恢复含义。"
     },
     "internal/app/history_requests.go:*App.historyMode": {
-      "digest": "3ea9f1015c395eb87e33ce5ea9f268e1c14587b23f20b8c3f3a32eeb413bbfad",
+      "digest": "cc6577f99a243ccb96f45073f4ca3d4b09889b11f8053cb7ab1c6ff921835b18",
       "kind": "execution",
-      "reason": "历史模式命令从主读取取得原任务身份，保留代次验证。 仅原生命周期或逆向执行可读取，仍核对当前任务。"
+      "reason": "历史模式命令从主读取取得原任务身份，保留代次验证。 仅原生命周期或逆向执行可读取，仍核对当前任务。 正式执行核对后由历史计划按原槽绑定 Git 环境，不再第二次选择仓库和任务。"
     },
     "internal/app/history_read_result.go:*App.historyReadCurrent": {
-      "digest": "9ca9869027033fbcc34dba7eb0fe26b77458ada77bdf0d675cdb2cd3f50a1a95",
+      "digest": "1b33ae2dff31b016c917fcd213c2d12073c14592f9d7b4c6e2f8e7763f95b78b",
       "kind": "execution",
-      "reason": "历史窗口交付核对冻结查询的来源与引用依赖、原页、任务、绑定及快照。 2026-12-23：原来比较存档指针，现在要求槽位仍归本次读取；目标被替换或页面重新等待恢复后，迟到结果不再发布。 必须仍由主读槽持有原代次，迟到响应不能重绑定。"
+      "reason": "统一核对页面、执行、任务、绑定和代次后，历史仍验证当前等待、来源范围、外部请求及单次安装。"
     },
     "internal/app/history_read_result.go:*App.installHistoryReading": {
       "kind": "execution",
@@ -7028,8 +7023,8 @@
     },
     "internal/app/history_read_result.go:*App.prepareHistoryRead": {
       "kind": "execution",
-      "digest": "ae4160ad6eb37715e11d31ed34197d096aa10aee5a61db521080aff60e8675e3",
-      "reason": "查询与文件入口各自决定是否记入访问，沿用更多、恢复、逆向忙碌的排除顺序。 窗口读取计划用 Query.Clone 冻结本次请求，分页与任务边界不变。 *App.prepareHistoryRead 由请求时的已装页面和原代次约束历史返回，不重放选择。 统一复制、比较和安装提交的筛选，仍通过原读取守卫发布。 从设置取得实际读取批量。 按原先的页面种类、作用域和引用资料核对提交范围，旧检查展开为等价的直接调用。 采集原命令、作用域和任务事实，读取计划由历史决定，应用仍消耗一次性意图、取消任务和绑定快照。 保留功能包的完整窗口交接，不重组条件。宿主只绑定已选提交、执行、页面及搜索访问记录。 准备窗口只取单次条数和自动加载上限，任务安装、来源核对顺序不变。 从原会话读取撤销活动，仍由历史判断本次读取是否记入逆操作。 原页面通过守卫后先取搜索控制，停止旧任务后再取重试和建页请求。同步取消回调内新登记的搜索控制留待下次读取。"
+      "digest": "461f691a46c1a2e2a2970029a206bec3ffc0fbb899ff0cb5bf3091b591f4fb49",
+      "reason": "查询与文件入口各自决定是否记入访问，沿用更多、恢复、逆向忙碌的排除顺序。 窗口读取计划用 Query.Clone 冻结本次请求，分页与任务边界不变。 *App.prepareHistoryRead 由请求时的已装页面和原代次约束历史返回，不重放选择。 统一复制、比较和安装提交的筛选，仍通过原读取守卫发布。 从设置取得实际读取批量。 按原先的页面种类、作用域和引用资料核对提交范围，旧检查展开为等价的直接调用。 采集原命令、作用域和任务事实，读取计划由历史决定，应用仍消耗一次性意图、取消任务和绑定快照。 保留功能包的完整窗口交接，不重组条件。宿主只绑定已选提交、执行、页面及搜索访问记录。 准备窗口只取单次条数和自动加载上限，任务安装、来源核对顺序不变。 从原会话读取撤销活动，仍由历史判断本次读取是否记入逆操作。 原页面通过守卫后先取搜索控制，停止旧任务后再取重试和建页请求。同步取消回调内新登记的搜索控制留待下次读取。 按已打开的主读取锁定仓库和页面，未安装或等待恢复时在消耗导航请求前拒绝。"
     },
     "internal/app/history_read_result.go:*App.publishCommandHistoryResult": {
       "digest": "9f9bbea8505eed1232c6d5892c4cfd1aa4e9a4f26cf427efc9573b5f251a1bf1",
@@ -7047,9 +7042,9 @@
       "reason": "历史恢复的缺快照和准备失败提示不改变当前列表。 恢复窗口禁用记录与自动推进，原来源、资源和任务贯穿整个读取。"
     },
     "internal/app/history_read_result.go:discardHistoryRead": {
-      "digest": "3159475b94a2317509e2b99da5a387e8a4f974f93800c688318f8e2fcf65bed2",
+      "digest": "97aa4f563d2553edfe14882007dbbd15afceccd59b3417a8a72b62c2d1868342",
       "kind": "execution",
-      "reason": "历史读取被舍弃只在代次匹配且未安装时标记外部重试。"
+      "reason": "历史读取被舍弃只在代次匹配且未安装时标记外部重试。 只结算当前仍属于该计划的主读取，过期结果不得使替代任务取消或重试。"
     },
     "internal/app/history_search.go:*App.stepHistory": {
       "digest": "6ae4fdd2b5d1e851247e10c0ccf00d9592f425532ae53e26cd1eae094fe2932c",
@@ -10068,8 +10063,8 @@
     },
     "internal/app/search_read_result.go:*App.searchText": {
       "kind": "execution",
-      "digest": "908dea57d92f66f2cabb7c99ac412b3e01adc4c3f7d2b55e1f731e83a84a10a2",
-      "reason": "文本搜索的资源继续从主任务和对应仓库取用。 *App.searchText 请求与完成共同校验原页面类型和原修订，旧结果不能发布到新搜索。 未展示且没有等待查询时不刷新，接受后采集当前姿态，保持原任务记录顺序。 在启动读取之前冻结已提交查询，在任务建立之后用该查询跟踪失败重试。恢复及刷新保持被动。"
+      "digest": "81c47509bf0280b5d03f4062bb459887b73bcfc945a8c3ea38d563ef38e2e3ba",
+      "reason": "文本搜索的资源继续从主任务和对应仓库取用。 *App.searchText 请求与完成共同校验原页面类型和原修订，旧结果不能发布到新搜索。 未展示且没有等待查询时不刷新，接受后采集当前姿态，保持原任务记录顺序。 在启动读取之前冻结已提交查询，在任务建立之后用该查询跟踪失败重试。恢复及刷新保持被动。 确认原搜索执行并冻结当前查询，由计划提供主读取的环境，保留记录与跟踪规则。"
     },
     "internal/historyread/draft.go:Draft.EditTerm": {
       "kind": "execution",
@@ -10618,8 +10613,8 @@
     },
     "internal/app/search_read_result.go:*App.publishSearchResult": {
       "kind": "execution",
-      "digest": "edc745afb55594b20243df3acc83f25ee64ba347eb78e09df468aaccb4ffa94e",
-      "reason": "搜索回执数量来自已完成的只读结果，发布顺序和错误分支不变。 搜索结果沿原发布路径使用页面读取状态。 仍先核实当前请求并由原命令发布，成功且不限子集时才保留记录。 成功发布后只保存查询功能交出的独立记录，失败、候选子集和被动读取不会新增最近搜索。"
+      "digest": "4f4524f40999103285cb56f9d290db6a6a779515e9e3ab8fd0d5f26a13abc67d",
+      "reason": "搜索回执数量来自已完成的只读结果，发布顺序和错误分支不变。 搜索结果沿原发布路径使用页面读取状态。 仍先核实当前请求并由原命令发布，成功且不限子集时才保留记录。 成功发布后只保存查询功能交出的独立记录，失败、候选子集和被动读取不会新增最近搜索。 成功发布结果并复核原任务仍有效后，匹配上下文从该任务延续，继承绑定而不借用当前运行。"
     },
     "internal/app/tag_read_result.go:*App.publishTagResult": {
       "kind": "execution",
@@ -10628,18 +10623,18 @@
     },
     "internal/app/page_read.go:*App.newPageRead": {
       "kind": "execution",
-      "digest": "71c2a1bb7887190c8eab160163c7d358c22e2e0e776571ea0048b8511d55c0d7",
-      "reason": "一次页面读取的归属、槽、守卫和执行在这里一次取定，不启动任务。"
+      "digest": "c75f4d9149ecd357938e96af81a4d71cb8313c41024711b5a493f28ca97d6d8a",
+      "reason": "只为仍在该会话的打开页面取得原始守卫。页面、来源、仓库、执行和实际任务槽一起记录。"
     },
     "internal/app/page_read.go:*pageRead.current": {
       "kind": "execution",
-      "digest": "3298a9e7d146f553ee259cfc6f06e5b0cf5fc4fdc3894d238713c7054a0e626b",
-      "reason": "页面、代次、执行、任务和绑定仍是启动时那一组才成立，只读。"
+      "digest": "def7f04ca495bc562e352fca150011e39df3f71c64594a5dd20272ce0e07ca71",
+      "reason": "每个异步结果都要通过原页面、原任务和非空资源绑定三项核对，不能只凭显示中的页面 ID 发布。"
     },
     "internal/app/page_read.go:*pageRead.discard": {
       "kind": "execution",
-      "digest": "72134c0b8b3c37ed816b4f1a4e0a71c9c9e145176d4c6d91c8dc84bcb174685c",
-      "reason": "通用页面读取过期只在原任务代次仍匹配时标记取消。"
+      "digest": "22604f7211cb5ff62021ba91778edda5e848cd68958c0c78deed975663178dc0",
+      "reason": "仅主动失效自己尚持有的那一代任务，不干预更新的结果。"
     },
     "internal/app/page_read.go:*pageRead.publish": {
       "kind": "execution",
@@ -10648,8 +10643,8 @@
     },
     "internal/app/page_read.go:*pageRead.start": {
       "kind": "execution",
-      "digest": "6b9a2875f3d4ee337412b2573fde98fbcc6a348050cad2634df8506dd3a98a66",
-      "reason": "启动一次页面读取的唯一位置，走原有的 runTask；槽的代次没变说明没有被接纳，不认领别人的任务。"
+      "digest": "e0958156ac83585cb671fd0d595475aa65b0859d6f9b07f12b14693a04e5ddc7",
+      "reason": "只调度已安装且尚未启动的读取，传原执行、父任务和资源，丢弃取消读。任务槽实际换代后才记录代次和归属。"
     },
     "internal/app/command_domain_route.go:featureCommand.command": {
       "kind": "execution",
@@ -11123,8 +11118,8 @@
     },
     "internal/app/external_pages.go:*App.readExternalPage": {
       "kind": "execution",
-      "digest": "06312c043c9c3f0cb2c72f1e55f79ec915587a6104dff483a434851933887a4d",
-      "reason": "外部刷新仍在原页面安装已核对的仓库，以该页原目标继续读取。 只有原工作区外部变化的读取能更新待打开文件。 外部刷新重开仍绑定原页面。 外部刷新仍须在原读者上更新仓库绑定，保留页面值。 恢复查询从设置取批量。 原外部快照的查询、统计、锚点和选择通过历史包准备窗口交给同一绑定，不附加命令。 恢复外部记录时仅将历史批量值交给分页规则，再按原来源构造查询。 刷新类型由外部监测策略计算，仍为当前页面准备历史或工作树读取并校验交付身份。"
+      "digest": "fe70a7d49f376fd1c8466b73a2f51641be61cb1fa43103ea792eb0698874a7c6",
+      "reason": "外部刷新仍在原页面安装已核对的仓库，以该页原目标继续读取。 只有原工作区外部变化的读取能更新待打开文件。 外部刷新重开仍绑定原页面。 外部刷新仍须在原读者上更新仓库绑定，保留页面值。 恢复查询从设置取批量。 原外部快照的查询、统计、锚点和选择通过历史包准备窗口交给同一绑定，不附加命令。 恢复外部记录时仅将历史批量值交给分页规则，再按原来源构造查询。 刷新类型由外部监测策略计算，仍为当前页面准备历史或工作树读取并校验交付身份。 观察到的历史与详情只读原页面，使用原快照资源和观察标识。外部文件读取保持详情槽，不冒用用户切换侧别的意图。"
     },
     "internal/app/external_pages.go:*App.repositoryFreshness": {
       "kind": "execution",
@@ -19748,8 +19743,8 @@
     },
     "internal/app/blame_read_result.go:*App.beginBlameRead": {
       "kind": "execution",
-      "digest": "0c5bfe5f5bd76b45648546162e2e2bbcafe05f8fa0f33b0d1d0744b6e6b395e8",
-      "reason": "Blame 建立计划时取走显式文件访问标记，失败或替换也不重复消费。"
+      "digest": "9a13c9d19d23ee9a552e4cf6a92b50e07b6e6640c706ce5c445b14ebae77afb2",
+      "reason": "Blame 建立计划时取走显式文件访问标记，失败或替换也不重复消费。 已绑定的主读取决定页面、仓库与任务。普通和恢复 Blame 仍核对固定目标，拒绝调度时不接管等待。"
     },
     "internal/app/blame_read_result.go:*App.blameReadCurrent": {
       "kind": "execution",
@@ -19758,8 +19753,8 @@
     },
     "internal/app/blame_read_result.go:*App.loadBlame": {
       "kind": "execution",
-      "digest": "3da9d7523d5738717a81cbc10d71e8bc4d787a16b50d1c7699b3de2b42dcdd0d",
-      "reason": "Blame 加载使用同一个主任务获取绑定，不借入其他执行。 *App.loadBlame 仍将路径、版本、页类型与原作业一起核验。"
+      "digest": "feddfaf901eb55ea6b692c790cb68bb5681e04a407d7789a1816e077cded74e5",
+      "reason": "Blame 加载使用同一个主任务获取绑定，不借入其他执行。 *App.loadBlame 仍将路径、版本、页类型与原作业一起核验。 仅从原页面执行构造主读取并取得同一任务的 Git 环境，保留父任务与当前滚动位置。"
     },
     "internal/app/blame_read_result.go:*App.publishBlameResult": {
       "kind": "execution",
@@ -20168,8 +20163,8 @@
     },
     "internal/app/search_context_result.go:*App.readNearby": {
       "kind": "execution",
-      "digest": "19d888b7b021a4edf6701cfaae3843ecfbd5b120aafd320f1e188fa380438cea",
-      "reason": "读取匹配上下文只清搜索任务的旧提示，保留定位条件。 *App.readNearby 保留选中匹配和修订核验，只允许原页面的上下文交付。 原页面已绑定才查命中，保留等待提交、工作槽与文档版本的核对。"
+      "digest": "f38b347ba1170f3e11b6bf28e7ce944d95d61f512de774b6b4a55ed69211e1ee",
+      "reason": "采用传入读取中的仓库、页面和执行。核对请求目标后保留原选择及父任务，仅缺失上下文时启动任务。"
     },
     "internal/app/search_host.go:*App.bindSearchCommands": {
       "kind": "execution",
@@ -41508,8 +41503,8 @@
     },
     "internal/app/page_restore_read.go:*App.restoredPageKind": {
       "kind": "execution",
-      "digest": "3ed8463e9cab30ab6595b1d91ccc35d45e1b16183a9515a7a3d0d7073071af04",
-      "reason": "核验原执行、任务、代次和已安装仓库，排除再次挂起，用完整页面身份核对后才给出允许继续的种类。"
+      "digest": "07b6304664ec462ff6ab28a5870c8298b603e5f718cbdaf4b190165e8ab5f2dc",
+      "reason": "继续读取要求交接仍有效，原执行绑定、已安装仓库和页面完整身份都匹配，已重新挂起时拒绝。"
     },
     "internal/feature/pages/restore.go:MayRestoreSnapshot": {
       "kind": "execution",
@@ -48025,6 +48020,51 @@
       "digest": "45fee1f8185c3cc47084eeabd7074f69fbfe4e5fc612d2e2f01d63668bb66780",
       "kind": "execution",
       "reason": "从相同的排序定义复制公开参数的有序枚举，外部修改不会反写选项。"
+    },
+    "internal/app/detail_read_result.go:*detailReadPlan.poseCurrent": {
+      "digest": "6a1a5119a6b8a7950d7df5d71b136fc0f128d966eaf4bb4b9582a3446fcbe46c",
+      "kind": "execution",
+      "reason": "一般详情必须仍为原模式、侧别、文件位置和全文状态。合并统计则必须属于已接受的选择执行、当前模式和统计槽。"
+    },
+    "internal/app/page_read.go:*pageRead.authorized": {
+      "digest": "910220861a318b865120dcfd3100df1439d980c6438d7637332fbea720999cae",
+      "kind": "execution",
+      "reason": "历史或详情尚未启动、页面和来源仍匹配，且快照和命令来源互斥，才允许改变页面的等待状态。"
+    },
+    "internal/app/page_read.go:*pageRead.bindCommand": {
+      "digest": "a789541d4fb774d5eafe662bec6f0a561855662e3bb4074fe46578f5a2365716",
+      "kind": "execution",
+      "reason": "仅新命令可从自身执行、仓库、任务槽选择 Git 环境。快照和后续任务沿用已经核对的资源。"
+    },
+    "internal/app/page_read.go:*pageRead.bound": {
+      "digest": "e958ebb39429759e4b2437f635f318e13b2906926354407d2c3201f40b929550",
+      "kind": "execution",
+      "reason": "回调必须持有实际的同一执行绑定。命令必须有任务，独立快照必须没有任务。"
+    },
+    "internal/app/page_read.go:*pageRead.inlineDetail": {
+      "digest": "ce49e1bc20b131a7fb137b95894d0ff4ab03ce3c38799d3b2afde260eb2c0b5f",
+      "kind": "execution",
+      "reason": "仅允许已掌握浅边界的详情同步路径沿用当前任务代次与原父任务，不创建新任务或新执行。"
+    },
+    "internal/app/page_read.go:*pageRead.ownsPage": {
+      "digest": "a8444344b6428db8866e896dfabcae4c9793ca6dc33447dfd899e4b688b4a553",
+      "kind": "execution",
+      "reason": "窗口关闭、页面未安装或已替换、任务代次不符，或当前执行及其子任务变化时均拒绝。"
+    },
+    "internal/app/page_read.go:*pageRead.ownsSlot": {
+      "digest": "66e327deafff8ad4aeed6220179b760f61f6a52852112e68e3950731d3c87f6a",
+      "kind": "execution",
+      "reason": "实际获得的非零代次必须与原任务槽仍一致。可用于失败、取消和正常交付。"
+    },
+    "internal/app/page_read.go:pageRead.nextPageRead": {
+      "digest": "c5f24ce1dd6e02eac5178ce0866e46e4b9fc64e03d0a9c2242111e02340f1480",
+      "kind": "execution",
+      "reason": "仅从已接受的原读取按值生成历史补读、合并统计或匹配上下文。沿用原守卫和资源，清除上一段任务与代次，等待新的调度结果。"
+    },
+    "internal/app/page_read.go:pageRead.restoredWorktree": {
+      "digest": "22edbde604ce37c01dd1ffee0736ef816a60d32c56bcd161e912573b0c46661c",
+      "kind": "execution",
+      "reason": "仅在已验收的仓库安装中为后续内容生成独立副本。按已确认工作树更新仓库归属，保留页面实例、源代次、执行和任务，原读取及内核守卫均不改写。"
     }
   },
   "commands": {

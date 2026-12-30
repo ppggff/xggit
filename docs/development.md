@@ -79,11 +79,23 @@ python3 scripts/test-release-profile.py
 - 在 [fields.txt](../internal/structure/fields.txt) 为共享字段登记唯一的归属、类别与存档位置。只有状态能写存档。没有存档位置时填 `-`。外部代码不得赋值、取可写地址或调用修改方法。
 - 运行 `./scripts/go.sh test ./internal/structure` 检查依赖与归属。新增功能时把包名加入 `owners`，同时在包内写直接测试。登记表、字段归属或命令合同改变时，先用反例证明检查能发现违规。
 
+#### 改变源码或 Diff 的阅读位置
+
+- 用户发起的定位由功能包确定文件、侧别和选区。`body.Documents` 管理可恢复的位置和未交付的目标，`body.Viewport` 核对挂载与布局代次。切页、前进后退、刷新、退出都沿用同一个捕获和恢复过程。组件只回报已显示的范围，不把光标自动解释为滚动请求。
+- 独立运行 `./scripts/go.sh test ./internal/feature/body`，再跑 `./scripts/go.sh test ./internal/app -run 'Test(RevisitSource|SourceVisitBeforeFirstLayout|ReadingCheckpointTracksFirstLayout|NewReadingSupersedesPendingVisit|DiffVisitAwaitingLayout|MutableReadingThroughWorkspaceRestore)'`。新场景要同时覆盖尚未布局、已布局后手动滚开、离开期间内容被改和旧回报晚到。核对可见行与选区，光标正确不能证明目标已显示。
+
 #### 增加表单或排序选项
 
 1. 普通命令从参数声明取得表单。若需要专门的窗口规则，按功能找到 `command_form_reading.go`、`command_form_workspace.go` 或 `command_form_tools.go`，在同一条 `add` 里给出完整规则。只有完全相同的规则才用 `add.share`。多个默认值来源需要明确顺序时使用 `fillInOrder`。公共字段是后备值，同名不代表含义相同。新建表单统一核对规范化后的枚举值，显式编辑和旧草稿不能套用这条过滤规则。不要另按命令名给控件、候选或提交路径分派。
 2. 文件排序的取值和展示顺序在 `filelist.SortChoices`。新的比较字段由 `files.fileOrder` 实现。用独立预期补全 `TestDeclaredFileOrders` 的行序，核对声明、菜单勾选、表单、状态、回执和重启恢复。仓库目录排序用 `browse` 的目录选项和 `TestOrder`。
 3. 先运行 `./scripts/go.sh test ./internal/filelist ./internal/feature/files ./internal/feature/browse ./internal/feature/palette` 和 `./scripts/go.sh test ./internal/app -run 'Test(DeclaredFileOrders|DeclaredFormsUseDetachedDefaultsAndSuggestions|CommandFormsRejectSplitRegistration)$'`。涉及其他功能时还要跑对应的包内测试。公开参数或菜单真的改变时，再核对相关录制与合同。
+
+#### 增加一种页面读取
+
+1. 先写明谁发起、哪一页等待、什么会让结果失效、成功后是否有下一段读取。能在现有类型中增加一个目标时，沿用它的启动和交付过程。
+2. 在功能包准备不可变的读取目标、判断结果是否匹配。窗口用 `newPageRead` 固定原页面和任务。新命令调用 `bindCommand`，从恢复或已完成任务继续时传原绑定。不要在回调里改用当前选中的仓库或新建用户命令。
+3. 用 `start` 启动。调度拒绝时保持原任务，交付前复核 `current` 和功能目标。普通正文使用 `publish`。需要独立的回执、撤销或分步安装时，明确区分命令和快照两条入口。新增读取或交接点同时更新 `internal/commandaudit/page_read.go` 对应规则与反例，并按命令合同逐项审查。
+4. 先跑功能包，再用 `./scripts/go.sh test ./internal/app -run 'Test(PageRead|RefusedPageRead|EveryPageRead|PageRestore|RestoredPageRead|HistoryStoppedRestore|DetailSnapshot|MergeStatsPublication|ResultSelectionContext)'` 检查调度与交接。补测同 ID 替换、取消后结果晚到、前进后退、冷启动和执行绑定变化。提交前仍跑完整命令检查，跨功能改动再跑全量和同一仓库的性能对照。
 
 ### 录制与性能
 
@@ -101,6 +113,8 @@ XGGIT_RECORD=1 ./scripts/go.sh test ./internal/app -run 'TestRecorded(History|Re
 ./scripts/go.sh test ./internal/app -run '^$' -bench '^Benchmark(Open)?LargeRepository$' -benchmem -benchtime 5x -count 5
 ./scripts/go.sh test ./internal/app -run '^$' -bench '^BenchmarkLargeRepository$/^scroll$' -benchmem -benchtime 120x -count 5
 ```
+
+基准中的命令通过测试窗口的回调队列交付。等待期间只在收到回调后读取结果，并保留每条命令一分钟的上限。不要按固定间隔反复复制回执或枚举全部任务。跨版本比较时两端要用相同的等待逻辑，旧的轮询数据不能与新基准直接计算增减。先查每次分配和进程 CPU，再区分应用逻辑、Git 子进程与计时器自身的开销。
 
 控件、CLI 和恢复行为的要求见[功能状态约定](feature-state-contract.md)。
 

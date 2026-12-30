@@ -29,7 +29,7 @@ func TestTreeStatisticsLoadThroughCommandAndDoNotChangeSourceIdentity(t *testing
 	if source, _ := p.files.Listed("README.md"); source.Status != "" || source.OldPath != "" {
 		t.Fatal("presentation changed tree source identity")
 	}
-	plan, err := a.prepareDetailRead(p, nil)
+	plan, err := a.prepareDetailRead(p, nil, nil)
 	if err != nil || plan.TreeRequest.CachedChanges == nil {
 		t.Fatal("immutable comparison stats not reused", err)
 	}
@@ -44,7 +44,7 @@ func TestTreeStatisticsLoadThroughCommandAndDoNotChangeSourceIdentity(t *testing
 	if node.Stats.Known || node.Status != "" {
 		t.Fatal("stale comparison statistics", node)
 	}
-	plan, err = a.prepareDetailRead(p, nil)
+	plan, err = a.prepareDetailRead(p, nil, nil)
 	if err != nil || plan.TreeRequest.CachedChanges != nil {
 		t.Fatal("different comparison reused statistics", err)
 	}

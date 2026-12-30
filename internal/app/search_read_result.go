@@ -46,7 +46,7 @@ func (a *App) searchText(p *page, text string, regexp, record bool) {
 		return
 	}
 	plan := a.newSearchRead(s, p, e, next)
-	plan.resources = a.repositoryTaskResources(e, p.primaryReadSlot(), p.repo)
+	plan.bindCommand(a)
 	plan.ReadPlan = plan.WithRecording(p.repo.Path, record)
 	a.beginSearchRead(plan, a.commands.activeTask)
 	if query, ok := plan.TrackedQuery(); ok {
@@ -107,8 +107,8 @@ func (a *App) publishSearchResult(plan *searchRead, result searchReadResult) boo
 	if delivery.Remember != nil {
 		a.rememberSearch(plan.repo, *delivery.Remember)
 	}
-	if delivery.Context {
-		a.readNearby(p, plan.execution, plan.resources)
+	if delivery.Context && plan.current(a) {
+		a.readNearby(plan.nextPageRead(&p.searchJob), plan.task)
 	}
 	return true
 }

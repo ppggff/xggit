@@ -1137,9 +1137,6 @@ func taskSettlementCapability(name string) bool {
 }
 func taskReadScheduler(rel, name string) bool {
 	return rel == "internal/app/file_selection_execution.go" && name == "BeginFile" || rel == "internal/app/external_pages.go" && name == "maintainExternalReads" || rel == pageReadFile && name == "start" || rel == "internal/app/app.go" && name == "fileTask" ||
-		rel == "internal/app/page_restore_read.go" && name == "beginPageRestore" ||
-		rel == "internal/app/history_read_result.go" && name == "beginHistoryRead" ||
-		rel == "internal/app/detail_read_result.go" && name == "beginDetailRead" ||
 		rel == "internal/app/repository_snapshot_read.go" && name == "readRepositorySnapshot" ||
 		rel == "internal/app/sidebar_reference_read.go" && name == "maintainSidebarReferenceReads" ||
 		rel == "internal/app/directory_derived_read.go" && name == "maintainDirectoryReads" ||

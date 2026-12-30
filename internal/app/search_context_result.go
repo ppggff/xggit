@@ -34,12 +34,14 @@ func (a *App) searchContext(p *page) {
 		return
 	}
 	if p.search.NeedsContext() {
-		a.readNearby(p, e, a.repositoryTaskResources(e, &p.searchJob, p.repo))
+		read := a.newPageRead(a.sessionForPage(p), p, &p.searchJob, e)
+		read.bindCommand(a)
+		a.readNearby(read, a.commands.activeTask)
 	}
 }
 
-func (a *App) readNearby(p *page, e *cmdexec.Execution, resources taskResources) {
-	s := a.sessionForPage(p)
+func (a *App) readNearby(read pageRead, parent *cmdexec.Task) {
+	s, p, e := read.owner, read.page, read.execution
 	wanted, ok, err := search.PrepareNearby(s != nil && p != nil && p.repo != nil, func() (search.State, pagekind.Kind, string) { return p.search, p.Kind(), p.SourceRevision() })
 	if err != nil {
 		a.reportError(err.Error())
@@ -52,8 +54,7 @@ func (a *App) readNearby(p *page, e *cmdexec.Execution, resources taskResources)
 		return
 	}
 	p.captureSearchComponentPose()
-	plan := &nearbyRead{pageRead: a.newPageRead(s, p, &p.searchJob, e), projection: resultProjectionToken(p), revision: p.SourceRevision(), wanted: wanted}
-	plan.resources = resources
+	plan := &nearbyRead{pageRead: read, projection: resultProjectionToken(p), revision: p.SourceRevision(), wanted: wanted}
 	ask := func() {
 		p.searchJob.Stop()
 		p.searchJob.ReportError("")
@@ -65,7 +66,7 @@ func (a *App) readNearby(p *page, e *cmdexec.Execution, resources taskResources)
 		return
 	}
 	if !wanted.Known() {
-		a.beginNearbyRead(plan, a.commands.activeTask)
+		a.beginNearbyRead(plan, parent)
 	}
 }
 

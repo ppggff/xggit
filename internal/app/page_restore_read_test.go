@@ -10,6 +10,7 @@ import (
 	"xggit/internal/gitread"
 	"xggit/internal/historyread"
 	"xggit/internal/operation"
+	"xggit/internal/pagekind"
 	"xggit/internal/workspacenav"
 )
 
@@ -175,7 +176,7 @@ func TestRestoredPageReadPortsRejectMissingOrForeignPayloadAndStaleGeneration(t 
 	s := a.current()
 	saved := capturePage(p)
 	binding := gitread.NewBinding(a.gitExecutor())
-	plan := &pageRestoreRead{owner: s, page: p, snapshot: &saved, generation: p.primaryJob.Seq + 1, guard: a.historyOwnerGuard(s, p), resources: taskResources{binding: binding}, request: historyread.RestoreRequest{Location: p.repo.Location(), Common: p.repo.Identity(), Kind: string(p.Kind()), Commit: p.CommitID()}}
+	plan := &pageRestoreRead{pageRead: pageRead{owner: s, page: p, repo: p.repo, slot: p.primaryReadSlot(), generation: p.primaryJob.Seq + 1, guard: a.historyOwnerGuard(s, p), resources: taskResources{binding: binding}}, snapshot: &saved, request: historyread.RestoreRequest{Location: p.repo.Location(), Common: p.repo.Identity(), Kind: string(p.Kind()), Commit: p.CommitID()}}
 	p.primaryJob.Seq = plan.generation
 	p.primary = p.primary.Begin(primaryTarget{saved: &saved, unverified: true}, plan.generation)
 	a.taskBinding = binding
@@ -252,4 +253,50 @@ func TestCommandRestoreMissingSnapshotDoesNotReplaceExistingRead(t *testing.T) {
 		t.Fatal("missing snapshot silently succeeded or replaced another read")
 	}
 	s.stop()
+}
+
+// A verified linked worktree changes the content reader's repository.
+// Neither the original read nor a consumed continuation may publish again.
+func TestPageRestoreHandsOffOnlyTheVerifiedWorktree(t *testing.T) {
+	a, s, _ := operationFixture(t)
+	p := newPage(s.repo, "Todo", pagekind.Todo)
+	s.pages.Append(p)
+	linked := *s.repo
+	linked.Path = "/linked"
+	saved := capturePage(p)
+	saved.Path = linked.Path
+	plan := &pageRestoreRead{pageRead: a.newPageRead(s, p, p.primaryReadSlot(), nil), snapshot: &saved,
+		request: historyread.RestoreRequest{Location: linked.Path, Common: linked.Identity(), Kind: string(p.Kind())}}
+	plan.generation, p.primaryJob.Seq = 3, 3
+	p.primary = p.primary.Begin(primaryTarget{saved: &saved, unverified: true}, plan.generation)
+	plan.resources.binding = gitread.NewBinding(a.gitExecutor())
+	a.taskBinding = plan.resources.binding
+	before := plan.guard.Clone()
+	if !a.publishSnapshotPageRead(plan, historyread.RestoreResult{Request: plan.request, Repo: &linked}) {
+		t.Fatal("linked repository rejected")
+	}
+	h := plan.handoff
+	if h == nil || h.repo != &linked || h.guard.Owner.Worktree != linked.Path || !h.current(a) || !a.pageRestoreContinuationCurrent(plan) {
+		t.Fatal("content reader did not receive the verified worktree")
+	}
+	if plan.repo != s.repo || !reflect.DeepEqual(before, plan.guard) || plan.current(a) || a.pageRestoreReadCurrent(plan) {
+		t.Fatal("original read was rebound")
+	}
+	if h.guard.SourceEpoch != before.SourceEpoch || h.guard.PageIncarnation != before.PageIncarnation || h.generation != plan.generation || h.slot != plan.slot || h.resources.binding != plan.resources.binding {
+		t.Fatal("worktree change also replaced the page, source or task")
+	}
+	p.bindPageRepository(s.repo)
+	if a.pageRestoreContinuationCurrent(plan) {
+		t.Fatal("old worktree accepted")
+	}
+	p.bindPageRepository(&linked)
+	a.taskBinding = gitread.NewBinding(a.gitExecutor())
+	if a.pageRestoreContinuationCurrent(plan) {
+		t.Fatal("another completion borrowed the handoff")
+	}
+	a.taskBinding = plan.resources.binding
+	a.continueRestoredPageRead(plan)
+	if plan.handoff != nil || a.pageRestoreContinuationCurrent(plan) || a.commands.Len() != 0 {
+		t.Fatal("snapshot replayed a command or retained a consumed handoff")
+	}
 }

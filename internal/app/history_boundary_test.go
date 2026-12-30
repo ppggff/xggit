@@ -164,7 +164,7 @@ func TestHistoryAdmissionRequiresInstalledPageAndCannotReplacePendingRestore(t *
 	if a.error != "首屏历史缺少原仓库快照安装合同" {
 		t.Fatal(a.error)
 	}
-	a.beginHistoryRead(&historyReadPlan{owner: s, page: p, repo: p.repo, snapshot: true}, nil)
+	a.beginHistoryRead(&historyReadPlan{pageRead: pageRead{owner: s, page: p, repo: p.repo, slot: p.primaryReadSlot()}, snapshot: true}, nil)
 	if a.error != "历史读取缺少执行或快照发布合同" || p.primary.Next() != pending || p.primaryJob.Busy || s.pages.Len() != 1 || historySelectionToken(p) != before || a.commands.Len() != 0 {
 		t.Fatal("invalid reader affected original owner", a.error)
 	}

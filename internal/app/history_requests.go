@@ -31,12 +31,12 @@ func (a *App) historyMode(s *session, p *page, more, all bool, applied ...gitrea
 		execution.Fail("missing_history_contract", err.Error())
 		return
 	}
-	plan.resources = a.repositoryTaskResources(execution, p.primaryReadSlot(), p.repo)
+	plan.bindCommand(a)
 	a.beginHistoryRead(plan, a.commands.activeTask)
 }
 
 func (a *App) continueCommandHistoryResult(plan *historyReadPlan, follow historyFollowup) {
-	if !plan.installed || plan.snapshot || plan.execution == nil || a.commands.active != plan.execution {
+	if !plan.installed || plan.snapshot || plan.execution == nil || !plan.current(a) {
 		return
 	}
 	s, p := plan.owner, plan.page

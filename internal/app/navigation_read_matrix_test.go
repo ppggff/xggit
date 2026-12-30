@@ -398,7 +398,7 @@ func TestHistoryReadValidatesOnlySelectedReferences(t *testing.T) {
 	s := &session{repo: repo, refs: []gitread.Ref{
 		{Name: "first", OID: "first-tip"}, {Name: "second", OID: "second-tip"}, {Name: "other", OID: repo.Head},
 	}}
-	plan := historyReadPlan{owner: s, page: p, repo: repo, window: history.PreparedWindow{Requested: filterState{ReferenceMode: "selected", Included: map[string]bool{"first": true, "second": true}}}}
+	plan := historyReadPlan{pageRead: pageRead{owner: s, page: p, repo: repo, slot: p.primaryReadSlot()}, window: history.PreparedWindow{Requested: filterState{ReferenceMode: "selected", Included: map[string]bool{"first": true, "second": true}}}}
 	plan.window.Request.Query.Tips = []string{"second-tip", "first-tip"}
 	s.refs[2].OID = "unrelated-new-tip"
 	if !plan.sourceCurrent() {

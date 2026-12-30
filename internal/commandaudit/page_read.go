@@ -12,23 +12,43 @@ import (
 
 const pageReadFile = "internal/app/page_read.go"
 
-// pageReads lists the reads that run through pageRead: for each, the functions
-// that prepare it, start it, compare its target, publish it and install it, the
-// page field it fills when no function does, and what its target has to match.
-var pageReads = map[string]struct {
-	prepare, start, current, publish, install, field string
-	target                                           []string
-}{
-	tagReadFile: {"prepareTagRead", "beginTagRead", "tagReadCurrent", "publishTagResult", "", "tagContent",
-		[]string{"readtarget.SameRepository(p.repo, plan.repo)", "p.Kind() == pagekind.Tag", "p.tag.DocumentTarget(p.SourceRevision()) == plan.target"}},
-	"internal/app/blame_read_result.go": {"beginBlameRead", "beginBlameRead", "blameReadCurrent", "publishBlameResult", "showBlame", "",
-		[]string{"(plan.execution != nil || plan.next.Unverified)", "p.Kind() == pagekind.Blame", "readtarget.SameRepository(p.repo, plan.repo)", "p.SourceRevision() == plan.next.Revision", "p.CurrentPath() == plan.next.Path"}},
-	"internal/app/search_read_result.go": {"newSearchRead", "beginSearchRead", "searchReadCurrent", "publishSearchResult", "showResults", "",
-		[]string{"(plan.execution != nil || plan.Next.Saved)", "p.search.Owns(plan.generation)", "readtarget.SameRepository(p.repo, plan.repo)", "p.Kind() == pagekind.Search", "p.SourceRevision() == plan.Revision"}},
-	"internal/app/search_context_result.go": {"readNearby", "beginNearbyRead", "nearbyCurrent", "publishNearby", "WithNearby", "",
-		[]string{"readtarget.SameRepository(p.repo, plan.repo)", "p.SourceRevision() == plan.revision", "resultProjectionToken(p) == plan.projection", "p.search.Asks(plan.wanted)"}},
-	"internal/app/filebody_result.go": {"prepareFileBodyRead", "beginFileBodyRead", "fileBodyReadCurrent", "publishFileBody", "installFileBodyResult", "",
-		[]string{"readtarget.SameComparison(p.repo, plan.repo, plan.input.Comparison, plan.input.Scope)", "fileBodyPoseKey(p) == plan.sourceKey"}},
+// Every listed reader has one preparation, start and target check. Body
+// readers also share publication. The other three carry typed results with
+// separate command and snapshot ports checked in the workspace audits.
+type pageReadRoute struct {
+	prepare, start, current string
+	publish, install, field string
+	command, snapshot       string
+	target                  []string
+}
+
+var pageReads = map[string]pageReadRoute{
+	tagReadFile: {prepare: "prepareTagRead", start: "beginTagRead", current: "tagReadCurrent", publish: "publishTagResult", field: "tagContent",
+		target: []string{"readtarget.SameRepository(p.repo, plan.repo)", "p.Kind() == pagekind.Tag", "p.tag.DocumentTarget(p.SourceRevision()) == plan.target"}},
+	"internal/app/blame_read_result.go": {prepare: "loadBlame", start: "beginBlameRead", current: "blameReadCurrent", publish: "publishBlameResult", install: "showBlame",
+		target: []string{"(plan.execution != nil || plan.next.Unverified)", "p.Kind() == pagekind.Blame", "readtarget.SameRepository(p.repo, plan.repo)", "p.SourceRevision() == plan.next.Revision", "p.CurrentPath() == plan.next.Path"}},
+	"internal/app/search_read_result.go": {prepare: "newSearchRead", start: "beginSearchRead", current: "searchReadCurrent", publish: "publishSearchResult", install: "showResults",
+		target: []string{"(plan.execution != nil || plan.Next.Saved)", "p.search.Owns(plan.generation)", "readtarget.SameRepository(p.repo, plan.repo)", "p.Kind() == pagekind.Search", "p.SourceRevision() == plan.Revision"}},
+	"internal/app/search_context_result.go": {prepare: "searchContext", start: "beginNearbyRead", current: "nearbyCurrent", publish: "publishNearby", install: "WithNearby",
+		target: []string{"readtarget.SameRepository(p.repo, plan.repo)", "p.SourceRevision() == plan.revision", "resultProjectionToken(p) == plan.projection", "p.search.Asks(plan.wanted)"}},
+	"internal/app/filebody_result.go": {prepare: "prepareFileBodyRead", start: "beginFileBodyRead", current: "fileBodyReadCurrent", publish: "publishFileBody", install: "installFileBodyResult",
+		target: []string{"readtarget.SameComparison(p.repo, plan.repo, plan.input.Comparison, plan.input.Scope)", "fileBodyPoseKey(p) == plan.sourceKey"}},
+	"internal/app/history_read_result.go": {
+		prepare: "prepareHistoryRead", start: "beginHistoryRead", current: "historyReadCurrent",
+		command: "publishCommandHistoryResult", snapshot: "installSnapshotHistoryResult",
+		target: []string{"plan.current(a)", "!plan.installed", "plan.page.primary.Owns(plan.generation)", "a.externalPageReadCurrent(plan.external, plan.owner, plan.page)", "plan.sourceCurrent()"},
+	},
+	"internal/app/detail_read_result.go": {
+		prepare: "prepareDetailRead", start: "beginDetailRead", current: "detailReadCurrent",
+		command: "publishCommandDetailResult", snapshot: "installSnapshotDetailResult",
+		target: []string{"plan.ownsPage(a)", "(direct || plan.bound(a))", "(plan.slot != &p.detailJob || p.detail.Owns(plan.generation))",
+			"p.timeline.Selected().Revision() == plan.selection", "plan.poseCurrent()", "a.externalPageReadCurrent(plan.external, plan.owner, p)", "readtarget.SameComparison(p.repo, plan.repo, plan.Comparison, plan.Scope)"},
+	},
+	"internal/app/page_restore_read.go": {
+		prepare: "beginPageRestore", start: "beginPageRestore", current: "pageRestoreReadCurrent",
+		command: "publishCommandPageRestore", snapshot: "publishSnapshotPageRead",
+		target: []string{"plan.current(a)", "plan.handoff == nil", "plan.snapshot != nil", "plan.page.primary.Reading(plan.generation)"},
+	},
 }
 
 // A read reports its own body, under the guard it started with. Only the read of
@@ -40,7 +60,30 @@ const (
 )
 
 // pageReadIdentity is what pageRead fixes when a read is prepared or started.
-var pageReadIdentity = []string{"owner", "page", "repo", "slot", "guard", "task", "generation"}
+var pageReadIdentity = []string{"owner", "page", "repo", "slot", "guard", "execution", "task", "generation"}
+
+// Only command entry points bind a new environment. Restores and child
+// reads must keep their existing binding, even for the same repository.
+var pageReadCommands = map[string]string{
+	"internal/app/blame_read_result.go:loadBlame":         "read",
+	"internal/app/search_context_result.go:searchContext": "read",
+	"internal/app/search_read_result.go:searchText":       "plan",
+	"internal/app/tag_read_result.go:loadTag":             "plan",
+	"internal/app/filebody_result.go:readCommandFileBody": "plan",
+	"internal/app/history_requests.go:historyMode":        "plan",
+	"internal/app/detail_requests.go:readCommandDetail":   "plan",
+	"internal/app/detail_read_result.go:readFileSide":     "plan",
+}
+
+// Check the conjunction in each predicate. A comparison hidden in an
+// alternative branch must not count as a condition of successful delivery.
+var readPredicates = map[string][]string{
+	"authorized": {"r.owner != nil", "r.page != nil", "r.repo != nil", "r.slot != nil", "r.generation == 0", "pages.ReadAuthority(r.guard, snapshot, r.execution != nil, parent != nil)", "r.guard.Matches(a.liveOpenPageGuard(r.owner, r.page))"},
+	"ownsSlot":   {"r.slot != nil", "r.generation != 0", "r.slot.Seq == r.generation"},
+	"ownsPage":   {"!a.closing", "r.owner != nil", "r.page != nil", "r.guard.PageIncarnation != 0", "r.ownsSlot()", "r.guard.Matches(a.liveOpenPageGuard(r.owner, r.page))", "a.commands.active == r.execution", "a.commands.activeTask == r.task"},
+	"bound":      {"r.resources.binding != nil", "a.taskBinding == r.resources.binding", "(r.execution == nil) == (r.task == nil)"},
+	"current":    {"r.ownsPage(a)", "r.bound(a)"},
+}
 
 func pageReadSource(r *Report, rel string, file *ast.File) {
 	if !application(rel) {
@@ -49,7 +92,11 @@ func pageReadSource(r *Report, rel string, file *ast.File) {
 	issue := func(reason string) { r.Violations = append(r.Violations, "page read "+reason+": "+rel) }
 	read, listed := pageReads[rel]
 	if listed {
-		for _, name := range []string{read.prepare, read.start, read.current, read.publish} {
+		ports := []string{read.publish}
+		if read.command != "" {
+			ports = []string{read.command, read.snapshot}
+		}
+		for _, name := range append(ports, read.prepare, read.start, read.current) {
 			if !slices.ContainsFunc(file.Decls, func(d ast.Decl) bool { fn, ok := d.(*ast.FuncDecl); return ok && fn.Name.Name == name }) {
 				issue("lost " + name)
 			}
@@ -64,6 +111,8 @@ func pageReadSource(r *Report, rel string, file *ast.File) {
 				issue("gains a method outside its file " + name)
 			}
 		}
+		bindAt := pageReadCommands[rel+":"+name]
+		bound := false
 		ast.PreorderStack(decl, nil, func(n ast.Node, stack []ast.Node) bool {
 			switch x := n.(type) {
 			case *ast.CompositeLit:
@@ -71,7 +120,22 @@ func pageReadSource(r *Report, rel string, file *ast.File) {
 					issue("is assembled by hand in " + name)
 				}
 			case *ast.SelectorExpr:
-				if x.Sel.Name == "newPageRead" && !(listed && name == read.prepare) {
+				switch x.Sel.Name {
+				case "bindCommand":
+					call, ok := stack[len(stack)-1].(*ast.CallExpr)
+					if !ok || call.Fun != x || bindAt == "" || bound || nodePublicationText(call) != bindAt+".bindCommand(a)" {
+						issue("rebinds a read in " + name)
+					}
+					bound = true
+				case "repositoryTaskResources":
+					if !(rel == pageReadFile && name == "bindCommand" || rel == "internal/app/app.go" && name == "taskRepo") {
+						issue("selects a second task environment in " + name)
+					}
+				}
+				if !allowedPageHandoff(rel, name, x, stack) {
+					issue("uses a handoff outside its original publication in " + name)
+				}
+				if x.Sel.Name == "newPageRead" && !(listed && name == read.prepare || rel == "internal/app/external_pages.go" && name == "readExternalPage") {
 					issue("is prepared outside a listed read in " + name)
 				}
 				if rel == pageReadFile && x.Sel.Name == "install" && !(name == "publish" && installsInPublication(x, stack)) {
@@ -101,22 +165,29 @@ func pageReadSource(r *Report, rel string, file *ast.File) {
 		if fn == nil || fn.Body == nil {
 			continue
 		}
+		if bindAt != "" && !bound {
+			issue("does not bind the admitted command in " + name)
+		}
 		if rel == pageReadFile {
 			for _, guard := range map[string][]string{
-				"newPageRead": {"owner: s, page: p, repo: p.repo, slot: slot, guard: a.historyOwnerGuard(s, p), execution: e"},
-				"start":       {"previous := r.slot.Seq", "a.runTask(r.execution, parent, r.slot, location, operation, r.resources, cmdkernel.DiscardCanceledRead, work)", "if r.slot.Seq == previous {", "r.generation, r.task = r.slot.Seq, r.slot.Command"},
-				"discard":     {"if r.generation == 0 || r.slot.Seq != r.generation {"},
-				"publish":     {"if r.execution == nil {", "if !ready {", "e, guard := r.execution, r.task.Kernel.Guard", "Before: cmdkernel.Target{Owner: guard.Owner,", "After: cmdkernel.Target{Owner: guard.Owner,", "effects, live := []cmdkernel.Effect{fact}, guard", "effects, live = v.commandEffects, v.commandGuard", "r.task.Kernel.Commit(live, effects, "},
+				"bindCommand":      {"r.resources = a.repositoryTaskResources(r.execution, r.slot, r.repo)"},
+				"newPageRead":      {"owner: s, page: p, repo: p.repo, slot: slot, guard: a.liveOpenPageGuard(s, p), execution: e"},
+				"start":            {"if r.slot == nil || r.generation != 0 || r.guard.PageIncarnation == 0 {", "previous := r.slot.Seq", "a.runTask(r.execution, parent, r.slot, location, operation, r.resources, cmdkernel.DiscardCanceledRead, work)", "if r.slot.Seq == previous {", "r.generation, r.task = r.slot.Seq, r.slot.Command"},
+				"discard":          {"if !r.ownsSlot() {"},
+				"nextPageRead":     {"r.slot, r.generation, r.task = slot, 0, nil", "return r"},
+				"restoredWorktree": {"r.repo = r.page.repo", "r.guard.Owner = a.historyOwner(r.owner, r.page)", "return &r"},
+				"inlineDetail":     {"r.generation, r.task = r.slot.Seq, parent"},
+				"publish":          {"if r.execution == nil {", "if !ready {", "e, guard := r.execution, r.task.Kernel.Guard", "Before: cmdkernel.Target{Owner: guard.Owner,", "After: cmdkernel.Target{Owner: guard.Owner,", "effects, live := []cmdkernel.Effect{fact}, guard", "effects, live = v.commandEffects, v.commandGuard", "r.task.Kernel.Commit(live, effects, "},
 			}[name] {
 				if !strings.Contains(nodePublicationText(fn.Body), guard) {
 					issue("guard missing " + name + ": " + guard)
 				}
 			}
-			if name == "current" {
-				held := requiredFacts(fn)
-				for _, fact := range []string{"!a.closing", "r.owner != nil", "r.page != nil", "r.resources.binding != nil", "r.generation != 0", "(r.execution == nil) == (r.task == nil)", "r.slot.Seq == r.generation", "r.guard.Matches(a.liveOpenPageGuard(r.owner, r.page))", "a.commands.active == r.execution", "a.commands.activeTask == r.task", "a.taskBinding == r.resources.binding"} {
-					if !slices.Contains(held, fact) {
-						issue("guard missing current: " + fact)
+			if required, ok := readPredicates[name]; ok {
+				facts := requiredFacts(fn)
+				for _, fact := range required {
+					if !slices.Contains(facts, fact) {
+						issue("guard missing " + name + ": " + fact)
 					}
 				}
 			}
@@ -130,7 +201,11 @@ func pageReadSource(r *Report, rel string, file *ast.File) {
 		}
 		if name == read.current {
 			held := requiredFacts(fn)
-			for _, fact := range append([]string{"plan.current(a)"}, read.target...) {
+			facts := read.target
+			if read.publish != "" {
+				facts = append([]string{"plan.current(a)"}, facts...)
+			}
+			for _, fact := range facts {
 				if !slices.Contains(held, fact) {
 					issue("guard missing " + name + ": " + fact)
 				}
@@ -145,6 +220,44 @@ func pageReadSource(r *Report, rel string, file *ast.File) {
 			}
 		}
 	}
+}
+
+// Only an accepted search, history expansion or staged merge can transfer an
+// existing read to a new task. The shallow notice and linked worktree
+// handoff are separate, synchronous operations.
+func allowedPageHandoff(rel, caller string, sel *ast.SelectorExpr, stack []ast.Node) bool {
+	switch sel.Sel.Name {
+	case "nextPageRead", "inlineDetail", "restoredWorktree":
+	default:
+		return true
+	}
+	call, ok := stack[len(stack)-1].(*ast.CallExpr)
+	if !ok || call.Fun != sel {
+		return false
+	}
+	text := nodePublicationText(call)
+	under := func(guard string) bool {
+		for _, n := range stack {
+			if cond, ok := n.(*ast.IfStmt); ok && cond.Body.Pos() < sel.Pos() && sel.End() < cond.Body.End() && nodePublicationText(cond.Cond) == guard {
+				return true
+			}
+		}
+		return false
+	}
+	switch rel {
+	case "internal/app/history_read_result.go":
+		return caller == "beginHistoryRead" && text == "plan.nextPageRead(p.primaryReadSlot())" && under("history.ContinueWindow(next, published, plan.installed, err) && plan.current(a)")
+	case "internal/app/search_read_result.go":
+		return caller == "publishSearchResult" && text == "plan.nextPageRead(&p.searchJob)" && under("delivery.Context && plan.current(a)")
+	case "internal/app/detail_read_result.go":
+		if caller == "beginDetailRead" {
+			return text == "plan.nextPageRead(&p.statsJob)" && under("result.ContinueMerge(published, pending) && plan.current(a)") ||
+				text == "plan.inlineDetail(parent)" && under("plan.Read.Immediate(selected)")
+		}
+	case "internal/app/page_restore_read.go":
+		return caller == "installRestoredPageRead" && text == "plan.restoredWorktree(a)"
+	}
+	return false
 }
 
 // installFunction reports whether the innermost function on the stack is the
@@ -208,7 +321,7 @@ func checkPageReads(r *Report, packages []*appsource.Package) {
 			if rel == pageReadFile {
 				continue
 			}
-			_, listed := pageReads[rel]
+			route, listed := pageReads[rel]
 			ast.PreorderStack(file, nil, func(n ast.Node, stack []ast.Node) bool {
 				issue := func(reason string) {
 					r.Violations = append(r.Violations, "page read "+reason+" in "+rosterOwner(stack)+": "+rel)
@@ -221,7 +334,8 @@ func checkPageReads(r *Report, packages []*appsource.Package) {
 							issue("changes its identity")
 						}
 					case *types.Func:
-						if listed && (startsWork(o, read.Type()) || o.Pkg() != nil && o.Pkg().Path() == kernelPackage && (o.Name() == "Commit" || o.Name() == "CommitGuard")) {
+						commit := o.Pkg() != nil && o.Pkg().Path() == kernelPackage && (o.Name() == "Commit" || o.Name() == "CommitGuard")
+						if listed && (startsWork(o, read.Type()) || commit && !route.permitsCommit(o, stack)) {
 							issue("bypasses the shared start or publication")
 						}
 					}
@@ -238,6 +352,21 @@ func checkPageReads(r *Report, packages []*appsource.Package) {
 			})
 		}
 	}
+}
+
+// A workspace reader may commit its typed result only in the original
+// command publication. An alias or a call in a snapshot port is not a receipt.
+func (route pageReadRoute) permitsCommit(f *types.Func, stack []ast.Node) bool {
+	if f.Name() != "Commit" || route.command == "" || rosterOwner(stack) != route.command || len(stack) < 2 {
+		return false
+	}
+	sel, ok := stack[len(stack)-1].(*ast.SelectorExpr)
+	call, direct := stack[len(stack)-2].(*ast.CallExpr)
+	if !ok || !direct || call.Fun != sel {
+		return false
+	}
+	target := nodePublicationText(sel.X)
+	return target == "plan.task.Kernel" || route.command == "publishCommandDetailResult" && target == "e.Kernel"
 }
 
 // startsWork reports a function that is given background work to run, other

@@ -143,10 +143,10 @@ func pageSlotSource(r *Report, rel string, file *ast.File) {
 		body := nodePublicationText(fn.Body)
 		for _, guard := range map[string][]string{
 			"beginPrimary":     {"read := p.primaryJob.Seq", "p.primary.Start(next, read, p.primaryJob.Busy, next.saved != nil)", "p.primaryJob.Observe(func(err error)", "p.endPrimary(read)"},
-			"beginHistoryRead": {"p.primaryJob.Seq == previous", "p.endPrimary(plan.generation)"},
+			"beginHistoryRead": {"if !plan.start(a, parent,", "p.endPrimary(plan.generation)"},
 			"beginSearchRead":  {"if plan.start(a, parent,", "p.search = p.search.WithRead(plan.generation)"},
-			"beginPageRestore": {"p.primaryJob.Seq == previous", "p.endPrimary(plan.generation)"},
-			"beginDetailRead":  {"plan.job.Seq == previous", "p.detail.Begin(p.detail.Next(), plan.generation)", "p.detail.Stop(plan.generation)"},
+			"beginPageRestore": {"if !plan.start(a, parent,", "p.endPrimary(plan.generation)"},
+			"beginDetailRead":  {"if !plan.start(a, parent,", "p.detail.Begin(p.detail.Next(), plan.generation)", "p.detail.Stop(plan.generation)"},
 		}[fn.Name.Name] {
 			if !strings.Contains(body, guard) {
 				issue("read is not followed " + fn.Name.Name + ":" + guard)

@@ -3,8 +3,13 @@ package detailread
 import (
 	"context"
 	"errors"
+	"os"
+	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
+	"time"
+
 	"xggit/internal/gitread"
 )
 
@@ -97,5 +102,44 @@ func TestCancellationAfterFileMetadataOverridesPartialBlob(t *testing.T) {
 	req.Strict = true
 	if _, err := ReadFile(t.Context(), r, req); err == nil || err.Error() != got.BlobError.Error() {
 		t.Fatal("strict request hid file failure", err)
+	}
+}
+
+// A full patch can legitimately be empty (for example, with whitespace
+// ignored). Force the compact read to be in flight so success requires
+// canceling and joining it before falling back to the selected blob.
+func TestEmptyFullPatchReleasesTheParallelHeader(t *testing.T) {
+	dir := t.TempDir()
+	git := filepath.Join(dir, "git")
+	const fixture = `#!/bin/sh
+set -eu
+case " $* " in
+  *" cat-file -Z "*)
+    cat >/dev/null
+    printf '100644 blob 4 1111111111111111111111111111111111111111\000100644 blob 3 2222222222222222222222222222222222222222\000' ;;
+  *" --unified=3 "*)
+    echo "$$" > "$0.header"
+    exec /bin/sleep 15 ;;
+  *" --unified=2147483647 "*)
+    while [ ! -s "$0.header" ]; do sleep 0.01; done ;;
+  *" cat-file blob "*)
+    if kill -0 "$(cat "$0.header")" 2>/dev/null; then exit 1; fi
+    printf body ;;
+  *) exit 2 ;;
+esac
+`
+	if err := os.WriteFile(git, []byte(fixture), 0700); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	r := &gitread.Repo{Path: dir}
+	req := FileRequest{
+		Comparison: gitread.Comparison{Old: strings.Repeat("a", 40), New: strings.Repeat("b", 40), IgnoreSpace: true},
+		File:       gitread.File{Status: "M", Path: "example"}, Limit: gitread.MaxBlob, Strict: true,
+	}
+	got, err := ReadFile(gitread.WithExecutor(ctx, gitread.Executor{Executable: git}), r, req)
+	if err != nil || ctx.Err() != nil || string(got.Raw) != "body" || got.BlobError != nil || len(got.Patch)+len(got.HeaderPatch) != 0 || got.PatchLimited {
+		t.Fatal("empty full patch must leave only the selected blob", got, err)
 	}
 }

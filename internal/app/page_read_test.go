@@ -55,19 +55,20 @@ func TestRefusedPageReadLeavesTheSlotToItsOwner(t *testing.T) {
 			return own(t, &plan.pageRead, func() { a.beginNearbyRead(plan, a.commands.activeTask) })
 		},
 		"file": func() *pageRead {
-			plan, err := a.prepareFileBodyRead(pageOf("commit"), "file", gitread.File{Path: "README.md"}, 1)
+			plan, err := a.prepareFileBodyRead(pageOf("commit"), closed, "file", gitread.File{Path: "README.md"}, 1)
 			if err != nil {
 				t.Fatal(err)
 			}
-			plan.execution, plan.resources = closed, resources(plan.slot, plan.page)
+			plan.resources = resources(plan.slot, plan.page)
 			return own(t, &plan.pageRead, func() { a.beginFileBodyRead(plan, nil) })
 		},
 		"blame": func() *pageRead {
 			p := pageOf("blame")
 			p.installPageState(p.WithPath("README.md"))
 			read := a.newPageRead(s, p, &p.primaryJob, closed)
+			read.resources = resources(&p.primaryJob, p)
 			return own(t, &read, func() {
-				a.beginBlameRead(closed, nil, s, p, blame.Target{Location: p.repo.Location(), Revision: p.SourceRevision(), Path: p.CurrentPath()}, resources(&p.primaryJob, p))
+				a.beginBlameRead(read, nil, blame.Target{Location: p.repo.Location(), Revision: p.SourceRevision(), Path: p.CurrentPath()})
 			})
 		},
 	} {
@@ -216,7 +217,7 @@ func TestEveryPageReadComparesItsTarget(t *testing.T) {
 		change{"path", func() { hit.wanted.Hit.Path = "other" }}, change{"line", func() { hit.wanted.Hit.Line = 9 }}, change{"text", func() { hit.wanted.Hit.Text = "other" }})
 
 	p = pageOf("commit")
-	body, err := a.prepareFileBodyRead(p, "file", gitread.File{Path: "README.md"}, 1)
+	body, err := a.prepareFileBodyRead(p, nil, "file", gitread.File{Path: "README.md"}, 1)
 	prepared(&body.pageRead, err)
 	wantBody := *body
 	moved := *s.repo
@@ -341,4 +342,44 @@ func TestBlameReceiptReportsTheRepositoryItRead(t *testing.T) {
 		}
 	}
 	t.Fatal("no body receipt", result.Status, result.Error)
+}
+
+// History expansion and merge statistics may borrow the accepted context,
+// but must not inherit the last task or cancel a replacement before starting.
+func TestPageReadFollowupRequiresItsOwnAdmission(t *testing.T) {
+	a, s, p := operationFixture(t)
+	e, parent := &cmdexec.Execution{}, &cmdexec.Task{}
+	r := a.newPageRead(s, p, p.primaryReadSlot(), e)
+	r.resources = taskResources{binding: gitread.NewBinding(a.gitExecutor())}
+	r.generation, r.task, r.slot.Seq = 7, parent, 7
+	a.commands.active, a.commands.activeTask, a.taskBinding = e, parent, r.resources.binding
+	if !r.current(a) || r.authorized(a, false, parent) || r.start(a, parent, "", "", nil) {
+		t.Fatal("completed read admitted a second time")
+	}
+	p.statsJob.Seq, p.statsJob.Result = 8, "running"
+	for _, slot := range []*cmdexec.Slot{p.primaryReadSlot(), &p.statsJob} {
+		child := r.nextPageRead(slot)
+		if child.slot != slot || child.generation != 0 || child.task != nil || child.discard() || child.current(a) {
+			t.Fatal("unstarted child claimed a live slot")
+		}
+		if child.owner != s || child.page != p || child.repo != p.repo || child.resources.binding != r.resources.binding ||
+			child.execution != e || !child.guard.Matches(r.guard) || !child.authorized(a, false, parent) || child.authorized(a, true, nil) {
+			t.Fatal("read lost its origin or admitted a snapshot")
+		}
+		if !r.current(a) || r.slot != p.primaryReadSlot() || p.statsJob.Result != "running" {
+			t.Fatal("preparing another read changed its parent or a running job")
+		}
+		s.commandEpoch++
+		if child.authorized(a, false, parent) || r.current(a) {
+			t.Fatal("read retained authority after replacing the source")
+		}
+		s.commandEpoch--
+	}
+
+	other := newPage(s.repo, "closed", p.Kind())
+	other.installPageState(other.WithID(p.ID()))
+	absent := a.newPageRead(s, other, other.primaryReadSlot(), nil)
+	if absent.authorized(a, true, nil) || absent.start(a, nil, "", "", nil) || absent.slot.Seq != 0 {
+		t.Fatal("a same-ID page outside the window started a read")
+	}
 }

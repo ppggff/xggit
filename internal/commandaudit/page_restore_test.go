@@ -22,6 +22,10 @@ func TestPageRestoreRejectsPartialChecksAcrossPackages(t *testing.T) {
 		{policy, "result.Commit.OID == request.Commit", "true"},
 		{policy, "if live != saved {", "if false {"},
 		{policy, "Artifact: artifact", "Artifact: saved.Artifact"},
+		{host, "if !p.inputsRestored {", "if p.inputsRestored {"},
+		{host, "plan.handoff.current(a)", "plan.current(a)"},
+		{host, "plan.handoff = plan.restoredWorktree(a)", "plan.handoff = &plan.pageRead"},
+		{host, "plan.handoff = nil", "plan.handoff = retained"},
 		{host, "Side: saved.Side", "Side: p.Side()"},
 		{host, "kind, current := a.restoredPageKind(plan)", "kind, current := plan.snapshot.Kind, true"},
 		{host, "return plan != nil && pages.RestoreMatches(plan.request, result)", "return true"},
@@ -63,6 +67,33 @@ func TestLocationSelectionCannotBorrowAnAmbientTask(t *testing.T) {
 		pageRestoreSource(&r, name, f)
 		if len(r.Violations) == 0 {
 			t.Fatal("unaudited dependency", src)
+		}
+	}
+}
+
+func TestPageRestoreRejectsCapturingTheTemporaryPageID(t *testing.T) {
+	root, err := FindRoot(".")
+	if err != nil {
+		t.Fatal(err)
+	}
+	const path = "internal/app/page_restore_read.go"
+	data, err := os.ReadFile(filepath.Join(root, path))
+	if err != nil {
+		t.Fatal(err)
+	}
+	const bind = "read := a.newPageRead(s, p, p.primaryReadSlot(), e)\n"
+	const install = "if reader == pages.ReadSavedPage {"
+	without := strings.Replace(string(data), bind, "", 1)
+	early := strings.Replace(without, install, bind+install, 1)
+	for _, source := range []string{early, without} {
+		file, err := parser.ParseFile(token.NewFileSet(), path, source, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var r Report
+		pageRestoreSource(&r, path, file)
+		if !strings.Contains(strings.Join(r.Violations, " "), "before installing the saved page ID") {
+			t.Fatal("the page ID must be installed before binding", r.Violations)
 		}
 	}
 }

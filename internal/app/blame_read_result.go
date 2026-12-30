@@ -40,12 +40,14 @@ func (a *App) loadBlame(p *page) {
 	}
 	p.captureBlameComponentPose()
 	next := p.blame.Selection().Of(blame.Target{Location: p.repo.Location(), Revision: p.SourceRevision(), Path: p.CurrentPath()})
-	a.beginBlameRead(e, a.commands.activeTask, s, p, next, a.repositoryTaskResources(e, p.primaryReadSlot(), p.repo))
+	read := a.newPageRead(s, p, p.primaryReadSlot(), e)
+	read.bindCommand(a)
+	a.beginBlameRead(read, a.commands.activeTask, next)
 }
 
-func (a *App) beginBlameRead(e *cmdexec.Execution, parent *cmdexec.Task, s *session, p *page, next blame.Target, resources taskResources) {
-	plan := &blameRead{pageRead: a.newPageRead(s, p, p.primaryReadSlot(), e), common: s.repo.Identity(), next: next, record: p.takeReadingVisit()}
-	plan.resources = resources
+func (a *App) beginBlameRead(read pageRead, parent *cmdexec.Task, next blame.Target) {
+	p := read.page
+	plan := &blameRead{pageRead: read, common: read.owner.repo.Identity(), next: next, record: p.takeReadingVisit()}
 	operation := "load-blame"
 	if next.Unverified {
 		operation = "restore-page"

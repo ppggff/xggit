@@ -13,7 +13,6 @@ import (
 	"xggit/internal/feature/compare"
 	"xggit/internal/feature/detail"
 	"xggit/internal/feature/files"
-	"xggit/internal/feature/pages"
 	"xggit/internal/gitread"
 	"xggit/internal/readtarget"
 )
@@ -26,19 +25,17 @@ const (
 )
 
 type detailReadPlan struct {
-	external              *externalPageRead
-	reading               *savedPage
-	owner                 *session
-	page                  *page
-	repo                  *gitread.Repo
-	guard                 cmdkernel.Guard
-	execution             *cmdexec.Execution
-	task                  *cmdexec.Task
-	resources             taskResources
-	job                   *cmdexec.Slot
-	generation, selection uint64
-	snapshot, installed   bool
+	pageRead
+	detailReadTarget
+	external            *externalPageRead
+	reading             *savedPage
+	snapshot, installed bool
+}
 
+// Paths and the later merge statistics belong to the same selection.
+// The target survives that handoff, the task and installation do not.
+type detailReadTarget struct {
+	selection                uint64
 	sourceKey                string
 	pendingMode, pendingSide *int
 	detail.Read
@@ -49,13 +46,17 @@ type detailReadResult struct {
 	endpoints [2]gitread.Commit
 }
 
-func (a *App) prepareDetailRead(p *page, e *cmdexec.Execution) (*detailReadPlan, error) {
+func (a *App) prepareDetailRead(p *page, e *cmdexec.Execution, side *readingTransitionIntent) (*detailReadPlan, error) {
 	s := a.sessionForPage(p)
 	if s == nil || p == nil || p.repo == nil {
 		return nil, fmt.Errorf("详情读取缺少原页面")
 	}
-	guard := a.liveOpenPageGuard(s, p)
-	if guard.PageIncarnation == 0 {
+	slot := &p.detailJob
+	if side != nil {
+		slot = p.fileReadSlot()
+	}
+	read := a.newPageRead(s, p, slot, e)
+	if read.guard.PageIncarnation == 0 {
 		return nil, fmt.Errorf("详情读取缺少已安装原页面")
 	}
 	// Admission has already selected this page. Retire earlier reading work
@@ -67,7 +68,14 @@ func (a *App) prepareDetailRead(p *page, e *cmdexec.Execution) (*detailReadPlan,
 	p.stopTreeRead()
 	p.installFilesState(p.files.Stopped())
 	next := p.detail.Next()
-	plan := &detailReadPlan{owner: s, page: p, repo: p.repo, guard: guard, execution: e, job: &p.detailJob, sourceKey: fileBodyPoseKey(p), selection: p.timeline.Selected().Revision(), pendingMode: next.Mode, pendingSide: next.Side, Read: detail.Read{Kind: detail.Changes, ReadingTarget: p.ReadingTarget(), Mode: next.ModeFor(p.Mode()), Preview: p.Preview(), Full: p.fileBody.Full()}}
+	plan := &detailReadPlan{
+		pageRead: read,
+		detailReadTarget: detailReadTarget{
+			sourceKey: fileBodyPoseKey(p), selection: p.timeline.Selected().Revision(),
+			pendingMode: next.Mode, pendingSide: next.Side,
+			Read: detail.Read{Kind: detail.Changes, ReadingTarget: p.ReadingTarget(), Mode: next.ModeFor(p.Mode()), Preview: p.Preview(), Full: p.fileBody.Full()},
+		},
+	}
 	plan.Endpoints, plan.Pair = p.comparison().ExplicitCommits()
 	plan.Read = plan.Read.PrepareList(detail.List{Path: next.Path, Changing: next.Mode != nil, Filter: p.timeline.Criteria().Path, Follow: p.timeline.Follow(), Tips: p.timeline.Tips()}, p.Kind(), p.OnlyFile(), p.CommitShallow(), func() string {
 		if other := p.files.Left(plan.Mode, p.Comparison()); other != nil {
@@ -80,6 +88,13 @@ func (a *App) prepareDetailRead(p *page, e *cmdexec.Execution) (*detailReadPlan,
 		known := p.files.Kept(key).Read()
 		plan.Read = plan.Read.ForTree(key, p.CurrentPath(), p.files.NeedsWholeTree(), detail.TreeCache(known))
 	}
+	if side != nil {
+		request, err := plan.Read.SideRequest(side.change.Mode(), side.nextSide, p.File())
+		if err != nil {
+			return nil, err
+		}
+		plan.Read = request
+	}
 	return plan, nil
 }
 
@@ -88,7 +103,7 @@ func (a *App) readRestoredDetail(origin *pageRestoreRead) {
 		a.reportError("详情恢复缺少原快照读取合同")
 		return
 	}
-	plan, err := a.prepareDetailRead(origin.page, origin.execution)
+	plan, err := a.prepareDetailRead(origin.page, origin.execution, nil)
 	if err != nil {
 		a.reportError(err.Error())
 		return
@@ -105,22 +120,16 @@ func (a *App) readFileSide(e *cmdexec.Execution, p *page, v *readingTransitionIn
 		}
 		return
 	}
-	plan, err := a.prepareDetailRead(p, e)
+	plan, err := a.prepareDetailRead(p, e, v)
 	if err != nil {
 		e.Fail("missing_detail_contract", err.Error())
 		return
 	}
-	plan.job = p.fileReadSlot()
-	plan.Read, err = plan.Read.SideRequest(v.change.Mode(), v.nextSide, p.File())
-	if err != nil {
-		e.Fail("missing_detail_contract", err.Error())
-		return
-	}
-	plan.resources = a.repositoryTaskResources(e, p.fileReadSlot(), p.repo)
+	plan.bindCommand(a)
 	a.beginDetailRead(plan, a.commands.activeTask)
 }
 func (a *App) beginDetailRead(plan *detailReadPlan, parent *cmdexec.Task) {
-	if plan == nil || plan.owner == nil || plan.page == nil || plan.repo == nil || plan.job == nil || plan.sourceKey == "" || !pages.ReadAuthority(plan.guard, plan.snapshot, plan.execution != nil, parent != nil) || !plan.Read.CanBegin(plan.snapshot, plan.resources.binding != nil, plan.resources.err) {
+	if plan == nil || !plan.authorized(a, plan.snapshot, parent) || plan.sourceKey == "" || !plan.Read.CanBegin(plan.snapshot, plan.resources.binding != nil, plan.resources.err) {
 		a.reportError("详情读取缺少明确发布合同")
 		return
 	}
@@ -137,7 +146,7 @@ func (a *App) beginDetailRead(plan *detailReadPlan, parent *cmdexec.Task) {
 	}
 	selected := p.Commit()
 	if plan.Read.Immediate(selected) {
-		plan.generation, plan.task = p.detailJob.Seq, parent
+		plan.inlineDetail(parent)
 		p.installPendingDetail(p.detail.Begin(p.detail.Next(), plan.generation))
 		result := detailReadResult{}
 		if plan.snapshot {
@@ -155,8 +164,7 @@ func (a *App) beginDetailRead(plan *detailReadPlan, parent *cmdexec.Task) {
 		mergeSelection = plan.execution.Kernel.Ctx
 	}
 	reader, repo := a.fileReader(), plan.repo
-	previous := plan.job.Seq
-	a.runTask(plan.execution, parent, plan.job, plan.repo.Location(), operation, plan.resources, cmdkernel.DiscardCanceledRead, func(ctx context.Context) (func(), error) {
+	if !plan.start(a, parent, plan.repo.Location(), operation, func(ctx context.Context) (func(), error) {
 		data, pending, err := input.Load(ctx, repo, reader, selected, mergeSelection)
 		if err != nil {
 			return nil, err
@@ -173,29 +181,25 @@ func (a *App) beginDetailRead(plan *detailReadPlan, parent *cmdexec.Task) {
 		return func() {
 			if plan.snapshot {
 				a.installSnapshotDetailResult(plan, result)
-			} else if published := a.publishCommandDetailResult(plan, result); result.ContinueMerge(published, pending) {
-				fill := *plan
-				fill.installed = false
+			} else if published := a.publishCommandDetailResult(plan, result); result.ContinueMerge(published, pending) && plan.current(a) {
+				fill := detailReadPlan{pageRead: plan.nextPageRead(&p.statsJob), detailReadTarget: plan.detailReadTarget, reading: plan.reading}
 				fill.MergeStats = pending
-				fill.job = &p.statsJob
 				a.beginDetailRead(&fill, plan.task)
 			}
-			if plan.job == &p.detailJob {
+			if plan.slot == &p.detailJob {
 				p.installPendingDetail(p.detail.Stop(plan.generation))
 			}
 		}, result.Failure
-	})
-	if plan.job.Seq == previous {
-		return // Not admitted: another read may still own the job.
+	}) {
+		return
 	}
-	plan.generation, plan.task = plan.job.Seq, plan.job.Command
-	if plan.job == &p.detailJob {
+	if plan.slot == &p.detailJob {
 		p.installPendingDetail(p.detail.Begin(p.detail.Next(), plan.generation))
-		if !plan.job.Busy {
+		if !plan.slot.Busy {
 			p.installPendingDetail(p.detail.Stop(plan.generation))
 			return
 		}
-		plan.job.Observe(func(err error) {
+		plan.slot.Observe(func(err error) {
 			if err != nil {
 				p.installPendingDetail(p.detail.Stop(plan.generation))
 			}
@@ -204,30 +208,38 @@ func (a *App) beginDetailRead(plan *detailReadPlan, parent *cmdexec.Task) {
 			}
 		})
 	}
-	if plan.MergeStats != nil && plan.job.Busy {
-		plan.job.Observe(func(err error) {
-			if err != nil && plan.job.Seq == plan.generation && p.Comparison() == plan.Comparison && p.timeline.Selected().Revision() == plan.selection {
+	if plan.MergeStats != nil && plan.slot.Busy {
+		plan.slot.Observe(func(err error) {
+			if err != nil && plan.ownsSlot() && p.Comparison() == plan.Comparison && p.timeline.Selected().Revision() == plan.selection {
 				p.installFilesState(p.files.WithStatisticsError(err.Error()))
 			}
 		})
 	}
 }
 func (a *App) detailReadCurrent(plan *detailReadPlan) bool {
-	if plan == nil || plan.installed || a.closing || plan.owner == nil || plan.page == nil || plan.job == nil || plan.generation == 0 || (plan.Kind != detailShallow || plan.snapshot) && plan.resources.binding == nil {
+	if plan == nil || plan.installed || !plan.ownsPage(a) {
 		return false
 	}
 	p := plan.page
-	// A shallow-boundary notice is a synchronous root publication with no
-	// executor or scheduler callback. Task and snapshot ports still require the
-	// exact binding installed by their original completion.
-	direct := plan.Kind == detailShallow && !plan.snapshot && plan.task == nil
-	poseCurrent := fileBodyPoseKey(p) == plan.sourceKey && p.detail.Next().Mode == plan.pendingMode && p.detail.Next().Side == plan.pendingSide && p.fileBody.Full() == plan.Full
-	if plan.MergeStats != nil {
-		poseCurrent = plan.Mode == p.Mode() && p.detail.Next().Mode == nil && plan.execution != nil && selectsHistory(plan.execution) && plan.job == &p.statsJob
-	}
-	owned := plan.job != &p.detailJob || p.detail.Owns(plan.generation)
-	return owned && a.externalPageReadCurrent(plan.external, plan.owner, p) && readtarget.SameComparison(p.repo, plan.repo, plan.Comparison, plan.Scope) && plan.guard.Matches(a.liveOpenPageGuard(plan.owner, p)) && plan.job.Seq == plan.generation && poseCurrent && p.timeline.Selected().Revision() == plan.selection && a.commands.active == plan.execution && a.commands.activeTask == plan.task && (direct || a.taskBinding == plan.resources.binding)
+	// Only an immediate command at the root is outside a worker callback.
+	direct := plan.execution != nil && plan.task == nil && !plan.snapshot && plan.Read.Immediate(p.Commit())
+	return (direct || plan.bound(a)) && (plan.slot != &p.detailJob || p.detail.Owns(plan.generation)) &&
+		p.timeline.Selected().Revision() == plan.selection && plan.poseCurrent() &&
+		a.externalPageReadCurrent(plan.external, plan.owner, p) &&
+		readtarget.SameComparison(p.repo, plan.repo, plan.Comparison, plan.Scope)
 }
+
+// Statistics follow the accepted path list. They no longer depend on the
+// previous file position, but still belong to that selection and mode.
+func (plan *detailReadPlan) poseCurrent() bool {
+	p := plan.page
+	if plan.MergeStats != nil {
+		return plan.Mode == p.Mode() && p.detail.Next().Mode == nil && plan.execution != nil && selectsHistory(plan.execution) && plan.slot == &p.statsJob
+	}
+	return fileBodyPoseKey(p) == plan.sourceKey && p.detail.Next().Mode == plan.pendingMode &&
+		p.detail.Next().Side == plan.pendingSide && p.fileBody.Full() == plan.Full
+}
+
 func (a *App) detailResultMatches(plan *detailReadPlan, result detailReadResult) bool {
 	return plan.Read.Matches(plan.repo, plan.resources.binding, result.Result, result.directory.MatchesKey(plan.TreeKey))
 }
@@ -239,7 +251,7 @@ func (a *App) publishCommandDetailResult(plan *detailReadPlan, result detailRead
 	}
 	e, p := plan.execution, plan.page
 	if !a.detailResultMatches(plan, result) {
-		plan.job.Invalidate("failed")
+		plan.slot.Invalidate("failed")
 		e.Fail("invalid_detail_result", "详情结果与原请求不匹配")
 		return false
 	}
@@ -302,7 +314,7 @@ func (a *App) installSnapshotDetailResult(plan *detailReadPlan, result detailRea
 		return false
 	}
 	if !a.detailResultMatches(plan, result) {
-		plan.job.SetOutcome("failed", false, "详情快照结果与请求不匹配")
+		plan.slot.SetOutcome("failed", false, "详情快照结果与请求不匹配")
 		return false
 	}
 	disposition := result.Snapshot(plan.external != nil)
@@ -312,7 +324,7 @@ func (a *App) installSnapshotDetailResult(plan *detailReadPlan, result detailRea
 		return false
 	}
 	if !a.allowCommentPublication(plan.owner, plan.page) {
-		plan.job.Invalidate("input_blocked")
+		plan.slot.Invalidate("input_blocked")
 		if disposition == detail.RefreshPage {
 			plan.page.retryExternalRead()
 		}
@@ -392,7 +404,7 @@ func (a *App) installDetailResult(plan *detailReadPlan, result detailReadResult)
 			}
 		}
 	}
-	primary := plan.job == &p.detailJob
+	primary := plan.slot == &p.detailJob
 	update := plan.Read.ContentUpdate(&result.Result, primary)
 	if update.CompleteSelection {
 		p.installPendingDetail(p.detail.ReceivedDetail(primary, update.Shallow, update.HasFile))
@@ -448,8 +460,8 @@ func (a *App) installDetailResult(plan *detailReadPlan, result detailReadResult)
 	rememberDetail(p)
 }
 func discardDetailRead(plan *detailReadPlan) {
-	if plan != nil && !plan.installed && plan.job != nil && plan.job.Seq == plan.generation {
-		plan.job.SetOutcome("canceled", false, "")
+	if plan != nil && !plan.installed && plan.ownsSlot() {
+		plan.slot.SetOutcome("canceled", false, "")
 		if plan.external != nil {
 			plan.page.retryExternalRead()
 		}

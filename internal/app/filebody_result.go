@@ -23,7 +23,7 @@ type fileBodyRead struct {
 	input     body.Read
 }
 
-func (a *App) prepareFileBodyRead(p *page, kind string, f gitread.File, limit int) (*fileBodyRead, error) {
+func (a *App) prepareFileBodyRead(p *page, e *cmdexec.Execution, kind string, f gitread.File, limit int) (*fileBodyRead, error) {
 	s := a.sessionForPage(p)
 	if p == nil || s == nil || p.repo == nil {
 		return nil, fmt.Errorf("正文读取缺少已安装页面")
@@ -32,7 +32,7 @@ func (a *App) prepareFileBodyRead(p *page, kind string, f gitread.File, limit in
 	if err != nil {
 		return nil, err
 	}
-	plan := &fileBodyRead{pageRead: a.newPageRead(s, p, &p.fileJob, nil), sourceKey: fileBodyPoseKey(p)}
+	plan := &fileBodyRead{pageRead: a.newPageRead(s, p, &p.fileJob, e), sourceKey: fileBodyPoseKey(p)}
 	plan.input, err = input.WithSnapshot(func() (string, error) { return a.commentSnapshotPatch(s, p) })
 	if err != nil {
 		return nil, err
@@ -48,13 +48,12 @@ func (a *App) readCommandFileBody(p *page, kind string, f gitread.File, limit in
 		}
 		return
 	}
-	plan, err := a.prepareFileBodyRead(p, kind, f, limit)
+	plan, err := a.prepareFileBodyRead(p, e, kind, f, limit)
 	if err != nil {
 		e.Fail("missing_body_contract", err.Error())
 		return
 	}
-	plan.execution = e
-	plan.resources = a.repositoryTaskResources(e, &p.fileJob, p.repo)
+	plan.bindCommand(a)
 	a.beginFileBodyRead(plan, parent)
 }
 func (a *App) readSnapshotFileBody(origin *pageRestoreRead, kind string, f gitread.File) {
@@ -62,7 +61,7 @@ func (a *App) readSnapshotFileBody(origin *pageRestoreRead, kind string, f gitre
 		a.reportError("正文恢复缺少原快照读取合同")
 		return
 	}
-	plan, err := a.prepareFileBodyRead(origin.page, kind, f, gitread.MaxBlob)
+	plan, err := a.prepareFileBodyRead(origin.page, nil, kind, f, gitread.MaxBlob)
 	if err != nil {
 		a.reportError(err.Error())
 		return

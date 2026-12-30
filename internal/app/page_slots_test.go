@@ -195,7 +195,7 @@ func TestDetailReadEndsWithItsTarget(t *testing.T) {
 				t.Fatal("fixture has no running detail read", p.detail.Phase())
 			}
 			tc.change(p)
-			plan.job.Seq = plan.generation // Leave the slot as the only thing that knows.
+			plan.slot.Seq = plan.generation // Leave the slot as the only thing that knows.
 			body := p.fileBody.Model()
 			if installed := a.installSnapshotDetailResult(plan, result); installed != tc.keep || (p.fileBody.Model() != body) != tc.keep {
 				t.Fatal("wrong detail result shown", installed)
@@ -246,7 +246,7 @@ func TestFailedReadsEndTheirSlots(t *testing.T) {
 		t.Fatal("failed search left its read or changed the list", r.Status, p.primary.Phase())
 	}
 	p.detail.PendingDetail = p.detail.ReopenFile("other.txt")
-	plan, err := a.prepareDetailRead(p, nil)
+	plan, err := a.prepareDetailRead(p, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -359,17 +359,19 @@ func TestReadThatIsNotAdmittedLeavesTheRunningOne(t *testing.T) {
 	}
 	reachRestoreStage(t, a, q, p, "list")
 	saved, read := p.listTarget(), p.primaryJob.Seq
-	list := &historyReadPlan{owner: s, page: p, repo: p.repo, guard: a.historyOwnerGuard(s, p), execution: &cmdexec.Execution{}, resources: a.snapshotReadResources(p.repo.Location())}
+	list := &historyReadPlan{pageRead: a.newPageRead(s, p, p.primaryReadSlot(), &cmdexec.Execution{})}
+	list.resources = a.snapshotReadResources(p.repo.Location())
 	a.beginHistoryRead(list, nil)
 	if list.generation != 0 || p.listTarget() != saved || !p.primary.Reading(read) {
 		t.Fatal("refused list read took over", list.generation, p.primary.Phase())
 	}
 	reachRestoreStage(t, a, q, p, "detail")
-	detail, err := a.prepareDetailRead(source, nil)
+	detail, err := a.prepareDetailRead(source, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	detail.page, detail.job, detail.execution, detail.resources = p, &p.detailJob, &cmdexec.Execution{}, list.resources
+	detail.pageRead = a.newPageRead(s, p, &p.detailJob, &cmdexec.Execution{})
+	detail.resources = list.resources
 	read = p.detailJob.Seq
 	a.beginDetailRead(detail, nil)
 	if detail.generation != 0 || !p.detail.Reading(read) {
@@ -414,7 +416,7 @@ func TestShallowBoundaryKeepsTheFileToReopen(t *testing.T) {
 	}
 	saved := &savedPage{CurrentPath: "other.txt"}
 	p.reopenAt(saved)
-	plan, err := a.prepareDetailRead(p, nil)
+	plan, err := a.prepareDetailRead(p, nil, nil)
 	if err != nil || plan.Kind != detailShallow {
 		t.Fatal(err, plan)
 	}

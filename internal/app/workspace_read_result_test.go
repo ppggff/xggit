@@ -25,7 +25,7 @@ func TestWorkspaceReadMissingExecutionPreservesExistingWork(t *testing.T) {
 	a.readCommandDetail(nil, p)
 	a.openJob.Seq = 99
 	a.readRepositoryHistory(&repositorySnapshotRead{generation: 99}, a.current(), p)
-	a.readSnapshotHistoryDetail(&historyReadPlan{owner: a.current(), page: p, repo: p.repo, guard: a.historyOwnerGuard(a.current(), p), generation: p.primaryJob.Seq, snapshot: true, installed: true})
+	a.readSnapshotHistoryDetail(&historyReadPlan{pageRead: pageRead{owner: a.current(), page: p, repo: p.repo, slot: p.primaryReadSlot(), guard: a.historyOwnerGuard(a.current(), p), generation: p.primaryJob.Seq}, snapshot: true, installed: true})
 	observation := testUICommandExecution(t, "ui.state")
 	observation = cmdexec.New(observation.Result, observation.Kernel, &readLifecycleIntent{})
 	observation.Observation = true
@@ -110,7 +110,7 @@ func TestHistorySearchNavigationPublishesSelectionInOriginalExecution(t *testing
 
 func snapshotDetailCandidateForTest(t *testing.T, a *App, p *page) (*detailReadPlan, detailReadResult) {
 	t.Helper()
-	plan, err := a.prepareDetailRead(p, nil)
+	plan, err := a.prepareDetailRead(p, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -119,7 +119,7 @@ func snapshotDetailCandidateForTest(t *testing.T, a *App, p *page) (*detailReadP
 	if plan.resources.err != nil || plan.resources.binding == nil {
 		t.Fatal("missing actual fixture binding", plan.resources.err)
 	}
-	plan.generation = plan.job.Seq
+	plan.generation = plan.slot.Seq
 	p.detail.PendingDetail = p.detail.Begin(p.detail.Next(), plan.generation)
 	a.taskBinding = plan.resources.binding // Simulate only the original accepted completion context.
 	ctx := gitread.WithBinding(t.Context(), plan.resources.binding)
@@ -167,7 +167,7 @@ func TestDetailSnapshotResultRejectsLateTargetsAndConsumesOnlyOnce(t *testing.T)
 				pending.Mode = &mode
 				p.detail.PendingDetail = p.detail.Begin(pending, plan.generation)
 			case "generation":
-				plan.job.Seq++
+				plan.slot.Seq++
 			case "binding":
 				a.taskBinding = nil
 			case "full":
@@ -185,8 +185,8 @@ func TestDetailSnapshotResultRejectsLateTargetsAndConsumesOnlyOnce(t *testing.T)
 				if !installed || p.bodyDocumentVersion <= version || p.CurrentPath() != result.SelectedFile.Path {
 					t.Fatal("actual snapshot result did not install")
 				}
-				body, installedVersion, outcome := p.fileBody.Model(), p.bodyDocumentVersion, plan.job.Result
-				if a.installSnapshotDetailResult(plan, result) || p.fileBody.Model() != body || p.bodyDocumentVersion != installedVersion || plan.job.Result != outcome {
+				body, installedVersion, outcome := p.fileBody.Model(), p.bodyDocumentVersion, plan.slot.Result
+				if a.installSnapshotDetailResult(plan, result) || p.fileBody.Model() != body || p.bodyDocumentVersion != installedVersion || plan.slot.Result != outcome {
 					t.Fatal("duplicate snapshot replayed or relabeled its consumed result")
 				}
 			} else if installed || p.fileBody.Model() != model || p.CurrentPath() != path || p.bodyDocumentVersion != version {

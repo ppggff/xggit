@@ -197,7 +197,7 @@ func (a *App) readExternalPage(s *session, p *page) {
 	kind := external.Refresh(hasHistory(p), p.Kind(), p.ReadingTarget(), p.CurrentPath())
 	if kind == external.ReadHistory {
 		q := restoreHistoryQuery(s, p, saved, preferences.HistoryPageSize(a.prefs.HistoryBatch))
-		plan := &historyReadPlan{owner: s, page: p, repo: p.repo, guard: a.liveOpenPageGuard(s, p), saved: &saved,
+		plan := &historyReadPlan{pageRead: a.newPageRead(s, p, p.primaryReadSlot(), nil), saved: &saved,
 			window: history.PreparedWindow{
 				Request:    external.HistoryWindow(q, a.prefs.HistoryBatch, saved.LoadedCount, a.prefs.AutoHistoryLimit, p.timeline.Folds(), saved.TopCommit, saved.Commit, saved.Selected, p.timeline.Len(), p.timeline.ID),
 				SelectedID: p.CommitID(), RestoredCommit: p.Commit(), Requested: p.historyBaseline(s)}}
@@ -210,7 +210,7 @@ func (a *App) readExternalPage(s *session, p *page) {
 		p.installPendingDetail(p.detail.ReopenFile(p.CurrentPath()))
 		// A worktree directory cache is not immutable across external edits.
 		p.installFilesState(p.files.WithoutKept())
-		plan, err := a.prepareDetailRead(p, nil)
+		plan, err := a.prepareDetailRead(p, nil, nil)
 		if err != nil {
 			s.externalFailed(p.repo, err)
 			return

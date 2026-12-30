@@ -18,18 +18,12 @@ import (
 // This is a runtime read of a saved page, not a saved command or a generic
 // callback whose execution context can be cleared by its caller.
 type pageRestoreRead struct {
-	owner      *session
-	page       *page
-	snapshot   *savedPage
-	guard      cmdkernel.Guard
-	generation uint64
-	resources  taskResources
-	request    historyread.RestoreRequest
-	execution  *cmdexec.Execution
-	task       *cmdexec.Task
+	pageRead
+	snapshot *savedPage
+	request  historyread.RestoreRequest
 	// Set only by the accepted identity installation; retained until this
 	// callback starts its concrete content continuation, then the plan expires.
-	installedRepo *gitread.Repo
+	handoff *pageRead
 }
 
 func (a *App) snapshotReadResources(location string) taskResources {
@@ -113,29 +107,39 @@ func (a *App) beginPageRestore(e *cmdexec.Execution, parent *cmdexec.Task, s *se
 		return fmt.Errorf("%s", pages.MissingSnapshot)
 	}
 	next, waiting := p.blame.Restoring()
-	switch pages.ReaderForRestore(waiting, p.primary.Next().unverified) {
-	case pages.ReadSavedBlame:
-		a.beginBlameRead(e, parent, s, p, next, resources)
-		return nil
-	case pages.MissingReader:
+	reader := pages.ReaderForRestore(waiting, p.primary.Next().unverified)
+	if reader == pages.MissingReader {
 		return fmt.Errorf("%s", pages.MissingSnapshot)
 	}
-	saved, err := cloneCatalogPageReading(*p.primary.Next().saved)
-	if err != nil {
-		return fmt.Errorf("恢复页面快照无效：%w", err)
+	// The saved inputs install the page ID. Freeze the task owner only
+	// after that installation, never against the temporary page shell.
+	var saved *savedPage
+	var request historyread.RestoreRequest
+	if reader == pages.ReadSavedPage {
+		v, err := cloneCatalogPageReading(*p.primary.Next().saved)
+		if err != nil {
+			return fmt.Errorf("恢复页面快照无效：%w", err)
+		}
+		saved = &v
+		if !p.inputsRestored {
+			applyPageInputs(p, v)
+		}
+		target := pages.RestoreTarget{Location: v.Path, Commit: v.Commit, Kind: v.Kind, Source: v.SourceRev, Path: v.CurrentPath, Reading: v.target()}
+		var legacy *pages.RevisionHistory
+		request, legacy = target.Request(s.repo.Identity())
+		if legacy != nil {
+			v.Kind, v.Query, v.Notice = legacy.Kind, legacy.Query, legacy.Notice
+			p.installPageState(p.WithKind(v.Kind))
+		}
 	}
-	if !p.inputsRestored {
-		applyPageInputs(p, saved)
+	read := a.newPageRead(s, p, p.primaryReadSlot(), e)
+	read.resources = resources
+	if reader == pages.ReadSavedBlame {
+		a.beginBlameRead(read, parent, next)
+		return nil
 	}
-	target := pages.RestoreTarget{Location: saved.Path, Commit: saved.Commit, Kind: saved.Kind, Source: saved.SourceRev, Path: saved.CurrentPath, Reading: saved.target()}
-	request, legacy := target.Request(s.repo.Identity())
-	if legacy != nil {
-		saved.Kind, saved.Query, saved.Notice = legacy.Kind, legacy.Query, legacy.Notice
-		p.installPageState(p.WithKind(saved.Kind))
-	}
-	plan := &pageRestoreRead{owner: s, page: p, snapshot: &saved, guard: a.historyOwnerGuard(s, p), resources: resources, execution: e, request: request}
-	previous := p.primaryJob.Seq
-	a.runTask(e, parent, p.primaryReadSlot(), saved.Path, "restore-page", resources, cmdkernel.DiscardCanceledRead, func(ctx context.Context) (func(), error) {
+	plan := &pageRestoreRead{pageRead: read, snapshot: saved, request: request}
+	if !plan.start(a, parent, saved.Path, "restore-page", func(ctx context.Context) (func(), error) {
 		result, err := historyread.Restore(ctx, request)
 		if err != nil {
 			return nil, err
@@ -152,34 +156,24 @@ func (a *App) beginPageRestore(e *cmdexec.Execution, parent *cmdexec.Task, s *se
 			}
 			p.endPrimary(plan.generation)
 		}, nil
-	})
-	if p.primaryJob.Seq == previous {
-		return nil // Not admitted: the page keeps waiting.
+	}) {
+		return nil // The page keeps waiting if another read still owns the slot.
 	}
-	plan.generation, plan.task = p.primaryJob.Seq, p.primaryJob.Command
-	p.beginPrimary(primaryTarget{saved: &saved, unverified: true}, nil)
+	p.beginPrimary(primaryTarget{saved: saved, unverified: true}, nil)
 	return nil
 }
 
 func (a *App) pageRestoreReadCurrent(plan *pageRestoreRead) bool {
-	return a.pageRestoreContextCurrent(plan) && plan.page.primary.Reading(plan.generation)
-}
-
-func (a *App) pageRestoreContextCurrent(plan *pageRestoreRead) bool {
-	if plan == nil || plan.owner == nil || plan.page == nil || plan.snapshot == nil || plan.resources.binding == nil || plan.generation == 0 || a.closing {
-		return false
-	}
-	p := plan.page
-	return p.primaryJob.Seq == plan.generation && plan.guard.Matches(a.liveOpenPageGuard(plan.owner, p)) && a.commands.active == plan.execution && a.commands.activeTask == plan.task && a.taskBinding == plan.resources.binding
+	return plan != nil && plan.snapshot != nil && plan.handoff == nil && plan.current(a) && plan.page.primary.Reading(plan.generation)
 }
 
 func (a *App) restoredPageKind(plan *pageRestoreRead) (pagekind.Kind, bool) {
-	if !a.pageRestoreContextCurrent(plan) || plan.installedRepo == nil {
+	if plan == nil || plan.snapshot == nil || plan.handoff == nil || !plan.handoff.current(a) {
 		var zero pagekind.Kind
 		return zero, false
 	}
 	p, saved := plan.page, plan.snapshot
-	if p.restorePending() || !readtarget.SameComparison(p.repo, plan.installedRepo, saved.Comparison, saved.Scope) {
+	if p.restorePending() || !readtarget.SameComparison(p.repo, plan.handoff.repo, saved.Comparison, saved.Scope) {
 		var zero pagekind.Kind
 		return zero, false
 	}
@@ -199,7 +193,7 @@ func pageRestoreResultMatches(plan *pageRestoreRead, result historyread.RestoreR
 }
 
 func discardPageRestoreRead(plan *pageRestoreRead) {
-	if plan != nil && plan.page != nil && plan.page.primaryJob.Seq == plan.generation {
+	if plan != nil && plan.page != nil && plan.ownsSlot() {
 		plan.page.invalidatePrimaryRead("canceled")
 	}
 }
@@ -208,13 +202,10 @@ func (a *App) installRestoredPageRead(plan *pageRestoreRead, result historyread.
 	p, v := plan.page, plan.snapshot
 	p.clearPrimaryTarget()
 	p.bindPageRepository(result.Repo)
-	plan.installedRepo = result.Repo
 	applyRestoredPageInputs(p, *v)
 	p.installPageState(p.WithCommit(result.Commit))
 	p.installDetailState(p.info.WithParts(result.StashParts))
-	// A validated identity result may move the page to a linked worktree.
-	// Advance only this consumed read plan, never the execution/task kernel.
-	plan.guard = a.historyOwnerGuard(plan.owner, p)
+	plan.handoff = plan.restoredWorktree(a)
 }
 
 // A concrete page-reading publication has no permission to create a user root,
@@ -266,12 +257,15 @@ func (a *App) publishCommandPageRestore(plan *pageRestoreRead, result historyrea
 }
 
 func (a *App) continueRestoredPageRead(plan *pageRestoreRead) {
+	if plan == nil {
+		return
+	}
+	defer func() { plan.handoff = nil }()
 	kind, current := a.restoredPageKind(plan)
 	if !current {
 		discardPageRestoreRead(plan)
 		return
 	}
-	defer func() { plan.installedRepo = nil }()
 	behaviorOf(kind).restore(a, plan)
 }
 

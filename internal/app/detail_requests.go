@@ -16,7 +16,7 @@ func (a *App) readCommandDetail(e *cmdexec.Execution, p *page) {
 		}
 		return
 	}
-	plan, err := a.prepareDetailRead(p, e)
+	plan, err := a.prepareDetailRead(p, e, nil)
 	if err != nil {
 		e.Fail("missing_detail_contract", err.Error())
 		return
@@ -25,16 +25,16 @@ func (a *App) readCommandDetail(e *cmdexec.Execution, p *page) {
 		saved := capturePage(p)
 		plan.reading = &saved
 	}
-	plan.resources = a.repositoryTaskResources(e, &p.detailJob, p.repo)
+	plan.bindCommand(a)
 	a.beginDetailRead(plan, a.commands.activeTask)
 }
 
 func (a *App) readSnapshotHistoryDetail(origin *historyReadPlan) {
-	if origin == nil || origin.page == nil || origin.owner == nil || origin.resources.binding == nil || !origin.snapshot || !origin.installed || origin.execution != nil || origin.task != nil || a.commands.active != nil || a.commands.activeTask != nil || !origin.sourceCurrent() || origin.page.primaryJob.Seq != origin.generation || !origin.guard.Matches(a.liveOpenPageGuard(origin.owner, origin.page)) || a.taskBinding != origin.resources.binding {
+	if origin == nil || !origin.snapshot || !origin.installed || origin.execution != nil || !origin.current(a) || !origin.sourceCurrent() {
 		a.reportError("历史详情缺少原快照安装合同")
 		return
 	}
-	plan, err := a.prepareDetailRead(origin.page, nil)
+	plan, err := a.prepareDetailRead(origin.page, nil, nil)
 	if err != nil {
 		a.reportError(err.Error())
 		return

@@ -46,7 +46,7 @@ func taskOwnershipSource(r *Report, rel string, file *ast.File) {
 	independentSnapshotCalls := map[*ast.CallExpr]bool{}
 	bodyReadCalls := map[*ast.CallExpr]bool{}
 	for _, decl := range file.Decls {
-		if fn, ok := decl.(*ast.FuncDecl); ok && (rel == "internal/app/history_read_result.go" && fn.Name.Name == "beginHistoryRead" || rel == "internal/app/detail_read_result.go" && fn.Name.Name == "beginDetailRead" || rel == pageReadFile && fn.Name.Name == "start") {
+		if fn, ok := decl.(*ast.FuncDecl); ok && rel == pageReadFile && fn.Name.Name == "start" {
 			ast.Inspect(fn.Body, func(n ast.Node) bool {
 				if call, ok := n.(*ast.CallExpr); ok {
 					bodyReadCalls[call] = true
@@ -134,14 +134,6 @@ func taskOwnershipSource(r *Report, rel string, file *ast.File) {
 		}
 		if bodyReadCalls[call] && rel == pageReadFile && s.Sel.Name == "runTask" {
 			valid = nodePublicationText(call) == "a.runTask(r.execution, parent, r.slot, location, operation, r.resources, cmdkernel.DiscardCanceledRead, work)"
-		}
-
-		if bodyReadCalls[call] && s.Sel.Name == "runTask" && call != nil && len(call.Args) == 8 && !call.Ellipsis.IsValid() && (rel == "internal/app/history_read_result.go" || rel == "internal/app/detail_read_result.go") {
-			slot, operation := "p.primaryReadSlot()", `"load-history"`
-			if rel == "internal/app/detail_read_result.go" {
-				slot, operation = "plan.job", "operation"
-			}
-			valid = nodePublicationText(call.Args[0]) == "plan.execution" && nodePublicationText(call.Args[1]) == "parent" && nodePublicationText(call.Args[2]) == slot && nodePublicationText(call.Args[3]) == "plan.repo.Location()" && nodePublicationText(call.Args[4]) == operation && nodePublicationText(call.Args[5]) == "plan.resources" && nodePublicationText(call.Args[6]) == "cmdkernel.DiscardCanceledRead"
 		}
 
 		if independentReferenceCalls[call] && s.Sel.Name == "runTask" && call != nil && len(call.Args) == 8 && !call.Ellipsis.IsValid() {
