@@ -25,6 +25,49 @@ func navigationJSON(t *testing.T, a *App) []byte {
 	return b
 }
 
+func (r *behaviorRun) visitCommand(t *testing.T, id string, args cmdexec.Payload) {
+	t.Helper()
+	readRun(t, r.a, func(result cmdexec.Result) cmdexec.Result {
+		r.settle()
+		if latest, ok := r.a.UICommandResult(result.RequestID); ok {
+			return latest
+		}
+		return result
+	}, id, args)
+}
+
+func TestFirstNavigationFreezesOriginBeforeSelection(t *testing.T) {
+	t.Setenv("XGGIT_STATE_DIR", t.TempDir())
+	dir := readingRepository(t, "")
+	r := startBehaviorRun(t, newBehaviorRecorder(t, dir), dir)
+	defer func() { r.stop() }()
+	s := r.a.current()
+	p := s.current()
+	first, second, file := p.CommitID(), p.timeline.ID(1), p.CurrentPath()
+	if first == second || first == "" || s.navigation.Len() != 0 || file == "" {
+		t.Fatal("expected the initial reading, without an existing trail")
+	}
+	r.visitCommand(t, "history.select", historyChoiceInput{Mode: "replace", Commits: []string{second}, Cursor: second})
+	if s.navigation.Len() != 2 || s.current().CommitID() != second {
+		t.Fatal("first selection did not create exactly two stops")
+	}
+	origin := s.navigation.At(0)
+	if origin.Saved == nil || origin.Commit.OID != first || origin.Saved.Commit != first ||
+		origin.Saved.CurrentPath != file || origin.Saved.target() != origin.ReadingTarget {
+		t.Error("the origin and its frozen reading describe different visits")
+	}
+	r.stop()
+	r = startBehaviorRun(t, newBehaviorRecorder(t, dir))
+	r.visitCommand(t, "navigation.back", cmdexec.Empty{})
+	if got := r.a.current().current(); got.ID() != p.ID() || got.CommitID() != first || got.CurrentPath() != file {
+		t.Fatalf("back after restart: got %s %q, want %s %q", got.CommitID(), got.CurrentPath(), first, file)
+	}
+	r.visitCommand(t, "navigation.forward", cmdexec.Empty{})
+	if got := r.a.current().current(); got.ID() != p.ID() || got.CommitID() != second {
+		t.Fatal("forward after restart lost the destination")
+	}
+}
+
 func TestNavigationReceiptDedupNoPaintInferenceAndTerminalRelease(t *testing.T) {
 	a, p, q := historyReadFixture(t)
 	s := a.current()

@@ -46,6 +46,8 @@
 
 ## 工作区、标签与重启恢复
 
+仓库的访问轨迹初始为空。第一次成功移到另一处时，起点使用移动前的提交、文件和阅读位置。命令失败或取消且没有发布目标时不新增访问。切页和重启保留相同的前后顺序，恢复不重放命令。沿用 `history.select`、`history.search`、`navigation.back` 和 `navigation.forward`。用 `ui.state` 中的仓库导航状态及页面提交、文件核对。没有新增设置。
+
 | 范围 | 默认、切换与重启 | 原有操作与查询 |
 | --- | --- | --- |
 | 应用的仓库标签 | 无记录时从空列表或显式路径开始。工作区保存顺序和活动位置，打开失败保留原标签的草稿与页面。已经接受的切换优先于尚未完成的启动恢复。 | `repo.activate`、`repo.close`。查 `ui.state.activeRepository` 和 `repositories[].active`、`available`、`error` |

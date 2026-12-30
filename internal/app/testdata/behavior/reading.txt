@@ -755,9 +755,78 @@ saved
 +         "Following": false
 +        },
 +        "GraphX": 0,
-+        "HistoryCursor": "acfb4ddf660510f951447b47a3996d5bf59204ab",
-+        "Code": null,
-+        "Diff": null,
++        "HistoryCursor": "f42352744778dcc50451571f2f51200569025cc4",
++        "Code": {
++         "Selections": null,
++         "FindScope": null,
++         "X": 0,
++         "Y": 0,
++         "AnchorLine": 0,
++         "AnchorOffset": 0,
++         "Folds": null,
++         "FindOpen": false,
++         "ReplaceOpen": false,
++         "CaseSensitive": false,
++         "WholeWord": false,
++         "Regex": false,
++         "InSelection": false,
++         "Find": "",
++         "Replace": "",
++         "GoToOpen": false,
++         "GoToText": ""
++        },
++        "Diff": {
++         "Sides": [
++          {
++           "Selections": null,
++           "FindScope": null,
++           "X": 0,
++           "Y": 0,
++           "AnchorLine": 0,
++           "AnchorOffset": 0,
++           "Folds": null,
++           "FindOpen": false,
++           "ReplaceOpen": false,
++           "CaseSensitive": false,
++           "WholeWord": false,
++           "Regex": false,
++           "InSelection": false,
++           "Find": "",
++           "Replace": "",
++           "GoToOpen": false,
++           "GoToText": ""
++          },
++          {
++           "Selections": null,
++           "FindScope": null,
++           "X": 0,
++           "Y": 0,
++           "AnchorLine": 0,
++           "AnchorOffset": 0,
++           "Folds": null,
++           "FindOpen": false,
++           "ReplaceOpen": false,
++           "CaseSensitive": false,
++           "WholeWord": false,
++           "Regex": false,
++           "InSelection": false,
++           "Find": "",
++           "Replace": "",
++           "GoToOpen": false,
++           "GoToText": ""
++          }
++         ],
++         "Y": 0,
++         "OldActive": false,
++         "Revealed": null,
++         "Selected": {
++          "Side": 0,
++          "Start": 0,
++          "End": 0
++         },
++         "HasSelection": false,
++         "ExpandUnchanged": false
++        },
 +        "MarkdownX": 0,
 +        "MarkdownY": 0,
 +        "TOCOpen": false,
@@ -779,7 +848,7 @@ saved
 +       "SearchKind": "提交",
 +       "SearchText": "",
 +       "Selected": [
-+        "acfb4ddf660510f951447b47a3996d5bf59204ab"
++        "f42352744778dcc50451571f2f51200569025cc4"
 +       ],
 +       "OpenDirs": null,
 +       "TopCommit": "f42352744778dcc50451571f2f51200569025cc4",
@@ -805,15 +874,15 @@ saved
 +        "Follow": false,
 +        "Regexp": false
 +       },
-+       "Commit": "acfb4ddf660510f951447b47a3996d5bf59204ab",
++       "Commit": "f42352744778dcc50451571f2f51200569025cc4",
 +       "Comparison": {
-+        "Old": "2c6ee3896a58640c69d1ef36bc8a6420c0729279",
-+        "New": "acfb4ddf660510f951447b47a3996d5bf59204ab",
++        "Old": "acfb4ddf660510f951447b47a3996d5bf59204ab",
++        "New": "f42352744778dcc50451571f2f51200569025cc4",
 +        "Scope": "",
 +        "IgnoreSpace": false
 +       },
-+       "CurrentPath": "",
-+       "SourceRev": "",
++       "CurrentPath": "topic.txt",
++       "SourceRev": "f42352744778dcc50451571f2f51200569025cc4",
 +       "Scope": "",
 +       "FileFilter": "",
 +       "Mode": 0,

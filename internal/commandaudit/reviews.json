@@ -937,9 +937,9 @@
       "reason": "发布前原Store、revision与准确session集合再核查，已替换目标不能被旧关闭意图命中。 Reads the catalog through the engine of its feature; the function is otherwise the same. The catalog compares the store and the revision; the sessions are compared here as before. 执行前再次核对存储版本、草稿和关闭目标实例及次序。"
     },
     "internal/app/navigation_receipts.go:*App.prepareNavigationProjection": {
-      "digest": "c58b4b0d58ec726de1249c4630bf8d11edf18583de810f717a1a88b2820b5f01",
+      "digest": "9581282a2fc2c978d1d748ede049937f219ad80a26bad8f1ab206e2b43cc23a0",
       "kind": "execution",
-      "reason": "在执行前冻结原访问和对应阅读指针，终态解除跟踪，恢复不重放旧回执。 捕获原页面访问和准确已保存的阅读位置，保留命令终止时卸载与归属校验。 仅按本次执行的正文选择决定是否准备导航观察。 目录关闭命令识别交目录包，导航投影触发条件不变。 和撤销及读取替换使用同一页面范围判定，原导航记录消费顺序未改变。"
+      "reason": "在命令开始时绑定原会话、原页面及阅读记录。轨迹为空时同时冻结起点和对应窗口，避免成功回执到达时再从已切换的页面拼出旧访问。保留原回执的准入、去重和终态解绑，未发布的命令不写入导航。"
     },
     "internal/repocatalog/legacy.go:*Catalog.ImportLegacy": {
       "digest": "e4765fe020356497fac6c44df25546de5f954e7292ff79f3599937c0300a8611",

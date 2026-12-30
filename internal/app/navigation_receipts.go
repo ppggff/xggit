@@ -37,6 +37,12 @@ func (a *App) prepareNavigationProjection(e *cmdexec.Execution) {
 	if n.owner != nil && n.owner.current() != nil {
 		n.origin = navigationSnapshot(n.owner.current())
 		trail := n.owner.navigation
+		// The first destination can replace the very page that supplied
+		// the origin. Freeze it while the header and the reading agree.
+		// Only an accepted receipt may actually start the trail.
+		if trail.Len() == 0 {
+			n.origin = freezeVisit(trail, n.origin)
+		}
 		if lifecycleOf(e) != nil && lifecycleOf(e).reading != nil && trail.Index() >= 0 && trail.Index() < trail.Len() &&
 			trail.At(trail.Index()).Stop().Same(n.origin.Stop()) {
 			n.reading = trail.At(trail.Index()).Saved

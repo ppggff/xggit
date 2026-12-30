@@ -491,7 +491,7 @@ Blame 页的状态和内容是一个值 `page.blame`（`blame.State`），分「
 - `sidebar.State` 持有页面的偏好、请求光标和两套折叠状态。`sidebar.Reading` 持有列表位置与本轮显示请求，保存时只取可恢复的位置。`Source.Rows` 根据引用、收藏、工作区和页面条件生成显示行，`RefOrder` 与快速跳转的 `CommitSource` 都只按值提供身份和按行读取，可复用原有存储，包外没有指向可覆盖内容的指针。过滤后可见的键盘起点不改写已保存的行键。
 - 只看所选引用时，`sidebar.Membership` 使用 `readwait.Wait` 标记当前读取。后台只拿走冻结的完整范围查询、引用及仓库读取环境。`sidebar_reference_read.go` 核对前台、原页面、来源、当前查询、任务代次，再让结果生效。集合由读取派生，不写进存档。
 - `navigator.State` 保存面板开关、查询、类别和请求选择。`Model` 另外持有当前输入会话、来源、排名、焦点与滚动报告。仓库和页面在功能包里只作为身份键使用。`navigation_input_commands.go` 给候选附上可执行命令，版本文件激活由 `feature/versions` 核对原选择，再由仓库协调读取。
-- `navigator.Trail` 在同一仓库内供多个页面共用，按目标、查询与窗口起点判断能否合并。改变轨迹时复用未变的快照，去掉关闭页面和已切断的前进分支。`navigation.go` 冻结跨功能阅读状态，`navigation_receipts.go` 在收到实际结果后更新轨迹和最近项。`navigator.Recents` 在输入与输出时复制目标，保留旧设置的数组格式。
+- `navigator.Trail` 在同一仓库内供多个页面共用，按目标、查询与窗口起点判断能否合并。改变轨迹时复用未变的快照，去掉关闭页面和已切断的前进分支。空轨迹的起点在命令接管页面时就由 `freezeVisit` 同时固定提交、查询和阅读快照。`navigation_receipts.go` 只在收到有效结果后发布起点和终点，已有轨迹沿用原访问。`navigator.Recents` 在输入与输出时复制目标，保留旧设置的数组格式。
 - `navigator.Leaving` 和 `navigator.CaptureTrail` 通过 `ReadingStop.currentSnapshot` 选中本次访问。切走前和工作区保存时都只更新对应的那一份。宿主的 `visitDocuments` 校验仓库、页面、提交、文件与侧别，排除临时查看和正在替换的目标。同一页上的其他访问保留自己的位置和草稿。单文件和工作区范围的刷新仍由 `detail.Read.KeepsReading` 判断是否携带原有阅读记录。
 
 - `navigator.Collection` 从固定顺序的仓库与页面读取脱离宿主的候选。多个窗口只有在提交底层序列一致且索引有效时才共享前缀。命令搜索词随内置定义登记，显示标题和禁用原因仍按本次语言、页面和权限取值。临时命令按当前定义构造。
