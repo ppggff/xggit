@@ -3766,11 +3766,6 @@
       "kind": "execution",
       "reason": "命令控制台只按面板和命令库开关挂载相应原生组件。"
     },
-    "internal/app/command_host.go:*App.commandFrameToken": {
-      "digest": "a18ca350cf483362c990560028520cd46f23423692c7accd1b0e3c5b7b30e55a",
-      "kind": "execution",
-      "reason": "H12：只选择当前面板既有强身份token，无缺合同执行分支。 命令库直接读取 LibraryToken，保留面板与命令库的会话隔离。"
-    },
     "internal/app/command_host.go:*App.commandFrameValid": {
       "digest": "422aadc638e2c89490a3a6ded89f9c4fd551a450e3280b8d7303570f213f43c0",
       "kind": "execution",
@@ -3787,9 +3782,9 @@
       "reason": "H12：仅委托有界参数与结果装配，旧App参数/结果renderer及隐式ui.state回落已删除。"
     },
     "internal/app/command_host.go:*App.consumeCommandReport": {
-      "digest": "e4c65a284283062616fa64271aebc1470f60ff46cce521d44275ff0fdab0cdd2",
+      "digest": "15f649565be860edee522c2f7e9b77011019144e87769f1b2b20567b0b7018f6",
       "kind": "execution",
-      "reason": "确认焦点前仍验证命令窗口、阅读序号和文档标识。 Rechecks scene, reading, frame token and source before consuming the palette's submitted command. Only accepted edits advance the report's versions."
+      "reason": "先核对运行、窗口、表单输入、输出文档及整份回报，再按原场景与每条操作核对目标。沿用命令计划、正文身份和阅读版本。仅本次已接受的表单编辑可重新组装执行参数及其显式版本。"
     },
     "internal/app/command_library.go:*App.commandLibraryState": {
       "digest": "4c9089be413016604722af9fecdf043ca28a4a3b1c96f440c2f0756d48ecef43",
@@ -3800,11 +3795,6 @@
       "digest": "de14ee70b3d209f31bdae77269a4235b8aaf7f8d56660efe941a17ea753d9135",
       "kind": "execution",
       "reason": "命令库场景仍绑定原存储和会话，不以当前执行代替。"
-    },
-    "internal/app/command_projection.go:*App.commandPanelProjectionToken": {
-      "digest": "88b57e38d6a5230a1bc4ef5a5120e2e4cccd8cb96da001b52ceea2b9a27884d7",
-      "kind": "execution",
-      "reason": "H12：form/result/语义context/session及原session/page指针+incarnation防pending执行目标ABA。 按原入口重新观测当前上下文并只取令牌。旧事件不得用此校验值替换按下时冻结的令牌。"
     },
     "internal/app/command_projection.go:*App.commandPanelScene": {
       "digest": "f97feaf2fd805646af1428a492705e7565a74fba29a81e87895cbb3ae30f131e",
@@ -3827,9 +3817,9 @@
       "reason": "命令库从当前定义、草稿、编辑状态与阅读位置生成投影。 Binds the registry, availability and source mount to the selected palette snapshot without applying edits. Binds the selected document locally during projection and transfers just the resulting mount to the frame."
     },
     "internal/app/command_projection.go:*App.projectCommandPanel": {
-      "digest": "95303ca9e2db6d27a6e51d60da48925abe8ab54e71bde888017abc62f964f444",
+      "digest": "64bd9f231129757d9d19086f6a766e8ab1359b9891ab2a1a6a34f8df4e0dbb85",
       "kind": "execution",
-      "reason": "命令面板仍根据原查询、表单与结果生成只读控件。 按面板提供的数量和条目逐项读取命令选择，参数与执行入口保持原位。 Binds command scope, sequence progress and the captured request to the observed panel fields and output."
+      "reason": "将同次观测的选择、编辑、执行和输出目标交给界面。按可见字段构造捕获参数，严格保留该观测的公开版本，继续绑定原输出编辑器。"
     },
     "internal/commandui/body.go:*pane.bodyView": {
       "digest": "080b96e3f3e0b9ff884af4aa1d48553bf2b1a59532fb29180ef1b52a0cae6d2f",
@@ -3852,9 +3842,9 @@
       "reason": "插入文字按钮继续同时绑定命令库与定义草稿令牌，沿原编辑器意图执行，打开表单仍是独立动作。"
     },
     "internal/commandui/panel.go:*Runtime.Panel": {
-      "digest": "c855ad7d14808216b6fc95bb3709cf91c83ee8e1b328635c3f51ae89132af53a",
+      "digest": "2e6af2f43352e9f688c8dd8472983ee768b8569aedd4d9c85664ab1292f64368",
       "kind": "component",
-      "reason": "按选项文字测量参数菜单，关闭图标绑定原场景，输入与执行继续使用命令及面板令牌。"
+      "reason": "原生菜单、按钮、字段和输出快捷键与回报共用原对象版本。保留面板会话、字段输入寿命、阅读版本和组合编号，组件只报告意图。"
     },
     "internal/commandui/reader.go:*pane.findPanel": {
       "digest": "81240a5f47436c20a5394e7178d829485f49fd3aaa9103e6ff8b67e91f5cd738",
@@ -9013,13 +9003,13 @@
     },
     "internal/app/command_projection.go:*App.commandExecutionContext": {
       "kind": "execution",
-      "reason": "面板用同一次独立观察计算命令目标和可用列表，核对仓库、页面、查询与选集指纹、阅读文档、复制目标、工作区评论、进度、权限和用户定义。排除焦点、展示错误、命令输出、描述性操作记录及仓库检查的调度进度。外部变化功能仍提供检查结果与可用性，手势不借用新目标。",
-      "digest": "7432b1d3405679f0ffe24e30ca1a84afe0e302a124c06ff1dfc1e5e2350ab816"
+      "reason": "一次观察保留公开期望版本。选择绑定命令定义、来源和各页目标，编辑另绑草稿版本及目标页实例，执行再绑运行状态和声明对象，结果及组合保留自己的身份。",
+      "digest": "d30832d391d9d83706af25ab5a1a0f45246b9cf3d1b95842b40b33ee696531e5"
     },
     "internal/app/command_projection.go:*App.commandPanelObservation": {
       "kind": "execution",
-      "reason": "观察面板只读取当前输出和命令状态，保持只读。 Supplies the original native page, run, form, result and session to PanelToken. 面板观察仍使用绑定页和相同的输入条件。",
-      "digest": "b1bc4739167c0c00defa0e1839c4363baab5a128a42bcd6cc92996911c841420"
+      "reason": "观察书库、仓库与页面实例、来源代次及切换序号，保护切走又回来的旧手势，传递表单值副本，不取得窗口写权限。",
+      "digest": "906b52bc6103c3ab1ef8529dbee4f0f43139a2380d093e833c4deb27924dbe48"
     },
     "internal/app/ui_state.go:*App.observeState": {
       "kind": "execution",
@@ -11198,8 +11188,8 @@
     },
     "internal/feature/external/state.go:Freshness.ForCommand": {
       "kind": "execution",
-      "reason": "只从仓库检查状态的值副本中去掉进行中标志与前后两次检查时间。保留是否支持、暂停、待刷新和错误，既不启动检查，也不改变 UI 状态查询和存档。",
-      "digest": "128908e91dd7d6cd33ccfd8651f9a93b339480d7b0d7a224e6ac4513def93ee4"
+      "reason": "只声明暂停、支持、待刷新和报错四项实际检查条件。检查时间、进行中和下次计划仍完整可查。",
+      "digest": "74a721cdc40d14bf3ad08b6b76ae81f138317159c9568b1aa791e8904d7855f5"
     },
     "internal/feature/external/state.go:Interval": {
       "kind": "execution",
@@ -38353,8 +38343,8 @@
     },
     "internal/feature/palette/panel_display.go:PanelDisplay.Describe": {
       "kind": "execution",
-      "digest": "d28eb09ea67b70d900dfd591ba77346c20028819235e3d3ab32c1167393492ae",
-      "reason": "Formats the current scope, result status, preview limits, reading and choices from the captured command panel."
+      "digest": "91bcfd9452276af9d468f8dcfdbd11af4da66ff0aa704722f3a8028aaea2d0d1",
+      "reason": "沿用已观察的原会话和动作身份，添加原有命令选项、进度、说明、输出提示和阅读位置，不调用任何执行接口。"
     },
     "internal/feature/sequence/caption.go:Run.PanelProgress": {
       "kind": "execution",
@@ -46353,8 +46343,8 @@
     },
     "internal/feature/contract_validation.go:StateFieldExists": {
       "kind": "execution",
-      "digest": "d25e66799b07a7c83ffc7168d43225bc720e8dedb014c2708478197c4d7f9bfd",
-      "reason": "逐层读取公开类型的 JSON 字段声明，不构造对象或调用处理器。"
+      "digest": "82ddaec0a13f832e510c45d69c6e6f18278e4cb46a4686fcd13090ef7aa5284e",
+      "reason": "校验公开字段时进入无标签的匿名值组。具名对象和递归指针不会被当作平铺字段，保留原路径校验。"
     },
     "internal/feature/contract_validation.go:ValidateResult": {
       "kind": "execution",
@@ -47902,9 +47892,9 @@
       "reason": "有当前页时才向只读的填表函数传入页面，变更限于当前草稿字段。"
     },
     "internal/app/command_form_reading.go:fileForms": {
-      "digest": "6aa1f969a095610404afa6927822d36160c5e3da1bbe3937cb013cd74cda57fe",
+      "digest": "8ccc7a1377f8dbac1c0ac1de19372945e919492d97001a302acbad4027907b7b",
       "kind": "execution",
-      "reason": "文件、Blame、阅读控件和预览的页面要求与初值各由完整声明给出，取实际列表和正文状态填表，不加载文件或移动光标。"
+      "reason": "沿用页面范围判断，只有阅读命令输出的表单再绑定原输出文档，其它阅读目标依旧由读者校验。"
     },
     "internal/app/command_form_reading.go:historyForms": {
       "digest": "af9196ca12ac9ae5cb6ade76f3409c8225ccf0ffca6363eeb66187cd91ac5032",
@@ -47917,9 +47907,9 @@
       "reason": "搜索结果的输入、显示、选中和记录管理按原顺序取本页值、令牌与默认选项，只填字段，不消费选择。"
     },
     "internal/app/command_form_reading.go:transferForms": {
-      "digest": "e6d9d0c1ed4dfb0085fc211a9b539c95863a979d5684fbd88bd94e071af4358b",
+      "digest": "f509a453d18d6fb0bdf80957c71ee5d53c7c0f7a9fb1485adc77a3fa65f655c3",
       "kind": "execution",
-      "reason": "复制的目标准入与候选分别交给 clipboard 及当前窗口，导出显式屏蔽内部版本候选，不访问剪贴板或写文件。"
+      "reason": "保留复制的范围、字段条件、默认提交和候选。在原声明中按复制对象绑定报告、通知、命令结果或操作历史。"
     },
     "internal/app/command_form_tools.go:diagnosticForms": {
       "digest": "27f1ccb28779ca95174f2421d75a2265a8c69882193959b0ef69a1c4c6529809",
@@ -47927,14 +47917,14 @@
       "reason": "诊断入口共用日志功能的预填和建议，筛选独立保留空字段。表单无法触发刷新、清理或导出。"
     },
     "internal/app/command_form_tools.go:operationForms": {
-      "digest": "fa19cd8c5fddc1011964153a882c2a826c802efa40c791f61fc24562a8286b99",
+      "digest": "acddfd6a846133ad9378297d3f49e7b6d4934c67d3c921f1917b8fdfed7df257",
       "kind": "execution",
-      "reason": "操作记录只取当前选择与筛选，撤销重做带各自方向，更新与重启保持组合禁入。无执行和重试入口。"
+      "reason": "选择、查看、诊断和清空历史时使用原操作记录版本，筛选和撤销保留各自的前置条件。"
     },
     "internal/app/command_form_tools.go:panelForms": {
-      "digest": "258ff69a3f57a2f11e08ac7be2c353e03dbd06053e4cba9cf3a62bcbf3472248",
+      "digest": "5d3b993318b8c77db2eefe469982c901f4780fecd4a3970372ae2deb98b2b17d",
       "kind": "execution",
-      "reason": "窗口、命令面板与编辑器的关闭、直接激活和目标准入随原声明绑定。命令库先取选中项再填筛选，状态预览只属于 ui.state。"
+      "reason": "保留面板初值和关闭策略。区分通知与历史，取消组合绑定指定运行，展开输出绑定文档，清空使用报告才绑定记录版本。"
     },
     "internal/app/command_form_tools.go:themeForms": {
       "digest": "e0137fa3271d011679fb9d6b74f38a679bb855e98457df48fc4b5a8458b07eba",
@@ -48110,6 +48100,56 @@
       "digest": "2619a8ab0388af93b58d7d5d93c08e486e6754542edcebf9d89aaa67c722e590",
       "kind": "execution",
       "reason": "只读取原面板会话和可见性，连同指定命令和字段的摘要形成分离值，不推进窗口生命周期。"
+    },
+    "internal/app/command_host.go:*App.commandFrameTargets": {
+      "digest": "f11e1b776d447b76e8c7ada5fbd4a1a7d94c8fee9ead7da96842c995cf7477ff",
+      "kind": "execution",
+      "reason": "只重新观察原命令库版本或面板各操作的目标。不会重建已捕获的请求或执行任何操作。"
+    },
+    "internal/app/command_targets.go:*App.subjectVersion": {
+      "digest": "68d7fccef5a3d1225242eb2a1fe43c0173fdb9b56215759dc719285f75f0f1fb",
+      "kind": "execution",
+      "reason": "只读表单所声明的对象。历史通知与短提示不同，报告使用受锁保护的对象版本，组合只看指定运行状态。无默认执行或重试路径。"
+    },
+    "internal/app/command_targets.go:*UIRepositoryState.commandTargets": {
+      "digest": "56af311a57c16bee19001e2dfae984e889e27e48531f37319f29b0003c689063",
+      "kind": "execution",
+      "reason": "仅收取本次私有查询缓冲中的仓库目标与各页面输入组，保留后台页和选区身份，不读写原仓库。"
+    },
+    "internal/app/command_targets.go:*UIStateSnapshot.commandTargets": {
+      "digest": "c5a3e294da919e5b63e6951a42c5c8b8940dc2aeb207a3088a47f4937f85bdff",
+      "kind": "execution",
+      "reason": "按声明投影工作区、权限、任务、设置和定义。临时通知、用量和缓存统计不会自行成为所有动作的失效条件。"
+    },
+    "internal/app/command_targets.go:commandSubject.fixed": {
+      "digest": "944d27acac7cc298ff7315206946692c36adf13fd578077f71bfa4cd4eeaa220",
+      "kind": "execution",
+      "reason": "对于对象固定的表单，返回登记的对象类型，无状态写入和额外分派。"
+    },
+    "internal/commandview/snapshot.go:Panel.Gesture": {
+      "digest": "aca4445c2de82b3a073079ab3be2c866c83c29adf2395719ab9805aad9fc8cd6",
+      "kind": "execution",
+      "reason": "从脱离宿主的值选择控件及回报使用的同一身份。未知操作和已结束的取消目标不可用，不向组件提供新权限。"
+    },
+    "internal/feature/cli/status.go:Status.CommandAccess": {
+      "digest": "d4a8bf1f89d68954024cf61fce5a445b32081d7d63966aa24e0b3c7d064bc92b",
+      "kind": "execution",
+      "reason": "只交付连接身份、权限、活动状态和限制。报告计数仍供查询，报告操作另有独立版本。"
+    },
+    "internal/feature/palette/actions.go:*ReportTargets.Accepts": {
+      "digest": "1ac64465a8ba8fc9c04bd65d8f7eed99a54a531540e0e7f7eb2a7ca84dd0a552",
+      "kind": "execution",
+      "reason": "原操作目标必须存在且与本次交付时的同类对象版本一致。空标识没有授权作用。"
+    },
+    "internal/feature/palette/actions.go:*ReportTargets.Current": {
+      "digest": "82c5b39215e7ac017b0db7fb28e310febed676fd034ee827754439eb0de5a8f0",
+      "kind": "execution",
+      "reason": "交付前先核对命令库版本或面板的全部原生输入、正文和动作，再允许组件接受回报。各动作提交前仍重新复核。"
+    },
+    "internal/feature/palette/actions.go:*ReportTargets.Token": {
+      "digest": "303920a922837c15f239623483433e1f8f67d3a73777aa9036914b4847781852",
+      "kind": "execution",
+      "reason": "只取原命令库版本或面板针对当前操作声明的对象键，不修改原生模型或请求。"
     }
   },
   "commands": {

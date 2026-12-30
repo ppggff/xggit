@@ -10,7 +10,6 @@ import (
 	"xggit/internal/commanddefs"
 	"xggit/internal/commandview"
 	"xggit/internal/feature/body"
-	"xggit/internal/feature/keyboard"
 	"xggit/internal/feature/palette"
 
 	"github.com/egoist/mygo/ui"
@@ -33,23 +32,24 @@ func (a *App) commandPanelScene() string {
 func (a *App) commandLibraryScene() string {
 	return fmt.Sprintf("%s:command-library:%d:%p", a.commandRun(), a.commandLibrary.Session(), a.commandBook.store)
 }
-func (a *App) commandPanelProjectionToken() string {
-	token, _ := a.commandPanelObservation()
-	return token
+
+type panelProjection struct {
+	panel    commandview.Panel
+	choices  commandObservation
+	revision cmdkernel.StateToken
 }
 
-func (a *App) commandPanelObservation() (string, commandObservation) {
+func (a *App) commandPanelObservation() panelProjection {
 	p := &a.commandPanel
-	source := ""
+	focus := a.navigationFocus()
+	source := fmt.Sprintf("%p:%d:%d", a.commandBook.store, focus.repository, focus.page)
 	if s := a.current(); s != nil {
-		source = fmt.Sprintf("%p:%d", s, s.commandEpoch)
+		source += fmt.Sprintf("/%p:%d", s, s.commandEpoch)
 		if page := s.current(); page != nil {
 			source += fmt.Sprintf("/%s:%d:%p", page.ID(), page.commandInstance, page)
 		}
 	}
-	run, form, result := a.commandRun(), a.commandFormState().Token, p.OutputKey()+":"+p.result.Status
-	context, choices := a.commandExecutionContext()
-	return palette.PanelToken(run, form, result, source, context, p.Session()), choices
+	return a.commandExecutionContext(p.State, source)
 }
 func (a *App) projectCommandBody(c *ui.Context, ed *commandText, args readerInput, readingVersion, focus, reset uint64, reveal bool) commandview.Body {
 	if ed == nil || ed.index == nil {
@@ -94,9 +94,9 @@ func (a *App) projectCommandPanel(c *ui.Context, f *commandFrame, values *comman
 	p := &a.commandPanel
 	t := func(key string) string { return localize(c.Locale(), key) }
 
-	token, choices := a.commandPanelObservation()
+	seen := a.commandPanelObservation()
 	display := palette.PanelDisplay{
-		Scene: a.commandPanelScene(), Token: token, OutputToken: a.commandOutputWindow(f.run).OutputToken(),
+		Panel:   seen.panel,
 		Caption: a.commandResultCaption(p.result), Text: t,
 	}
 	if s := a.current(); s != nil {
@@ -105,17 +105,13 @@ func (a *App) projectCommandPanel(c *ui.Context, f *commandFrame, values *comman
 			display.HasPage, display.Title = true, a.pageTitle(page)
 		}
 	}
-	v := display.Describe(p.State, choices, p.result)
+	v := display.Describe(p.State, seen.choices, p.result)
 	d, ok := a.formDefinition(p.ID())
 	form := commandFormFor(p.ID())
 	fields := palette.FormDisplay{Locale: c.Locale(), Translate: localize, Visible: form.visible, Extra: form.extraChoice, List: a.panelList, Disabled: a.commandFormDisabled, Lifetime: a.textLifetime, Suggestions: a.commandSuggestions, Label: a.commandSuggestionLabel}
 	if fields.Fill(&v, p.State, d, ok) {
-		expected := a.uiStateToken()
+		expected := seen.revision
 		f.execute = UICommandRequest{Version: UICommandSchema, ID: p.ID(), Arguments: a.panelCommandArguments(d), Expected: &expected, Source: "console"}
-	}
-	if run, ok := a.sequenceResult(p.result.RequestID); ok {
-		v.Sequence, v.SequenceID, v.SequenceRunning = run.PanelProgress(t)
-		v.CurrentStep = run.CurrentStep(registeredStepTitle, a.tr)
 	}
 	f.output = p.output
 	values.Panel = v
@@ -142,23 +138,33 @@ func (a *App) projectCommandLibrary(c *ui.Context, f *commandFrame, values *comm
 	f.source = mounted
 }
 
-// Command parameters may target any domain. Bind pending Execute gestures to
-// the original semantic context; native focus and the query output itself are
-// presentation observations, not a new execution target.
-func (a *App) commandExecutionContext() (string, commandObservation) {
-	// All target-sensitive values remain in the observation. Query and
-	// selection hashes stand in for the same potentially large collections.
+// Capture the public revision and gesture targets in the same traversal.
+// A fresh press still submits a request with a strict revision precondition.
+func (a *App) commandExecutionContext(p palette.State, source string) panelProjection {
 	observed := a.observeState(observeForPanel)
 	state := &observed.State
-	state.Token = cmdkernel.StateToken{}
-	state.Focus = keyboard.Summary{}
-	state.Error = ""
-	state.CommandOutput = UICommandOutputState{}
-	state.Readers = body.RevisionReaders(state.Readers)
-	state.Operations = a.operations.Choices(state.Operations)
+	result := &a.commandPanel.result
+	v := commandview.Panel{Scene: a.commandPanelScene(), OutputToken: state.CommandOutput.ProjectionToken}
+	v.ResultToken = v.Scene + ":" + result.RequestID + ":" + p.OutputKey() + ":" + v.OutputToken
+	if run, ok := a.sequenceResult(result.RequestID); ok {
+		v.Sequence, v.SequenceID, v.SequenceRunning = run.PanelProgress(a.tr)
+		v.CurrentStep = run.CurrentStep(registeredStepTitle, a.tr)
+	}
+	form, revision := state.CommandForm, state.Token
+	subject := a.subjectVersion(p, state, v.ResultToken)
+	targets := state.commandTargets()
+	targets.Readers = body.RevisionReaders(state.Readers)
+	targets.Operations = a.operations.Choices(state.Operations)
 	for i := range state.Repositories {
 		repo := &state.Repositories[i]
-		repo.Freshness = repo.Freshness.ForCommand()
+		fresh := repo.Freshness.ForCommand()
+		*repo = repo.commandTargets()
+		repo.Freshness = fresh
 	}
-	return palette.ExecutionContext(observed, observed.Builtins, state.Commands)
+	observed.State = targets
+	context, choices := palette.ExecutionContext(observed, observed.Builtins, state.Commands)
+	v.ChoiceToken = palette.PanelToken(revision.Run, form.ID, "", source, context, p.Session())
+	v.Token = fmt.Sprintf("%s:%s:%d", v.ChoiceToken, form.Token, p.PageTarget())
+	v.ExecuteToken = v.Token + ":" + result.Status + ":" + subject
+	return panelProjection{panel: v, choices: choices, revision: revision}
 }

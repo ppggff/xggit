@@ -29,13 +29,18 @@ func TestFeedbackRetentionAndEpochs(t *testing.T) {
 		return b
 	}
 	const count = 1000
+	start := s.ReportRevision()
 	for i := range count {
 		if r := s.recordFeedback(events(i)); r.Error != nil {
 			t.Fatal(r.Error)
 		}
 	}
+	saved := s.ReportRevision()
 	if r := s.recordFeedback(events(0)); r.Error != nil || string(r.Data) != `{"status":"duplicate","localOnly":true}` {
 		t.Fatal("first report was forgotten", r)
+	}
+	if start == saved || saved != s.ReportRevision() {
+		t.Fatal("only newly accepted feedback should change the report")
 	}
 	report := s.UsageReport()
 	if len(report.Feedback) != count {

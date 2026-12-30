@@ -95,9 +95,11 @@ type usageLog struct {
 	epoch         string
 	entries       []UsageEvent
 	total         int
+	revision      uint64
 }
 
 func (l *usageLog) stop() {
+	l.revision++
 	l.feedbackEpoch = ""
 	l.feedback = nil
 	l.feedbackSeen = nil
@@ -127,6 +129,7 @@ func (s *Server) configureReports(usage, feedback, clear bool) error {
 	if !clear && usage == (l.epoch != "") && feedback == (l.feedbackEpoch != "") {
 		return nil
 	}
+	l.revision++
 	d := s.info
 	if !usage || clear {
 		l.epoch = ""
@@ -176,7 +179,19 @@ func (s *Server) recordUsage(raw json.RawMessage) Response {
 	}
 	l.entries = append(l.entries, msg.Event.sanitized())
 	l.total++
+	l.revision++
 	return Response{Ready: true}
+}
+
+// ReportRevision identifies the combined report within this server, including
+// replacements at the retention limit. It discloses no entries or credentials.
+func (s *Server) ReportRevision() uint64 {
+	if s == nil {
+		return 0
+	}
+	s.usage.mu.Lock()
+	defer s.usage.mu.Unlock()
+	return s.usage.revision
 }
 
 func (s *Server) UsageState() (bool, int) {

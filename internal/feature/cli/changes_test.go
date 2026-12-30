@@ -14,6 +14,18 @@ import (
 	"xggit/internal/feature"
 )
 
+func TestAccessRetainsAuthorizationWithoutReportCounts(t *testing.T) {
+	want := Status{Enabled: true, Running: true, ReadOnly: true, Error: "error", InstanceID: "instance", RunID: "run", Protocol: 2,
+		CLIPath: "tool", StateDirectory: "state", FeedbackEnabled: true, FeedbackActive: true, UsageRecording: true,
+		UsageActive: true, MarkCount: 3, ContentRead: true, ContextLimits: map[string]int{"lines": 8},
+		ResultNotifications: "always", ReportVisible: true}
+	s := want
+	s.FeedbackCount, s.UsageCount = 8, 2
+	if !reflect.DeepEqual(s.CommandAccess(), want) || s.FeedbackCount != 8 || s.UsageCount != 2 {
+		t.Fatal("access projection changed the report or its authority", s.CommandAccess())
+	}
+}
+
 type testHost struct {
 	input    Inputs
 	change   Change

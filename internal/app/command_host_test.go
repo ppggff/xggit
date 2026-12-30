@@ -182,7 +182,10 @@ func TestCommandUIOwnFieldPrefixExecutesAcceptedFormOnce(t *testing.T) {
 	frame := projectedCommandFrame(a, false)
 	v := frame.model.Values()
 	report := emptyCommandReport(frame)
-	report.Actions = []commandui.Action{{Kind: commandview.EditField, Scene: v.Panel.Scene, Token: v.Panel.Token, Target: v.Panel.CommandID, Name: "query", Value: "history", Source: "button"}, {Kind: commandview.Execute, Scene: v.Panel.Scene, Token: v.Panel.Token, Target: v.Panel.CommandID, Source: "button"}}
+	report.Actions = []commandui.Action{
+		{Kind: commandview.EditField, Scene: v.Panel.Scene, Token: v.Panel.Gesture(commandview.EditField), Target: v.Panel.CommandID, Name: "query", Value: "history", Source: "button"},
+		{Kind: commandview.Execute, Scene: v.Panel.Scene, Token: v.Panel.Gesture(commandview.Execute), Target: v.Panel.CommandID, Source: "button"},
+	}
 	roots := a.commands.Len()
 	if err := a.consumeCommandReport(frame, report); err != nil {
 		t.Fatal(err)

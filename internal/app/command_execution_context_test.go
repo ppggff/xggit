@@ -11,11 +11,17 @@ import (
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/collaboration"
+	"xggit/internal/commandview"
 	"xggit/internal/feature/external"
 	"xggit/internal/gitread"
 
 	"github.com/egoist/mygo/ui"
 )
+
+func (a *App) commandPanelProjectionToken() string {
+	seen := a.commandPanelObservation()
+	return seen.panel.Gesture(commandview.Execute)
+}
 
 func TestCommandExecutionObservationIncludesPublicTargetInputs(t *testing.T) {
 	t.Setenv("XGGIT_STATE_DIR", t.TempDir())
@@ -122,7 +128,7 @@ func TestCommandExecutionContextTracksUnfocusedPagesAndSelection(t *testing.T) {
 }
 
 func TestCommandExecutionGestureRejectsPageChanges(t *testing.T) {
-	for _, change := range []string{"stable", "background", "activate"} {
+	for _, change := range []string{"stable", "background", "activate", "leave-and-return"} {
 		t.Run(change, func(t *testing.T) {
 			a, p, wait := readingFixture(t)
 			s := a.current()
@@ -151,6 +157,11 @@ func TestCommandExecutionGestureRejectsPageChanges(t *testing.T) {
 				}
 			case "activate":
 				readRun(t, a, wait, "page.activate", cmdexec.Address{Page: other.ID()})
+			case "leave-and-return":
+				// With no intervening frame the public page and query can
+				// look identical. The selection lifetime must still change.
+				s.pages.Select(other)
+				s.pages.Select(p)
 			}
 			roots := a.commands.Len()
 			tt.Release(bounds.X+bounds.W/2, bounds.Y+bounds.H/2)
@@ -273,4 +284,9 @@ func TestCommandMenuRejectsChangedTargets(t *testing.T) {
 	reject("window paused", func() { a.externalWindow = a.externalWindow.WithForeground(false) })
 	reject("page instance", func() { p.commandInstance++ })
 	reject("repository source", func() { s.commandEpoch++ })
+	other := newPage(p.repo, "other", "history")
+	s.pages.Append(other)
+	s.pages.Select(p)
+	menu.Frame()
+	reject("leave and return", func() { s.pages.Select(other); s.pages.Select(p) })
 }

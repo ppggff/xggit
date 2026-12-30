@@ -33,6 +33,8 @@ type commandForm struct {
 	normalize                                 func(map[string]string)
 	suggest                                   palette.Offer[suggestionProvider]
 	label                                     func(*App, string) string
+	// subject adds an object version only when this form operates on it.
+	subject func(palette.State) commandSubject
 }
 
 type formDefaults func(*App, string, map[string]string)

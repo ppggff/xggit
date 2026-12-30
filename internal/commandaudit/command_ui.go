@@ -11,7 +11,7 @@ import (
 // private component instances created from values; public APIs stay closed.
 func commandUISource(r *Report, rel string, file *ast.File) {
 	view, model := strings.HasPrefix(rel, "internal/commandui/"), strings.HasPrefix(rel, "internal/commandview/")
-	host, reading := rel == "internal/app/command_host.go", rel == "internal/app/command_component_reading.go"
+	host, reading := rel == "internal/app/command_host.go" || rel == "internal/app/command_projection.go" || rel == "internal/feature/palette/actions.go", rel == "internal/app/command_component_reading.go"
 	if rel == "internal/feature/palette/component_reading.go" {
 		checkPlacedReading(r, rel, file)
 		return
@@ -47,8 +47,13 @@ func commandUISource(r *Report, rel string, file *ast.File) {
 			}
 			body := nodePublicationText(fn.Body)
 			required := map[string][]string{
+				"commandFrameTargets":            {"a.commandWindow().LibraryToken()", "a.commandPanelObservation().panel"},
+				"projectCommandPanel":            {"seen := a.commandPanelObservation()", "expected := seen.revision", "Expected: &expected", "Arguments: a.panelCommandArguments(d)"},
+				"commandExecutionContext":        {"a.observeState(observeForPanel)", "state.CommandForm, state.Token", "state.commandTargets()", "a.subjectVersion(p, state, v.ResultToken)", "revision: revision"},
+				"Current":                        {"t.Library == live.Library", "!t.Accepts(live, commandview.EditField)", "!t.Accepts(live, commandview.ReaderAction)", "action.Token != t.Token(action.Kind)", "!t.Accepts(live, action.Kind)"},
+				"Accepts":                        {"key := t.Token(kind)", "key != \"\" && key == live.Token(kind)"},
 				"commandFrameValid":              {"a.commandRun() != f.run", "a.commandBook.store != f.store", "a.commandLibrary.Session() == f.session", "a.commandPanel.Session() == f.session"},
-				"consumeCommandReport":           {"a.commandFrameToken(f.library) != token", "action.Scene != scene", "action.Token != token", "a.commandFrameToken(f.library) != expected", "a.acceptCommandSource(f, native)", "a.ExecuteUICommand(UICommandRequest", "request := f.execute", "Plan(&v, action)", "palette.ChangedFolds(body.Reading.Folds, native.Reading.Folds)", "palette.InputKeys(f.library, &v, &body)"},
+				"consumeCommandReport":           {"a.commandFrameValid(f)", "live := a.commandFrameTargets(f.library)", "!original.Current(&live, &report)", "action.Scene != scene", "action.Token != original.Token(action.Kind)", "live = a.commandFrameTargets(f.library)", "!expected.Accepts(&live, action.Kind)", "a.acceptCommandSource(f, native)", "a.ExecuteUICommand(UICommandRequest", "request := f.execute", "Plan(&v, action)", "palette.ChangedFolds(body.Reading.Folds, native.Reading.Folds)", "palette.InputKeys(f.library, &v, &body)"},
 				"acceptCommandSource":            {"!a.commandBook.SameDraft(v.Definition.ID, f.draft)", "f.source != a.commandBook.texts[v.Definition.ID]", "!palette.MatchesEdit(&original, body)", "a.invokeCommand(\"commands.definition.draft\"", "palette.EditOutcome(body, current, commandview.SourceOutcome{", "a.commandUI.SourceOutcome(outcome)", "palette.SourceFields(original.Identity, body.Text, body.Reading)", "palette.SourceResult(result)"},
 				"installCommandComponentReading": {"lifetime := mount.lifetime", "if !palette.MatchesBody(reading, lifetime, mount.identity, version, mount.text)", "palette.PlacedReading(mount.reading, reading.Reading, reading.Text)"},
 			}
@@ -102,7 +107,7 @@ func commandUISource(r *Report, rel string, file *ast.File) {
 			issue("UI retains global authority")
 		}
 		if fn != nil && fn.Name.IsExported() {
-			contracts := map[string][2][]string{"New": {{"Values", "[]Icon", "map[string]string"}, {"Snapshot"}}, "Values": {{}, {"Values"}}, "Icon": {{"string"}, {"Icon"}}, "Text": {{"string"}, {"string"}}, "Detached": {{}, {"SourceOutcome"}}}
+			contracts := map[string][2][]string{"Gesture": {{"ActionKind"}, {"string"}}, "New": {{"Values", "[]Icon", "map[string]string"}, {"Snapshot"}}, "Values": {{}, {"Values"}}, "Icon": {{"string"}, {"Icon"}}, "Text": {{"string"}, {"string"}}, "Detached": {{}, {"SourceOutcome"}}}
 			if view {
 				contracts = map[string][2][]string{"New": {{}, {"*Runtime"}}, "Panel": {{"*ui.Context", "commandview.Snapshot"}, {"Report"}}, "Library": {{"*ui.Context", "commandview.Snapshot"}, {"Report"}}, "Release": {{"string"}, {}}, "SourceOutcome": {{"commandview.SourceOutcome"}, {"bool"}}, "BodyReading": {{"string"}, {"BodyReading", "bool"}}, "FocusBody": {{"string", "string", "string"}, {"bool"}}, "Readings": {{}, {"PaneReading", "PaneReading"}}}
 			}
@@ -199,6 +204,7 @@ func commandUISource(r *Report, rel string, file *ast.File) {
 			required := map[string][]string{}
 			if model {
 				required = map[string][]string{
+					"Gesture":     {"return p.Scene", "return p.Token", "return p.ChoiceToken", "return p.ExecuteToken", "return p.ResultToken", "p.SequenceRunning", "p.SequenceID"},
 					"cloneBody":   {"slices.Clone(body.Reading.Selections)", "slices.Clone(body.Reading.FindScope)", "slices.Clone(body.Reading.Folds)", "origin := *body.Reading.GoToOrigin", "slices.Clone(body.Notes)"},
 					"cloneValues": {"slices.Clone(value.LiveBodies)", "slices.Clone(value.Panel.Fields)", "slices.Clone(value.Panel.Fields[i].Choices)", "slices.Clone(value.Panel.Fields[i].Suggestions)", "slices.Clone(value.Library.Rows)", "slices.Clone(value.Library.Kinds)", "slices.Clone(value.Library.Sources)", "slices.Clone(value.Library.Information)", "cloneBody(value.Source)", "cloneBody(value.Output)"},
 					"New":         {"values: cloneValues(values)", "icons: slices.Clone(icons)", "labels: maps.Clone(labels)"}, "Values": {"return cloneValues(s.values)"}, "Detached": {"cloneBody(Body{Reading: s.Reading}).Reading"},
@@ -207,7 +213,7 @@ func commandUISource(r *Report, rel string, file *ast.File) {
 				required = map[string][]string{
 					"SourceOutcome": {"out = out.Detached()", "r.library.scene != out.Scene", "native.identity != out.BeforeIdentity", "native.editor.Buffer.String() != out.Candidate", "uint64(native.editor.Buffer.Version()) != out.InputVersion", "out.Text != out.Candidate", "native.binding.draftToken, native.binding.token = out.DraftToken, out.LibraryToken"},
 					"bodyView":      {"native.identity != body.Identity", "native.mount = body.Identity", "r.readers[body.Lifetime]", "buffer := editor.NewBuffer(body.Text)", "native.readingVersion != body.ReadingVersion", "native.binding = frame", "current := native.binding", "native.composing", "Key: ui.KeyE, Command: editor.NoCommand", "Key: ui.KeyL, Command: editor.NoCommand", "Key: ui.KeyH, Command: editor.NoCommand"},
-					"Panel":         {"c.Key(panel.Scene)"}, "Library": {"c.Key(library.Scene)"}, "menu": {"ui.MenuButton(c.Key(key)"},
+					"Panel":         {"c.Key(panel.Scene)", "Token: panel.Gesture(kind)", "selection := bind(commandview.SelectCommand)", "editBase := bind(commandview.EditField)", "panel.Gesture(commandview.Execute)", "panel.Gesture(commandview.CancelSequence)", "panel.Gesture(commandview.ReaderAction)"}, "Library": {"c.Key(library.Scene)"}, "menu": {"ui.MenuButton(c.Key(key)"},
 				}
 			}
 			for _, text := range required[fn.Name.Name] {

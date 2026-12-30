@@ -31,3 +31,26 @@ func TestSnapshotCopiesNestedCommandContainersAndNativeReading(t *testing.T) {
 		t.Fatal("projection leaked a shared container", after)
 	}
 }
+
+func TestPanelGesturesBindOnlyTheirObjects(t *testing.T) {
+	panel := Panel{Scene: "scene", ChoiceToken: "choice", Token: "form", ExecuteToken: "request", ResultToken: "result", SequenceID: "run", SequenceRunning: true}
+	for _, tc := range []struct {
+		kind ActionKind
+		key  string
+	}{
+		{QueryState, "scene"}, {ClosePanel, "scene"},
+		{SelectCommand, "choice"}, {OpenLibrary, "choice"},
+		{EditField, "form"}, {Execute, "request"},
+		{CopyResult, "result"}, {ExpandOutput, "result"},
+		{ReaderAction, "result"}, {OpenPanel, "result"}, {OpenNavigator, "result"},
+		{CancelSequence, "scene:sequence:run"},
+	} {
+		if got := panel.Gesture(tc.kind); got != tc.key {
+			t.Fatal(tc.kind, got, tc.key)
+		}
+	}
+	panel.SequenceRunning = false
+	if panel.Gesture(CancelSequence) != "" || panel.Gesture(LibrarySelect) != "" || panel.Gesture(0) != "" {
+		t.Fatal("finished and unbound actions must have no identity")
+	}
+}

@@ -29,7 +29,7 @@ func panelForms(add addForm) {
 		initial: fixedFields(map[string]string{"mode": "select", "target": "ui.state", "fields": "[]", "projectionToken": ""}),
 		suggest: offer("target", commands),
 	})
-	add("commands.output", commandForm{keepOutput: true})
+	add("commands.output", commandForm{keepOutput: true, subject: outputSubject.fixed})
 	add("commands.library.open", commandForm{
 		closesCommands:  true,
 		navigatorDirect: true,
@@ -40,14 +40,32 @@ func panelForms(add addForm) {
 		initial: func(a *App, id string, v map[string]string) { palette.LibraryDefaults(v, a.commandLibrary, true) },
 	})
 	add.share(commandForm{closesCommands: true}, "commands.definition.new", "commands.definition.edit")
-	add("commands.sequence.cancel", commandForm{standalone: true})
+	add("commands.sequence.cancel", commandForm{standalone: true, subject: sequenceSubject.fixed})
 	add("settings.open", commandForm{navigatorDirect: true})
 	add("settings.edit", commandForm{
 		defaults: fixedFields(map[string]string{"fields": "[]", "projectionToken": ""}),
 	})
 	add("ui.focus", commandForm{defaults: fixedFields(map[string]string{"target": "history-search"})})
 	add("ui.state", commandForm{previewState: true})
-	add("panel.close", commandForm{initial: fixedFields(map[string]string{"panel": "commands"})})
+	add("panel.close", commandForm{
+		initial: fixedFields(map[string]string{"panel": "commands"}),
+		subject: func(p palette.State) commandSubject {
+			switch p.Value("panel") {
+			case "notification":
+				return noticeSubject
+			case "export-notice":
+				return exportSubject
+			}
+			return noSubject
+		},
+	})
+	add("notification.history", commandForm{subject: historySubject.fixed})
+	add("automation.report", commandForm{subject: func(p palette.State) commandSubject {
+		if p.Value("kind") == "clear" {
+			return reportSubject
+		}
+		return noSubject
+	}})
 	add("editor.configure", commandForm{
 		rebuildOnly:     true,
 		explicitContext: true,
@@ -90,9 +108,12 @@ func operationForms(add addForm) {
 		defaults: func(a *App, id string, v map[string]string) { operations.FilterDefaults(v, a.operations.State) },
 	})
 	add("operations.select", commandForm{
+		subject:  operationSubject.fixed,
 		defaults: func(a *App, id string, v map[string]string) { operations.TargetDefaults(v, a.operations.State, true) },
 	})
+	add("operations.clear", commandForm{subject: operationSubject.fixed})
 	add.share(commandForm{
+		subject:  operationSubject.fixed,
 		defaults: func(a *App, id string, v map[string]string) { operations.TargetDefaults(v, a.operations.State, false) },
 	},
 		"operations.diagnostics", "operations.receipts",

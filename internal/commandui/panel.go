@@ -24,40 +24,45 @@ func (r *Runtime) Panel(c *ui.Context, frame commandview.Snapshot) Report {
 	if panel.Running {
 		c.After(time.Second)
 	}
-	base := Action{Scene: panel.Scene, Token: panel.Token}
+	bind := func(kind commandview.ActionKind) Action {
+		return Action{Scene: panel.Scene, Kind: kind, Token: panel.Gesture(kind)}
+	}
+	send := func(kind commandview.ActionKind, target, source string, enabled bool) {
+		p.action(bind(kind), kind, "", "", target, "", source, enabled)
+	}
 	open := panel.Open
 	ui.Modal(c, &open, func() {
 		w, h := c.Size()
 		ui.Column(c).Width(min(float32(1080), max(float32(240), w-40))).Height(min(float32(740), max(float32(220), h-40))).Gap(8).Children(func() {
 			ui.Row(c).FillWidth().Gap(6).AlignItems(ui.Center).Children(func() {
 				ui.Text(c, frame.Text("命令与状态")).FontSize(15).Bold().Grow(1)
-				if p.iconButton(c, panel.Token+":library", "toc", frame.Text("命令库")).Clicked() {
-					p.action(base, commandview.OpenLibrary, "", "", panel.CommandID, "", "button", false)
+				if p.iconButton(c, panel.Gesture(commandview.OpenLibrary)+":library", "toc", frame.Text("命令库")).Clicked() {
+					send(commandview.OpenLibrary, panel.CommandID, "button", false)
 				}
-				if ui.Button(c.Key(panel.Token+":query"), frame.Text("查询 UI 状态")).Clicked() {
-					p.action(base, commandview.QueryState, "", "", "", "", "button", false)
+				if ui.Button(c.Key(panel.Gesture(commandview.QueryState)+":query"), frame.Text("查询 UI 状态")).Clicked() {
+					send(commandview.QueryState, "", "button", false)
 				}
-				if p.iconButton(c, panel.Token+":copy", "copy", frame.Text("复制命令结果")).Disabled(!panel.HasResult).Clicked() {
-					p.action(base, commandview.CopyResult, "", "", "", "", "button", false)
+				if p.iconButton(c, panel.Gesture(commandview.CopyResult)+":copy", "copy", frame.Text("复制命令结果")).Disabled(!panel.HasResult).Clicked() {
+					send(commandview.CopyResult, "", "button", false)
 				}
-				if p.iconButton(c, panel.Scene+":close", "close", frame.Text("关闭")).Clicked() {
-					p.action(base, commandview.ClosePanel, "", "", "", "", "button", false)
+				if p.iconButton(c, panel.Gesture(commandview.ClosePanel)+":close", "close", frame.Text("关闭")).Clicked() {
+					send(commandview.ClosePanel, "", "button", false)
 				}
 			})
-			selection := base
-			selection.Kind = commandview.SelectCommand
-			p.menu(c, panel.Token+":command", panel.CommandLabel, frame.Text("选择命令"), panel.CommandID, panel.Commands, selection).FillWidth().Justify(ui.Start)
+			selection := bind(commandview.SelectCommand)
+			p.menu(c, selection.Token+":command", panel.CommandLabel, frame.Text("选择命令"), panel.CommandID, panel.Commands, selection).FillWidth().Justify(ui.Start)
 			if len(panel.Fields) > 0 {
 				ui.Scroll(c).TrackScroll(&p.scroll).FillWidth().MaxHeight(240).Children(func() {
 					ui.Column(c).FillWidth().Gap(5).Children(func() {
 						for _, field := range panel.Fields {
 							ui.Row(c.Key(field.Name)).FillWidth().MinWidth(0).Gap(6).AlignItems(ui.Center).Children(func() {
 								ui.Text(c, field.Title).Width(120).Shrink(0).FontSize(12)
-								editBase := base
-								editBase.Kind, editBase.Name, editBase.Target = commandview.EditField, field.Name, panel.CommandID
+								editBase := bind(commandview.EditField)
+								editBase.Name, editBase.Target = field.Name, panel.CommandID
+								fieldKey := editBase.Token + ":" + field.Name
 								if field.Kind == "boolean" {
 									on, _ := strconv.ParseBool(field.Value)
-									input := ui.Checkbox(c.Key(panel.Token+":"+field.Name), &on, "").Label(field.Label)
+									input := ui.Checkbox(c.Key(fieldKey), &on, "").Label(field.Label)
 									input = p.focus.Bind(c, input, "field:"+field.Name, true)
 									if input.Changed() {
 										p.action(editBase, commandview.EditField, field.Name, strconv.FormatBool(on), panel.CommandID, "", "button", false)
@@ -68,7 +73,7 @@ func (r *Runtime) Panel(c *ui.Context, frame commandview.Snapshot) Report {
 										measured, _ := c.MeasureText(0, ui.Span{Text: option.Label, Size: c.Theme().FontSize})
 										menuWidth = max(menuWidth, measured+40)
 									}
-									p.menu(c, panel.Token+":"+field.Name, choiceLabel(field.Choices, field.Value), field.Label, field.Value, field.Choices, editBase).Width(menuWidth).Shrink(1).MinWidth(0)
+									p.menu(c, fieldKey, choiceLabel(field.Choices, field.Value), field.Label, field.Value, field.Choices, editBase).Width(menuWidth).Shrink(1).MinWidth(0)
 								} else {
 									key := "commands/argument/" + field.Name
 									edit := viewui.TextInput(c, key, field.Lifetime, field.Value, viewui.TextDecoration{Decorated: v.Style.InputDecorated, Border: v.Style.InputBorder})
@@ -78,7 +83,7 @@ func (r *Runtime) Panel(c *ui.Context, frame commandview.Snapshot) Report {
 										p.action(editBase, commandview.EditField, field.Name, edit.Value, panel.CommandID, "", "button", false)
 									}
 									if len(field.Suggestions) > 0 {
-										p.menu(c, panel.Token+":"+field.Name+":suggest", frame.Text("选择"), frame.Text("选择"), "", field.Suggestions, editBase).Width(60)
+										p.menu(c, fieldKey+":suggest", frame.Text("选择"), frame.Text("选择"), "", field.Suggestions, editBase).Width(60)
 									}
 								}
 							})
@@ -91,8 +96,8 @@ func (r *Runtime) Panel(c *ui.Context, frame commandview.Snapshot) Report {
 				if panel.Disabled != "" {
 					ui.Text(c, panel.Disabled).TextColor(c.Theme().TextMuted).FontSize(11).SingleLine().Ellipsis("…").MinWidth(0).Shrink(1).Tooltip(panel.Disabled)
 				}
-				if p.primary(c, panel.Token+":execute", frame.Text("执行命令"), v.Style).Disabled(panel.Disabled != "" || panel.Running).Clicked() {
-					p.action(base, commandview.Execute, "", "", panel.CommandID, "", "button", false)
+				if p.primary(c, panel.Gesture(commandview.Execute)+":execute", frame.Text("执行命令"), v.Style).Disabled(panel.Disabled != "" || panel.Running).Clicked() {
+					send(commandview.Execute, panel.CommandID, "button", false)
 				}
 			})
 
@@ -105,8 +110,8 @@ func (r *Runtime) Panel(c *ui.Context, frame commandview.Snapshot) Report {
 			if panel.Sequence != "" {
 				ui.Row(c).FillWidth().Gap(6).AlignItems(ui.Center).Children(func() {
 					ui.Text(c, panel.Sequence).FontSize(11).TextColor(c.Theme().TextMuted).Grow(1)
-					if panel.SequenceRunning && p.iconButton(c, panel.Scene+":sequence:"+panel.SequenceID, "close", frame.Text("取消组合运行")).Clicked() {
-						p.action(base, commandview.CancelSequence, "", "", panel.SequenceID, "", "button", false)
+					if panel.SequenceRunning && p.iconButton(c, panel.Gesture(commandview.CancelSequence), "close", frame.Text("取消组合运行")).Clicked() {
+						send(commandview.CancelSequence, panel.SequenceID, "button", false)
 					}
 				})
 			}
@@ -119,8 +124,8 @@ func (r *Runtime) Panel(c *ui.Context, frame commandview.Snapshot) Report {
 					if panel.OutputExpanded {
 						label, icon = "收起结果", "collapse"
 					}
-					if p.iconButton(c, panel.OutputToken+":expand", icon, frame.Text(label)).Clicked() {
-						p.action(base, commandview.ExpandOutput, "", "", "", "", "button", !panel.OutputExpanded)
+					if p.iconButton(c, panel.Gesture(commandview.ExpandOutput)+":expand", icon, frame.Text(label)).Clicked() {
+						send(commandview.ExpandOutput, "", "button", !panel.OutputExpanded)
 					}
 					if panel.OutputHint != "" {
 						ui.Text(c, panel.OutputHint).FontSize(11).TextColor(c.Theme().TextMuted).Grow(1).MinWidth(0)
@@ -128,14 +133,14 @@ func (r *Runtime) Panel(c *ui.Context, frame commandview.Snapshot) Report {
 				})
 			}
 			if v.Output.Loaded {
-				p.bodyView(c, v.Output, panel.Scene, panel.Token, v.Style).Grow(1).FillWidth().MinHeight(0)
+				p.bodyView(c, v.Output, panel.Scene, panel.Gesture(commandview.ReaderAction), v.Style).Grow(1).FillWidth().MinHeight(0)
 			} else {
 				ui.Spacer(c).Grow(1)
 			}
 		})
 	})
 	if panel.Open && !open {
-		p.action(base, commandview.ClosePanel, "", "", "", "", "internal", false)
+		send(commandview.ClosePanel, "", "internal", false)
 	}
 	p.report.PanelReading = commandview.Reading{X: p.scroll.X, Y: p.scroll.Y, Version: p.scrollVersion}
 	return p.drain()

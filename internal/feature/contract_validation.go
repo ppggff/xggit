@@ -42,6 +42,11 @@ func StateFieldExists(t reflect.Type, path []string) bool {
 	}
 	for i := 0; i < t.NumField(); i++ {
 		f := t.Field(i)
+		// Untagged embedded value structs promote their fields to the
+		// enclosing JSON object. Do not follow named or recursive pointers.
+		if f.Anonymous && f.Type.Kind() == reflect.Struct && f.Tag.Get("json") == "" && StateFieldExists(f.Type, path) {
+			return true
+		}
 		if strings.Split(f.Tag.Get("json"), ",")[0] == path[0] {
 			return StateFieldExists(f.Type, path[1:])
 		}

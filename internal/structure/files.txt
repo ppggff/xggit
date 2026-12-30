@@ -97,6 +97,7 @@ command_sequence_execution.go sequence coordination
 command_sequence_model.go sequence coordination
 command_sequence_undo.go sequence coordination
 command_steering.go kernel coordination
+command_targets.go palette coordination
 command_text.go palette mount
 command_window_values.go palette coordination
 compare_checkpoint.go compare coordination

@@ -207,7 +207,12 @@ func fileForms(add addForm) {
 		}),
 	})
 	add("artifact.open", commandForm{initial: fixedFields(map[string]string{"kind": "diff"})})
-	add("reader.control", commandForm{page: palette.PageScope})
+	add("reader.control", commandForm{page: palette.PageScope, subject: func(p palette.State) commandSubject {
+		if p.Value("scope") == "command-output" {
+			return outputSubject
+		}
+		return noSubject
+	}})
 }
 
 func transferForms(add addForm) {
@@ -220,6 +225,19 @@ func transferForms(add addForm) {
 		explicitContext: true,
 		page:            clipboard.NeedsPage,
 		visible:         palette.When(clipboard.FormField),
+		subject: func(p palette.State) commandSubject {
+			switch p.Value("kind") {
+			case "cli-usage":
+				return reportSubject
+			case "notification":
+				return noticeTextSubject
+			case "command-result":
+				return outputSubject
+			case "operation":
+				return operationSubject
+			}
+			return noSubject
+		},
 		initial: func(a *App, id string, v map[string]string) {
 			v["scope"], v["kind"], v["revision"] = "page", "hash", ""
 			if s := a.current(); s != nil && s.current() != nil {

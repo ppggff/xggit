@@ -12,6 +12,39 @@ import (
 	"xggit/internal/stdreader"
 )
 
+func TestPanelActionsRequireTheirOriginalObjects(t *testing.T) {
+	base := ReportTargets{Panel: commandview.Panel{Scene: "scene", ChoiceToken: "choice", Token: "form", ExecuteToken: "request", ResultToken: "result", SequenceID: "run", SequenceRunning: true}}
+	report := commandui.Report{Actions: []commandui.Action{
+		{Kind: commandview.EditField, Token: "form"},
+		{Kind: commandview.Execute, Token: "request"},
+	}}
+	if !base.Current(&base, &report) {
+		t.Fatal("lost actions from the original form")
+	}
+	report.Actions[1].Token = "other"
+	if base.Current(&base, &report) {
+		t.Fatal("mixed frames were accepted")
+	}
+	current := base
+	current.Panel.ResultToken = "new"
+	current.Panel.SequenceRunning = false
+	if !base.Accepts(&current, commandview.SelectCommand) || !base.Accepts(&current, commandview.Execute) ||
+		base.Accepts(&current, commandview.CopyResult) || base.Accepts(&current, commandview.CancelSequence) ||
+		base.Current(&current, &commandui.Report{HasBody: true}) {
+		t.Fatal("new output or finished sequence invalidated the wrong actions")
+	}
+	current.Panel.Token = "edited"
+	if base.Current(&current, &commandui.Report{Inputs: []commandui.Input{{}}}) ||
+		base.Accepts(&current, commandview.LibrarySelect) || base.Accepts(&current, 0) {
+		t.Fatal("old inputs or unbound action accepted")
+	}
+	book := ReportTargets{Library: "book"}
+	if !book.Current(&book, &commandui.Report{}) || book.Current(&current, &commandui.Report{}) ||
+		!book.Accepts(&book, commandview.LibrarySelect) || book.Accepts(&current, commandview.EditField) {
+		t.Fatal("library version was ignored")
+	}
+}
+
 func TestReportRoutesOnlyCapturedActions(t *testing.T) {
 	v := commandview.Values{
 		Panel:      commandview.Panel{CommandID: "one", HasResult: true, Commands: []commandview.Choice{{ID: "one"}}, Fields: []commandview.Field{{Name: "query"}}, SequenceRunning: true, SequenceID: "seq", OutputLimited: true, OutputToken: "out"},

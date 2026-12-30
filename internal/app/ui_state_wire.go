@@ -36,133 +36,163 @@ import (
 )
 
 type UIJobState = activity.JobState[UICommandRequest]
+
+// Keep the public JSON flat and in its existing order. A field declared in
+// a command group participates in gesture identity. Standalone fields are
+// observations unless an action explicitly binds them in command_targets.go.
 type UIPageState struct {
-	HistorySearch          *UIHistorySearch         `json:"historySearch,omitempty"`
-	Collaboration          collaborationView        `json:"collaboration"`
-	WorkingComments        *UIWorkingComments       `json:"workingComments,omitempty"`
-	ExternalDirty          bool                     `json:"externalDirty,omitempty"`
-	RefreshPending         bool                     `json:"refreshPending"`
-	RelatedOrigin          string                   `json:"relatedOrigin,omitempty"`
-	RequestedQuery         *QueryFailure            `json:"requestedQuery,omitempty"`
-	EffectiveOptions       pageReadingOptions       `json:"effectiveOptions"`
-	Sidebar                *UIPageSidebarState      `json:"sidebar"`
-	ReferenceScope         *UIReferenceScopeState   `json:"referenceScope,omitempty"`
-	FileHistoryStart       string                   `json:"fileHistoryStart,omitempty"`
-	BlameRevision          string                   `json:"blameRevision,omitempty"`
-	CopyTargets            []UICopyTarget           `json:"copyTargets"`
-	FilesColumns           *feature.ColumnsState    `json:"filesColumns,omitempty"`
-	HistoryColumns         *feature.ColumnsState    `json:"historyColumns,omitempty"`
-	PreviewResourceRead    string                   `json:"previewResourceRead,omitempty"`
-	PreviewResourceError   string                   `json:"previewResourceError,omitempty"`
-	PrimaryReady           bool                     `json:"primaryReady"`
-	SearchSplitPercent     float32                  `json:"searchSplitPercent,omitempty"`
-	DiffSplitPercent       float32                  `json:"diffSplitPercent,omitempty"`
-	Graph                  *UIHistoryGraphState     `json:"graph,omitempty"`
-	HistoryWindow          *UIHistoryWindow         `json:"historyWindow,omitempty"`
-	InfoOpen               bool                     `json:"commitInfoOpen"`
-	CommitInfoHeight       float32                  `json:"commitInfoHeight,omitempty"`
-	OnlyFile               bool                     `json:"onlyFile"`
-	Follow                 bool                     `json:"followRenames"`
-	ImageFit               bool                     `json:"imageFit,omitempty"`
-	ImageZoom              float32                  `json:"imageZoom"`
-	Markdown               *UIMarkdownState         `json:"markdown,omitempty"`
-	ComparisonOptions      *compare.Options         `json:"comparisonOptions,omitempty"`
-	Tag                    *tag.Summary             `json:"tag,omitempty"`
-	DirectoryRead          *files.FolderRead        `json:"directoryRead,omitempty"`
-	DirectoryReadPaused    bool                     `json:"directoryReadPaused"`
-	FilesView              *files.Summary           `json:"filesView,omitempty"`
-	FileTreeToken          string                   `json:"fileTreeToken,omitempty"`
-	FileDirectories        []files.Folder           `json:"fileDirectories"`
-	FileDirectoryCount     int                      `json:"fileDirectoryCount"`
-	FileDirectoriesOmitted int                      `json:"fileDirectoriesOmitted"`
-	FileRequest            *UIFileRequest           `json:"fileRequest,omitempty"`
-	SelectionState         *UIHistorySelectionState `json:"selectionState,omitempty"`
-	SelectedTarget         *UIReadingTarget         `json:"selectedTarget,omitempty"`
-	DisplayedTarget        *UIReadingTarget         `json:"displayedTarget,omitempty"`
-	ReadingPending         bool                     `json:"readingPending,omitempty"`
-	ReadingError           string                   `json:"readingError,omitempty"`
-	AppliedCodeQuery       *UIAppliedCodeQuery      `json:"appliedCodeQuery,omitempty"`
-	FailedQuery            *UIQueryFailure          `json:"failedQuery,omitempty"`
-	Content                *UIContentState          `json:"content,omitempty"`
-	SearchColumns          *feature.ColumnsState    `json:"searchColumns,omitempty"`
-	BlameColumns           *feature.ColumnsState    `json:"blameColumns,omitempty"`
-	BlameNavigation        *blame.Navigation        `json:"blameNavigation,omitempty"`
-	ResultNavigation       *search.Navigation       `json:"resultNavigation,omitempty"`
-	AvailableFileViews     []string                 `json:"availableFileViews"`
-	Diff                   *UIDiffState             `json:"diff,omitempty"`
-	ExpandedDirectories    []string                 `json:"expandedDirectories"`
-	DetailFocused          bool                     `json:"detailFocused"`
-	Reading                *readingSummary          `json:"reading,omitempty"`
-	AvailableFileSides     []string                 `json:"availableFileSides"`
-	PendingDetailMode      string                   `json:"pendingDetailMode,omitempty"`
-	DetailMode             string                   `json:"detailMode"`
-	ContentMessage         string                   `json:"contentMessage,omitempty"`
-	ID                     string                   `json:"id"`
-	Kind                   string                   `json:"kind"`
-	Title                  string                   `json:"title"`
-	Worktree               string                   `json:"worktree"`
-	Active                 bool                     `json:"active"`
-	Commit                 string                   `json:"commit,omitempty"`
-	Selected               []string                 `json:"selectedCommits,omitempty"`
-	Comparison             gitread.Comparison       `json:"comparison"`
-	File                   string                   `json:"file,omitempty"`
-	FileMode               string                   `json:"fileMode"`
-	WorkingCounts          map[string]int           `json:"workingCounts,omitempty"`
-	Scope                  string                   `json:"scope,omitempty"`
-	Applied                gitread.Query            `json:"appliedQuery"`
-	Draft                  *pageInputs              `json:"inputDrafts"`
-	HistoryState           string                   `json:"historyState"`
-	DetailState            string                   `json:"detailState"`
-	FileState              string                   `json:"fileState"`
-	TreeState              string                   `json:"treeState"`
-	LoadedCommits          int                      `json:"loadedCommitCount"`
-	More                   bool                     `json:"hasMoreHistory"`
-	LoadedFiles            int                      `json:"loadedFileCount"`
-	DetailsVisible         bool                     `json:"detailsVisible"`
-	DetailsAvailable       bool                     `json:"detailsAvailable"`
-	FilesVisible           bool                     `json:"filesVisible"`
-	TreeCollapsed          bool                     `json:"treeCollapsed"`
+	pageCommandContext
+	PreviewResourceRead  string `json:"previewResourceRead,omitempty"`
+	PreviewResourceError string `json:"previewResourceError,omitempty"`
+	pageCommandView
+	FileDirectoryCount     int `json:"fileDirectoryCount"`
+	FileDirectoriesOmitted int `json:"fileDirectoriesOmitted"`
+	pageCommandReading
+	ContentMessage string `json:"contentMessage,omitempty"`
+	pageCommandContent
 }
+
+type pageCommandContext struct {
+	HistorySearch    *UIHistorySearch       `json:"historySearch,omitempty"`
+	Collaboration    collaborationView      `json:"collaboration"`
+	WorkingComments  *UIWorkingComments     `json:"workingComments,omitempty"`
+	ExternalDirty    bool                   `json:"externalDirty,omitempty"`
+	RefreshPending   bool                   `json:"refreshPending"`
+	RelatedOrigin    string                 `json:"relatedOrigin,omitempty"`
+	RequestedQuery   *QueryFailure          `json:"requestedQuery,omitempty"`
+	EffectiveOptions pageReadingOptions     `json:"effectiveOptions"`
+	Sidebar          *UIPageSidebarState    `json:"sidebar"`
+	ReferenceScope   *UIReferenceScopeState `json:"referenceScope,omitempty"`
+	FileHistoryStart string                 `json:"fileHistoryStart,omitempty"`
+	BlameRevision    string                 `json:"blameRevision,omitempty"`
+	CopyTargets      []UICopyTarget         `json:"copyTargets"`
+	FilesColumns     *feature.ColumnsState  `json:"filesColumns,omitempty"`
+	HistoryColumns   *feature.ColumnsState  `json:"historyColumns,omitempty"`
+}
+
+type pageCommandView struct {
+	PrimaryReady        bool                 `json:"primaryReady"`
+	SearchSplitPercent  float32              `json:"searchSplitPercent,omitempty"`
+	DiffSplitPercent    float32              `json:"diffSplitPercent,omitempty"`
+	Graph               *UIHistoryGraphState `json:"graph,omitempty"`
+	HistoryWindow       *UIHistoryWindow     `json:"historyWindow,omitempty"`
+	InfoOpen            bool                 `json:"commitInfoOpen"`
+	CommitInfoHeight    float32              `json:"commitInfoHeight,omitempty"`
+	OnlyFile            bool                 `json:"onlyFile"`
+	Follow              bool                 `json:"followRenames"`
+	ImageFit            bool                 `json:"imageFit,omitempty"`
+	ImageZoom           float32              `json:"imageZoom"`
+	Markdown            *UIMarkdownState     `json:"markdown,omitempty"`
+	ComparisonOptions   *compare.Options     `json:"comparisonOptions,omitempty"`
+	Tag                 *tag.Summary         `json:"tag,omitempty"`
+	DirectoryRead       *files.FolderRead    `json:"directoryRead,omitempty"`
+	DirectoryReadPaused bool                 `json:"directoryReadPaused"`
+	FilesView           *files.Summary       `json:"filesView,omitempty"`
+	FileTreeToken       string               `json:"fileTreeToken,omitempty"`
+	FileDirectories     []files.Folder       `json:"fileDirectories"`
+}
+
+type pageCommandReading struct {
+	FileRequest         *UIFileRequest           `json:"fileRequest,omitempty"`
+	SelectionState      *UIHistorySelectionState `json:"selectionState,omitempty"`
+	SelectedTarget      *UIReadingTarget         `json:"selectedTarget,omitempty"`
+	DisplayedTarget     *UIReadingTarget         `json:"displayedTarget,omitempty"`
+	ReadingPending      bool                     `json:"readingPending,omitempty"`
+	ReadingError        string                   `json:"readingError,omitempty"`
+	AppliedCodeQuery    *UIAppliedCodeQuery      `json:"appliedCodeQuery,omitempty"`
+	FailedQuery         *UIQueryFailure          `json:"failedQuery,omitempty"`
+	Content             *UIContentState          `json:"content,omitempty"`
+	SearchColumns       *feature.ColumnsState    `json:"searchColumns,omitempty"`
+	BlameColumns        *feature.ColumnsState    `json:"blameColumns,omitempty"`
+	BlameNavigation     *blame.Navigation        `json:"blameNavigation,omitempty"`
+	ResultNavigation    *search.Navigation       `json:"resultNavigation,omitempty"`
+	AvailableFileViews  []string                 `json:"availableFileViews"`
+	Diff                *UIDiffState             `json:"diff,omitempty"`
+	ExpandedDirectories []string                 `json:"expandedDirectories"`
+	DetailFocused       bool                     `json:"detailFocused"`
+	Reading             *readingSummary          `json:"reading,omitempty"`
+	AvailableFileSides  []string                 `json:"availableFileSides"`
+	PendingDetailMode   string                   `json:"pendingDetailMode,omitempty"`
+	DetailMode          string                   `json:"detailMode"`
+}
+
+type pageCommandContent struct {
+	ID               string             `json:"id"`
+	Kind             string             `json:"kind"`
+	Title            string             `json:"title"`
+	Worktree         string             `json:"worktree"`
+	Active           bool               `json:"active"`
+	Commit           string             `json:"commit,omitempty"`
+	Selected         []string           `json:"selectedCommits,omitempty"`
+	Comparison       gitread.Comparison `json:"comparison"`
+	File             string             `json:"file,omitempty"`
+	FileMode         string             `json:"fileMode"`
+	WorkingCounts    map[string]int     `json:"workingCounts,omitempty"`
+	Scope            string             `json:"scope,omitempty"`
+	Applied          gitread.Query      `json:"appliedQuery"`
+	Draft            *pageInputs        `json:"inputDrafts"`
+	HistoryState     string             `json:"historyState"`
+	DetailState      string             `json:"detailState"`
+	FileState        string             `json:"fileState"`
+	TreeState        string             `json:"treeState"`
+	LoadedCommits    int                `json:"loadedCommitCount"`
+	More             bool               `json:"hasMoreHistory"`
+	LoadedFiles      int                `json:"loadedFileCount"`
+	DetailsVisible   bool               `json:"detailsVisible"`
+	DetailsAvailable bool               `json:"detailsAvailable"`
+	FilesVisible     bool               `json:"filesVisible"`
+	TreeCollapsed    bool               `json:"treeCollapsed"`
+}
+
 type UIRepositoryState struct {
-	DisplayLabel              string                 `json:"displayLabel"`
-	Freshness                 external.Freshness     `json:"freshness"`
-	Favorites                 *favorites.Report      `json:"favorites"`
-	SidebarPreferences        *sidebar.Report        `json:"sidebarPreferences"`
-	ReferenceScope            *UIReferenceScopeState `json:"referenceScope,omitempty"`
-	SearchRecords             []UISearchRecordState  `json:"searchRecords"`
-	SearchRecordCount         int                    `json:"searchRecordCount"`
-	SearchRecordsOmitted      int                    `json:"searchRecordsOmitted"`
-	SidebarDirectories        []UISidebarDirectory   `json:"sidebarDirectories"`
-	LocationRequest           *UILocationRequest     `json:"locationRequest,omitempty"`
-	RecentPages               []UIRecentPageState    `json:"recentPages"`
-	ProviderInfo              gitread.ProviderInfo   `json:"providerInfo"`
-	EntryID                   string                 `json:"entryId,omitempty"`
-	SourceID                  string                 `json:"sourceId,omitempty"`
-	Provider                  string                 `json:"provider,omitempty"`
-	SidebarToken              string                 `json:"sidebarToken"`
-	SidebarCursorKey          string                 `json:"sidebarCursorKey"`
-	SidebarRequestedCursorKey string                 `json:"sidebarRequestedCursorKey"`
-	Endpoint                  gitread.SSHConfig      `json:"endpoint"`
-	Location                  string                 `json:"location"`
-	SidebarCollapsed          []string               `json:"sidebarCollapsed"`
-	FilteredSidebarCollapsed  []string               `json:"filteredSidebarCollapsed"`
-	Navigation                UINavState             `json:"navigation"`
-	Undo                      UIUndoState            `json:"undo"`
-	Head                      string                 `json:"head"`
-	Branch                    string                 `json:"branch"`
-	ID                        string                 `json:"id"`
-	Name                      string                 `json:"name"`
-	Worktree                  string                 `json:"worktree"`
-	Active                    bool                   `json:"active"`
-	Available                 bool                   `json:"available"`
-	Error                     string                 `json:"error,omitempty"`
-	Included                  []string               `json:"includedRefs"`
-	Hidden                    []string               `json:"hiddenRefs"`
-	SidebarFilter             string                 `json:"sidebarFilter"`
-	SidebarMode               string                 `json:"sidebarMode"`
-	LoadedRefs                int                    `json:"loadedRefCount"`
-	Pages                     []UIPageState          `json:"pages"`
+	DisplayLabel string             `json:"displayLabel"`
+	Freshness    external.Freshness `json:"freshness"`
+	repositoryCommandChoices
+	SearchRecordsOmitted int `json:"searchRecordsOmitted"`
+	repositoryCommandContext
+	LoadedRefs int           `json:"loadedRefCount"`
+	Pages      []UIPageState `json:"pages"`
 }
+
+type repositoryCommandChoices struct {
+	Favorites          *favorites.Report      `json:"favorites"`
+	SidebarPreferences *sidebar.Report        `json:"sidebarPreferences"`
+	ReferenceScope     *UIReferenceScopeState `json:"referenceScope,omitempty"`
+	SearchRecords      []UISearchRecordState  `json:"searchRecords"`
+	SearchRecordCount  int                    `json:"searchRecordCount"`
+}
+
+type repositoryCommandContext struct {
+	SidebarDirectories        []UISidebarDirectory `json:"sidebarDirectories"`
+	LocationRequest           *UILocationRequest   `json:"locationRequest,omitempty"`
+	RecentPages               []UIRecentPageState  `json:"recentPages"`
+	ProviderInfo              gitread.ProviderInfo `json:"providerInfo"`
+	EntryID                   string               `json:"entryId,omitempty"`
+	SourceID                  string               `json:"sourceId,omitempty"`
+	Provider                  string               `json:"provider,omitempty"`
+	SidebarToken              string               `json:"sidebarToken"`
+	SidebarCursorKey          string               `json:"sidebarCursorKey"`
+	SidebarRequestedCursorKey string               `json:"sidebarRequestedCursorKey"`
+	Endpoint                  gitread.SSHConfig    `json:"endpoint"`
+	Location                  string               `json:"location"`
+	SidebarCollapsed          []string             `json:"sidebarCollapsed"`
+	FilteredSidebarCollapsed  []string             `json:"filteredSidebarCollapsed"`
+	Navigation                UINavState           `json:"navigation"`
+	Undo                      UIUndoState          `json:"undo"`
+	Head                      string               `json:"head"`
+	Branch                    string               `json:"branch"`
+	ID                        string               `json:"id"`
+	Name                      string               `json:"name"`
+	Worktree                  string               `json:"worktree"`
+	Active                    bool                 `json:"active"`
+	Available                 bool                 `json:"available"`
+	Error                     string               `json:"error,omitempty"`
+	Included                  []string             `json:"includedRefs"`
+	Hidden                    []string             `json:"hiddenRefs"`
+	SidebarFilter             string               `json:"sidebarFilter"`
+	SidebarMode               string               `json:"sidebarMode"`
+}
+
 type UINavState = navigator.Navigation
 type UIUndoState = undo.Summary
 type UIUndoEntry = undo.Entry
@@ -183,6 +213,12 @@ type UIPanelState struct {
 	About          bool `json:"about"`
 }
 type UIAppDrafts struct {
+	windowCommandDrafts
+	CommandID        string            `json:"commandId"`
+	CommandArguments map[string]string `json:"commandArguments"`
+}
+
+type windowCommandDrafts struct {
 	ThemeEditor              *theme.Report     `json:"themeEditor,omitempty"`
 	SSH                      *connections.Form `json:"ssh,omitempty"`
 	Settings                 *preferences.Form `json:"settings,omitempty"`
@@ -192,9 +228,8 @@ type UIAppDrafts struct {
 	OperationFilter          string            `json:"operationFilter"`
 	DiagnosticQuery          string            `json:"diagnosticQuery"`
 	DiagnosticLevel          string            `json:"diagnosticLevel"`
-	CommandID                string            `json:"commandId"`
-	CommandArguments         map[string]string `json:"commandArguments"`
 }
+
 type SSHProbeState struct {
 	Endpoint gitread.SSHConfig     `json:"endpoint"`
 	Info     *gitread.Capabilities `json:"info,omitempty"`
@@ -203,14 +238,42 @@ type SSHProbeState struct {
 }
 type UICommandOutputState = palette.OutputSummary
 type UIStateSnapshot struct {
-	RepositoryBrowser    browse.Report               `json:"repositoryBrowser"`
-	Collaboration        map[string]any              `json:"collaboration"`
-	Restart              restart.Status              `json:"restart"`
-	Readers              []UIReaderState             `json:"readers"`
-	Automation           UIAutomationState           `json:"automation"`
-	UserShortcuts        []keyboard.UserShortcut     `json:"userShortcuts"`
-	CommitMessage        UICommitMessageState        `json:"commitMessage"`
-	Operations           operations.Summary          `json:"operations"`
+	RepositoryBrowser browse.Report           `json:"repositoryBrowser"`
+	Collaboration     map[string]any          `json:"collaboration"`
+	Restart           restart.Status          `json:"restart"`
+	Readers           []UIReaderState         `json:"readers"`
+	Automation        UIAutomationState       `json:"automation"`
+	UserShortcuts     []keyboard.UserShortcut `json:"userShortcuts"`
+	CommitMessage     UICommitMessageState    `json:"commitMessage"`
+	Operations        operations.Summary      `json:"operations"`
+	windowCommandForms
+	CommandForm        UICommandFormState        `json:"commandForm"`
+	CommandLibrary     UICommandLibraryState     `json:"commandLibrary"`
+	CommandSequences   UISequenceState           `json:"commandSequences"`
+	CommandDefinitions UICommandDefinitionsState `json:"commandDefinitions"`
+	Notifications      UINotificationState       `json:"notifications"`
+	ExportNotice       string                    `json:"exportNotice,omitempty"`
+	SettingsSession    uint64                    `json:"settingsSession,omitempty"`
+	Activity           activity.Summary          `json:"activity"`
+	windowCommandTools
+	FilePayloadCache filecontent.Usage    `json:"filePayloadCache"`
+	Catalog          UICatalogState       `json:"catalog"`
+	CommandOutput    UICommandOutputState `json:"commandOutput"`
+	Focus            keyboard.Summary     `json:"focus"`
+	windowCommandEnvironment
+	AppVersion string               `json:"appVersion"`
+	Build      string               `json:"build"`
+	Channel    string               `json:"channel"`
+	Version    int                  `json:"version"`
+	Token      cmdkernel.StateToken `json:"token"`
+	windowCommandWorkspace
+	Drafts   UIAppDrafts     `json:"inputDrafts"`
+	Jobs     []UIJobState    `json:"jobs"`
+	Commands []UICommandSpec `json:"commands"`
+	Error    string          `json:"error,omitempty"`
+}
+
+type windowCommandForms struct {
 	DraftForms           map[string]UIDraftFormState `json:"draftForms"`
 	ManagementRepository string                      `json:"managementRepository,omitempty"`
 	ManagementClient     string                      `json:"managementClient,omitempty"`
@@ -218,41 +281,29 @@ type UIStateSnapshot struct {
 	SettingsForm         settings.Report             `json:"settingsForm"`
 	SettingsNumbers      map[string]settings.Number  `json:"settingsNumbers,omitempty"`
 	Navigator            UINavigatorState            `json:"navigator"`
-	CommandForm          UICommandFormState          `json:"commandForm"`
-	CommandLibrary       UICommandLibraryState       `json:"commandLibrary"`
-	CommandSequences     UISequenceState             `json:"commandSequences"`
-	CommandDefinitions   UICommandDefinitionsState   `json:"commandDefinitions"`
-	Notifications        UINotificationState         `json:"notifications"`
-	ExportNotice         string                      `json:"exportNotice,omitempty"`
-	SettingsSession      uint64                      `json:"settingsSession,omitempty"`
-	Activity             activity.Summary            `json:"activity"`
-	VersionFiles         versions.Report             `json:"versionFiles"`
-	Diagnostics          logs.Summary                `json:"diagnostics"`
-	Updates              updates.Summary             `json:"updates"`
-	About                about.Summary               `json:"about"`
-	FilePayloadCache     filecontent.Usage           `json:"filePayloadCache"`
-	Catalog              UICatalogState              `json:"catalog"`
-	CommandOutput        UICommandOutputState        `json:"commandOutput"`
-	Focus                keyboard.Summary            `json:"focus"`
-	Themes               []theme.Listed              `json:"themes"`
-	ThemePreview         bool                        `json:"themePreview"`
-	SSHProbe             SSHProbeState               `json:"sshProbe"`
-	SSHConnections       []gitread.SSHConfig         `json:"sshConnections"`
-	Git                  connections.ProgramState    `json:"git"`
-	AppVersion           string                      `json:"appVersion"`
-	Build                string                      `json:"build"`
-	Channel              string                      `json:"channel"`
-	Version              int                         `json:"version"`
-	Token                cmdkernel.StateToken        `json:"token"`
-	ActiveRepository     string                      `json:"activeRepository,omitempty"`
-	ActivePage           string                      `json:"activePage,omitempty"`
-	Repositories         []UIRepositoryState         `json:"repositories"`
-	Layout               UILayoutState               `json:"layout"`
-	Panels               UIPanelState                `json:"panels"`
-	Drafts               UIAppDrafts                 `json:"inputDrafts"`
-	Jobs                 []UIJobState                `json:"jobs"`
-	Commands             []UICommandSpec             `json:"commands"`
-	Error                string                      `json:"error,omitempty"`
+}
+
+type windowCommandTools struct {
+	VersionFiles versions.Report `json:"versionFiles"`
+	Diagnostics  logs.Summary    `json:"diagnostics"`
+	Updates      updates.Summary `json:"updates"`
+	About        about.Summary   `json:"about"`
+}
+
+type windowCommandEnvironment struct {
+	Themes         []theme.Listed           `json:"themes"`
+	ThemePreview   bool                     `json:"themePreview"`
+	SSHProbe       SSHProbeState            `json:"sshProbe"`
+	SSHConnections []gitread.SSHConfig      `json:"sshConnections"`
+	Git            connections.ProgramState `json:"git"`
+}
+
+type windowCommandWorkspace struct {
+	ActiveRepository string              `json:"activeRepository,omitempty"`
+	ActivePage       string              `json:"activePage,omitempty"`
+	Repositories     []UIRepositoryState `json:"repositories"`
+	Layout           UILayoutState       `json:"layout"`
+	Panels           UIPanelState        `json:"panels"`
 }
 
 type UIAutomationState = cli.Status

@@ -14,11 +14,11 @@ import (
 	"github.com/egoist/mygo/ui"
 )
 
-func (a *App) commandFrameToken(library bool) string {
+func (a *App) commandFrameTargets(library bool) palette.ReportTargets {
 	if library {
-		return a.commandWindow().LibraryToken()
+		return palette.ReportTargets{Library: a.commandWindow().LibraryToken()}
 	}
-	return a.commandPanelProjectionToken()
+	return palette.ReportTargets{Panel: a.commandPanelObservation().panel}
 }
 func (a *App) commandFrameValid(f commandFrame) bool {
 	if a.closing || a.commandRun() != f.run || a.commandBook.store != f.store {
@@ -64,11 +64,17 @@ func (a *App) acceptCommandSource(f commandFrame, body commandui.BodyReading) er
 }
 func (a *App) consumeCommandReport(f commandFrame, report commandui.Report) error {
 	v := f.model.Values()
-	scene, token, body, scope := v.Panel.Scene, v.Panel.Token, v.Output, "command-output"
+	scene, body, scope := v.Panel.Scene, v.Output, "command-output"
 	if f.library {
-		scene, token, body, scope = v.Library.Scene, v.Library.Token, v.Source, "definition"
+		scene, body, scope = v.Library.Scene, v.Source, "definition"
 	}
-	if !a.commandFrameValid(f) || a.commandFrameToken(f.library) != token {
+	if !a.commandFrameValid(f) {
+		return fmt.Errorf("命令视图已变化")
+	}
+	original := palette.ReportTargets{Library: v.Library.Token, Panel: v.Panel}
+	expected := original
+	live := a.commandFrameTargets(f.library)
+	if !original.Current(&live, &report) {
 		return fmt.Errorf("命令视图已变化")
 	}
 	keys := palette.InputKeys(f.library, &v, &body)
@@ -78,7 +84,7 @@ func (a *App) consumeCommandReport(f commandFrame, report commandui.Report) erro
 		}
 		a.registerNativeInput(input.Key, input.Element)
 	}
-	expected, draftToken, readerIdentity := token, v.Definition.Token, body.Identity
+	draftToken, readerIdentity := v.Definition.Token, body.Identity
 	if report.HasBody {
 		native := report.Body
 		if native.Identity != body.Identity || native.Lifetime != body.Lifetime || native.ReadingVersion != body.ReadingVersion {
@@ -88,7 +94,7 @@ func (a *App) consumeCommandReport(f commandFrame, report commandui.Report) erro
 			if err := a.acceptCommandSource(f, native); err != nil {
 				return err
 			}
-			expected = a.commandFrameToken(f.library)
+			expected = a.commandFrameTargets(f.library)
 			draftToken = a.definitionDraftToken(a.commandBook.Draft(v.Definition.ID))
 			m, _, err := a.commandBodyBinding(scope)
 			if err != nil {
@@ -107,7 +113,7 @@ func (a *App) consumeCommandReport(f commandFrame, report commandui.Report) erro
 				if result.Status != "completed" {
 					return fmt.Errorf("正文折叠未完成")
 				}
-				expected = a.commandFrameToken(f.library)
+				expected = a.commandFrameTargets(f.library)
 				if f.library {
 					draftToken = a.definitionDraftToken(a.commandBook.Draft(v.Definition.ID))
 				}
@@ -121,7 +127,7 @@ func (a *App) consumeCommandReport(f commandFrame, report commandui.Report) erro
 		}
 		a.commandLibrary = p.WithList(report.ListReading).WithDetails(report.DetailReading)
 	} else {
-		if !palette.ValidScroll(report.PanelReading, v.Panel.Reading.Version) {
+		if !palette.ValidScroll(report.PanelReading, v.Panel.Reading.Version) || v.Panel.Reading.Version != a.commandPanel.ReadingVersion() {
 			return fmt.Errorf("无效命令表单阅读位置")
 		}
 		a.commandPanel.State = a.commandPanel.WithScroll(report.PanelReading)
@@ -129,11 +135,15 @@ func (a *App) consumeCommandReport(f commandFrame, report commandui.Report) erro
 	a.consumeReaderFocus(report.FocusConsumed, report.FocusIdentity)
 	ownFormEdits := false
 	for _, action := range report.Actions {
-		if !a.commandFrameValid(f) || action.Scene != scene || action.Token != token || a.commandFrameToken(f.library) != expected {
+		if !a.commandFrameValid(f) || action.Scene != scene || action.Token != original.Token(action.Kind) {
+			return fmt.Errorf("命令界面事件已失效")
+		}
+		live = a.commandFrameTargets(f.library)
+		if !expected.Accepts(&live, action.Kind) {
 			return fmt.Errorf("命令界面事件已失效")
 		}
 		next, err := (palette.ActionContext{
-			Library: f.library, Scope: scope, Expected: expected, DraftToken: draftToken, ReaderIdentity: readerIdentity,
+			Library: f.library, Scope: scope, Expected: expected.Library, DraftToken: draftToken, ReaderIdentity: readerIdentity,
 			Request: a.commandPanel.result.RequestID, ExecutionID: f.execute.ID,
 			FormToken: func() string { return a.commandFormState().Token },
 		}).Plan(&v, action)
@@ -172,7 +182,7 @@ func (a *App) consumeCommandReport(f commandFrame, report commandui.Report) erro
 		if !next.Continue || result.Status != "completed" {
 			return nil
 		}
-		expected = a.commandFrameToken(f.library)
+		expected = a.commandFrameTargets(f.library)
 		if f.library && v.Definition.ID != "" {
 			draftToken = a.definitionDraftToken(a.commandBook.Draft(v.Definition.ID))
 		}

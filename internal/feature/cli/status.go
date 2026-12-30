@@ -29,6 +29,20 @@ type Status struct {
 }
 
 type Settings struct{ Enabled, ContentRead, Feedback, Usage bool }
+
+// CommandAccess contains connection and authorization inputs. Report contents have
+// their own revision for the actions that operate on those records.
+func (s Status) CommandAccess() Status {
+	return Status{
+		Enabled: s.Enabled, Running: s.Running, ReadOnly: s.ReadOnly, Error: s.Error,
+		InstanceID: s.InstanceID, RunID: s.RunID, Protocol: s.Protocol,
+		CLIPath: s.CLIPath, StateDirectory: s.StateDirectory,
+		ContentRead: s.ContentRead, ContextLimits: s.ContextLimits, MarkCount: s.MarkCount,
+		UsageRecording: s.UsageRecording, UsageActive: s.UsageActive, FeedbackEnabled: s.FeedbackEnabled,
+		FeedbackActive: s.FeedbackActive, ResultNotifications: s.ResultNotifications, ReportVisible: s.ReportVisible,
+	}
+}
+
 type RunStatus struct {
 	Instance, Run, Directory, Error string
 	MarkCount                       int

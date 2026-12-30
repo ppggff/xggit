@@ -37,7 +37,7 @@ func TestCommandBodyAndExecutionIdentities(t *testing.T) {
 
 func TestPanelDescriptionAndVisibleParameters(t *testing.T) {
 	w := sample().w
-	display := PanelDisplay{Scene: "s", Token: "t", Caption: "result", Text: w.Text}
+	display := PanelDisplay{Panel: commandview.Panel{Scene: "s", Token: "t"}, Caption: "result", Text: w.Text}
 	if empty := display.Describe(State{}, CommandList{}, cmdexec.Result{}); empty.Caption != "" || empty.Scope != "应用" || empty.HasResult {
 		t.Fatal(empty)
 	}

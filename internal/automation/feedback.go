@@ -105,6 +105,7 @@ func (s *Server) recordFeedback(raw json.RawMessage) Response {
 	}
 	l.feedbackSeen[key] = struct{}{}
 	l.feedback = append(l.feedback, f)
+	l.revision++
 	return Response{Ready: true, Data: json.RawMessage(`{"status":"saved","localOnly":true}`)}
 }
 

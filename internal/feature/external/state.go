@@ -131,8 +131,7 @@ type Freshness struct {
 // The scheduler can start, finish or reschedule an unchanged check between
 // a gesture and its delivery. Those transitions belong to the status display.
 func (f Freshness) ForCommand() Freshness {
-	f.Checking, f.NextCheck, f.LastChecked = false, "", ""
-	return f
+	return Freshness{Paused: f.Paused, Supported: f.Supported, Pending: f.Pending, Error: f.Error}
 }
 
 // Freshness describes the checks of a repository. A pending one has pages that

@@ -9,6 +9,43 @@ import (
 	"xggit/internal/commandview"
 )
 
+// ReportTargets contains only the original presentation. The library uses
+// its own versioned store. The panel binds each action to the object it uses.
+type ReportTargets struct {
+	Library string
+	Panel   commandview.Panel
+}
+
+func (t *ReportTargets) Token(kind commandview.ActionKind) string {
+	if t.Library != "" {
+		return t.Library
+	}
+	return t.Panel.Gesture(kind)
+}
+
+func (t *ReportTargets) Accepts(live *ReportTargets, kind commandview.ActionKind) bool {
+	key := t.Token(kind)
+	return key != "" && key == live.Token(kind)
+}
+
+// Check all pending actions before adopting any component state. A report
+// may also contain a text input or an output reader without a command.
+func (t *ReportTargets) Current(live *ReportTargets, r *commandui.Report) bool {
+	if t.Library != "" {
+		return t.Library == live.Library
+	}
+	if len(r.Inputs) > 0 && !t.Accepts(live, commandview.EditField) ||
+		r.HasBody && !t.Accepts(live, commandview.ReaderAction) {
+		return false
+	}
+	for _, action := range r.Actions {
+		if action.Token != t.Token(action.Kind) || !t.Accepts(live, action.Kind) {
+			return false
+		}
+	}
+	return true
+}
+
 // ActionContext belongs to one native report. The window rechecks the
 // original frame before every action and updates only the versions affected
 // by edits accepted earlier in this same report.

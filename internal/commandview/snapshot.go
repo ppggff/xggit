@@ -79,6 +79,7 @@ type Body struct {
 }
 type Panel struct {
 	Scene, Token, CommandID, CommandLabel, Disabled, Scope string
+	ChoiceToken, ExecuteToken, ResultToken                 string
 	Caption, Error, Sequence, CurrentStep                  string
 	SequenceID, OutputToken, OutputHint                    string
 	Open, Running, SequenceRunning                         bool
@@ -87,6 +88,31 @@ type Panel struct {
 	Fields                                                 []Field
 	Commands                                               []Choice
 }
+
+// Gesture is shared by native widget identity and delivery checks. A scene
+// is already unique to a panel session. Only actions addressing a more
+// specific object need its version as well.
+func (p Panel) Gesture(kind ActionKind) string {
+	switch kind {
+	case ClosePanel, QueryState:
+		return p.Scene
+	case SelectCommand, OpenLibrary:
+		return p.ChoiceToken
+	case EditField:
+		return p.Token
+	case Execute:
+		return p.ExecuteToken
+	case CopyResult, ExpandOutput, ReaderAction, OpenNavigator, OpenPanel:
+		// The last two originate in shortcuts on the output reader.
+		return p.ResultToken
+	case CancelSequence:
+		if p.SequenceRunning {
+			return p.Scene + ":sequence:" + p.SequenceID
+		}
+	}
+	return ""
+}
+
 type Library struct {
 	InsertTarget                                                 string
 	RevealSerial                                                 uint64

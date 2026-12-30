@@ -30,6 +30,23 @@ func TestCommandContractsValidateFieldsAndOwners(t *testing.T) {
 		t.Fatal("accepted unsupported owner or missing declaration")
 	}
 }
+func TestStateContractFollowsFlatValueGroupsOnly(t *testing.T) {
+	type fields struct {
+		Title string `json:"title"`
+	}
+	type flat struct{ fields }
+	type nested struct {
+		fields `json:"group"`
+	}
+	type recursive struct{ *recursive }
+	if !StateFieldExists(reflect.TypeFor[flat](), []string{"title"}) ||
+		!StateFieldExists(reflect.TypeFor[nested](), []string{"group", "title"}) ||
+		StateFieldExists(reflect.TypeFor[nested](), []string{"title"}) ||
+		StateFieldExists(reflect.TypeFor[recursive](), []string{"unknown"}) {
+		t.Fatal("state fields must follow the published names")
+	}
+}
+
 func TestResultContractsUseTheRegisteredRoute(t *testing.T) {
 	query := cmdkernel.ResultContract{Effects: []string{}, TaskPolicies: []string{}, Tasks: "none", Notification: "no"}
 	action := cmdkernel.ResultContract{Effects: []string{"layout.saved", "panel.*"}, TaskPolicies: []string{"sequence-barrier", "read", "transaction"}, Tasks: "read", Notification: "yes"}

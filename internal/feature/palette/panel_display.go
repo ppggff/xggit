@@ -9,15 +9,19 @@ import (
 )
 
 type PanelDisplay struct {
-	Scene, Token, OutputToken, Caption string
-	HasRepository, HasPage             bool
-	Repository, Path, Title            string
-	Text                               func(string) string
+	Panel                            commandview.Panel
+	HasRepository, HasPage           bool
+	Repository, Path, Title, Caption string
+	Text                             func(string) string
 }
 
 func (d PanelDisplay) Describe(p State, choices CommandList, result cmdexec.Result) commandview.Panel {
 	t := d.Text
-	v := commandview.Panel{Scene: d.Scene, Token: d.Token, CommandID: p.ID(), Open: p.Open(), Running: result.Status == "accepted", HasResult: p.JSON() != "", Caption: d.Caption, OutputLimited: p.Limited(), OutputExpanded: p.Expanded(), OutputToken: d.OutputToken, Reading: commandview.Reading{X: p.Scroll().X, Y: p.Scroll().Y, Version: p.ReadingVersion()}}
+	v := d.Panel
+	v.CommandID, v.Open, v.Running = p.ID(), p.Open(), result.Status == "accepted"
+	v.HasResult, v.Caption = p.JSON() != "", d.Caption
+	v.OutputLimited, v.OutputExpanded = p.Limited(), p.Expanded()
+	v.Reading = commandview.Reading{X: p.Scroll().X, Y: p.Scroll().Y, Version: p.ReadingVersion()}
 	if result.CommandID == "" {
 		v.Caption = ""
 	}
