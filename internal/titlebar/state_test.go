@@ -6,6 +6,14 @@ import (
 )
 
 func TestConfigurationPartialChangesAndBounds(t *testing.T) {
+	counts := SlotCounts()
+	if !reflect.DeepEqual(counts, []int{0, 1, 2, 3, 4, 5}) {
+		t.Fatal("published slot order", counts)
+	}
+	counts[0] = 99
+	if SlotCounts()[0] != 0 {
+		t.Fatal("shared slot counts")
+	}
 	before := Configuration{Slots: 3, Motion: true}
 	after, err := Configure(before, Change{SetMotion: true, Motion: false})
 	if err != nil || after != (Configuration{Slots: 3, Motion: false}) || before.Slots != 3 || !before.Motion {
@@ -34,6 +42,12 @@ func TestUsageCandidatesAreBoundedDetachedAndRanksStayStable(t *testing.T) {
 	after["b"] = Use{}
 	if before["b"].Count != 7 || before["a"].Last != ^uint64(0) {
 		t.Fatal("candidate mutated source")
+	}
+	// Old files can contain equal saturated timestamps. Compact those
+	// deterministically even if map iteration starts with the other ID.
+	tied, ok := Learn(pool, map[string]Use{"b": {Last: 1000000000}, "a": {Last: 1000000000}}, "c")
+	if !ok || tied["a"].Last != 1 || tied["b"].Last != 2 || tied["c"].Last != 3 {
+		t.Fatal("ambiguous rank after compaction", tied)
 	}
 	uses := map[string]Use{"a": {Count: 8, Last: 1}, "b": {Count: 8, Last: 2}, "d": {Count: 1, Last: 3}}
 	if got := Rank(pool, uses, 3); !reflect.DeepEqual(got, []Action{{ID: "a"}, {ID: "b"}, {ID: "d", Recent: true}}) {

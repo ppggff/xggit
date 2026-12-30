@@ -79,7 +79,7 @@ func (r *Runtime) searchResults(c *ui.Context, query, key string) {
 	for _, cat := range settingsview.Categories() {
 		desc := strings.ToLower(r.frame.Text(cat.Tooltip))
 		for _, field := range fields {
-			if !field.Hidden && settingsview.FieldCategory(field.Name) == cat.Value && matchesSettingsSearch(field, words, desc) {
+			if !field.Hidden && field.Category == cat.Value && matchesSettingsSearch(field, words, desc) {
 				results = append(results, result{field, r.frame.Text(cat.Label)})
 			}
 		}
@@ -123,7 +123,8 @@ func matchesSettingsSearch(field settingsview.Field, words []string, categoryDes
 		text += " 单栏 双栏 column"
 	case "showWhitespace":
 		text += " 空白 新页显示不可见字符 diff whitespace show whitespace in new pages"
-	case "diffWrap", "sourceWrap", "blameWrap", "searchContextWrap", "markdownCodeWrap", "commandOutputWrap":
+	}
+	if field.WrapGroup {
 		text += " 自动换行 折行 soft wrap"
 	}
 	for _, word := range words {

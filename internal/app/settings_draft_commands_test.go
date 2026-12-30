@@ -234,13 +234,13 @@ func TestEditorWrapSettingsApplyCancelDraftRestore(t *testing.T) {
 	}
 	for i, name := range names {
 		edit(name, "true")
-		applied := a.prefs.With(settingsForm(a))
+		applied := a.prefs.Values().With(settingsForm(a))
 		want := make([]bool, len(names))
 		want[i] = true
 		if !reflect.DeepEqual(values(applied), want) {
 			t.Fatal("coupled settings", name, values(applied))
 		}
-		if !reflect.DeepEqual(values(a.prefs.Values), make([]bool, len(names))) {
+		if !reflect.DeepEqual(values(a.prefs.Values()), make([]bool, len(names))) {
 			t.Fatal("draft published early", name)
 		}
 		edit(name, "false")
@@ -252,12 +252,12 @@ func TestEditorWrapSettingsApplyCancelDraftRestore(t *testing.T) {
 	}
 	want := []bool{true, false, true, true, true, true}
 	draft := workspacecodec.DecodeReadingPreferences(workspacecodec.EncodeReadingPreferences(a.settings.State.Form()))
-	if !reflect.DeepEqual(values(a.prefs.With(draft)), want) {
+	if !reflect.DeepEqual(values(a.prefs.Values().With(draft)), want) {
 		t.Fatal("draft restore lost settings")
 	}
 	auxiliaryRun(t, a, "panel.close", panelExample{Panel: "settings"})
 	auxiliaryRun(t, a, "settings.open", cmdexec.Empty{})
-	if !reflect.DeepEqual(values(a.prefs.With(settingsForm(a))), make([]bool, len(names))) {
+	if !reflect.DeepEqual(values(a.prefs.Values().With(settingsForm(a))), make([]bool, len(names))) {
 		t.Fatal("cancel leaked draft")
 	}
 	for i, name := range names {

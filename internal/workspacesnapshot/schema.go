@@ -376,42 +376,65 @@ type AppTypeface struct {
 	Size   int    `json:"size,omitempty"`
 }
 
-type AppReadingPrefs struct {
-	LegacyAutomation      *bool `json:"AutomationEnabled,omitempty"`
-	AutomationEnabled     *bool `json:"localCLIEnabled,omitempty"`
-	CLIFeedback           *bool `json:"cliFeedback,omitempty"`
-	CLIUsageRecording     *bool `json:"cliUsageRecording,omitempty"`
+// AppOptIns are independent switches that default to off. A draft uses
+// *bool to distinguish an explicit false from a field absent in an old file.
+// Keep fields in file order. The settings window has its own display order.
+type AppOptIns[T bool | *bool] struct {
+	CLIFeedback       T `json:"cliFeedback,omitempty"`
+	CLIUsageRecording T `json:"cliUsageRecording,omitempty"`
+}
+
+// These two groups are copied unchanged between the draft and its wire
+// representation. The list between them distinguishes missing from empty.
+type AppTextSettings struct {
+	Font               string
+	FontSize           float32
+	TabSize            int
+	DiffContext        string
+	DiffMarkerPosition string `json:",omitempty"`
+}
+
+type AppDisplaySettings struct {
+	ShowWhitespace    bool
+	Wrap              bool
+	SourceWrap        *bool `json:",omitempty"`
+	BlameWrap         bool  `json:",omitempty"`
+	SearchContextWrap bool  `json:",omitempty"`
+	MarkdownCodeWrap  bool  `json:",omitempty"`
+	CommandOutputWrap bool  `json:",omitempty"`
+	Layout            int
+	Theme             string
+	HoverModifier     string
+	AvatarSource      string `json:",omitempty"`
+	AvatarDirectory   string `json:",omitempty"`
+	AvatarShape       string `json:",omitempty"`
+	HashLength        int
+}
+
+// AppDraftControls preserves every missing or explicit choice. In
+// particular LegacyAutomation is carried through and never enables access.
+type AppDraftControls struct {
+	LegacyAutomation  *bool `json:"AutomationEnabled,omitempty"`
+	AutomationEnabled *bool `json:"localCLIEnabled,omitempty"`
+	AppOptIns[*bool]
 	AutomationContentRead *bool
 	ActivityMotion        *bool
 	AutoUpdateChecks      *bool `json:",omitempty"`
 	ToolbarSlots          *int
-	GitExecutable         string
-	RecordOperations      bool
-	Diagnostics           DiagnosticConfig
-	Font                  string
-	FontSize              float32
-	TabSize               int
-	DiffContext           string
-	DiffMarkerPosition    string    `json:",omitempty"`
-	ListHoverDisabled     *[]string `json:",omitempty"`
-	ShowWhitespace        bool
-	Wrap                  bool
-	SourceWrap            *bool `json:",omitempty"`
-	BlameWrap             bool  `json:",omitempty"`
-	SearchContextWrap     bool  `json:",omitempty"`
-	MarkdownCodeWrap      bool  `json:",omitempty"`
-	CommandOutputWrap     bool  `json:",omitempty"`
-	Layout                int
-	Theme                 string
-	HoverModifier         string
-	AvatarSource          string `json:",omitempty"`
-	AvatarDirectory       string `json:",omitempty"`
-	AvatarShape           string `json:",omitempty"`
-	HashLength            int
-	Language              string
-	HistoryBatch          int
-	AutoHistoryLimit      int
-	GraphLaneSpacing      int `json:",omitempty"`
+}
+
+type AppReadingPrefs struct {
+	AppDraftControls
+	GitExecutable    string
+	RecordOperations bool
+	Diagnostics      DiagnosticConfig
+	AppTextSettings
+	ListHoverDisabled *[]string `json:",omitempty"`
+	AppDisplaySettings
+	Language         string
+	HistoryBatch     int
+	AutoHistoryLimit int
+	GraphLaneSpacing int `json:",omitempty"`
 
 	AutoUpdateCheckIntervalHours int                    `json:",omitempty"`
 	Typefaces                    map[string]AppTypeface `json:",omitzero"`

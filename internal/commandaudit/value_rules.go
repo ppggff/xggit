@@ -51,12 +51,27 @@ func sharedPackage(rel string) string {
 // rules for them, which features and the application share. Each function in
 // them is reviewed, as it was while the application had it.
 func valueRules(rel string) bool {
-	return strings.HasPrefix(rel, "internal/preferences/") || strings.HasPrefix(rel, "internal/bookmark/") || sharedPackage(rel) != "" || rel == "internal/avatar/settings.go"
+	return strings.HasPrefix(rel, "internal/preferences/") || strings.HasPrefix(rel, "internal/bookmark/") ||
+		sharedPackage(rel) != "" || rel == "internal/avatar/settings.go" || rel == "internal/preferencefile/file.go"
 }
 
 // valueRulesSource keeps them to values: they cannot reach files, programs,
 // the application or what is drawn.
 func valueRulesSource(r *Report, rel string, file *ast.File) {
+	if rel == "internal/preferencefile/file.go" {
+		sharedSource(r, rel, file, map[string][]string{
+			"encoding/json": {"MarshalIndent"}, "xggit/internal/bookmark": {"Bookmark"}, "xggit/internal/gitread": {"SSHConfig"},
+			"xggit/internal/preferences": {"Values", "ControlValues", "ProgramValues", "ReadingValues", "UpdateValues"},
+			"xggit/internal/themeedit":   {"Definition"}, "xggit/internal/typeface": {"Set"},
+		})
+		return
+	}
+	if rel == "internal/preferences/bindings.go" {
+		sharedSource(r, rel, file, map[string][]string{
+			"xggit/internal/workspacesnapshot": {"AppTextSettings", "AppDisplaySettings", "AppOptIns", "AppDraftControls"},
+		})
+		return
+	}
 	if rel == "internal/preferencefile/load.go" {
 		sharedSource(r, rel, file, map[string][]string{"encoding/json": {"Unmarshal"}, "os": {"Getenv", "ReadFile", "UserConfigDir"}, "path/filepath": {"Join"}, "slices": {"Clone"}, "xggit/internal/bookmark": {"Bookmark"}, "xggit/internal/preferences": {"Defaults"}})
 		return

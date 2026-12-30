@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"reflect"
 	"slices"
+	"strings"
 	"testing"
 
 	"xggit/internal/avatar"
@@ -25,8 +26,8 @@ func text(t *testing.T, v any) string {
 // chosen differs from the defaults in every setting that the form has.
 func chosen() Values {
 	source := false
-	return Values{
-		AutomationEnabled: true, CLIFeedback: true, CLIUsageRecording: true, AutomationContentRead: true, ActivityMotionDisabled: true,
+	v := Values{
+		AutomationEnabled: true, AutomationContentRead: true, ActivityMotionDisabled: true,
 		ToolbarSlots: 2, GitExecutable: "/bin/git", OperationsDisabled: true,
 		Diagnostics: &diagnostic.Config{Level: "debug", Save: true, CaptureGit: true, FileMiB: 8, Files: 5, Days: 30, OutputKiB: 128},
 		Font:        "Menlo", Theme: "ocean", HoverModifier: "alt", AvatarSource: avatar.Local, AvatarDirectory: "/faces", AvatarShape: avatar.Circle,
@@ -35,14 +36,56 @@ func chosen() Values {
 		Wrap: true, SourceWrap: &source, BlameWrap: true, SearchContextWrap: true, MarkdownCodeWrap: true, CommandOutputWrap: true, Layout: 1,
 		AutoUpdateChecksDisabled: true, AutoUpdateCheckIntervalHours: 48, Typefaces: typeface.Set{"diff": {Family: "Georgia", Size: 20}},
 	}
+	for _, opt := range ConnectionSwitches(&v.OptIns) {
+		*opt.Value = true
+	}
+	return v
+}
+
+func TestSwitchBindingsFollowTheStoredKeys(t *testing.T) {
+	var v OptIns[bool]
+	all := ConnectionSwitches(&v)
+	shape := reflect.TypeOf(v)
+	if len(all) != shape.NumField() {
+		t.Fatal("missing setting binding", len(all), shape.NumField())
+	}
+	for i := range shape.NumField() {
+		key, _, _ := strings.Cut(shape.Field(i).Tag.Get("json"), ",")
+		at := slices.IndexFunc(all, func(o ConnectionSwitch[bool]) bool { return o.Field == key })
+		if at < 0 || all[at].Label == "" || all[at].Caption == "" {
+			t.Fatal("missing switch", key)
+		}
+		*all[at].Value = true
+		if !reflect.ValueOf(v).Field(i).Bool() {
+			t.Fatal("switch bound to another setting", key)
+		}
+		*all[at].Value = false
+	}
+}
+
+func TestFormAndAppliedSourceWrapAreIndependent(t *testing.T) {
+	v := chosen()
+	f := v.Form()
+	next := v.With(f)
+	*f.SourceWrap = true
+	if *v.SourceWrap || *next.SourceWrap {
+		t.Fatal("a later draft edit changed installed reading options")
+	}
+	*next.SourceWrap = true
+	if *v.SourceWrap {
+		t.Fatal("applied settings share the previous source preference")
+	}
 }
 
 func TestAFormKeepsEverySetting(t *testing.T) {
 	want := chosen()
 	v := reflect.ValueOf(want)
-	for i := range v.NumField() {
+	for _, field := range reflect.VisibleFields(v.Type()) {
+		if field.Anonymous {
+			continue
+		}
 		// The window does not edit these.
-		if name := v.Type().Field(i).Name; v.Field(i).IsZero() != slices.Contains([]string{"ToolbarOrder", "ToolbarUsage", "InterfaceZoom"}, name) {
+		if name := field.Name; v.FieldByIndex(field.Index).IsZero() != slices.Contains([]string{"ToolbarOrder", "ToolbarUsage", "InterfaceZoom"}, name) {
 			t.Error("the sample does not choose", name)
 		}
 	}
@@ -112,8 +155,11 @@ func TestACloneSharesNothing(t *testing.T) {
 		t.Fatal(text(t, c))
 	}
 	v := reflect.ValueOf(&c).Elem()
-	for i := range v.NumField() {
-		switch field := v.Field(i); field.Kind() {
+	for _, field := range reflect.VisibleFields(v.Type()) {
+		if field.Anonymous {
+			continue
+		}
+		switch field := v.FieldByIndex(field.Index); field.Kind() {
 		case reflect.Pointer:
 			field.Elem().SetZero()
 		case reflect.Slice:
@@ -232,5 +278,20 @@ func TestHistoryPageSizeBoundsEvenUnboundedLoading(t *testing.T) {
 		if got := HistoryPageSize(v.HistoryBatch); got != want || v.HistoryBatch != input {
 			t.Fatal(input, got)
 		}
+		if got := HistoryReadPolicy(input, -1); got.Batch != want || got.AutoLimit != -1 || got.All != (input == 0) {
+			t.Fatal("wrong settings captured for a history read", input, got)
+		}
+	}
+}
+
+func TestTitlebarChangeAndFormAgreeOnControlGroup(t *testing.T) {
+	v := chosen()
+	before := text(t, v)
+	next := titlebar.Configuration{Slots: 0, Motion: true}
+	f := v.Form()
+	f.ActivityMotion, f.ToolbarSlots = &next.Motion, &next.Slots
+	got := v.WithTitlebar(next)
+	if got.Titlebar() != next || text(t, got) != text(t, v.With(f)) || text(t, v) != before {
+		t.Fatal("title bar and settings window differ or changed their input")
 	}
 }

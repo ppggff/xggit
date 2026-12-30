@@ -75,7 +75,7 @@ func (h panelsHost) Open(plan panels.Opening) (feature.Intent[panels.Host], erro
 	a := h.a
 	v := &panelOpenIntent{panel: plan.Panel(), settingsSection: plan.Section(), close: plan.Dismiss()}
 	if plan.FillSettings(a.settings.State.Open()) {
-		values := a.prefs.Values
+		values := a.prefs.Values()
 		v.settings = &values
 	}
 	switch v.panel {

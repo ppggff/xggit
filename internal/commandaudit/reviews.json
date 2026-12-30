@@ -83,8 +83,8 @@
     },
     "internal/settingsui/view.go:*Runtime.hoverGroups": {
       "kind": "component",
-      "digest": "2b54d4a6b7816d9c14dbe0f74c74a3e7942bce266fee00fe505b26a5a212f0fd",
-      "reason": "按字段所属场景分组，复用设置字段编辑和原搜索定位，不直接更新悬停偏好。"
+      "digest": "9a7c62698259f0d3654bc553db1941f8222a4baa7b0ea52414e60f1fd58d46bd",
+      "reason": "按已投影的悬停分组布置控件，保留宽窄布局和原动作报告入口。"
     },
     "internal/searchui/spans.go:resultSpans": {
       "kind": "component",
@@ -103,8 +103,8 @@
     },
     "internal/settingsui/view.go:*Runtime.readingFields": {
       "kind": "component",
-      "digest": "f05a97a165d0f9b0d91fe21bf794ab5e9252298a0b3618da960f44cf54b312ec",
-      "reason": "仅调整分组留白及双列对齐，复用原设置字段键、行高亮和数字校验。 头像形状与来源同一行，隐藏字段不绘制，两者仍报告各自字段。"
+      "digest": "300a88d1e91e31df524521db8a37fca8620c318efc62557307a9d46fc9bbd013",
+      "reason": "使用字段分类和换行组布置阅读控件，保留隐藏、预览和定位，不按名称推断。"
     },
     "internal/pageui/runtime.go:needsPageMenu": {
       "kind": "component",
@@ -308,13 +308,13 @@
     },
     "internal/settingsui/search.go:matchesSettingsSearch": {
       "kind": "component",
-      "digest": "de781e6b5d18709e8a174516b8d71109e47098e4fc612a8563e80476edb5dd34",
-      "reason": "索引开关文案及不可见字符原名称，匹配不改变查询草稿。"
+      "digest": "7082e501e2704146b3a8427f32c10227bf2767005c51de5d6fa7ae85d41a0735",
+      "reason": "沿用文案和别名匹配，以投影换行分组覆盖全部换行控件，不读取设置存储。"
     },
     "internal/settingsui/search.go:*Runtime.searchResults": {
-      "digest": "b7650874006f37892820f1d68cbd96e27a0e99d6e69830f33378d094e87b0e99",
+      "digest": "03334cb1a4357c8a409d1c56366c25a0e3fcb978f5641410113078ccb46acc43",
       "kind": "component",
-      "reason": "选择索引只属于当前搜索界面，移动不提交。回车定位复用表单令牌和字段标识。 隐藏字段不出现在搜索结果中。"
+      "reason": "按投影分类与隐藏标记筛选，键盘选择仍只报告定位意图，不编辑草稿。"
     },
     "internal/settingsui/search.go:*Runtime.searchResult": {
       "kind": "component",
@@ -372,9 +372,9 @@
       "reason": "跨仓库协作管理：Converts a formal command error to dialog presentation text without dispatch."
     },
     "internal/settingsui/view.go:*Runtime.render": {
-      "digest": "3f1d91a6d00e4c8c987ca33b71c1d0ae0f70143bf9d6ccd1c52d612320b5ef71",
+      "digest": "a3aa6647b65170a3d1b1336ba3d13ca06012aebf73931c5e6e2e937fb2938f36",
       "kind": "component",
-      "reason": "统一连接状态与两个复制入口，表单令牌固定按钮身份，渲染仅上报复制意图，不直接访问剪贴板或磁盘。 记录开关共用设置字段，报告按钮只发 UsageCopy，未启用时禁用。 反馈开关沿用设置草稿，报告按钮仅发语义事件，清空只在展开时显示，正文只作普通文字。 变更反馈保留说明，不改变开关和报告按钮的命令路径。"
+      "reason": "从行快照读取分类进行页面筛选，原生控件仍只报告语义事件，不接触业务存储。"
     },
     "internal/settingsui/view.go:*Runtime.Content": {
       "digest": "a28bc1098285426a7807c959598503ae3e65f233106cd1412c9d272fdcb1f706",
@@ -1472,9 +1472,9 @@
       "reason": "加载设置和主题的回退提示保留原文字与覆盖顺序。 按编译元数据选路径，经设置包只读恢复，再由主题包核验可用性，原错误只在安装当前值后报告。加载不触发保存。"
     },
     "internal/titlebar/state.go:Configure": {
-      "digest": "8fdda1b2362928011345910018f587eee283c9868c8408018b222ab0760507e9",
+      "digest": "f743747c13931e10b7b9be033b5159b4db2f9edaa25640f439820d18d43940d6",
       "kind": "execution",
-      "reason": "D4: 纯动画/槽数部分候选，未知越界不部分应用，无App/UI/IO/回调能力。"
+      "reason": "入口数必须等于规范化结果，非法时返回原配置和统一错误，保留独立动画修改。"
     },
     "internal/titlebar/state.go:Learn": {
       "digest": "41e5fafb082faa010e4e01dbdda184ec31749168cb54a613eccd25f3f83752dd",
@@ -1492,9 +1492,9 @@
       "reason": "D4: 新slice稳定频次顺序和最近项保留，不改原池/map，不带可执行参数/闭包。"
     },
     "internal/titlebar/state.go:SlotCount": {
-      "digest": "8963eb3dfe84913f7699ef4c952c42c611c6a8f58c6ecba4d9642ed002c91418",
+      "digest": "0d798ea45c3452be5f96f6e28baa29b7ae99fd391984ae0a33307cd36f4333e4",
       "kind": "execution",
-      "reason": "D4: 原0—5纯槽数clamp迁域，无新默认、存储或执行路径。"
+      "reason": "按标题栏声明的最大值夹取入口数，零仍表示不显示快捷入口。"
     },
     "internal/selfupdate/manager.go:Open": {
       "digest": "0ea0bfacb188779a51dd9f8201e00d6994eb0db4efcb82a6d1b17e8efc6303a5",
@@ -6443,8 +6443,8 @@
     },
     "internal/app/shell_header_host.go:*App.projectShellHeader": {
       "kind": "execution",
-      "digest": "195312d9656bf57400f4c583fc6df2b008fb86bb34f3fcd4178dd8280b2ae4c6",
-      "reason": "应用工具栏和菜单显式区分无参、仓库和页面地址，保留面板布尔值与原键。 仅为有当前页面的已就绪仓库询问是否支持布局重置。 窗口标题只读取已装的页值。 窗口拼装当前仓库实例、页面、设置与可用性，只接收展示包为本帧启用的命令。报告仍核验活动实例、场景、令牌与请求表。"
+      "digest": "dfceb3241f7b2dcd7b27717ecdac84fc68857af800bbd6b1a2305981a6da9661",
+      "reason": "标题栏以同一份已应用值投影固定和最近入口，保留原命令绑定与禁用判断，动作仍由报告消费端执行。"
     },
     "internal/app/shell_header_host.go:*App.consumeShellHeader": {
       "digest": "414bd29c4100991c5e81bfbf82ac2e92de873fa24d50b2518344c123bfa00477",
@@ -7255,11 +7255,6 @@
       "kind": "component",
       "digest": "ef79e0e4f05294eaf4e0f7edcd64575c2a62db781d346aa3b4670bd1b427be2e",
       "reason": "命令行与自动化沿用原分类键及选择恢复。"
-    },
-    "internal/settingsview/categories.go:FieldCategory": {
-      "kind": "component",
-      "digest": "67b7c99b4218ac6896bc2916bdd511747c22d0954f817bbb0d0f44eaad78e6a2",
-      "reason": "统一连接设置沿用 connection 分类，删除已退役的正文选项。 使用记录与本机连接共用 connection 分类，不新增设置入口。 主动反馈加入原连接分类。 头像字段归入阅读分类。"
     },
     "internal/settingsview/categories.go:NormalizeCategory": {
       "kind": "component",
@@ -13363,8 +13358,8 @@
     },
     "internal/app/settings_apply.go:connectionSettings.Key": {
       "kind": "execution",
-      "digest": "2eb5b4ab0727a9733806455bbf35ed0ec11137dfe41f05f8c2ada891ff3d7c85",
-      "reason": "Reads the key of the settings in use. Reads the form, its key and the stored settings from their new places. The values that are compared are the same."
+      "digest": "119dffd9e9b9aa710259e1270629df114a9a13a40bc5948d744df47943091270",
+      "reason": "从当前已安装组构造同一份表单摘要，供原连接保存校验使用。"
     },
     "internal/app/settings_apply.go:connectionSettings.SaveGit": {
       "kind": "execution",
@@ -13383,8 +13378,8 @@
     },
     "internal/app/settings_apply.go:connectionSettings.write": {
       "kind": "execution",
-      "digest": "540ef8af0f1720ccda5c227c6d11d0e3c75c8b53d4aa15cd8b1d04268f4a1e52",
-      "reason": "SSH 配置先持久化，成功才返回带候选身份的安装回调。"
+      "digest": "83a19a9d9f661cb6b055a4694b032778cf8dee7e4b33fcd37b19a424174063c6",
+      "reason": "先持久化完整候选，再返回对应的表单摘要和安装回调，失败不安装。"
     },
     "internal/connectionform/builder.go:*Builder.Adapter": {
       "kind": "execution",
@@ -16723,18 +16718,18 @@
     },
     "internal/app/settings_pages.go:settingsStore.Save": {
       "kind": "execution",
-      "digest": "93802e74a3913fdd2bdc526e7e70533a5aa0e26960fb96d38b7399a04c39c839",
-      "reason": "应用设置写入和安装顺序不变，失败或未提交不会提前更新。"
+      "digest": "3fdfce151c906fbc287246bcd4d067666fd2fea6b81723d51ccba04d397f6441",
+      "reason": "只替换候选文件中的设置组，保存成功才将安装回调交还设置命令。"
     },
     "internal/app/settings_pages.go:settingsStore.Values": {
       "kind": "execution",
-      "digest": "33904cd75d61cc10464aaf93992b1e8c3782bc3ee0093f2c86c09936bf9b4f69",
-      "reason": "Reads one value of the application for the package."
+      "digest": "4a137afa58f004fd354888c0659d521569aa942cffee6c549f599d030b1f8c76",
+      "reason": "设置存储端口仅返回应用偏好值，不把收藏、会话及服务器等记录交给表单。"
     },
     "internal/app/toolbar_use.go:*App.coordinateToolbarUse": {
       "kind": "execution",
-      "digest": "3e86c5d6a07e20643be5ef15c136507aa766b0b4f8b2af983403157c9c368d9c",
-      "reason": "工具栏学习先核对影响并写盘，再在同一回执中安装候选。 Matches the console observation to this committed receipt, checks execution context, claims once before saving, and publishes the settings effect under guard."
+      "digest": "228c2796ad3ad1d0313237ce5da18c275d6f31d8f9134042457e6e86f841dbb5",
+      "reason": "按原命令回执决定是否记一次使用，保持幂等、持久化先于提交以及失败短路。"
     },
     "internal/feature/avatars/colors.go:Colors": {
       "kind": "execution",
@@ -16743,18 +16738,18 @@
     },
     "internal/feature/settings/avatars.go:avatarFields": {
       "kind": "execution",
-      "digest": "51985f62a2ca408abc17a3313f40dbda0a31f69a74516d43b3b3ac7b874ff58d",
-      "reason": "Describes the three rows for pictures. It reads the form and changes nothing."
+      "digest": "2dc2f4d10cfb682a83709f63fae50ad3d9a055b55e53267899f431c702685df7",
+      "reason": "按头像来源表和形状声明生成选项，保留网络提示、目录校验及无头像时禁用形状。"
     },
     "internal/feature/settings/edit.go:*Engine.moved": {
       "kind": "execution",
-      "digest": "ec6c8603d6c73af0c7207e2a06370b421a966e7202a420dc9843db8e68f288db",
-      "reason": "Makes the next place in the window as a value and refuses more than one step at once. Scrolling starts anew only with another category."
+      "digest": "c52fc908106c0e4f4f39720f663c5ee55930a2e88b496242666aea13fe450014",
+      "reason": "定位时用已登记分类并处理旧换行别名，仍核对单一导航动作，保留草稿与滚动规则。"
     },
     "internal/feature/settings/edit.go:*State.typeNumber": {
       "kind": "execution",
-      "digest": "e12cab22578ddec7014bfa1691b569ed75e623e02080b5893be2e5ac7ca7dd66",
-      "reason": "Keeps what was typed and marks whether it can be used; the form changes only with a usable number. It writes to maps that typedInto has just copied."
+      "digest": "c9c53155bae1342f758b099eedea1d332232e6a27dc53dfa16a47eb8a007b90a",
+      "reason": "保留原始输入和合法性，在已验证且取整后才调用该数字绑定写入草稿。"
     },
     "internal/feature/settings/edit.go:*change.Apply": {
       "kind": "execution",
@@ -16773,8 +16768,8 @@
     },
     "internal/feature/settings/edit.go:State.typedInto": {
       "kind": "execution",
-      "digest": "e22c89f0372e48feb98263a6dfccdf6fdf7ffd8908b0213f93215e51a6d477e7",
-      "reason": "Writes each field once into a copy of the form. An unknown or repeated field, a value that is no choice, or an output larger than its file refuses the whole edit."
+      "digest": "82f4304c44f73851438e7ce1528894b1bde29dcca85bd15de199fca1c7a7b0ea",
+      "reason": "在独占表单上按定义编辑，拒绝未知或重复字段，保留待完成的上限文本及日志交叉限制。"
     },
     "internal/feature/settings/edit.go:applied": {
       "kind": "execution",
@@ -16788,13 +16783,8 @@
     },
     "internal/feature/settings/edit.go:prepareEdit": {
       "kind": "execution",
-      "digest": "65bafe3dd362c9ff1ad362c82bfa254e90da982e02303d1e33ef8e595f21be77",
-      "reason": "Refuses in the order that callers know: closing, no window, a program being tried, another token. Then it makes the form after the edit as a value. Nothing is installed."
-    },
-    "internal/feature/settings/edit.go:write": {
-      "kind": "execution",
-      "digest": "c214e953c4adff1a0db54628888aaf1b17926566bd01cbd29f9aab59fe8650c6",
-      "reason": "Writes one field into the copy of the form and reports whether the value is one of its choices."
+      "digest": "5a30d49be076f5856f0385b7b67b7e156a162de6299368f0b7be757d36e1c2bc",
+      "reason": "按可见字段数限制编辑和回执，保留开启、令牌、探测与导航检查。"
     },
     "internal/feature/settings/engine.go:*Engine.Read": {
       "kind": "execution",
@@ -16808,8 +16798,8 @@
     },
     "internal/feature/settings/engine.go:*Engine.Report": {
       "kind": "execution",
-      "digest": "7c162e29388842b756c09e1ee302af008f169c937aa8ffc4c7f26b7998273b8d",
-      "reason": "Describes the form for ui.state with copies of lists and maps."
+      "digest": "6a1ea9deb24a5428ed80effdd3fddeaa599e8938f4635df33fb1ef7f7db10b17",
+      "reason": "对外发布独立的可见字段列表和字体映射，窗口状态仍只读。"
     },
     "internal/feature/settings/engine.go:*Engine.Restore": {
       "kind": "execution",
@@ -16831,11 +16821,6 @@
       "digest": "da28e9e1394607ca071f996ddd90ef67124accf451f031a8e76f97e36f2cda64",
       "reason": "Names the form and the place in it: run, session, category, content and step."
     },
-    "internal/feature/settings/engine.go:hoverFields": {
-      "kind": "execution",
-      "digest": "9d68f5dc7b3ea763427bc0683e19699bcb5ab9d95cfef0283c621cb80cc1c70e",
-      "reason": "Lists the fields for the lists that react to the pointer."
-    },
     "internal/feature/settings/engine.go:panel": {
       "kind": "execution",
       "digest": "0bfb993940d5b0ef4e2e802ed8c16582261b1694b434ad97293fadaa7d44a8ac",
@@ -16843,8 +16828,8 @@
     },
     "internal/feature/settings/feature.go:Feature": {
       "kind": "execution",
-      "digest": "fa4ba11c8f5cb93ed6e5451154ee2212d50df11bd311d450b02efe86921f8d1c",
-      "reason": "Declares four commands with literal IDs, the state contract and the saved part. Every command goes through the common execution."
+      "digest": "1e9d40334a4c2a3ce19247f9c4245f1a6d216b178d3838d2b1c8ede6856d1682",
+      "reason": "编辑、定位、分类及标题栏入口枚举分别取得独立副本，继续使用已登记的准备函数与原状态合同。"
     },
     "internal/feature/settings/state.go:Restore": {
       "kind": "execution",
@@ -16883,8 +16868,8 @@
     },
     "internal/feature/settings/state.go:State.Numbers": {
       "kind": "execution",
-      "digest": "4eaa5a1d9c9379e3ceba5a22aca2532e0e5c446e7d7477235f6709053476cc0e",
-      "reason": "Lists the number fields as typed."
+      "digest": "8c065cd65f52133e8bb0c2f06c36b9f0c05996b68282391ed1dea6b559e89cda",
+      "reason": "按数字声明的存档键读取已初始化的文本和合法性，发布独立查询映射。"
     },
     "internal/feature/settings/state.go:State.Open": {
       "kind": "execution",
@@ -16893,8 +16878,8 @@
     },
     "internal/feature/settings/state.go:State.Rebased": {
       "kind": "execution",
-      "digest": "84cdeec2ad688da8330fec8450f15d885eecdf3b91c4f448a026aa0ae9db1f57",
-      "reason": "Follows a line spacing that was saved elsewhere only while the form still has the old one untouched. It returns a value."
+      "digest": "29937c9e4fbd87e86f68adf48e74ae832c654bc13c3654905d663439b8707967",
+      "reason": "使用同一图间距声明更新未编辑的数字草稿，仍拒绝覆盖已修改或无效的输入。"
     },
     "internal/feature/settings/state.go:State.Save": {
       "kind": "execution",
@@ -16933,8 +16918,8 @@
     },
     "internal/feature/settings/state.go:State.typed": {
       "kind": "execution",
-      "digest": "b0636f17aac56a2bf58ee257925361cbb2e4e456b4176070cffe4a1d99f9fa47",
-      "reason": "Gives each number field its text and judges it anew, on a copy."
+      "digest": "556ef7678ea468306c006ed22bbfd81af6e67d9150f749842ad46fb8a81cf11f",
+      "reason": "按声明补齐各数字输入并重验保存的草稿，不重放用户编辑。"
     },
     "internal/feature/settings/state.go:limitText": {
       "kind": "execution",
@@ -16950,11 +16935,6 @@
       "kind": "execution",
       "digest": "4619bcc8847511709c947df88cd7d7e2caa98a2eb8e875b55950c6f408ca231b",
       "reason": "Gives the text of a field before typing."
-    },
-    "internal/feature/settings/state.go:numberField": {
-      "kind": "execution",
-      "digest": "3d4c8904b88323acef5b818074c113ba2eda489ec2aa8aa76eca8b053affecc4",
-      "reason": "Names a number field, its value and its range."
     },
     "internal/feature/settings/state.go:parseLimit": {
       "kind": "execution",
@@ -17003,8 +16983,8 @@
     },
     "internal/feature/settings/titlebar.go:prepareSlots": {
       "kind": "execution",
-      "digest": "41a293bc93079c3418c451bda0416a7c99859e978ab0828cbc8686781ab2f228",
-      "reason": "Needs a number; the range is checked by titlebar.Configure."
+      "digest": "ee0ce3ed8bfcd6afe72534c230590d78917f1e31df4a3635b260f8a916505792",
+      "reason": "解析失败和越界共用标题栏错误，仍通过原配置命令核对版本与提交。"
     },
     "internal/feature/settings/titlebar.go:prepareZoom": {
       "kind": "execution",
@@ -17083,8 +17063,8 @@
     },
     "internal/feature/settings/view.go:*Engine.Window": {
       "kind": "execution",
-      "digest": "5580cfc0239bda3333284e7e4b266eb637031c19761a438bf58653371e141dac",
-      "reason": "Makes the model of the window from the form and what the application says. It changes nothing."
+      "digest": "ba1b5adc7c93a5282f9364cecc2e3b772bb26b51517487db86d7feffcc3489e1",
+      "reason": "按可见字段数预留独立列表，沿既有次序组合窗口快照，保留探测与保存条件。"
     },
     "internal/feature/settings/view.go:*Engine.git": {
       "kind": "execution",
@@ -17093,13 +17073,13 @@
     },
     "internal/feature/settings/view.go:*list.add": {
       "kind": "execution",
-      "digest": "59cd10a60d017ef271ca545429ff57a82b73038d491853afba4ee9754f30e990",
-      "reason": "Adds a field to the list of this drawing."
+      "digest": "6d6c5023290dfc6bc208f4384c5cfd3840cf4b520860e7e18ce234888ff79d5c",
+      "reason": "从字段定义取得分类，构造仅含显示值与文案的控件记录。"
     },
     "internal/feature/settings/view.go:*list.commits": {
       "kind": "execution",
-      "digest": "1ebe53e43f1a3acd144e8497ab3751123bcfb88cc9ddf94ae07ffa41e2085859",
-      "reason": "Describes the fields for commits and pictures."
+      "digest": "9de1ccc77da13fe9a676772112f3a85b6eb25afd088558ce32f46328a3f36606",
+      "reason": "共享悬停选项和头像分类，按数字定义投影短哈希及图间距，保留上限与错误提示。"
     },
     "internal/feature/settings/view.go:*list.counts": {
       "kind": "execution",
@@ -17108,28 +17088,28 @@
     },
     "internal/feature/settings/view.go:*list.diffs": {
       "kind": "execution",
-      "digest": "db81b8764164efcf07c5b6a0f8ab893d66d428bde84ea2d7755f6a1731ab72d2",
-      "reason": "Describes the fields for diffs and wrapping."
+      "digest": "9ff8a1c5e56232762536fd19ffa77511c27b2d2924c72edbd7aa8e2403941c95",
+      "reason": "用声明的栏数、标记位置和换行分组生成差异设置，保留显示顺序和源码跟随规则。"
     },
     "internal/feature/settings/view.go:*list.fonts": {
       "kind": "execution",
-      "digest": "254f41431db289886c9d527b9b60b9d0c996733f9f6cd1ed486f5da7e0084a9a",
-      "reason": "Describes the fields for fonts."
+      "digest": "c6f8686033c9055e081c83b50ea7f5aafef550df1501bea90d5fad6f39f6e6e8",
+      "reason": "从数字声明取得字号和制表宽度，其他字体区域仍按字体包顺序呈现。"
     },
     "internal/feature/settings/view.go:*list.general": {
       "kind": "execution",
-      "digest": "c442a9ef9a344783914e24fe40d0d83140e81aad8b7129c26110451ac0876167",
-      "reason": "Describes the fields for appearance, connection and updates."
+      "digest": "4e43258c2a34c09a474d23276daa225acb5415d136f802ab16d0bbc712462c82",
+      "reason": "按独立连接开关声明读取草稿或已安装值，权限开关、语言、主题、标题栏和更新选项仍由原位置投影。"
     },
     "internal/feature/settings/view.go:*list.hovers": {
       "kind": "execution",
-      "digest": "bb4b080f4dcefa4457335b396b1e2ca2950932c030c259def1439f2ec0e5bc3f",
-      "reason": "Describes the switches for lists."
+      "digest": "f1fc3dbd4a56f4dfd316728038e985cc2d61257f9c86d989b501a261a5cbbf4a",
+      "reason": "按各列表的悬停声明投影开关及展示分组，沿用禁用名单的反向语义。"
     },
     "internal/feature/settings/view.go:*list.logs": {
       "kind": "execution",
-      "digest": "de84f74abb8ee1021df9da9b51b142f395b733fdff9bb68ca47374cf9cc7f457",
-      "reason": "Describes the fields for the log. Output of Git needs the debug level."
+      "digest": "46388d6b0c757c06cb2e0ea736b0478ddd1dfebf03136ab74df450f05c64aa0e",
+      "reason": "日志开关与保留文件数从同一字段定义投影，保留调试与输出上限限制。"
     },
     "internal/feature/settings/view.go:*list.menu": {
       "kind": "execution",
@@ -17138,13 +17118,13 @@
     },
     "internal/feature/settings/view.go:*list.number": {
       "kind": "execution",
-      "digest": "af732f31cee0959e704a3b98141c5a3abeff9a977251e43e68ba6e1508f6f0dd",
-      "reason": "Adds a number field and marks one that cannot be used."
+      "digest": "057d674e38256f29260f952ddb54d2dd2f60de0395875be24a033b00f3d00f85",
+      "reason": "从数字绑定取标题、输入键、数值与范围，优先显示保存的输入并保留非法提示。"
     },
     "internal/feature/settings/view.go:*list.repository": {
       "kind": "execution",
-      "digest": "bd4c0df18ace3d42fcb28953b1e538f6e09684332e00bad149089f134548d5c8",
-      "reason": "Describes the fields for the Git program and the history of operations."
+      "digest": "25e6fb4232c737f0edad761e85913ed80915ae778b8ee0c1db266f104d1cdeb8",
+      "reason": "保留 Git 路径输入与占位提示，依已声明绑定显示独立操作记录开关。"
     },
     "internal/feature/settings/view.go:*list.toggle": {
       "kind": "execution",
@@ -17163,8 +17143,8 @@
     },
     "internal/feature/settings/view.go:invalid": {
       "kind": "execution",
-      "digest": "ac9a3893df9381eb23d3b3f0c2320ee6c8ff71bb111f9632051c602bad846890",
-      "reason": "Names the first field that cannot be saved and counts them."
+      "digest": "65992c6dd314662b7128848fba8296cff30b475cef84ce64d46e4a244972f950",
+      "reason": "从当前行的分类生成首个错误位置和数量，不再反查另一套字段名单。"
     },
     "internal/feature/settings/view.go:lastCheck": {
       "kind": "execution",
@@ -17603,8 +17583,8 @@
     },
     "internal/preferences/form.go:Form.Clone": {
       "kind": "execution",
-      "digest": "deb7e2368786e4817d76b430ddfa9036e4aa5c3dd19812fde935ac0e7236dc91",
-      "reason": "Copies the map, the list and every choice behind a pointer. A choice for source text that equals the one for diffs is dropped, because it then follows them."
+      "digest": "2b6c6d7d90552da600135d03a26a85931bc603058ed567a0c8cbd11878793569",
+      "reason": "复制可写的字体和悬停列表，按编辑规则归一化源码换行，再分离草稿的所有可选值。"
     },
     "internal/preferences/form.go:Form.Completed": {
       "kind": "execution",
@@ -17613,13 +17593,13 @@
     },
     "internal/preferences/form.go:Values.Form": {
       "kind": "execution",
-      "digest": "b5ef6d3894f835fd538bc38921dcdb1653b2d36ff0e9b37c09dd0465f507f18c",
-      "reason": "Shows the settings in the form. The choices point into its own copy of the values, the list is copied, and unknown values appear as what is used instead of them."
+      "digest": "b1d043f6729983df7f0e2257b582a47c4cab4ea9d79e5b21b5e4322a34dba5f1",
+      "reason": "从已应用值构造隔离草稿，只保留必要标量副本，区分明确选择与工作区缺项。"
     },
     "internal/preferences/form.go:Values.With": {
       "kind": "execution",
-      "digest": "d2030bd121ad3a6a595571d6b3b2855983c8fd6400a878f92bd5fc7fd1808594",
-      "reason": "Gives new values and leaves the old ones alone. Choices that the form leaves out stay as they were, numbers are kept within their limits, and reading content follows the switch of the connection. It saves nothing."
+      "digest": "fed7752c306bfc0f9f1d17621e049180a522098b193852b2c36bc4e94ce70c08",
+      "reason": "按原提交规则在副本上合入完整设置，诊断与源码换行指针由候选独占，旧草稿缺项不授予连接权限。"
     },
     "internal/preferences/hover.go:HoverList": {
       "kind": "execution",
@@ -17673,38 +17653,23 @@
     },
     "internal/preferences/values.go:SourceWrap": {
       "kind": "execution",
-      "digest": "832ecacdfef8f51d2fd5453b09e57c9ebe186d8afa9e718c6d48d19c8910aa8d",
-      "reason": "Answers with a pointer to its own copy, or none when the choice is that of the diffs."
+      "digest": "763ec8eaabf1eef4a492a60a5468b0d0aea5a5f96fbf4ff72f8a8b047e4b9efc",
+      "reason": "将显式选择交给统一的源码换行覆盖判断，保留与差异相同则跟随的约定。"
     },
     "internal/preferences/values.go:SourceWraps": {
       "kind": "execution",
       "digest": "68635fa82ed0aebdcfb2f9c95384139a6dc45aa16c8480658e414c395162e65b",
       "reason": "Reads the choice, or that of the diffs without one."
     },
-    "internal/preferences/values.go:Values.Avatars": {
-      "kind": "execution",
-      "digest": "c25e4dc8f0252d03a053d60e8c6924b1e5a0e81b72e3367734e901f83bafe9db",
-      "reason": "Copies three texts out of the settings."
-    },
     "internal/preferences/values.go:Values.Known": {
       "kind": "execution",
       "digest": "8d311586588d19a446e4f83bde1bdd9ceb800d87ecf99e9f7c376a6401ccf961",
       "reason": "Corrects its own copy after the file was read: limits, unknown names, and the order of the toolbar. It does not write the file."
     },
-    "internal/preferences/values.go:Values.NoListHover": {
-      "kind": "execution",
-      "digest": "0f17d2d85946723432195699e8953a87989d5fb59b26e7945592dcbf36f50e4f",
-      "reason": "Looks for a name in a list."
-    },
-    "internal/preferences/values.go:Values.Titlebar": {
-      "kind": "execution",
-      "digest": "ba34af7e5805115710a49f68f3e75a42b89f5c8bcba78aa6a27109360b2b4027",
-      "reason": "Reads two settings as what the title bar shows."
-    },
     "internal/preferences/values.go:Values.WithTitlebar": {
       "kind": "execution",
-      "digest": "1bb275c79f1d435d0c34ae4cfa0967d974eb0e08741f3c6d22c127d7ed5793bd",
-      "reason": "Changes its own copy only. The gate lets only toolbar.configure, activity.configure and the form use it."
+      "digest": "5f777ee80611c7fa29e58a94a0743d2f38944104397c1d41c289e622ab780c8e",
+      "reason": "在值副本上复用标题栏组写入逻辑，外部仍由标题栏命令发起。"
     },
     "internal/preferences/values.go:Zoom": {
       "kind": "execution",
@@ -30613,8 +30578,8 @@
     },
     "internal/app/ui_summary_app.go:summarizeLayout": {
       "kind": "execution",
-      "digest": "303e3e1a1bdf374a337ee9241c273bc8cd8cdcead83ba6bd20492711d386e95e",
-      "reason": "只绑定真实设置、标题栏令牌与此窗口尺寸，首选和实际侧栏状态分别提供。"
+      "digest": "25e66a8f3366404ece9a5f0ce898a1e3cf883d6474015adcb171b8f9c423a444",
+      "reason": "从已应用设置与现有布局生成查询模型，保持标题栏版本和窗格状态来源。"
     },
     "internal/app/ui_summary_app.go:summarizeLogs": {
       "kind": "execution",
@@ -33123,8 +33088,8 @@
     },
     "internal/app/panel_open_commands.go:panelsHost.Open": {
       "kind": "execution",
-      "digest": "56935f5762dbaddefaf30ca522d1dbd6b0756225f84a588e8034f606ca2139a7",
-      "reason": "从已解析的打开计划取得窗口、分区与需关闭的面板。仍先观察设置、连接、更新和诊断的真实状态，再绑定原执行。 Binds the staged SSH or settings value and update journal decision to the current authorized diagnostic source. 更新功能保有可读的恢复日志来源，普通开窗不取出更新管理器。窗口仍在原命令内准备其他面板的交接。"
+      "digest": "53d0fc3590acbf648beeb0d5129d32c7a8a8a5e0771dd0f8b706851569999111",
+      "reason": "新开设置时取得已应用值副本，沿原面板计划交付，保留重开与原会话的区别。"
     },
     "internal/app/shell_notices.go:*App.dismissNotice": {
       "kind": "execution",
@@ -33608,8 +33573,8 @@
     },
     "internal/app/settings_apply.go:connectionSettings.Pending": {
       "kind": "execution",
-      "digest": "7585217ce42b67ff59bf8f4e7364268b8fcf12b94a247e059f1783e9241f4c76",
-      "reason": "设置保存完成后以同一份关窗计划更新窗口与会话代次，初始化阅读选项、写入设置与后续同步次序不变。 Obtains the validated form, binds the current preferences, and provides the existing write, reading and window installation callbacks."
+      "digest": "0ee8e00d09e59413ab549b9e4b0590af62b83df447e4c5b2e89fa05c6f5d0b78",
+      "reason": "提交前核对完整草稿，只有连接功能在探测与校验通过后才能请求合并设置副本和写盘。"
     },
     "internal/feature/clipboard/commands.go:Feature": {
       "kind": "execution",
@@ -34148,8 +34113,8 @@
     },
     "internal/app/editor_display.go:*App.editorPlan": {
       "kind": "execution",
-      "digest": "606607086e39a8a8c1468b1bddfa2ad10d6a1331ed6c25d6642384bb72233750",
-      "reason": "编辑器应用级显示设置沿用同一候选和原发布时点。 与新页共用同一默认阅读规则。 只将候选设置交给展示功能，默认设置生效前仍先固定现有会话的阅读选项。"
+      "digest": "e56912fa8304acc2a6acc44130a0f662c424042ad5bf40c07367e8836a54f934",
+      "reason": "在原设置文件副本上提取编辑值，默认值走原保存与安装，单页覆盖仍只交给当前页面。"
     },
     "internal/app/history_display.go:*historyHost.display": {
       "kind": "execution",
@@ -35118,8 +35083,8 @@
     },
     "internal/app/reading.go:*App.syncReadingSettings": {
       "kind": "execution",
-      "digest": "4156ff6b602511c4160ff7ebc6bdb1104128b16a7f70e1fb7a2f647804b2c07f",
-      "reason": "同步阅读设置只让导航候选重新计算，不改变输入。 设置功能给出已安装的日志与语言配置，窗口保留服务顺序和原生页面同步。"
+      "digest": "05f5303c5744e8f0037f21bac43860477528258cd55a619352d7edde3756e6c8",
+      "reason": "只取已安装设置决定语言、诊断与记录，不读取未提交的设置草稿。"
     },
     "internal/app/sidebar_list.go:*App.releaseAbsentSidebar": {
       "kind": "execution",
@@ -46823,8 +46788,8 @@
     },
     "internal/preferencefile/load.go:Defaults": {
       "kind": "execution",
-      "digest": "98a1ee72bf8ce993f01dc27671249366ddadaced336481648482f230a1f6ec8c",
-      "reason": "使用应用提供的工具栏顺序副本与原默认值构建独立设置，书签与最近列表没有共享映射。"
+      "digest": "b5196b1b077a355eb24916295a4da14384df93c2604d62a2eeb6e4fcb2fb7ea8",
+      "reason": "组合应用默认偏好与文件默认布局、书签映射，复制原始工具栏入口顺序。"
     },
     "internal/preferencefile/load.go:Path": {
       "kind": "execution",
@@ -46833,8 +46798,8 @@
     },
     "internal/preferencefile/load.go:Read": {
       "kind": "execution",
-      "digest": "77618f49f49efb01fe1a22697a3842bc4c16949a9e4f8874f71ab6d66a8783c6",
-      "reason": "只读指定文件，损坏时完整放弃局部解析结果。缺失字段仅在内存迁移，读取不重放动作也不落盘。"
+      "digest": "3bdd9182655f2ee0edded73dc581cc83bb7206ebcb2e340512a577a7af5213fe",
+      "reason": "仍从独立默认文件读取，错误时丢弃部分解码，只将规范化的偏好组放回共享文件。"
     },
     "internal/feature/catalog/open_location.go:CaptureOpening": {
       "kind": "execution",
@@ -48190,6 +48155,221 @@
       "digest": "9b4c0552de4bd6c59fdc513a23e4f4be25ff47f2ace5a750023b59127baf6aac",
       "kind": "execution",
       "reason": "按菜单顺序生成独立的历史排序参数枚举，外部修改不影响下一次查询。"
+    },
+    "internal/feature/settings/choices.go:categoryValues": {
+      "digest": "ca6e50acf578d30bb1962e6aaba1ee35760a433d801b4a4071fa71e03b3cfbf9",
+      "kind": "execution",
+      "reason": "从窗口分类顺序生成隔离的命令枚举，不复制第二份分类名单。"
+    },
+    "internal/feature/settings/choices.go:choices.label": {
+      "digest": "9eaab74b83cb15c7fd6a8d2efa058954897cf7aa8ffd51e3fe03ffbe6bc8ee8d",
+      "kind": "execution",
+      "reason": "仅按固定选项值查文案，未知值不会被当成已声明项。"
+    },
+    "internal/feature/settings/choices.go:choices.options": {
+      "digest": "050be17ec6b117c2271fb11425616657f638ecd65a3c184283bec7150163568a",
+      "kind": "execution",
+      "reason": "逐项生成独立的显示选项，保留语言名称原文和其他文案翻译。"
+    },
+    "internal/feature/settings/choices.go:choices.values": {
+      "digest": "c5565e110323381034bd7447430ca6491d068d577b9be2ccdc180c49de147ca5",
+      "kind": "execution",
+      "reason": "只提取稳定值供设置草稿校验，外部写入切片不影响原定义。"
+    },
+    "internal/feature/settings/choices.go:slotValues": {
+      "digest": "52b35a48300eb125705bb8fb22e481fe9f05c7d807dd25fe432e7193f361ac5a",
+      "kind": "execution",
+      "reason": "将标题栏允许的入口数按原十进制顺序投影给命令，不更改已保存值。"
+    },
+    "internal/feature/settings/fields.go:Fields": {
+      "digest": "e1bb6369749ba67e58c3d94f7dd67daf2c4fd1c77a3bf53340ed9a96f7f44c77",
+      "kind": "execution",
+      "reason": "只返回公开设置字段的顺序副本，旧换行别名不新建控件。"
+    },
+    "internal/feature/settings/fields.go:buildFields": {
+      "digest": "cd18d9b836dc9b170eb4be06d1a85aeed417f051077f77d4680701d88217afd8",
+      "kind": "execution",
+      "reason": "启动时拒绝字段重复、保留字、未定义分类或缺写入途径，建立数字、换行与兼容输入索引。"
+    },
+    "internal/feature/settings/fields.go:choice": {
+      "digest": "8fb0df19320401711ef3f22d85faa493906f046754269013a815a8b663e59e15",
+      "kind": "execution",
+      "reason": "只有值在所属选项集合中才把字符串写入草稿目标。"
+    },
+    "internal/feature/settings/fields.go:count": {
+      "digest": "b5902e078edb4abbfb9c5fcb4b9aaff45e3c6431a98f270f7a32e4463446e697",
+      "kind": "execution",
+      "reason": "数字菜单先解析十进制并核对所属允许值，成功只调用已绑定的草稿赋值。"
+    },
+    "internal/feature/settings/fields.go:definitions": {
+      "digest": "082982e3ff83a0724e0064fb112d1fc5830dda67f345ccedb5a41b28be21e5f2",
+      "kind": "execution",
+      "reason": "按原命令顺序声明分类与草稿读写，独立连接开关、悬停和字体展开自各自声明，不启动外部动作。"
+    },
+    "internal/feature/settings/fields.go:freeText": {
+      "digest": "323d59c4b447761a40b4fc7b048f91b77d9d21469efdd063c734a31ab0474aae",
+      "kind": "execution",
+      "reason": "只写已声明的文本草稿，目录、字体和 Git 的最终合法性由对应提交逻辑判定。"
+    },
+    "internal/feature/settings/fields.go:setting": {
+      "digest": "8b6904dc1cb14a1efc9d4163f15e6b55ab227ccd0807cdc73cdf3be4c33412e1",
+      "kind": "execution",
+      "reason": "把字段标识与所属分类、草稿赋值函数配对，不持有设置存储或窗口。"
+    },
+    "internal/feature/settings/fields.go:writeColumns": {
+      "digest": "2f04aa106dee49dab6931921729b83b88f9a7723e684de81f87040240cbff83f",
+      "kind": "execution",
+      "reason": "仅允许单栏或双栏声明，转为原来的布局数值写入草稿。"
+    },
+    "internal/feature/settings/fields.go:writeTheme": {
+      "digest": "ba05b2b9a38016b4d03390d795cc292f642aa6c2ed86d0aa92bcdd35f5ff64df",
+      "kind": "execution",
+      "reason": "用调用时提供的可用主题列表检查草稿值，不激活或保存主题。"
+    },
+    "internal/feature/settings/fields.go:writeTypeface": {
+      "digest": "3afb429957a4209c5637963cd85533448923f5069d3f90c71ae3e61366def58a",
+      "kind": "execution",
+      "reason": "只为草稿初始化字体映射，具体区域、字体和字号仍由字体规则验证。"
+    },
+    "internal/feature/settings/state.go:*numberSpec.current": {
+      "digest": "d712739a2d5b30d91e43feafafd13be04b2ae151c920b7a77d1ef681a1a82f3f",
+      "kind": "execution",
+      "reason": "将输入键、范围和读取值组合成当前草稿的数字描述，保留未完成输入。"
+    },
+    "internal/feature/settings/state.go:*numberSpec.savedKey": {
+      "digest": "1e242f52ec93a4f456d8a8c251649b3fbc4488d5a520d341d000e3539556ce15",
+      "kind": "execution",
+      "reason": "固定键优先，旧存档用翻译标签作键的输入继续使用同一标签。"
+    },
+    "internal/feature/settings/state.go:numeric": {
+      "digest": "47cc59f6f5ca68f8abbe2e5a0432d12f0f18f6bc95b1eb7923fa60f9c771dbc3",
+      "kind": "execution",
+      "reason": "数字字段把范围、显示标题、存档键、取值及本地草稿赋值集中在同一条声明。"
+    },
+    "internal/feature/settings/toggles.go:checkbox": {
+      "digest": "f8ee836335657e14fc40d7eab825322a156a51175645b916a718d0de9d208d7b",
+      "kind": "execution",
+      "reason": "读写用同一个草稿成员，仅在严格布尔输入通过后更新该成员。"
+    },
+    "internal/feature/settings/toggles.go:input.boolean": {
+      "digest": "8a73ae3530741f846a0ea6207a10f4cccfe4773b777071f13e72ea4cb3620089",
+      "kind": "execution",
+      "reason": "只认原来的两种小写布尔文本，同时返回解析结果与合法性。"
+    },
+    "internal/feature/settings/toggles.go:optional": {
+      "digest": "f20b13f831282ddc85d0b9adbffe720d5e76fd3e0bcf74925baf728f41284d04",
+      "kind": "execution",
+      "reason": "草稿缺项才借用当前已安装值显示，编辑时写入独立布尔指针，不修改安装值。"
+    },
+    "internal/feature/settings/toggles.go:wrap": {
+      "digest": "add8e57eba13b062bcfa886aff36628f4b5d9bd22ae1d5d360ca78a3f4eed787",
+      "kind": "execution",
+      "reason": "关联换行项分别提供显示与更新逻辑，保留同组的界面位置。"
+    },
+    "internal/feature/settings/toggles.go:wrapSwitch": {
+      "digest": "dd46914019d2fe4303a4b63e2fa858f2dd2f84d4c4d57bef8ce175cdd0e3b80f",
+      "kind": "execution",
+      "reason": "仅给互相独立的换行开关添加阅读分组，仍经统一的草稿布尔赋值。"
+    },
+    "internal/feature/settings/toggles.go:writeDiffWrap": {
+      "digest": "c683d24fa59f2a3e4b110588f04de3fd69b1453c1f1ed862aaf499930ae12057",
+      "kind": "execution",
+      "reason": "修改差异换行时保留源码原显示，拒绝与旧合并参数同时提交。"
+    },
+    "internal/feature/settings/toggles.go:writeLegacyWrap": {
+      "digest": "fa630dbc3befba518b9c30009d1482a1639a0e760467777af2fd822c8aa5b277",
+      "kind": "execution",
+      "reason": "旧参数仍同时控制差异与源码，拒绝同批独立换行参数，清除显式源码覆盖。"
+    },
+    "internal/feature/settings/toggles.go:writeSourceWrap": {
+      "digest": "fc933d069d5ac8e7e76a4c44433d8f74ad4d7afd8a6989dd2f6912a432185a86",
+      "kind": "execution",
+      "reason": "源码独立选择仅在与差异换行不一致时保留覆盖，拒绝与旧参数混用。"
+    },
+    "internal/feature/settings/view.go:*list.check": {
+      "digest": "7f39022c119fdb772d28b9c87a8255d04e07ae044722b6adfb9b0758698775ec",
+      "kind": "execution",
+      "reason": "从开关绑定读取当前表单和必要的回退值，投影文案与换行分组，不提交动作。"
+    },
+    "internal/preferencefile/file.go:File[S, P, V, R].Values": {
+      "digest": "547357a7f6a0f905ef21844d1d10c547af0522e890ee37541819c4e545934b91",
+      "kind": "execution",
+      "reason": "从共享文件取出偏好值组，保留其他功能记录的边界，不写入借用的集合。"
+    },
+    "internal/preferencefile/file.go:File[S, P, V, R].WithValues": {
+      "digest": "25410cbb12c56c3e4bfd7d8e9458ecb72affad160a580718a3299ddd4b77b0c2",
+      "kind": "execution",
+      "reason": "只在值副本上替换应用偏好组，保留会话、书签、服务器、导航等其他记录，不读写磁盘。"
+    },
+    "internal/preferencefile/file.go:File[Search, Session, Visit, Recents].Encode": {
+      "digest": "2d570f31f94d765152bb197f1c140ce428d63af7448f86c1a174bbbe2807e7bc",
+      "kind": "execution",
+      "reason": "按工作区是否分离决定旧镜像，依文件声明顺序序列化，不负责安装或写盘。"
+    },
+    "internal/preferencefile/file.go:File[Search, Session, Visit, Recents].WithoutLegacySessions": {
+      "digest": "cebe265e82a812918a21ff4326645843a4209ed17fa2e42e656711180873263f",
+      "kind": "execution",
+      "reason": "只在输出副本上移除旧工作区会话与当前仓库，内存镜像不受影响。"
+    },
+    "internal/preferences/bindings.go:*controlCopy.draftOptIns": {
+      "digest": "d2f7a658cae48535119787c4b9b4f53aa8009f4956757fabe3d4b5c1b90f5d6d",
+      "kind": "execution",
+      "reason": "新表单的各开关指向独立复制的标量，既不引用活动存储也不改变开关。"
+    },
+    "internal/preferences/bindings.go:ConnectionSwitches": {
+      "digest": "ea6df55b5df69d3ce3494e275c473108a4c21cf66a25820dcc63ea75b286bb3d",
+      "kind": "execution",
+      "reason": "在调用者提供的开关组上按稳定标识和界面顺序列出相应成员，连接授权不属于此表。"
+    },
+    "internal/preferences/bindings.go:applyOptIns": {
+      "digest": "8f6ad4fa83f4c4bc4f82ea00c4211069288a0d31b597d4b4b38add1c4c4e81b6",
+      "kind": "execution",
+      "reason": "只将草稿里明确出现的独立选择写到安装候选，缺失项保留原值。"
+    },
+    "internal/preferences/bindings.go:copyChoice": {
+      "digest": "7510060f42be8948fe01754d35a4aac65e784de748d32e28d114e1047a8b0a92",
+      "kind": "execution",
+      "reason": "仅在来源存在时复制可选标量并返回目标地址，缺项不会产生隐含开关。"
+    },
+    "internal/preferences/values.go:*ControlValues.setTitlebar": {
+      "digest": "d8e8b5bc579a510e423ec708599b77aa67532bd2a31f7926f6906e735a5a58bb",
+      "kind": "execution",
+      "reason": "在控制项候选组内换算入口数和反向动画开关，不安装或发布。"
+    },
+    "internal/preferences/values.go:ControlValues.Titlebar": {
+      "digest": "ed0a0f8e9a203fa9acd69234d05a21c06bb2ed4c6041b65bac287a28bd488113",
+      "kind": "execution",
+      "reason": "只读控制组生成标题栏配置，入口数沿用标题栏规范化规则。"
+    },
+    "internal/preferences/values.go:ReadingValues.Avatars": {
+      "digest": "79ae4f0e396dcc03959d58f28ec7f9019b5f3c41e5b51c05dcdd9e0be1322f50",
+      "kind": "execution",
+      "reason": "读取阅读偏好组的头像来源、目录和形状，返回独立配置，不加载图片。"
+    },
+    "internal/preferences/values.go:ReadingValues.NoListHover": {
+      "digest": "a616d167ebcbe176e40cb01515243cfccd6f02aa8a10eac7138624b0a7b1621c",
+      "kind": "execution",
+      "reason": "仅读取阅读偏好中的列表禁用项，保留原匹配规则。"
+    },
+    "internal/titlebar/state.go:InvalidSlotCount": {
+      "digest": "c21938384d712886eb08595742878e55c5aa387396ebdbfc18c3d6043ae6db14",
+      "kind": "execution",
+      "reason": "根据同一入口数上限生成原错误文案，不依赖可变全局状态。"
+    },
+    "internal/titlebar/state.go:SlotCounts": {
+      "digest": "d388f48e8b337eb8190e9b87c12e649029060874f28b67c98cdc3a6e5c97e28a",
+      "kind": "execution",
+      "reason": "返回从零到入口上限的独立有序切片，供命令与设置菜单共用。"
+    },
+    "internal/preferences/bindings.go:CloneChoices": {
+      "digest": "41febfd0c2edc10e01b7d8e0a9f861facc59cc3b04dfd73642ca1a8a4d08fbad",
+      "kind": "execution",
+      "reason": "一次分离全部可选标量和源码换行选择，保留缺项和明确选择的区别，工作区读写不重放编辑。"
+    },
+    "internal/preferences/values.go:sourceOverride": {
+      "digest": "5791e9eb488489329f10345a23206bc970c21e3715f2f730d561dc0c6b57e157",
+      "kind": "execution",
+      "reason": "仅保留有别于差异默认值的源码覆盖，缺省仍跟随差异，不分配或修改来源。"
     }
   },
   "commands": {

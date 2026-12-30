@@ -156,7 +156,7 @@ func TestLocalCLIMigrationRequiresNewOptIn(t *testing.T) {
 		t.Fatal("legacy access became unrestricted", err)
 	}
 	var draft preferences.Form
-	if err := json.Unmarshal([]byte(`{"AutomationEnabled":true,"AutomationContentRead":true}`), &draft); err != nil || legacy.With(draft).AutomationEnabled {
+	if err := json.Unmarshal([]byte(`{"AutomationEnabled":true,"AutomationContentRead":true}`), &draft); err != nil || legacy.Values().With(draft).AutomationEnabled {
 		t.Fatal("legacy draft enabled local CLI", err)
 	}
 	a, _, _ := operationFixture(t)

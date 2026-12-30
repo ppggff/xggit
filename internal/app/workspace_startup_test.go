@@ -14,7 +14,7 @@ import (
 
 func TestStartupPanelRestoreCannotOverwriteAcceptedDraft(t *testing.T) {
 	a, _, _ := operationFixture(t)
-	old := a.prefs.Form()
+	old := a.prefs.Values().Form()
 	old.Font = "saved-old-draft"
 	a.resume = &workspaceRuntime{panels: &savedPanels{Settings: true, SettingsDraft: old}, input: workspace.NewInputs(map[string]inputPosition{}, "", nil, "")}
 	a.openJob.Busy = true

@@ -35,7 +35,7 @@ func TestSettingsProjectionCoversDeclaredFieldsWithoutAliasingDraft(t *testing.T
 		fields[0].Value = "mutated"
 		fields[0].Options[0].Value = "mutated"
 	}, 520, 700)
-	want := slices.Clone(settings.Fields)
+	want := settings.Fields()
 	slices.Sort(want)
 	slices.Sort(names)
 	if !reflect.DeepEqual(want, names) || !reflect.DeepEqual(a.settings.Report(a.settingsHost()), before) || a.commands.Len() != roots {
@@ -48,6 +48,46 @@ func TestOpeningSettingsReportsTheFormThatIsShown(t *testing.T) {
 	shown, _ := a.panelAux("settings")
 	if after := feature.PanelFact.In(r.Receipts[0].Effects[0].After); after == nil || !after.Visible || *after != *shown {
 		t.Fatal("the receipt tells of another form", after, shown)
+	}
+}
+
+func TestSettingsRejectedControlCannotCarryAFollowingSave(t *testing.T) {
+	a, _, _ := operationFixture(t)
+	auxiliaryRun(t, a, "settings.open", cmdexec.Empty{})
+	var frame settingsFrame
+	tt := ui.NewTester(func(c *ui.Context) { frame = a.settingsFrame(c) }, 900, 700)
+	v := frame.model.Values()
+	edit := settingsui.Action{Kind: settingsui.Edit, Name: "cliUsageRecording", Value: "true", Scene: v.Scene, Token: v.FormToken, Source: "button"}
+	save := settingsui.Action{Kind: settingsui.Apply, Scene: v.Scene, Token: v.FormToken, Source: "button"}
+	badSource, badValue := edit, edit
+	badSource.Source, badValue.Value = "untrusted", "yes"
+	installed := cmdkernel.Key(a.prefs)
+	reject := func(name string, report settingsui.Report) {
+		t.Helper()
+		before := a.settings.Report(a.settingsHost())
+		report.Actions = append(report.Actions, save)
+		if err := a.consumeSettingsReport(frame, report); err == nil {
+			t.Fatal("accepted", name)
+		}
+		if !a.settings.State.Open() || !reflect.DeepEqual(before, a.settings.Report(a.settingsHost())) || cmdkernel.Key(a.prefs) != installed {
+			t.Fatal("rejected control changed draft or applied settings", name)
+		}
+	}
+	reject("unknown input", settingsui.Report{Inputs: []settingsui.Input{{Key: "settings/missing"}}, Actions: []settingsui.Action{edit}})
+	reject("unknown source", settingsui.Report{Actions: []settingsui.Action{badSource}})
+	reject("invalid switch", settingsui.Report{Actions: []settingsui.Action{badValue}})
+	if r := editSetting(a, "font", "updated separately"); r.Status != "completed" {
+		t.Fatal(r)
+	}
+	reject("old draft", settingsui.Report{Actions: []settingsui.Action{edit}})
+
+	tt.Frame()
+	edit.Token = frame.model.Values().FormToken
+	if err := a.consumeSettingsReport(frame, settingsui.Report{Actions: []settingsui.Action{edit}}); err != nil {
+		t.Fatal(err)
+	}
+	if f := settingsForm(a); f.CLIUsageRecording == nil || !*f.CLIUsageRecording || f.Font != "updated separately" || cmdkernel.Key(a.prefs) != installed {
+		t.Fatal("fresh edit lost the draft or installed settings")
 	}
 }
 

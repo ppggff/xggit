@@ -9,7 +9,6 @@ import (
 	"xggit/internal/feature"
 
 	"xggit/internal/cmdkernel"
-	"xggit/internal/historyview"
 	"xggit/internal/preferences"
 	"xggit/internal/settingsview"
 	"xggit/internal/viewstate"
@@ -125,8 +124,8 @@ func (s State) numbered() State {
 // typed gives every number field its text.
 func (s State) typed(text func(string) string) State {
 	s = s.numbered()
-	for _, name := range numberFields {
-		f, _ := numberField(name, s.form, text)
+	for _, name := range catalog.numbers {
+		f := catalog.byName[name].number.current(s.form, text)
 		n := s.numbers[f.key]
 		if !n.Initialized {
 			n.NumberDraft = f.shown().NumberDraft
@@ -140,7 +139,7 @@ func (s State) typed(text func(string) string) State {
 // Rebased follows a line spacing that was saved outside the window, unless the
 // form has another one.
 func (s State) Rebased(before, spacing int, text func(string) string) State {
-	f, _ := numberField("graphLaneSpacing", s.form, text)
+	f := catalog.byName["graphLaneSpacing"].number.current(s.form, text)
 	n, typed := s.numbers[f.key]
 	if s.form.GraphLaneSpacing != before || typed && n.Initialized && (!n.Valid || n.Draft != strconv.Itoa(before)) {
 		return s
@@ -170,9 +169,9 @@ type Number struct {
 
 func (s State) Numbers(text func(string) string) map[string]Number {
 	out := map[string]Number{}
-	for _, name := range numberFields {
-		f, _ := numberField(name, s.form, text)
-		if n := s.numbers[f.key]; n.Initialized {
+	for _, name := range catalog.numbers {
+		key := catalog.byName[name].number.savedKey(text)
+		if n := s.numbers[key]; n.Initialized {
 			out[name] = Number{n.Draft, n.Valid}
 		}
 	}
@@ -188,28 +187,33 @@ func (s State) Key(text func(string) string) string {
 	}{s.form, s.limit, s.Numbers(text)})
 }
 
-// number is a number field of the form and what it accepts.
-type number struct {
-	key              string
-	value, low, high float64
+// A blank key means a legacy workspace used the translated label as a key.
+type numberSpec struct {
+	label, fixedKey string
+	low, high       float64
+	read            func(preferences.Form) float64
+	set             func(*preferences.Form, int)
 }
 
-var numberFields = []string{"fontSize", "tabWidth", "hashLength", "graphLaneSpacing", "logFiles"}
+func numeric(name, category, label, key string, low, high float64, read func(preferences.Form) float64, set func(*preferences.Form, int)) definition {
+	return definition{name: name, category: category, number: &numberSpec{label: label, fixedKey: key, low: low, high: high, read: read, set: set}}
+}
 
-func numberField(name string, f preferences.Form, text func(string) string) (number, bool) {
-	switch name {
-	case "fontSize":
-		return number{"font-size", float64(f.FontSize), 9, 30}, true
-	case "tabWidth":
-		return number{text("Tab 宽度"), float64(f.TabSize), 1, 16}, true
-	case "hashLength":
-		return number{text("短 hash 长度"), float64(f.HashLength), 7, 64}, true
-	case "graphLaneSpacing":
-		return number{"graph-lane-spacing", float64(historyview.NormalizeGraphLaneSpacing(f.GraphLaneSpacing)), historyview.MinGraphLaneSpacing, historyview.MaxGraphLaneSpacing}, true
-	case "logFiles":
-		return number{text("保留文件数"), float64(f.Diagnostics.Files), 1, 8}, true
+func (spec *numberSpec) savedKey(text func(string) string) string {
+	if spec.fixedKey != "" {
+		return spec.fixedKey
 	}
-	return number{}, false
+	return text(spec.label)
+}
+
+func (spec *numberSpec) current(f preferences.Form, text func(string) string) number {
+	return number{key: spec.savedKey(text), value: spec.read(f), numberSpec: spec}
+}
+
+type number struct {
+	*numberSpec
+	key   string
+	value float64
 }
 
 func (f number) parse(typed string) (float64, bool) {

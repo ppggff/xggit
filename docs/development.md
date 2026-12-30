@@ -94,6 +94,14 @@ python3 scripts/test-release-profile.py
 
 菜单打开和选择可能处在不同帧。新增状态时，要区分影响操作对象或可用性的变化和单纯显示进度。用 `./scripts/go.sh test ./internal/feature/external` 及 `./scripts/go.sh test ./internal/app -run 'TestCommand(Menu|Execution)'` 同时检查手势能正常完成、目标变化后手势失效、查询仍显示进度。
 
+历史顺序在 `internal/historyorder/order.go` 声明稳定值、文案和固定的 Git 参数。侧栏模式在 `feature/sidebar/preferences.go` 的 `modes` 声明命令值和原存档名称。新增显示模式还需要在所属功能实现行过滤。不要拿命令入参直接拼 Git 参数。验证菜单、空输入和前缀候选、完整值改选、旧存档和无效值，再跑 `./scripts/go.sh test ./internal/historyorder ./internal/feature/history ./internal/feature/navigator ./internal/feature/sidebar`、`./scripts/go.sh test ./internal/gitread -run '^TestHistoryOrderingAndPaging$'` 和 `./scripts/go.sh test ./internal/app -run '^Test(SidebarForm|RepositoryPreference)'`。
+
+#### 新增设置
+
+1. 先确定生效时机、默认值和缺项语义。对于同类的默认关闭、可独立选择的连接选项，在 `workspacesnapshot.AppOptIns` 末尾增加带持久化键的字段，在 `preferences.ConnectionSwitches` 中声明稳定名、文案和成员。前者决定文件顺序，后者决定命令与窗口顺序。已安装偏好用布尔值，未提交的草稿用指针区分缺项和明确关闭。字段会随组参与读写、复制、编辑、定位和回访。业务消费者只读已安装值，新增权限需单独设计准入。
+2. 其他设置按字段类型在 `feature/settings/fields.go` 声明。数字字段的键在工作区中有历史含义，范围和读写用同一条声明。枚举与菜单共享选项，专用控件在 `Engine.Window` 中安排布局。要改日志联动、换行互斥、Git 探测、即时生效或旧存档补值时，更新相应功能规则及测试。不要用普通开关替代这些逻辑。新增存档组要核对 `preferencefile.File`、`Values()`、`WithValues` 和工作区编解码。
+3. 先跑 `./scripts/go.sh test ./internal/preferences ./internal/preferencefile ./internal/feature/settings ./internal/settingsui ./internal/settingsview ./internal/workspacecodec`，再跑 `./scripts/go.sh test ./internal/app -run '^Test(Settings|CLIUsage|EditorWrap|ListHover)'`。核对新旧文件、命令参数、控件、未提交重启、保存失败和应用后重启。菜单和录制变化要核对具体内容。增改对外字段还要维护命令合同、使用说明、翻译和逐项审查。
+
 #### 确定一个控件何时失效
 
 1. 在 `ui_state_wire.go` 判断新字段的用途。只供显示的进度或统计放在外层。确实会改变请求目标的输入放入相关命令字段组。按功能裁剪时只保留影响目标的值，参考 `Freshness.ForCommand` 和 `Status.CommandAccess`。大型查询和选区继续用完整内容的摘要。

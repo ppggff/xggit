@@ -17,10 +17,12 @@ func TestEveryTextOfTheWindow(t *testing.T) {
 		fmt.Fprintf(&out, "## %s\n%s\n", title, s.Values().ValidationMessage)
 		for _, f := range s.Fields() {
 			v := reflect.ValueOf(f)
+			sep := ""
 			for i := range v.NumField() {
 				part := v.Field(i)
 				if !part.IsZero() {
-					fmt.Fprintf(&out, "%s=%v ", v.Type().Field(i).Name, part)
+					fmt.Fprintf(&out, "%s%s=%v", sep, v.Type().Field(i).Name, part)
+					sep = " "
 				}
 			}
 			out.WriteString("\n")

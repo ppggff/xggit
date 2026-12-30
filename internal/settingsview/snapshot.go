@@ -27,6 +27,8 @@ type Choice struct {
 	Disabled              bool
 }
 type Field struct {
+	Category, HoverGroup                                                                            string
+	WrapGroup                                                                                       bool
 	AccessibleLabel                                                                                 string
 	Region, Name, Label, Caption, Value, Selected, InputKey, Lifetime, Placeholder, Tooltip, Header string
 	Kind                                                                                            Kind

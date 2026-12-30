@@ -82,7 +82,8 @@ func (a *App) projectShellHeader(c *ui.Context, width float32) shellHeaderFrame 
 		disabled := a.catalogChangeDisabled() != ""
 		a.catalog.OpenChoices(func(source, label string) { header.Source(source, label, disabled) })
 	}
-	for _, item := range settings.Fixed(a.prefs.Values) {
+	values := a.prefs.Values()
+	for _, item := range settings.Fixed(values) {
 		header.Position(item.ID, item.Recent)
 	}
 	for _, item := range settings.Openers() {
@@ -92,7 +93,7 @@ func (a *App) projectShellHeader(c *ui.Context, width float32) shellHeaderFrame 
 	for _, item := range themes {
 		header.Theme(item.ID, item.Name, a.prefs.Theme == item.ID)
 	}
-	for _, item := range settings.Latest(a.prefs.Values) {
+	for _, item := range settings.Latest(values) {
 		d, _ := findCommand(item.ID)
 		header.Recent(item.ID, item.Title, a.commandDisabled(d) != "")
 	}

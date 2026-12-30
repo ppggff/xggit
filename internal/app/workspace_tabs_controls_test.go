@@ -196,7 +196,7 @@ func TestListHoverSettingsHaveIndependentDraftAndSavedValues(t *testing.T) {
 	if restarted.prefs.NoListHover("files") || !restarted.prefs.NoListHover("history") || !slices.Equal(a.UIState().Layout.ListHoverDisabled, restarted.UIState().Layout.ListHoverDisabled) {
 		t.Fatal("per-list settings did not survive restart")
 	}
-	draft := restarted.prefs.Form()
+	draft := restarted.prefs.Values().Form()
 	for _, option := range preferences.ListHovers {
 		draft.ListHoverDisabled = preferences.WithListHover(draft.ListHoverDisabled, option.List, true)
 	}
@@ -209,7 +209,7 @@ func TestListHoverSettingsHaveIndependentDraftAndSavedValues(t *testing.T) {
 		t.Fatal(err)
 	}
 	decoded := workspacecodec.DecodeReadingPreferences(saved)
-	if decoded.ListHoverDisabled == nil || len(decoded.ListHoverDisabled) != 0 || len(restarted.prefs.With(decoded).ListHoverDisabled) != 0 {
+	if decoded.ListHoverDisabled == nil || len(decoded.ListHoverDisabled) != 0 || len(restarted.prefs.Values().With(decoded).ListHoverDisabled) != 0 {
 		t.Fatal("explicitly enabling all lists in the draft was lost after JSON round trip")
 	}
 }

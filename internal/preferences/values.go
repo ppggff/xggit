@@ -17,47 +17,60 @@ import (
 // Values are the settings as the settings file keeps them, next to what other
 // features store in it.
 type Values struct {
-	AutomationEnabled      bool `json:"localCLIEnabled"`
-	CLIFeedback            bool `json:"cliFeedback,omitempty"`
-	CLIUsageRecording      bool `json:"cliUsageRecording,omitempty"`
+	ControlValues
+	ProgramValues
+	Font  string
+	Theme string
+	ReadingValues
+	UpdateValues
+	Typefaces typeface.Set `json:",omitempty"`
+}
+
+type ControlValues struct {
+	AutomationEnabled bool `json:"localCLIEnabled"`
+	OptIns[bool]
 	AutomationContentRead  bool
 	ActivityMotionDisabled bool
 	ToolbarOrder           []string `json:",omitempty"`
 	ToolbarSlots           int
 	ToolbarUsage           map[string]titlebar.Use
-	GitExecutable          string
-	OperationsDisabled     bool
-	Diagnostics            *diagnostic.Config
-	Font                   string
-	Theme                  string
-	HoverModifier          string
-	AvatarSource           string `json:",omitempty"`
-	AvatarDirectory        string `json:",omitempty"`
-	AvatarShape            string `json:",omitempty"`
-	Language               string
-	FontSize               float32
-	TabSize                int
-	ShowWhitespace         bool
-	DiffMarkerPosition     string
-	ListHoverDisabled      []string `json:",omitempty"`
-	DiffContext            string
-	HashLength             int
-	GraphLaneSpacing       int `json:",omitempty"`
-	HistoryBatch           int
-	AutoHistoryLimit       int
-	Wrap                   bool
-	SourceWrap             *bool `json:",omitempty"`
-	BlameWrap              bool  `json:",omitempty"`
-	SearchContextWrap      bool  `json:",omitempty"`
-	MarkdownCodeWrap       bool  `json:",omitempty"`
-	CommandOutputWrap      bool  `json:",omitempty"`
-	Layout                 int
+}
 
+type ProgramValues struct {
+	GitExecutable      string
+	OperationsDisabled bool
+	Diagnostics        *diagnostic.Config
+}
+
+type ReadingValues struct {
+	HoverModifier      string
+	AvatarSource       string `json:",omitempty"`
+	AvatarDirectory    string `json:",omitempty"`
+	AvatarShape        string `json:",omitempty"`
+	Language           string
+	FontSize           float32
+	TabSize            int
+	ShowWhitespace     bool
+	DiffMarkerPosition string
+	ListHoverDisabled  []string `json:",omitempty"`
+	DiffContext        string
+	HashLength         int
+	GraphLaneSpacing   int `json:",omitempty"`
+	HistoryBatch       int
+	AutoHistoryLimit   int
+	Wrap               bool
+	SourceWrap         *bool `json:",omitempty"`
+	BlameWrap          bool  `json:",omitempty"`
+	SearchContextWrap  bool  `json:",omitempty"`
+	MarkdownCodeWrap   bool  `json:",omitempty"`
+	CommandOutputWrap  bool  `json:",omitempty"`
+	Layout             int
+}
+
+type UpdateValues struct {
 	AutoUpdateChecksDisabled     bool `json:",omitempty"`
 	AutoUpdateCheckIntervalHours int  `json:",omitempty"`
 	InterfaceZoom                int  `json:",omitempty"`
-
-	Typefaces typeface.Set `json:",omitempty"`
 }
 
 // Defaults are the settings of a new installation.
@@ -95,20 +108,26 @@ func (v Values) Known(openers []string) Values {
 	return v
 }
 
-func (v Values) Avatars() avatar.Settings {
+func (v ReadingValues) Avatars() avatar.Settings {
 	return avatar.Settings{Source: v.AvatarSource, Directory: v.AvatarDirectory, Shape: v.AvatarShape}
 }
 
 // NoListHover reports whether the rows of a list do not react to the pointer.
-func (v Values) NoListHover(list string) bool { return slices.Contains(v.ListHoverDisabled, list) }
+func (v ReadingValues) NoListHover(list string) bool {
+	return slices.Contains(v.ListHoverDisabled, list)
+}
 
 // Titlebar is how the title bar is set up.
-func (v Values) Titlebar() titlebar.Configuration {
+func (v ControlValues) Titlebar() titlebar.Configuration {
 	return titlebar.Configuration{Slots: titlebar.SlotCount(v.ToolbarSlots), Motion: !v.ActivityMotionDisabled}
 }
 
-func (v Values) WithTitlebar(c titlebar.Configuration) Values {
+func (v *ControlValues) setTitlebar(c titlebar.Configuration) {
 	v.ToolbarSlots, v.ActivityMotionDisabled = c.Slots, !c.Motion
+}
+
+func (v Values) WithTitlebar(c titlebar.Configuration) Values {
+	v.setTitlebar(c)
 	return v
 }
 
@@ -146,10 +165,14 @@ func SourceWraps(diff bool, source *bool) bool {
 
 // SourceWrap is the choice to keep so that source text wraps as wanted.
 func SourceWrap(diff, source bool) *bool {
-	if diff == source {
+	return sourceOverride(diff, &source)
+}
+
+func sourceOverride(diff bool, source *bool) *bool {
+	if source != nil && diff == *source {
 		return nil
 	}
-	return &source
+	return source
 }
 
 // Modifier is what has to be held to see more about a commit, or "always".

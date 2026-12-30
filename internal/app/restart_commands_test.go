@@ -77,7 +77,7 @@ func restartCommandFixture(t *testing.T) (*App, *restartFixtureHost, *restartFix
 		defer cancel()
 		actions.Close(ctx)
 	})
-	editForm(a, func(f *preferences.Form) { *f = a.prefs.Form() })
+	editForm(a, func(f *preferences.Form) { *f = a.prefs.Values().Form() })
 	editForm(a, func(f *preferences.Form) { f.GitExecutable = "unsubmitted restart draft" })
 	p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("unsubmitted query"))
 	setPathInput(a, "unsubmitted local path")

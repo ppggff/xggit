@@ -91,13 +91,13 @@ func TestEveryFieldCanBeEditedAndShown(t *testing.T) {
 	for _, f := range h.window(WindowInput{}).Fields() {
 		shown = append(shown, f.Name)
 	}
-	want := slices.Clone(Fields)
+	want := Fields()
 	slices.Sort(want)
 	slices.Sort(shown)
 	if !slices.Equal(shown, want) {
 		t.Error("shown", shown, want)
 	}
-	for _, name := range Fields {
+	for _, name := range Fields() {
 		if _, err := h.engine.State.typedInto([]Field{{Name: name, Value: "not a value"}}, h.Text, nil); err != nil && !strings.Contains(err.Error(), "设置草稿选项无效") {
 			t.Error(name, err)
 		}
@@ -217,9 +217,9 @@ func TestLogOutputFitsTheFile(t *testing.T) {
 func TestEditsThatAreRefused(t *testing.T) {
 	h := opened()
 	h.refuses(t, "settings.edit", Edit{}, "请提供有效的设置草稿")
-	h.refuses(t, "settings.edit", Edit{Fields: make([]Field, len(Fields)+1)}, "请提供有效的设置草稿")
+	h.refuses(t, "settings.edit", Edit{Fields: make([]Field, len(Fields())+1)}, "请提供有效的设置草稿")
 	var all []Field
-	for _, name := range Fields {
+	for _, name := range Fields() {
 		if f := field(t, h.window(WindowInput{}), name); f.Kind == settingsview.Number {
 			all = append(all, Field{Name: name, Value: f.NumberState.Draft})
 		} else {
@@ -280,10 +280,10 @@ func TestReceiptsOfAnEdit(t *testing.T) {
 	key := h.engine.State.Key(h.Text)
 	effect := featuretest.Effects(h.set(t, "font", "Menlo"))[0]
 	before, after := feature.PanelFact.In(effect.Before), feature.PanelFact.In(effect.After)
-	if want := (feature.PanelSummary{Panel: "settings", Visible: true, Key: key, SettingsSession: 1, Fields: len(Fields)}); !reflect.DeepEqual(*before, want) {
+	if want := (feature.PanelSummary{Panel: "settings", Visible: true, Key: key, SettingsSession: 1, Fields: len(Fields())}); !reflect.DeepEqual(*before, want) {
 		t.Error(before, want)
 	}
-	if want := (feature.PanelSummary{Panel: "settings", Visible: true, Key: h.engine.State.Key(h.Text), SettingsSession: 1, Fields: len(Fields)}); !reflect.DeepEqual(*after, want) || after.Key == key {
+	if want := (feature.PanelSummary{Panel: "settings", Visible: true, Key: h.engine.State.Key(h.Text), SettingsSession: 1, Fields: len(Fields())}); !reflect.DeepEqual(*after, want) || after.Key == key {
 		t.Error(after, want)
 	}
 }

@@ -37,12 +37,11 @@ func (h settingsHost) Reading(value settings.Reading) settings.Reading {
 
 type settingsStore struct{ a *App }
 
-func (s settingsStore) Values() preferences.Values { return s.a.prefs.Values }
+func (s settingsStore) Values() preferences.Values { return s.a.prefs.Values() }
 func (s settingsStore) Key() string                { return cmdkernel.Key(s.a.prefs) }
 
 func (s settingsStore) Save(values preferences.Values) (func(), error) {
-	stored := s.a.prefs
-	stored.Values = values
+	stored := s.a.prefs.WithValues(values)
 	if err := s.a.persistPrefs(stored); err != nil {
 		return nil, err
 	}

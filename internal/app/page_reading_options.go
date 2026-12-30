@@ -10,7 +10,7 @@ import (
 type pageReadingOptions = pages.ReadingOptions
 
 func (a *App) effectiveReadingOptions(p *page) pageReadingOptions {
-	defaults := pages.DefaultReading(a.prefs.Values)
+	defaults := pages.DefaultReading(a.prefs.Values())
 	if p == nil {
 		return defaults
 	}

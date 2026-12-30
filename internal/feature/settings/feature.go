@@ -1,6 +1,9 @@
 package settings
 
-import "xggit/internal/feature"
+import (
+	"slices"
+	"xggit/internal/feature"
+)
 
 var contract = feature.StateContract{
 	ID: string(feature.StateSettingsDraft), Owners: []string{"application-settings", "current-run"},
@@ -30,11 +33,11 @@ func Feature() feature.Feature[Host] {
 			feature.NewCommand(feature.Definition{
 				ID: "settings.edit", Title: "编辑设置草稿", Action: "settings-draft",
 				Parameters: []feature.Parameter{
-					{Name: "fields", Title: "设置草稿", Type: "object[]", Fields: []feature.Parameter{choice("name", "设置字段", editable...), {Name: "value", Title: "草稿值", Type: "string", Required: true}}},
+					{Name: "fields", Title: "设置草稿", Type: "object[]", Fields: []feature.Parameter{choice("name", "设置字段", slices.Clone(catalog.editable)...), {Name: "value", Title: "草稿值", Type: "string", Required: true}}},
 					text("projectionToken", "设置草稿版本"),
-					{Name: "category", Title: "设置分类", Type: "string", Enum: []string{"general", "reading", "typefaces", "list-hover", "repository", "connection", "diagnostics"}},
+					{Name: "category", Title: "设置分类", Type: "string", Enum: categoryValues()},
 					text("query", "搜索设置项"),
-					{Name: "reveal", Title: "定位设置项", Type: "string", Enum: editable},
+					{Name: "reveal", Title: "定位设置项", Type: "string", Enum: slices.Clone(catalog.editable)},
 				},
 				Admission: feature.AdmitResolved, Availability: feature.AvailableBase, State: feature.StateSettingsDraft, Result: feature.ResultAuxiliary,
 			}, prepareEdit),
@@ -50,7 +53,7 @@ func Feature() feature.Feature[Host] {
 			}, prepareMotion),
 			feature.NewCommand(feature.Definition{
 				ID: "toolbar.configure", Title: "设置标题栏快捷入口数", Action: "settings",
-				Parameters: []feature.Parameter{choice("count", "快捷入口数", "0", "1", "2", "3", "4", "5"), bar},
+				Parameters: []feature.Parameter{choice("count", "快捷入口数", slotValues()...), bar},
 				Admission:  feature.AdmitResolved, Availability: feature.AvailableBase, State: feature.StateSettings, Result: feature.ResultAuxiliary,
 			}, prepareSlots),
 		},

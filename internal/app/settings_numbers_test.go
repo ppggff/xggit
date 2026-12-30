@@ -161,7 +161,10 @@ func renderSettingsNumberFixture(t *testing.T, c *ui.Context, a *App, name strin
 		}
 	}
 	values := frame.model.Values()
-	values.Category = settingsview.FieldCategory(name)
+	if len(fields) != 1 {
+		t.Fatal("missing number field", name)
+	}
+	values.Category = fields[0].Category
 	frame.model = settingsview.New(values, fields, map[string]string{"设置": "设置", "保存": "保存", "取消": "取消"})
 	report := a.settingsUI.Render(c, frame.model)
 	a.settingsReadingScene = frame.model.Values().Scene

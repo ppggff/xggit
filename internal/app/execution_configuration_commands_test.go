@@ -137,7 +137,7 @@ func TestExecutionConfigurationStartupIsNotRestoredUserCommand(t *testing.T) {
 
 // Fixture-only installation for rendering tests; production settings use the formal publisher.
 func (a *App) applySettings() {
-	a.prefs.Values = a.prefs.With(settingsForm(a))
+	a.prefs = a.prefs.WithValues(a.prefs.Values().With(settingsForm(a)))
 	a.syncReadingSettings()
 }
 

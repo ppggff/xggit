@@ -25,7 +25,7 @@ func TestToolbarFixedLegacyMigrationAndDurableOrder(t *testing.T) {
 			a := &App{}
 			a.load()
 			legacy := titlebar.Rank(settings.OpenerIDs(), uses, slots)
-			got := settings.Fixed(a.prefs.Values)
+			got := settings.Fixed(a.prefs.Values())
 			if len(got) != len(legacy) {
 				t.Fatal(got, legacy)
 			}
@@ -43,11 +43,11 @@ func TestToolbarFixedLegacyMigrationAndDurableOrder(t *testing.T) {
 			a.save()
 			b := &App{}
 			b.load()
-			if !reflect.DeepEqual(order, b.prefs.ToolbarOrder) || !reflect.DeepEqual(got, settings.Fixed(b.prefs.Values)) || b.prefs.ToolbarSlots != slots {
+			if !reflect.DeepEqual(order, b.prefs.ToolbarOrder) || !reflect.DeepEqual(got, settings.Fixed(b.prefs.Values())) || b.prefs.ToolbarSlots != slots {
 				t.Fatal("migration not durable")
 			}
 			b.prefs.ToolbarSlots = 5
-			bigger := settings.Fixed(b.prefs.Values)
+			bigger := settings.Fixed(b.prefs.Values())
 			for i, v := range bigger {
 				if v.ID != order[i] {
 					t.Fatal("slots changed order")

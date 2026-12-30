@@ -8,6 +8,10 @@ import (
 
 func TestValueRulesKeepToValues(t *testing.T) {
 	for _, c := range []struct{ file, source, want string }{
+		{"internal/preferencefile/file.go", "package preferencefile\nimport \"os\"\nvar _ = os.WriteFile", "value rules import authority: internal/preferencefile/file.go:os"},
+		{"internal/preferencefile/file.go", "package preferencefile\nimport \"xggit/internal/gitread\"\nvar _ = gitread.NewBindingFactory", "shared package reaches past its values: internal/preferencefile/file.go:NewBindingFactory"},
+		{"internal/preferences/bindings.go", "package preferences\nimport \"xggit/internal/workspacesnapshot\"\ntype Settings = workspacesnapshot.AppOptIns[bool]", ""},
+		{"internal/preferences/bindings.go", "package preferences\nimport \"xggit/internal/workspacesnapshot\"\ntype Workspace = workspacesnapshot.State", "shared package reaches past its values: internal/preferences/bindings.go:State"},
 		{"internal/historyorder/extra.go", `package historyorder
 import "os/exec"
 var start = exec.Command`, "value rules import authority: internal/historyorder/extra.go:os/exec"},
@@ -41,7 +45,10 @@ var start = exec.Command`, "value rules import authority: internal/historyorder/
 		// Reading pictures is the other half of the package.
 		{"internal/avatar/avatar.go", "package avatar\nimport \"os\"\nfunc Read() { os.ReadFile(\"x\") }\n", ""},
 	} {
-		if got := violations(t, map[string]string{c.file: c.source, "internal/cmdexec/command.go": "package cmdexec\ntype Execution struct{}\n", "internal/gitread/git.go": "package gitread\ntype Executor struct{}\nfunc NewBindingFactory() {}\n"}); c.want == "" && (strings.Contains(got, "value rules") || strings.Contains(got, "shared package")) || !strings.Contains(got, c.want) {
+		if got := violations(t, map[string]string{
+			c.file:                                 c.source,
+			"internal/workspacesnapshot/schema.go": "package workspacesnapshot\ntype AppOptIns[T bool|*bool] struct{}\ntype State struct{}\n",
+			"internal/cmdexec/command.go":          "package cmdexec\ntype Execution struct{}\n", "internal/gitread/git.go": "package gitread\ntype Executor struct{}\nfunc NewBindingFactory() {}\n"}); c.want == "" && (strings.Contains(got, "value rules") || strings.Contains(got, "shared package")) || !strings.Contains(got, c.want) {
 			t.Errorf("%s\n%s", c.source, got)
 		}
 	}
@@ -53,6 +60,7 @@ func TestValueRulesAreReviewed(t *testing.T) {
 		want bool
 	}{
 		{"internal/preferences/values.go", true},
+		{"internal/preferencefile/file.go", true},
 		{"internal/bookmark/bookmark.go", true},
 		{"internal/avatar/settings.go", true},
 		{"internal/avatar/avatar.go", false},

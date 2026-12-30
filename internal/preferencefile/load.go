@@ -36,7 +36,8 @@ const (
 )
 
 func Defaults[S, P, V, R any](openers []string) File[S, P, V, R] {
-	p := File[S, P, V, R]{Values: preferences.Defaults(), Sidebar: defaultSidebar, History: defaultHistory, Files: defaultFiles, Stars: map[string][]bookmark.Bookmark{}, Recent: map[string][]bookmark.Bookmark{}}
+	p := File[S, P, V, R]{Sidebar: defaultSidebar, History: defaultHistory, Files: defaultFiles, Stars: map[string][]bookmark.Bookmark{}, Recent: map[string][]bookmark.Bookmark{}}
+	p = p.WithValues(preferences.Defaults())
 	p.ToolbarOrder = slices.Clone(openers)
 	return p
 }
@@ -61,7 +62,7 @@ func Read[S, P, V, R any](path string, defaults func() File[S, P, V, R]) (File[S
 	if p.Recent == nil {
 		p.Recent = map[string][]bookmark.Bookmark{}
 	}
-	p.Values = p.Known(openers)
+	p = p.WithValues(p.Values().Known(openers))
 	if p.Sidebar < 100 {
 		p.Sidebar = defaultSidebar
 	}

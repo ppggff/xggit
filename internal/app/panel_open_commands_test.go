@@ -59,7 +59,7 @@ func wordsIn(locale string) func(string) string {
 // persistence or the dismissals of an explicit user opener. TestPanelSettings*
 // separately verifies the real opener and its session/default contract.
 func installSettingsViewFixture(a *App) {
-	a.settings.State = a.settings.State.Filled(a.prefs.Values, a.tr).WithWindow(true, a.settings.State.Session()+1)
+	a.settings.State = a.settings.State.Filled(a.prefs.Values(), a.tr).WithWindow(true, a.settings.State.Session()+1)
 }
 
 func TestPanelOpenActualDraftsEffectsAndNoUnrelatedCancellation(t *testing.T) {

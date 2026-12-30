@@ -11,7 +11,8 @@ import (
 
 func (a *App) editorPlan(p *page, args presentation.EditorRequest) (before, after feature.PresentationSummary, swap func(), stored *prefs, err error) {
 	candidate := a.prefs
-	before, after, err = args.PlanEditor(&candidate.Values, p == nil || p.restorePending(), func() presentation.Editor {
+	values := candidate.Values()
+	before, after, err = args.PlanEditor(&values, p == nil || p.restorePending(), func() presentation.Editor {
 		value := a.effectiveReadingOptions(p)
 		return presentation.Editor{Layout: value.Layout, Wrap: value.Wrap, SourceWrap: value.SourceWrap, ShowWhitespace: value.ShowWhitespace, DiffContext: a.pageDiffContext(p)}
 	})
@@ -19,6 +20,7 @@ func (a *App) editorPlan(p *page, args presentation.EditorRequest) (before, afte
 		return
 	}
 	if args.Defaults() {
+		candidate = candidate.WithValues(values)
 		stored = &candidate
 		swap = func() {
 			// Install any initial current-state snapshots before changing defaults.
@@ -28,7 +30,7 @@ func (a *App) editorPlan(p *page, args presentation.EditorRequest) (before, afte
 			a.installPreferences(candidate)
 		}
 	} else {
-		value := pages.DefaultReading(candidate.Values)
+		value := pages.DefaultReading(values)
 		swap = func() {
 			a.installEditorOverride(p, value, args.Context)
 		}

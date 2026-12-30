@@ -74,7 +74,7 @@ func summarizeNotifications(f *appSummary) {
 func summarizeLayout(f *appSummary) {
 	a := f.app
 	v := f.state
-	v.Layout = settings.DescribeLayout(a.prefs.Values, settings.TitlebarToken(a.settingsHost()), settings.PaneLayout{
+	v.Layout = settings.DescribeLayout(a.prefs.Values(), settings.TitlebarToken(a.settingsHost()), settings.PaneLayout{
 		Sidebar: a.prefs.Sidebar, History: a.prefs.History, Files: a.prefs.Files,
 		SidebarHidden: a.sidebarHidden(), PreferredHidden: a.prefs.SidebarHidden,
 	})

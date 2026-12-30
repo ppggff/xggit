@@ -13,7 +13,7 @@ import (
 func (a *App) syncReadingSettings() {
 	a.reconcileAutomation()
 	a.updates.Reschedule(a.updatesHost())
-	effects := settings.AppliedReading(a.prefs.Values, a.win != nil)
+	effects := settings.AppliedReading(a.prefs.Values(), a.win != nil)
 	if a.actions != nil {
 		a.actions.SetEnabled(effects.RecordOperations)
 	}

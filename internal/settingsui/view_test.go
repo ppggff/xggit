@@ -1,10 +1,39 @@
 package settingsui
 
 import (
-	"github.com/egoist/mygo/ui"
 	"testing"
+
+	"github.com/egoist/mygo/ui"
 	"xggit/internal/settingsview"
 )
+
+func TestSearchFollowsProjectedCategoryAndWrapGroup(t *testing.T) {
+	r := New()
+	r.frame = settingsview.New(settingsview.Values{Scene: "open", FormToken: "before", SearchQuery: "折行"},
+		[]settingsview.Field{
+			{Name: "futureControl", Caption: "Code", Kind: settingsview.Toggle, Category: "reading", WrapGroup: true},
+			{Name: "hidden", Caption: "Hidden", Kind: settingsview.Toggle, Category: "reading", WrapGroup: true, Hidden: true},
+			{Name: "sourceWrap", Caption: "Other", Kind: settingsview.Toggle, Category: "general"},
+		}, nil)
+	// A new control needs no rendering-side list of names. A name alone
+	// cannot opt an unrelated field into this group.
+	if matchesSettingsSearch(r.frame.Fields()[2], []string{"折行"}, "") {
+		t.Fatal("matched by field name alone")
+	}
+	key := ""
+	tt := ui.NewTester(func(c *ui.Context) {
+		current := key
+		key = ""
+		r.searchResults(c, "折行", current)
+	}, 640, 430)
+	key = "previous"
+	tt.Frame()
+	key = "activate"
+	tt.Frame()
+	if len(r.report.Actions) != 1 || r.report.Actions[0] != (Action{Kind: Reveal, Scene: "open", Token: "before", Value: "futureControl", Source: "shortcut"}) {
+		t.Fatal("search lost the category, selected a hidden field or edited the form", r.report.Actions)
+	}
+}
 
 func TestNativeMenuCannotRetargetReplacementForm(t *testing.T) {
 	runtime := New()

@@ -234,7 +234,7 @@ func (r *Runtime) readingFields(c *ui.Context, frame settingsview.Snapshot, wide
 				preview()
 			}
 			for i, f := range fields {
-				if f.Inline || f.Hidden || settingsview.FieldCategory(f.Name) != "reading" || strings.HasSuffix(f.Name, "Wrap") != wrap {
+				if f.Inline || f.Hidden || f.Category != "reading" || f.WrapGroup != wrap {
 					continue
 				}
 				if f.Header != "" {
@@ -448,7 +448,7 @@ func (r *Runtime) render(c *ui.Context, frame settingsview.Snapshot, embedded bo
 								return
 							}
 							for _, field := range frame.Fields() {
-								if v.Category != "" && settingsview.FieldCategory(field.Name) != v.Category {
+								if v.Category != "" && field.Category != v.Category {
 									continue
 								}
 								if field.Header != "" {
@@ -612,14 +612,14 @@ func (r *Runtime) typefaces(c *ui.Context, frame settingsview.Snapshot) {
 func (r *Runtime) hoverGroups(c *ui.Context, frame settingsview.Snapshot, wide bool) {
 	groups := [3][]settingsview.Field{}
 	for _, field := range frame.Fields() {
-		if settingsview.FieldCategory(field.Name) != "list-hover" {
+		if field.Category != "list-hover" {
 			continue
 		}
 		i := 0
-		switch field.Name {
-		case "sidebarRowHover", "navigatorRowHover", "versionFilesRowHover", "searchRecordsRowHover", "recentRowHover":
+		switch field.HoverGroup {
+		case "navigation":
 			i = 1
-		case "repositoriesRowHover", "operationsRowHover", "diagnosticsRowHover", "commandLibraryRowHover", "draftsRowHover", "settingsResultsRowHover":
+		case "management":
 			i = 2
 		}
 		groups[i] = append(groups[i], field)

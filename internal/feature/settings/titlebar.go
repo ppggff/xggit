@@ -29,7 +29,7 @@ type (
 )
 
 // slotCounts are how many shortcuts the title bar can show.
-var slotCounts = []int{0, 1, 2, 3, 4, 5}
+var slotCounts = titlebar.SlotCounts()
 
 var TitlebarFact = cmdkernel.NewFact[titlebar.Configuration](80, "titlebar")
 
@@ -57,7 +57,7 @@ func prepareSlots(h Host, args Slots) (feature.Intent[Host], error) {
 	return configure(h, args.Token, func(before titlebar.Configuration) (titlebar.Configuration, error) {
 		n, err := strconv.Atoi(args.Count)
 		if err != nil {
-			return before, errors.New("快捷入口数必须在 0 到 5 之间")
+			return before, titlebar.InvalidSlotCount()
 		}
 		return titlebar.Configure(before, titlebar.Change{SetSlots: true, Slots: n})
 	})

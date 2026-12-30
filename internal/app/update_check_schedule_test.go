@@ -177,8 +177,8 @@ func TestAutomaticUpdateSettingDraftAndPersistence(t *testing.T) {
 	restored.load()
 	if live, saved := a.UIState().Updates, restored.UIState().Updates; live.AutomaticChecks || saved.AutomaticChecks ||
 		live.CheckIntervalHours != 48 || saved.CheckIntervalHours != 48 ||
-		restored.prefs.With(preferences.Form{}).AutoUpdateCheckIntervalHours != 48 ||
-		!restored.prefs.With(preferences.Form{}).AutoUpdateChecksDisabled || restored.updates.Task().Busy {
+		restored.prefs.Values().With(preferences.Form{}).AutoUpdateCheckIntervalHours != 48 ||
+		!restored.prefs.Values().With(preferences.Form{}).AutoUpdateChecksDisabled || restored.updates.Task().Busy {
 		t.Fatal("applied preferences did not survive restart", live, saved)
 	}
 }

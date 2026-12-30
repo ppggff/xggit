@@ -18,7 +18,7 @@ func (a *App) coordinateToolbarUse(e *cmdexec.Execution, effect cmdkernel.Effect
 	// Arm before persistence/publication: nested companion receipts cannot learn
 	// twice, and later callbacks cannot retry a failed save without user intent.
 	panelsOf(e).toolbarRecorded = true
-	values, used, ok := settings.Learn(a.prefs.Values, e.Result.CommandID)
+	values, used, ok := settings.Learn(a.prefs.Values(), e.Result.CommandID)
 	if !ok {
 		return
 	}
@@ -27,8 +27,7 @@ func (a *App) coordinateToolbarUse(e *cmdexec.Execution, effect cmdkernel.Effect
 		a.commandContentFailure(err)
 		return
 	}
-	next := a.prefs
-	next.Values = values
+	next := a.prefs.WithValues(values)
 	if err := a.persistPrefs(next); err != nil {
 		e.Fail("settings_save_failed", fmt.Sprintf("保存设置失败：%s", err))
 		a.commandContentFailure(err)

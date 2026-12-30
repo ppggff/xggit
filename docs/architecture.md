@@ -190,12 +190,16 @@ flowchart TD
 `feature/settings` 是设置窗口，加上直接改设置的三条命令：界面缩放、活动动画和标题栏快捷入口数。
 
 - **草稿是一份完整的表单。** `State` 保存 `preferences.Form`、数字框里输入的原文、所在的分类、搜索和滚动位置。`settings.edit` 在副本上改完再装上，不写设置文件。数字没输完时原文留着，表单里仍是上一个有效值。
+- **字段只登记一次。** `feature/settings/fields.go` 按公开顺序登记分类和草稿写入方式。编辑与定位参数、`settingsForm.fields`、数字输入和换行分组从这里取得。分类清单来自 `settingsview.Categories`。窗口用自己的布局顺序，字段随快照带上分类和分组，搜索、定位和控件共用。旧的 `wrap` 可编辑，定位时跳到 `diffWrap`，不多画一项。
+- **开关和选项。** `preferences.ConnectionSwitches` 按显示顺序给出独立的连接选项，已保存值和可缺省的草稿对应相同成员。连接授权另行处理。列表悬停和分区字体由各自的列表展开。数值菜单的合法值与选项来自同一组取值，数字输入的存档键、范围和读写成对声明。日志容量、换行联动、动态主题、头像目录和 Git 探测仍有自己的校验。
 - **标识。** `Token` 由运行、会话、分类和表单内容得到，命令和按钮都带着它。一次绘制里先报告输入、再报告点击时，后一个动作按前一个留下的标识核对，所以刚输入的程序路径可以马上探测。
 - **窗口的内容由功能给出。** `Engine.Window` 由表单和 `app` 给的几项情况（主题列表、更新状态、Git 程序、CLI 连接）算出全部字段和选项。`Check`、`Fits` 和 `Order` 核对组件的报告，并说明每个控件对应哪条命令。
 - **保存。** 立即生效的三条命令先写文件，把安装放进命令的提交里。整张表单的 `settings.apply` 可能要先探测新的 Git 程序，由 `feature/connections` 执行，这里只用 `Ready` 核对表单能不能保存。
 - **标题栏的快捷入口。** 哪些命令可以放上去、按使用次数怎样排、次数怎样累加，由 `toolbar.go` 决定。`app` 看到打开窗口的回执后调用 `Learn` 并保存。
 
-宿主入口包括 `settings_pages.go`（接口实现）、`settings_host.go`（窗口挂载和报告）、`settings_apply.go`（交给连接功能的表单）、`toolbar_use.go`（看回执累计次数）和 `interface_zoom.go`（「视图」菜单）。打开和关闭窗口还要处理其他面板，仍在 `app` 的面板协调里。`preferencefile.File` 描述共享文件的字段及顺序，各功能提供自己的值，应用组装、读写并安装。设置文件里除 `preferences.Values` 以外的部分（收藏、搜索记录、主题、服务器等）归各自的功能。
+宿主入口包括 `settings_pages.go`（接口实现）、`settings_host.go`（窗口挂载和报告）、`settings_apply.go`（交给连接功能的表单）、`toolbar_use.go`（看回执累计次数）和 `interface_zoom.go`（「视图」菜单）。打开和关闭窗口还要处理其他面板，仍在 `app` 的面板协调里。
+
+`preferencefile.File` 按磁盘键顺序嵌入偏好组。它直接编码整份文件，`Values()` 取出应用偏好，`WithValues` 在副本上替换这些组并保留其他功能的收藏、搜索记录、自定义主题、服务器和会话。读取的映射和切片按只读借用，编辑前复制。工作区 v2 保留原字段和顺序，`AppDraftControls`、`AppTextSettings`、`AppDisplaySettings` 只声明数据，草稿与存档共用这几组。编解码复制可写内容，分开处理缺失和显式空列表。恢复表单不调用保存命令。
 
 收藏、搜索记录和侧栏设置各按仓库或页面保存，命令分在 `feature/favorites`、`feature/search` 和 `feature/sidebar`。三个包互不导入，做法相同：准备时在副本上算一遍，参数不合适就拒绝；执行时先核对仓库或页面还在，再按那时的内容重算，因为命令开始前可能刚停下一次撤销。没有变化就不产生回执。
 

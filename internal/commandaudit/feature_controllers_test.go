@@ -473,7 +473,7 @@ import (
 	"xggit/internal/feature/settings"
 	"xggit/internal/preferences"
 )
-type prefs struct { preferences.Values }
+type prefs struct { preferences.Values; preferences.ControlValues; preferences.ReadingValues }
 type App struct { settings settings.Engine; shown settings.State; git settings.Git; prefs prefs }
 type settingsGit struct { a *App }
 func (g settingsGit) Verifying() bool { return false }
@@ -503,6 +503,8 @@ func (s settingsStore) Values() {}
 		`forget := a.git.Forget; forget()`,
 		`settingsGit{a}.Forget()`,
 		`var git interface{ Forget() } = settingsGit{a}; git.Forget()`,
+		`a.prefs.ControlValues.Unlisted()`,
+		`a.prefs.ReadingValues.Unlisted()`,
 		`a.prefs.WithTitlebar()`,
 		`a.prefs.Values.WithTitlebar()`,
 		`a.prefs.With()`,
@@ -727,9 +729,10 @@ func (a *App) operationState(){_ = a.timeline.LimitedQuery}
 
 func TestWorkspaceStorageCannotEscapeToHelpers(t *testing.T) {
 	judgeControllers(t, "internal/app/helper.go", `package app
- import("xggit/internal/feature/workspace";"xggit/internal/sessionstate";"xggit/internal/preferencefile")
- type App struct{}
- `, []string{"workspace.Recover()", "f:=workspace.SaveNow;_ = f", "sessionstate.BackupLegacy()", "_ = sessionstate.Window", "preferencefile.Write()"}, nil)
+ import("xggit/internal/feature/workspace";"xggit/internal/sessionstate";"xggit/internal/preferencefile";"xggit/internal/preferences")
+ type App struct{ prefs preferencefile.File }
+ `, []string{"workspace.Recover()", "f:=workspace.SaveNow;_ = f", "sessionstate.BackupLegacy()", "_ = sessionstate.Window", "preferencefile.Write()",
+		"a.prefs.WithValues()", "f:=a.prefs.WithValues;_ = f", "preferences.ConnectionSwitches()"}, []string{"a.prefs.Values();a.prefs.Encode();a.prefs.WithoutLegacySessions()"})
 }
 func TestPairedStorageRejectsCapturesAndEarlyClears(t *testing.T) {
 	const owner = "internal/feature/workspace/persistence.go"

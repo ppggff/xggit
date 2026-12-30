@@ -75,7 +75,7 @@ func TestActivitySettingsAndPanelRestoreWithoutReplay(t *testing.T) {
 	if !b.activity.State.Open() || !b.prefs.ActivityMotionDisabled || !*settingsForm(b).ActivityMotion || b.commands.Len() != 0 || b.activityUI.Metrics().HasClock || b.updates.Task().Busy {
 		t.Fatal("restore replayed an action or applied a draft")
 	}
-	if !b.prefs.With(preferences.Form{}).ActivityMotionDisabled {
+	if !b.prefs.Values().With(preferences.Form{}).ActivityMotionDisabled {
 		t.Fatal("old draft overwrites new preference")
 	}
 	if r := a.ExecuteUICommand(a.pageCommandRequest("settings.apply", `{}`)); r.Status != "completed" || a.prefs.ActivityMotionDisabled {

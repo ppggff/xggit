@@ -1,7 +1,5 @@
 package settingsview
 
-import "strings"
-
 // Categories organize one shared draft; they never own preference values.
 func Categories() []Choice {
 	return []Choice{
@@ -21,23 +19,4 @@ func NormalizeCategory(value string) string {
 		}
 	}
 	return "general"
-}
-func FieldCategory(name string) string {
-	if strings.HasPrefix(name, "typeface.") {
-		return "typefaces"
-	}
-	switch name {
-	case "historyRowHover", "filesRowHover", "sidebarRowHover", "searchRowHover", "blameRowHover", "todoRowHover", "navigatorRowHover", "versionFilesRowHover", "repositoriesRowHover", "operationsRowHover", "diagnosticsRowHover", "searchRecordsRowHover", "recentRowHover", "commandLibraryRowHover", "draftsRowHover", "settingsResultsRowHover":
-		return "list-hover"
-	case "font", "fontSize", "tabWidth", "hashLength", "graphLaneSpacing", "diffContext", "diffMarkerPosition", "columns", "wrap", "diffWrap", "sourceWrap", "blameWrap", "searchContextWrap", "markdownCodeWrap", "commandOutputWrap", "showWhitespace", "hoverModifier", "avatarSource", "avatarDirectory", "avatarShape":
-		return "reading"
-	case "historyBatch", "autoHistoryLimit", "gitExecutable":
-		return "repository"
-	case "automationEnabled", "cliUsageRecording", "cliFeedback":
-		return "connection"
-	case "recordOperations", "logLevel", "logSave", "logCaptureGit", "logFileMiB", "logFiles", "logDays", "logOutputKiB":
-		return "diagnostics"
-	default:
-		return "general"
-	}
 }

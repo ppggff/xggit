@@ -3,7 +3,6 @@ package settings
 import (
 	"fmt"
 	"maps"
-	"slices"
 
 	"xggit/internal/feature"
 	"xggit/internal/preferences"
@@ -14,21 +13,6 @@ import (
 // Engine keeps the settings window.
 type Engine struct {
 	State State
-}
-
-// Fields are what settings.edit can write and the window shows.
-var Fields = slices.Concat([]string{"automationEnabled", "cliUsageRecording", "cliFeedback", "autoUpdateChecks", "autoUpdateCheckIntervalHours", "font", "fontSize", "tabWidth", "hashLength", "graphLaneSpacing", "historyBatch", "autoHistoryLimit", "diffContext", "diffMarkerPosition", "columns", "diffWrap", "sourceWrap", "blameWrap", "searchContextWrap", "markdownCodeWrap", "commandOutputWrap", "showWhitespace", "theme", "language", "hoverModifier", "avatarSource", "avatarDirectory", "avatarShape", "activityMotion", "toolbarSlots", "gitExecutable", "recordOperations", "logLevel", "logSave", "logCaptureGit", "logFileMiB", "logFiles", "logDays", "logOutputKiB"}, hoverFields(), typeface.Fields())
-
-// editable also has the field that wrapped diffs and source text together. Older
-// callers still use it.
-var editable = append(slices.Clone(Fields), "wrap")
-
-func hoverFields() []string {
-	var fields []string
-	for _, option := range preferences.ListHovers {
-		fields = append(fields, option.Field)
-	}
-	return fields
 }
 
 // Report is the form in ui.state.
@@ -45,7 +29,7 @@ type Report struct {
 func (c *Engine) Report(h Host) Report {
 	at := c.State.placed()
 	return Report{
-		Category: c.State.Category(), Token: c.Token(h), Key: c.State.Key(h.Text), Fields: slices.Clone(Fields),
+		Category: c.State.Category(), Token: c.Token(h), Key: c.State.Key(h.Text), Fields: Fields(),
 		SearchQuery: at.query, RevealedField: at.field, Typefaces: maps.Clone(c.State.form.Typefaces),
 	}
 }

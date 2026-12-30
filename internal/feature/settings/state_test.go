@@ -56,7 +56,7 @@ func TestAWindowOfAnOlderVersionIsCompleted(t *testing.T) {
 	} {
 		h.engine.Restore(h, c.saved, c.returns)
 		s := h.engine.State
-		if (s.form.GraphLaneSpacing == 40 && s.form.DiffMarkerPosition == preferences.MarkersNative) != c.completed || (s.numbers != nil) != c.numbers || c.numbers && len(s.Numbers(h.Text)) != len(numberFields) {
+		if (s.form.GraphLaneSpacing == 40 && s.form.DiffMarkerPosition == preferences.MarkersNative) != c.completed || (s.numbers != nil) != c.numbers || c.numbers && len(s.Numbers(h.Text)) != len(catalog.numbers) {
 			t.Errorf("%s %+v", name, s)
 		}
 	}
@@ -99,7 +99,7 @@ func TestReadingACursorChangesNoText(t *testing.T) {
 	if read(2, "font-size", viewstate.InputReading{}) != kept {
 		t.Error("another window moved the cursor")
 	}
-	if read(1, "missing", viewstate.InputReading{}); len(h.engine.State.numbers) != len(numberFields) {
+	if read(1, "missing", viewstate.InputReading{}); len(h.engine.State.numbers) != len(catalog.numbers) {
 		t.Error("a field appeared", h.engine.State.numbers)
 	}
 	h.Closes = true
@@ -125,7 +125,7 @@ func TestStatesDoNotShareWhatTheyHold(t *testing.T) {
 	old.Save().Numbers["font-size"].Draft = "x"
 	r := h.engine.Report(h)
 	r.Typefaces["diff"], r.Fields[0] = fontOf("x", 9), "x"
-	if encoded(t, old.Save()) != was || h.engine.State.form.Typefaces["diff"].Size != 12 || Fields[0] == "x" {
+	if encoded(t, old.Save()) != was || h.engine.State.form.Typefaces["diff"].Size != 12 || Fields()[0] == "x" {
 		t.Error("an earlier state was written to", encoded(t, old.Save()))
 	}
 }
@@ -171,7 +171,7 @@ func TestTheKeyNamesWhatIsTyped(t *testing.T) {
 }
 
 func TestTheEndsOfARangeAreAllowed(t *testing.T) {
-	f, _ := numberField("fontSize", preferences.Form{}, func(s string) string { return s })
+	f := catalog.byName["fontSize"].number.current(preferences.Form{}, func(s string) string { return s })
 	for typed, want := range map[string]bool{"9": true, "30": true, " 12 ": true, "8.9": false, "30.1": false, "": false, "NaN": false, "Inf": false} {
 		if _, ok := f.parse(typed); ok != want {
 			t.Error(typed, ok)

@@ -4,18 +4,11 @@ import (
 	"errors"
 	"fmt"
 	"math"
-	"slices"
-	"strconv"
-	"strings"
 
-	"xggit/internal/avatar"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/feature"
-	"xggit/internal/preferences"
 	"xggit/internal/settingsview"
-	"xggit/internal/typeface"
-	"xggit/internal/updatecheck"
 )
 
 // Edit is the arguments of settings.edit: values for the form, or one step to
@@ -58,7 +51,7 @@ func prepareEdit(h Host, args Edit) (feature.Intent[Host], error) {
 	if args.Category != "" || args.Query != nil || args.Reveal != "" {
 		return c.moved(args)
 	}
-	if len(args.Fields) == 0 || len(args.Fields) > len(Fields) {
+	if len(args.Fields) == 0 || len(args.Fields) > len(catalog.visible) {
 		return nil, errors.New("请提供有效的设置草稿")
 	}
 	next, err := c.State.typedInto(args.Fields, h.Text, h.Themes())
@@ -66,7 +59,7 @@ func prepareEdit(h Host, args Edit) (feature.Intent[Host], error) {
 		return nil, err
 	}
 	before, after := panel(c.State, c.State.Key(h.Text)), panel(c.State, next.Key(h.Text))
-	before.Fields, after.Fields = len(Fields), len(Fields)
+	before.Fields, after.Fields = len(catalog.visible), len(catalog.visible)
 	return &change{
 		kind: "settings.draft.applied", before: before, after: after, next: next, changed: before != after,
 		program: next.form.GitExecutable != c.State.form.GitExecutable,
@@ -98,10 +91,11 @@ func (c *Engine) moved(args Edit) (*change, error) {
 		if args.Reveal == "wrap" {
 			args.Reveal = "diffWrap"
 		}
-		if !slices.Contains(Fields, args.Reveal) {
+		d, ok := catalog.byName[args.Reveal]
+		if !ok {
 			return nil, errors.New("未知设置项")
 		}
-		target = settingsview.FieldCategory(args.Reveal)
+		target = d.category
 		next.query, next.field = "", args.Reveal
 		next.reveals++
 		v.kind = "settings.reveal.applied"
@@ -157,12 +151,13 @@ func (s State) typedInto(fields []Field, text func(string) string, themes []stri
 	s = s.numbered()
 	given := map[string]bool{}
 	for _, f := range fields {
-		if !slices.Contains(editable, f.Name) || given[f.Name] {
+		d, ok := catalog.byName[f.Name]
+		if !ok || given[f.Name] {
 			return s, fmt.Errorf("未知或重复的设置草稿：%s", f.Name)
 		}
 		given[f.Name] = true
-		if n, ok := numberField(f.Name, s.form, text); ok {
-			s.typeNumber(f, n)
+		if d.number != nil {
+			s.typeNumber(f, d.number.current(s.form, text))
 			continue
 		}
 		if f.Name == "autoHistoryLimit" {
@@ -172,7 +167,7 @@ func (s State) typedInto(fields []Field, text func(string) string, themes []stri
 			}
 			continue
 		}
-		if !write(&s.form, f, given, themes) {
+		if !d.write(&s.form, input{Field: f, given: given, themes: themes}) {
 			return s, fmt.Errorf("设置草稿选项无效：%s", f.Name)
 		}
 	}
@@ -196,139 +191,5 @@ func (s *State) typeNumber(f Field, field number) {
 	if !valid {
 		return
 	}
-	value = math.Round(value)
-	switch f.Name {
-	case "fontSize":
-		s.form.FontSize = float32(value)
-	case "tabWidth":
-		s.form.TabSize = int(value)
-	case "hashLength":
-		s.form.HashLength = int(value)
-	case "graphLaneSpacing":
-		s.form.GraphLaneSpacing = int(value)
-	case "logFiles":
-		s.form.Diagnostics.Files = int(value)
-	}
-}
-
-var (
-	logLevels  = []string{"off", "error", "warn", "info", "debug"}
-	logSizes   = []int{1, 2, 4, 8}                  // MiB of one file
-	logDays    = []int{1, 3, 7, 14, 30, 90, 0}      // 0 keeps them
-	logOutputs = []int{8, 32, 64, 128, 256, 1024}   // KiB of one stream
-	batches    = []int{100, 200, 500, 1000, 0}      // 0 reads all commits
-	modifiers  = []string{"always", "shift", "alt"} // to see more about a commit
-)
-
-// write sets one field that needs no text of its own. It reports whether the
-// value is one of those that the field can have.
-func write(form *preferences.Form, f Field, given map[string]bool, themes []string) bool {
-	if strings.HasPrefix(f.Name, "typeface.") {
-		if form.Typefaces == nil {
-			form.Typefaces = typeface.Set{}
-		}
-		return typeface.Edit(form.Typefaces, f.Name, f.Value)
-	}
-	on := f.Value == "true"
-	toggled := on || f.Value == "false"
-	toggle := func(field *bool) bool { *field = on; return toggled }
-	optional := func(field **bool) bool { *field = &on; return toggled }
-	option := func(field *string, options ...string) bool {
-		*field = f.Value
-		return slices.Contains(options, f.Value)
-	}
-	count := func(field *int, options []int) bool {
-		n, err := strconv.Atoi(f.Value)
-		*field = n
-		return err == nil && slices.Contains(options, n)
-	}
-	if list := preferences.HoverList(f.Name); list != "" {
-		form.ListHoverDisabled = preferences.WithListHover(form.ListHoverDisabled, list, on)
-		return toggled
-	}
-	switch f.Name {
-	case "font":
-		form.Font = f.Value
-		return true
-	case "gitExecutable":
-		form.GitExecutable = f.Value
-		return true
-	case "avatarDirectory":
-		form.AvatarDirectory = f.Value
-		return true
-	case "avatarSource":
-		return option(&form.AvatarSource, avatar.Sources()...)
-	case "avatarShape":
-		return option(&form.AvatarShape, avatar.Rounded, avatar.Circle)
-	case "historyBatch":
-		return count(&form.HistoryBatch, batches)
-	case "diffContext":
-		return option(&form.DiffContext, preferences.DiffContexts...)
-	case "diffMarkerPosition":
-		return option(&form.DiffMarkerPosition, preferences.MarkersFixed, preferences.MarkersNative)
-	case "columns":
-		form.Layout = 0
-		if f.Value == "1" {
-			form.Layout = 1
-		}
-		return f.Value == "1" || f.Value == "2"
-	case "wrap":
-		form.Wrap, form.SourceWrap = on, nil
-		return toggled && !given["diffWrap"] && !given["sourceWrap"]
-	case "diffWrap":
-		form.SourceWrap = preferences.SourceWrap(on, preferences.SourceWraps(form.Wrap, form.SourceWrap))
-		form.Wrap = on
-		return toggled && !given["wrap"]
-	case "sourceWrap":
-		form.SourceWrap = preferences.SourceWrap(form.Wrap, on)
-		return toggled && !given["wrap"]
-	case "blameWrap":
-		return toggle(&form.BlameWrap)
-	case "searchContextWrap":
-		return toggle(&form.SearchContextWrap)
-	case "markdownCodeWrap":
-		return toggle(&form.MarkdownCodeWrap)
-	case "commandOutputWrap":
-		return toggle(&form.CommandOutputWrap)
-	case "showWhitespace":
-		return toggle(&form.ShowWhitespace)
-	case "theme":
-		return option(&form.Theme, themes...)
-	case "language":
-		return option(&form.Language, "zh-Hans", "en")
-	case "hoverModifier":
-		return option(&form.HoverModifier, modifiers...)
-	case "cliFeedback":
-		return optional(&form.CLIFeedback)
-	case "cliUsageRecording":
-		return optional(&form.CLIUsageRecording)
-	case "automationEnabled":
-		return optional(&form.AutomationEnabled)
-	case "activityMotion":
-		return optional(&form.ActivityMotion)
-	case "autoUpdateChecks":
-		return optional(&form.AutoUpdateChecks)
-	case "autoUpdateCheckIntervalHours":
-		return count(&form.AutoUpdateCheckIntervalHours, updatecheck.Intervals())
-	case "toolbarSlots":
-		slots := 0
-		valid := count(&slots, slotCounts)
-		form.ToolbarSlots = &slots
-		return valid
-	case "recordOperations":
-		return toggle(&form.RecordOperations)
-	case "logLevel":
-		return option(&form.Diagnostics.Level, logLevels...)
-	case "logSave":
-		return toggle(&form.Diagnostics.Save)
-	case "logCaptureGit":
-		return toggle(&form.Diagnostics.CaptureGit)
-	case "logFileMiB":
-		return count(&form.Diagnostics.FileMiB, logSizes)
-	case "logDays":
-		return count(&form.Diagnostics.Days, logDays)
-	case "logOutputKiB":
-		return count(&form.Diagnostics.OutputKiB, logOutputs)
-	}
-	return false
+	field.set(&s.form, int(math.Round(value)))
 }

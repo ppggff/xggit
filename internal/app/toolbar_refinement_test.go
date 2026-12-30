@@ -38,7 +38,7 @@ func TestToolbarUsageSettingsAndRestoreDoNotReplay(t *testing.T) {
 	if a.prefs.ToolbarUsage["diagnostics.open"].Count != 2 || a.UIState().Token == before {
 		t.Fatal("usage missing", a.prefs.ToolbarUsage)
 	}
-	rank := settings.Ranked(a.prefs.Values)
+	rank := settings.Ranked(a.prefs.Values())
 	if len(rank) != 3 || rank[2].ID != "diagnostics.open" || !rank[2].Recent || rank[0].ID != "settings.open" {
 		t.Fatal(rank)
 	}
@@ -84,7 +84,7 @@ func TestToolbarUsageSettingsAndRestoreDoNotReplay(t *testing.T) {
 	}
 	// Older settings drafts have no count: applying them preserves the saved value.
 	old := preferences.Form{}
-	if b.prefs.With(old).ToolbarSlots != 5 {
+	if b.prefs.Values().With(old).ToolbarSlots != 5 {
 		t.Fatal("legacy draft overwrote setting")
 	}
 	showSettings(a, false)
@@ -287,7 +287,7 @@ func TestToolbarLegacyPrefsDefaultAndZero(t *testing.T) {
 	a.save()
 	b := &App{}
 	b.load()
-	if len(settings.Ranked(b.prefs.Values)) != 0 || b.prefs.ToolbarSlots != 0 {
+	if len(settings.Ranked(b.prefs.Values())) != 0 || b.prefs.ToolbarSlots != 0 {
 		t.Fatal("zero not retained")
 	}
 	data, _ := json.Marshal(b.UIState())

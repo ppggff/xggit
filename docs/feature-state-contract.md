@@ -44,6 +44,10 @@
 
 ## 组合步骤中的设置定位
 
+`ui.state.settingsForm.fields` 列出可单独编辑的字段，`settings.edit` 的字段名和定位名还接受旧的 `wrap`。数字原文见 `settingsNumbers`，草稿见 `inputDrafts.settings`。列表悬停分组和换行分组由字段投影决定，只在窗口内使用，不增加工作区字段。
+
+连接选项 `cliUsageRecording` 和 `cliFeedback` 属于应用设置，默认均关闭，不授予连接权限。控件与 `settings.edit` 只编辑同一份草稿，切分类、切页或换文件保留。重启时工作区恢复未提交的明确选择，旧草稿缺项显示当前已应用值，提交时保留该值。只有 `settings.apply` 成功才替换设置文件及已安装偏好。旧字段 `AutomationEnabled` 恢复时不授予权限。
+
 `settings.edit` 的 `reveal` 传入字段名。直接调用和组合步骤共用设置面板的定位动作，`ui.state.settingsForm.revealedField` 反映当前定位。定位标记属于当前设置面板，默认空，切页或换文件不重放。定位仅改变浏览位置和分类，不保存为偏好。重启沿用工作区内的草稿、分类和滚动位置，不恢复标记、不执行组合。
 
 ## 工作区、标签与重启恢复

@@ -113,7 +113,7 @@ func TestSettingsCategoryAllDeclaredFieldsHaveExactlyOneCategory(t *testing.T) {
 	}
 	_ = ui.NewTester(func(c *ui.Context) {
 		for _, f := range a.settingsFrame(c).model.Fields() {
-			if !known[settingsview.FieldCategory(f.Name)] {
+			if !known[f.Category] {
 				t.Fatal(f.Name)
 			}
 		}

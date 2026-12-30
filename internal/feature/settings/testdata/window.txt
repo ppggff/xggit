@@ -1,146 +1,146 @@
 ## as saved
 
-Name=language Label={语言 / Language} Caption={} Value=zh-Hans Header={界面外观} Kind=5 Options=[{zh-Hans 简体中文  false} {en English  false}] 
-Name=theme Label={主题} Caption=GitWeb Value=gitweb Kind=6 Options=[{gitweb GitWeb  false} {ocean Ocean  false}] 
-Name=automationEnabled Label={本机 CLI 连接} Caption={启用 xggitctl} Value=false Kind=3 
-Name=cliUsageRecording Label={使用记录} Caption={记录 xggitctl 调用} Value=false Kind=3 
-Name=cliFeedback Label={主动反馈} Caption={接收 AI 主动反馈} Value=false Kind=3 
-Name=activityMotion Label={活动光点动画} Caption={启用动画} Value=true Kind=3 
-Name=toolbarSlots Label={标题栏快捷入口数} Caption={3} Value=3 Kind=4 Options=[{0 0  false} {1 1  false} {2 2  false} {3 3  false} {4 4  false} {5 5  false}] 
-Name=autoUpdateChecks Label={检查方式} Caption={自动检查更新} Value=true Header={更新检查} Kind=3 
-Name=autoUpdateCheckIntervalHours Label={自动检查更新间隔} Caption={{24 小时}} Value=24 Kind=4 Options=[{1 {1 小时}  false} {6 {6 小时}  false} {12 {12 小时}  false} {24 {24 小时}  false} {48 {48 小时}  false} {168 {7 天}  false}] 
-Name=historyRowHover Label={} Caption={提交历史} Value=true Kind=3 Standalone=true 
-Name=filesRowHover Label={} Caption={文件列表} Value=true Kind=3 Standalone=true 
-Name=sidebarRowHover Label={} Caption={仓库侧栏} Value=true Kind=3 Standalone=true 
-Name=searchRowHover Label={} Caption={搜索结果} Value=true Kind=3 Standalone=true 
-Name=blameRowHover Label={} Caption={Blame 列表} Value=true Kind=3 Standalone=true 
-Name=todoRowHover Label={} Caption={Todo 列表} Value=true Kind=3 Standalone=true 
-Name=navigatorRowHover Label={} Caption={快速跳转} Value=true Kind=3 Standalone=true 
-Name=versionFilesRowHover Label={} Caption={版本文件} Value=true Kind=3 Standalone=true 
-Name=repositoriesRowHover Label={} Caption={仓库管理} Value=true Kind=3 Standalone=true 
-Name=operationsRowHover Label={} Caption={操作历史} Value=true Kind=3 Standalone=true 
-Name=diagnosticsRowHover Label={} Caption={诊断日志} Value=true Kind=3 Standalone=true 
-Name=searchRecordsRowHover Label={} Caption={搜索记录与收藏} Value=true Kind=3 Standalone=true 
-Name=recentRowHover Label={} Caption={最近浏览} Value=true Kind=3 Standalone=true 
-Name=commandLibraryRowHover Label={} Caption={命令库} Value=true Kind=3 Standalone=true 
-Name=draftsRowHover Label={} Caption={草稿列表} Value=true Kind=3 Standalone=true 
-Name=settingsResultsRowHover Label={} Caption={设置搜索结果} Value=true Kind=3 Standalone=true 
-Name=hoverModifier Label={提交悬停预览} Caption={按住 Shift} Value=shift Tooltip={普通按钮和完整文本提示直接显示；此设置仅控制提交与引用的丰富预览} Header={提交与分支} Kind=4 Options=[{always {直接显示}  false} {shift {按住 Shift}  false} {alt {按住 Option / Alt}  false}] 
-Name=avatarSource Label={作者头像} Caption={姓名缩写} Value=letters Tooltip={Gravatar 会收到作者邮箱的哈希；代码托管平台会收到作者邮箱。其他选项不联网} Kind=4 Options=[{none {不显示}  false} {letters {姓名缩写}  false} {local {本地图片}  false} {gravatar {Gravatar}  false} {platform {代码托管平台}  false}] 
-AccessibleLabel={头像形状} · {圆角方形} Name=avatarShape Label={头像形状} Caption={圆角方形} Value=rounded Kind=4 Inline=true Options=[{rounded {圆角方形}  false} {circle {圆形}  false}] 
-Name=avatarDirectory Label={头像文件夹} Caption={头像文件夹} InputKey=settings/avatar-directory Lifetime=run:1 Placeholder={文件夹的绝对路径} Tooltip={图片以作者邮箱或邮箱 @ 前的部分命名，例如 ann@example.com.png} Kind=1 Hidden=true 
-Name=hashLength Label={短 hash 长度} Caption={短 hash 长度} InputKey=settings/hashLength Lifetime=run:1 Kind=2 NumberValue=9 Low=7 High=64 NumberKey=<短 hash 长度> NumberState={{true 9 true} {0 0 false false}} 
-Name=graphLaneSpacing Label={分支图横向间距} Caption={分支图横向间距} InputKey=settings/graphLaneSpacing Lifetime=run:1 Kind=2 NumberValue=24 Low=16 High=48 NumberKey=graph-lane-spacing NumberState={{true 24 true} {0 0 false false}} 
-Name=historyBatch Label={每批加载提交数} Caption={200} Value=200 Kind=4 Fill=true Options=[{100 100  false} {200 200  false} {500 500  false} {1000 1000  false} {0 {全部}  false}] 
-Name=autoHistoryLimit Label={自动加载全部的上限} Caption={自动加载提交上限} Value=100000 Selected=100000 InputKey=settings/auto-limit Lifetime=run:1 Tooltip={当前筛选结果不超过此数量时自动加载全部；超过时按每批数量读取} Kind=7 Options=[{{关闭} {关闭}  false} {10000 10000  false} {50000 50000  false} {100000 100000  false} {500000 500000  false} {{无限} {无限}  false}] 
-Name=font Label={代码字体} Caption={代码字体} Value=monospace InputKey=settings/font Lifetime=run:1 Header={字体与排版} Kind=1 
-Name=fontSize Label={字号} Caption={字号} InputKey=settings/fontSize Lifetime=run:1 Kind=2 NumberValue=13 Low=9 High=30 NumberKey=font-size NumberState={{true 13 true} {0 0 false false}} 
-Region={标题栏与标签} Name=typeface.chrome.family Label={{{标题栏与标签}字体}} Caption={{{标题栏与标签}字体}} InputKey=settings/typeface.chrome.family Lifetime=run:1 Placeholder={默认字体} Kind=1 
-AccessibleLabel={{标题栏与标签}字号} · {默认字号} Name=typeface.chrome.size Label={{{标题栏与标签}字号}} Caption={{默认字号}} Value=0 Kind=4 Options=[{0 {默认字号}  false} {9 {9 点}  false} {10 {10 点}  false} {11 {11 点}  false} {12 {12 点}  false} {13 {13 点}  false} {14 {14 点}  false} {15 {15 点}  false} {16 {16 点}  false} {17 {17 点}  false} {18 {18 点}  false} {19 {19 点}  false} {20 {20 点}  false} {21 {21 点}  false} {22 {22 点}  false} {23 {23 点}  false} {24 {24 点}  false} {25 {25 点}  false} {26 {26 点}  false} {27 {27 点}  false} {28 {28 点}  false} {29 {29 点}  false} {30 {30 点}  false}] 
-Region={左侧栏} Name=typeface.sidebar.family Label={{{左侧栏}字体}} Caption={{{左侧栏}字体}} InputKey=settings/typeface.sidebar.family Lifetime=run:1 Placeholder={默认字体} Kind=1 
-AccessibleLabel={{左侧栏}字号} · {默认字号} Name=typeface.sidebar.size Label={{{左侧栏}字号}} Caption={{默认字号}} Value=0 Kind=4 Options=[{0 {默认字号}  false} {9 {9 点}  false} {10 {10 点}  false} {11 {11 点}  false} {12 {12 点}  false} {13 {13 点}  false} {14 {14 点}  false} {15 {15 点}  false} {16 {16 点}  false} {17 {17 点}  false} {18 {18 点}  false} {19 {19 点}  false} {20 {20 点}  false} {21 {21 点}  false} {22 {22 点}  false} {23 {23 点}  false} {24 {24 点}  false} {25 {25 点}  false} {26 {26 点}  false} {27 {27 点}  false} {28 {28 点}  false} {29 {29 点}  false} {30 {30 点}  false}] 
-Region={提交列表} Name=typeface.history.family Label={{{提交列表}字体}} Caption={{{提交列表}字体}} InputKey=settings/typeface.history.family Lifetime=run:1 Placeholder={默认字体} Kind=1 
-AccessibleLabel={{提交列表}字号} · {默认字号} Name=typeface.history.size Label={{{提交列表}字号}} Caption={{默认字号}} Value=0 Kind=4 Options=[{0 {默认字号}  false} {9 {9 点}  false} {10 {10 点}  false} {11 {11 点}  false} {12 {12 点}  false} {13 {13 点}  false} {14 {14 点}  false} {15 {15 点}  false} {16 {16 点}  false} {17 {17 点}  false} {18 {18 点}  false} {19 {19 点}  false} {20 {20 点}  false} {21 {21 点}  false} {22 {22 点}  false} {23 {23 点}  false} {24 {24 点}  false} {25 {25 点}  false} {26 {26 点}  false} {27 {27 点}  false} {28 {28 点}  false} {29 {29 点}  false} {30 {30 点}  false}] 
-Region={文件列表} Name=typeface.files.family Label={{{文件列表}字体}} Caption={{{文件列表}字体}} InputKey=settings/typeface.files.family Lifetime=run:1 Placeholder={默认字体} Kind=1 
-AccessibleLabel={{文件列表}字号} · {默认字号} Name=typeface.files.size Label={{{文件列表}字号}} Caption={{默认字号}} Value=0 Kind=4 Options=[{0 {默认字号}  false} {9 {9 点}  false} {10 {10 点}  false} {11 {11 点}  false} {12 {12 点}  false} {13 {13 点}  false} {14 {14 点}  false} {15 {15 点}  false} {16 {16 点}  false} {17 {17 点}  false} {18 {18 点}  false} {19 {19 点}  false} {20 {20 点}  false} {21 {21 点}  false} {22 {22 点}  false} {23 {23 点}  false} {24 {24 点}  false} {25 {25 点}  false} {26 {26 点}  false} {27 {27 点}  false} {28 {28 点}  false} {29 {29 点}  false} {30 {30 点}  false}] 
-Region={提交详情} Name=typeface.detail.family Label={{{提交详情}字体}} Caption={{{提交详情}字体}} InputKey=settings/typeface.detail.family Lifetime=run:1 Placeholder={默认字体} Kind=1 
-AccessibleLabel={{提交详情}字号} · {默认字号} Name=typeface.detail.size Label={{{提交详情}字号}} Caption={{默认字号}} Value=0 Kind=4 Options=[{0 {默认字号}  false} {9 {9 点}  false} {10 {10 点}  false} {11 {11 点}  false} {12 {12 点}  false} {13 {13 点}  false} {14 {14 点}  false} {15 {15 点}  false} {16 {16 点}  false} {17 {17 点}  false} {18 {18 点}  false} {19 {19 点}  false} {20 {20 点}  false} {21 {21 点}  false} {22 {22 点}  false} {23 {23 点}  false} {24 {24 点}  false} {25 {25 点}  false} {26 {26 点}  false} {27 {27 点}  false} {28 {28 点}  false} {29 {29 点}  false} {30 {30 点}  false}] 
-Region={Diff 正文} Name=typeface.diff.family Label={{{Diff 正文}字体}} Caption={{{Diff 正文}字体}} InputKey=settings/typeface.diff.family Lifetime=run:1 Placeholder={默认字体} Kind=1 
-AccessibleLabel={{Diff 正文}字号} · {默认字号} Name=typeface.diff.size Label={{{Diff 正文}字号}} Caption={{默认字号}} Value=0 Kind=4 Options=[{0 {默认字号}  false} {9 {9 点}  false} {10 {10 点}  false} {11 {11 点}  false} {12 {12 点}  false} {13 {13 点}  false} {14 {14 点}  false} {15 {15 点}  false} {16 {16 点}  false} {17 {17 点}  false} {18 {18 点}  false} {19 {19 点}  false} {20 {20 点}  false} {21 {21 点}  false} {22 {22 点}  false} {23 {23 点}  false} {24 {24 点}  false} {25 {25 点}  false} {26 {26 点}  false} {27 {27 点}  false} {28 {28 点}  false} {29 {29 点}  false} {30 {30 点}  false}] 
-Region={源码正文} Name=typeface.source.family Label={{{源码正文}字体}} Caption={{{源码正文}字体}} InputKey=settings/typeface.source.family Lifetime=run:1 Placeholder={默认字体} Kind=1 
-AccessibleLabel={{源码正文}字号} · {默认字号} Name=typeface.source.size Label={{{源码正文}字号}} Caption={{默认字号}} Value=0 Kind=4 Options=[{0 {默认字号}  false} {9 {9 点}  false} {10 {10 点}  false} {11 {11 点}  false} {12 {12 点}  false} {13 {13 点}  false} {14 {14 点}  false} {15 {15 点}  false} {16 {16 点}  false} {17 {17 点}  false} {18 {18 点}  false} {19 {19 点}  false} {20 {20 点}  false} {21 {21 点}  false} {22 {22 点}  false} {23 {23 点}  false} {24 {24 点}  false} {25 {25 点}  false} {26 {26 点}  false} {27 {27 点}  false} {28 {28 点}  false} {29 {29 点}  false} {30 {30 点}  false}] 
-Region={Blame 正文} Name=typeface.blame.family Label={{{Blame 正文}字体}} Caption={{{Blame 正文}字体}} InputKey=settings/typeface.blame.family Lifetime=run:1 Placeholder={默认字体} Kind=1 
-AccessibleLabel={{Blame 正文}字号} · {默认字号} Name=typeface.blame.size Label={{{Blame 正文}字号}} Caption={{默认字号}} Value=0 Kind=4 Options=[{0 {默认字号}  false} {9 {9 点}  false} {10 {10 点}  false} {11 {11 点}  false} {12 {12 点}  false} {13 {13 点}  false} {14 {14 点}  false} {15 {15 点}  false} {16 {16 点}  false} {17 {17 点}  false} {18 {18 点}  false} {19 {19 点}  false} {20 {20 点}  false} {21 {21 点}  false} {22 {22 点}  false} {23 {23 点}  false} {24 {24 点}  false} {25 {25 点}  false} {26 {26 点}  false} {27 {27 点}  false} {28 {28 点}  false} {29 {29 点}  false} {30 {30 点}  false}] 
-Name=tabWidth Label={Tab 宽度} Caption={Tab 宽度} InputKey=settings/tabWidth Lifetime=run:1 Kind=2 NumberValue=4 Low=1 High=16 NumberKey=<Tab 宽度> NumberState={{true 4 true} {0 0 false false}} 
-Name=diffContext Label={新页 Diff 上下文} Caption={{3 行}} Value=3 Header={差异显示} Kind=4 Options=[{0 {0 行}  false} {3 {3 行}  false} {5 {5 行}  false} {10 {10 行}  false} {20 {20 行}  false} {50 {50 行}  false} {100 {100 行}  false} {full {全文}  false}] 
-Name=showWhitespace Label={不可见字符} Caption={新页显示} Value=false Kind=3 
-Name=columns Label={新页 Diff} Caption={} Value=2 Kind=5 Options=[{2 {双栏}  false} {1 {单栏}  false}] 
-Name=diffMarkerPosition Label={Diff 增删标记位置} Caption={} Value=fixed Kind=5 Options=[{fixed {固定栏}  false} {native {原生行首}  false}] 
-Name=diffWrap Label={} Caption={新页 Diff 自动换行} Value=false Header={自动换行} Kind=3 
-Name=sourceWrap Label={} Caption={新页源码自动换行} Value=false Kind=3 
-Name=blameWrap Label={} Caption={Blame 自动换行} Value=false Kind=3 
-Name=searchContextWrap Label={} Caption={搜索上下文自动换行} Value=false Kind=3 
-Name=markdownCodeWrap Label={} Caption={Markdown 代码块自动换行} Value=false Kind=3 
-Name=commandOutputWrap Label={} Caption={命令结果自动换行} Value=false Kind=3 
-Name=gitExecutable Label={可执行文件} Caption={Git 可执行文件} InputKey=settings/git-executable Lifetime=run:1 Placeholder={默认：PATH 中的 git} Header={本地 Git} Kind=1 
-Name=recordOperations Label={} Caption={记录操作历史} Value=true Kind=3 Standalone=true 
-Name=logLevel Label={日志级别} Caption={INFO} Value=info Header={诊断日志} Kind=4 Fill=true Options=[{off OFF  false} {error ERROR  false} {warn WARN  false} {info INFO  false} {debug DEBUG  false}] 
-Name=logSave Label={} Caption={保存日志到磁盘} Value=true Kind=3 
-Name=logCaptureGit Label={} Caption={记录 Git 命令和输出} Value=false Tooltip={仅 Debug 生效；可能包含路径、搜索词、作者和文件内容，不记录环境变量} Kind=3 Disabled=true 
-Name=logFileMiB Label={单文件大小} Caption={1 MiB} Value=1 Kind=4 Fill=true Options=[{1 1 MiB  false} {2 2 MiB  false} {4 4 MiB  false} {8 8 MiB  false}] 
-Name=logFiles Label={保留文件数} Caption={保留文件数} InputKey=settings/logFiles Lifetime=run:1 Kind=2 NumberValue=3 Low=1 High=8 NumberKey=<保留文件数> NumberState={{true 3 true} {0 0 false false}} 
-Name=logDays Label={保留天数} Caption={7} Value=7 Kind=4 Fill=true Options=[{1 1  false} {3 3  false} {7 7  false} {14 14  false} {30 30  false} {90 90  false} {0 {不限天数}  false}] 
-Name=logOutputKiB Label={单次输出上限} Caption={64 KiB} Value=64 Tooltip={每个输入/输出流实际上限 64 KiB；也受轮转大小限制，截断会明确标记} Kind=4 Fill=true Options=[{8 8 KiB  false} {32 32 KiB  false} {64 64 KiB  false} {128 128 KiB  false} {256 256 KiB  true} {1024 1024 KiB  true}] 
+Category=general Name=language Label={语言 / Language} Caption={} Value=zh-Hans Header={界面外观} Kind=5 Options=[{zh-Hans 简体中文  false} {en English  false}]
+Category=general Name=theme Label={主题} Caption=GitWeb Value=gitweb Kind=6 Options=[{gitweb GitWeb  false} {ocean Ocean  false}]
+Category=connection Name=automationEnabled Label={本机 CLI 连接} Caption={启用 xggitctl} Value=false Kind=3
+Category=connection Name=cliUsageRecording Label={使用记录} Caption={记录 xggitctl 调用} Value=false Kind=3
+Category=connection Name=cliFeedback Label={主动反馈} Caption={接收 AI 主动反馈} Value=false Kind=3
+Category=general Name=activityMotion Label={活动光点动画} Caption={启用动画} Value=true Kind=3
+Category=general Name=toolbarSlots Label={标题栏快捷入口数} Caption={3} Value=3 Kind=4 Options=[{0 0  false} {1 1  false} {2 2  false} {3 3  false} {4 4  false} {5 5  false}]
+Category=general Name=autoUpdateChecks Label={检查方式} Caption={自动检查更新} Value=true Header={更新检查} Kind=3
+Category=general Name=autoUpdateCheckIntervalHours Label={自动检查更新间隔} Caption={{24 小时}} Value=24 Kind=4 Options=[{1 {1 小时}  false} {6 {6 小时}  false} {12 {12 小时}  false} {24 {24 小时}  false} {48 {48 小时}  false} {168 {7 天}  false}]
+Category=list-hover HoverGroup=reading Name=historyRowHover Label={} Caption={提交历史} Value=true Kind=3 Standalone=true
+Category=list-hover HoverGroup=reading Name=filesRowHover Label={} Caption={文件列表} Value=true Kind=3 Standalone=true
+Category=list-hover HoverGroup=navigation Name=sidebarRowHover Label={} Caption={仓库侧栏} Value=true Kind=3 Standalone=true
+Category=list-hover HoverGroup=reading Name=searchRowHover Label={} Caption={搜索结果} Value=true Kind=3 Standalone=true
+Category=list-hover HoverGroup=reading Name=blameRowHover Label={} Caption={Blame 列表} Value=true Kind=3 Standalone=true
+Category=list-hover HoverGroup=reading Name=todoRowHover Label={} Caption={Todo 列表} Value=true Kind=3 Standalone=true
+Category=list-hover HoverGroup=navigation Name=navigatorRowHover Label={} Caption={快速跳转} Value=true Kind=3 Standalone=true
+Category=list-hover HoverGroup=navigation Name=versionFilesRowHover Label={} Caption={版本文件} Value=true Kind=3 Standalone=true
+Category=list-hover HoverGroup=management Name=repositoriesRowHover Label={} Caption={仓库管理} Value=true Kind=3 Standalone=true
+Category=list-hover HoverGroup=management Name=operationsRowHover Label={} Caption={操作历史} Value=true Kind=3 Standalone=true
+Category=list-hover HoverGroup=management Name=diagnosticsRowHover Label={} Caption={诊断日志} Value=true Kind=3 Standalone=true
+Category=list-hover HoverGroup=navigation Name=searchRecordsRowHover Label={} Caption={搜索记录与收藏} Value=true Kind=3 Standalone=true
+Category=list-hover HoverGroup=navigation Name=recentRowHover Label={} Caption={最近浏览} Value=true Kind=3 Standalone=true
+Category=list-hover HoverGroup=management Name=commandLibraryRowHover Label={} Caption={命令库} Value=true Kind=3 Standalone=true
+Category=list-hover HoverGroup=management Name=draftsRowHover Label={} Caption={草稿列表} Value=true Kind=3 Standalone=true
+Category=list-hover HoverGroup=management Name=settingsResultsRowHover Label={} Caption={设置搜索结果} Value=true Kind=3 Standalone=true
+Category=reading Name=hoverModifier Label={提交悬停预览} Caption={按住 Shift} Value=shift Tooltip={普通按钮和完整文本提示直接显示；此设置仅控制提交与引用的丰富预览} Header={提交与分支} Kind=4 Options=[{always {直接显示}  false} {shift {按住 Shift}  false} {alt {按住 Option / Alt}  false}]
+Category=reading Name=avatarSource Label={作者头像} Caption={姓名缩写} Value=letters Tooltip={Gravatar 会收到作者邮箱的哈希；代码托管平台会收到作者邮箱。其他选项不联网} Kind=4 Options=[{none {不显示}  false} {letters {姓名缩写}  false} {local {本地图片}  false} {gravatar {Gravatar}  false} {platform {代码托管平台}  false}]
+Category=reading AccessibleLabel={头像形状} · {圆角方形} Name=avatarShape Label={头像形状} Caption={圆角方形} Value=rounded Kind=4 Inline=true Options=[{rounded {圆角方形}  false} {circle {圆形}  false}]
+Category=reading Name=avatarDirectory Label={头像文件夹} Caption={头像文件夹} InputKey=settings/avatar-directory Lifetime=run:1 Placeholder={文件夹的绝对路径} Tooltip={图片以作者邮箱或邮箱 @ 前的部分命名，例如 ann@example.com.png} Kind=1 Hidden=true
+Category=reading Name=hashLength Label={短 hash 长度} Caption={短 hash 长度} InputKey=settings/hashLength Lifetime=run:1 Kind=2 NumberValue=9 Low=7 High=64 NumberKey=<短 hash 长度> NumberState={{true 9 true} {0 0 false false}}
+Category=reading Name=graphLaneSpacing Label={分支图横向间距} Caption={分支图横向间距} InputKey=settings/graphLaneSpacing Lifetime=run:1 Kind=2 NumberValue=24 Low=16 High=48 NumberKey=graph-lane-spacing NumberState={{true 24 true} {0 0 false false}}
+Category=repository Name=historyBatch Label={每批加载提交数} Caption={200} Value=200 Kind=4 Fill=true Options=[{100 100  false} {200 200  false} {500 500  false} {1000 1000  false} {0 {全部}  false}]
+Category=repository Name=autoHistoryLimit Label={自动加载全部的上限} Caption={自动加载提交上限} Value=100000 Selected=100000 InputKey=settings/auto-limit Lifetime=run:1 Tooltip={当前筛选结果不超过此数量时自动加载全部；超过时按每批数量读取} Kind=7 Options=[{{关闭} {关闭}  false} {10000 10000  false} {50000 50000  false} {100000 100000  false} {500000 500000  false} {{无限} {无限}  false}]
+Category=reading Name=font Label={代码字体} Caption={代码字体} Value=monospace InputKey=settings/font Lifetime=run:1 Header={字体与排版} Kind=1
+Category=reading Name=fontSize Label={字号} Caption={字号} InputKey=settings/fontSize Lifetime=run:1 Kind=2 NumberValue=13 Low=9 High=30 NumberKey=font-size NumberState={{true 13 true} {0 0 false false}}
+Category=typefaces Region={标题栏与标签} Name=typeface.chrome.family Label={{{标题栏与标签}字体}} Caption={{{标题栏与标签}字体}} InputKey=settings/typeface.chrome.family Lifetime=run:1 Placeholder={默认字体} Kind=1
+Category=typefaces AccessibleLabel={{标题栏与标签}字号} · {默认字号} Name=typeface.chrome.size Label={{{标题栏与标签}字号}} Caption={{默认字号}} Value=0 Kind=4 Options=[{0 {默认字号}  false} {9 {9 点}  false} {10 {10 点}  false} {11 {11 点}  false} {12 {12 点}  false} {13 {13 点}  false} {14 {14 点}  false} {15 {15 点}  false} {16 {16 点}  false} {17 {17 点}  false} {18 {18 点}  false} {19 {19 点}  false} {20 {20 点}  false} {21 {21 点}  false} {22 {22 点}  false} {23 {23 点}  false} {24 {24 点}  false} {25 {25 点}  false} {26 {26 点}  false} {27 {27 点}  false} {28 {28 点}  false} {29 {29 点}  false} {30 {30 点}  false}]
+Category=typefaces Region={左侧栏} Name=typeface.sidebar.family Label={{{左侧栏}字体}} Caption={{{左侧栏}字体}} InputKey=settings/typeface.sidebar.family Lifetime=run:1 Placeholder={默认字体} Kind=1
+Category=typefaces AccessibleLabel={{左侧栏}字号} · {默认字号} Name=typeface.sidebar.size Label={{{左侧栏}字号}} Caption={{默认字号}} Value=0 Kind=4 Options=[{0 {默认字号}  false} {9 {9 点}  false} {10 {10 点}  false} {11 {11 点}  false} {12 {12 点}  false} {13 {13 点}  false} {14 {14 点}  false} {15 {15 点}  false} {16 {16 点}  false} {17 {17 点}  false} {18 {18 点}  false} {19 {19 点}  false} {20 {20 点}  false} {21 {21 点}  false} {22 {22 点}  false} {23 {23 点}  false} {24 {24 点}  false} {25 {25 点}  false} {26 {26 点}  false} {27 {27 点}  false} {28 {28 点}  false} {29 {29 点}  false} {30 {30 点}  false}]
+Category=typefaces Region={提交列表} Name=typeface.history.family Label={{{提交列表}字体}} Caption={{{提交列表}字体}} InputKey=settings/typeface.history.family Lifetime=run:1 Placeholder={默认字体} Kind=1
+Category=typefaces AccessibleLabel={{提交列表}字号} · {默认字号} Name=typeface.history.size Label={{{提交列表}字号}} Caption={{默认字号}} Value=0 Kind=4 Options=[{0 {默认字号}  false} {9 {9 点}  false} {10 {10 点}  false} {11 {11 点}  false} {12 {12 点}  false} {13 {13 点}  false} {14 {14 点}  false} {15 {15 点}  false} {16 {16 点}  false} {17 {17 点}  false} {18 {18 点}  false} {19 {19 点}  false} {20 {20 点}  false} {21 {21 点}  false} {22 {22 点}  false} {23 {23 点}  false} {24 {24 点}  false} {25 {25 点}  false} {26 {26 点}  false} {27 {27 点}  false} {28 {28 点}  false} {29 {29 点}  false} {30 {30 点}  false}]
+Category=typefaces Region={文件列表} Name=typeface.files.family Label={{{文件列表}字体}} Caption={{{文件列表}字体}} InputKey=settings/typeface.files.family Lifetime=run:1 Placeholder={默认字体} Kind=1
+Category=typefaces AccessibleLabel={{文件列表}字号} · {默认字号} Name=typeface.files.size Label={{{文件列表}字号}} Caption={{默认字号}} Value=0 Kind=4 Options=[{0 {默认字号}  false} {9 {9 点}  false} {10 {10 点}  false} {11 {11 点}  false} {12 {12 点}  false} {13 {13 点}  false} {14 {14 点}  false} {15 {15 点}  false} {16 {16 点}  false} {17 {17 点}  false} {18 {18 点}  false} {19 {19 点}  false} {20 {20 点}  false} {21 {21 点}  false} {22 {22 点}  false} {23 {23 点}  false} {24 {24 点}  false} {25 {25 点}  false} {26 {26 点}  false} {27 {27 点}  false} {28 {28 点}  false} {29 {29 点}  false} {30 {30 点}  false}]
+Category=typefaces Region={提交详情} Name=typeface.detail.family Label={{{提交详情}字体}} Caption={{{提交详情}字体}} InputKey=settings/typeface.detail.family Lifetime=run:1 Placeholder={默认字体} Kind=1
+Category=typefaces AccessibleLabel={{提交详情}字号} · {默认字号} Name=typeface.detail.size Label={{{提交详情}字号}} Caption={{默认字号}} Value=0 Kind=4 Options=[{0 {默认字号}  false} {9 {9 点}  false} {10 {10 点}  false} {11 {11 点}  false} {12 {12 点}  false} {13 {13 点}  false} {14 {14 点}  false} {15 {15 点}  false} {16 {16 点}  false} {17 {17 点}  false} {18 {18 点}  false} {19 {19 点}  false} {20 {20 点}  false} {21 {21 点}  false} {22 {22 点}  false} {23 {23 点}  false} {24 {24 点}  false} {25 {25 点}  false} {26 {26 点}  false} {27 {27 点}  false} {28 {28 点}  false} {29 {29 点}  false} {30 {30 点}  false}]
+Category=typefaces Region={Diff 正文} Name=typeface.diff.family Label={{{Diff 正文}字体}} Caption={{{Diff 正文}字体}} InputKey=settings/typeface.diff.family Lifetime=run:1 Placeholder={默认字体} Kind=1
+Category=typefaces AccessibleLabel={{Diff 正文}字号} · {默认字号} Name=typeface.diff.size Label={{{Diff 正文}字号}} Caption={{默认字号}} Value=0 Kind=4 Options=[{0 {默认字号}  false} {9 {9 点}  false} {10 {10 点}  false} {11 {11 点}  false} {12 {12 点}  false} {13 {13 点}  false} {14 {14 点}  false} {15 {15 点}  false} {16 {16 点}  false} {17 {17 点}  false} {18 {18 点}  false} {19 {19 点}  false} {20 {20 点}  false} {21 {21 点}  false} {22 {22 点}  false} {23 {23 点}  false} {24 {24 点}  false} {25 {25 点}  false} {26 {26 点}  false} {27 {27 点}  false} {28 {28 点}  false} {29 {29 点}  false} {30 {30 点}  false}]
+Category=typefaces Region={源码正文} Name=typeface.source.family Label={{{源码正文}字体}} Caption={{{源码正文}字体}} InputKey=settings/typeface.source.family Lifetime=run:1 Placeholder={默认字体} Kind=1
+Category=typefaces AccessibleLabel={{源码正文}字号} · {默认字号} Name=typeface.source.size Label={{{源码正文}字号}} Caption={{默认字号}} Value=0 Kind=4 Options=[{0 {默认字号}  false} {9 {9 点}  false} {10 {10 点}  false} {11 {11 点}  false} {12 {12 点}  false} {13 {13 点}  false} {14 {14 点}  false} {15 {15 点}  false} {16 {16 点}  false} {17 {17 点}  false} {18 {18 点}  false} {19 {19 点}  false} {20 {20 点}  false} {21 {21 点}  false} {22 {22 点}  false} {23 {23 点}  false} {24 {24 点}  false} {25 {25 点}  false} {26 {26 点}  false} {27 {27 点}  false} {28 {28 点}  false} {29 {29 点}  false} {30 {30 点}  false}]
+Category=typefaces Region={Blame 正文} Name=typeface.blame.family Label={{{Blame 正文}字体}} Caption={{{Blame 正文}字体}} InputKey=settings/typeface.blame.family Lifetime=run:1 Placeholder={默认字体} Kind=1
+Category=typefaces AccessibleLabel={{Blame 正文}字号} · {默认字号} Name=typeface.blame.size Label={{{Blame 正文}字号}} Caption={{默认字号}} Value=0 Kind=4 Options=[{0 {默认字号}  false} {9 {9 点}  false} {10 {10 点}  false} {11 {11 点}  false} {12 {12 点}  false} {13 {13 点}  false} {14 {14 点}  false} {15 {15 点}  false} {16 {16 点}  false} {17 {17 点}  false} {18 {18 点}  false} {19 {19 点}  false} {20 {20 点}  false} {21 {21 点}  false} {22 {22 点}  false} {23 {23 点}  false} {24 {24 点}  false} {25 {25 点}  false} {26 {26 点}  false} {27 {27 点}  false} {28 {28 点}  false} {29 {29 点}  false} {30 {30 点}  false}]
+Category=reading Name=tabWidth Label={Tab 宽度} Caption={Tab 宽度} InputKey=settings/tabWidth Lifetime=run:1 Kind=2 NumberValue=4 Low=1 High=16 NumberKey=<Tab 宽度> NumberState={{true 4 true} {0 0 false false}}
+Category=reading Name=diffContext Label={新页 Diff 上下文} Caption={{3 行}} Value=3 Header={差异显示} Kind=4 Options=[{0 {0 行}  false} {3 {3 行}  false} {5 {5 行}  false} {10 {10 行}  false} {20 {20 行}  false} {50 {50 行}  false} {100 {100 行}  false} {full {全文}  false}]
+Category=reading Name=showWhitespace Label={不可见字符} Caption={新页显示} Value=false Kind=3
+Category=reading Name=columns Label={新页 Diff} Caption={} Value=2 Kind=5 Options=[{2 {双栏}  false} {1 {单栏}  false}]
+Category=reading Name=diffMarkerPosition Label={Diff 增删标记位置} Caption={} Value=fixed Kind=5 Options=[{fixed {固定栏}  false} {native {原生行首}  false}]
+Category=reading WrapGroup=true Name=diffWrap Label={} Caption={新页 Diff 自动换行} Value=false Header={自动换行} Kind=3
+Category=reading WrapGroup=true Name=sourceWrap Label={} Caption={新页源码自动换行} Value=false Kind=3
+Category=reading WrapGroup=true Name=blameWrap Label={} Caption={Blame 自动换行} Value=false Kind=3
+Category=reading WrapGroup=true Name=searchContextWrap Label={} Caption={搜索上下文自动换行} Value=false Kind=3
+Category=reading WrapGroup=true Name=markdownCodeWrap Label={} Caption={Markdown 代码块自动换行} Value=false Kind=3
+Category=reading WrapGroup=true Name=commandOutputWrap Label={} Caption={命令结果自动换行} Value=false Kind=3
+Category=repository Name=gitExecutable Label={可执行文件} Caption={Git 可执行文件} InputKey=settings/git-executable Lifetime=run:1 Placeholder={默认：PATH 中的 git} Header={本地 Git} Kind=1
+Category=diagnostics Name=recordOperations Label={} Caption={记录操作历史} Value=true Kind=3 Standalone=true
+Category=diagnostics Name=logLevel Label={日志级别} Caption={INFO} Value=info Header={诊断日志} Kind=4 Fill=true Options=[{off OFF  false} {error ERROR  false} {warn WARN  false} {info INFO  false} {debug DEBUG  false}]
+Category=diagnostics Name=logSave Label={} Caption={保存日志到磁盘} Value=true Kind=3
+Category=diagnostics Name=logCaptureGit Label={} Caption={记录 Git 命令和输出} Value=false Tooltip={仅 Debug 生效；可能包含路径、搜索词、作者和文件内容，不记录环境变量} Kind=3 Disabled=true
+Category=diagnostics Name=logFileMiB Label={单文件大小} Caption={1 MiB} Value=1 Kind=4 Fill=true Options=[{1 1 MiB  false} {2 2 MiB  false} {4 4 MiB  false} {8 8 MiB  false}]
+Category=diagnostics Name=logFiles Label={保留文件数} Caption={保留文件数} InputKey=settings/logFiles Lifetime=run:1 Kind=2 NumberValue=3 Low=1 High=8 NumberKey=<保留文件数> NumberState={{true 3 true} {0 0 false false}}
+Category=diagnostics Name=logDays Label={保留天数} Caption={7} Value=7 Kind=4 Fill=true Options=[{1 1  false} {3 3  false} {7 7  false} {14 14  false} {30 30  false} {90 90  false} {0 {不限天数}  false}]
+Category=diagnostics Name=logOutputKiB Label={单次输出上限} Caption={64 KiB} Value=64 Tooltip={每个输入/输出流实际上限 64 KiB；也受轮转大小限制，截断会明确标记} Kind=4 Fill=true Options=[{8 8 KiB  false} {32 32 KiB  false} {64 64 KiB  false} {128 128 KiB  false} {256 256 KiB  true} {1024 1024 KiB  true}]
 ## wrong and unusual values
 {请检查}  {阅读与 Diff} › {头像文件夹}{（共 4 项）}
-Name=language Label={语言 / Language} Caption={} Value=zh-Hans Header={界面外观} Kind=5 Options=[{zh-Hans 简体中文  false} {en English  false}] 
-Name=theme Label={主题} Caption=GitWeb Value=gitweb Kind=6 Options=[{gitweb GitWeb  false} {ocean Ocean  false}] 
-Name=automationEnabled Label={本机 CLI 连接} Caption={启用 xggitctl} Value=false Kind=3 
-Name=cliUsageRecording Label={使用记录} Caption={记录 xggitctl 调用} Value=false Kind=3 
-Name=cliFeedback Label={主动反馈} Caption={接收 AI 主动反馈} Value=false Kind=3 
-Name=activityMotion Label={活动光点动画} Caption={启用动画} Value=true Kind=3 
-Name=toolbarSlots Label={标题栏快捷入口数} Caption={3} Value=3 Kind=4 Options=[{0 0  false} {1 1  false} {2 2  false} {3 3  false} {4 4  false} {5 5  false}] 
-Name=autoUpdateChecks Label={检查方式} Caption={自动检查更新} Value=true Header={更新检查} Kind=3 
-Name=autoUpdateCheckIntervalHours Label={自动检查更新间隔} Caption={{1 小时}} Value=1 Kind=4 Options=[{1 {1 小时}  false} {6 {6 小时}  false} {12 {12 小时}  false} {24 {24 小时}  false} {48 {48 小时}  false} {168 {7 天}  false}] 
-Name=historyRowHover Label={} Caption={提交历史} Value=true Kind=3 Standalone=true 
-Name=filesRowHover Label={} Caption={文件列表} Value=true Kind=3 Standalone=true 
-Name=sidebarRowHover Label={} Caption={仓库侧栏} Value=true Kind=3 Standalone=true 
-Name=searchRowHover Label={} Caption={搜索结果} Value=true Kind=3 Standalone=true 
-Name=blameRowHover Label={} Caption={Blame 列表} Value=true Kind=3 Standalone=true 
-Name=todoRowHover Label={} Caption={Todo 列表} Value=true Kind=3 Standalone=true 
-Name=navigatorRowHover Label={} Caption={快速跳转} Value=true Kind=3 Standalone=true 
-Name=versionFilesRowHover Label={} Caption={版本文件} Value=true Kind=3 Standalone=true 
-Name=repositoriesRowHover Label={} Caption={仓库管理} Value=true Kind=3 Standalone=true 
-Name=operationsRowHover Label={} Caption={操作历史} Value=true Kind=3 Standalone=true 
-Name=diagnosticsRowHover Label={} Caption={诊断日志} Value=true Kind=3 Standalone=true 
-Name=searchRecordsRowHover Label={} Caption={搜索记录与收藏} Value=true Kind=3 Standalone=true 
-Name=recentRowHover Label={} Caption={最近浏览} Value=true Kind=3 Standalone=true 
-Name=commandLibraryRowHover Label={} Caption={命令库} Value=true Kind=3 Standalone=true 
-Name=draftsRowHover Label={} Caption={草稿列表} Value=true Kind=3 Standalone=true 
-Name=settingsResultsRowHover Label={} Caption={设置搜索结果} Value=true Kind=3 Standalone=true 
-Name=hoverModifier Label={提交悬停预览} Caption={直接显示} Value=always Tooltip={普通按钮和完整文本提示直接显示；此设置仅控制提交与引用的丰富预览} Header={提交与分支} Kind=4 Options=[{always {直接显示}  false} {shift {按住 Shift}  false} {alt {按住 Option / Alt}  false}] 
-Name=avatarSource Label={作者头像} Caption={本地图片} Value=local Tooltip={Gravatar 会收到作者邮箱的哈希；代码托管平台会收到作者邮箱。其他选项不联网} Kind=4 Options=[{none {不显示}  false} {letters {姓名缩写}  false} {local {本地图片}  false} {gravatar {Gravatar}  false} {platform {代码托管平台}  false}] 
-AccessibleLabel={头像形状} · {圆角方形} Name=avatarShape Label={头像形状} Caption={圆角方形} Value=rounded Kind=4 Inline=true Options=[{rounded {圆角方形}  false} {circle {圆形}  false}] 
-Name=avatarDirectory Label={头像文件夹} Caption={头像文件夹} Value=faces InputKey=settings/avatar-directory Lifetime=run:1 Placeholder={文件夹的绝对路径} Tooltip={请填写头像文件夹的绝对路径} Kind=1 Invalid=true 
-Name=hashLength Label={短 hash 长度} Caption={短 hash 长度} InputKey=settings/hashLength Lifetime=run:1 Kind=2 NumberValue=9 Low=7 High=64 NumberKey=<短 hash 长度> NumberState={{true 9 true} {0 0 false false}} 
-Name=graphLaneSpacing Label={分支图横向间距} Caption={分支图横向间距} InputKey=settings/graphLaneSpacing Lifetime=run:1 Kind=2 NumberValue=24 Low=16 High=48 NumberKey=graph-lane-spacing NumberState={{true 24 true} {0 0 false false}} 
-Name=historyBatch Label={每批加载提交数} Caption={{全部}} Value=0 Kind=4 Fill=true Options=[{100 100  false} {200 200  false} {500 500  false} {1000 1000  false} {0 {全部}  false}] 
-Name=autoHistoryLimit Label={自动加载全部的上限} Caption={自动加载提交上限} Value=x Selected=100000 InputKey=settings/auto-limit Lifetime=run:1 Tooltip={当前筛选结果不超过此数量时自动加载全部；超过时按每批数量读取} Kind=7 Invalid=true Options=[{{关闭} {关闭}  false} {10000 10000  false} {50000 50000  false} {100000 100000  false} {500000 500000  false} {{无限} {无限}  false}] 
-Name=font Label={代码字体} Caption={代码字体} Value=monospace InputKey=settings/font Lifetime=run:1 Header={字体与排版} Kind=1 
-Name=fontSize Label={字号} Caption={字号} InputKey=settings/fontSize Lifetime=run:1 Tooltip={请输入 9 到 30 之间的数字} Kind=2 Invalid=true NumberValue=13 Low=9 High=30 NumberKey=font-size NumberState={{false x true} {0 0 false false}} 
-Region={标题栏与标签} Name=typeface.chrome.family Label={{{标题栏与标签}字体}} Caption={{{标题栏与标签}字体}} InputKey=settings/typeface.chrome.family Lifetime=run:1 Placeholder={默认字体} Kind=1 
-AccessibleLabel={{标题栏与标签}字号} · {默认字号} Name=typeface.chrome.size Label={{{标题栏与标签}字号}} Caption={{默认字号}} Value=0 Kind=4 Options=[{0 {默认字号}  false} {9 {9 点}  false} {10 {10 点}  false} {11 {11 点}  false} {12 {12 点}  false} {13 {13 点}  false} {14 {14 点}  false} {15 {15 点}  false} {16 {16 点}  false} {17 {17 点}  false} {18 {18 点}  false} {19 {19 点}  false} {20 {20 点}  false} {21 {21 点}  false} {22 {22 点}  false} {23 {23 点}  false} {24 {24 点}  false} {25 {25 点}  false} {26 {26 点}  false} {27 {27 点}  false} {28 {28 点}  false} {29 {29 点}  false} {30 {30 点}  false}] 
-Region={左侧栏} Name=typeface.sidebar.family Label={{{左侧栏}字体}} Caption={{{左侧栏}字体}} InputKey=settings/typeface.sidebar.family Lifetime=run:1 Placeholder={默认字体} Kind=1 
-AccessibleLabel={{左侧栏}字号} · {默认字号} Name=typeface.sidebar.size Label={{{左侧栏}字号}} Caption={{默认字号}} Value=0 Kind=4 Options=[{0 {默认字号}  false} {9 {9 点}  false} {10 {10 点}  false} {11 {11 点}  false} {12 {12 点}  false} {13 {13 点}  false} {14 {14 点}  false} {15 {15 点}  false} {16 {16 点}  false} {17 {17 点}  false} {18 {18 点}  false} {19 {19 点}  false} {20 {20 点}  false} {21 {21 点}  false} {22 {22 点}  false} {23 {23 点}  false} {24 {24 点}  false} {25 {25 点}  false} {26 {26 点}  false} {27 {27 点}  false} {28 {28 点}  false} {29 {29 点}  false} {30 {30 点}  false}] 
-Region={提交列表} Name=typeface.history.family Label={{{提交列表}字体}} Caption={{{提交列表}字体}} InputKey=settings/typeface.history.family Lifetime=run:1 Placeholder={默认字体} Kind=1 
-AccessibleLabel={{提交列表}字号} · {默认字号} Name=typeface.history.size Label={{{提交列表}字号}} Caption={{默认字号}} Value=0 Kind=4 Options=[{0 {默认字号}  false} {9 {9 点}  false} {10 {10 点}  false} {11 {11 点}  false} {12 {12 点}  false} {13 {13 点}  false} {14 {14 点}  false} {15 {15 点}  false} {16 {16 点}  false} {17 {17 点}  false} {18 {18 点}  false} {19 {19 点}  false} {20 {20 点}  false} {21 {21 点}  false} {22 {22 点}  false} {23 {23 点}  false} {24 {24 点}  false} {25 {25 点}  false} {26 {26 点}  false} {27 {27 点}  false} {28 {28 点}  false} {29 {29 点}  false} {30 {30 点}  false}] 
-Region={文件列表} Name=typeface.files.family Label={{{文件列表}字体}} Caption={{{文件列表}字体}} InputKey=settings/typeface.files.family Lifetime=run:1 Placeholder={默认字体} Kind=1 
-AccessibleLabel={{文件列表}字号} · {默认字号} Name=typeface.files.size Label={{{文件列表}字号}} Caption={{默认字号}} Value=0 Kind=4 Options=[{0 {默认字号}  false} {9 {9 点}  false} {10 {10 点}  false} {11 {11 点}  false} {12 {12 点}  false} {13 {13 点}  false} {14 {14 点}  false} {15 {15 点}  false} {16 {16 点}  false} {17 {17 点}  false} {18 {18 点}  false} {19 {19 点}  false} {20 {20 点}  false} {21 {21 点}  false} {22 {22 点}  false} {23 {23 点}  false} {24 {24 点}  false} {25 {25 点}  false} {26 {26 点}  false} {27 {27 点}  false} {28 {28 点}  false} {29 {29 点}  false} {30 {30 点}  false}] 
-Region={提交详情} Name=typeface.detail.family Label={{{提交详情}字体}} Caption={{{提交详情}字体}} InputKey=settings/typeface.detail.family Lifetime=run:1 Placeholder={默认字体} Kind=1 
-AccessibleLabel={{提交详情}字号} · {默认字号} Name=typeface.detail.size Label={{{提交详情}字号}} Caption={{默认字号}} Value=0 Kind=4 Options=[{0 {默认字号}  false} {9 {9 点}  false} {10 {10 点}  false} {11 {11 点}  false} {12 {12 点}  false} {13 {13 点}  false} {14 {14 点}  false} {15 {15 点}  false} {16 {16 点}  false} {17 {17 点}  false} {18 {18 点}  false} {19 {19 点}  false} {20 {20 点}  false} {21 {21 点}  false} {22 {22 点}  false} {23 {23 点}  false} {24 {24 点}  false} {25 {25 点}  false} {26 {26 点}  false} {27 {27 点}  false} {28 {28 点}  false} {29 {29 点}  false} {30 {30 点}  false}] 
-Region={Diff 正文} Name=typeface.diff.family Label={{{Diff 正文}字体}} Caption={{{Diff 正文}字体}} InputKey=settings/typeface.diff.family Lifetime=run:1 Placeholder={默认字体} Kind=1 
-AccessibleLabel={{Diff 正文}字号} · {12 点} Name=typeface.diff.size Label={{{Diff 正文}字号}} Caption={{12 点}} Value=12 Kind=4 Options=[{0 {默认字号}  false} {9 {9 点}  false} {10 {10 点}  false} {11 {11 点}  false} {12 {12 点}  false} {13 {13 点}  false} {14 {14 点}  false} {15 {15 点}  false} {16 {16 点}  false} {17 {17 点}  false} {18 {18 点}  false} {19 {19 点}  false} {20 {20 点}  false} {21 {21 点}  false} {22 {22 点}  false} {23 {23 点}  false} {24 {24 点}  false} {25 {25 点}  false} {26 {26 点}  false} {27 {27 点}  false} {28 {28 点}  false} {29 {29 点}  false} {30 {30 点}  false}] 
-Region={源码正文} Name=typeface.source.family Label={{{源码正文}字体}} Caption={{{源码正文}字体}} InputKey=settings/typeface.source.family Lifetime=run:1 Placeholder={默认字体} Kind=1 
-AccessibleLabel={{源码正文}字号} · {默认字号} Name=typeface.source.size Label={{{源码正文}字号}} Caption={{默认字号}} Value=0 Kind=4 Options=[{0 {默认字号}  false} {9 {9 点}  false} {10 {10 点}  false} {11 {11 点}  false} {12 {12 点}  false} {13 {13 点}  false} {14 {14 点}  false} {15 {15 点}  false} {16 {16 点}  false} {17 {17 点}  false} {18 {18 点}  false} {19 {19 点}  false} {20 {20 点}  false} {21 {21 点}  false} {22 {22 点}  false} {23 {23 点}  false} {24 {24 点}  false} {25 {25 点}  false} {26 {26 点}  false} {27 {27 点}  false} {28 {28 点}  false} {29 {29 点}  false} {30 {30 点}  false}] 
-Region={Blame 正文} Name=typeface.blame.family Label={{{Blame 正文}字体}} Caption={{{Blame 正文}字体}} InputKey=settings/typeface.blame.family Lifetime=run:1 Placeholder={默认字体} Kind=1 
-AccessibleLabel={{Blame 正文}字号} · {默认字号} Name=typeface.blame.size Label={{{Blame 正文}字号}} Caption={{默认字号}} Value=0 Kind=4 Options=[{0 {默认字号}  false} {9 {9 点}  false} {10 {10 点}  false} {11 {11 点}  false} {12 {12 点}  false} {13 {13 点}  false} {14 {14 点}  false} {15 {15 点}  false} {16 {16 点}  false} {17 {17 点}  false} {18 {18 点}  false} {19 {19 点}  false} {20 {20 点}  false} {21 {21 点}  false} {22 {22 点}  false} {23 {23 点}  false} {24 {24 点}  false} {25 {25 点}  false} {26 {26 点}  false} {27 {27 点}  false} {28 {28 点}  false} {29 {29 点}  false} {30 {30 点}  false}] 
-Name=tabWidth Label={Tab 宽度} Caption={Tab 宽度} InputKey=settings/tabWidth Lifetime=run:1 Kind=2 NumberValue=4 Low=1 High=16 NumberKey=<Tab 宽度> NumberState={{true 4 true} {0 0 false false}} 
-Name=diffContext Label={新页 Diff 上下文} Caption={{全文}} Value=full Header={差异显示} Kind=4 Options=[{0 {0 行}  false} {3 {3 行}  false} {5 {5 行}  false} {10 {10 行}  false} {20 {20 行}  false} {50 {50 行}  false} {100 {100 行}  false} {full {全文}  false}] 
-Name=showWhitespace Label={不可见字符} Caption={新页显示} Value=false Kind=3 
-Name=columns Label={新页 Diff} Caption={} Value=2 Kind=5 Options=[{2 {双栏}  false} {1 {单栏}  false}] 
-Name=diffMarkerPosition Label={Diff 增删标记位置} Caption={} Value=fixed Kind=5 Options=[{fixed {固定栏}  false} {native {原生行首}  false}] 
-Name=diffWrap Label={} Caption={新页 Diff 自动换行} Value=false Header={自动换行} Kind=3 
-Name=sourceWrap Label={} Caption={新页源码自动换行} Value=false Kind=3 
-Name=blameWrap Label={} Caption={Blame 自动换行} Value=false Kind=3 
-Name=searchContextWrap Label={} Caption={搜索上下文自动换行} Value=false Kind=3 
-Name=markdownCodeWrap Label={} Caption={Markdown 代码块自动换行} Value=false Kind=3 
-Name=commandOutputWrap Label={} Caption={命令结果自动换行} Value=false Kind=3 
-Name=gitExecutable Label={可执行文件} Caption={Git 可执行文件} Value=bin/git InputKey=settings/git-executable Lifetime=run:1 Placeholder={默认：PATH 中的 git} Header={本地 Git} Kind=1 Invalid=true 
-Name=recordOperations Label={} Caption={记录操作历史} Value=true Kind=3 Standalone=true 
-Name=logLevel Label={日志级别} Caption={DEBUG} Value=debug Header={诊断日志} Kind=4 Fill=true Options=[{off OFF  false} {error ERROR  false} {warn WARN  false} {info INFO  false} {debug DEBUG  false}] 
-Name=logSave Label={} Caption={保存日志到磁盘} Value=true Kind=3 
-Name=logCaptureGit Label={} Caption={记录 Git 命令和输出} Value=false Tooltip={仅 Debug 生效；可能包含路径、搜索词、作者和文件内容，不记录环境变量} Kind=3 
-Name=logFileMiB Label={单文件大小} Caption={1 MiB} Value=1 Kind=4 Fill=true Options=[{1 1 MiB  false} {2 2 MiB  false} {4 4 MiB  false} {8 8 MiB  false}] 
-Name=logFiles Label={保留文件数} Caption={保留文件数} InputKey=settings/logFiles Lifetime=run:1 Kind=2 NumberValue=3 Low=1 High=8 NumberKey=<保留文件数> NumberState={{true 3 true} {0 0 false false}} 
-Name=logDays Label={保留天数} Caption={{不限天数}} Value=0 Kind=4 Fill=true Options=[{1 1  false} {3 3  false} {7 7  false} {14 14  false} {30 30  false} {90 90  false} {0 {不限天数}  false}] 
-Name=logOutputKiB Label={单次输出上限} Caption={64 KiB} Value=64 Tooltip={每个输入/输出流实际上限 64 KiB；也受轮转大小限制，截断会明确标记} Kind=4 Fill=true Options=[{8 8 KiB  false} {32 32 KiB  false} {64 64 KiB  false} {128 128 KiB  false} {256 256 KiB  true} {1024 1024 KiB  true}] 
+Category=general Name=language Label={语言 / Language} Caption={} Value=zh-Hans Header={界面外观} Kind=5 Options=[{zh-Hans 简体中文  false} {en English  false}]
+Category=general Name=theme Label={主题} Caption=GitWeb Value=gitweb Kind=6 Options=[{gitweb GitWeb  false} {ocean Ocean  false}]
+Category=connection Name=automationEnabled Label={本机 CLI 连接} Caption={启用 xggitctl} Value=false Kind=3
+Category=connection Name=cliUsageRecording Label={使用记录} Caption={记录 xggitctl 调用} Value=false Kind=3
+Category=connection Name=cliFeedback Label={主动反馈} Caption={接收 AI 主动反馈} Value=false Kind=3
+Category=general Name=activityMotion Label={活动光点动画} Caption={启用动画} Value=true Kind=3
+Category=general Name=toolbarSlots Label={标题栏快捷入口数} Caption={3} Value=3 Kind=4 Options=[{0 0  false} {1 1  false} {2 2  false} {3 3  false} {4 4  false} {5 5  false}]
+Category=general Name=autoUpdateChecks Label={检查方式} Caption={自动检查更新} Value=true Header={更新检查} Kind=3
+Category=general Name=autoUpdateCheckIntervalHours Label={自动检查更新间隔} Caption={{1 小时}} Value=1 Kind=4 Options=[{1 {1 小时}  false} {6 {6 小时}  false} {12 {12 小时}  false} {24 {24 小时}  false} {48 {48 小时}  false} {168 {7 天}  false}]
+Category=list-hover HoverGroup=reading Name=historyRowHover Label={} Caption={提交历史} Value=true Kind=3 Standalone=true
+Category=list-hover HoverGroup=reading Name=filesRowHover Label={} Caption={文件列表} Value=true Kind=3 Standalone=true
+Category=list-hover HoverGroup=navigation Name=sidebarRowHover Label={} Caption={仓库侧栏} Value=true Kind=3 Standalone=true
+Category=list-hover HoverGroup=reading Name=searchRowHover Label={} Caption={搜索结果} Value=true Kind=3 Standalone=true
+Category=list-hover HoverGroup=reading Name=blameRowHover Label={} Caption={Blame 列表} Value=true Kind=3 Standalone=true
+Category=list-hover HoverGroup=reading Name=todoRowHover Label={} Caption={Todo 列表} Value=true Kind=3 Standalone=true
+Category=list-hover HoverGroup=navigation Name=navigatorRowHover Label={} Caption={快速跳转} Value=true Kind=3 Standalone=true
+Category=list-hover HoverGroup=navigation Name=versionFilesRowHover Label={} Caption={版本文件} Value=true Kind=3 Standalone=true
+Category=list-hover HoverGroup=management Name=repositoriesRowHover Label={} Caption={仓库管理} Value=true Kind=3 Standalone=true
+Category=list-hover HoverGroup=management Name=operationsRowHover Label={} Caption={操作历史} Value=true Kind=3 Standalone=true
+Category=list-hover HoverGroup=management Name=diagnosticsRowHover Label={} Caption={诊断日志} Value=true Kind=3 Standalone=true
+Category=list-hover HoverGroup=navigation Name=searchRecordsRowHover Label={} Caption={搜索记录与收藏} Value=true Kind=3 Standalone=true
+Category=list-hover HoverGroup=navigation Name=recentRowHover Label={} Caption={最近浏览} Value=true Kind=3 Standalone=true
+Category=list-hover HoverGroup=management Name=commandLibraryRowHover Label={} Caption={命令库} Value=true Kind=3 Standalone=true
+Category=list-hover HoverGroup=management Name=draftsRowHover Label={} Caption={草稿列表} Value=true Kind=3 Standalone=true
+Category=list-hover HoverGroup=management Name=settingsResultsRowHover Label={} Caption={设置搜索结果} Value=true Kind=3 Standalone=true
+Category=reading Name=hoverModifier Label={提交悬停预览} Caption={直接显示} Value=always Tooltip={普通按钮和完整文本提示直接显示；此设置仅控制提交与引用的丰富预览} Header={提交与分支} Kind=4 Options=[{always {直接显示}  false} {shift {按住 Shift}  false} {alt {按住 Option / Alt}  false}]
+Category=reading Name=avatarSource Label={作者头像} Caption={本地图片} Value=local Tooltip={Gravatar 会收到作者邮箱的哈希；代码托管平台会收到作者邮箱。其他选项不联网} Kind=4 Options=[{none {不显示}  false} {letters {姓名缩写}  false} {local {本地图片}  false} {gravatar {Gravatar}  false} {platform {代码托管平台}  false}]
+Category=reading AccessibleLabel={头像形状} · {圆角方形} Name=avatarShape Label={头像形状} Caption={圆角方形} Value=rounded Kind=4 Inline=true Options=[{rounded {圆角方形}  false} {circle {圆形}  false}]
+Category=reading Name=avatarDirectory Label={头像文件夹} Caption={头像文件夹} Value=faces InputKey=settings/avatar-directory Lifetime=run:1 Placeholder={文件夹的绝对路径} Tooltip={请填写头像文件夹的绝对路径} Kind=1 Invalid=true
+Category=reading Name=hashLength Label={短 hash 长度} Caption={短 hash 长度} InputKey=settings/hashLength Lifetime=run:1 Kind=2 NumberValue=9 Low=7 High=64 NumberKey=<短 hash 长度> NumberState={{true 9 true} {0 0 false false}}
+Category=reading Name=graphLaneSpacing Label={分支图横向间距} Caption={分支图横向间距} InputKey=settings/graphLaneSpacing Lifetime=run:1 Kind=2 NumberValue=24 Low=16 High=48 NumberKey=graph-lane-spacing NumberState={{true 24 true} {0 0 false false}}
+Category=repository Name=historyBatch Label={每批加载提交数} Caption={{全部}} Value=0 Kind=4 Fill=true Options=[{100 100  false} {200 200  false} {500 500  false} {1000 1000  false} {0 {全部}  false}]
+Category=repository Name=autoHistoryLimit Label={自动加载全部的上限} Caption={自动加载提交上限} Value=x Selected=100000 InputKey=settings/auto-limit Lifetime=run:1 Tooltip={当前筛选结果不超过此数量时自动加载全部；超过时按每批数量读取} Kind=7 Invalid=true Options=[{{关闭} {关闭}  false} {10000 10000  false} {50000 50000  false} {100000 100000  false} {500000 500000  false} {{无限} {无限}  false}]
+Category=reading Name=font Label={代码字体} Caption={代码字体} Value=monospace InputKey=settings/font Lifetime=run:1 Header={字体与排版} Kind=1
+Category=reading Name=fontSize Label={字号} Caption={字号} InputKey=settings/fontSize Lifetime=run:1 Tooltip={请输入 9 到 30 之间的数字} Kind=2 Invalid=true NumberValue=13 Low=9 High=30 NumberKey=font-size NumberState={{false x true} {0 0 false false}}
+Category=typefaces Region={标题栏与标签} Name=typeface.chrome.family Label={{{标题栏与标签}字体}} Caption={{{标题栏与标签}字体}} InputKey=settings/typeface.chrome.family Lifetime=run:1 Placeholder={默认字体} Kind=1
+Category=typefaces AccessibleLabel={{标题栏与标签}字号} · {默认字号} Name=typeface.chrome.size Label={{{标题栏与标签}字号}} Caption={{默认字号}} Value=0 Kind=4 Options=[{0 {默认字号}  false} {9 {9 点}  false} {10 {10 点}  false} {11 {11 点}  false} {12 {12 点}  false} {13 {13 点}  false} {14 {14 点}  false} {15 {15 点}  false} {16 {16 点}  false} {17 {17 点}  false} {18 {18 点}  false} {19 {19 点}  false} {20 {20 点}  false} {21 {21 点}  false} {22 {22 点}  false} {23 {23 点}  false} {24 {24 点}  false} {25 {25 点}  false} {26 {26 点}  false} {27 {27 点}  false} {28 {28 点}  false} {29 {29 点}  false} {30 {30 点}  false}]
+Category=typefaces Region={左侧栏} Name=typeface.sidebar.family Label={{{左侧栏}字体}} Caption={{{左侧栏}字体}} InputKey=settings/typeface.sidebar.family Lifetime=run:1 Placeholder={默认字体} Kind=1
+Category=typefaces AccessibleLabel={{左侧栏}字号} · {默认字号} Name=typeface.sidebar.size Label={{{左侧栏}字号}} Caption={{默认字号}} Value=0 Kind=4 Options=[{0 {默认字号}  false} {9 {9 点}  false} {10 {10 点}  false} {11 {11 点}  false} {12 {12 点}  false} {13 {13 点}  false} {14 {14 点}  false} {15 {15 点}  false} {16 {16 点}  false} {17 {17 点}  false} {18 {18 点}  false} {19 {19 点}  false} {20 {20 点}  false} {21 {21 点}  false} {22 {22 点}  false} {23 {23 点}  false} {24 {24 点}  false} {25 {25 点}  false} {26 {26 点}  false} {27 {27 点}  false} {28 {28 点}  false} {29 {29 点}  false} {30 {30 点}  false}]
+Category=typefaces Region={提交列表} Name=typeface.history.family Label={{{提交列表}字体}} Caption={{{提交列表}字体}} InputKey=settings/typeface.history.family Lifetime=run:1 Placeholder={默认字体} Kind=1
+Category=typefaces AccessibleLabel={{提交列表}字号} · {默认字号} Name=typeface.history.size Label={{{提交列表}字号}} Caption={{默认字号}} Value=0 Kind=4 Options=[{0 {默认字号}  false} {9 {9 点}  false} {10 {10 点}  false} {11 {11 点}  false} {12 {12 点}  false} {13 {13 点}  false} {14 {14 点}  false} {15 {15 点}  false} {16 {16 点}  false} {17 {17 点}  false} {18 {18 点}  false} {19 {19 点}  false} {20 {20 点}  false} {21 {21 点}  false} {22 {22 点}  false} {23 {23 点}  false} {24 {24 点}  false} {25 {25 点}  false} {26 {26 点}  false} {27 {27 点}  false} {28 {28 点}  false} {29 {29 点}  false} {30 {30 点}  false}]
+Category=typefaces Region={文件列表} Name=typeface.files.family Label={{{文件列表}字体}} Caption={{{文件列表}字体}} InputKey=settings/typeface.files.family Lifetime=run:1 Placeholder={默认字体} Kind=1
+Category=typefaces AccessibleLabel={{文件列表}字号} · {默认字号} Name=typeface.files.size Label={{{文件列表}字号}} Caption={{默认字号}} Value=0 Kind=4 Options=[{0 {默认字号}  false} {9 {9 点}  false} {10 {10 点}  false} {11 {11 点}  false} {12 {12 点}  false} {13 {13 点}  false} {14 {14 点}  false} {15 {15 点}  false} {16 {16 点}  false} {17 {17 点}  false} {18 {18 点}  false} {19 {19 点}  false} {20 {20 点}  false} {21 {21 点}  false} {22 {22 点}  false} {23 {23 点}  false} {24 {24 点}  false} {25 {25 点}  false} {26 {26 点}  false} {27 {27 点}  false} {28 {28 点}  false} {29 {29 点}  false} {30 {30 点}  false}]
+Category=typefaces Region={提交详情} Name=typeface.detail.family Label={{{提交详情}字体}} Caption={{{提交详情}字体}} InputKey=settings/typeface.detail.family Lifetime=run:1 Placeholder={默认字体} Kind=1
+Category=typefaces AccessibleLabel={{提交详情}字号} · {默认字号} Name=typeface.detail.size Label={{{提交详情}字号}} Caption={{默认字号}} Value=0 Kind=4 Options=[{0 {默认字号}  false} {9 {9 点}  false} {10 {10 点}  false} {11 {11 点}  false} {12 {12 点}  false} {13 {13 点}  false} {14 {14 点}  false} {15 {15 点}  false} {16 {16 点}  false} {17 {17 点}  false} {18 {18 点}  false} {19 {19 点}  false} {20 {20 点}  false} {21 {21 点}  false} {22 {22 点}  false} {23 {23 点}  false} {24 {24 点}  false} {25 {25 点}  false} {26 {26 点}  false} {27 {27 点}  false} {28 {28 点}  false} {29 {29 点}  false} {30 {30 点}  false}]
+Category=typefaces Region={Diff 正文} Name=typeface.diff.family Label={{{Diff 正文}字体}} Caption={{{Diff 正文}字体}} InputKey=settings/typeface.diff.family Lifetime=run:1 Placeholder={默认字体} Kind=1
+Category=typefaces AccessibleLabel={{Diff 正文}字号} · {12 点} Name=typeface.diff.size Label={{{Diff 正文}字号}} Caption={{12 点}} Value=12 Kind=4 Options=[{0 {默认字号}  false} {9 {9 点}  false} {10 {10 点}  false} {11 {11 点}  false} {12 {12 点}  false} {13 {13 点}  false} {14 {14 点}  false} {15 {15 点}  false} {16 {16 点}  false} {17 {17 点}  false} {18 {18 点}  false} {19 {19 点}  false} {20 {20 点}  false} {21 {21 点}  false} {22 {22 点}  false} {23 {23 点}  false} {24 {24 点}  false} {25 {25 点}  false} {26 {26 点}  false} {27 {27 点}  false} {28 {28 点}  false} {29 {29 点}  false} {30 {30 点}  false}]
+Category=typefaces Region={源码正文} Name=typeface.source.family Label={{{源码正文}字体}} Caption={{{源码正文}字体}} InputKey=settings/typeface.source.family Lifetime=run:1 Placeholder={默认字体} Kind=1
+Category=typefaces AccessibleLabel={{源码正文}字号} · {默认字号} Name=typeface.source.size Label={{{源码正文}字号}} Caption={{默认字号}} Value=0 Kind=4 Options=[{0 {默认字号}  false} {9 {9 点}  false} {10 {10 点}  false} {11 {11 点}  false} {12 {12 点}  false} {13 {13 点}  false} {14 {14 点}  false} {15 {15 点}  false} {16 {16 点}  false} {17 {17 点}  false} {18 {18 点}  false} {19 {19 点}  false} {20 {20 点}  false} {21 {21 点}  false} {22 {22 点}  false} {23 {23 点}  false} {24 {24 点}  false} {25 {25 点}  false} {26 {26 点}  false} {27 {27 点}  false} {28 {28 点}  false} {29 {29 点}  false} {30 {30 点}  false}]
+Category=typefaces Region={Blame 正文} Name=typeface.blame.family Label={{{Blame 正文}字体}} Caption={{{Blame 正文}字体}} InputKey=settings/typeface.blame.family Lifetime=run:1 Placeholder={默认字体} Kind=1
+Category=typefaces AccessibleLabel={{Blame 正文}字号} · {默认字号} Name=typeface.blame.size Label={{{Blame 正文}字号}} Caption={{默认字号}} Value=0 Kind=4 Options=[{0 {默认字号}  false} {9 {9 点}  false} {10 {10 点}  false} {11 {11 点}  false} {12 {12 点}  false} {13 {13 点}  false} {14 {14 点}  false} {15 {15 点}  false} {16 {16 点}  false} {17 {17 点}  false} {18 {18 点}  false} {19 {19 点}  false} {20 {20 点}  false} {21 {21 点}  false} {22 {22 点}  false} {23 {23 点}  false} {24 {24 点}  false} {25 {25 点}  false} {26 {26 点}  false} {27 {27 点}  false} {28 {28 点}  false} {29 {29 点}  false} {30 {30 点}  false}]
+Category=reading Name=tabWidth Label={Tab 宽度} Caption={Tab 宽度} InputKey=settings/tabWidth Lifetime=run:1 Kind=2 NumberValue=4 Low=1 High=16 NumberKey=<Tab 宽度> NumberState={{true 4 true} {0 0 false false}}
+Category=reading Name=diffContext Label={新页 Diff 上下文} Caption={{全文}} Value=full Header={差异显示} Kind=4 Options=[{0 {0 行}  false} {3 {3 行}  false} {5 {5 行}  false} {10 {10 行}  false} {20 {20 行}  false} {50 {50 行}  false} {100 {100 行}  false} {full {全文}  false}]
+Category=reading Name=showWhitespace Label={不可见字符} Caption={新页显示} Value=false Kind=3
+Category=reading Name=columns Label={新页 Diff} Caption={} Value=2 Kind=5 Options=[{2 {双栏}  false} {1 {单栏}  false}]
+Category=reading Name=diffMarkerPosition Label={Diff 增删标记位置} Caption={} Value=fixed Kind=5 Options=[{fixed {固定栏}  false} {native {原生行首}  false}]
+Category=reading WrapGroup=true Name=diffWrap Label={} Caption={新页 Diff 自动换行} Value=false Header={自动换行} Kind=3
+Category=reading WrapGroup=true Name=sourceWrap Label={} Caption={新页源码自动换行} Value=false Kind=3
+Category=reading WrapGroup=true Name=blameWrap Label={} Caption={Blame 自动换行} Value=false Kind=3
+Category=reading WrapGroup=true Name=searchContextWrap Label={} Caption={搜索上下文自动换行} Value=false Kind=3
+Category=reading WrapGroup=true Name=markdownCodeWrap Label={} Caption={Markdown 代码块自动换行} Value=false Kind=3
+Category=reading WrapGroup=true Name=commandOutputWrap Label={} Caption={命令结果自动换行} Value=false Kind=3
+Category=repository Name=gitExecutable Label={可执行文件} Caption={Git 可执行文件} Value=bin/git InputKey=settings/git-executable Lifetime=run:1 Placeholder={默认：PATH 中的 git} Header={本地 Git} Kind=1 Invalid=true
+Category=diagnostics Name=recordOperations Label={} Caption={记录操作历史} Value=true Kind=3 Standalone=true
+Category=diagnostics Name=logLevel Label={日志级别} Caption={DEBUG} Value=debug Header={诊断日志} Kind=4 Fill=true Options=[{off OFF  false} {error ERROR  false} {warn WARN  false} {info INFO  false} {debug DEBUG  false}]
+Category=diagnostics Name=logSave Label={} Caption={保存日志到磁盘} Value=true Kind=3
+Category=diagnostics Name=logCaptureGit Label={} Caption={记录 Git 命令和输出} Value=false Tooltip={仅 Debug 生效；可能包含路径、搜索词、作者和文件内容，不记录环境变量} Kind=3
+Category=diagnostics Name=logFileMiB Label={单文件大小} Caption={1 MiB} Value=1 Kind=4 Fill=true Options=[{1 1 MiB  false} {2 2 MiB  false} {4 4 MiB  false} {8 8 MiB  false}]
+Category=diagnostics Name=logFiles Label={保留文件数} Caption={保留文件数} InputKey=settings/logFiles Lifetime=run:1 Kind=2 NumberValue=3 Low=1 High=8 NumberKey=<保留文件数> NumberState={{true 3 true} {0 0 false false}}
+Category=diagnostics Name=logDays Label={保留天数} Caption={{不限天数}} Value=0 Kind=4 Fill=true Options=[{1 1  false} {3 3  false} {7 7  false} {14 14  false} {30 30  false} {90 90  false} {0 {不限天数}  false}]
+Category=diagnostics Name=logOutputKiB Label={单次输出上限} Caption={64 KiB} Value=64 Tooltip={每个输入/输出流实际上限 64 KiB；也受轮转大小限制，截断会明确标记} Kind=4 Fill=true Options=[{8 8 KiB  false} {32 32 KiB  false} {64 64 KiB  false} {128 128 KiB  false} {256 256 KiB  true} {1024 1024 KiB  true}]

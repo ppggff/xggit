@@ -14,7 +14,7 @@ import (
 type connectionSettings struct{ a *App }
 
 func (s connectionSettings) Git() string                           { return s.a.prefs.GitExecutable }
-func (s connectionSettings) Key() string                           { return cmdkernel.Key(s.a.prefs.Form()) }
+func (s connectionSettings) Key() string                           { return cmdkernel.Key(s.a.prefs.Values().Form()) }
 func (s connectionSettings) Servers() map[string]gitread.SSHConfig { return s.a.prefs.SSHProfiles }
 
 func (s connectionSettings) Form() connections.SettingsForm {
@@ -40,7 +40,7 @@ func (s connectionSettings) write(candidate prefs) (connections.Written, error) 
 	if err := s.a.persistPrefs(candidate); err != nil {
 		return connections.Written{}, err
 	}
-	return connections.Written{Key: cmdkernel.Key(candidate.Form()), Install: func() { s.a.installPreferences(candidate) }}, nil
+	return connections.Written{Key: cmdkernel.Key(candidate.Values().Form()), Install: func() { s.a.installPreferences(candidate) }}, nil
 }
 
 // Pending captures the same settings that the user submitted. The connection
@@ -52,11 +52,9 @@ func (s connectionSettings) Pending() (connections.Change, error) {
 		return connections.Change{}, err
 	}
 	return connections.SubmittedSettings(form, connections.SettingsInstall{
-		Current: func() preferences.Values { return a.prefs.Values },
+		Current: func() preferences.Values { return a.prefs.Values() },
 		Write: func(values preferences.Values) (connections.Written, error) {
-			candidate := a.prefs
-			candidate.Values = values
-			return s.write(candidate)
+			return s.write(a.prefs.WithValues(values))
 		},
 		Form: s.Form,
 		PrepareReading: func() {

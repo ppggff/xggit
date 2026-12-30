@@ -72,7 +72,7 @@ func settingsUISource(r *Report, rel string, file *ast.File) {
 			issue("UI retains global authority")
 		}
 		if fn != nil && fn.Name.IsExported() {
-			contracts := map[string][2][]string{"Categories": {{}, {"[]Choice"}}, "NormalizeCategory": {{"string"}, {"string"}}, "FieldCategory": {{"string"}, {"string"}}, "New": {{"Values", "[]Field", "map[string]string"}, {"Snapshot"}}, "Values": {{}, {"Values"}}, "Fields": {{}, {"[]Field"}}, "Text": {{"string"}, {"string"}}}
+			contracts := map[string][2][]string{"Categories": {{}, {"[]Choice"}}, "NormalizeCategory": {{"string"}, {"string"}}, "New": {{"Values", "[]Field", "map[string]string"}, {"Snapshot"}}, "Values": {{}, {"Values"}}, "Fields": {{}, {"[]Field"}}, "Text": {{"string"}, {"string"}}}
 			if view {
 				contracts = map[string][2][]string{"New": {{}, {"*Runtime"}}, "Render": {{"*ui.Context", "settingsview.Snapshot"}, {"Report"}}, "Reading": {{}, {"string", "settingsview.Reading", "bool"}}, "Content": {{"*ui.Context", "settingsview.Snapshot", "float32"}, {"Report"}}}
 			}

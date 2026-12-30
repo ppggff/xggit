@@ -79,7 +79,7 @@ func (c *Engine) Window(h Host, in WindowInput) settingsview.Snapshot {
 		v.UpdateCheckLabel = t("正在检查更新…")
 	}
 	_, v.AutoLimitValid = parseLimit(s.limit, t)
-	l := &list{h: h, s: s, text: t}
+	l := &list{h: h, s: s, text: t, fields: make([]settingsview.Field, 0, len(catalog.visible))}
 	l.general(h.Store().Values(), in.Themes)
 	l.hovers()
 	l.commits(v.AutoLimitValid)
@@ -169,7 +169,7 @@ func invalid(fields []settingsview.Field, t func(string) string) (name, message 
 		}
 		name = field.Name
 		for _, category := range settingsview.Categories() {
-			if settingsview.FieldCategory(name) == category.Value {
+			if field.Category == category.Value {
 				message = t(category.Label) + " › " + field.Label
 				break
 			}
@@ -200,7 +200,7 @@ func option(value, label string) settingsview.Choice {
 
 // add gives the field for what still has to be set. The next one moves it.
 func (l *list) add(name, label, value, caption string, kind settingsview.Kind) *settingsview.Field {
-	l.fields = append(l.fields, settingsview.Field{Name: name, Label: l.text(label), Value: value, Caption: l.text(caption), Kind: kind})
+	l.fields = append(l.fields, settingsview.Field{Name: name, Category: catalog.byName[name].category, Label: l.text(label), Value: value, Caption: l.text(caption), Kind: kind})
 	return &l.fields[len(l.fields)-1]
 }
 
@@ -212,6 +212,13 @@ func (l *list) typed(name, label, key, value, caption string) *settingsview.Fiel
 
 func (l *list) toggle(name, label, caption string, value bool) *settingsview.Field {
 	return l.add(name, label, strconv.FormatBool(value), caption, settingsview.Toggle)
+}
+
+func (l *list) check(name string, used *preferences.Values) *settingsview.Field {
+	d := catalog.byName[name].toggle
+	f := l.toggle(name, d.label, d.caption, d.value(&l.s.form, used))
+	f.WrapGroup = d.wrap
+	return f
 }
 
 func (l *list) menu(name, label, value, caption string, options []settingsview.Choice) *settingsview.Field {
@@ -229,8 +236,9 @@ func (l *list) counts(name, label string, value int, numbers []int, caption func
 	return l.menu(name, label, strconv.Itoa(value), caption(value), options)
 }
 
-func (l *list) number(name, label string) {
-	n, _ := numberField(name, l.s.form, l.h.Text)
+func (l *list) number(name string) {
+	n := catalog.byName[name].number.current(l.s.form, l.h.Text)
+	label := n.label
 	typed, ok := l.s.numbers[n.key]
 	if !ok {
 		typed = n.shown()
@@ -256,7 +264,7 @@ func (l *list) general(used preferences.Values, themes []Theme) {
 	t, form := l.text, l.s.form
 	f := l.add("language", "语言 / Language", form.Language, "", settingsview.Segmented)
 	f.Header = t("界面外观")
-	f.Options = []settingsview.Choice{option("zh-Hans", "简体中文"), option("en", "English")}
+	f.Options = languages.options(nil)
 	f = l.add("theme", "主题", form.Theme, colors.Label(form.Theme), settingsview.Theme)
 	for _, theme := range themes {
 		f.Options = append(f.Options, option(theme.ID, theme.Name))
@@ -264,12 +272,14 @@ func (l *list) general(used preferences.Values, themes []Theme) {
 			f.Caption = theme.Name
 		}
 	}
-	l.toggle("automationEnabled", "本机 CLI 连接", "启用 xggitctl", chosen(form.AutomationEnabled, used.AutomationEnabled))
-	l.toggle("cliUsageRecording", "使用记录", "记录 xggitctl 调用", chosen(form.CLIUsageRecording, used.CLIUsageRecording))
-	l.toggle("cliFeedback", "主动反馈", "接收 AI 主动反馈", chosen(form.CLIFeedback, used.CLIFeedback))
-	l.toggle("activityMotion", "活动光点动画", "启用动画", chosen(form.ActivityMotion, !used.ActivityMotionDisabled))
+	l.check("automationEnabled", &used)
+	installed := preferences.ConnectionSwitches(&used.OptIns)
+	for i, opt := range preferences.ConnectionSwitches(&form.AppOptIns) {
+		l.toggle(opt.Field, opt.Label, opt.Caption, chosen(*opt.Value, *installed[i].Value))
+	}
+	l.check("activityMotion", &used)
 	l.counts("toolbarSlots", "标题栏快捷入口数", chosen(form.ToolbarSlots, used.ToolbarSlots), slotCounts, strconv.Itoa)
-	l.toggle("autoUpdateChecks", "检查方式", "自动检查更新", chosen(form.AutoUpdateChecks, !used.AutoUpdateChecksDisabled)).Header = t("更新检查")
+	l.check("autoUpdateChecks", &used).Header = t("更新检查")
 	interval := form.AutoUpdateCheckIntervalHours
 	if interval == 0 {
 		interval = used.AutoUpdateCheckIntervalHours
@@ -287,28 +297,25 @@ func (l *list) general(used preferences.Values, themes []Theme) {
 
 func (l *list) hovers() {
 	for _, o := range preferences.ListHovers {
-		l.toggle(o.Field, "", o.Label, !slices.Contains(l.s.form.ListHoverDisabled, o.List)).Standalone = true
+		f := l.toggle(o.Field, "", o.Label, !slices.Contains(l.s.form.ListHoverDisabled, o.List))
+		f.Standalone, f.HoverGroup = true, o.Group
 	}
 }
 
 func (l *list) commits(validLimit bool) {
 	t, form := l.text, l.s.form
-	labels := map[string]string{"always": "直接显示", "shift": "按住 Shift", "alt": "按住 Option / Alt"}
-	var options []settingsview.Choice
-	for _, key := range modifiers {
-		options = append(options, option(key, t(labels[key])))
-	}
 	held := preferences.Modifier(form.HoverModifier)
-	f := l.menu("hoverModifier", "提交悬停预览", held, labels[held], options)
+	f := l.menu("hoverModifier", "提交悬停预览", held, modifiers.label(held), modifiers.options(t))
 	f.Header, f.Tooltip = t("提交与分支"), t("普通按钮和完整文本提示直接显示；此设置仅控制提交与引用的丰富预览")
 	for _, f := range avatarFields(form.Avatars(), t) {
+		f.Category = catalog.byName[f.Name].category
 		if f.InputKey != "" {
 			f.Lifetime = l.s.Lifetime(l.h.Run())
 		}
 		l.fields = append(l.fields, f)
 	}
-	l.number("hashLength", "短 hash 长度")
-	l.number("graphLaneSpacing", "分支图横向间距")
+	l.number("hashLength")
+	l.number("graphLaneSpacing")
 	l.counts("historyBatch", "每批加载提交数", form.HistoryBatch, batches, func(n int) string {
 		if n == 0 {
 			return t("全部")
@@ -326,7 +333,7 @@ func (l *list) commits(validLimit bool) {
 func (l *list) fonts() {
 	t, form := l.text, l.s.form
 	l.typed("font", "代码字体", "settings/font", form.Font, "代码字体").Header = t("字体与排版")
-	l.number("fontSize", "字号")
+	l.number("fontSize")
 	sizes := []int{0}
 	for size := 9; size <= 30; size++ {
 		sizes = append(sizes, size)
@@ -344,7 +351,7 @@ func (l *list) fonts() {
 		name := fmt.Sprintf(t("%s字号"), label)
 		l.counts(key+".size", name, value.Size, sizes, points).AccessibleLabel = name + " · " + points(value.Size)
 	}
-	l.number("tabWidth", "Tab 宽度")
+	l.number("tabWidth")
 }
 
 func (l *list) diffs() {
@@ -361,21 +368,22 @@ func (l *list) diffs() {
 	}
 	context := preferences.DiffContext(form.DiffContext)
 	l.menu("diffContext", "新页 Diff 上下文", context, lines(context), options).Header = t("差异显示")
-	l.toggle("showWhitespace", "不可见字符", "新页显示", form.ShowWhitespace)
-	l.add("columns", "新页 Diff", strconv.Itoa(2-form.Layout), "", settingsview.Segmented).Options = []settingsview.Choice{option("2", t("双栏")), option("1", t("单栏"))}
-	l.add("diffMarkerPosition", "Diff 增删标记位置", preferences.Markers(form.DiffMarkerPosition), "", settingsview.Segmented).Options = []settingsview.Choice{option(preferences.MarkersFixed, t("固定栏")), option(preferences.MarkersNative, t("原生行首"))}
-	l.toggle("diffWrap", "", "新页 Diff 自动换行", form.Wrap).Header = t("自动换行")
-	l.toggle("sourceWrap", "", "新页源码自动换行", preferences.SourceWraps(form.Wrap, form.SourceWrap))
-	l.toggle("blameWrap", "", "Blame 自动换行", form.BlameWrap)
-	l.toggle("searchContextWrap", "", "搜索上下文自动换行", form.SearchContextWrap)
-	l.toggle("markdownCodeWrap", "", "Markdown 代码块自动换行", form.MarkdownCodeWrap)
-	l.toggle("commandOutputWrap", "", "命令结果自动换行", form.CommandOutputWrap)
+	l.check("showWhitespace", nil)
+	l.add("columns", "新页 Diff", strconv.Itoa(2-form.Layout), "", settingsview.Segmented).Options = columns.options(t)
+	l.add("diffMarkerPosition", "Diff 增删标记位置", preferences.Markers(form.DiffMarkerPosition), "", settingsview.Segmented).Options = markers.options(t)
+	for i, name := range catalog.wraps {
+		f := l.check(name, nil)
+		if i == 0 {
+			f.Header = t("自动换行")
+		}
+	}
+
 }
 
 func (l *list) repository() {
 	f := l.typed("gitExecutable", "可执行文件", "settings/git-executable", l.s.form.GitExecutable, "Git 可执行文件")
 	f.Header, f.Placeholder = l.text("本地 Git"), l.text("默认：PATH 中的 git")
-	l.toggle("recordOperations", "", "记录操作历史", l.s.form.RecordOperations).Standalone = true
+	l.check("recordOperations", nil).Standalone = true
 }
 
 func (l *list) logs() {
@@ -386,11 +394,11 @@ func (l *list) logs() {
 	}
 	f := l.menu("logLevel", "日志级别", logs.Level, strings.ToUpper(logs.Level), options)
 	f.Header, f.Fill = t("诊断日志"), true
-	l.toggle("logSave", "", "保存日志到磁盘", logs.Save)
-	f = l.toggle("logCaptureGit", "", "记录 Git 命令和输出", logs.CaptureGit)
+	l.check("logSave", nil)
+	f = l.check("logCaptureGit", nil)
 	f.Disabled, f.Tooltip = logs.Level != "debug", t("仅 Debug 生效；可能包含路径、搜索词、作者和文件内容，不记录环境变量")
 	l.counts("logFileMiB", "单文件大小", logs.FileMiB, logSizes, func(n int) string { return fmt.Sprintf("%d MiB", n) }).Fill = true
-	l.number("logFiles", "保留文件数")
+	l.number("logFiles")
 	l.counts("logDays", "保留天数", logs.Days, logDays, func(n int) string {
 		if n == 0 {
 			return t("不限天数")

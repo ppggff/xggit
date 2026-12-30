@@ -7,20 +7,19 @@ import (
 
 // avatarFields are the rows for the pictures beside authors.
 func avatarFields(s avatar.Settings, text func(string) string) []settingsview.Field {
-	menu := func(name, label, value string, items ...[2]string) settingsview.Field {
-		f := settingsview.Field{Name: name, Label: text(label), Value: value, Kind: settingsview.Menu}
-		for _, item := range items {
-			f.Options = append(f.Options, settingsview.Choice{Value: item[0], Label: text(item[1])})
-			if item[0] == value {
-				f.Caption = text(item[1])
-			}
-		}
-		return f
+	menu := func(name, label, value string, items choices) settingsview.Field {
+		return settingsview.Field{Name: name, Label: text(label), Value: value, Kind: settingsview.Menu, Options: items.options(text), Caption: text(items.label(value))}
 	}
 	known := s.Known()
-	source := menu("avatarSource", "作者头像", known.Source, [2]string{avatar.None, "不显示"}, [2]string{avatar.Letters, "姓名缩写"}, [2]string{avatar.Local, "本地图片"}, [2]string{avatar.Gravatar, "Gravatar"}, [2]string{avatar.Platform, "代码托管平台"})
+	labels := map[string]string{avatar.None: "不显示", avatar.Letters: "姓名缩写", avatar.Local: "本地图片", avatar.Gravatar: "Gravatar", avatar.Platform: "代码托管平台"}
+	sources := avatar.Sources()
+	options := make(choices, len(sources))
+	for i, source := range sources {
+		options[i].value, options[i].label = source, labels[source]
+	}
+	source := menu("avatarSource", "作者头像", known.Source, options)
 	source.Tooltip = text("Gravatar 会收到作者邮箱的哈希；代码托管平台会收到作者邮箱。其他选项不联网")
-	shape := menu("avatarShape", "头像形状", known.Shape, [2]string{avatar.Rounded, "圆角方形"}, [2]string{avatar.Circle, "圆形"})
+	shape := menu("avatarShape", "头像形状", known.Shape, shapes)
 	for i := range shape.Options {
 		shape.Options[i].Disabled = known.Source == avatar.None
 	}

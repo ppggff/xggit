@@ -18,12 +18,28 @@ type Change struct {
 	Motion              bool
 }
 
-func SlotCount(n int) int { return max(0, min(5, n)) }
+const maxSlots = 5
+
+func InvalidSlotCount() error {
+	return fmt.Errorf("快捷入口数必须在 0 到 %d 之间", maxSlots)
+}
+
+func SlotCount(n int) int { return max(0, min(maxSlots, n)) }
+
+// SlotCounts is the menu and command order, including no shortcuts.
+func SlotCounts() []int {
+	counts := make([]int, maxSlots+1)
+	for n := range counts {
+		counts[n] = n
+	}
+	return counts
+}
+
 func Configure(before Configuration, change Change) (Configuration, error) {
 	after := before
 	if change.SetSlots {
-		if change.Slots < 0 || change.Slots > 5 {
-			return before, fmt.Errorf("快捷入口数必须在 0 到 5 之间")
+		if change.Slots != SlotCount(change.Slots) {
+			return before, InvalidSlotCount()
 		}
 		after.Slots = change.Slots
 	}

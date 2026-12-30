@@ -3,8 +3,48 @@ package preferencefile
 import (
 	"encoding/json"
 	"math"
+	"reflect"
 	"testing"
+
+	"xggit/internal/preferences"
+	"xggit/internal/typeface"
 )
+
+func TestSettingsGroupsLeaveOtherRecordsAlone(t *testing.T) {
+	type file = File[int, string, int, []string]
+	original := file{Sidebar: 311, History: 290, Files: 27, SidebarHidden: true, ActiveRepo: "active", RecentRepos: []string{"old"}, OpenSessions: []string{"first"}, Searches: map[string][]int{"test": {1}}, NavigatorRecent: []string{"mark"}}
+	v := preferences.Defaults()
+	v.Font, v.Theme, v.InterfaceZoom = "code", "dark", 110
+	v.Typefaces = typeface.Set{"diff": {Family: "code", Size: 16}}
+	v.GitExecutable = "/fixture/git"
+	v.ListHoverDisabled = []string{"history"}
+	for _, o := range preferences.ConnectionSwitches(&v.OptIns) {
+		*o.Value = true
+	}
+	// Every group must be copied in both directions. The shared file may
+	// contain other records between the groups, never two copies of a key.
+	f := original.WithValues(v)
+	if !reflect.DeepEqual(f.Values(), v) || !reflect.DeepEqual(f.WithValues(preferences.Values{}), original) {
+		t.Fatal("incomplete or destructive settings projection")
+	}
+	raw, err := json.Marshal(f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var back file
+	if err := json.Unmarshal(raw, &back); err != nil || !reflect.DeepEqual(f, back) {
+		t.Fatal("lost fields after encoding", err, string(raw))
+	}
+	var keys map[string]json.RawMessage
+	if err := json.Unmarshal(raw, &keys); err != nil {
+		t.Fatal(err)
+	}
+	for _, o := range preferences.ConnectionSwitches(&v.OptIns) {
+		if string(keys[o.Field]) != "true" {
+			t.Fatal("missing flat setting", o.Field)
+		}
+	}
+}
 
 func TestSeparateWorkspaceKeepsOnlyTheInMemorySessionMirror(t *testing.T) {
 	p := File[int, string, int, []string]{OpenSessions: []string{"one"}, ActiveRepo: "repo", Searches: map[string][]int{"p": {2, 3}}, RepositoryBrowserHistory: []int{7}, NavigatorRecent: []string{"last"}}

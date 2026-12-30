@@ -42,40 +42,18 @@ func DecodeThemeState(v workspacesnapshot.ThemeeditState) themeedit.State {
 
 func EncodeReadingPreferences(v preferences.Form) workspacesnapshot.AppReadingPrefs {
 	var out workspacesnapshot.AppReadingPrefs
-	out.LegacyAutomation = Copy(v.LegacyAutomation)
-	out.AutomationEnabled = Copy(v.AutomationEnabled)
-	out.CLIFeedback = Copy(v.CLIFeedback)
-	out.CLIUsageRecording = Copy(v.CLIUsageRecording)
-	out.AutomationContentRead = Copy(v.AutomationContentRead)
-	out.ActivityMotion = Copy(v.ActivityMotion)
-	out.AutoUpdateChecks = Copy(v.AutoUpdateChecks)
 	out.AutoUpdateCheckIntervalHours = v.AutoUpdateCheckIntervalHours
 	out.Typefaces = maps.Clone(v.Typefaces)
-	out.ToolbarSlots = Copy(v.ToolbarSlots)
 	out.GitExecutable = v.GitExecutable
 	out.RecordOperations = v.RecordOperations
 	out.Diagnostics = EncodeDiagnosticConfig(v.Diagnostics)
-	out.Font = v.Font
-	out.FontSize = v.FontSize
-	out.TabSize = v.TabSize
-	out.DiffContext = v.DiffContext
-	out.ShowWhitespace = v.ShowWhitespace
-	out.Wrap = v.Wrap
-	out.SourceWrap = Copy(v.SourceWrap)
-	out.BlameWrap = v.BlameWrap
-	out.SearchContextWrap = v.SearchContextWrap
-	out.MarkdownCodeWrap = v.MarkdownCodeWrap
-	out.CommandOutputWrap = v.CommandOutputWrap
-	out.Layout = v.Layout
-	out.Theme = v.Theme
-	out.HoverModifier = v.HoverModifier
-	out.AvatarSource, out.AvatarDirectory, out.AvatarShape = v.AvatarSource, v.AvatarDirectory, v.AvatarShape
-	out.DiffMarkerPosition = v.DiffMarkerPosition
+	out.AppTextSettings = v.TextSettings
+	out.AppDisplaySettings = v.DisplaySettings
+	out.AppDraftControls, out.SourceWrap = preferences.CloneChoices(v.DraftControls, v.SourceWrap)
 	if v.ListHoverDisabled != nil {
 		disabled := slices.Clone(v.ListHoverDisabled)
 		out.ListHoverDisabled = &disabled
 	}
-	out.HashLength = v.HashLength
 	out.Language = v.Language
 	out.HistoryBatch = v.HistoryBatch
 	out.AutoHistoryLimit = v.AutoHistoryLimit
@@ -85,39 +63,17 @@ func EncodeReadingPreferences(v preferences.Form) workspacesnapshot.AppReadingPr
 
 func DecodeReadingPreferences(v workspacesnapshot.AppReadingPrefs) preferences.Form {
 	var out preferences.Form
-	out.LegacyAutomation = Copy(v.LegacyAutomation)
-	out.AutomationEnabled = Copy(v.AutomationEnabled)
-	out.CLIFeedback = Copy(v.CLIFeedback)
-	out.CLIUsageRecording = Copy(v.CLIUsageRecording)
-	out.AutomationContentRead = Copy(v.AutomationContentRead)
-	out.ActivityMotion = Copy(v.ActivityMotion)
-	out.AutoUpdateChecks = Copy(v.AutoUpdateChecks)
 	out.AutoUpdateCheckIntervalHours = v.AutoUpdateCheckIntervalHours
 	out.Typefaces = maps.Clone(v.Typefaces)
-	out.ToolbarSlots = Copy(v.ToolbarSlots)
 	out.GitExecutable = v.GitExecutable
 	out.RecordOperations = v.RecordOperations
 	out.Diagnostics = DecodeDiagnosticConfig(v.Diagnostics)
-	out.Font = v.Font
-	out.FontSize = v.FontSize
-	out.TabSize = v.TabSize
-	out.DiffContext = v.DiffContext
-	out.ShowWhitespace = v.ShowWhitespace
-	out.Wrap = v.Wrap
-	out.SourceWrap = Copy(v.SourceWrap)
-	out.BlameWrap = v.BlameWrap
-	out.SearchContextWrap = v.SearchContextWrap
-	out.MarkdownCodeWrap = v.MarkdownCodeWrap
-	out.CommandOutputWrap = v.CommandOutputWrap
-	out.Layout = v.Layout
-	out.Theme = v.Theme
-	out.HoverModifier = v.HoverModifier
-	out.AvatarSource, out.AvatarDirectory, out.AvatarShape = v.AvatarSource, v.AvatarDirectory, v.AvatarShape
-	out.DiffMarkerPosition = v.DiffMarkerPosition
+	out.TextSettings = v.AppTextSettings
+	out.DisplaySettings = v.AppDisplaySettings
+	out.DraftControls, out.SourceWrap = preferences.CloneChoices(v.AppDraftControls, v.SourceWrap)
 	if v.ListHoverDisabled != nil {
 		out.ListHoverDisabled = slices.Clone(*v.ListHoverDisabled)
 	}
-	out.HashLength = v.HashLength
 	out.Language = v.Language
 	out.HistoryBatch = v.HistoryBatch
 	out.AutoHistoryLimit = v.AutoHistoryLimit
