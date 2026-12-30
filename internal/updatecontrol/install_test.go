@@ -191,6 +191,26 @@ func TestSafeCancellationNeedsAnUntouchedOrRestoredApplication(t *testing.T) {
 	}
 }
 
+func TestInstallCanceledBeforeBinding(t *testing.T) {
+	c, h := installFixture(t, updateexec.Summary{Version: "1.1.0"}, func(context.Context) error {
+		t.Fatal("an already canceled task started the download")
+		return nil
+	})
+	ctx, cancel := context.WithCancel(h.ctx)
+	cancel()
+	h.ctx = ctx
+	startInstall(t, c, h)
+	if !errors.Is(h.workErr, context.Canceled) {
+		t.Fatal("lost cancellation before binding", h.workErr)
+	}
+	h.calls = nil
+	h.publish(h)
+	wantCalls(t, h.host, "settled")
+	if _, kept := c.Available(); !kept || h.settled == nil || !h.settled.Canceled() {
+		t.Fatal("cancellation retired an unstarted offer", h.settled)
+	}
+}
+
 func TestUnsettledCancellationIsAFailure(t *testing.T) {
 	c, h := installFixture(t, updateexec.Summary{Version: "1.1.0"}, func(context.Context) error { return context.Canceled })
 	blockJournal(t, h)

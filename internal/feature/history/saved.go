@@ -25,6 +25,27 @@ type Saved struct {
 	Folds                  map[string]bool
 }
 
+// Visit carries the applied query and its window, never the current filter
+// editor, reference controls or fold choices. Its storage belongs to the
+// frozen checkpoint, just like the query in a parked window.
+type Visit struct {
+	query    gitread.Query
+	applied  *Filter
+	selected []string
+	top      string
+	count    int
+}
+
+func (v Saved) Visit() Visit {
+	return Visit{v.Query, v.AppliedFilter, v.Selected, v.TopCommit, v.LoadedCount}
+}
+
+func (v Saved) AtVisit(place Visit) Saved {
+	v.Query, v.AppliedFilter, v.Selected = place.query, place.applied, place.selected
+	v.TopCommit, v.LoadedCount = place.top, place.count
+	return v
+}
+
 type Checkpoint struct {
 	state State
 	count int

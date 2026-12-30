@@ -35,6 +35,23 @@ func metadataRunner(raw string, small bool) *Binding {
 	return binding
 }
 
+func TestMessageHistoryDiscardsPrefixOnTruncatedCommit(t *testing.T) {
+	id := strings.Repeat("a", 40)
+	record := strings.Join([]string{id, "", "author", "a@example.test", "1", "name", "1", "a@example.test", "match", ""}, "\x00")
+	q := Query{Kind: "提交信息", Text: "match", Tips: []string{id}, Limit: 1}
+	repo := &Repo{}
+	good := WithBinding(t.Context(), metadataRunner(record, true))
+	if rows, index, err := repo.MessageHistory(good, q, "", 1); err != nil || len(rows) != 1 || index.Len() != 1 {
+		t.Fatal("incomplete fixture", err)
+	}
+	for _, stamp := range []string{"prefix", ""} {
+		ctx := WithBinding(t.Context(), metadataRunner(record+id+"\x00truncated", true))
+		if rows, index, err := repo.MessageHistory(ctx, q, stamp, 1); err == nil || rows != nil || index != nil {
+			t.Fatal("partial message history escaped", stamp, rows, index, err)
+		}
+	}
+}
+
 func TestHistoryMetadataStreamMatchesFields(t *testing.T) {
 	a, b := strings.Repeat("a", 40), strings.Repeat("d", 64)
 	first := " \u2002" + a + "\t1997-01-02\t1997-03-04\t-86400\t946684800 \x00"

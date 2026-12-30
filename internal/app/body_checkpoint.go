@@ -58,6 +58,14 @@ func installBodyPage(p *page, v *savedPage) {
 }
 
 func installFileReopen(p *page, v *savedPage) {
+	resumePageContent(p, v)
+}
+
+// All page choices were installed before the repository read. Once the
+// repository is known, only the file still needs to be bound to the new
+// content. Discard any detail request from the previous reading.
+func resumePageContent(p *page, v *savedPage) {
+	p.installPendingDetail(p.detail.Clear())
 	// Blame restores its own lines through its content slot. Its
 	// path identifies the annotation target, with no file body to await.
 	if v.Kind.Traits().ReopensFile(v.CurrentPath != "") {

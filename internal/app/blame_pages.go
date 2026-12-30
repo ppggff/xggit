@@ -91,9 +91,7 @@ func (p *page) showBlame(next blame.Target, content blame.Content) {
 // awaitBlame turns a saved page into a waiting state. Page-wide values are
 // installed at once and stay editable during the read.
 func (p *page) awaitBlame(v savedPage) {
-	if p.inputsRestored {
-		applyRestoredPageInputs(p, v)
-	} else {
+	if !p.inputsRestored {
 		applyPageInputs(p, v)
 	}
 	target := blame.Target{Location: v.Path, Revision: v.SourceRev, Path: v.CurrentPath, Reveal: v.Reading == nil, Unverified: true}

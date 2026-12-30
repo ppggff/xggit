@@ -202,8 +202,9 @@ func (a *App) installRestoredPageRead(plan *pageRestoreRead, result historyread.
 	p, v := plan.page, plan.snapshot
 	p.clearPrimaryTarget()
 	p.bindPageRepository(result.Repo)
-	applyRestoredPageInputs(p, *v)
-	p.installPageState(p.WithCommit(result.Commit))
+	p.installFilesState(p.files.RebindTree(readPageFilesFields(v).Visit(), p.Mode(), p.Comparison()))
+	resumePageContent(p, v)
+	p.installPageState(p.WithCommit(result.Commit).WithNotice(v.Notice))
 	p.installDetailState(p.info.WithParts(result.StashParts))
 	plan.handoff = plan.restoredWorktree(a)
 }

@@ -7,6 +7,61 @@ import (
 	"xggit/internal/gitread"
 )
 
+// Returning to another commit on this tab must not install the file options
+// from the day that commit was visited. Exercise both sides of a restart
+// and read the next saved workspace, not just the immediately visible value.
+func TestVisitsKeepPageChoicesAcrossRestart(t *testing.T) {
+	dir := recordingRepository(t)
+	for _, timing := range []string{"live", "before restart", "after restart"} {
+		t.Run(timing, func(t *testing.T) {
+			t.Setenv("XGGIT_STATE_DIR", t.TempDir())
+			r := startBehaviorRun(t, newBehaviorRecorder(t, dir), dir)
+			defer func() { r.stop() }()
+			reopen := func() {
+				t.Helper()
+				r.stop()
+				r = startBehaviorRun(t, newBehaviorRecorder(t, dir))
+			}
+			p := r.a.current().current()
+			id, first, second := p.ID(), p.timeline.ID(2), p.timeline.ID(1)
+			for _, commit := range []string{first, second} {
+				r.visitCommand(t, "history.select", historyChoiceInput{Mode: "replace", Commits: []string{commit}, Cursor: commit})
+			}
+			if timing == "after restart" {
+				reopen()
+			}
+			r.visitCommand(t, "files.sort", filesExample{Sort: "name-desc", FoldersFirst: cmdexec.Bool(true)})
+			r.visitCommand(t, "files.layout", filesExample{Mode: "list"})
+			r.visitCommand(t, "files.filter", filesExample{Query: cmdexec.Text("txt")})
+			r.visitCommand(t, "sidebar.configure", preferenceExample{Mode: "references"})
+			r.visitCommand(t, "layout.detail", panelExample{Expanded: cmdexec.Bool(true)})
+			if timing == "before restart" {
+				reopen()
+			}
+			check := func(step, commit string) {
+				t.Helper()
+				current := r.a.current().current()
+				v := capturePage(current)
+				query := r.a.UIState().Repositories[0].Pages[0].FilesView
+				if v.PageID != id || v.Commit != commit || r.a.current().pages.Len() != 1 {
+					t.Errorf("%s: page=%q want %q, commit=%q want %q, pages=%d", step, v.PageID, id, v.Commit, commit, r.a.current().pages.Len())
+				}
+				if query.Sort != "name-desc" || v.FileSort != query.Sort || !v.FilesFoldersFirst || !v.FlatFiles ||
+					v.FileFilter != "txt" || current.sidebar.ModeID() != "references" || !v.DetailFocus {
+					t.Errorf("%s: got %v, saved order %v layout %v, sidebar %s, focus %t", step, query, v.AppFilesOrder, v.AppFilesLayout, current.sidebar.ModeID(), v.DetailFocus)
+				}
+			}
+			check("before", second)
+			r.visitCommand(t, "navigation.back", cmdexec.Empty{})
+			check("back", first)
+			r.visitCommand(t, "navigation.forward", cmdexec.Empty{})
+			check("forward", second)
+			reopen()
+			check("saved", second)
+		})
+	}
+}
+
 func TestPageIsolationNavigationKeepsOrdinaryHistoryOutsideMainSlot(t *testing.T) {
 	a, p, wait := readingFixture(t)
 	s := a.current()

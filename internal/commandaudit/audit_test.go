@@ -2033,7 +2033,7 @@ func TestPageRestoreCannotReintroduceAmbientBridgeOrLeakReaderAuthority(t *testi
 }
 
 func TestPageSnapshotValueInstallersCannotReplayCommands(t *testing.T) {
-	for _, name := range []string{"applyPageInputs", "applyRestoredPageInputs", "awaitRestore", "awaitBlame", "showBlame", "restorePageReading", "restoreHistoryReading", "savedSearchTarget"} {
+	for _, name := range []string{"applyPageInputs", "resumePageContent", "awaitRestore", "awaitBlame", "showBlame", "restorePageReading", "restoreHistoryReading", "savedSearchTarget"} {
 		root := t.TempDir()
 		writeSource(t, root, "restore.go", "package app\nfunc "+name+"(){a.invokeCommand(\"history.search\",\"restore\",args)}")
 		r, err := Scan(root)

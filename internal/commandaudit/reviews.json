@@ -2587,9 +2587,9 @@
       "reason": "只按完整恢复身份启动对应内容。交接仅在本次回调中有效，失败也收回，不重放命令。"
     },
     "internal/app/page_restore_read.go:*App.installRestoredPageRead": {
-      "digest": "022a2c2c152ac830273471b8613e0a4fdbfc7212de4501a002dc0689ff5b5748",
+      "digest": "400a12c560263a9b20dd6eff48cb36164c09311d76e5a1de8a2de16caf3a464e",
       "kind": "lifecycle",
-      "reason": "核对成功才安装仓库、输入与提交。经验证的新工作树只交给后续内容，不能改写原始身份和原执行。"
+      "reason": "仓库、请求以及代次已核实。只重新绑定目录和待打开文件，安装提交、提示及 stash 分段，后续读取使用新核实的工作树。禁止用旧快照覆盖已接受的输入和偏好。"
     },
     "internal/app/page_restore_read.go:*App.pageRestoreReadCurrent": {
       "digest": "136b4d8592b8c35c02f8ebf832608fee90daa1fc064efdaea3ca3ada884d273c",
@@ -7822,9 +7822,9 @@
       "reason": "页面开启动作仍先交付新页继承的阅读选项，原回执控制加入和选择。"
     },
     "internal/app/page_visits.go:*App.applyVisit": {
-      "digest": "4ad038089b367a7fb1da46dafb9cc0f412969b3b3b07b5f06580d26ee411e456",
+      "digest": "1a65cc9ad60c46001b8bc6f9a347fb725b5eab5cca034a99f33e5939090d7f50",
       "kind": "execution",
-      "reason": "恢复访问记录时沿用提交中断规则与旧副本优先级，不自动发起重试。 按原位置复制保存和恢复的查询，访问记录与工作区快照互不影响。 访问使用页面功能的阅读选项转换，仍交接原有展示位置。 到访记录只在原导航提交中重设对应的详情目标。 导航继续按访问记录安装本页的详情目标。 *App.applyVisit 按原到访内容选择或核验已装页面，提交时只允许同页种类、模式或提交值。 访问记录只复制启用引用，比较过滤后的查询。 用历史功能解释旧游标并限制回访揭示。 应用协调当前真实页、待恢复页、任务和生命周期提交。到达计划由导航判断，查询、折叠和选择按同一快照安装，用户草稿保留，提交成功才重读。 由宿主先按原顺序停读，再生成分离历史值，只在生命周期核验通过时安装行集；最终选择仍走原显示原语。 在 navigation.applied 接受的同一发布内记录离开的访问。已加载的同一目标只接收经身份核验的阅读位置，未重新执行定位命令。 同一目标在原导航提交内结合自己的视口与当前展示面恢复。保持草稿，不能重放命令或焦点。"
+      "reason": "跨查询另建独立历史页，已有页只在原导航发布中接收访问位置。保留动态范围、撤销隔离、窗口重建、实际视口和原有任务取消顺序，仓库读取继续受原命令和代次约束。"
     },
     "internal/app/navigation.go:*session.isWorktreeMain": {
       "digest": "0336288767a377b58cb6f68fa509d50b0aa98a105b97cda5d75f1ab93e28d6b8",
@@ -19693,8 +19693,8 @@
     },
     "internal/app/blame_pages.go:*page.awaitBlame": {
       "kind": "execution",
-      "digest": "63615313d959579c746f439519a0558cadcd31b997463fce86abaf75ddcd5e10",
-      "reason": "It installs the inputs of the saved page and leaves the page waiting for the saved target with the saved line. It starts no read and runs no command."
+      "digest": "3f20d2f2cd0dda4906a53395f1de0f613c1ac33ab283107ed49b85d56bf57e9d",
+      "reason": "只对尚未初始化的页面安装初值，已安装的页面保留当前输入。按原仓库位置、版本、行选区创建等待中的 Blame 目标，不启动命令。"
     },
     "internal/app/blame_pages.go:*page.blameComponentPose": {
       "kind": "execution",
@@ -21768,8 +21768,8 @@
     },
     "internal/feature/files/saved.go:State.Restored": {
       "kind": "execution",
-      "digest": "146d705847ffff53beccb5bcb20f24818b4f060988e02df500e402146d4cf58e",
-      "reason": "由正式存档字段恢复选项、展开目录和另一模式，重启不重放动作。"
+      "digest": "7aa533702b23c6e41c0fe1b6222ef511392ad651f79fec6e1da7bb6067155b3a",
+      "reason": "脱离页面还原文件清单时按原顺序还原选项与目录，不产生命令或外部写入。"
     },
     "internal/feature/files/saved.go:State.Save": {
       "kind": "execution",
@@ -28848,8 +28848,8 @@
     },
     "internal/app/body_checkpoint.go:installFileReopen": {
       "kind": "execution",
-      "digest": "a9ebb0596ef1b34cface199837d111d3ec530fee84ce2ed7ec2516df816488df",
-      "reason": "用页面表判断是否等文件重开，Blame 自取行，生成的产物即使没有路径也恢复。"
+      "digest": "d670781d025c8188a787f911d3b3c8f2fa5d730581ba37a3a2d3100782e9c132",
+      "reason": "工作区安装完成后把已恢复的文件目标交给内容等待槽。页面和输入仍由登记顺序安装，组件不执行命令。"
     },
     "internal/app/body_checkpoint.go:installImageScale": {
       "kind": "execution",
@@ -29015,11 +29015,6 @@
       "kind": "execution",
       "digest": "5c7e61a7734634a803c64c0eb7843cf06d7154d926fb68e97d548da821998f48",
       "reason": "消息窗口安装已保存的提交和滚动位置，不重放打开消息操作。 同名交接消息面板及已捕获的位置。"
-    },
-    "internal/app/detail_checkpoint.go:installResetDetail": {
-      "kind": "execution",
-      "digest": "ee1a7a4b92cf335ac9fd9b0dc8d2fa32614a14f8d1c8f5c49aeb7d7dbb2b86ce",
-      "reason": "重新安装页面输入前清除旧详情槽，防止旧读取混入恢复中的页面。 从原恢复入口安装新的空等待状态。 按原恢复次序安装独立空值。"
     },
     "internal/app/discussion_checkpoint.go:capturePageDiscussion": {
       "kind": "execution",
@@ -29260,11 +29255,6 @@
       "kind": "execution",
       "digest": "c5ae57ae2eb1caee6ceb6fa9dfc4eeaa51f10f1d5ec9a0bb232e4b73803e315a",
       "reason": "操作历史安装沿用原宿主与保存值，未重复执行历史命令。"
-    },
-    "internal/app/page_checkpoint.go:applyRestoredPageInputs": {
-      "kind": "execution",
-      "digest": "3ce599e6f2d162a342e33d312d0abbade6b0306ced1850e390a1bab703abe583",
-      "reason": "安装已恢复的输入时只替换原组件的完整视图值，不启动用户操作。"
     },
     "internal/app/page_checkpoint.go:capturePageDrafts": {
       "kind": "execution",
@@ -29803,8 +29793,8 @@
     },
     "internal/app/workspace_registry.go:registerWorkspace": {
       "kind": "execution",
-      "digest": "2f35eb920d1fafac1b3979736162b1e6750f84e4935db11acf4cc92d8965f439",
-      "reason": "所有原顺序和权属保持，字段按整组、具名成员或交错同名投影登记。原面板表就绪后绑定根存档。会话写入器只接受原两张表及四处受检字段。 待恢复和正常页的扩展表保持各自原有字段与顺序，捕获入口核对传入同一页的原记录。"
+      "digest": "edd7ca5b4251fd8643f66dec8dd375b44b211011c23503687c2ec050977a6d95",
+      "reason": "原页面、面板、会话及嵌套记录仍按类型登记且保留各自编解码，写入器受原表与轨迹字段约束。页面的详情复位与文件等待在最后一步一起安装，其他捕获与安装顺序不变。"
     },
     "internal/app/workspace_startup.go:*App.finishStartupPaths": {
       "kind": "execution",
@@ -39053,8 +39043,8 @@
     },
     "internal/feature/files/checkpoint.go:State.RestoredForPage": {
       "kind": "execution",
-      "digest": "0d18564b4e263216ef289142eb3f5d9ff4ae3faec8d349f414130d0ac89b54ec",
-      "reason": "安装前丢弃与当前模式冲突的另一列表副本，避免覆盖。"
+      "digest": "e7d44c7dd2863acc5ed2933a8f68c26bb48589b545fc77abc74b810c0a42c139",
+      "reason": "整页启动时安装存档的文件选项，再走和核实工作树相同的目录绑定。只在值副本上操作，不读取目录。"
     },
     "internal/feature/files/checkpoint.go:State.SaveForPage": {
       "kind": "execution",
@@ -48070,6 +48060,56 @@
       "digest": "22edbde604ce37c01dd1ffee0736ef816a60d32c56bcd161e912573b0c46661c",
       "kind": "execution",
       "reason": "仅在已验收的仓库安装中为后续内容生成独立副本。按已确认工作树更新仓库归属，保留页面实例、源代次、执行和任务，原读取及内核守卫均不改写。"
+    },
+    "internal/app/body_checkpoint.go:resumePageContent": {
+      "digest": "379fec1351e7df3ab199c5574ee592d4686aea04582514ff15ab79b8af282778",
+      "kind": "execution",
+      "reason": "内容交接先丢弃旧详情请求。仅页面类型允许恢复文件时固定文件及阅读快照副本，Blame 由独立读取槽交付。不得在仓库核实后重放整页设置和输入。"
+    },
+    "internal/app/page_checkpoint.go:*savedPage.positionFor": {
+      "digest": "90cbfdc32dad379340e5517718d48846bbf3fb2bfdb5771622013c7f3e5d328c",
+      "kind": "execution",
+      "reason": "从冻结存档只取访问的目标、窗口、选择、目录及阅读位置，沿当前页 Diff 上下文处理阅读副本。没有页面身份、草稿或可编辑选项的写入权限。"
+    },
+    "internal/app/page_checkpoint.go:visitPosition.onPage": {
+      "digest": "82edcd7336378b752790862c40977d4fb037f5b3e4ce07de3ea3f2553996e8b0",
+      "kind": "execution",
+      "reason": "以现有页的完整状态为起点，按历史和文件功能的访问类型合成恢复数据。仅读取已冻结值，不修改轨迹，当前标签的草稿、范围选择与显示设置仍归当前标签。"
+    },
+    "internal/feature/files/saved.go:Saved.AtVisit": {
+      "digest": "5c9637da968bf77482e43715b02c6652d5a3be446137bfafafe11a1aa36200c5",
+      "kind": "execution",
+      "reason": "只在值副本中交接访问的目录、折叠和另一种文件模式，不可覆盖当前页的文件选项。"
+    },
+    "internal/feature/files/saved.go:Saved.Visit": {
+      "digest": "8c4dabc51dc0e240faa074ee813730768864345ef398399a44713d1d372c06dc",
+      "kind": "execution",
+      "reason": "投影访问所需的目录与另一种模式的位置，借用冻结数据，不读目录或提交操作。"
+    },
+    "internal/feature/history/saved.go:Saved.AtVisit": {
+      "digest": "5b31e996315fc049b504350983359854891596a6c8e3b52a6ac37c90ef0a72a0",
+      "kind": "execution",
+      "reason": "只替换已生效查询、选择和窗口锚点，保留当前页的引用控件、编辑和折叠。安装时继续由历史功能复制。"
+    },
+    "internal/feature/history/saved.go:Saved.Visit": {
+      "digest": "732aa87f5378c647a7b240b9eb5ccf19c5b445018da6f8705a4046af338490aa",
+      "kind": "execution",
+      "reason": "从冻结历史中读取已生效的查询、过滤、选择及窗口位置。未提交输入、折叠和引用偏好不进访问类型。"
+    },
+    "internal/feature/files/checkpoint.go:State.RebindTree": {
+      "digest": "d064c929efaa323fd302e525723a3cdf70e85051e6de5ebda5dd918009c2e0d3",
+      "kind": "execution",
+      "reason": "核实仓库后只重建当前比较的文件树，另一种模式不允许指向当前模式。既有目录控件令牌随重建失效，页面排序、范围、布局和输入不变。"
+    },
+    "internal/feature/files/saved.go:Saved.options": {
+      "digest": "08e79eee94c2b1aaeb6dbe7ab91832d133bc3b70d39659bc5277b1b43128a1bb",
+      "kind": "execution",
+      "reason": "由文件功能统一还原过滤、遍历范围、平铺和排序选择，未识别的旧值继续走原默认值。"
+    },
+    "internal/feature/files/saved.go:State.restoreTree": {
+      "digest": "48c802e9314effbd5f3fbdfa6912dd45483846b4bfb4e6542b3594168a27caa0",
+      "kind": "execution",
+      "reason": "仅使用访问的目录、折叠与另一清单重建独立集合，沿用原比较身份和原有打开版本更新规则。"
     }
   },
   "commands": {

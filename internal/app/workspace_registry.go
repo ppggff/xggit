@@ -79,7 +79,6 @@ func registerWorkspace(manifest []feature.Part) workspaceTables {
 			func(v *savedPage) **workspacesnapshot.AppPageReadingOptions { return &v.ReadingOptions }, pages.EncodeReadingOptionsRecord, pages.DecodeReadingOptionsRecord),
 		workspace.Embedded[*sidebar.Checkpoint](60, 30, captureSidebarPage, installSidebarPage,
 			func(v *savedPage) **sidebar.Checkpoint { return &v.Sidebar }, sidebar.EncodeSidebarPage, sidebar.DecodeSidebarPage).Nested("AppPageSidebar"),
-		workspace.Coordinate[page, savedPage, workspacesnapshot.AppSavedPage]("ResetDetail", 0, 35, nil, installResetDetail, nil, nil),
 		workspace.Section[history.Requested, page, savedPage, workspacesnapshot.AppSavedPage]("RequestedHistory", 45, 40, captureRequestedHistory, installRequestedHistory,
 			readRequestedHistoryFields, writeRequestedHistoryFields, history.EncodeRequestedHistory, history.DecodeRequestedHistory),
 		workspace.Projected[detail.Saved](35, 50, captureDetailPage, installDetailPage,

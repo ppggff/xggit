@@ -67,10 +67,18 @@ func (s State) SaveForPage(mode int, c gitread.Comparison) Saved {
 }
 
 func (s State) RestoredForPage(list Saved, mode int, c gitread.Comparison) State {
-	if list.OtherFilesMode != nil && list.OtherFilesMode.Mode == mode {
-		list.OtherFilesMode = nil
+	s.options = list.options()
+	return s.RebindTree(list.Visit(), mode, c)
+}
+
+// RebindTree attaches folders to the verified comparison. Replacing the
+// provisional tree retires its open-row tokens, even if its paths look
+// identical. The page may have accepted new options in the meantime.
+func (s State) RebindTree(place Visit, mode int, c gitread.Comparison) State {
+	if place.other != nil && place.other.Mode == mode {
+		place.other = nil
 	}
-	return s.Restored(list, c)
+	return s.restoreTree(place, c)
 }
 
 func (v TreePosition) WithoutFile() TreePosition {

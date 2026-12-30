@@ -35,6 +35,12 @@ func TestMessagePrefixTotalContinuationAndDeepCursor(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// A tip can disappear between an initial page and its full traversal.
+	// Do not install a new window or return the partial index on Git failure.
+	missing := WindowRequest{All: true, Query: gitread.Query{Tips: []string{strings.Repeat("e", len(repo.Head))}, Kind: "提交信息", Text: "fix"}}
+	if w, err := (&PendingWindow{}).fullMessage(ctx, repo, missing); err == nil || w.Commits != nil || w.Index != nil {
+		t.Fatal("missing search tip published a window", err)
+	}
 	for _, pattern := range []struct {
 		text  string
 		regex bool

@@ -92,7 +92,7 @@ func TestReadingCommandsRealGitModesStrictPathsAndFailure(t *testing.T) {
 		t.Fatal("zoom not restored")
 	}
 	restored.info = restored.info.WithFocused(false)
-	applyRestoredPageInputs(restored, decoded)
+	resumePageContent(restored, &decoded)
 	if restored.info.Focused() {
 		t.Fatal("late restore replaced user zoom")
 	}

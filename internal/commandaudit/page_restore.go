@@ -83,7 +83,7 @@ func pageRestoreSource(r *Report, rel string, file *ast.File) {
 		"pageRestoreContinuationCurrent": {"a.restoredPageKind"},
 		"pageRestoreResultMatches":       {"pages.RestoreMatches"},
 		"discardPageRestoreRead":         {"plan.ownsSlot", "plan.page.invalidatePrimaryRead"},
-		"installRestoredPageRead":        {"p.installPageState", "p.installDetailState", "applyRestoredPageInputs", "plan.restoredWorktree", "p.clearPrimaryTarget", "p.bindPageRepository", "p.WithCommit", "p.info.WithParts"},
+		"installRestoredPageRead":        {"p.installPageState", "p.installDetailState", "p.installFilesState", "p.files.RebindTree", "readPageFilesFields", "readPageFilesFields(v).Visit", "p.Mode", "p.Comparison", "resumePageContent", "plan.restoredWorktree", "p.clearPrimaryTarget", "p.bindPageRepository", "p.WithCommit", "p.WithCommit(result.Commit).WithNotice", "p.info.WithParts"},
 		"publishSnapshotPageRead":        {"a.pageRestoreReadCurrent", "plan.page.settlePrimaryRead", "discardPageRestoreRead", "pageRestoreResultMatches", "a.installRestoredPageRead", "hasHistory", "a.reconcileNavigationPage"},
 		"publishCommandPageRestore":      {"a.pageRestoreReadCurrent", "plan.page.invalidatePrimaryRead", "discardPageRestoreRead", "pageRestoreResultMatches", "plan.execution.Fail", "a.lifecycleValue", "a.typedTaskGuard", "len", "plan.task.Kernel.Commit", "p.primaryReadSlot", "a.installRestoredPageRead", "a.uiStateToken", "e.Fail", "err.Error"},
 		"continueRestoredPageRead":       {"a.restoredPageKind", "discardPageRestoreRead", "func() {\n\tplan.handoff = nil\n}", "behaviorOf", "behaviorOf(kind).restore"},

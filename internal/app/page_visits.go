@@ -7,7 +7,6 @@ import (
 	"context"
 	"fmt"
 	"xggit/internal/feature/navigator"
-	"xggit/internal/feature/pages"
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/feature/history"
@@ -101,18 +100,9 @@ func (a *App) applyVisit(e *cmdexec.Execution, s *session, next int, v visit, ve
 			s.navigation = s.navigation.Replaced(next, v)
 		}
 		if plan.Cold {
-			copy := *v.Saved
-			copy.PageID = p.ID()
-			// Navigation restores a visit, never submits or replaces live drafts.
-			copy.Inputs = p.savedInputs()
-			copy.Sidebar = capturePageSidebar(p)
-			copy.ReadingOptions = pages.SaveReadingOptions(p.readingOptions)
-			copy.ReferenceMode = p.timeline.ReferenceMode()
-			copy.Included, copy.Hidden = history.ActiveFlags(p.timeline.Included()), history.ActiveFlags(p.timeline.Hidden())
-			copy.FailedQuery = failedQuery(p)
-			copy.RequestedQuery = p.queries.SavedRequest()
-			applyPageInputs(p, copy)
-			p.awaitRestore(&copy)
+			resume := v.Saved.positionFor(p).onPage(p)
+			applyPageInputs(p, resume)
+			p.awaitRestore(&resume)
 			return
 		}
 		if plan.Same {

@@ -31,7 +31,7 @@ func TestWorkspaceAppliedQueryAndDraftAreIndependent(t *testing.T) {
 	}
 	restored.timeline = restored.timeline.WithDraft(restored.timeline.Draft().WithText("B2"))
 	restored.files = restored.files.WithOptions(restored.files.Options().WithFilter("new path"))
-	applyRestoredPageInputs(restored, v)
+	resumePageContent(restored, &v)
 	if restored.timeline.Draft().Text() != "B2" || restored.files.Options().Filter() != "new path" || restored.timeline.Query().Text != "A" {
 		t.Fatal("late load replaced user input")
 	}

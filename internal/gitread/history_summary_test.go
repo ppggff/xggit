@@ -282,6 +282,29 @@ func TestPublishedSummariesCheckOrderSourceAndReplacement(t *testing.T) {
 	}
 }
 
+func TestSummaryCancellationBetweenBatchesDropsUnpublishedRows(t *testing.T) {
+	cfg := SSHConfig{Host: "summary.test"}
+	binding := NewBinding(Executor{SSH: cfg})
+	ids := []string{strings.Repeat("a", 40), strings.Repeat("b", 40)}
+	h := &HistoryIndex{ids: ids, endpoint: cfg, path: "/repo", binding: binding}
+	ctx, cancel := context.WithCancel(WithBinding(t.Context(), binding))
+	defer cancel()
+	calls := 0
+	binding.runner = fakeGitRunner{run: noSummaryReplacements, stream: func(_ context.Context, q gitQuery, parse func(io.Reader) error) gitResult {
+		calls++
+		if calls != 1 {
+			t.Fatal("started another batch after cancellation")
+		}
+		err := parse(strings.NewReader(ids[0] + "\x00\x00A\x001700000000\x00title\x00"))
+		cancel()
+		return gitResult{Err: err}
+	}}
+	batch := 1
+	if rows, err := h.readSummaries(ctx, 0, len(ids), nil, nil, &batch, summaryPreview); calls != 1 || rows != nil || !errors.Is(err, context.Canceled) {
+		t.Fatal("published partial summaries", rows, calls, err)
+	}
+}
+
 func TestSummaryReadsRetryOnlyMissingObjectsAndRejectIncompleteStreams(t *testing.T) {
 	cfg := SSHConfig{Host: "summary.test"}
 	b := NewBinding(Executor{SSH: cfg})

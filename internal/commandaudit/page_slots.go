@@ -44,7 +44,7 @@ func pageSlotSource(r *Report, rel string, file *ast.File) {
 		".detail.ReopenFile":       {"external_pages.go:readExternalPage", "file_reading_options.go:applyFileReadingOptions", "locate.go:installLocatedReading", "pages.go:refreshDetailPage", "working_comment_locations.go:openWorkingCommentLocation"},
 		".detail.Replace":          nil,
 		".detail.ClearSide":        {"detail_read_result.go:installDetailResult", "reading_transition.go:clearPending"},
-		".detail.Clear":            {"detail_checkpoint.go:installResetDetail"},
+		".detail.Clear":            {"body_checkpoint.go:resumePageContent"},
 		".detail.Retarget":         {"app.go:clearCommitDetailsState", "history_read_result.go:installHistoryReading", "history_read_result.go:stopHistoryDetailReads", "history_selection_execution.go:applyHistorySelection", "history_selection_execution.go:applySelectedCommitState", "page_visits.go:applyVisit"},
 		".detail.KeepReading":      {"detail_read_result.go:installDetailResult"},
 		".detail.ChangeSelection":  {"history_selection_execution.go:applyHistorySelection"},
@@ -63,7 +63,7 @@ func pageSlotSource(r *Report, rel string, file *ast.File) {
 		".awaitList":               {history + "readRestoredHistory", "pages.go:prepareHistoryRefresh", "collaboration_index.go:openCollaborationLocation", "related_references.go:openRelatedReferences"},
 		".beginPrimary":            {history + "beginHistoryRead", "page_restore_read.go:beginPageRestore"},
 		".endPrimary":              {slots + "beginPrimary", history + "beginHistoryRead", "page_restore_read.go:beginPageRestore"},
-		".reopenAt":                {history + "installHistoryReading", history + "installHistoryResult", "page_visits.go:applyVisit", "body_checkpoint.go:installFileReopen"},
+		".reopenAt":                {history + "installHistoryReading", history + "installHistoryResult", "page_visits.go:applyVisit", "body_checkpoint.go:resumePageContent"},
 		".retargetDetail":          nil, ".settleFile": nil, ".dropDetailMode": nil, ".dropReading": nil, ".reopenFile": nil,
 		".parkDetail": nil, ".expectDetailSelection": nil, ".changeDetailSelection": nil,
 	}

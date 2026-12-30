@@ -74,6 +74,22 @@ type Saved struct {
 	OtherFilesMode *workspacesnapshot.AppFilesModeReading `json:",omitempty"`
 }
 
+// Visit holds the tree for a particular comparison. A visit cannot supply
+// the page's filter, layout, traversal scope or ordering. The frozen records
+// are borrowed until Restored copies them into the live tree.
+type Visit struct {
+	dirs      []string
+	collapsed bool
+	other     *workspacesnapshot.AppFilesModeReading
+}
+
+func (v Saved) Visit() Visit { return Visit{v.OpenDirs, v.TreeCollapsed, v.OtherFilesMode} }
+
+func (v Saved) AtVisit(place Visit) Saved {
+	v.OpenDirs, v.TreeCollapsed, v.OtherFilesMode = place.dirs, place.collapsed, place.other
+	return v
+}
+
 // Save leaves out how the other list was left, which depends on what the page
 // compares.
 func (s State) Save() Saved {
@@ -84,9 +100,17 @@ func (s State) Save() Saved {
 
 // Restored shows the list again as it was saved, before its files are read.
 func (s State) Restored(v Saved, c gitread.Comparison) State {
-	s.options = filelist.Restore(v.FileFilter, v.AppFilesLayout, v.AppFilesOrder)
-	s.collapsed = v.TreeCollapsed
-	return s.closingAll().Opening(v.OpenDirs...).WithLeft(c, v.OtherFilesMode)
+	s.options = v.options()
+	return s.restoreTree(v.Visit(), c)
+}
+
+func (v Saved) options() filelist.Options {
+	return filelist.Restore(v.FileFilter, v.AppFilesLayout, v.AppFilesOrder)
+}
+
+func (s State) restoreTree(v Visit, c gitread.Comparison) State {
+	s.collapsed = v.collapsed
+	return s.closingAll().Opening(v.dirs...).WithLeft(c, v.other)
 }
 
 // Viewed returns to a list of the same page, with the order that is set now.

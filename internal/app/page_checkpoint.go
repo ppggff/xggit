@@ -4,6 +4,8 @@ package app
 // resuming its reads.
 
 import (
+	"xggit/internal/feature/files"
+	"xggit/internal/feature/history"
 	"xggit/internal/feature/pages"
 	"xggit/internal/feature/workspace"
 	"xggit/internal/workspacesnapshot"
@@ -87,15 +89,46 @@ func captureWaitingDrafts(p *page, v *savedPage) {
 	}
 }
 
-func applyRestoredPageInputs(p *page, v savedPage) {
-	live := captureInputs(p)
-	detailFocus := p.info.Focused()
-	if p.inputsRestored {
-		v.Collaboration = p.savedCollaborationView()
+// A saved page can seed a new tab, or supply a place to an existing tab.
+// Only this projection crosses into a live page. In particular it cannot
+// supply a page identity, drafts, preferences, or unfinished query requests.
+type visitPosition struct {
+	location, artifact string
+	target             pages.DestinationRecord
+	reader             pages.ReaderMode
+	window             history.Visit
+	tree               files.Visit
+	parent, stashPart  int
+	comparisonOnly     bool
+	blame              savedBlameLine
+	search             savedSearch
+	reading            *pageReading
+}
+
+func (v *savedPage) positionFor(p *page) visitPosition {
+	return visitPosition{
+		location: v.Path, artifact: v.ArtifactKind,
+		target: readReadingDestinationFields(v), reader: readReaderModeFields(v),
+		window: readAppliedHistoryFields(v).Visit(), tree: readPageFilesFields(v).Visit(),
+		parent: v.Parent, stashPart: v.StashPart, comparisonOnly: v.ComparisonOnly,
+		blame: v.savedBlameLine, search: v.savedSearch, reading: v.readingWithPageContext(p),
 	}
-	applyPageInputs(p, v)
-	p.installDetailState(p.info.WithFocused(detailFocus))
-	applyInputs(p, live)
+}
+
+// Start with the current page, so a new page choice stays local by default.
+// Values borrowed from the frozen stop remain read-only until the normal
+// checkpoint adapters copy them into the page.
+func (place visitPosition) onPage(p *page) savedPage {
+	current := capturePage(p)
+	current.Path, current.ArtifactKind = place.location, place.artifact
+	writeReadingDestinationFields(&current, place.target)
+	writeReaderModeFields(&current, place.reader)
+	writeAppliedHistoryFields(&current, readAppliedHistoryFields(&current).AtVisit(place.window))
+	writePageFilesFields(&current, readPageFilesFields(&current).AtVisit(place.tree))
+	current.Parent, current.StashPart = place.parent, place.stashPart
+	current.ComparisonOnly = place.comparisonOnly
+	current.savedBlameLine, current.savedSearch, current.Reading = place.blame, place.search, place.reading
+	return current
 }
 
 func readPageIdentityFields(v *savedPage) pages.Identity {

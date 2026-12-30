@@ -48,6 +48,8 @@
 
 仓库的访问轨迹初始为空。第一次成功移到另一处时，起点使用移动前的提交、文件和阅读位置。命令失败或取消且没有发布目标时不新增访问。切页和重启保留相同的前后顺序，恢复不重放命令。沿用 `history.select`、`history.search`、`navigation.back` 和 `navigation.forward`。用 `ui.state` 中的仓库导航状态及页面提交、文件核对。没有新增设置。
 
+同一标签回访时，提交与父项、比较端点和侧别、选区、文件、展开目录及对应阅读位置取自访问记录。页面保留当前排序、目录优先、列表布局与范围、过滤词、显示选项、侧栏及草稿。只有查询范围改变需要另开标签时才用原访问建立独立上下文。重启后和同一会话内遵循相同归属。工作树核实中已接受的输入由页面继续持有，内容绑定后旧目录令牌失效。沿用工作区 v2 和原默认值，通过 `files.sort`、`files.layout`、`files.filter`、`sidebar.configure`、`layout.detail` 与导航命令验证。查 `ui.state.repositories[].pages[]` 下的 `filesView`、`fileTreeToken`、`detailFocused`、`selectedTarget` 和 `displayedTarget`。
+
 | 范围 | 默认、切换与重启 | 原有操作与查询 |
 | --- | --- | --- |
 | 应用的仓库标签 | 无记录时从空列表或显式路径开始。工作区保存顺序和活动位置，打开失败保留原标签的草稿与页面。已经接受的切换优先于尚未完成的启动恢复。 | `repo.activate`、`repo.close`。查 `ui.state.activeRepository` 和 `repositories[].active`、`available`、`error` |

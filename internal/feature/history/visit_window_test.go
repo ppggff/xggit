@@ -5,6 +5,23 @@ import (
 	"xggit/internal/gitread"
 )
 
+func TestVisitOnlySuppliesAppliedWindow(t *testing.T) {
+	current := Saved{ReferenceMode: "selected", Included: map[string]bool{"main": true},
+		SearchText: "unsubmitted", Folds: map[string]bool{mid: true}}
+	archived := Saved{Query: gitread.Query{Text: "shown", Skip: 4}, Selected: []string{side},
+		TopCommit: mid, LoadedCount: 20, AppliedFilter: &Filter{ReferenceMode: "all"},
+		ReferenceMode: "all", SearchText: "old", Folds: map[string]bool{tip: true}}
+	back := current.AtVisit(archived.Visit())
+	if back.Query.Text != "shown" || back.Query.Skip != 4 || len(back.Selected) != 1 || back.Selected[0] != side ||
+		back.TopCommit != mid || back.LoadedCount != 20 || back.AppliedFilter.ReferenceMode != "all" {
+		t.Fatal("visit lost its applied traversal", back)
+	}
+	if back.SearchText != "unsubmitted" || back.ReferenceMode != "selected" || !back.Included["main"] || !back.Folds[mid] || back.Folds[tip] ||
+		current.Query.Text != "" || archived.SearchText != "old" {
+		t.Fatal("visit replaced page controls or mutated an input", back)
+	}
+}
+
 func TestVisitRestoresGraphSelectionAndAppliedTraversal(t *testing.T) {
 	q := gitread.Query{Tips: []string{tip}}
 	w := State{}.RebuildVisit(mergeWindow().Series(), q, 10, true)

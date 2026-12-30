@@ -348,6 +348,8 @@ flowchart LR
 | 应用设置 | `prefs` | 主题、字体、布局、语言、历史上限等。收藏、最近访问和搜索记录也在这里，按仓库分组 | `settings.json` |
 | 仓库 | `session` | Git 仓库、引用、工作树、打开的页面、访问轨迹、撤销记录 | 可恢复部分写入工作区快照 |
 | 页面 | `page` | 查询条件、列表、选择、面板布局和各任务槽 | 可恢复部分写入工作区快照 |
+| 一次访问 | `visitPosition`、`history.Visit`、`files.Visit` | 目标、已应用的历史窗口、选中项、当前目录和阅读位置 | 轨迹保留冻结快照，同页回访只投影访问字段 |
+| 一次恢复 | `pageRestoreRead` | 仓库请求、任务所有权、已验证工作树与下一段读取 | 运行期持有，不序列化，重启从工作区重新核实 |
 | 当前文件 | `pages.State` 和 `body.State` | 阅读目标、提交、文件和版本、侧别、显示方式；正文和位置另存 | 目标和位置随页面保存，正文重新读取 |
 | 运行时 | `cmdexec.Slot`、`cmdexec.Execution`、各 `*Mount` | 任务、命令执行、组件挂载和令牌 | 不保存。组合命令的运行记录和命令面板的表单例外，随工作区快照保存，恢复后不续跑 |
 
@@ -469,6 +471,10 @@ Blame 页的状态和内容是一个值 `page.blame`（`blame.State`），分「
 
 ### 工作区、启动和快照
 
+**一个存档有三种用途。** 从磁盘建立页面或撤销关闭时，按登记顺序安装完整页面。访问的查询范围不同，需要独立标签时，用原访问初始化新页，保留原标签的编辑。同页回访以当前页为基础，只从 `visitPosition` 取得访问有权改变的字段。`history.Visit` 管已应用的窗口和选择，`files.Visit` 管目标目录和另一种列表的位置。页面的排序、布局、筛选输入、阅读选项、侧栏、详情最大化和未提交的编辑沿用当前选择。
+
+**读取完成后只交付内容。** 工作树核实后，`installRestoredPageRead` 安装已核实的仓库、提交、提示和 Stash 分段。`files.State.RebindTree` 将打开的目录绑定到实际比较，替换临时目录令牌。`resumePageContent` 清除上次详情请求，按页面类型交接文件及其阅读位置。已有的页面选项和输入不再安装第二遍。Blame 沿用独立的目标和内容槽。
+
 `feature/workspace` 登记 `repo.activate`、`repo.close`、`page.activate` 和 `page.close`。`workspace.PrepareTab` 在交接输入前核对来源、身份冲突和主页回访。功能在 `workspacenav.Tabs` 的值副本上计算选择和关闭后的顺序，给出每个目标的效果和待释放资源。`workspace_commands.go` 解析目录身份，核对仓库、页面实例和关闭范围，执行输入交接。在原命令的提交里安装标签顺序并收回被关闭页面的任务。工作区回执记录实际前后状态。激活未读取的页面只启动所需的只读恢复。
 
 - 启动时 `workspace.State` 保留有序会话副本、尚待打开的位置和活动目标。读取期间已经接受的导航优先。失败标签用 `workspace.Offline` 保留同一次打开的记录，更新错误提示时身份不变。提早退出时再补齐未完成的仓库。
@@ -492,7 +498,7 @@ Blame 页的状态和内容是一个值 `page.blame`（`blame.State`），分「
 - 只看所选引用时，`sidebar.Membership` 使用 `readwait.Wait` 标记当前读取。后台只拿走冻结的完整范围查询、引用及仓库读取环境。`sidebar_reference_read.go` 核对前台、原页面、来源、当前查询、任务代次，再让结果生效。集合由读取派生，不写进存档。
 - `navigator.State` 保存面板开关、查询、类别和请求选择。`Model` 另外持有当前输入会话、来源、排名、焦点与滚动报告。仓库和页面在功能包里只作为身份键使用。`navigation_input_commands.go` 给候选附上可执行命令，版本文件激活由 `feature/versions` 核对原选择，再由仓库协调读取。
 - `navigator.Trail` 在同一仓库内供多个页面共用，按目标、查询与窗口起点判断能否合并。改变轨迹时复用未变的快照，去掉关闭页面和已切断的前进分支。空轨迹的起点在命令接管页面时就由 `freezeVisit` 同时固定提交、查询和阅读快照。`navigation_receipts.go` 只在收到有效结果后发布起点和终点，已有轨迹沿用原访问。`navigator.Recents` 在输入与输出时复制目标，保留旧设置的数组格式。
-- `navigator.Leaving` 和 `navigator.CaptureTrail` 通过 `ReadingStop.currentSnapshot` 选中本次访问。切走前和工作区保存时都只更新对应的那一份。宿主的 `visitDocuments` 校验仓库、页面、提交、文件与侧别，排除临时查看和正在替换的目标。同一页上的其他访问保留自己的位置和草稿。单文件和工作区范围的刷新仍由 `detail.Read.KeepsReading` 判断是否携带原有阅读记录。
+- `navigator.Leaving` 和 `navigator.CaptureTrail` 通过 `ReadingStop.currentSnapshot` 选中本次访问。切走前和工作区保存时都只更新对应的那一份。宿主的 `visitDocuments` 校验仓库、页面、提交、文件与侧别，排除临时查看和正在替换的目标。同一页上的其他访问保留自己的位置，草稿随页面保留。单文件和工作区范围的刷新仍由 `detail.Read.KeepsReading` 判断是否携带原有阅读记录。
 
 - `navigator.Collection` 从固定顺序的仓库与页面读取脱离宿主的候选。多个窗口只有在提交底层序列一致且索引有效时才共享前缀。命令搜索词随内置定义登记，显示标题和禁用原因仍按本次语言、页面和权限取值。临时命令按当前定义构造。
 - `sidebar.Projection` 把行和折叠状态与活动光标分开。菜单打开时按原始仓库、页面和投影登记请求，选择时复核登记、命令准入及任务代次。收藏变更、引用排序与工作树替换分别由所属功能准备。宿主在执行时绑定原始对象。

@@ -27,10 +27,6 @@ func installInfoReading(p *page, v *pageReading) {
 	p.info = p.info.Positioned(detail.RestorePosition(v.savedInfoPosition))
 }
 
-func installResetDetail(p *page, v *savedPage) {
-	p.installPendingDetail(p.detail.Clear())
-}
-
 func captureDetailPage(p *page, v *savedPage) {
 	writeDetailPageFields(v, p.info.Save())
 }

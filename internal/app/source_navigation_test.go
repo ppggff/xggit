@@ -191,7 +191,7 @@ func TestSourceNavigationExplicitBackgroundWorktree(t *testing.T) {
 }
 
 func TestSourceNavigationColdVisitRejectsChangedWorktree(t *testing.T) {
-	for _, mode := range []string{"identity", "cancel", "leave"} {
+	for _, mode := range []string{"identity", "cancel", "leave", "replaced visit"} {
 		t.Run(mode, func(t *testing.T) {
 			a, home, wait := readingFixture(t)
 			s := a.current()
@@ -224,6 +224,14 @@ func TestSourceNavigationColdVisitRejectsChangedWorktree(t *testing.T) {
 				}
 			case "leave":
 				readRun(t, a, waitReadQueue(a, q, t), "todo.open", cmdexec.Empty{})
+			case "replaced visit":
+				// Same page and index, different immutable checkpoint. The
+				// successful verification belongs to the original visit.
+				at := s.navigation.Index() - 1
+				stop := s.navigation.At(at)
+				replacement := *stop.Saved
+				stop.Saved = &replacement
+				s.navigation = s.navigation.Replaced(at, stop)
 			}
 			current, visits := s.current(), workspaceVisits(t, a)
 			late()

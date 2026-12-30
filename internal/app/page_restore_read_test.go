@@ -43,6 +43,11 @@ func TestHistoryRestorePreservesAcceptedPageOptions(t *testing.T) {
 				}
 			}
 			a.readRestoredPage(s, p)
+			// An edit made after the request was accepted belongs to this
+			// page. Neither repository verification nor list arrival owns it.
+			focused := !p.info.Focused()
+			p.info = p.info.WithFocused(focused)
+			p.timeline = p.timeline.WithDraft(p.timeline.Draft().WithText("live draft"))
 			collabRun(t, a, p, "collaboration.view", collaboration.Request{Kind: "close"})
 			if pageSnapshot(p).Collaboration.Open {
 				t.Error("identity checkpoint lost the closed discussion")
@@ -59,6 +64,9 @@ func TestHistoryRestorePreservesAcceptedPageOptions(t *testing.T) {
 			check := func() {
 				t.Helper()
 				snapshot := pageSnapshot(p)
+				if p.info.Focused() != focused || p.timeline.Draft().Text() != "live draft" {
+					t.Error("late content overwrote the live page")
+				}
 				if options := a.effectiveReadingOptions(p); options.Wrap != wrap || options.Context != change.after ||
 					snapshot.ReadingOptions == nil || snapshot.ReadingOptions.Wrap != wrap || snapshot.FullContext != full || snapshot.DiffContext != change.after {
 					t.Errorf("lost accepted options: live=%+v, saved=%+v, context=%q/full=%v", options, snapshot.ReadingOptions, snapshot.DiffContext, snapshot.FullContext)
