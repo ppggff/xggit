@@ -16798,8 +16798,8 @@
     },
     "internal/feature/settings/engine.go:*Engine.Report": {
       "kind": "execution",
-      "digest": "6a1ea9deb24a5428ed80effdd3fddeaa599e8938f4635df33fb1ef7f7db10b17",
-      "reason": "对外发布独立的可见字段列表和字体映射，窗口状态仍只读。"
+      "digest": "31ec3ecb980b10031a8c99687e1496226bbf78103d039e477a648aa6ecbc9287",
+      "reason": "设置查询使用一次观察得到草稿摘要和对应令牌，继续隔离字段列表与字体映射，不缓存窗口状态。"
     },
     "internal/feature/settings/engine.go:*Engine.Restore": {
       "kind": "execution",
@@ -16818,8 +16818,8 @@
     },
     "internal/feature/settings/engine.go:*Engine.Token": {
       "kind": "execution",
-      "digest": "da28e9e1394607ca071f996ddd90ef67124accf451f031a8e76f97e36f2cda64",
-      "reason": "Names the form and the place in it: run, session, category, content and step."
+      "digest": "07b4f8f9919888fe5d614492e9954e80b8963a187ca140ce0af157664f87a3eb",
+      "reason": "每次检查令牌仍重新读取当前窗口、草稿与定位修订，旧报告不能沿用上一次计算。"
     },
     "internal/feature/settings/engine.go:panel": {
       "kind": "execution",
@@ -48370,6 +48370,11 @@
       "digest": "5791e9eb488489329f10345a23206bc970c21e3715f2f730d561dc0c6b57e157",
       "kind": "execution",
       "reason": "仅保留有别于差异默认值的源码覆盖，缺省仍跟随差异，不分配或修改来源。"
+    },
+    "internal/feature/settings/engine.go:*Engine.identity": {
+      "digest": "123e7eee5bf6ee7f394afe76583022e897966248ea0f569d74e63a3ae12cb436",
+      "kind": "execution",
+      "reason": "在一次同步观察内用同一份表单摘要组成原格式的令牌，保留运行、会话、分类及定位修订。"
     }
   },
   "commands": {

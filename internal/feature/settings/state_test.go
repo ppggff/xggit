@@ -226,3 +226,45 @@ func TestSettingsCloseFactKeepsProbeGeneration(t *testing.T) {
 		t.Fatal(fact)
 	}
 }
+
+type observedSettingsHost struct {
+	*fakeHost
+	reads int
+}
+
+func (h *observedSettingsHost) Text(label string) string {
+	h.reads++
+	return h.fakeHost.Text(label)
+}
+
+func TestSettingsReportObservesOneDraftPerQuery(t *testing.T) {
+	h := &observedSettingsHost{fakeHost: opened()}
+	check := func() Report {
+		t.Helper()
+		// Some historic numeric keys depend on the active language. Comparing
+		// with one read avoids pinning a fixed number of translated labels.
+		h.reads = 0
+		key := h.engine.State.Key(h.Text)
+		once := h.reads
+		h.reads = 0
+		r := h.engine.Report(h)
+		if r.Key != key || h.reads != once {
+			t.Fatal("report and draft observed different inputs", h.reads, once)
+		}
+		if r.Token != h.engine.Token(h) {
+			t.Fatal("report cannot target its own draft")
+		}
+		return r
+	}
+	initial := check()
+	h.set(t, "fontSize", "1e")
+	edited := check()
+	if initial.Key == edited.Key || initial.Token == edited.Token {
+		t.Fatal("stale draft after incomplete numeric input")
+	}
+	h.do(t, "settings.edit", Edit{Reveal: "cliUsageRecording"})
+	moved := check()
+	if edited.Key != moved.Key || edited.Token == moved.Token || moved.Category != "connection" {
+		t.Fatal("field navigation and editing have different invalidation rules")
+	}
+}

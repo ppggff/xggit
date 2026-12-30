@@ -28,15 +28,26 @@ type Report struct {
 
 func (c *Engine) Report(h Host) Report {
 	at := c.State.placed()
+	key, token := c.identity(h)
 	return Report{
-		Category: c.State.Category(), Token: c.Token(h), Key: c.State.Key(h.Text), Fields: Fields(),
+		Category: c.State.Category(), Token: token, Key: key, Fields: Fields(),
 		SearchQuery: at.query, RevealedField: at.field, Typefaces: maps.Clone(c.State.form.Typefaces),
 	}
 }
 
 // Token identifies the form and the place in it that a caller has seen.
 func (c *Engine) Token(h Host) string {
-	return fmt.Sprintf("settings:%s:%d:%s:%s:%d", h.Run(), c.State.session, c.State.Category(), c.State.Key(h.Text), c.State.placed().revision)
+	_, token := c.identity(h)
+	return token
+}
+
+// A report exposes both the key and a token containing that exact key.
+// Share the calculation only within this observation. A later action must
+// still observe the live draft, session, category and search revision.
+func (c *Engine) identity(h Host) (key, token string) {
+	run := h.Run()
+	key = c.State.Key(h.Text)
+	return key, fmt.Sprintf("settings:%s:%d:%s:%s:%d", run, c.State.session, c.State.Category(), key, c.State.placed().revision)
 }
 
 // Restore shows the window as it was saved. A form that is open, or that another
