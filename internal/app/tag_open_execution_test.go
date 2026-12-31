@@ -105,6 +105,12 @@ func TestTagTypedObjectsFixedBindingAndDetachedFacts(t *testing.T) {
 				if done.Status != "completed" || !p.tagContent.Loaded() || p.tagContent.Info().OID != object || len(done.Receipts) != 2 || *done.Tasks[0].Binding != binding {
 					t.Fatal(done)
 				}
+				def, _ := findCommand("tag.open")
+				values, _ := def.exports.Outputs(done)
+				commit, hasCommit := values["commit"]
+				if want := kind == "raw-commit" || kind == "lightweight"; hasCommit != want || want && commit != object || values["page"] != p.ID() {
+					t.Fatalf("step output for %s = %v", kind, values)
+				}
 				fact := done.Receipts[1].Effects[0]
 				if fact.Kind != "tag.loaded" || fact.Before.Owner.PageID != p.ID() || fact.After.Owner.PageID != p.ID() || tag.ObjectFact.In(fact.Before) != nil || tag.ObjectFact.In(fact.After).OID != object || tag.ObjectFact.In(fact.After).Target != p.tagContent.Info().Target {
 					t.Fatal(fact)

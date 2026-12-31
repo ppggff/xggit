@@ -32,7 +32,7 @@ func Feature() feature.Feature[Host] {
 		},
 		Commands: []feature.Command[Host]{
 			feature.NewCommand(feature.Definition{
-				ID:               "catalog.add",
+				ID: "catalog.add", Exports: feature.PageExports(),
 				Title:            "登记已有仓库",
 				Action:           "catalog",
 				Parameters:       []feature.Parameter{{Name: "kind", Title: "来源类型", Type: "string", Required: true, Enum: []string{"local-git", "ssh-git"}}, {Name: "path", Title: "仓库路径", Type: "string", Required: true}, {Name: "host", Title: "SSH 主机", Type: "string"}, {Name: "user", Title: "SSH 用户", Type: "string"}, {Name: "port", Title: "SSH 端口", Type: "string"}, {Name: "open", Title: "保存后打开", Type: "boolean"}, {Name: "name", Title: "显示名称", Type: "string"}, {Name: "group", Title: "分组", Type: "string"}, {Name: "favorite", Title: "收藏", Type: "boolean"}, {Name: "git", Title: "Git 程序", Type: "string"}, {Name: "python", Title: "远端 Python", Type: "string"}, {Name: "connection", Title: "连接配置 ID", Type: "string"}, {Name: "execution", Title: "执行配置 ID", Type: "string"}, {Name: "adapter", Title: "SSH 策略", Type: "string", Enum: []string{"local", "ssh-native", "ssh-helper"}}, {Name: "projectionToken", Title: "管理面板版本", Type: "string"}},
@@ -46,7 +46,7 @@ func Feature() feature.Feature[Host] {
 				Result:           feature.ResultCatalog,
 			}, addRepository),
 			feature.NewCommand(feature.Definition{
-				ID:               "catalog.edit",
+				ID: "catalog.edit", Exports: feature.PageExports(),
 				Title:            "编辑仓库属性与 Git",
 				Action:           "catalog",
 				Parameters:       []feature.Parameter{{Name: "repository", Title: "仓库条目 ID", Type: "string", Required: true}, {Name: "name", Title: "显示名称", Type: "string"}, {Name: "group", Title: "分组", Type: "string"}, {Name: "favorite", Title: "收藏", Type: "boolean"}, {Name: "git", Title: "Git 程序", Type: "string"}, {Name: "python", Title: "远端 Python", Type: "string"}, {Name: "target", Title: "CLI 别名", Type: "string"}, {Name: "direction", Title: "组内移动", Type: "string", Enum: []string{"up", "down"}}, {Name: "projectionToken", Title: "管理面板版本", Type: "string"}},
@@ -60,7 +60,7 @@ func Feature() feature.Feature[Host] {
 				Result:           feature.ResultCatalog,
 			}, editRepository),
 			feature.NewCommand(feature.Definition{
-				ID:               "catalog.activate",
+				ID: "catalog.activate", Exports: feature.PageExports(),
 				Title:            "打开仓库条目",
 				Action:           "catalog",
 				Parameters:       []feature.Parameter{{Name: "repository", Title: "仓库条目 ID", Type: "string", Required: true}, {Name: "projectionToken", Title: "管理面板版本", Type: "string"}},
@@ -74,7 +74,7 @@ func Feature() feature.Feature[Host] {
 				Result:           feature.ResultCatalog,
 			}, activateRepository),
 			feature.NewCommand(feature.Definition{
-				ID:               "repo.source.configure",
+				ID: "repo.source.configure", Exports: feature.PageExports(),
 				Title:            "保存仓库来源",
 				Action:           "catalog",
 				Parameters:       []feature.Parameter{{Name: "repository", Title: "仓库条目或来源 ID", Type: "string", Required: true}, {Name: "kind", Title: "来源类型", Type: "string"}, {Name: "path", Title: "仓库路径", Type: "string"}, {Name: "connection", Title: "连接配置 ID", Type: "string"}, {Name: "execution", Title: "执行配置 ID", Type: "string"}, {Name: "host", Title: "SSH 主机", Type: "string"}, {Name: "user", Title: "SSH 用户", Type: "string"}, {Name: "port", Title: "SSH 端口", Type: "string"}, {Name: "git", Title: "Git 程序", Type: "string"}, {Name: "python", Title: "远端 Python", Type: "string"}, {Name: "adapter", Title: "SSH 策略", Type: "string"}, {Name: "name", Title: "显示名称", Type: "string"}, {Name: "group", Title: "分组", Type: "string"}, {Name: "favorite", Title: "收藏", Type: "boolean"}, {Name: "projectionToken", Title: "管理面板版本", Type: "string"}},
@@ -88,7 +88,7 @@ func Feature() feature.Feature[Host] {
 				Result:           feature.ResultCatalog,
 			}, changeSourceSettings),
 			feature.NewCommand(feature.Definition{
-				ID:               "repo.source.select",
+				ID: "repo.source.select", Exports: feature.PageExports(),
 				Title:            "切换仓库来源",
 				Action:           "catalog",
 				Parameters:       []feature.Parameter{{Name: "repository", Title: "仓库条目 ID", Type: "string", Required: true}, {Name: "target", Title: "来源 ID", Type: "string", Required: true}, {Name: "projectionToken", Title: "管理面板版本", Type: "string"}},
@@ -142,7 +142,7 @@ func Feature() feature.Feature[Host] {
 				Admission: feature.AdmitResolved, Availability: AvailableChange, State: feature.StateCatalog, Result: feature.ResultCatalog,
 			}, prepareProfileDraft),
 			feature.NewCommand(feature.Definition{
-				ID:           "catalog.close",
+				ID: "catalog.close", Exports: feature.PageExports(),
 				Title:        "关闭仓库条目",
 				Action:       "catalog",
 				Parameters:   []feature.Parameter{{Name: "repository", Title: "仓库条目 ID", Type: "string", Required: true}, {Name: "projectionToken", Title: "管理面板版本", Type: "string"}},
@@ -153,7 +153,7 @@ func Feature() feature.Feature[Host] {
 				Result:       feature.ResultCatalog,
 			}, closeRepository),
 			feature.NewCommand(feature.Definition{
-				ID:           "catalog.remove",
+				ID: "catalog.remove", Exports: feature.PageExports(),
 				Title:        "归档仓库条目",
 				Action:       "catalog",
 				Parameters:   []feature.Parameter{{Name: "repository", Title: "仓库条目 ID", Type: "string", Required: true}, {Name: "projectionToken", Title: "管理面板版本", Type: "string"}},
@@ -164,7 +164,7 @@ func Feature() feature.Feature[Host] {
 				Result:       feature.ResultCatalog,
 			}, removeRepository),
 			feature.NewCommand(feature.Definition{
-				ID:           "catalog.restore",
+				ID: "catalog.restore", Exports: feature.RepositoryExports(),
 				Title:        "恢复仓库条目",
 				Action:       "catalog",
 				Parameters:   []feature.Parameter{{Name: "repository", Title: "仓库条目 ID", Type: "string", Required: true}, {Name: "projectionToken", Title: "管理面板版本", Type: "string"}},

@@ -51,7 +51,7 @@ func Feature() feature.Feature[Host] {
 		Commands: []feature.Command[Host]{
 			navigationCommand(), expansionCommand(),
 			feature.NewCommand(feature.Definition{
-				ID: "sidebar.configure", Title: "设置侧栏表现", Action: "sidebar-settings",
+				ID: "sidebar.configure", Exports: feature.PageExports(), Title: "设置侧栏表现", Action: "sidebar-settings",
 				Parameters: []feature.Parameter{
 					text("query", "侧栏过滤"), text("mode", "侧栏显示范围"), text("sort", "侧栏排序"), text("group", "侧栏分组 ID"),
 					flag("foldersFirst", "文件夹优先"), flag("starredFirst", "收藏优先"), flag("reset", "恢复分组默认"),

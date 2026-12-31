@@ -14,6 +14,7 @@ import (
 	"xggit/internal/app"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/commandaudit"
+	"xggit/internal/commandschema"
 	"xggit/internal/feature"
 )
 
@@ -83,9 +84,9 @@ func render(root string) ([]byte, error) {
 	}
 	var out strings.Builder
 	out.WriteString("# 当前命令注册合同（自动生成）\n\n清单对照各功能的声明与运行时登记生成。运行 `./scripts/go.sh run ./scripts/command-contracts -write` 更新，省略 `-write` 检查差异。新增交互时同步更新[功能状态约定](feature-state-contract.md)。\n\n")
-	out.WriteString("查询只读取已有数据，不改变业务状态。操作沿原请求、目标和任务发布回执。合同说明允许的变更，实际结果以回执和结束状态为准。附带状态由该次执行协调。恢复时不重放操作。\n\n## 稳定声明与路线\n\n")
-	row(&out, "ID", "正式处理器", "目标准入", "逆向", "可用策略", "主要状态", "实际结果")
-	row(&out, "---", "---", "---", "---", "---", "---", "---")
+	out.WriteString("查询只读取已有数据，不改变业务状态。操作沿原请求、目标和任务发布回执。合同说明允许的变更，实际结果以回执和结束状态为准。附带状态由该次执行协调。恢复时不重放操作。\n\n## 稳定声明与路线\n\n组合的成功步骤都提供 `requestId`、`commandId`、`status`。下表列出其余可能产生的值，是否存在取决于本次实际结果。`page`、`repository` 来自确认的目标或到达页，`commit` 只表示提交，`path` 是仓库内路径。子组合使用自己的执行身份和末步的业务输出。缺少显式引用的结果会在消费前停止。\n\n")
+	row(&out, "ID", "正式处理器", "目标准入", "逆向", "可用策略", "主要状态", "实际结果", "组合条件输出")
+	row(&out, "---", "---", "---", "---", "---", "---", "---", "---")
 	for _, c := range report.Commands {
 		spec, ok := byID[c.ID]
 		if !ok {
@@ -95,7 +96,7 @@ func render(root string) ([]byte, error) {
 		if c.Availability != v.Availability || c.State != v.State.ID || c.Result != v.Result.ID {
 			return nil, fmt.Errorf("source/live contract differs: %s", c.ID)
 		}
-		row(&out, c.ID, c.Handler, c.Admission, c.Undo, v.Availability, v.State.ID, v.Result.ID)
+		row(&out, c.ID, c.Handler, c.Admission, c.Undo, v.Availability, v.State.ID, v.Result.ID, strings.Join((spec.StepOutputs&^commandschema.Envelope).Names(), ", "))
 	}
 	out.WriteString("\n## 状态、默认与保存恢复\n\n")
 	row(&out, "合同", "归属", "查询字段", "默认", "保存", "保存失败", "恢复")

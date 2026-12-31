@@ -510,11 +510,16 @@ var readingEdges = map[string][]string{
 	"palette/display.go:FieldKey":                                  {"ReaderFieldKey"},
 	"command_sequence_context.go:sequenceLeafOwner":                {"Resolve", "commandNeedsPage", "Contains", "Present"},
 	"command_sequence_context.go:captureSequenceContext":           {"Capture", "PublishedPage", "navigationEffectPage", "historyOwnerGuard"},
-	"sequence/effects.go:outputs":                                  {"PublishedPage", "writeOutputs"},
+	"feature/exports.go:Outputs":                                   {"PublishedPage", "Content", "put"},
+	"command_sequence_execution.go:Result":                         {"Running", "executionResult", "Outputs", "navigationEffectPage"},
+	"command_sequence_context.go:checkStepSources":                 {"Sources", "Contains", "catalogSessionMatches", "navigationEffectPage"},
+	"sequence/advance.go:pop":                                      {"Clone", "remember"},
+	"commandschema/validate.go:Validate":                           {"Output", "Sources", "inputSources"},
+	"commandschema/outputs.go:finalOutputs":                        {"Lookup"},
 	"command_sequence_execution.go:executeUserSequence":            {"Prepare", "IssueText", "startSequencePlan"},
 	"command_sequence_execution.go:startSequencePlan":              {"NewDriver", "Grouped", "Start", "closeSequencePanels", "Drive", "executionResult", "historyOwnerGuard"},
 	"command_sequence_execution.go:newSequenceFrame":               {"New", "BeginTask", "FinishBody", "prepareCommandInvocation", "beginCommandRecord", "captureExecutionReceipts", "rememberCommandExecution"},
-	"command_sequence_execution.go:executeSequenceLeaf":            {"checkSequenceInverse", "sequenceLeafOwner", "CheckGroup", "JSON", "dispatchSequenceStep"},
+	"command_sequence_execution.go:executeSequenceLeaf":            {"checkSequenceInverse", "sequenceLeafOwner", "checkStepSources", "CheckGroup", "JSON", "dispatchSequenceStep"},
 	"command_sequence_execution.go:Await":                          {"Execution", "Running", "Schedule", "prior"},
 	"command_sequence_execution.go:CloseFrame":                     {"Running", "Close", "Terminate"},
 	"command_sequence_execution.go:CancelChild":                    {"commandJobRefs", "Stop", "Cancel", "executionResult"},
@@ -525,9 +530,9 @@ var readingEdges = map[string][]string{
 	"paired_preferences.go:markPairedSequenceEffect":               {"MarkPaired"},
 	"sequence/admission.go:Prepare":                                {"blocked", "freeze", "Definition", "Inputs"},
 	"sequence/driver.go:Capture":                                   {"hasEffects", "markStepEffect", "Committed"},
-	"sequence/advance.go:advance":                                  {"Arguments", "Definition", "Inputs", "newFrame", "Invoke", "hasEffects", "Await", "Stop"},
+	"sequence/advance.go:advance":                                  {"Arguments", "sources", "Definition", "Inputs", "newFrame", "Invoke", "hasEffects", "Await", "Stop"},
 	"sequence/advance.go:Drive":                                    {"Closing", "Stop", "resume", "pop", "advance"},
-	"sequence/advance.go:resume":                                   {"Result", "Committed", "hasEffects", "outputs", "Stop"},
+	"sequence/advance.go:resume":                                   {"Result", "Committed", "hasEffects", "remember", "Stop"},
 	"sequence/finish.go:Stop":                                      {"CancelChild", "hasEffects", "finishFrame", "finish"},
 	"sequence/target.go:Resolve":                                   {"pageScoped", "RepositoryMatches", "PageMatches", "Available", "Present", "RepositoryKey", "PageKey", "Current"},
 	"keyboard_host.go:prepareNativeKeyboardComponents":             {"VisibleComponents", "Components", "Sidebar", "PageTargets", "registerNativeKeyboard"},
@@ -879,6 +884,12 @@ var readingEdges = map[string][]string{
 func auditReadingFunc(name string, fn *ast.FuncDecl) []string {
 	key := name + ":" + fn.Name.Name
 	var bad []string
+	if key == "sequence/arguments.go:Arguments" && !strings.Contains(nodePublicationText(fn.Body), "value, present := result.Outputs[binding.Field]") {
+		bad = append(bad, "step binding ignores field presence")
+	}
+	if key == "feature/exports.go:Outputs" && (strings.Contains(nodePublicationText(fn.Body), ".ObjectIDs") || strings.Contains(strings.ReplaceAll(nodePublicationText(fn.Body), "commandschema.Path", ""), ".Path")) {
+		bad = append(bad, "generic export inferred domain data")
+	}
 	if key == "page_visits.go:applyVisit" && !visitPlacementInPublication(fn.Body) {
 		bad = append(bad, "reading position outside accepted visit")
 	}
@@ -1112,7 +1123,7 @@ func TestReadingArchitecture(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	lists = append(lists, filepath.Join(root, "internal", "feature", "page_result.go"), filepath.Join(root, "internal", "readtarget", "target.go"), filepath.Join(root, "internal", "filereading", "model.go"), filepath.Join(root, "internal", "filereading", "position.go"))
+	lists = append(lists, filepath.Join(root, "internal", "feature", "exports.go"), filepath.Join(root, "internal", "commandschema", "outputs.go"), filepath.Join(root, "internal", "commandschema", "validate.go"), filepath.Join(root, "internal", "feature", "page_result.go"), filepath.Join(root, "internal", "readtarget", "target.go"), filepath.Join(root, "internal", "filereading", "model.go"), filepath.Join(root, "internal", "filereading", "position.go"))
 	for _, path := range append(append(files, terms...), lists...) {
 		name := filepath.Base(path)
 		if strings.HasSuffix(name, "_test.go") {
@@ -1305,7 +1316,13 @@ func TestReadingArchitectureRejectsBypasses(t *testing.T) {
 		{"reader_commands.go", `func fieldKey(){Key()}`},
 		{"palette/display.go", `func FieldKey(){Key()}`},
 		{"command_sequence_context.go", `func captureSequenceContext(){Capture();navigationEffectPage();historyOwnerGuard()}`},
-		{"sequence/effects.go", `func outputs(){writeOutputs()}`},
+		{"feature/exports.go", `func Outputs(){writeOutputs()}`},
+		{"feature/exports.go", `func Outputs(){PublishedPage();Content();put(); use(after.ObjectIDs[0])}`},
+		{"command_sequence_execution.go", `func Result(){Running();executionResult()}`},
+		{"sequence/advance.go", `func resume(){Result();Committed();hasEffects();Stop()}`},
+		{"command_sequence_context.go", `func checkStepSources(){Sources()}`},
+		{"commandschema/validate.go", `func Validate(){Output();Sources()}`},
+		{"sequence/arguments.go", `func Arguments(){ BindInputs();JSON();v:=result.Outputs[key]; use(v) }`},
 		{"feature/page_result.go", `func PublishedPage(){useDestinationOnly()}`},
 		{"command_sequence_context.go", `func sequenceLeafOwner(){commandNeedsPage();Contains();Present()}`},
 		{"command_sequence_execution.go", `func executeSequenceLeaf(){sequenceLeafOwner();dispatchSequenceStep()}`},

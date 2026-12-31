@@ -93,7 +93,9 @@ func lookupCommandSchema(id string) (commandschema.Spec, bool) {
 	if !ok {
 		return commandschema.Spec{}, false
 	}
-	return palette.Schema(d.UICommandSpec, commandDefinitionInfo(d), commandNeedsPage(d, commandInput{}), d.form.standalone, d.form.reversible), true
+	s := palette.Schema(d.UICommandSpec, commandDefinitionInfo(d), commandNeedsPage(d, commandInput{}), d.form.standalone, d.form.reversible)
+	s.Refine = d.bindingRule
+	return s, true
 }
 
 func commandNeedsForm(d commandDefinition) bool {

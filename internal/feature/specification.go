@@ -3,6 +3,7 @@ package feature
 import (
 	"slices"
 	"xggit/internal/cmdkernel"
+	"xggit/internal/commandschema"
 )
 
 type CommandContract struct {
@@ -38,12 +39,13 @@ type CommandUndoPolicy struct {
 }
 
 type CommandSpec struct {
-	Definition CommandDefinitionInfo `json:"definition"`
-	ID         string                `json:"id"`
-	Title      string                `json:"title"`
-	Parameters []Parameter           `json:"parameters,omitempty"`
-	Disabled   string                `json:"disabledReason,omitempty"`
-	Undoable   bool                  `json:"undoable"`
+	StepOutputs commandschema.Outputs `json:"-"`
+	Definition  CommandDefinitionInfo `json:"definition"`
+	ID          string                `json:"id"`
+	Title       string                `json:"title"`
+	Parameters  []Parameter           `json:"parameters,omitempty"`
+	Disabled    string                `json:"disabledReason,omitempty"`
+	Undoable    bool                  `json:"undoable"`
 }
 
 func (v CommandContract) Clone() CommandContract {

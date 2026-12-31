@@ -6,262 +6,264 @@
 
 ## 稳定声明与路线
 
-| ID | 正式处理器 | 目标准入 | 逆向 | 可用策略 | 主要状态 | 实际结果 |
-| --- | --- | --- | --- | --- | --- | --- |
-| about.link | feature:about.link | resolved-target | none | about-link | about | external-output |
-| activity.configure | feature:activity.configure | resolved-target | none | base | settings | auxiliary |
-| activity.panel | feature:activity.panel | resolved-target | none | base | settings | auxiliary |
-| app.about | feature:app.about | resolved-target | none | base | about | auxiliary |
-| app.restart | feature:app.restart | resolved-target | none | restart | update-restart | update-restart |
-| app.updates | feature:app.updates | resolved-target | none | base | update-restart | update-restart |
-| artifact.export | feature:artifact.export | resolved-target | none | base | external-output | external-output |
-| artifact.open | feature:artifact.open | explicit-or-foreground | none | page-creation | workspace | repository |
-| automation.configure | feature:automation.configure | resolved-target | none | base | settings | auxiliary |
-| automation.context | feature:automation.context | foreground | none | observation | observation | observation |
-| automation.report | feature:automation.report | resolved-target | none | base | settings | auxiliary |
-| automation.status | feature:automation.status | foreground | none | observation | observation | observation |
-| blame.columns | feature:blame.columns | explicit-or-foreground | none | base | tab-layout | reading |
-| blame.move | feature:blame.move | resolved-target | none | result-selection | history | selection |
-| blame.open | feature:blame.open | resolved-target | none | result-selection | history | selection |
-| blame.select | feature:blame.select | resolved-target | none | result-selection | history | selection |
-| catalog.activate | feature:catalog.activate | explicit-or-foreground | none | catalog-write | catalog | catalog |
-| catalog.add | feature:catalog.add | explicit-or-foreground | none | catalog-write | catalog | catalog |
-| catalog.close | feature:catalog.close | resolved-target | none | catalog-closure | catalog | catalog |
-| catalog.draft | feature:catalog.draft | resolved-target | none | catalog-write | catalog | catalog |
-| catalog.edit | feature:catalog.edit | explicit-or-foreground | none | catalog-edit | catalog | catalog |
-| catalog.filter | feature:catalog.filter | resolved-target | none | catalog-panel | catalog | catalog |
-| catalog.open | feature:catalog.open | resolved-target | none | catalog-panel | catalog | catalog |
-| catalog.profile.draft | feature:catalog.profile.draft | resolved-target | none | catalog-write | catalog | catalog |
-| catalog.profile.select | feature:catalog.profile.select | resolved-target | none | catalog-panel | catalog | catalog |
-| catalog.remove | feature:catalog.remove | resolved-target | none | catalog-closure | catalog | catalog |
-| catalog.restore | feature:catalog.restore | resolved-target | none | catalog-closure | catalog | catalog |
-| catalog.section | feature:catalog.section | resolved-target | none | catalog-panel | catalog | catalog |
-| catalog.select | feature:catalog.select | resolved-target | none | catalog-panel | catalog | catalog |
-| clipboard.copy | feature:clipboard.copy | resolved-target | none | base | external-output | external-output |
-| code.search | feature:code.search | explicit-or-foreground | none | base | workspace | repository |
-| collaboration.client | feature:collaboration.client | resolved-target | none | base | collaboration | collaboration |
-| collaboration.draft | feature:collaboration.draft | resolved-target | none | base | collaboration | collaboration |
-| collaboration.draft.discard | feature:collaboration.draft.discard | resolved-target | none | base | collaboration | collaboration |
-| collaboration.grant | feature:collaboration.grant | resolved-target | none | base | collaboration | collaboration |
-| collaboration.management | feature:collaboration.management | resolved-target | none | base | collaboration | collaboration |
-| collaboration.revoke | feature:collaboration.revoke | resolved-target | none | base | collaboration | collaboration |
-| collaboration.view | feature:collaboration.view | resolved-target | none | base | collaboration | collaboration |
-| commands.definition.archive | feature:commands.definition.archive | resolved-target | none | base | command-definitions | command-definitions |
-| commands.definition.binding | feature:commands.definition.binding | resolved-target | none | base | command-definitions | command-definitions |
-| commands.definition.discard | feature:commands.definition.discard | resolved-target | none | base | command-definitions | command-definitions |
-| commands.definition.draft | feature:commands.definition.draft | resolved-target | none | base | command-definitions | command-definitions |
-| commands.definition.edit | feature:commands.definition.edit | resolved-target | none | base | command-definitions | command-definitions |
-| commands.definition.editor | feature:commands.definition.editor | resolved-target | none | base | command-definitions | command-definitions |
-| commands.definition.input | feature:commands.definition.input | resolved-target | none | base | command-definitions | command-definitions |
-| commands.definition.new | feature:commands.definition.new | resolved-target | none | base | command-definitions | command-definitions |
-| commands.definition.save | feature:commands.definition.save | resolved-target | none | base | command-definitions | command-definitions |
-| commands.definition.step | feature:commands.definition.step | resolved-target | none | base | command-definitions | command-definitions |
-| commands.definition.validate | feature:commands.definition.validate | foreground | none | observation | observation | observation |
-| commands.form | feature:commands.form | resolved-target | none | base | command-panel | auxiliary |
-| commands.library.filter | feature:commands.library.filter | resolved-target | none | base | command-panel | auxiliary |
-| commands.library.open | feature:commands.library.open | resolved-target | none | base | command-panel | auxiliary |
-| commands.library.select | feature:commands.library.select | resolved-target | none | base | command-panel | auxiliary |
-| commands.open | feature:commands.open | resolved-target | none | base | command-panel | auxiliary |
-| commands.output | feature:commands.output | resolved-target | none | command-output | command-panel | auxiliary |
-| commands.sequence.cancel | feature:commands.sequence.cancel | resolved-target | none | base | command-panel | command-definitions |
-| commands.sequence.result | feature:commands.sequence.result | foreground | none | observation | observation | observation |
-| comment.edit | feature:comment.edit | resolved-target | none | base | collaboration | collaboration |
-| comment.locate | feature:comment.locate | explicit-or-foreground | none | base | workspace | repository |
-| comment.reply | feature:comment.reply | resolved-target | none | base | collaboration | collaboration |
-| comment.restore | feature:comment.restore | resolved-target | none | base | collaboration | collaboration |
-| comment.retract | feature:comment.retract | resolved-target | none | base | collaboration | collaboration |
-| comparison.configure | feature:comparison.configure | explicit-or-foreground | none | base | file-reading | reading |
-| comparison.inspect | feature:comparison.inspect | foreground | none | base | file-reading | reading |
-| comparison.pin | feature:comparison.pin | explicit-or-foreground | none | page-creation | workspace | repository |
-| comparison.swap | feature:comparison.swap | explicit-or-foreground | none | comparison-swap | file-reading | reading |
-| connection.configure | feature:connection.configure | foreground | none | shared-profile | catalog | catalog |
-| connection.probe | feature:connection.probe | foreground | none | shared-profile | catalog | catalog |
-| connection.remove | feature:connection.remove | foreground | none | shared-profile | catalog | catalog |
-| content.find | feature:content.find | foreground | none | content | reader | reader |
-| content.find.close | feature:content.find.close | foreground | none | content | reader | reader |
-| content.find.move | feature:content.find.move | foreground | none | content | reader | reader |
-| content.goto | feature:content.goto | foreground | none | content | reader | reader |
-| content.goto.apply | feature:content.goto.apply | foreground | none | content | reader | reader |
-| content.goto.close | feature:content.goto.close | foreground | none | content | reader | reader |
-| detail.mode | feature:detail.mode | explicit-or-foreground | none | reading | file-reading | reading |
-| diagnostics.cancel | feature:diagnostics.cancel | resolved-target | none | diagnostic | log-console | cancel |
-| diagnostics.clean | feature:diagnostics.clean | resolved-target | none | diagnostic | log-console | log-console |
-| diagnostics.close | feature:diagnostics.close | resolved-target | none | diagnostic | log-console | log-console |
-| diagnostics.copy | feature:diagnostics.copy | resolved-target | none | diagnostic | external-output | external-output |
-| diagnostics.detail.close | feature:diagnostics.detail.close | resolved-target | none | diagnostic | log-console | log-console |
-| diagnostics.export | feature:diagnostics.export | resolved-target | none | diagnostic | external-output | external-output |
-| diagnostics.filter | feature:diagnostics.filter | resolved-target | none | diagnostic | log-console | log-console |
-| diagnostics.filters.clear | feature:diagnostics.filters.clear | resolved-target | none | diagnostic | log-console | log-console |
-| diagnostics.find | feature:diagnostics.find | foreground | none | diagnostic | log-console | reader |
-| diagnostics.find.close | feature:diagnostics.find.close | foreground | none | diagnostic | log-console | reader |
-| diagnostics.find.move | feature:diagnostics.find.move | foreground | none | diagnostic | log-console | reader |
-| diagnostics.follow | feature:diagnostics.follow | resolved-target | none | diagnostic | log-console | log-console |
-| diagnostics.open | feature:diagnostics.open | resolved-target | none | diagnostic-open | log-console | log-console |
-| diagnostics.operations | feature:diagnostics.operations | resolved-target | none | diagnostic | log-console | log-console |
-| diagnostics.refresh | feature:diagnostics.refresh | resolved-target | none | diagnostic-read | log-console | log-console |
-| diagnostics.section | feature:diagnostics.section | resolved-target | none | diagnostic | log-console | log-console |
-| diagnostics.select | feature:diagnostics.select | resolved-target | none | diagnostic | log-console | log-console |
-| diagnostics.settings | feature:diagnostics.settings | resolved-target | none | diagnostic | log-console | log-console |
-| diagnostics.task | feature:diagnostics.task | resolved-target | none | diagnostic | log-console | log-console |
-| diagnostics.wrap | feature:diagnostics.wrap | resolved-target | none | diagnostic | log-console | log-console |
-| diff.context | feature:diff.context | resolved-target | none | diff-context | file-reading | reading |
-| diff.expand | feature:diff.expand | resolved-target | none | diff-context | file-reading | reading |
-| diff.navigate | feature:diff.navigate | resolved-target | none | base | file-reading | reading |
-| editor.configure | feature:editor.configure | resolved-target | none | base | settings | reading |
-| execution.configure | feature:execution.configure | foreground | none | shared-profile | catalog | catalog |
-| execution.remove | feature:execution.remove | foreground | none | shared-profile | catalog | catalog |
-| favorite.move | feature:favorite.move | resolved-target | none | base | repository-preferences | preferences |
-| favorite.set | feature:favorite.set | resolved-target | favorite | base | repository-preferences | preferences |
-| file.blame | feature:file.blame | explicit-or-foreground | none | base | workspace | repository |
-| file.history | feature:file.history | explicit-or-foreground | none | base | workspace | repository |
-| file.history.configure | feature:file.history.configure | explicit-or-foreground | none | reading-presentation | file-reading | reading |
-| file.load | feature:file.load | explicit-or-foreground | none | reading-presentation | file-reading | reading |
-| file.select | feature:file.select | resolved-target | none | reading | file-reading | selection |
-| file.side | feature:file.side | explicit-or-foreground | none | reading | file-reading | reading |
-| file.view | feature:file.view | resolved-target | none | reading | file-reading | reading |
-| files.columns | feature:files.columns | explicit-or-foreground | none | base | tab-layout | reading |
-| files.filter | feature:files.filter | resolved-target | none | files | file-reading | reading |
-| files.layout | feature:files.layout | resolved-target | none | files | file-reading | reading |
-| files.scope | feature:files.scope | resolved-target | none | files | file-reading | reading |
-| files.sort | feature:files.sort | resolved-target | none | files | file-reading | reading |
-| git.configure | feature:git.configure | foreground | none | execution-configuration | execution-configuration | execution-configuration |
-| git.probe | feature:git.probe | foreground | none | execution-configuration | execution-configuration | execution-configuration |
-| history.background | feature:history.background | resolved-target | none | reading-presentation | history | reading |
-| history.columns | feature:history.columns | explicit-or-foreground | none | base | tab-layout | reading |
-| history.condition.remove | feature:history.condition.remove | explicit-or-foreground | condition | base | history | reading |
-| history.filter.add | feature:history.filter.add | explicit-or-foreground | filter | history-input | history | reading |
-| history.filters.clear | feature:history.filters.clear | explicit-or-foreground | filter | history-input | history | reading |
-| history.find | feature:history.find | resolved-target | none | reading-presentation | history | reading |
-| history.fold | feature:history.fold | explicit-or-foreground | none | history-fold | history | reading |
-| history.graph.spacing | feature:history.graph.spacing | resolved-target | none | base | settings | auxiliary |
-| history.latest | feature:history.latest | resolved-target | none | base | history | selection |
-| history.load | feature:history.load | explicit-or-foreground | none | history-load | history | reading |
-| history.locate | feature:history.locate | resolved-target | none | base | history | selection |
-| history.main | feature:history.main | explicit-or-foreground | none | base | history | reading |
-| history.order | feature:history.order | explicit-or-foreground | filter | base | history | reading |
-| history.redo | feature:history.redo | foreground | none | redo | undo | undo |
-| history.related.open | feature:history.related.open | explicit-or-foreground | none | base | workspace | repository |
-| history.scope | feature:history.scope | explicit-or-foreground | scope | history-scope | history | reading |
-| history.search | feature:history.search | explicit-or-foreground | filter | history-input | history | selection |
-| history.select | feature:history.select | foreground | none | base | history | selection |
-| history.undo | feature:history.undo | foreground | none | undo | undo | undo |
-| identity.search | feature:identity.search | explicit-or-foreground | filter | base | workspace | repository |
-| image.zoom | feature:image.zoom | resolved-target | none | reading-presentation | file-reading | reading |
-| interface.zoom | feature:interface.zoom | resolved-target | none | base | settings | auxiliary |
-| layout.detail | feature:layout.detail | resolved-target | none | reading | file-reading | reading |
-| layout.panel | feature:layout.panel | resolved-target | none | base | workspace | reading |
-| layout.reset | feature:layout.reset | explicit-or-foreground | none | base | tab-layout | reading |
-| layout.resize | feature:layout.resize | resolved-target | none | base | workspace | reading |
-| markdown.diagram | feature:markdown.diagram | resolved-target | none | base | file-reading | reading |
-| markdown.toc | feature:markdown.toc | resolved-target | none | reading-presentation | file-reading | reading |
-| message.open | feature:message.open | resolved-target | none | base | command-panel | auxiliary |
-| navigation.back | feature:navigation.back | explicit-or-foreground | none | back | workspace | repository |
-| navigation.files.activate | feature:navigation.files.activate | explicit-or-foreground | none | version-files | version-files | reading |
-| navigation.files.cancel | feature:navigation.files.cancel | resolved-target | none | version-files | version-files | reading |
-| navigation.files.close | feature:navigation.files.close | resolved-target | none | version-files | version-files | reading |
-| navigation.files.configure | feature:navigation.files.configure | resolved-target | none | version-files | version-files | reading |
-| navigation.files.filter | feature:navigation.files.filter | resolved-target | none | version-files | version-files | reading |
-| navigation.files.load | feature:navigation.files.load | explicit-or-foreground | none | version-files | version-files | reading |
-| navigation.files.open | feature:navigation.files.open | resolved-target | none | version-files | version-files | reading |
-| navigation.files.select | feature:navigation.files.select | resolved-target | none | version-files | version-files | reading |
-| navigation.forward | feature:navigation.forward | explicit-or-foreground | none | forward | workspace | repository |
-| navigation.input | feature:navigation.input | resolved-target | none | base | navigator | auxiliary |
-| navigation.open | feature:navigation.open | resolved-target | none | base | navigator | auxiliary |
-| navigation.recent.open | feature:navigation.recent.open | explicit-or-foreground | none | base | workspace | repository |
-| navigation.select | feature:navigation.select | resolved-target | none | base | navigator | auxiliary |
-| notification.history | feature:notification.history | resolved-target | none | base | command-panel | auxiliary |
-| operations.clear | feature:operations.clear | resolved-target | none | base | operation-history | auxiliary |
-| operations.diagnostics | feature:operations.diagnostics | resolved-target | none | base | operation-history | auxiliary |
-| operations.filter | feature:operations.filter | resolved-target | none | base | operation-history | auxiliary |
-| operations.open | feature:operations.open | resolved-target | none | base | operation-history | auxiliary |
-| operations.receipts | feature:operations.receipts | foreground | none | base | observation | observation |
-| operations.select | feature:operations.select | resolved-target | none | base | operation-history | auxiliary |
-| page.activate | feature:page.activate | resolved-target | none | base | workspace | repository |
-| page.cancel | feature:page.cancel | resolved-target | none | page-cancel | task-lifetime | cancel |
-| page.close | feature:page.close | resolved-target | close-page | page-close | workspace | repository |
-| page.query.retry | feature:page.query.retry | explicit-or-foreground | none | query-retry | workspace | repository |
-| page.refresh | feature:page.refresh | explicit-or-foreground | none | page-refresh | workspace | repository |
-| page.top | feature:page.top | resolved-target | none | reading-presentation | page-list-reading | reading |
-| panel.close | feature:panel.close | resolved-target | none | base | command-panel | auxiliary |
-| reader.control | feature:reader.control | foreground | none | base | reader | reader |
-| repo.activate | feature:repo.activate | resolved-target | none | base | workspace | repository |
-| repo.browse | feature:repo.browse | resolved-target | none | repository-browse | repository-browser | auxiliary |
-| repo.close | feature:repo.close | resolved-target | none | repository-close | workspace | repository |
-| repo.draft | feature:repo.draft | resolved-target | none | base | settings-draft | auxiliary |
-| repo.open | feature:repo.open | explicit-or-foreground | none | repository-open | workspace | repository |
-| repo.source.configure | feature:repo.source.configure | explicit-or-foreground | none | shared-profile | catalog | catalog |
-| repo.source.select | feature:repo.source.select | explicit-or-foreground | none | shared-profile | catalog | catalog |
-| repo.ssh.dialog | feature:repo.ssh.dialog | resolved-target | none | base | settings-draft | auxiliary |
-| repo.ssh.help | feature:repo.ssh.help | resolved-target | none | ssh-help | external-output | external-output |
-| repo.ssh.open | feature:repo.ssh.open | explicit-or-foreground | none | ssh-open | workspace | repository |
-| repo.ssh.probe | feature:repo.ssh.probe | foreground | none | execution-configuration | execution-configuration | execution-configuration |
-| results.export | feature:results.export | resolved-target | none | base | external-output | external-output |
-| results.open | feature:results.open | explicit-or-foreground | none | page-creation | workspace | repository |
-| search.columns | feature:search.columns | explicit-or-foreground | none | base | tab-layout | reading |
-| search.input | feature:search.input | resolved-target | none | reading-presentation | history | reading |
-| search.navigate | feature:search.navigate | resolved-target | none | result-selection | history | selection |
-| search.open | feature:search.open | explicit-or-foreground | none | result-selection | workspace | repository |
-| search.record.manage | feature:search.record.manage | resolved-target | none | base | repository-preferences | preferences |
-| search.replay | feature:search.replay | explicit-or-foreground | none | base | workspace | repository |
-| search.select | feature:search.select | resolved-target | none | result-selection | history | selection |
-| settings.apply | feature:settings.apply | foreground | none | execution-configuration | execution-configuration | execution-configuration |
-| settings.edit | feature:settings.edit | resolved-target | none | base | settings-draft | auxiliary |
-| settings.open | feature:settings.open | resolved-target | none | settings-open | settings-draft | auxiliary |
-| sidebar.configure | feature:sidebar.configure | resolved-target | none | base | repository-preferences | preferences |
-| sidebar.navigate | feature:sidebar.navigate | foreground | none | workspace-modal | workspace | repository |
-| stash.open | feature:stash.open | explicit-or-foreground | none | base | workspace | repository |
-| submodule.open | feature:submodule.open | explicit-or-foreground | none | base | workspace | repository |
-| tag.open | feature:tag.open | resolved-target | none | base | workspace | repository |
-| task.cancel | feature:task.cancel | resolved-target | none | any-task | task-lifetime | cancel |
-| theme.apply | feature:theme.apply | resolved-target | none | theme-edit | theme | theme |
-| theme.cancel | feature:theme.cancel | resolved-target | none | theme-edit | theme | theme |
-| theme.delete | feature:theme.delete | resolved-target | none | theme-edit | theme | theme |
-| theme.draft | feature:theme.draft | resolved-target | none | theme-draft | theme | theme |
-| theme.duplicate | feature:theme.duplicate | resolved-target | none | theme-edit | theme | theme |
-| theme.edit | feature:theme.edit | resolved-target | none | theme-edit | theme | theme |
-| theme.editor | feature:theme.editor | resolved-target | none | theme-edit | theme | theme |
-| theme.export | feature:theme.export | resolved-target | none | theme-file | external-output | external-output |
-| theme.filter | feature:theme.filter | resolved-target | none | theme-edit | theme | theme |
-| theme.group | feature:theme.group | resolved-target | none | theme-edit | theme | theme |
-| theme.import | feature:theme.import | foreground | none | theme-file | theme | theme |
-| theme.preview | feature:theme.preview | resolved-target | none | theme-edit | theme | theme |
-| theme.reset | feature:theme.reset | resolved-target | none | theme-edit | theme | theme |
-| theme.role.move | feature:theme.role.move | resolved-target | none | theme-edit | theme | theme |
-| theme.role.select | feature:theme.role.select | resolved-target | none | theme-edit | theme | theme |
-| theme.save | feature:theme.save | resolved-target | none | theme-edit | theme | theme |
-| theme.select | feature:theme.select | resolved-target | none | theme-edit | theme | theme |
-| thread.create | feature:thread.create | resolved-target | none | base | collaboration | collaboration |
-| thread.delete | feature:thread.delete | resolved-target | none | base | collaboration | collaboration |
-| thread.get | feature:thread.get | resolved-target | none | observation | observation | observation |
-| thread.list | feature:thread.list | resolved-target | none | observation | observation | observation |
-| thread.reopen | feature:thread.reopen | resolved-target | none | base | collaboration | collaboration |
-| thread.resolve | feature:thread.resolve | resolved-target | none | base | collaboration | collaboration |
-| todo.archive | feature:todo.archive | resolved-target | none | base | collaboration | collaboration |
-| todo.create | feature:todo.create | resolved-target | none | base | collaboration | collaboration |
-| todo.create-from-thread | feature:todo.create-from-thread | resolved-target | none | base | collaboration | collaboration |
-| todo.get | feature:todo.get | resolved-target | none | observation | observation | observation |
-| todo.item.open | feature:todo.item.open | resolved-target | none | base | workspace | repository |
-| todo.list | feature:todo.list | resolved-target | none | observation | observation | observation |
-| todo.open | feature:todo.open | explicit-or-foreground | none | base | workspace | repository |
-| todo.restore | feature:todo.restore | resolved-target | none | base | collaboration | collaboration |
-| todo.status | feature:todo.status | resolved-target | none | base | collaboration | collaboration |
-| todo.update | feature:todo.update | resolved-target | none | base | collaboration | collaboration |
-| toolbar.configure | feature:toolbar.configure | resolved-target | none | base | settings | auxiliary |
-| tree.expand | feature:tree.expand | resolved-target | none | base | workspace | reading |
-| tree.retry | feature:tree.retry | resolved-target | none | files | workspace | reading |
-| ui.commands | feature:ui.commands | foreground | none | observation | observation | observation |
-| ui.focus | feature:ui.focus | resolved-target | none | observation | workspace | reading |
-| ui.mark.clear | feature:ui.mark.clear | resolved-target | none | base | cli-marks | auxiliary |
-| ui.mark.set | feature:ui.mark.set | resolved-target | none | base | cli-marks | auxiliary |
-| ui.result | feature:ui.result | foreground | none | observation | observation | observation |
-| ui.show | feature:ui.show | resolved-target | none | base | workspace | repository |
-| ui.state | feature:ui.state | foreground | none | observation | observation | observation |
-| updates.cancel | feature:updates.cancel | resolved-target | none | updates | update-restart | cancel |
-| updates.check | feature:updates.check | resolved-target | none | updates | update-restart | update-restart |
-| updates.install | feature:updates.install | resolved-target | none | updates | update-restart | update-restart |
-| updates.recovery.reveal | feature:updates.recovery.reveal | resolved-target | none | updates | update-restart | update-restart |
-| workspace.open | feature:workspace.open | explicit-or-foreground | none | working-tree | workspace | repository |
-| worktree.activate | feature:worktree.activate | explicit-or-foreground | none | base | workspace | repository |
+组合的成功步骤都提供 `requestId`、`commandId`、`status`。下表列出其余可能产生的值，是否存在取决于本次实际结果。`page`、`repository` 来自确认的目标或到达页，`commit` 只表示提交，`path` 是仓库内路径。子组合使用自己的执行身份和末步的业务输出。缺少显式引用的结果会在消费前停止。
+
+| ID | 正式处理器 | 目标准入 | 逆向 | 可用策略 | 主要状态 | 实际结果 | 组合条件输出 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| about.link | feature:about.link | resolved-target | none | about-link | about | external-output | actionId |
+| activity.configure | feature:activity.configure | resolved-target | none | base | settings | auxiliary | actionId |
+| activity.panel | feature:activity.panel | resolved-target | none | base | settings | auxiliary | actionId |
+| app.about | feature:app.about | resolved-target | none | base | about | auxiliary | actionId |
+| app.restart | feature:app.restart | resolved-target | none | restart | update-restart | update-restart | actionId |
+| app.updates | feature:app.updates | resolved-target | none | base | update-restart | update-restart | actionId |
+| artifact.export | feature:artifact.export | resolved-target | none | base | external-output | external-output | actionId |
+| artifact.open | feature:artifact.open | explicit-or-foreground | none | page-creation | workspace | repository | actionId, repository, page |
+| automation.configure | feature:automation.configure | resolved-target | none | base | settings | auxiliary | actionId |
+| automation.context | feature:automation.context | foreground | none | observation | observation | observation |  |
+| automation.report | feature:automation.report | resolved-target | none | base | settings | auxiliary | actionId |
+| automation.status | feature:automation.status | foreground | none | observation | observation | observation |  |
+| blame.columns | feature:blame.columns | explicit-or-foreground | none | base | tab-layout | reading | actionId, repository, page |
+| blame.move | feature:blame.move | resolved-target | none | result-selection | history | selection | actionId, repository, page, commit, path |
+| blame.open | feature:blame.open | resolved-target | none | result-selection | history | selection | actionId, repository, page, commit, path |
+| blame.select | feature:blame.select | resolved-target | none | result-selection | history | selection | actionId, repository, page, commit, path |
+| catalog.activate | feature:catalog.activate | explicit-or-foreground | none | catalog-write | catalog | catalog | actionId, repository, page |
+| catalog.add | feature:catalog.add | explicit-or-foreground | none | catalog-write | catalog | catalog | actionId, repository, page |
+| catalog.close | feature:catalog.close | resolved-target | none | catalog-closure | catalog | catalog | actionId, repository, page |
+| catalog.draft | feature:catalog.draft | resolved-target | none | catalog-write | catalog | catalog | actionId |
+| catalog.edit | feature:catalog.edit | explicit-or-foreground | none | catalog-edit | catalog | catalog | actionId, repository, page |
+| catalog.filter | feature:catalog.filter | resolved-target | none | catalog-panel | catalog | catalog | actionId |
+| catalog.open | feature:catalog.open | resolved-target | none | catalog-panel | catalog | catalog | actionId |
+| catalog.profile.draft | feature:catalog.profile.draft | resolved-target | none | catalog-write | catalog | catalog | actionId |
+| catalog.profile.select | feature:catalog.profile.select | resolved-target | none | catalog-panel | catalog | catalog | actionId |
+| catalog.remove | feature:catalog.remove | resolved-target | none | catalog-closure | catalog | catalog | actionId, repository, page |
+| catalog.restore | feature:catalog.restore | resolved-target | none | catalog-closure | catalog | catalog | actionId, repository |
+| catalog.section | feature:catalog.section | resolved-target | none | catalog-panel | catalog | catalog | actionId |
+| catalog.select | feature:catalog.select | resolved-target | none | catalog-panel | catalog | catalog | actionId |
+| clipboard.copy | feature:clipboard.copy | resolved-target | none | base | external-output | external-output | actionId, repository, page, path |
+| code.search | feature:code.search | explicit-or-foreground | none | base | workspace | repository | actionId, repository, page |
+| collaboration.client | feature:collaboration.client | resolved-target | none | base | collaboration | collaboration | actionId |
+| collaboration.draft | feature:collaboration.draft | resolved-target | none | base | collaboration | collaboration | actionId, repository, page |
+| collaboration.draft.discard | feature:collaboration.draft.discard | resolved-target | none | base | collaboration | collaboration | actionId, repository, page |
+| collaboration.grant | feature:collaboration.grant | resolved-target | none | base | collaboration | collaboration | actionId, repository, page |
+| collaboration.management | feature:collaboration.management | resolved-target | none | base | collaboration | collaboration | actionId |
+| collaboration.revoke | feature:collaboration.revoke | resolved-target | none | base | collaboration | collaboration | actionId, repository, page |
+| collaboration.view | feature:collaboration.view | resolved-target | none | base | collaboration | collaboration | actionId, repository, page |
+| commands.definition.archive | feature:commands.definition.archive | resolved-target | none | base | command-definitions | command-definitions | actionId |
+| commands.definition.binding | feature:commands.definition.binding | resolved-target | none | base | command-definitions | command-definitions | actionId |
+| commands.definition.discard | feature:commands.definition.discard | resolved-target | none | base | command-definitions | command-definitions | actionId |
+| commands.definition.draft | feature:commands.definition.draft | resolved-target | none | base | command-definitions | command-definitions | actionId |
+| commands.definition.edit | feature:commands.definition.edit | resolved-target | none | base | command-definitions | command-definitions | actionId |
+| commands.definition.editor | feature:commands.definition.editor | resolved-target | none | base | command-definitions | command-definitions | actionId |
+| commands.definition.input | feature:commands.definition.input | resolved-target | none | base | command-definitions | command-definitions | actionId |
+| commands.definition.new | feature:commands.definition.new | resolved-target | none | base | command-definitions | command-definitions | actionId |
+| commands.definition.save | feature:commands.definition.save | resolved-target | none | base | command-definitions | command-definitions | actionId |
+| commands.definition.step | feature:commands.definition.step | resolved-target | none | base | command-definitions | command-definitions | actionId |
+| commands.definition.validate | feature:commands.definition.validate | foreground | none | observation | observation | observation |  |
+| commands.form | feature:commands.form | resolved-target | none | base | command-panel | auxiliary | actionId |
+| commands.library.filter | feature:commands.library.filter | resolved-target | none | base | command-panel | auxiliary | actionId |
+| commands.library.open | feature:commands.library.open | resolved-target | none | base | command-panel | auxiliary | actionId |
+| commands.library.select | feature:commands.library.select | resolved-target | none | base | command-panel | auxiliary | actionId |
+| commands.open | feature:commands.open | resolved-target | none | base | command-panel | auxiliary | actionId |
+| commands.output | feature:commands.output | resolved-target | none | command-output | command-panel | auxiliary | actionId |
+| commands.sequence.cancel | feature:commands.sequence.cancel | resolved-target | none | base | command-panel | command-definitions | actionId |
+| commands.sequence.result | feature:commands.sequence.result | foreground | none | observation | observation | observation |  |
+| comment.edit | feature:comment.edit | resolved-target | none | base | collaboration | collaboration | actionId, repository, page |
+| comment.locate | feature:comment.locate | explicit-or-foreground | none | base | workspace | repository | actionId, repository, page |
+| comment.reply | feature:comment.reply | resolved-target | none | base | collaboration | collaboration | actionId, repository, page |
+| comment.restore | feature:comment.restore | resolved-target | none | base | collaboration | collaboration | actionId, repository, page |
+| comment.retract | feature:comment.retract | resolved-target | none | base | collaboration | collaboration | actionId, repository, page |
+| comparison.configure | feature:comparison.configure | explicit-or-foreground | none | base | file-reading | reading | actionId, repository, page |
+| comparison.inspect | feature:comparison.inspect | foreground | none | base | file-reading | reading | actionId, repository, page |
+| comparison.pin | feature:comparison.pin | explicit-or-foreground | none | page-creation | workspace | repository | actionId, repository, page |
+| comparison.swap | feature:comparison.swap | explicit-or-foreground | none | comparison-swap | file-reading | reading | actionId, repository, page |
+| connection.configure | feature:connection.configure | foreground | none | shared-profile | catalog | catalog | actionId |
+| connection.probe | feature:connection.probe | foreground | none | shared-profile | catalog | catalog | actionId |
+| connection.remove | feature:connection.remove | foreground | none | shared-profile | catalog | catalog | actionId |
+| content.find | feature:content.find | foreground | none | content | reader | reader | actionId, repository, page |
+| content.find.close | feature:content.find.close | foreground | none | content | reader | reader | actionId, repository, page |
+| content.find.move | feature:content.find.move | foreground | none | content | reader | reader | actionId, repository, page |
+| content.goto | feature:content.goto | foreground | none | content | reader | reader | actionId, repository, page |
+| content.goto.apply | feature:content.goto.apply | foreground | none | content | reader | reader | actionId, repository, page |
+| content.goto.close | feature:content.goto.close | foreground | none | content | reader | reader | actionId, repository, page |
+| detail.mode | feature:detail.mode | explicit-or-foreground | none | reading | file-reading | reading | actionId, repository, page |
+| diagnostics.cancel | feature:diagnostics.cancel | resolved-target | none | diagnostic | log-console | cancel | actionId |
+| diagnostics.clean | feature:diagnostics.clean | resolved-target | none | diagnostic | log-console | log-console | actionId |
+| diagnostics.close | feature:diagnostics.close | resolved-target | none | diagnostic | log-console | log-console | actionId |
+| diagnostics.copy | feature:diagnostics.copy | resolved-target | none | diagnostic | external-output | external-output | actionId |
+| diagnostics.detail.close | feature:diagnostics.detail.close | resolved-target | none | diagnostic | log-console | log-console | actionId |
+| diagnostics.export | feature:diagnostics.export | resolved-target | none | diagnostic | external-output | external-output | actionId |
+| diagnostics.filter | feature:diagnostics.filter | resolved-target | none | diagnostic | log-console | log-console | actionId |
+| diagnostics.filters.clear | feature:diagnostics.filters.clear | resolved-target | none | diagnostic | log-console | log-console | actionId |
+| diagnostics.find | feature:diagnostics.find | foreground | none | diagnostic | log-console | reader | actionId |
+| diagnostics.find.close | feature:diagnostics.find.close | foreground | none | diagnostic | log-console | reader | actionId |
+| diagnostics.find.move | feature:diagnostics.find.move | foreground | none | diagnostic | log-console | reader | actionId |
+| diagnostics.follow | feature:diagnostics.follow | resolved-target | none | diagnostic | log-console | log-console | actionId |
+| diagnostics.open | feature:diagnostics.open | resolved-target | none | diagnostic-open | log-console | log-console | actionId |
+| diagnostics.operations | feature:diagnostics.operations | resolved-target | none | diagnostic | log-console | log-console | actionId |
+| diagnostics.refresh | feature:diagnostics.refresh | resolved-target | none | diagnostic-read | log-console | log-console | actionId |
+| diagnostics.section | feature:diagnostics.section | resolved-target | none | diagnostic | log-console | log-console | actionId |
+| diagnostics.select | feature:diagnostics.select | resolved-target | none | diagnostic | log-console | log-console | actionId |
+| diagnostics.settings | feature:diagnostics.settings | resolved-target | none | diagnostic | log-console | log-console | actionId |
+| diagnostics.task | feature:diagnostics.task | resolved-target | none | diagnostic | log-console | log-console | actionId |
+| diagnostics.wrap | feature:diagnostics.wrap | resolved-target | none | diagnostic | log-console | log-console | actionId |
+| diff.context | feature:diff.context | resolved-target | none | diff-context | file-reading | reading | actionId, repository, page |
+| diff.expand | feature:diff.expand | resolved-target | none | diff-context | file-reading | reading | actionId, repository, page |
+| diff.navigate | feature:diff.navigate | resolved-target | none | base | file-reading | reading | actionId, repository, page |
+| editor.configure | feature:editor.configure | resolved-target | none | base | settings | reading | actionId, repository, page |
+| execution.configure | feature:execution.configure | foreground | none | shared-profile | catalog | catalog | actionId |
+| execution.remove | feature:execution.remove | foreground | none | shared-profile | catalog | catalog | actionId |
+| favorite.move | feature:favorite.move | resolved-target | none | base | repository-preferences | preferences | actionId, repository |
+| favorite.set | feature:favorite.set | resolved-target | favorite | base | repository-preferences | preferences | actionId, repository |
+| file.blame | feature:file.blame | explicit-or-foreground | none | base | workspace | repository | actionId, repository, page |
+| file.history | feature:file.history | explicit-or-foreground | none | base | workspace | repository | actionId, repository, page |
+| file.history.configure | feature:file.history.configure | explicit-or-foreground | none | reading-presentation | file-reading | reading | actionId, repository, page |
+| file.load | feature:file.load | explicit-or-foreground | none | reading-presentation | file-reading | reading | actionId, repository, page |
+| file.select | feature:file.select | resolved-target | none | reading | file-reading | selection | actionId, repository, page, path |
+| file.side | feature:file.side | explicit-or-foreground | none | reading | file-reading | reading | actionId, repository, page |
+| file.view | feature:file.view | resolved-target | none | reading | file-reading | reading | actionId, repository, page |
+| files.columns | feature:files.columns | explicit-or-foreground | none | base | tab-layout | reading | actionId, repository, page |
+| files.filter | feature:files.filter | resolved-target | none | files | file-reading | reading | actionId, repository, page |
+| files.layout | feature:files.layout | resolved-target | none | files | file-reading | reading | actionId, repository, page |
+| files.scope | feature:files.scope | resolved-target | none | files | file-reading | reading | actionId, repository, page |
+| files.sort | feature:files.sort | resolved-target | none | files | file-reading | reading | actionId, repository, page |
+| git.configure | feature:git.configure | foreground | none | execution-configuration | execution-configuration | execution-configuration | actionId |
+| git.probe | feature:git.probe | foreground | none | execution-configuration | execution-configuration | execution-configuration | actionId |
+| history.background | feature:history.background | resolved-target | none | reading-presentation | history | reading | actionId, repository, page |
+| history.columns | feature:history.columns | explicit-or-foreground | none | base | tab-layout | reading | actionId, repository, page |
+| history.condition.remove | feature:history.condition.remove | explicit-or-foreground | condition | base | history | reading | actionId, repository, page |
+| history.filter.add | feature:history.filter.add | explicit-or-foreground | filter | history-input | history | reading | actionId, repository, page |
+| history.filters.clear | feature:history.filters.clear | explicit-or-foreground | filter | history-input | history | reading | actionId, repository, page |
+| history.find | feature:history.find | resolved-target | none | reading-presentation | history | reading | actionId, repository, page |
+| history.fold | feature:history.fold | explicit-or-foreground | none | history-fold | history | reading | actionId, repository, page |
+| history.graph.spacing | feature:history.graph.spacing | resolved-target | none | base | settings | auxiliary | actionId |
+| history.latest | feature:history.latest | resolved-target | none | base | history | selection | actionId, repository, page, commit, path |
+| history.load | feature:history.load | explicit-or-foreground | none | history-load | history | reading | actionId, repository, page |
+| history.locate | feature:history.locate | resolved-target | none | base | history | selection | actionId, repository, page, commit, path |
+| history.main | feature:history.main | explicit-or-foreground | none | base | history | reading | actionId, repository, page |
+| history.order | feature:history.order | explicit-or-foreground | filter | base | history | reading | actionId, repository, page |
+| history.redo | feature:history.redo | foreground | none | redo | undo | undo | actionId, repository, page |
+| history.related.open | feature:history.related.open | explicit-or-foreground | none | base | workspace | repository | actionId, repository, page |
+| history.scope | feature:history.scope | explicit-or-foreground | scope | history-scope | history | reading | actionId, repository, page |
+| history.search | feature:history.search | explicit-or-foreground | filter | history-input | history | selection | actionId, repository, page, commit, path |
+| history.select | feature:history.select | foreground | none | base | history | selection | actionId, repository, page, commit, path |
+| history.undo | feature:history.undo | foreground | none | undo | undo | undo | actionId, repository, page |
+| identity.search | feature:identity.search | explicit-or-foreground | filter | base | workspace | repository | actionId, repository, page |
+| image.zoom | feature:image.zoom | resolved-target | none | reading-presentation | file-reading | reading | actionId, repository, page |
+| interface.zoom | feature:interface.zoom | resolved-target | none | base | settings | auxiliary | actionId |
+| layout.detail | feature:layout.detail | resolved-target | none | reading | file-reading | reading | actionId, repository, page |
+| layout.panel | feature:layout.panel | resolved-target | none | base | workspace | reading | actionId, repository, page |
+| layout.reset | feature:layout.reset | explicit-or-foreground | none | base | tab-layout | reading | actionId, repository, page |
+| layout.resize | feature:layout.resize | resolved-target | none | base | workspace | reading | actionId, repository, page |
+| markdown.diagram | feature:markdown.diagram | resolved-target | none | base | file-reading | reading | actionId, repository, page |
+| markdown.toc | feature:markdown.toc | resolved-target | none | reading-presentation | file-reading | reading | actionId, repository, page |
+| message.open | feature:message.open | resolved-target | none | base | command-panel | auxiliary | actionId |
+| navigation.back | feature:navigation.back | explicit-or-foreground | none | back | workspace | repository | actionId, repository, page |
+| navigation.files.activate | feature:navigation.files.activate | explicit-or-foreground | none | version-files | version-files | reading | actionId, repository, page, path |
+| navigation.files.cancel | feature:navigation.files.cancel | resolved-target | none | version-files | version-files | reading | actionId |
+| navigation.files.close | feature:navigation.files.close | resolved-target | none | version-files | version-files | reading | actionId |
+| navigation.files.configure | feature:navigation.files.configure | resolved-target | none | version-files | version-files | reading | actionId |
+| navigation.files.filter | feature:navigation.files.filter | resolved-target | none | version-files | version-files | reading | actionId |
+| navigation.files.load | feature:navigation.files.load | explicit-or-foreground | none | version-files | version-files | reading | actionId, repository, page |
+| navigation.files.open | feature:navigation.files.open | resolved-target | none | version-files | version-files | reading | actionId |
+| navigation.files.select | feature:navigation.files.select | resolved-target | none | version-files | version-files | reading | actionId |
+| navigation.forward | feature:navigation.forward | explicit-or-foreground | none | forward | workspace | repository | actionId, repository, page |
+| navigation.input | feature:navigation.input | resolved-target | none | base | navigator | auxiliary | actionId |
+| navigation.open | feature:navigation.open | resolved-target | none | base | navigator | auxiliary | actionId |
+| navigation.recent.open | feature:navigation.recent.open | explicit-or-foreground | none | base | workspace | repository | actionId, repository, page, path |
+| navigation.select | feature:navigation.select | resolved-target | none | base | navigator | auxiliary | actionId |
+| notification.history | feature:notification.history | resolved-target | none | base | command-panel | auxiliary | actionId |
+| operations.clear | feature:operations.clear | resolved-target | none | base | operation-history | auxiliary | actionId |
+| operations.diagnostics | feature:operations.diagnostics | resolved-target | none | base | operation-history | auxiliary | actionId |
+| operations.filter | feature:operations.filter | resolved-target | none | base | operation-history | auxiliary | actionId |
+| operations.open | feature:operations.open | resolved-target | none | base | operation-history | auxiliary | actionId |
+| operations.receipts | feature:operations.receipts | foreground | none | base | observation | observation |  |
+| operations.select | feature:operations.select | resolved-target | none | base | operation-history | auxiliary | actionId |
+| page.activate | feature:page.activate | resolved-target | none | base | workspace | repository | actionId, repository, page |
+| page.cancel | feature:page.cancel | resolved-target | none | page-cancel | task-lifetime | cancel | actionId, repository, page |
+| page.close | feature:page.close | resolved-target | close-page | page-close | workspace | repository | actionId, repository, page |
+| page.query.retry | feature:page.query.retry | explicit-or-foreground | none | query-retry | workspace | repository | actionId, repository, page |
+| page.refresh | feature:page.refresh | explicit-or-foreground | none | page-refresh | workspace | repository | actionId, repository, page |
+| page.top | feature:page.top | resolved-target | none | reading-presentation | page-list-reading | reading | actionId, repository, page |
+| panel.close | feature:panel.close | resolved-target | none | base | command-panel | auxiliary | actionId |
+| reader.control | feature:reader.control | foreground | none | base | reader | reader | actionId, repository, page |
+| repo.activate | feature:repo.activate | resolved-target | none | base | workspace | repository | actionId, repository, page |
+| repo.browse | feature:repo.browse | resolved-target | none | repository-browse | repository-browser | auxiliary | actionId |
+| repo.close | feature:repo.close | resolved-target | none | repository-close | workspace | repository | actionId, repository, page |
+| repo.draft | feature:repo.draft | resolved-target | none | base | settings-draft | auxiliary | actionId |
+| repo.open | feature:repo.open | explicit-or-foreground | none | repository-open | workspace | repository | actionId, repository, page |
+| repo.source.configure | feature:repo.source.configure | explicit-or-foreground | none | shared-profile | catalog | catalog | actionId, repository, page |
+| repo.source.select | feature:repo.source.select | explicit-or-foreground | none | shared-profile | catalog | catalog | actionId, repository, page |
+| repo.ssh.dialog | feature:repo.ssh.dialog | resolved-target | none | base | settings-draft | auxiliary | actionId |
+| repo.ssh.help | feature:repo.ssh.help | resolved-target | none | ssh-help | external-output | external-output | actionId |
+| repo.ssh.open | feature:repo.ssh.open | explicit-or-foreground | none | ssh-open | workspace | repository | actionId, repository, page |
+| repo.ssh.probe | feature:repo.ssh.probe | foreground | none | execution-configuration | execution-configuration | execution-configuration | actionId |
+| results.export | feature:results.export | resolved-target | none | base | external-output | external-output | actionId |
+| results.open | feature:results.open | explicit-or-foreground | none | page-creation | workspace | repository | actionId, repository, page |
+| search.columns | feature:search.columns | explicit-or-foreground | none | base | tab-layout | reading | actionId, repository, page |
+| search.input | feature:search.input | resolved-target | none | reading-presentation | history | reading | actionId, repository, page |
+| search.navigate | feature:search.navigate | resolved-target | none | result-selection | history | selection | actionId, repository, page, commit, path |
+| search.open | feature:search.open | explicit-or-foreground | none | result-selection | workspace | repository | actionId, repository, page |
+| search.record.manage | feature:search.record.manage | resolved-target | none | base | repository-preferences | preferences | actionId, repository |
+| search.replay | feature:search.replay | explicit-or-foreground | none | base | workspace | repository | actionId, repository, page |
+| search.select | feature:search.select | resolved-target | none | result-selection | history | selection | actionId, repository, page |
+| settings.apply | feature:settings.apply | foreground | none | execution-configuration | execution-configuration | execution-configuration | actionId |
+| settings.edit | feature:settings.edit | resolved-target | none | base | settings-draft | auxiliary | actionId |
+| settings.open | feature:settings.open | resolved-target | none | settings-open | settings-draft | auxiliary | actionId |
+| sidebar.configure | feature:sidebar.configure | resolved-target | none | base | repository-preferences | preferences | actionId, repository, page |
+| sidebar.navigate | feature:sidebar.navigate | foreground | none | workspace-modal | workspace | repository | actionId, repository, page, commit, path |
+| stash.open | feature:stash.open | explicit-or-foreground | none | base | workspace | repository | actionId, repository, page |
+| submodule.open | feature:submodule.open | explicit-or-foreground | none | base | workspace | repository | actionId, repository, page |
+| tag.open | feature:tag.open | resolved-target | none | base | workspace | repository | actionId, repository, page, commit |
+| task.cancel | feature:task.cancel | resolved-target | none | any-task | task-lifetime | cancel | actionId, repository, page |
+| theme.apply | feature:theme.apply | resolved-target | none | theme-edit | theme | theme | actionId |
+| theme.cancel | feature:theme.cancel | resolved-target | none | theme-edit | theme | theme | actionId |
+| theme.delete | feature:theme.delete | resolved-target | none | theme-edit | theme | theme | actionId |
+| theme.draft | feature:theme.draft | resolved-target | none | theme-draft | theme | theme | actionId |
+| theme.duplicate | feature:theme.duplicate | resolved-target | none | theme-edit | theme | theme | actionId |
+| theme.edit | feature:theme.edit | resolved-target | none | theme-edit | theme | theme | actionId |
+| theme.editor | feature:theme.editor | resolved-target | none | theme-edit | theme | theme | actionId |
+| theme.export | feature:theme.export | resolved-target | none | theme-file | external-output | external-output | actionId |
+| theme.filter | feature:theme.filter | resolved-target | none | theme-edit | theme | theme | actionId |
+| theme.group | feature:theme.group | resolved-target | none | theme-edit | theme | theme | actionId |
+| theme.import | feature:theme.import | foreground | none | theme-file | theme | theme | actionId |
+| theme.preview | feature:theme.preview | resolved-target | none | theme-edit | theme | theme | actionId |
+| theme.reset | feature:theme.reset | resolved-target | none | theme-edit | theme | theme | actionId |
+| theme.role.move | feature:theme.role.move | resolved-target | none | theme-edit | theme | theme | actionId |
+| theme.role.select | feature:theme.role.select | resolved-target | none | theme-edit | theme | theme | actionId |
+| theme.save | feature:theme.save | resolved-target | none | theme-edit | theme | theme | actionId |
+| theme.select | feature:theme.select | resolved-target | none | theme-edit | theme | theme | actionId |
+| thread.create | feature:thread.create | resolved-target | none | base | collaboration | collaboration | actionId, repository, page |
+| thread.delete | feature:thread.delete | resolved-target | none | base | collaboration | collaboration | actionId, repository, page |
+| thread.get | feature:thread.get | resolved-target | none | observation | observation | observation |  |
+| thread.list | feature:thread.list | resolved-target | none | observation | observation | observation |  |
+| thread.reopen | feature:thread.reopen | resolved-target | none | base | collaboration | collaboration | actionId, repository, page |
+| thread.resolve | feature:thread.resolve | resolved-target | none | base | collaboration | collaboration | actionId, repository, page |
+| todo.archive | feature:todo.archive | resolved-target | none | base | collaboration | collaboration | actionId, repository, page |
+| todo.create | feature:todo.create | resolved-target | none | base | collaboration | collaboration | actionId, repository, page |
+| todo.create-from-thread | feature:todo.create-from-thread | resolved-target | none | base | collaboration | collaboration | actionId, repository, page |
+| todo.get | feature:todo.get | resolved-target | none | observation | observation | observation |  |
+| todo.item.open | feature:todo.item.open | resolved-target | none | base | workspace | repository | actionId, repository, page |
+| todo.list | feature:todo.list | resolved-target | none | observation | observation | observation |  |
+| todo.open | feature:todo.open | explicit-or-foreground | none | base | workspace | repository | actionId, repository, page |
+| todo.restore | feature:todo.restore | resolved-target | none | base | collaboration | collaboration | actionId, repository, page |
+| todo.status | feature:todo.status | resolved-target | none | base | collaboration | collaboration | actionId, repository, page |
+| todo.update | feature:todo.update | resolved-target | none | base | collaboration | collaboration | actionId, repository, page |
+| toolbar.configure | feature:toolbar.configure | resolved-target | none | base | settings | auxiliary | actionId |
+| tree.expand | feature:tree.expand | resolved-target | none | base | workspace | reading | actionId, repository, page, path |
+| tree.retry | feature:tree.retry | resolved-target | none | files | workspace | reading | actionId, repository, page, path |
+| ui.commands | feature:ui.commands | foreground | none | observation | observation | observation |  |
+| ui.focus | feature:ui.focus | resolved-target | none | observation | workspace | reading | actionId, repository, page |
+| ui.mark.clear | feature:ui.mark.clear | resolved-target | none | base | cli-marks | auxiliary | actionId |
+| ui.mark.set | feature:ui.mark.set | resolved-target | none | base | cli-marks | auxiliary | actionId |
+| ui.result | feature:ui.result | foreground | none | observation | observation | observation |  |
+| ui.show | feature:ui.show | resolved-target | none | base | workspace | repository | actionId, repository, page |
+| ui.state | feature:ui.state | foreground | none | observation | observation | observation |  |
+| updates.cancel | feature:updates.cancel | resolved-target | none | updates | update-restart | cancel | actionId |
+| updates.check | feature:updates.check | resolved-target | none | updates | update-restart | update-restart | actionId |
+| updates.install | feature:updates.install | resolved-target | none | updates | update-restart | update-restart | actionId |
+| updates.recovery.reveal | feature:updates.recovery.reveal | resolved-target | none | updates | update-restart | update-restart | actionId |
+| workspace.open | feature:workspace.open | explicit-or-foreground | none | working-tree | workspace | repository | actionId, repository, page |
+| worktree.activate | feature:worktree.activate | explicit-or-foreground | none | base | workspace | repository | actionId, repository, page |
 
 ## 状态、默认与保存恢复
 

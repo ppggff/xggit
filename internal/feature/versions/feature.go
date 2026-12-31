@@ -25,7 +25,7 @@ func Feature() feature.Feature[Host] {
 	text := func(name, title string) feature.Parameter {
 		return feature.Parameter{Name: name, Title: title, Type: "string"}
 	}
-	path := text("path", "版本内完整文件路径")
+	path := feature.From(text("path", "版本内完整文件路径"), feature.FromPath)
 	path.Required = true
 	token := text("projectionToken", "版本文件选择版本")
 	return feature.Feature[Host]{
@@ -52,7 +52,7 @@ func Feature() feature.Feature[Host] {
 				Needs:      feature.NeedsRepository, FrontOnly: true, Admission: feature.AdmitResolved, Availability: Available, State: StateID, Result: feature.ResultReading,
 			}, configure),
 			feature.NewCommand(feature.Definition{
-				ID: "navigation.files.load", Title: "加载版本文件候选", Action: "version-files", Parameters: []feature.Parameter{token},
+				ID: "navigation.files.load", Exports: feature.PageExports(), Title: "加载版本文件候选", Action: "version-files", Parameters: []feature.Parameter{token},
 				Needs: feature.NeedsRepository, ApplicationControl: true, Admission: feature.AdmitExplicitOwner, Availability: Available, State: StateID, Result: feature.ResultReading, Async: true,
 			}, load),
 			feature.NewCommand(feature.Definition{
@@ -64,8 +64,8 @@ func Feature() feature.Feature[Host] {
 				Needs: feature.NeedsRepository, FrontOnly: true, Admission: feature.AdmitResolved, Availability: Available, State: StateID, Result: feature.ResultReading,
 			}, selectFile),
 			feature.NewCommand(feature.Definition{
-				ID: "navigation.files.activate", Title: "打开选中的版本文件", Action: "version-files",
-				Parameters: []feature.Parameter{text("path", "版本内完整文件路径"), {Name: "kind", Title: "文件跳转方式", Type: "string", Enum: kinds}, token},
+				ID: "navigation.files.activate", Exports: feature.FileExports(), Title: "打开选中的版本文件", Action: "version-files",
+				Parameters: []feature.Parameter{feature.From(text("path", "版本内完整文件路径"), feature.FromPath), {Name: "kind", Title: "文件跳转方式", Type: "string", Enum: kinds}, token},
 				Needs:      feature.NeedsRepository, Async: true, Candidate: true, Admission: feature.AdmitExplicitOwner, Availability: Available, State: StateID, Result: feature.ResultReading,
 			}, activate),
 			feature.NewCommand(feature.Definition{

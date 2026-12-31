@@ -29,7 +29,7 @@ func Feature() feature.Feature[Host] {
 		Commands: []feature.Command[Host]{
 			feature.NewQuery(feature.Definition{
 				ID: "operations.receipts", Title: "查询实际执行收据", Action: "operations-control",
-				Parameters: []feature.Parameter{{Name: "target", Title: "操作记录 ID", Type: "string", Required: true}},
+				Parameters: []feature.Parameter{{From: feature.FromAction, Name: "target", Title: "操作记录 ID", Type: "string", Required: true}},
 				Admission:  feature.AdmitForeground, Availability: feature.AvailableBase,
 			}, receiptsOf),
 			feature.NewCommand(feature.Definition{
@@ -44,7 +44,7 @@ func Feature() feature.Feature[Host] {
 			}, prepareFilter),
 			feature.NewCommand(feature.Definition{
 				ID: "operations.select", Title: "展开操作记录", Action: "operations-control",
-				Parameters: []feature.Parameter{{Name: "target", Title: "操作记录 ID，空值收起", Type: "string"}, {Name: "visible", Title: "展开记录", Type: "boolean"}, token},
+				Parameters: []feature.Parameter{{From: feature.FromAction, Name: "target", Title: "操作记录 ID，空值收起", Type: "string"}, {Name: "visible", Title: "展开记录", Type: "boolean"}, token},
 				Admission:  feature.AdmitResolved, Availability: feature.AvailableBase, State: StateID, Result: feature.ResultAuxiliary,
 			}, prepareSelect),
 			feature.NewCommand(feature.Definition{
@@ -54,7 +54,7 @@ func Feature() feature.Feature[Host] {
 			}, prepareClear),
 			feature.NewCommand(feature.Definition{
 				ID: "operations.diagnostics", Title: "查看操作关联诊断", Action: "operations-control",
-				Parameters: []feature.Parameter{{Name: "target", Title: "操作记录 ID", Type: "string", Required: true}, {Name: "task", Title: "操作任务键", Type: "string"}, token},
+				Parameters: []feature.Parameter{{From: feature.FromAction, Name: "target", Title: "操作记录 ID", Type: "string", Required: true}, {Name: "task", Title: "操作任务键", Type: "string"}, token},
 				Admission:  feature.AdmitResolved, Availability: feature.AvailableBase, State: StateID, Result: feature.ResultAuxiliary,
 				Async: true, ApplicationControl: true,
 			}, prepareLogs),

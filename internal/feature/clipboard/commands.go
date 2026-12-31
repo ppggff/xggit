@@ -53,10 +53,10 @@ func Feature() feature.Feature[Host] {
 		Name: "clipboard",
 		Commands: []feature.Command[Host]{
 			feature.NewCommand(feature.Definition{
-				ID:               "clipboard.copy",
+				ID: "clipboard.copy", BindingRule: copySources, Exports: feature.FileExports(),
 				Title:            "复制查看内容",
 				Action:           "copy",
-				Parameters:       []feature.Parameter{{Name: "scope", Title: "复制来源", Type: "string", Enum: []string{"page", "message-panel"}}, {Name: "kind", Title: "复制内容", Type: "string", Required: true, Enum: kindNames()}, {Name: "target", Title: "提交/条件/结果/记录身份", Type: "string"}, {Name: "revision", Title: "预期内容摘要", Type: "string"}, {Name: "repository", Title: "仓库身份", Type: "string"}, {Name: "page", Title: "页面 ID", Type: "string"}},
+				Parameters:       []feature.Parameter{{Name: "scope", Title: "复制来源", Type: "string", Enum: []string{"page", "message-panel"}}, {Name: "kind", Title: "复制内容", Type: "string", Required: true, Enum: kindNames()}, {Name: "target", Title: "提交/条件/结果/记录身份", Type: "string", From: feature.FromCommit | feature.FromPath | feature.FromAction | feature.FromRequest}, {Name: "revision", Title: "预期内容摘要", Type: "string"}, {Name: "repository", Title: "仓库身份", Type: "string"}, {Name: "page", Title: "页面 ID", Type: "string"}},
 				CheckTypes:       true,
 				CheckTargetFirst: true,
 				Admission:        feature.AdmitResolved,

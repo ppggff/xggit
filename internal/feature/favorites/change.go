@@ -27,18 +27,18 @@ func Feature() feature.Feature[Host] {
 	choice := func(name, title string, values ...string) feature.Parameter {
 		return feature.Parameter{Name: name, Title: title, Type: "string", Required: true, Enum: values}
 	}
-	kind, target, path, repository := choice("kind", "收藏对象类型", kinds...), text("target", "收藏对象目标", true), text("path", "文件路径", false), text("repository", "仓库身份", false)
+	kind, target, path, repository := choice("kind", "收藏对象类型", kinds...), text("target", "收藏对象目标", true), feature.From(text("path", "文件路径", false), feature.FromPath), text("repository", "仓库身份", false)
 	return feature.Feature[Host]{
 		Name: "favorites", Inverses: []feature.Inverse{Inverse{}}, Policies: []feature.UndoPolicy{{ID: undoFavorite, Kinds: []string{"favorite"}, Condition: "收藏成员实际变化后；移动顺序不产生此撤销项"}},
 		Commands: []feature.Command[Host]{
 			feature.NewCommand(feature.Definition{
-				ID: "favorite.set", Title: "设置对象收藏", Action: "favorite",
+				ID: "favorite.set", Exports: feature.RepositoryExports(), Title: "设置对象收藏", Action: "favorite",
 				Parameters: []feature.Parameter{kind, target, path, text("name", "显示名称", false), {Name: "enabled", Title: "收藏", Type: "boolean", Required: true}, repository},
 				Needs:      feature.NeedsRepository, Uncovered: true, Admission: feature.AdmitResolved, Availability: feature.AvailableBase,
 				State: feature.StateRepositoryPreferences, Result: feature.ResultPreferences, Undo: undoFavorite,
 			}, prepareSet),
 			feature.NewCommand(feature.Definition{
-				ID: "favorite.move", Title: "调整收藏顺序", Action: "favorite-move",
+				ID: "favorite.move", Exports: feature.RepositoryExports(), Title: "调整收藏顺序", Action: "favorite-move",
 				Parameters: []feature.Parameter{kind, target, path, choice("direction", "移动方向", "up", "down", "first", "last"), repository},
 				Needs:      feature.NeedsRepository, Uncovered: true, Admission: feature.AdmitResolved, Availability: feature.AvailableBase,
 				State: feature.StateRepositoryPreferences, Result: feature.ResultPreferences,

@@ -5,6 +5,7 @@ package app
 import (
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
+	"xggit/internal/feature"
 	"xggit/internal/feature/sequence"
 )
 
@@ -30,6 +31,7 @@ type sequenceBarrier struct {
 	anchor    *cmdkernel.Task
 }
 type commandSequenceRun struct {
+	exports         feature.Exports
 	report          reportTarget
 	barriers        []sequenceBarrier
 	active          *cmdexec.Execution

@@ -86,28 +86,28 @@ func TestStepBindingsUseLastArrivalAcrossReceipts(t *testing.T) {
 	feature.LifecycleFact.Set(&arrival.After, &feature.LifecycleSummary{Repository: "repo", PageID: "b"})
 	read := cmdkernel.Effect{Kind: "page.body.ready", After: cmdkernel.Target{Owner: cmdkernel.Owner{RepoIdentity: "other", PageID: "a"}, Path: "file"}}
 	result := cmdexec.Result{Receipts: []cmdkernel.Receipt{{Effects: []cmdkernel.Effect{arrival}}, {Effects: []cmdkernel.Effect{read}}}}
-	if got := outputs(result); got["page"] != "b" || got["repository"] != "repo" || got["path"] != "file" {
+	if got, _ := feature.FileExports().Outputs(result); got["page"] != "b" || got["repository"] != "repo" || got["path"] != "" {
 		t.Fatal(got)
 	}
 	another := cmdkernel.Effect{Kind: "navigation.applied", After: cmdkernel.Target{Owner: cmdkernel.Owner{RepoIdentity: "repo", PageID: "c"}}}
 	result.Receipts[1].Effects = append(result.Receipts[1].Effects, another, read)
-	if got := outputs(result); got["page"] != "c" {
+	if got, _ := feature.FileExports().Outputs(result); got["page"] != "c" {
 		t.Fatal(got)
 	}
 	empty := cmdkernel.Effect{Kind: "repository.closed"}
 	feature.WorkspaceFact.Set(&empty.After, &feature.WorkspaceSummary{})
 	result.Receipts[1].Effects = append(result.Receipts[1].Effects, empty, read)
-	if got := outputs(result); got["page"] != "" || got["repository"] != "" {
+	if got, _ := feature.FileExports().Outputs(result); got["page"] != "" || got["repository"] != "" {
 		t.Fatal(got)
 	}
 }
 
 func TestOnlyPublishedEffectsSupplyOutputsAndSavedAncestry(t *testing.T) {
 	target := cmdkernel.Target{Owner: cmdkernel.Owner{RepoIdentity: "owner", PageID: "old"}, DestinationPageID: "destination", Path: "path", ObjectIDs: []string{"oid"}}
-	feature.LifecycleFact.Set(&target, &feature.LifecycleSummary{Repository: "lifecycle", PageID: "new"})
+	feature.LifecycleFact.Set(&target, &feature.LifecycleSummary{Repository: "lifecycle", PageID: "new", Path: "path"})
 	effect := cmdkernel.Effect{Kind: "page.created", After: target}
 	outcome := cmdexec.Result{RequestID: "leaf", RootRequestID: "root", ParentRequestID: "child", StepID: "s", Receipts: []cmdkernel.Receipt{{Effects: []cmdkernel.Effect{effect}}}}
-	if got := outputs(outcome); got["repository"] != "lifecycle" || got["page"] != "new" || got["commit"] != "oid" || got["path"] != "path" {
+	if got, _ := feature.HistoryExports().Outputs(outcome); got["repository"] != "lifecycle" || got["page"] != "new" || got["commit"] != "" || got["path"] != "path" {
 		t.Fatal(got)
 	}
 	if d := feature.PublishedPage(effect); d.Address.PageID != "new" || !d.Handoff || d.Address.RepoIdentity != "lifecycle" {
@@ -116,16 +116,21 @@ func TestOnlyPublishedEffectsSupplyOutputsAndSavedAncestry(t *testing.T) {
 	w := &feature.WorkspaceSummary{}
 	feature.WorkspaceFact.Set(&effect.After, w)
 	outcome.Receipts[0].Effects[0] = effect
-	if got := outputs(outcome); got["page"] != "" || got["repository"] != "" {
+	if got, _ := feature.HistoryExports().Outputs(outcome); got["page"] != "" || got["repository"] != "" {
 		t.Fatal("explicit empty workspace", got)
 	}
 	w.RepositoryOpen, w.ActivePage, w.ActiveRepository = true, "p", "r"
 	if d := feature.PublishedPage(effect); d.Address.PageID != "p" || d.Address.RepoIdentity != "r" || !d.Handoff {
 		t.Fatal(d)
 	}
-	effect.After.CursorOID = "cursor"
+	effect.After.CursorOID = "WORKTREE"
 	outcome.Receipts[0].Effects[0] = effect
-	if got := outputs(outcome); got["commit"] != "cursor" || !hasEffects(false, outcome) || hasEffects(true, outcome) {
+	if got, _ := feature.HistoryExports().Outputs(outcome); got["commit"] != "" {
+		t.Fatal(got)
+	}
+	effect.After.CursorOID = "1234567890123456789012345678901234567890"
+	outcome.Receipts[0].Effects[0] = effect
+	if got, _ := feature.HistoryExports().Outputs(outcome); got["commit"] != effect.After.CursorOID || !hasEffects(false, outcome) || hasEffects(true, outcome) {
 		t.Fatal(got)
 	}
 	outcome.Receipts[0].Effects[0].Kind = "undo.applied"
@@ -140,4 +145,15 @@ func TestOnlyPublishedEffectsSupplyOutputsAndSavedAncestry(t *testing.T) {
 	}
 	outcome.ParentRequestID = "missing"
 	MarkPaired(runs, outcome)
+}
+
+func TestEmptyExplicitOwnerIsNotAnImplicitTarget(t *testing.T) {
+	owner := Owners[int, int, int]{Owner: 1, Page: 2, Sources: map[int]int{1: 2}, Pages: map[int]uint64{2: 3}}
+	scope := Scope{Repository: true, NeedsPage: func(_, _, _ string) bool { return true }}
+	for _, key := range []string{"page", "repository"} {
+		values := map[string]json.RawMessage{key: json.RawMessage(`""`)}
+		if _, _, err := owner.Resolve(scope, values); err == nil || string(values[key]) != `""` {
+			t.Fatal("empty explicit owner became the foreground", key)
+		}
+	}
 }

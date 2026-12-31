@@ -8,6 +8,8 @@ import (
 	"testing"
 
 	"xggit/internal/blameview"
+	"xggit/internal/cmdkernel"
+	"xggit/internal/feature"
 	"xggit/internal/gitread"
 	"xggit/internal/readwait"
 	"xggit/internal/stdwidgets"
@@ -286,5 +288,22 @@ func TestBlameRowsStayWithTheInstalledFile(t *testing.T) {
 	page.Lines()[0].OID = "b"
 	if got := page.Lines()[0]; got.Line != 1 || got.Text != "one" || got.OID != "a" {
 		t.Fatal(got)
+	}
+}
+
+func TestBlameExportsRequireACommittedSelection(t *testing.T) {
+	v := lineExports()
+	if c, p := v.Content(cmdkernel.Target{}); c != "" || p != "" {
+		t.Fatal(c, p)
+	}
+	row := feature.SelectionSummary{Kind: "blame", Path: "name", SelectedCount: 1, Commit: strings.Repeat("0", 40)}
+	target := cmdkernel.Target{Facts: cmdkernel.Facts{feature.SelectionFact.Of(&row)}}
+	if c, p := v.Content(target); c != "" || p != "name" {
+		t.Fatal("uncommitted", c, p)
+	}
+	row.Commit = strings.Repeat("1", 40)
+	target = cmdkernel.Target{Facts: cmdkernel.Facts{feature.SelectionFact.Of(&row)}}
+	if c, p := v.Content(target); c != row.Commit || p != "name" {
+		t.Fatal(c, p)
 	}
 }

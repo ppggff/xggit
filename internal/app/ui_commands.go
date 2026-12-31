@@ -10,6 +10,8 @@ import (
 )
 
 type commandDefinition struct {
+	bindingRule     commandschema.BindingRule
+	exports         feature.Exports
 	navigationWords string
 	form            commandForm
 	handler         commandHandler

@@ -67,14 +67,22 @@ func BenchmarkCommandCatalogAccess(b *testing.B) {
 
 func TestCommandSummaryMatchesEveryRegisteredDefinition(t *testing.T) {
 	a := navFixture()
+	ids := a.commandSuggestions("commands.open", "target").IDs
+	if len(ids) != commandObservationCount() {
+		t.Fatal("incomplete palette choices")
+	}
 	for i := range commandObservationCount() {
 		d := commandDefinitionAt(i)
 		s := commandObservationDefinition(i)
-		if s.ID != d.ID || s.Title != d.Title || s.navigationWords != d.navigationWords || s.handler != d.handler || s.availability != d.contract.availability || s.repository != d.repository || s.page != d.page || s.async != d.async {
+		if ids[i] != d.ID || s.ID != d.ID || s.Title != d.Title || s.navigationWords != d.navigationWords || s.handler != d.handler || s.availability != d.contract.availability || s.repository != d.repository || s.page != d.page || s.async != d.async {
 			t.Fatal("incomplete command summary", d.ID)
 		}
 		if a.summaryDisabled(s, commandInput{}) != a.commandDisabled(d) {
 			t.Fatal("different availability", d.ID)
 		}
+	}
+	ids[0] = "overwritten"
+	if got := a.commandSuggestions("commands.form", "target").IDs; got[0] != commandObservationDefinition(0).ID {
+		t.Fatal("shared writable candidate list")
 	}
 }

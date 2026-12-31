@@ -17,7 +17,7 @@ type Coordinator interface {
 	Observe() Observation
 	Invoke(Leaf) cmdexec.Result
 	Await(request string) (found, pending bool)
-	Result() (cmdexec.Result, bool)
+	Result() (cmdexec.Result, Published, bool)
 	CancelChild(cause, message string) cmdexec.Result
 	Committed(cmdkernel.StateToken)
 	CloseFrame(FrameResult)
@@ -43,6 +43,7 @@ type Invocation struct {
 	Revision              uint64
 }
 type Leaf struct {
+	Sources                   map[string]Origin
 	Command, Parent, Root, ID string
 	Index                     int
 	Arguments                 json.RawMessage
@@ -54,13 +55,14 @@ type Completion struct {
 }
 
 type frame struct {
-	definition          *commandschema.Definition
-	requestID, actionID string
-	inputs              map[string]json.RawMessage
-	results             map[string]Step
-	index               int
-	parentStep          int
-	effect              bool
+	origins, inputOrigins map[string]Origin
+	definition            *commandschema.Definition
+	requestID, actionID   string
+	inputs                map[string]json.RawMessage
+	results               map[string]Step
+	index                 int
+	parentStep            int
+	effect                bool
 }
 
 // Driver is transient, owned by one root invocation. It tracks actual task

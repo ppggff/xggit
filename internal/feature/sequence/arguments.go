@@ -54,7 +54,10 @@ func Arguments(inputs map[string]json.RawMessage, results map[string]Step, step 
 		if !ok || result.Status != "completed" {
 			return nil, fmt.Errorf("前序步骤尚未成功")
 		}
-		value := result.Outputs[binding.Field]
+		value, present := result.Outputs[binding.Field]
+		if !present || value == "" {
+			return nil, fmt.Errorf("步骤 %s 未提供 %s，不能绑定到 %s", binding.Step, binding.Field, binding.Argument)
+		}
 		raw, _ := JSON(value)
 		values[binding.Argument] = raw
 	}

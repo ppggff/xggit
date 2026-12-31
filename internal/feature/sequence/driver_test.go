@@ -8,6 +8,7 @@ import (
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/commandschema"
+	"xggit/internal/feature"
 	"xggit/internal/workspacesnapshot"
 )
 
@@ -53,7 +54,10 @@ func (h *probeCoordinator) Invoke(leaf Leaf) cmdexec.Result {
 func (h *probeCoordinator) Await(request string) (bool, bool) {
 	return !h.missing && request == h.result.RequestID, h.waiting
 }
-func (h *probeCoordinator) Result() (cmdexec.Result, bool) { return h.result, !h.waiting }
+func (h *probeCoordinator) Result() (cmdexec.Result, Published, bool) {
+	values, owner := feature.FileExports().Outputs(h.result)
+	return h.result, Published{Outputs: values, Origin: Origin{Owner: owner}}, !h.waiting
+}
 func (h *probeCoordinator) CancelChild(cause, message string) cmdexec.Result {
 	h.canceled++
 	h.result.Status = "canceled"
@@ -218,7 +222,7 @@ func TestNestedDestinationIsDetachedFromChildAndSavedHistory(t *testing.T) {
 		if page != "" {
 			target := cmdkernel.Target{Owner: cmdkernel.Owner{RepoIdentity: "repo", PageID: page}}
 			receipt := cmdkernel.Receipt{Effects: []cmdkernel.Effect{{Kind: "page.activated", After: target}}}
-			last.Outputs = outputs(cmdexec.Result{Receipts: []cmdkernel.Receipt{receipt}})
+			last.Outputs, _ = feature.FileExports().Outputs(cmdexec.Result{Receipts: []cmdkernel.Receipt{receipt}})
 		}
 		child.results[last.StepID] = last
 		if !d.pop(h, child) {

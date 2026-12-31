@@ -60,7 +60,8 @@ func (c featureCommand) command() commandDefinition {
 	if c.Undo != "" {
 		undo = commandUndo(c.Undo)
 	}
-	return commandDefinition{handler: feature.HandlerFor(c.ID), pageForm: c.PageForm, argumentLimit: c.ArgumentLimit, contract: contract(c.Availability, c.State, c.Result), admission: c.Admission, undo: undo, async: c.Async, UICommandSpec: UICommandSpec{ID: c.ID, Title: c.Title, Parameters: c.Parameters}, repository: c.Needs != feature.NeedsNothing, page: c.Needs == feature.NeedsPage, action: c.Action}
+	exports := c.StepExports(c.route.query != nil)
+	return commandDefinition{bindingRule: c.BindingRule, exports: exports, handler: feature.HandlerFor(c.ID), pageForm: c.PageForm, argumentLimit: c.ArgumentLimit, contract: contract(c.Availability, c.State, c.Result), admission: c.Admission, undo: undo, async: c.Async, UICommandSpec: UICommandSpec{StepOutputs: exports.Fields, ID: c.ID, Title: c.Title, Parameters: c.Parameters}, repository: c.Needs != feature.NeedsNothing, page: c.Needs == feature.NeedsPage, action: c.Action}
 }
 
 // bindFeature gives the feature's functions their host. The host is made for the

@@ -71,7 +71,7 @@ func Feature() feature.Feature[Host] {
 				Admission: feature.AdmitExplicitOwner, Availability: forward, State: feature.StateWorkspace, Result: feature.ResultRepository,
 			}, prepareForward),
 			feature.NewCommand(feature.Definition{
-				ID: "navigation.recent.open", Title: "重新打开最近页面", Action: "open-file", Needs: feature.NeedsRepository, FrontOnly: true, Async: true, Candidate: true,
+				ID: "navigation.recent.open", Exports: feature.FileExports(), Title: "重新打开最近页面", Action: "open-file", Needs: feature.NeedsRepository, FrontOnly: true, Async: true, Candidate: true,
 				Admission: feature.AdmitExplicitOwner, Availability: feature.AvailableBase, State: feature.StateWorkspace, Result: feature.ResultRepository,
 				Parameters: []feature.Parameter{{Name: "target", Title: "最近页面 ID", Type: "string", Required: true}, text("repository", "仓库身份")},
 			}, prepareRecent),

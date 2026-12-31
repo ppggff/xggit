@@ -58,7 +58,7 @@ func Feature() feature.Feature[Host] {
 		Parts: []feature.Part{savedPlace, savedQuery, savedPanel},
 		Commands: []feature.Command[Host]{
 			feature.NewCommand(feature.Definition{
-				ID: "search.record.manage", Title: "管理搜索记录", Action: "search-record",
+				ID: "search.record.manage", Exports: feature.RepositoryExports(), Title: "管理搜索记录", Action: "search-record",
 				Parameters: []feature.Parameter{
 					{Name: "mode", Title: "记录操作", Type: "string", Required: true, Enum: []string{"star", "unstar", "delete", "clear-recent"}},
 					{Name: "target", Title: "搜索记录 ID", Type: "string"},
@@ -71,7 +71,7 @@ func Feature() feature.Feature[Host] {
 				ID: "search.select", Title: "选择代码搜索结果", Action: "search-navigation",
 				Parameters: []feature.Parameter{
 					{Name: "mode", Title: "选择方式", Type: "string", Enum: []string{"replace", "all", "clear", "toggle", "range", "ranges"}},
-					text("path", "文件路径"), text("line", "行号"), text("repository", "仓库 ID"), text("page", "页面 ID"), text("projectionToken", "结果列表版本"), text("selectionToken", "结果选集版本"), text("cursor", "光标行序号"), text("first", "起点行序号"), text("last", "终点行序号"),
+					feature.From(text("path", "文件路径"), feature.FromPath), text("line", "行号"), text("repository", "仓库 ID"), text("page", "页面 ID"), text("projectionToken", "结果列表版本"), text("selectionToken", "结果选集版本"), text("cursor", "光标行序号"), text("first", "起点行序号"), text("last", "终点行序号"),
 					operation,
 					{Name: "ranges", Title: "区间操作数组", Type: "object[]", Fields: []feature.Parameter{text("first", "起点行序号"), text("last", "终点行序号"), operation}},
 					{Name: "reveal", Title: "滚动到所选行", Type: "boolean"},

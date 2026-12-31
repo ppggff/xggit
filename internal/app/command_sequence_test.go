@@ -12,6 +12,7 @@ import (
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/commanddefs"
+	"xggit/internal/commandschema"
 	"xggit/internal/feature"
 
 	"github.com/egoist/mygo/ui"
@@ -287,6 +288,30 @@ func TestSequencePublicationRejectsStaleOwnersAndReplacements(t *testing.T) {
 	if run.owner != s || run.page != next || run.pages[next] != next.commandInstance {
 		t.Fatal("content displaced the actual destination")
 	}
+	origins := map[string]sequence.Origin{"page": {Owner: address, Instance: next.commandInstance, Field: commandschema.Page}}
+	if err := a.checkStepSources(run, def, nil, origins, s, next); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.checkStepSources(run, def, nil, origins, s, p); err == nil {
+		t.Fatal("page binding followed another page")
+	}
+	repoSource := map[string]sequence.Origin{"repository": {Owner: address, Field: commandschema.Repository}}
+	if err := a.checkStepSources(run, def, nil, repoSource, s, p); err != nil {
+		t.Fatal(err)
+	}
+	run.sources[s].epoch++
+	if err := a.checkStepSources(run, def, nil, repoSource, s, p); err == nil {
+		t.Fatal("repository binding followed a replacement source")
+	}
+	run.sources[s].epoch--
+	clipboard, _ := findCommand("clipboard.copy")
+	hash := map[string]sequence.Origin{"target": {Owner: address, Instance: next.commandInstance, Field: commandschema.Commit}}
+	if err := a.checkStepSources(run, clipboard, map[string]json.RawMessage{"kind": json.RawMessage(`"operation"`)}, hash, s, p); err == nil {
+		t.Fatal("runtime selector changed the meaning of target")
+	}
+	if err := a.checkStepSources(run, clipboard, map[string]json.RawMessage{"kind": json.RawMessage(`"hash"`)}, hash, &session{}, p); err == nil {
+		t.Fatal("cross-repository commit was accepted")
+	}
 	replacement := newPage(p.repo, "replacement", "history")
 	replacement.installPageState(replacement.WithID(next.ID()))
 	s.pages.Replace(s.pages.IndexOf(next), replacement)
@@ -295,6 +320,15 @@ func TestSequencePublicationRejectsStaleOwnersAndReplacements(t *testing.T) {
 		if _, _, err := a.sequenceLeafOwner(run, def, args); err == nil {
 			t.Fatal("same ID authorized a new page instance", args)
 		}
+	}
+	// The new page is now known in its own right. The old explicit binding
+	// must still refer to the previous incarnation, even through a child.
+	capture(address, "page.activated")
+	if run.page != replacement || run.pages[replacement] == 0 {
+		t.Fatal("replacement was not independently authorized")
+	}
+	if err := a.checkStepSources(run, def, nil, origins, s, replacement); err == nil {
+		t.Fatal("explicit binding crossed a close/reopen")
 	}
 }
 func TestSequenceRestoreRetainsInterruptedRunsWithFullHistoryAndInputForms(t *testing.T) {

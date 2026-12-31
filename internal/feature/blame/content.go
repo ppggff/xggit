@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"xggit/internal/blameview"
+	"xggit/internal/feature"
 	"xggit/internal/gitread"
 	"xggit/internal/historyread"
 
@@ -128,19 +129,7 @@ func tokens(path string, lines []gitread.BlameLine) [][]editor.Token {
 }
 
 // Navigable reports a commit that can be opened, unlike uncommitted lines.
-func Navigable(oid string) bool {
-	if len(oid) != 40 && len(oid) != 64 {
-		return false
-	}
-	nonzero := false
-	for _, r := range oid {
-		if !(r >= '0' && r <= '9' || r >= 'a' && r <= 'f' || r >= 'A' && r <= 'F') {
-			return false
-		}
-		nonzero = nonzero || r != '0'
-	}
-	return nonzero
-}
+func Navigable(oid string) bool { return feature.ConcreteCommit(oid) }
 
 // TakeFixed transfers a successful fixed-file read into the immutable
 // blame document on the worker. The published history result no longer

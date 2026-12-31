@@ -81,8 +81,8 @@ func Feature() feature.Feature[Host] {
 		Parts: []feature.Part{savedChoices, savedInputs},
 		Commands: []feature.Command[Host]{
 			feature.NewCommand(feature.Definition{
-				ID: "comparison.inspect", Title: "查看比较中的提交", Action: "select-commit",
-				Parameters: []feature.Parameter{{Name: "target", Title: "提交 ID", Type: "string"}, repository, page},
+				ID: "comparison.inspect", Exports: feature.PageExports(), Title: "查看比较中的提交", Action: "select-commit",
+				Parameters: []feature.Parameter{{From: feature.FromCommit, Name: "target", Title: "提交 ID", Type: "string"}, repository, page},
 				Admission:  feature.AdmitForeground, Availability: feature.AvailableBase, State: feature.StateFileReading, Result: feature.ResultReading,
 			}, inspect),
 			feature.NewCommand(feature.Definition{

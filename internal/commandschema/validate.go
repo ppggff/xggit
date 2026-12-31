@@ -18,6 +18,8 @@ type Spec struct {
 	ImplicitPage bool
 	Standalone   bool
 	Reversible   bool
+	Outputs      Outputs
+	Refine       BindingRule `json:"-"`
 }
 
 // Registry looks up only the schemas actually referenced by a definition.
@@ -27,11 +29,6 @@ type Registry struct {
 	Exists func(string) bool
 }
 
-// IsResultField admits only stable envelope fields for step bindings.
-// Domain data and receipt paths require a separate producer contract.
-func IsResultField(name string) bool {
-	return slices.Contains([]string{"requestId", "commandId", "status", "actionId", "repository", "page", "commit", "path"}, name)
-}
 func validName(s string) bool {
 	if s == "" || len(s) > 64 {
 		return false
@@ -44,14 +41,14 @@ func validName(s string) bool {
 	return true
 }
 
-func (r Registry) schema(id string, catalog map[string]*Definition) ([]Parameter, int, bool, bool) {
+func (r Registry) schema(id string, catalog map[string]*Definition) (Spec, bool) {
 	if d, ok := r.Lookup(id); ok {
-		return d.Parameters, d.Version, true, d.ImplicitPage
+		return d, true
 	}
 	if d := catalog[id]; d != nil && !d.Archived {
-		return Parameters(d.Parameters), d.Version, true, false
+		return Spec{Parameters: Parameters(d.Parameters), Version: d.Version, Outputs: r.finalOutputs(d, catalog)}, true
 	}
-	return nil, 0, false, false
+	return Spec{}, false
 }
 
 func ValidateShortcut(d *Definition, catalog map[string]*Definition) []Issue {
@@ -119,24 +116,23 @@ func (r Registry) Validate(d *Definition, catalog map[string]*Definition) []Issu
 	// Share a detached schema only within this validation. Each step has
 	// its own arguments, bindings, and required-field checks.
 	type stepSchema struct {
-		params              []Parameter
-		allowed             map[string]Parameter
-		version             int
-		valid, implicitPage bool
+		Spec
+		allowed map[string]Parameter
+		valid   bool
 	}
 	schemas := map[string]stepSchema{}
-	seen := map[string]bool{}
+	seen := map[string]Outputs{}
 	for i, s := range d.Steps {
 		where := fmt.Sprintf("steps[%d]", i+1)
-		if !Identity(s.ID, 80) || seen[s.ID] {
+		if !Identity(s.ID, 80) || seen[s.ID] != 0 {
 			add(where, "步骤身份无效或重复")
 		}
 		schema, known := schemas[s.Command]
 		if !known {
-			schema.params, schema.version, schema.valid, schema.implicitPage = r.schema(s.Command, catalog)
-			if len(schema.params) > 0 {
-				schema.allowed = make(map[string]Parameter, len(schema.params))
-				for _, p := range schema.params {
+			schema.Spec, schema.valid = r.schema(s.Command, catalog)
+			if len(schema.Parameters) > 0 {
+				schema.allowed = make(map[string]Parameter, len(schema.Parameters))
+				for _, p := range schema.Parameters {
 					schema.allowed[p.Name] = p
 				}
 			}
@@ -146,7 +142,7 @@ func (r Registry) Validate(d *Definition, catalog map[string]*Definition) []Issu
 		}
 		if !schema.valid {
 			add(where, "引用命令不存在、已归档或不可用")
-		} else if s.Version != schema.version {
+		} else if s.Version != schema.Version {
 			add(where, "引用命令版本不兼容")
 		}
 		var literals map[string]json.RawMessage
@@ -194,22 +190,31 @@ func (r Registry) Validate(d *Definition, catalog map[string]*Definition) []Issu
 					}
 				}
 			case "step":
-				if !seen[b.Step] || b.Input != "" || !IsResultField(b.Field) {
+				field := Output(b.Field)
+				if seen[b.Step] == 0 || b.Input != "" || field == 0 {
 					add(where, "只能绑定前序步骤的稳定结果字段")
-				}
-				if target.Type != "string" || len(target.Enum) > 0 {
-					add(where, "步骤结果绑定需要无枚举的文字参数")
+				} else if seen[b.Step]&field == 0 {
+					add(where, fmt.Sprintf("步骤 %s 不提供 %s，不能绑定到 %s", b.Step, b.Field, b.Argument))
+				} else {
+					allowed := schema.Sources(target, literals)
+					if child := catalog[s.Command]; child != nil && target.Type == "string" && len(target.Enum) == 0 {
+						budget := 256
+						allowed = r.inputSources(child, b.Argument, catalog, &budget, 1)
+					}
+					if field&allowed == 0 {
+						add(where, fmt.Sprintf("步骤 %s 的 %s 与参数 %s 类型不兼容", b.Step, b.Field, b.Argument))
+					}
 				}
 			default:
 				add(where, "请选择输入参数或前序步骤输出")
 			}
 		}
-		for _, p := range schema.params {
-			if p.Required && !supplied[p.Name] && !(p.Name == "page" && schema.implicitPage) {
+		for _, p := range schema.Parameters {
+			if p.Required && !supplied[p.Name] && !(p.Name == "page" && schema.ImplicitPage) {
 				add(where, "缺少参数："+p.Name)
 			}
 		}
-		seen[s.ID] = true
+		seen[s.ID] = schema.Outputs | Envelope
 	}
 	// Validate dependencies in the same immutable candidate catalog. Expanded
 	// leaves/depth are bounded even when many references point to the same item.

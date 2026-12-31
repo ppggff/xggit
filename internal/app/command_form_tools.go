@@ -6,6 +6,7 @@ import (
 	"maps"
 	"strconv"
 
+	"xggit/internal/feature"
 	"xggit/internal/feature/operations"
 	"xggit/internal/feature/palette"
 	"xggit/internal/feature/presentation"
@@ -14,9 +15,9 @@ import (
 )
 
 func panelForms(add addForm) {
-	commands := func(a *App, _, _ string) []string {
-		return palette.CandidateIDs(commandObservationCount(), func(i int) string { return commandObservationDefinition(i).ID })
-	}
+	// The installer already verified the complete public order. This field
+	// needs only its IDs, not a second traversal of every command summary.
+	commands := func(*App, string, string) []string { return feature.PublicOrder() }
 	selected := func(a *App, id string, v map[string]string) { v["target"] = a.commandLibrary.Save().Selected }
 
 	add("commands.open", commandForm{

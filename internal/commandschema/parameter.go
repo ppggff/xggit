@@ -7,5 +7,6 @@ type Parameter struct {
 	Title    string      `json:"title"`
 	Type     string      `json:"type"`
 	Required bool        `json:"required,omitempty"`
+	From     Outputs     `json:"-"` // semantic kinds accepted from a previous step
 	Enum     []string    `json:"enum,omitempty"`
 }

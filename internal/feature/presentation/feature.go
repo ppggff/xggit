@@ -29,7 +29,7 @@ func Feature() feature.Feature[Host] {
 		Name:  "presentation",
 		Rules: []feature.Rule[Host]{{ID: feature.AvailablePresentation, Unavailable: unavailable}},
 		Commands: []feature.Command[Host]{feature.NewCommand(feature.Definition{
-			ID:               "editor.configure",
+			ID: "editor.configure", Exports: feature.PageExports(),
 			Title:            "代码显示设置",
 			Action:           "layout",
 			Parameters:       []feature.Parameter{{Name: "scope", Title: "作用范围", Type: "string", Required: true, Enum: []string{"page", "defaults"}}, {Name: "repository", Title: "仓库身份", Type: "string"}, {Name: "page", Title: "页面 ID", Type: "string"}, {Name: "context", Title: "默认 Diff 上下文", Type: "string", Enum: preferences.DiffContexts}, {Name: "whitespace", Title: "显示不可见字符", Type: "boolean"}, {Name: "tabWidth", Title: "Tab 宽度", Type: "string", Enum: []string{"1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16"}}, {Name: "columns", Title: "Diff 列数", Type: "string", Enum: []string{"1", "2"}}, {Name: "wrap", Title: "自动换行", Type: "boolean"}, {Name: "wrapEditor", Title: "换行视图", Type: "string", Enum: []string{"diff", "source"}}},
@@ -42,7 +42,7 @@ func Feature() feature.Feature[Host] {
 			Result:           feature.ResultReading,
 		}, configure),
 			feature.NewCommand(feature.Definition{
-				ID:               "layout.resize",
+				ID: "layout.resize", Exports: feature.PageExports(),
 				Title:            "设置分隔区域尺寸",
 				Action:           "layout",
 				Parameters:       []feature.Parameter{{Name: "panel", Title: "区域", Type: "string", Required: true, Enum: []string{"sidebar", "history", "files", "search-results", "diff-sides", "commit-info"}}, {Name: "value", Title: "尺寸或百分比", Type: "string", Required: true}, {Name: "repository", Title: "仓库身份", Type: "string"}, {Name: "page", Title: "页面 ID", Type: "string"}},
@@ -69,7 +69,7 @@ func Feature() feature.Feature[Host] {
 				Result:           feature.ResultReading,
 			}, reset),
 			feature.NewCommand(feature.Definition{
-				ID:               "layout.panel",
+				ID: "layout.panel", Exports: feature.PageExports(),
 				Title:            "面板显隐",
 				Action:           "layout",
 				Parameters:       []feature.Parameter{{Name: "panel", Title: "面板", Type: "string", Required: true, Enum: []string{"sidebar", "details", "files", "filters", "conditions", "commit-info", "search-records", "comparison-items", "comparison-compact", "comparison-metadata", "comparison-history", "comparison-common", "comparison-file-history"}}, {Name: "visible", Title: "显示", Type: "boolean", Required: true}, {Name: "repository", Title: "仓库 ID", Type: "string"}, {Name: "page", Title: "页面 ID", Type: "string"}},

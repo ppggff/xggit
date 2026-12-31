@@ -2357,9 +2357,9 @@
       "reason": "只在运行中的原步骤发布正式去向时转移组合目标。按来源、工作树及页面查找唯一活实例，核对冻结的会话世代和已有页实例，失配不回退到旧页，普通读取不授权新实例。"
     },
     "internal/app/command_sequence_execution.go:*App.executeSequenceLeaf": {
-      "digest": "8cb2918736d9b33af4138564ecb51dbf5947f5f953cb621c5e723079c1bc8acd",
+      "digest": "2ca38cdc1b874321ab245f060c9f1a861063b827088fb74c58ff42b5621f16a8",
       "kind": "execution",
-      "reason": "先按实际参数检查页面、仓库和组约束。分发保留原有组合调用及步骤身份，报告通过原运行访问，不在子步骤创建第二份观察。"
+      "reason": "在派发前复核原目标、绑定来源和逆向栈，只把当前叶子的导出规则交给本次运行。"
     },
     "internal/app/command_steering.go:*App.bindCommandRepository": {
       "digest": "2b6af59d6f8cf1c9cd00a4e77894b3e575c333fd412a837f608e4af05e1c6202",
@@ -10628,8 +10628,8 @@
     },
     "internal/app/command_domain_route.go:featureCommand.command": {
       "kind": "execution",
-      "digest": "476ea474925567811f3cfc0c9c092048a4099017f866164d1a29de8fd1f0e302",
-      "reason": "从功能定义保留准入、结果、参数和撤销描述，并透传只对指定页面预览的表单规则。 处理器键由功能登记层按相同规则给出，参数、撤销、需求和准备分支不变。"
+      "digest": "d58f1e887b78fd562fee2d7f49140ca31c3e75ee9bf0573e568454882d28a6e6",
+      "reason": "安装功能所有者的字段来源和条件输出，保持原处理器、目标准入、异步与撤销登记。"
     },
     "internal/app/navigator_recent_typed.go:*App.reopenComparison": {
       "kind": "execution",
@@ -11003,8 +11003,8 @@
     },
     "internal/feature/tag/open.go:Feature": {
       "kind": "execution",
-      "digest": "c370be0e8dac6d7dc27464d792420b61e56df1fa9036d09f392d951bd4de5b18",
-      "reason": "One command with the parameters, admission, availability, state and result it had in the application's table, and the saved reading position."
+      "digest": "ed5e0a8f44d851062dd14f5f894ac4aef0c69de0fd80e2c98864117b3ee7d3f4",
+      "reason": "标签查看允许提交作为 Git 对象参数，仍固定对象与工作树，返回内容的类型由读取事实决定。"
     },
     "internal/feature/tag/open.go:Prepare": {
       "kind": "execution",
@@ -15528,8 +15528,8 @@
     },
     "internal/feature/operations/feature.go:Feature": {
       "kind": "execution",
-      "digest": "07ccf76840c872242a70e45539bf8f268c61d5c8911b238b92f024b30ffa51a4",
-      "reason": "Declares the query for receipts and the four commands of the window, with the parameters, contracts and titles they had in the application. The saved part names the record of the workspace file that holds it, and the query keeps the kind of action it had."
+      "digest": "24ed190fc89aafc694e4b58e4f9322e4b0a7443339229c53c7b6f3fdcd2ebcf2",
+      "reason": "操作的选择、诊断与回执查询只接收操作记录 ID，原任务与只读查询分离。"
     },
     "internal/feature/operations/feature.go:receiptsOf": {
       "kind": "execution",
@@ -16368,8 +16368,8 @@
     },
     "internal/feature/versions/feature.go:Feature": {
       "kind": "execution",
-      "digest": "85a83d1bcf816fb756f7f0023a6724af99e77f7a651a44425304ff12220c88be",
-      "reason": "版本文件包在原有入口追加激活定义，路径可省略，激活仍使用显式仓库准入及异步任务。"
+      "digest": "e36182661593277fad3091240f41968ee320f7ff3e59a426de2d4e2973bc262f",
+      "reason": "版本文件选择与激活按仓库路径收值，加载可提供实际页，激活按发布的文件地址交接。"
     },
     "internal/feature/versions/files.go:list": {
       "kind": "execution",
@@ -17298,8 +17298,8 @@
     },
     "internal/feature/favorites/change.go:Feature": {
       "kind": "execution",
-      "digest": "615572484cebbea7c97203e1222bec4d91a5a2118902186f76041974ea883f8c",
-      "reason": "收藏登记成员变化的唯一逆向策略，移动顺序命令仍不产生逆向记录。"
+      "digest": "72d36f54e7a654880c006b4ed2b7143c0b4f304bc1b37282cea19a233a52336d",
+      "reason": "收藏路径接受文件绑定，移动和设置只公开真实仓库身份，保持独立偏好变更与撤销。"
     },
     "internal/feature/favorites/change.go:admit": {
       "kind": "execution",
@@ -17443,8 +17443,8 @@
     },
     "internal/feature/sidebar/configure.go:Feature": {
       "kind": "execution",
-      "digest": "b2078d7ebbddb17378917abfd8470045f9f7236904fc57c9786fc23c19be6dab",
-      "reason": "侧栏功能登记完整页面保存值，使控制项和滚动位置都纳入同一所有权检查。"
+      "digest": "c0eb38df9002029dfa58f0d434b8c9ac3500d3d31c34130a164b5f67e888a855",
+      "reason": "侧栏配置允许当前页面身份由实际效果提供，分组与筛选沿原配置提交。"
     },
     "internal/feature/sidebar/configure.go:orderOf": {
       "kind": "execution",
@@ -18048,8 +18048,8 @@
     },
     "internal/feature/catalog/feature.go:Feature": {
       "kind": "execution",
-      "digest": "fc8bdafb2f198e902df692b76d95d7f850aed12880881926423d3cd5cbe600f5",
-      "reason": "五条目录和来源命令沿用各自合同，属性编辑保留不依赖窗口的可用性。"
+      "digest": "9729515d6f5e2a662afb60d5069c8912784fe68d6e52832b169c53d15c35e024",
+      "reason": "仓库条目与来源变更只公开实际发布的页面和仓库，恢复条目只可能返回仓库，不将目录当作版本文件。"
     },
     "internal/feature/catalog/order.go:*Engine.Order": {
       "kind": "execution",
@@ -19778,8 +19778,8 @@
     },
     "internal/feature/blame/content.go:Navigable": {
       "kind": "execution",
-      "digest": "d1651eda0f226b7fe71569e694ca6c244edf99bc64ca862913134d3ea354c596",
-      "reason": "It recognizes the ID of a commit that can be opened. All zeros stand for lines that are not committed."
+      "digest": "9437d5831750ad1c368b5cec433ba0b331203105f0e0fec524004bfe0ccedec4",
+      "reason": "沿用未提交行不可打开及 40 或 64 位非零提交的原校验，与历史导出的提交有效性共用。"
     },
     "internal/feature/blame/content.go:Read": {
       "kind": "execution",
@@ -19793,8 +19793,8 @@
     },
     "internal/feature/blame/feature.go:Feature": {
       "kind": "execution",
-      "digest": "15c135feacddc9d1bd18629aff9c11ea21d61c9f698d3912a70209a6a7d0057c",
-      "reason": "It declares the four commands, the rule for their availability and the two parts in the workspace file. It has no effect."
+      "digest": "808099a7ad5c96f2de6eab784667842c3ed1422ec83fa37e1d57b9b589a6886d",
+      "reason": "选择和移动导出核验后的归因行，打开原提交接收提交身份并沿历史定位。列宽仍走原页面规则。"
     },
     "internal/feature/blame/feature.go:Page.blocked": {
       "kind": "execution",
@@ -20928,8 +20928,8 @@
     },
     "internal/feature/compare/commands.go:Feature": {
       "kind": "execution",
-      "digest": "30cf7a8dabedfcc33429f913aeb7e033d55436598e030ef7eca6ad01403b9337",
-      "reason": "Declares three commands, one rule for the swap and the saved parts. The definitions are those that the application had."
+      "digest": "c28e75cba83c7ac5e6d5ada5b160c9dc9df0b6f55e74634b79b2a5e8146af3ea",
+      "reason": "查看比较中的提交要求提交类型的绑定，使用确认页，保留比较版本与交换的独立状态。"
     },
     "internal/feature/compare/commands.go:Page.SwapBlocked": {
       "kind": "execution",
@@ -21373,8 +21373,8 @@
     },
     "internal/feature/files/commands.go:Feature": {
       "kind": "execution",
-      "digest": "d8f5aa9f6d64c0e7ac75c8342c8899e0256da69ed06e9cb5a5103a80703cde0c",
-      "reason": "文件功能清单加入输入存档的保存声明，命令、参数与原文件页规则未变。 排序参数有序枚举由列表的值定义生成，与相同的文件页准入、选项回执和快照相连。"
+      "digest": "58e275dca91ed51c292bb7286d9a23c1746c7a6ee2637235f75be5e2240abb3b",
+      "reason": "目录重试目标可接收仓库内路径。文件筛选空串和原列表参数仍由各操作处理。"
     },
     "internal/feature/files/commands.go:arrangeColumns": {
       "kind": "execution",
@@ -22338,8 +22338,8 @@
     },
     "internal/feature/body/commands.go:Feature": {
       "kind": "execution",
-      "digest": "460daccc20c80ff2a7edf28b8647bb6c56c2e317833a9909a4c01e575c5eeaba",
-      "reason": "登记的正文可用性经读者接口查询内容及差异状态，保留原命令定义和规则顺序。"
+      "digest": "9217bd12d6b84235da5b1b103a8ed9bedca94a02b80f9fa4e392ec71853a1dc0",
+      "reason": "文件选择收发仓库内文件路径，阅读控制只声明已确认页。正文、选区和呈现仍由原准备与读取协调。"
     },
     "internal/feature/body/commands.go:Page.ContextChange": {
       "kind": "execution",
@@ -23123,8 +23123,8 @@
     },
     "internal/feature/detail/commands.go:Feature": {
       "kind": "execution",
-      "digest": "92eb5c2044a394f78cb7a9302276c89be8a117af777ecd860667020887fff536",
-      "reason": "详情功能使用显式公共读取与命令面板合同，不依赖宿主同名声明。"
+      "digest": "c49a8c9711f8e433dfc56b9effedf08e9da242213a25f08c003e4c44758aebec",
+      "reason": "打开完整说明仅允许提交绑定，仍校验已读详情，不从表单或当前面板补显式缺值。"
     },
     "internal/feature/detail/commands.go:ModeName": {
       "kind": "execution",
@@ -23853,8 +23853,8 @@
     },
     "internal/feature/history/commands.go:Feature": {
       "kind": "execution",
-      "digest": "3a7bb8b7e2206dfc4647b98277935a0d8bd1b61fdbcf947db563f296b4d05efa",
-      "reason": "历史排序命令从遍历表取得独立合法值，仍由 prepareHistoryOrder 接收页面目标和过滤撤销合同。"
+      "digest": "6f3f2e6e66930d3bab56a1f30e85b612c5b4ac76b50b8986848c839c38c1efab",
+      "reason": "提交选择、查询定位与搜索导航显式区分提交、路径和行号。范围与主历史只公开已确认页，保留排序、撤销和读取合同。"
     },
     "internal/feature/history/commands.go:selectRows": {
       "kind": "execution",
@@ -26143,8 +26143,8 @@
     },
     "internal/feature/discussion/commands.go:Feature": {
       "kind": "execution",
-      "digest": "b98413064d915efeb0e20891481f020b74913ad345e23582cd3254b0326787b4",
-      "reason": "讨论与 Todo 的四个只读查询在领域参数解码失败时仍使用原有错误文字，不暴露内部类型，写命令和工作区跳转保持各自登记。"
+      "digest": "23e90d744471553f5b9f828ef1a0dc85d4976bfebe5e2b97fc82d390cd1bb511",
+      "reason": "十九个可能绑定协作页面的操作只公开确认的页面与仓库。客户端和管理界面不承诺页面。协作对象、空间和草稿标识均不对外声称是提交或文件路径。"
     },
     "internal/feature/discussion/commands.go:WriteIDs": {
       "kind": "execution",
@@ -27238,8 +27238,8 @@
     },
     "internal/feature/navigator/commands.go:Feature": {
       "kind": "execution",
-      "digest": "00198641ee3064be466cce6e9cadef6c7d02afa6f31bb7015f88d895037acea5",
-      "reason": "统一登记面板状态、保存片段、轨迹可用条件和六条稳定命令，不在渲染回调创建执行。"
+      "digest": "c67330464c8c0ff57af0dc935252d7623480fad5b4cdd793832868120b4074f7",
+      "reason": "最近页面重开允许实际的文件路径，跳转和候选选择仍校验原对象，不按对象数量猜测哈希。"
     },
     "internal/feature/navigator/commands.go:prepareBack": {
       "kind": "execution",
@@ -27803,13 +27803,13 @@
     },
     "internal/feature/sidebar/commands.go:expansionCommand": {
       "kind": "execution",
-      "digest": "522a95c3a85cad4aecc9e0ae07c97548cf557094df697c98fcb8ef1aef64437a",
-      "reason": "目录命令统一声明侧栏与文件两类目标，保留可选布尔与批量目录数组的参数合同。"
+      "digest": "2fa274b9358116222ea8e6c0b7fb9391d3d5807a5f9cb35449a7282e9f0a777f",
+      "reason": "目录参数可使用路径，结果才可提供实际目录路径。展开、来源定位与读取仍由侧栏协调。"
     },
     "internal/feature/sidebar/commands.go:navigationCommand": {
       "kind": "execution",
-      "digest": "26960cc1ac3e6d02983df585645f0bc88b8b57b30a75fc070679b7a81787ed41",
-      "reason": "键盘导航保留前台准入、模式枚举与工作区状态合同，不绕过遮挡检查。"
+      "digest": "e9943d2d13a16259b66219271c25f66fe4729eb43e0b22184fe5b8756c37d6ff",
+      "reason": "侧栏导航只在历史定位实际确认时提供提交，保留游标、选择与开页的独立事实。"
     },
     "internal/feature/sidebar/commands.go:prepareExpand": {
       "kind": "execution",
@@ -31553,8 +31553,8 @@
     },
     "internal/app/command_forms.go:lookupCommandSchema": {
       "kind": "execution",
-      "digest": "645a0fe5f1cf94dfea50c7f4b5fd0fb735bb39d5658975ad3892e3ee7633ad5a",
-      "reason": "读取已登记的目标与合同，组合能力只来自原声明和查询种类，未获取执行权。"
+      "digest": "0baa725389624457936c3c8c469c9daf8b7f70421e6edaf23d6e3a2f381506da",
+      "reason": "从隔离参数副本投影隐式目标与组合能力，附上功能声明的选择器约束，不读取窗口。"
     },
     "internal/app/command_library.go:*App.formDefinition": {
       "kind": "execution",
@@ -31938,8 +31938,8 @@
     },
     "internal/feature/palette/commands.go:Feature": {
       "kind": "execution",
-      "digest": "a9a420c0f70e3c2e0b4eb00a95ac1729ab675dd6c83e153d1866c9856f1f3a28",
-      "reason": "本功能单一入口登记表单、命令库、定义、编辑器与输出，定义校验使用只读查询。动作保持原准入、结果、状态字段、源码预算和先验类型校验。"
+      "digest": "1302bb73593303e128ef3fa3aeb625f8a0a582f3c87fcd12fa31457c44bb6d33",
+      "reason": "命令目标、模板来源和操作记录分别按命令身份或操作身份绑定，编辑与保存仍经原命令库。"
     },
     "internal/feature/palette/commands.go:State.OutputDisabled": {
       "kind": "execution",
@@ -32698,8 +32698,8 @@
     },
     "internal/feature/sequence/arguments.go:Arguments": {
       "kind": "execution",
-      "digest": "f46632282c0b8197e5717067fad38049df5d044129995b3305a2219ff5d876ac",
-      "reason": "在同一输入映射后仅从已成功的先前步骤读取输出，继续使用原始 JSON 类型和失败顺序。"
+      "digest": "81d9533875ded9d0d38afc0f35d3f6cbdf0b36ba4c2555c3bd8907c21a94620d",
+      "reason": "检验前序状态和键存在性，显式缺值直接停止。字面量和真实输入仍可传递合法空串。"
     },
     "internal/feature/sequence/arguments.go:Inputs": {
       "kind": "execution",
@@ -32723,8 +32723,8 @@
     },
     "internal/feature/sequence/commands.go:Feature": {
       "kind": "execution",
-      "digest": "0acd2e320236d4d6a1c46a72328c52f944d783a3372bfb631d849573506961f6",
-      "reason": "组合功能单入口分别登记取消动作和结果查询，保留原始参数、准入与状态合同。"
+      "digest": "523bb2ab7bf7a58b67d23a1f818d65cb0cc7d8f180d426f12e81daa0f9c9d2c7",
+      "reason": "组合结果和取消要求执行请求 ID，已结束、未找到及只读查询仍分开处理。"
     },
     "internal/feature/sequence/commands.go:cancel": {
       "kind": "execution",
@@ -32881,20 +32881,15 @@
       "digest": "d2c874e08af28de0d3b24c86fead9ad469b713495dd1ca478514b355ae0b755a",
       "reason": "在传入目标上严格解码一次，拒绝未知字段和多余 JSON，不触发运行。"
     },
-    "internal/commandschema/validate.go:IsResultField": {
-      "kind": "execution",
-      "digest": "780ab310432a100e687320cf209958822f1ccc5a420bfe101fa86c0a6fd7dccc",
-      "reason": "仅允许原来八个稳定结果字段作为绑定来源，恢复与定义校验共用这一集合。"
-    },
     "internal/commandschema/validate.go:Registry.Validate": {
       "kind": "execution",
-      "digest": "7199324d7e4dc9e3e7cf89596a5daf9335866c88e1061ef8574b32149f3d6eca",
-      "reason": "按登记的参数和隐式页面声明核对版本、输入和前序步骤，限制引用环、深度与工作量，不执行所查命令。"
+      "digest": "87733d1e592b4ccd1e8a3e8de32b053742ac15f90fe9a43f6f4a995e51bdd79a",
+      "reason": "按每步声明检查版本、输入、隐式页和前序结果类型，诊断指明生产者与接受参数，保留环和预算检查。"
     },
     "internal/commandschema/validate.go:Registry.schema": {
       "kind": "execution",
-      "digest": "b9e67b6ae8e06a15cb80c036719580a2c8de5d9845032d5b3ec3f3f945e36408",
-      "reason": "先向登记表取声明，再接受未归档的用户定义，用户定义不隐式提供页面。"
+      "digest": "1a9d44389e95d30993d448d393957dffb4101a61492dc77547fe6184bd19424d",
+      "reason": "使用安装后的只读描述，子定义仅投影参数、版本及末步导出，不重放执行。"
     },
     "internal/commandschema/validate.go:ValidateShortcut": {
       "kind": "execution",
@@ -32948,8 +32943,8 @@
     },
     "internal/feature/tasks/commands.go:Feature": {
       "kind": "execution",
-      "digest": "3544b2c9aff199029e19409e908615d7efa98d49847fec39bf659c7541b21e29",
-      "reason": "两条取消分别声明参数和可用性，仅面向当前运行。页面取消先检查页面目标，未识别的任务不参与。"
+      "digest": "3b278ee532d75c8d1668dc55e6f34ba03aa0df1b842465ab73d02041c4b45ab5",
+      "reason": "任务取消只在确认任务所属页面后提供地址，任务归属、运行标识与代次检查保留。"
     },
     "internal/feature/tasks/commands.go:cancelPage": {
       "kind": "execution",
@@ -33568,8 +33563,8 @@
     },
     "internal/feature/clipboard/commands.go:Feature": {
       "kind": "execution",
-      "digest": "dac39822ffc6ed328db8c65953ffe9c78d08f7434c6bcc47e44fbc706c5ebacb",
-      "reason": "命令标识、入口、参数和枚举顺序不变，复制种类从对象声明构建独立选项切片。"
+      "digest": "4a99f142a83ee5af7b3f8ce28fb052b3b4a8e6e877ee95ec494506d0501b9000",
+      "reason": "复制以内容种类确定接收的目标，可返回当前仓库文件路径。窗口版本和原异步复制核验保留。"
     },
     "internal/feature/clipboard/commands.go:Resolve": {
       "kind": "execution",
@@ -33853,8 +33848,8 @@
     },
     "internal/feature/pages/feature.go:Feature": {
       "kind": "execution",
-      "digest": "f4680ee46802aa8aadf75f7f2fcb486121fd235cefaccd7d11a384416de9f896",
-      "reason": "结果打开明确使用历史与代码共享的结果规则，作用域与参数不变。"
+      "digest": "87c75538db84bdb674b8472e7259a90432f3329272002c352327e6472605e6a1",
+      "reason": "打开文件、归因与子模块按字段区分路径和提交。其余页面仍由原生命周期开页和发布。"
     },
     "internal/feature/pages/files.go:File": {
       "kind": "execution",
@@ -34163,8 +34158,8 @@
     },
     "internal/feature/presentation/feature.go:Feature": {
       "kind": "execution",
-      "digest": "27aca038a355360d5ead62a90698f32cf63b58b7c542c9d738b2e82e78ff0df1",
-      "reason": "页面展示命令及条件均引用公共展示标识，保持原有声明。"
+      "digest": "350b4637dcd4c585fb1474ea9ea3517517cce16685889aca5bb85993d9c50b59",
+      "reason": "编辑器、面板和窗口布局仅在发布目标页时导出地址，按原布局版本和面板所有权提交。"
     },
     "internal/feature/presentation/feature.go:configure": {
       "kind": "execution",
@@ -34308,8 +34303,8 @@
     },
     "internal/feature/search/pages.go:Feature": {
       "kind": "execution",
-      "digest": "8affdf7837b74678b25d1bcd20a80fa1115a4665e8b6eb489b80edd9e2ef2ad6",
-      "reason": "三条命令和三个保存部分统一登记，保留记录的仓库范围、结果页的页面范围与列和选择规则。"
+      "digest": "d67e545b987cbea056ddc0e44dfd721aa571567fca214c1827f1c5b3f20a264c",
+      "reason": "搜索页内路径只接受仓库内路径。管理搜索历史只导出仓库身份，保留原记录命令。"
     },
     "internal/cmdexec/arguments.go:Address.commandPayload": {
       "kind": "execution",
@@ -37678,8 +37673,8 @@
     },
     "internal/feature/palette/specification.go:Schema": {
       "kind": "execution",
-      "digest": "6ff94b1dc371a89078cca10d67c2a269015993589c74c5925dcde4e5068ad97a",
-      "reason": "只生成校验所需参数、版本和目标标志，查询或显式支持的命令才允许组合撤销。"
+      "digest": "bce5d6c1f0a6a2fa5c1370c0f1070eeefd2435bbe0a174c4fc945f5b1ffb0271",
+      "reason": "从内置描述投影允许输出、参数、版本和组合能力，不保留实时窗口。"
     },
     "internal/feature/sidebar/preferences.go:appendChoices": {
       "kind": "execution",
@@ -38578,8 +38573,8 @@
     },
     "internal/app/command_sequence_execution.go:sequenceBridge.Result": {
       "kind": "execution",
-      "digest": "b3036d856b3f379ff78a0b137615107025f91dc28913122f8ade7ce021be2a00",
-      "reason": "Returns a leaf result only after its tasks terminate and clears the active binding."
+      "digest": "a3ec26dc2eb7665f44e40d36f8ee0b3e7971c7425d95e2a0ddd63932f7d65a7a",
+      "reason": "等待任务终态才取输出，从本次捕获的页面表取得实例号，不将句柄写入摘要。"
     },
     "internal/feature/sequence/admission.go:Admission.Disabled": {
       "kind": "execution",
@@ -38636,16 +38631,6 @@
       "digest": "e9004dea656265c42ed065945c6b6ffc0144081583c322d5fd7f2fff84699857",
       "reason": "Marks the original step and its bounded parent chain without inventing completion, status or receipts."
     },
-    "internal/feature/sequence/effects.go:outputs": {
-      "kind": "execution",
-      "digest": "342b5eff0b033620eebf67575e4dfd04666c6e8b7a0d8eb17a394598a478447c",
-      "reason": "正式去向优先于后到的正文和面板事实，沿用最后一次有效交接和明确空工作区。绑定读取与后续隐式操作相同的页面地址。"
-    },
-    "internal/feature/sequence/effects.go:writeOutputs": {
-      "kind": "execution",
-      "digest": "cc6d00841d7791ff3c261a4d3c1412baa00f53dd14d30ea7e2689d9b38cfc8a2",
-      "reason": "仅追加已发布的路径及光标或单一对象标识，页面输出归统一的交接投影。"
-    },
     "internal/feature/sequence/target.go:CheckGroup": {
       "kind": "execution",
       "digest": "2f0a56ae804d7dafdbe101af68d29cccea3cdc6147d13ba085420b2f4aab031a",
@@ -38653,8 +38638,8 @@
     },
     "internal/feature/sequence/target.go:Owners[R, P, C].Resolve": {
       "kind": "execution",
-      "digest": "7f120ecdab3890e32de2ea3b4f231b21cc1e9b551306ea9d136729da0efcab64",
-      "reason": "Resolves captured owner identities, rejects ambiguity or replacement, and fills only declared fields before enforcing foreground requirements. 通过共用参数声明决定补齐的目标维度，保留序列步骤显式地址、当前上下文和失败处理。"
+      "digest": "e8d56d0f0a3905a7a948ed074525ec34a536c350a7bb882f4f14a6666ba3e2d0",
+      "reason": "显式空地址不得补当前页面。校验仓库唯一性、页面实例与当前性，保留逆向的仓库例外。"
     },
     "internal/feature/sequence/target.go:Scope.pageScoped": {
       "kind": "execution",
@@ -38673,18 +38658,18 @@
     },
     "internal/feature/sequence/advance.go:*Driver.advance": {
       "kind": "execution",
-      "digest": "4a55c343cb183b8e4c746f90bc368cd9686e4e244718194febcaf9f85465ff72",
-      "reason": "Resolves typed bindings, admits nested frames or a single leaf, rejects missing retained identities and waits for all required tasks."
+      "digest": "2cf093793060f8c73803568771df8f58838945374a4d7b9aafcb28eac659f3d9",
+      "reason": "派发前构建参数，只有成功绑定才能进入子帧或叶子，来源实例沿同一绑定传递。"
     },
     "internal/feature/sequence/advance.go:*Driver.pop": {
       "kind": "execution",
-      "digest": "0cb2379e5f0393d6eda8b1480fb80c323712f6741ace7aa7cdf92f6618394ae9",
-      "reason": "Completes the actual frame, transfers a cloned final output map with its parent identity and advances the waiting parent once."
+      "digest": "1aa07d19dcf0b62fe0328f3f034d9859aad10cb08b3acf6a3872c6d70428e57d",
+      "reason": "子调用只复制末步的结果和来源，覆盖自身请求与操作身份，缺少行动号时绝不借用子操作。"
     },
     "internal/feature/sequence/advance.go:*Driver.resume": {
       "kind": "execution",
-      "digest": "28534f975fcb013f3e3dc6fbd7292cb425664fe26f5fcbcab1f3413ff8106490",
-      "reason": "Consumes a terminal child only once, propagating status, actual effects, committed token and declared outputs before another step can start. 终态步骤直接投影自身回执，无需调用宿主重取工作区。"
+      "digest": "c98519efc511496ba8b95f949038d7cd84e98b5b7f9d6796c6bc86f4526084dd",
+      "reason": "只接受终态叶子的真实输出，实例保留在活动帧，失败和取消仍按实际前缀收尾。"
     },
     "internal/feature/sequence/driver.go:*Driver.Capture": {
       "kind": "execution",
@@ -47842,9 +47827,9 @@
       "reason": "选择、查看、诊断和清空历史时使用原操作记录版本，筛选和撤销保留各自的前置条件。"
     },
     "internal/app/command_form_tools.go:panelForms": {
-      "digest": "b4fadd6b13e6e7ca496f263255f5905759dd0f026d47edd5a2e57d65dfd77737",
+      "digest": "1496c32020555c5a55ca016b7f57bd9ff9506205d097746a4bd75e1d035fbbf2",
       "kind": "execution",
-      "reason": "原有面板关闭、通知和报告按目标声明版本。报告的 kind 供准入和界面共用，仅明确清空绑定报告，查看与隐藏沿用窗口会话。"
+      "reason": "命令候选只取安装阶段核对过的公开 ID 顺序，每次返回隔离副本。执行仍查登记表和原目标，通知、复制与报告沿用自身会话和版本。"
     },
     "internal/app/command_form_tools.go:themeForms": {
       "digest": "e0137fa3271d011679fb9d6b74f38a679bb855e98457df48fc4b5a8458b07eba",
@@ -48495,6 +48480,116 @@
       "kind": "execution",
       "digest": "c29ee51be2b4ca161efd8e37226b40794868a7bf9382ca223b5da354e859bf6f",
       "reason": "对本次上下文按原顺序检查重启限制、用户组合与已登记规则。只返回原因，不触发执行或恢复，目录和逐项查询共用此判断。"
+    },
+    "internal/app/command_sequence_context.go:*App.checkStepSources": {
+      "kind": "execution",
+      "digest": "6d4003074c37a6bf6024f126b53ec06539401516d82ab71d26b33b70b59d3691",
+      "reason": "按参数声明复核结果来源、当前选择器、仓库代次和页面实例。跨页传提交或路径仍须同仓库，文字查询只消费已分离的值。"
+    },
+    "internal/commandschema/outputs.go:IsResultField": {
+      "kind": "execution",
+      "digest": "133774ef0f481d386257580dad560dbaa8409f10ac8e9eeb99d1e7f10b304464",
+      "reason": "检查历史运行的八个公开键名，当前定义另查对应生产者和使用位置。"
+    },
+    "internal/commandschema/outputs.go:Output": {
+      "kind": "execution",
+      "digest": "b0e9dea7885a6d1ae2e6d578d78052852fc860ad73babbe13a210f57918266ea",
+      "reason": "按稳定名称取值类别，未知名没有可绑定位。"
+    },
+    "internal/commandschema/outputs.go:Outputs.Names": {
+      "kind": "execution",
+      "digest": "6b24aab120faa52d607b4b0206a09068cec021511cface83ba92f4ab4a390765",
+      "reason": "从值类别枚举有序名称给文档与审查，返回独立切片。"
+    },
+    "internal/commandschema/outputs.go:Parameter.Sources": {
+      "kind": "execution",
+      "digest": "fd86255b5fd8b02d3082d14ba8e3a5a3f367b42a9c66ab5ac40bb42505d5a3c1",
+      "reason": "枚举和非文字禁止绑定。通用地址、请求与自由文本按语义收值，复用的目标键由功能显式声明。"
+    },
+    "internal/commandschema/outputs.go:Registry.finalOutputs": {
+      "kind": "execution",
+      "digest": "e9c12c1b0bf3c40a1600b1f2ea5d23f2725f7b7dd5794c6e591a93ebf9345ee2",
+      "reason": "子定义只导出末步的业务结果，保留独立调用身份，循环或过深时不给业务值。"
+    },
+    "internal/commandschema/outputs.go:Registry.inputSources": {
+      "kind": "execution",
+      "digest": "6d39a7b158f96d67d25d604cb0f7cf404fd623ed1f37c9159b5f9ec91ab379e1",
+      "reason": "沿嵌套输入的所有消费位置求交，受深度与节点预算限制，不解析当前页面。"
+    },
+    "internal/commandschema/outputs.go:Spec.Sources": {
+      "kind": "execution",
+      "digest": "93e4ee660a7ef34c454d59654ef3b0b78f600e08197a9da24b44f6e1e3d0a704",
+      "reason": "选择器只可收窄字段已经允许的结果类型。"
+    },
+    "internal/commandschema/outputs.go:outputNames": {
+      "kind": "execution",
+      "digest": "fd8d01eec205367aada42d40c8f6ab5a4c42c302e78bdeb26ae8e4a57e5c0fcf",
+      "reason": "固定公开的八个结果名和顺序，按值返回，不留可改全局表。"
+    },
+    "internal/feature/blame/feature.go:lineExports": {
+      "kind": "execution",
+      "digest": "4aa479a9ec03d7275e7149353d863167468f7802e35855d492450821160af460",
+      "reason": "仅允许单行 Blame 选择事实提供路径和有效提交。相同行成功无需虚构回执，未提交行不提供哈希。"
+    },
+    "internal/feature/clipboard/bindings.go:copySources": {
+      "kind": "execution",
+      "digest": "f73d1938404f1afe878a3884c0fcad5bf6d10d7c3a09b0754ad1626804773792",
+      "reason": "按复制内容将目标限制到提交、路径、命令结果请求或操作记录，未知选择器无可用身份。"
+    },
+    "internal/feature/exports.go:Definition.StepExports": {
+      "kind": "execution",
+      "digest": "8f584351bc7c60d554c0517441820af3e36220f1876f97c5cdc51b88f63b52cb",
+      "reason": "安装时核验输出声明与解读函数匹配。共享页面要求、工作区结果和历史逆向只能导出已发布的地址，查询不接受业务目标。"
+    },
+    "internal/feature/exports.go:Exports.Outputs": {
+      "kind": "execution",
+      "digest": "7efe502113154797f917b0604a5aa13c3529c0b42150b294f7e700176c6e77cf",
+      "reason": "按发布事实选择受声明限制的值，实际交接优先。后台关闭后未移动的前台和仓库关闭后的相邻页不能作为结果传给下一步。"
+    },
+    "internal/feature/exports.go:FileExports": {
+      "kind": "execution",
+      "digest": "20c61d82ae59cca5978a006d68f18e3501184ad7a74e4d57b56a3033fdc45476",
+      "reason": "只有声明仓库内文件目标的操作可读取该路径，不能推断提交身份。"
+    },
+    "internal/feature/exports.go:From": {
+      "kind": "execution",
+      "digest": "ed63fe550a5f61291cbbbda3c56b7b26589d5e54dd1a4de47874739fbf5b1e0c",
+      "reason": "只在功能声明的参数上安装允许的结果类别，保持原字面量和传输形式。"
+    },
+    "internal/feature/exports.go:HistoryExports": {
+      "kind": "execution",
+      "digest": "f7bcf8872ccd8d4e7979f38308e92e9bf65d95685d6d0cb8a8748a83d22f43be",
+      "reason": "历史游标须为真实提交格式，读取事实或明确文件目标才能提供路径，未选中与工作区没有提交值。"
+    },
+    "internal/feature/exports.go:PageExports": {
+      "kind": "execution",
+      "digest": "fdfb83323ff7877f97ef7fb8819bf359daf22b56779964b01afc09ec1cba64bd",
+      "reason": "声明可以从真实发布中取得页面和仓库，不锚定执行前台。"
+    },
+    "internal/feature/exports.go:RepositoryExports": {
+      "kind": "execution",
+      "digest": "9d9021c93e893b75c190f066c7af75b66a1b570eb1ebe8e541e9bd00e9e60598",
+      "reason": "仅允许发布已经确认的仓库，不附送当前页。"
+    },
+    "internal/feature/sequence/origin.go:*frame.remember": {
+      "kind": "execution",
+      "digest": "c41fb1ad843e56300daffa7f2d31af62e718ab66db02044a245b99b443739fb2",
+      "reason": "只将本次运行的有效来源保存在临时帧，绝不向持久化摘要复制句柄。"
+    },
+    "internal/feature/sequence/origin.go:*frame.sources": {
+      "kind": "execution",
+      "digest": "221e323fbc3d624bc76d1c00fbace9c23ef0d0cc18cf88ba04a7e03f7226e7f6",
+      "reason": "按绑定传递前序字段类别和原实例，普通输入和字面量不继承权限。"
+    },
+    "internal/feature/tag/open.go:objectExports": {
+      "kind": "execution",
+      "digest": "5c6970c1587262590457609837108258979c70f8ab796aeb86b77674b8f11e3a",
+      "reason": "检查 Git 已验证的对象类型，未读取、附注或嵌套标签与 blob、tree 均不能冒充提交。"
+    },
+    "internal/feature/exports.go:ConcreteCommit": {
+      "kind": "execution",
+      "digest": "010ecafbfa7d92c85587dc44fa9cb31628fcaeb739297951fb7b9683c2c1a4e5",
+      "reason": "在已知来源是历史或归因的前提下校验非零完整哈希，禁止把工作区标记或零行当作可导航提交。"
     }
   },
   "commands": {

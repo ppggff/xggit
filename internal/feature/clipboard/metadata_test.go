@@ -1,11 +1,13 @@
 package clipboard
 
 import (
+	"encoding/json"
 	"slices"
 	"strconv"
 	"strings"
 	"testing"
 	"xggit/internal/cmdkernel"
+	"xggit/internal/commandschema"
 	"xggit/internal/gitread"
 )
 
@@ -206,5 +208,20 @@ func TestCopyDeclarationOwnsTargetsAndDependentFields(t *testing.T) {
 	}
 	if v := change("todo-number", "comment-number", true); v["target"] != "new" {
 		t.Fatal(v)
+	}
+}
+
+func TestBindingSourcesFollowCopySelection(t *testing.T) {
+	for kind, want := range map[string]commandschema.Outputs{
+		"hash": commandschema.Commit, "path": commandschema.Path, "operation": commandschema.ActionID,
+		"command-result": commandschema.RequestID, "unknown": 0, "todo-number": 0,
+	} {
+		v, _ := json.Marshal(kind)
+		if got := copySources("target", map[string]json.RawMessage{"kind": v}, commandschema.AllOutputs); got != want {
+			t.Fatal(kind, got)
+		}
+	}
+	if copySources("target", nil, commandschema.Commit) != commandschema.Commit {
+		t.Fatal("pending kind")
 	}
 }

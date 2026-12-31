@@ -100,9 +100,9 @@ func Feature() feature.Feature[Host] {
 				Needs: feature.NeedsPage, Uncovered: true, Admission: feature.AdmitExplicitOwner, Availability: feature.AvailableBase, State: feature.StateTabLayout, Result: feature.ResultReading,
 			}, arrangeColumns),
 			feature.NewCommand(feature.Definition{
-				ID: "tree.retry", Title: "重试目录", Action: "retry-directory",
+				ID: "tree.retry", Exports: feature.FileExports(), Title: "重试目录", Action: "retry-directory",
 				Parameters: []feature.Parameter{
-					{Name: "target", Title: "目录路径（省略则重试全部失败目录）", Type: "string"},
+					{From: feature.FromPath, Name: "target", Title: "目录路径（省略则重试全部失败目录）", Type: "string"},
 					{Name: "repository", Title: "仓库 ID", Type: "string"}, {Name: "page", Title: "页面 ID", Type: "string"},
 					{Name: "projectionToken", Title: "目录视图版本", Type: "string"}},
 				Needs: feature.NeedsPage, Admission: feature.AdmitResolved, Availability: Available, State: feature.StateWorkspace, Result: feature.ResultReading, Async: true,

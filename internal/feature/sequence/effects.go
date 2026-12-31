@@ -2,43 +2,7 @@ package sequence
 
 import (
 	"xggit/internal/cmdexec"
-	"xggit/internal/cmdkernel"
-	"xggit/internal/feature"
 )
-
-// Report the last actual destination. A later body, panel or selection
-// receipt can add other outputs without redirecting a binding to its owner.
-func outputs(result cmdexec.Result) map[string]string {
-	out := map[string]string{"requestId": result.RequestID, "commandId": result.CommandID, "status": result.Status, "actionId": result.ActionID}
-	var page feature.PageResult
-	for _, receipt := range result.Receipts {
-		for _, effect := range receipt.Effects {
-			next := feature.PublishedPage(effect)
-			if next.Handoff || next.Workspace || !page.Handoff && !page.Workspace && next.Address != (cmdkernel.Owner{}) {
-				page = next
-			}
-			writeOutputs(out, effect.After)
-		}
-	}
-	if page.Workspace || page.Address.PageID != "" {
-		out["page"] = page.Address.PageID
-	}
-	if page.Workspace || page.Address.RepoIdentity != "" {
-		out["repository"] = page.Address.RepoIdentity
-	}
-	return out
-}
-
-func writeOutputs(out map[string]string, t cmdkernel.Target) {
-	if t.Path != "" {
-		out["path"] = t.Path
-	}
-	if t.CursorOID != "" {
-		out["commit"] = t.CursorOID
-	} else if len(t.ObjectIDs) == 1 {
-		out["commit"] = t.ObjectIDs[0]
-	}
-}
 
 // MarkPaired updates only the detached summary prepared by a paired
 // checkpoint. It does not advance, complete or replay a live step.

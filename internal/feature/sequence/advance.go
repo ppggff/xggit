@@ -50,7 +50,7 @@ func (r *Driver) Drive(h Coordinator) {
 }
 
 func (r *Driver) resume(h Coordinator) bool {
-	result, ready := h.Result()
+	result, exports, ready := h.Result()
 	if !ready {
 		return false
 	}
@@ -63,8 +63,9 @@ func (r *Driver) resume(h Coordinator) bool {
 	step.RequestID = result.RequestID
 	step.Error = cmdkernel.CloneError(result.Error)
 	step.Effect = hasEffects(r.replay != NoReplay, result)
-	step.Outputs = outputs(result)
+	step.Outputs = exports.Outputs
 	frame := r.stack[len(r.stack)-1]
+	frame.remember(step.StepID, exports.Origin)
 	frame.results[step.StepID] = *step
 	frame.effect = frame.effect || step.Effect
 	r.view.HasEffects = r.view.HasEffects || step.Effect
@@ -97,7 +98,12 @@ func (r *Driver) pop(h Coordinator, frame *frame) bool {
 	if item.Outputs == nil {
 		item.Outputs = map[string]string{}
 	}
-	item.Outputs["requestId"], item.Outputs["commandId"], item.Outputs["status"], item.Outputs["actionId"] = frame.requestID, frame.definition.ID, "completed", frame.actionID
+	item.Outputs["requestId"], item.Outputs["commandId"], item.Outputs["status"] = frame.requestID, frame.definition.ID, "completed"
+	delete(item.Outputs, "actionId")
+	if frame.actionID != "" {
+		item.Outputs["actionId"] = frame.actionID
+	}
+	parent.remember(item.StepID, frame.origins[last.StepID])
 	parent.results[item.StepID] = *item
 	parent.effect = parent.effect || frame.effect
 	parent.index++
@@ -129,12 +135,13 @@ func (r *Driver) advance(h Coordinator, frame *frame) bool {
 			r.Stop(h, "failed", &cmdkernel.Error{Code: "execution_unavailable", Message: err.Error()})
 			return false
 		}
+		child.inputOrigins = frame.sources(step)
 		r.view.Steps[idx].RequestID = result.RequestID
 		r.view.Steps[idx].Revision = definition.Revision
 		r.stack = append(r.stack, child)
 		return true
 	}
-	result := h.Invoke(Leaf{Command: step.Command, Parent: frame.requestID, Root: r.view.RequestID, ID: step.ID, Index: frame.index, Arguments: raw})
+	result := h.Invoke(Leaf{Sources: frame.sources(step), Command: step.Command, Parent: frame.requestID, Root: r.view.RequestID, ID: step.ID, Index: frame.index, Arguments: raw})
 	r.view.Steps[idx].RequestID = result.RequestID
 	r.view.Steps[idx].Effect = hasEffects(r.replay != NoReplay, result)
 	if result.Status == "rejected" {

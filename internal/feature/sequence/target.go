@@ -59,6 +59,9 @@ func (o Owners[R, P, C]) Resolve(s Scope, values map[string]json.RawMessage) (R,
 	owner, p := o.Owner, o.Page
 	text := func(k string) string { var s string; _ = json.Unmarshal(values[k], &s); return s }
 	repository, pageID := text("repository"), text("page")
+	if values["repository"] != nil && repository == "" || values["page"] != nil && pageID == "" {
+		return noOwner, noPage, fmt.Errorf("组合显式目标不能为空")
+	}
 	if repository != "" || pageID != "" {
 		owner, p = noOwner, noPage
 		matches := 0

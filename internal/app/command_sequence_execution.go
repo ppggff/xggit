@@ -142,6 +142,9 @@ func (a *App) executeSequenceLeaf(r *commandSequenceRun, step sequence.Leaf) cmd
 	var values map[string]json.RawMessage
 	_ = json.Unmarshal(step.Arguments, &values)
 	owner, p, err := a.sequenceLeafOwner(r, def, values)
+	if err == nil && len(step.Sources) > 0 {
+		err = a.checkStepSources(r, def, values, step.Sources, owner, p)
+	}
 
 	if err == nil {
 		err = sequence.CheckGroup(r.groupOwner, owner, values, def.form.checkGroup)
@@ -149,6 +152,7 @@ func (a *App) executeSequenceLeaf(r *commandSequenceRun, step sequence.Leaf) cmd
 	if err != nil {
 		return cmdexec.Result{RequestID: operation.Token(), CommandID: step.Command, Status: "rejected", Error: &cmdkernel.Error{Code: "context_changed", Message: a.tr(err.Error())}}
 	}
+	r.exports = def.exports
 	raw, _ := sequence.JSON(values)
 	return a.dispatchSequenceStep(UICommandRequest{Version: UICommandSchema, ID: step.Command, Arguments: raw, Source: "composite", sequence: &sequenceInvocation{run: r, parent: step.Parent, root: step.Root, step: step.ID}}, owner, p)
 }
@@ -176,14 +180,20 @@ func (h sequenceBridge) Await(id string) (found, pending bool) {
 	}
 	return true, true
 }
-func (h sequenceBridge) Result() (cmdexec.Result, bool) {
+func (h sequenceBridge) Result() (cmdexec.Result, sequence.Published, bool) {
 	child := h.r.active
 	if child.Kernel.Running() {
-		return cmdexec.Result{}, false
+		return cmdexec.Result{}, sequence.Published{}, false
 	}
 	result := executionResult(child)
 	h.r.active = nil
-	return result, true
+	values, address := h.r.exports.Outputs(result)
+	origin := sequence.Origin{Owner: address}
+	if address.PageID != "" {
+		_, p := h.a.navigationEffectPage(address)
+		origin.Instance = h.r.pages[p]
+	}
+	return result, sequence.Published{Outputs: values, Origin: origin}, true
 }
 func (h sequenceBridge) CancelChild(cause, message string) cmdexec.Result {
 	child := h.r.active

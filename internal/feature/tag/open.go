@@ -57,13 +57,13 @@ func Feature() feature.Feature[Host] {
 		Parts: []feature.Part{saved},
 		Commands: []feature.Command[Host]{
 			feature.NewCommand(feature.Definition{
-				ID: "tag.open", Title: "查看标签详情", Action: "open-tag",
+				ID: "tag.open", Exports: objectExports(), Title: "查看标签详情", Action: "open-tag",
 				Parameters: []feature.Parameter{
-					{Name: "target", Title: "标签或对象 ID", Type: "string", Required: true},
+					{From: feature.FromCommit, Name: "target", Title: "标签或对象 ID", Type: "string", Required: true},
 					{Name: "repository", Title: "仓库 ID", Type: "string"},
 					{Name: "page", Title: "页面 ID", Type: "string"},
 					{Name: "worktree", Title: "工作区路径", Type: "string"},
-					{Name: "revision", Title: "预期标签对象 ID", Type: "string"},
+					{From: feature.FromCommit, Name: "revision", Title: "预期标签对象 ID", Type: "string"},
 				},
 				Needs: feature.NeedsRepository, Admission: feature.AdmitResolved, Availability: feature.AvailableBase,
 				State: feature.StateWorkspace, Result: feature.ResultRepository, Async: true,
@@ -206,4 +206,17 @@ func (v *Open) Loaded(c Content) cmdkernel.Effect {
 	after := before.Clone()
 	ObjectFact.Set(&after, c.Object())
 	return cmdkernel.Effect{Kind: "tag.loaded", Before: before, After: after}
+}
+
+// A tag object's own ID is not the commit to which it may eventually point.
+func objectExports() feature.Exports {
+	v := feature.PageExports()
+	v.Fields |= feature.FromCommit
+	v.Content = func(t cmdkernel.Target) (string, string) {
+		if obj := ObjectFact.In(t); obj != nil && obj.Type == "commit" {
+			return obj.OID, ""
+		}
+		return "", ""
+	}
+	return v
 }

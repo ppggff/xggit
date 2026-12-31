@@ -1,6 +1,7 @@
 package blame
 
 import (
+	"xggit/internal/cmdkernel"
 	"xggit/internal/feature"
 	"xggit/internal/tablecolumns"
 )
@@ -50,18 +51,18 @@ func Feature() feature.Feature[Host] {
 		Parts: []feature.Part{savedPosition, savedSelection},
 		Commands: []feature.Command[Host]{
 			feature.NewCommand(feature.Definition{
-				ID: "blame.select", Title: "选择 Blame 行", Action: "layout",
-				Parameters: []feature.Parameter{line, text("repository", "仓库 ID"), text("page", "页面 ID"), text("projectionToken", "结果列表版本"), text("selectionToken", "结果选集版本"), text("target", "提交 ID"), reveal},
+				ID: "blame.select", Exports: lineExports(), Title: "选择 Blame 行", Action: "layout",
+				Parameters: []feature.Parameter{line, text("repository", "仓库 ID"), text("page", "页面 ID"), text("projectionToken", "结果列表版本"), text("selectionToken", "结果选集版本"), feature.From(text("target", "提交 ID"), feature.FromCommit), reveal},
 				Needs:      feature.NeedsPage, Uncovered: true, Admission: feature.AdmitResolved, Availability: feature.AvailableResult, State: feature.StateHistory, Result: feature.ResultSelection,
 			}, selectLine),
 			feature.NewCommand(feature.Definition{
-				ID: "blame.move", Title: "移动 Blame 选择", Action: "layout",
+				ID: "blame.move", Exports: lineExports(), Title: "移动 Blame 选择", Action: "layout",
 				Parameters: []feature.Parameter{{Name: "direction", Title: "移动方向", Type: "string", Required: true, Enum: []string{"previous", "next", "previous-commit", "next-commit", "first", "last"}}, text("repository", "仓库 ID"), text("page", "页面 ID"), text("projectionToken", "结果列表版本"), text("selectionToken", "结果选集版本"), reveal},
 				Needs:      feature.NeedsPage, Uncovered: true, Admission: feature.AdmitResolved, Availability: feature.AvailableResult, State: feature.StateHistory, Result: feature.ResultSelection,
 			}, moveSelection),
 			feature.NewLocate(feature.Definition{
-				ID: "blame.open", Title: "打开归因提交", Action: "locate",
-				Parameters: []feature.Parameter{text("line", "行号"), text("page", "页面 ID"), text("repository", "仓库 ID"), text("target", "提交 ID")},
+				ID: "blame.open", Exports: feature.HistoryExports(), Title: "打开归因提交", Action: "locate",
+				Parameters: []feature.Parameter{text("line", "行号"), text("page", "页面 ID"), text("repository", "仓库 ID"), feature.From(text("target", "提交 ID"), feature.FromCommit)},
 				Needs:      feature.NeedsPage, Uncovered: true, Admission: feature.AdmitResolved, Availability: feature.AvailableResult, State: feature.StateHistory, Result: feature.ResultSelection, Async: true,
 			}, openOrigin),
 			feature.NewCommand(feature.Definition{
@@ -143,6 +144,24 @@ func summary(p Page, row int) feature.SelectionSummary {
 	v := feature.SelectionSummary{Kind: "blame", Revision: p.Revision, Path: p.Path, Count: len(lines)}
 	if row >= 0 && row < len(lines) {
 		v.Line, v.Commit, v.Index, v.SelectedCount = lines[row].Line, lines[row].OID, row+1, 1
+	}
+	return v
+}
+
+// The selection was checked again by Apply, even when reselecting the same
+// row did not publish a scroll or a change. Uncommitted lines have no OID.
+func lineExports() feature.Exports {
+	v := feature.PageExports()
+	v.Fields |= feature.FromCommit | feature.FromPath
+	v.Confirmed = true
+	v.Content = func(t cmdkernel.Target) (string, string) {
+		if row := feature.SelectionFact.In(t); row != nil && row.Kind == "blame" && row.SelectedCount == 1 {
+			if Navigable(row.Commit) {
+				return row.Commit, row.Path
+			}
+			return "", row.Path
+		}
+		return "", ""
 	}
 	return v
 }
