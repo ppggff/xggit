@@ -115,7 +115,7 @@ func Feature() feature.Feature[Host] {
 				ID:           "repo.draft",
 				Title:        "编辑打开仓库草稿",
 				Action:       "repository-draft",
-				Parameters:   []feature.Parameter{{Name: "target", Title: "草稿类型", Type: "string", Required: true, Enum: []string{"local", "ssh"}}, {Name: "fields", Title: "表单草稿", Type: "object[]", Required: true, Fields: []feature.Parameter{{Name: "name", Title: "字段", Type: "string", Required: true}, {Name: "value", Title: "草稿值", Type: "string", Required: true}}}, {Name: "projectionToken", Title: "草稿版本", Type: "string"}},
+				Parameters:   []feature.Parameter{{Name: "target", Title: "草稿类型", Type: "string", Required: true, Enum: []string{"local", "ssh"}}, {Name: "fields", Title: "表单草稿", Type: "object[]", Required: true, Fields: []feature.Parameter{{Name: "name", Title: "字段", Type: "string", Required: true}, feature.DraftValue()}}, {Name: "projectionToken", Title: "草稿版本", Type: "string"}},
 				CheckTypes:   true,
 				Admission:    feature.AdmitResolved,
 				Availability: feature.AvailableBase,

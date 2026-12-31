@@ -36,6 +36,8 @@ var start = exec.Command`, "value rules import authority: internal/historyorder/
 		{"internal/feature/parameters.go", "package feature\nfunc other(){}\n", "parameter registration adds a helper"},
 		{"internal/feature/elsewhere.go", "package feature\nfunc ValidateParameters(){}\n", "parameter registration outside its owner"},
 		{"internal/commandschema/extra.go", "package commandschema\nimport \"xggit/internal/cmdexec\"\nvar _ *cmdexec.Execution\n", "value rules import authority: internal/commandschema/extra.go:xggit/internal/cmdexec"},
+		{"internal/commandjson/extra.go", "package commandjson\nimport \"os\"\nvar _=os.ReadFile\n", "value rules import authority: internal/commandjson/extra.go:os"},
+		{"internal/commandjson/extra.go", "package commandjson\nimport \"xggit/internal/commandschema\"\nvar _ commandschema.Spec\n", "value rules import authority: internal/commandjson/extra.go:xggit/internal/commandschema"},
 		{"internal/commandschema/extra.go", "package commandschema\nvar fields []string\n", "shared package declares a mutable global: internal/commandschema/extra.go"},
 		{"internal/searchterm/extra.go", "package searchterm\nvar last string\n", "shared package declares a mutable global: internal/searchterm/extra.go"},
 		{"internal/filecontent/extra.go", "package filecontent\nfunc Later(f func()) { go f() }\n", "shared package starts work of its own: internal/filecontent/extra.go"},
@@ -47,6 +49,7 @@ var start = exec.Command`, "value rules import authority: internal/historyorder/
 	} {
 		if got := violations(t, map[string]string{
 			c.file:                                 c.source,
+			"internal/commandschema/spec.go":       "package commandschema\ntype Spec struct{}\n",
 			"internal/workspacesnapshot/schema.go": "package workspacesnapshot\ntype AppOptIns[T bool|*bool] struct{}\ntype State struct{}\n",
 			"internal/cmdexec/command.go":          "package cmdexec\ntype Execution struct{}\n", "internal/gitread/git.go": "package gitread\ntype Executor struct{}\nfunc NewBindingFactory() {}\n"}); c.want == "" && (strings.Contains(got, "value rules") || strings.Contains(got, "shared package")) || !strings.Contains(got, c.want) {
 			t.Errorf("%s\n%s", c.source, got)
@@ -70,7 +73,7 @@ func TestValueRulesAreReviewed(t *testing.T) {
 		{"internal/refname/x.go", true},
 		{"internal/searchterm/x.go", true},
 		{"internal/filecontent/x.go", true},
-		{"internal/commandschema/x.go", true},
+		{"internal/commandschema/x.go", true}, {"internal/commandjson/x.go", true},
 	}
 	files := map[string]string{}
 	for i, tc := range cases {

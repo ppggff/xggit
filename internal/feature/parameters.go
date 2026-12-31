@@ -7,7 +7,9 @@ import (
 )
 
 // ValidateParameters checks the public schema against the concrete type
-// decoded by this command, including every field of nested arrays.
+// decoded by this command. The caller owns the parameter copy. Record the
+// concrete integer range here, including fields of nested arrays, so runtime
+// input and literal checks need no type reflection.
 func ValidateParameters(params []Parameter, model reflect.Type) error {
 	return validateParameters(params, model, 0)
 }
@@ -26,8 +28,8 @@ func validateParameters(params []Parameter, model reflect.Type, depth int) error
 		}
 	}
 	seen := map[string]bool{}
-	for _, p := range params {
-		if p.Name == "" || strings.TrimSpace(p.Title) == "" || seen[p.Name] {
+	for i, p := range params {
+		if p.Name == "" || strings.TrimSpace(p.Title) == "" || seen[p.Name] || p.AllowBlank && (!p.Required || p.Type != "string" || len(p.Enum) > 0) {
 			return fmt.Errorf("missing or duplicate parameter: %s", p.Name)
 		}
 		seen[p.Name] = true
@@ -51,6 +53,7 @@ func validateParameters(params []Parameter, model reflect.Type, depth int) error
 				return fmt.Errorf("invalid string parameter: %s", p.Name)
 			}
 		case "integer":
+			params[i].NativeInt = t.Kind() == reflect.Int
 			if (t.Kind() != reflect.Uint64 && t.Kind() != reflect.Int) || len(p.Enum) != 0 || len(p.Fields) != 0 {
 				return fmt.Errorf("invalid integer parameter: %s", p.Name)
 			}

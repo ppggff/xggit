@@ -242,6 +242,9 @@ func TestKernelKeepsReviewedNamesAndPlainValues(t *testing.T) {
 		{"internal/cmdkernel/values.go", "package cmdkernel\nimport \"xggit/internal/updatecontrol\"\ntype Target struct{ Update *updatecontrol.Fact }\n", "command kernel depends on another package"},
 		{"internal/cmdexec/execution.go", "package cmdexec\nimport \"xggit/internal/cmdkernel\"\nvar _ cmdkernel.Policy\n", ""},
 		{"internal/cmdexec/execution.go", "package cmdexec\nimport \"xggit/internal/updatecontrol\"\ntype Execution struct{ Update *updatecontrol.Fact }\n", "command execution depends on another package"},
+		{"internal/cmdexec/arguments.go", "package cmdexec\nimport \"xggit/internal/commandschema\"\nvar _ commandschema.Spec\n", "command execution depends on another package"},
+		{"internal/cmdexec/arguments.go", "package cmdexec\nimport \"xggit/internal/commandjson\"\nvar _=commandjson.Object\n", ""},
+		{"internal/cmdkernel/values.go", "package cmdkernel\nimport \"xggit/internal/commandjson\"\nvar _=commandjson.Object\n", "command kernel depends on another package"},
 		{"internal/app/other.go", "package app\nimport x \"xggit/internal/cmdexec\"\nvar _ x.Args\n", "package is reviewed by its own name"},
 		{"internal/copy/run.go", "package cmdexec\ntype Args struct{}\n", "package takes the reviewed name cmdexec"},
 		{"internal/app/other.go", "package app\nimport k \"xggit/internal/cmdkernel\"\nvar _ k.Policy\n", "package is reviewed by its own name"},
@@ -254,6 +257,8 @@ func TestKernelKeepsReviewedNamesAndPlainValues(t *testing.T) {
 		{"internal/app/other.go", "package app\nimport cmdkernel \"xggit/internal/workspacenav\"\nvar _ cmdkernel.Tabs[int]\n", "import takes the reviewed name cmdkernel"},
 	} {
 		got := violations(t, map[string]string{
+			"internal/commandschema/spec.go":    "package commandschema\ntype Spec struct{}\n",
+			"internal/commandjson/object.go":    "package commandjson\nfunc Object() {}\n",
 			"internal/updatecontrol/control.go": control,
 			"internal/gitread/binding.go":       "package gitread\ntype Binding struct{}\n",
 			"internal/cmdkernel/policy.go":      "package cmdkernel\ntype Policy int\n",

@@ -111,6 +111,7 @@ python3 scripts/test-release-profile.py
 #### 让参数、候选和操作指向同一对象
 
 - 新的复制格式在 `internal/feature/clipboard/kinds.go` 选用已有来源，在对应内容生成函数处理格式。需要新的对象类型时，同时确定来源、必要参数、候选和执行时的复核方式。显示名称与实际参数不同时，字段的 `palette.Candidates` 同时提供标识和标签，避免显示时逐项重新查找。切换种类时，随声明调整不兼容的旧值，显式传入的字段优先。草稿恢复只安装保存的值。
+- 在 `feature.Definition` 上决定 `Sequence` 及需要的 `GroupCondition`。对内置命令各试一次直接调用、普通步骤、嵌套引用和组撤销，核对手工校验、保存、快捷键、恢复与实际冻结。仅支持单步撤销的动作不要声明为可参与整组撤销。公开传输字段只声明用户能提供的值，宿主已核验的来源保留在本次调用。每种对象数组至少用一组合法行和一组末行错误的数据核对拒绝时零变更。
 - 对依赖版本的操作，在该命令的 `commandForm.subject` 中按准入参数声明。窗口在按下时取得目标，服务在实际修改或取样时再次核验。已保存组合在安装目录时通过 `commandschema.BindInputs` 把步骤字段映射回输入，观察时读取现场输入值。依赖上一步结果的字段等那一步真实完成后再绑定。
 - 对同一份数据分别走直接执行、表单选择和已保存组合。验证无关变化不丢操作，相关变化会拒绝旧操作，长任务等待后不重新选择对象。可先跑 `./scripts/go.sh test ./internal/commandschema ./internal/feature/{palette,sequence,clipboard} ./internal/automation` 和 `./scripts/go.sh test ./internal/app -run '^Test(ReportGestures|CollaborationNumbers|CommandMenu|CommandExecution|CommandPageDependencies|CommandReport|SequenceNavigation)'`。
 

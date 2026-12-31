@@ -29,20 +29,20 @@ func Feature() feature.Feature[Host] {
 		}}},
 		Commands: []feature.Command[Host]{
 			feature.NewCommand(feature.Definition{
-				ID: "updates.check", Title: "检查更新", Action: "check-update", Parameters: []feature.Parameter{token},
+				ID: "updates.check", Sequence: feature.Standalone, Title: "检查更新", Action: "check-update", Parameters: []feature.Parameter{token},
 				Admission: feature.AdmitResolved, Availability: available, State: feature.StateUpdate, Result: feature.ResultUpdate, Async: true,
 			}, prepareCheck),
 			feature.NewCommand(feature.Definition{
-				ID: "updates.install", Title: "下载并安装", Action: "install-update", Parameters: []feature.Parameter{token},
+				ID: "updates.install", Sequence: feature.Standalone, Title: "下载并安装", Action: "install-update", Parameters: []feature.Parameter{token},
 				Admission: feature.AdmitResolved, Availability: available, State: feature.StateUpdate, Result: feature.ResultUpdate, Async: true,
 			}, prepareInstall),
 			feature.NewCommand(feature.Definition{
-				ID: "updates.cancel", Title: "取消更新任务", Action: "cancel-update",
+				ID: "updates.cancel", Sequence: feature.Standalone, Title: "取消更新任务", Action: "cancel-update",
 				Parameters: []feature.Parameter{{Name: "taskToken", Title: "更新任务版本", Type: "string"}, token},
 				Admission:  feature.AdmitResolved, Availability: available, State: feature.StateUpdate, Result: feature.ResultCancel,
 			}, prepareCancel),
 			feature.NewCommand(feature.Definition{
-				ID: "updates.recovery.reveal", Title: "打开恢复工具位置", Action: "reveal-recovery", Parameters: []feature.Parameter{token},
+				ID: "updates.recovery.reveal", Sequence: feature.Standalone, Title: "打开恢复工具位置", Action: "reveal-recovery", Parameters: []feature.Parameter{token},
 				Admission: feature.AdmitResolved, Availability: available, State: feature.StateUpdate, Result: feature.ResultUpdate, Async: true,
 			}, prepareReveal),
 		},

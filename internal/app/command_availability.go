@@ -20,6 +20,7 @@ type availabilityContext struct {
 	source       string
 	before       *UIStateSnapshot // Non-nil only while answering a query.
 	report       reportTarget
+	capture      *commandCapture
 }
 type availabilityRule = feature.Check[availabilityContext, commandSummary]
 type availabilityProfile = feature.Availability[availabilityContext, commandSummary]

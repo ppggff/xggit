@@ -14,3 +14,14 @@ func TestDiscussionQueriesKeepOriginalArgumentErrors(t *testing.T) {
 		}
 	}
 }
+
+func TestCommandWireCannotSupplyResolvedEvidence(t *testing.T) {
+	a := commandObservationFixture()
+	for _, key := range []string{`"source":{"path":"forged"}`, `"sourceMarkNumber":123`, `"excerpt":"fake"`, `"addedBy":{"clientId":"robot"}`, `"proposedBy":{}`} {
+		raw := `{"repository":"repo","title":"title","requestId":"id","todoType":"composite","itemChanges":[{"action":"add","item":{"kind":"git",` + key + `}}]}`
+		r := a.ExecuteUICommand(commandRequest("todo.create", raw))
+		if r.Status != "rejected" || r.Error == nil || r.Error.Code != "invalid_arguments" || r.ActionID != "" {
+			t.Fatalf("%s: %+v", key, r)
+		}
+	}
+}

@@ -213,7 +213,7 @@ var executionAnchors = map[string]bool{
 	"themeEditorView": true, "themeFrame": true, "consumeThemeReport": true, "cancelThemeFile": true, "themeHost": true, "themeList": true, "paint": true, "refreshTheme": true, "windowBackground": true,
 	"commandDisabled": true, "commandDisabledWith": true, "summaryDisabled": true, "draftFormState": true, "panelsHost.EditDraft": true,
 	"availabilityContext.disabled": true,
-	"taskWithOptions": true, "gitTaskResources": true, "runTask": true, "fileTask": true, "completeTask": true, "typedTaskGuard": true,
+	"taskWithOptions":              true, "gitTaskResources": true, "runTask": true, "fileTask": true, "completeTask": true, "typedTaskGuard": true,
 	"saving": true, "exportHost": true, "install": true,
 	"commandNeedsForm": true, "panelCommandArguments": true, "navigatorHost.Panel": true, "navigatorHost.Visit": true, "navigatorHost.CanStep": true, "versionsRepository.OpenFile": true,
 	"versionsView": true, "versionsFrame": true, "consumeVersions": true, "releaseVersions": true, "restoreVersions": true, "versionsHost": true,
@@ -477,7 +477,7 @@ func Scan(root string) (Report, error) {
 		return r, err
 	}
 	paths = append(paths, themePaths...)
-	for _, domain := range []string{"operation", "sidebarstate", "titlebar", "connectionform", "fuzzymatch", "repopath", "pathlabel", "historyorder", "historyread", "repocatalog", "sourceaccess", "logconsole", "filelist", "readwait", "readtarget", "preferences", "preferencefile", "bookmark", "avatar", "rowset", "tablecolumns", "refname", "searchterm", "listfind", "filecontent", "commandschema"} {
+	for _, domain := range []string{"operation", "sidebarstate", "titlebar", "connectionform", "fuzzymatch", "repopath", "pathlabel", "historyorder", "historyread", "repocatalog", "sourceaccess", "logconsole", "filelist", "readwait", "readtarget", "preferences", "preferencefile", "bookmark", "avatar", "rowset", "tablecolumns", "refname", "searchterm", "listfind", "filecontent", "commandschema", "commandjson"} {
 		more, err := filepath.Glob(filepath.Join(root, "internal", domain, "*.go"))
 		if err != nil {
 			return r, err

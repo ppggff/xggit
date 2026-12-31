@@ -125,10 +125,43 @@ func (p Admission) Foreground(explicitOwner bool) bool {
 	return p == AdmitForeground || p == AdmitExplicitOwner && !explicitOwner
 }
 
+type Participation = commandschema.Participation
+type GroupCondition = commandschema.GroupCondition
+
+const (
+	Standalone = commandschema.Standalone
+	Grouped    = commandschema.Grouped
+)
+
 type Parameter = commandschema.Parameter
+
+// DraftValue keeps a deliberate clear distinct from an incomplete row.
+func DraftValue() Parameter {
+	return Parameter{Name: "value", Title: "草稿值", Type: "string", Required: true, AllowBlank: true}
+}
 
 // StateCommandPanel is shared by the form, its output and sequence observations.
 const StateCommandPanel StateID = "command-panel"
 
 // StateCommandDefinitions describes durable definitions and their editing drafts.
 const StateCommandDefinitions StateID = "command-definitions"
+
+// ValidParticipation prevents an installed action from claiming a group
+// inverse without an actual undo policy, or from testing an absent selector.
+func (d Definition) ValidParticipation(query bool) bool {
+	if d.Sequence > Grouped || query && d.Sequence != commandschema.Ordinary || d.Sequence == Grouped && d.Undo == "" {
+		return false
+	}
+	if d.Group.Check == nil {
+		return d.Group.Argument == ""
+	}
+	if d.Sequence != Grouped {
+		return false
+	}
+	for _, p := range d.Parameters {
+		if p.Name == d.Group.Argument && p.Type == "string" && len(p.Enum) > 0 {
+			return true
+		}
+	}
+	return false
+}

@@ -33,6 +33,8 @@ type Feature[H Host] struct {
 
 // Definition is how a command is listed, admitted and described.
 type Definition struct {
+	Sequence          Participation
+	Group             GroupCondition
 	BindingRule       BindingRule `json:"-"`
 	Exports           Exports
 	ID, Title, Action string

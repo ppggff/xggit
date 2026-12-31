@@ -492,9 +492,9 @@
       "reason": "原页命令集中根据会话和页面给输入副本补地址，继续经统一命令入口。"
     },
     "internal/app/ui_command_execution.go:*App.executeUICommand": {
-      "digest": "7038dd2ec8212a397a5e1cc5b2a26f378f98f7b29565a5ddcf6d7e199ad15892",
+      "digest": "77d0f75634567591e2fe4e8dedfd6d5dbd00f3c73260a9293e6789cef1bd6dc5",
       "kind": "execution",
-      "reason": "原有请求及公开版本检查通过后，组合按根请求保留报告。直接请求按已准入的实际参数决定依赖，仅首次需要时绑定。导航候选仍检查原来源，已有的报告观察不被覆盖。"
+      "reason": "查询传递内存内的命令捕获，授权只属于该次查询，不创建动作或变更回执。"
     },
     "internal/app/ui_command_execution.go:*App.trackUICommandTask": {
       "digest": "f184f2da4a35574e49beab1f5009efc6c3256c49f1df68fd4ca0b37d0e6f762f",
@@ -1327,9 +1327,9 @@
       "reason": "应用任务清单维持现有名字、仓库归属、枚举顺序及任务指针。 完整列表供状态查询、批量退役和取消使用，仍先收集所有登记项以免处理过程中改写遍历目标。"
     },
     "internal/app/task_cancel_commands.go:*App.jobCancelRequest": {
-      "digest": "394b03fd07417eafce61a8028b13c5a00a4d9d15dc9d3afbe922b2a5801c370f",
+      "digest": "b58509b1ccf95b09bbee2af502cdc9fb539ebfaee2e5efdee0793572f9686781",
       "kind": "execution",
-      "reason": "D3c-cancel: 纳入既有固定目标引用审查：按确切job指针查命名ref，再由同factory发稳定请求，不重新按当前页猜目标。 只从同一份作业登记中找原槽，仍由原入口准备诊断取消或通用取消请求。"
+      "reason": "只把控件持有的原始槽交给共同的取消请求构造器，不由控件推断名称或归属。"
     },
     "internal/app/task_cancel_commands.go:*App.taskCancelGuard": {
       "digest": "2df1067979f4ff6d22b54023630c3ba47548d704aacec283eec9150c82539008",
@@ -1337,9 +1337,9 @@
       "reason": "D5取消: 更新专用围栏委托原execution/plan/scope/代次校验，普通read/log组既有owner/epoch保持；不是允许generic task.cancel访问更新槽。 Canceling an update is a command of its feature now, so its branches, its lock and its fact left this intent. The other cancellations take the same path as before. Guards one task. It asks for the live guard with the two values it already holds, instead of wrapping them in a history intent only for the call; the cancelled task is still fenced by its own generation. 请求先核对尚在运行的代次和已挂载槽，符合时才取得真实守卫。 重查原槽是否仍已登记，忙碌、归属和世代规则未放宽。"
     },
     "internal/app/task_cancel_commands.go:*App.taskCancelRequest": {
-      "digest": "8e6873d2a94b569110ab990576fb1978db7dfec994318633bf72b8b2d2bb4650",
+      "digest": "bfe7fa45a86e0723faa9affbe112a938b51f9a8173ee34f72a4d9ccb81092f68",
       "kind": "execution",
-      "reason": "日志取消保持独立作用域和令牌，一般读取继续按任务快照提交。 只对实际诊断槽使用日志令牌，其他控件仍提交对应任务的稳定命令。"
+      "reason": "空闲或空槽无取消动作，运行中的裸槽先核验登记。已登记的状态条与点查使用相同的归属、代次及日志专用取消路径。"
     },
     "internal/app/task_cancel_commands.go:taskCancelFact": {
       "digest": "ea649691c60aa33c39fd63cc05dc8eac81042a1b38cb259fedd360b900358ebc",
@@ -2267,9 +2267,9 @@
       "reason": "G2b1：启动前纯数据注册失败明确panic，尚未创建业务Store/用户现场；不会回旧默认执行。"
     },
     "internal/app/command_registry.go:registerCommands": {
-      "digest": "8a059011b66b9b438f32d2edb6d57850571416b6cd386f68ea85ff133d44edb4",
+      "digest": "e7d7d0f165f16df60a5398040daf33b2e9ebf088c6aa13d78fe50e4448a6f58f",
       "kind": "execution",
-      "reason": "逐条检查路由和定义的 ID、结果是否精确匹配，保留版本、权限、异步与重复检查。 拒绝不完整或冲突的绑定，仍复核动作、参数、异步能力和撤销合同后才复制对应路由。"
+      "reason": "先分离参数与表单再检查具体类型，整数范围仅写入注册副本。保持命令、处理器、任务及逆向合同检查。"
     },
     "internal/app/ui_commands.go:buildCommandDefinitions": {
       "kind": "execution",
@@ -2357,9 +2357,9 @@
       "reason": "只在运行中的原步骤发布正式去向时转移组合目标。按来源、工作树及页面查找唯一活实例，核对冻结的会话世代和已有页实例，失配不回退到旧页，普通读取不授权新实例。"
     },
     "internal/app/command_sequence_execution.go:*App.executeSequenceLeaf": {
-      "digest": "2ca38cdc1b874321ab245f060c9f1a861063b827088fb74c58ff42b5621f16a8",
+      "digest": "8dbba45531742cec92c26ec0e7910e49583c75f3bea525e4f3c3e6dd4bc6c606",
       "kind": "execution",
-      "reason": "在派发前复核原目标、绑定来源和逆向栈，只把当前叶子的导出规则交给本次运行。"
+      "reason": "真实派发前仍要核验原仓库和输入条件，组检查使用功能随命令提供的同一选择器谓词。"
     },
     "internal/app/command_steering.go:*App.bindCommandRepository": {
       "digest": "2b6af59d6f8cf1c9cd00a4e77894b3e575c333fd412a837f608e4af05e1c6202",
@@ -10268,8 +10268,8 @@
     },
     "internal/cmdexec/arguments.go:*FormField.UnmarshalJSON": {
       "kind": "execution",
-      "digest": "c1301c6b1550f0eb296bd0807987d3749b2d3cd6fce7a0f92613b256994308f6",
-      "reason": "只解码一个参数草稿字段，缺少名称或值、值不是文字时报错；不读取或写入页面状态。"
+      "digest": "6b86c6d9a1341b391341c2eff9a1752c0ee417be9b84b3447b7b263a9d3fdcdf",
+      "reason": "独立解码 name、value 也先查重，按固定顺序核对文字且全部成功后才替换目的字段。命令执行包不读取命令定义。"
     },
     "internal/cmdexec/arguments.go:Bool": {
       "kind": "execution",
@@ -10338,8 +10338,8 @@
     },
     "internal/app/command_domain_route.go:bindFeature": {
       "kind": "execution",
-      "digest": "0e2674fc5fa95a342c86f79a6f35b2f3c9766567bb6383f1d4d74df222b969d6",
-      "reason": "正式准备阶段只传递已经绑定的报告。组合从原运行读取，其他请求从本地捕获值读取，域解码、执行和回执仍沿用原功能入口。 每条规则使用本次传入的原始 JSON，读页意图取同一已接纳参数的地址。报告版本由原捕获值提供，仅在准备阶段传递给宿主。"
+      "digest": "c8241ca0067c71455ba556a3e49b62c0c2200f492db356f7aa9a75672bc02f4d",
+      "reason": "仅声明过的查询携带其类型错误文案。查询与动作将本次捕获传入当前功能宿主，仍由正式路由解码并准备。"
     },
     "internal/feature/about/link.go:*link.Apply": {
       "kind": "execution",
@@ -10628,8 +10628,8 @@
     },
     "internal/app/command_domain_route.go:featureCommand.command": {
       "kind": "execution",
-      "digest": "d58f1e887b78fd562fee2d7f49140ca31c3e75ee9bf0573e568454882d28a6e6",
-      "reason": "安装功能所有者的字段来源和条件输出，保持原处理器、目标准入、异步与撤销登记。"
+      "digest": "7bba569aa14b05a0ae7af4435004af13b420002d2c2adca5bfff52c70874a4a9",
+      "reason": "登记功能自带的组合能力、选择器和步骤输出。装配时检查声明与查询、撤销合同一致。"
     },
     "internal/app/navigator_recent_typed.go:*App.reopenComparison": {
       "kind": "execution",
@@ -11468,8 +11468,8 @@
     },
     "internal/feature/updates/feature.go:Feature": {
       "kind": "execution",
-      "digest": "cf6aec1b81369a06c22831785aefe5dcd15e54353521cf163abcc5fa76f44aa1",
-      "reason": "更新功能随原有命令登记面板开关的保存与恢复，排除下载和安装能力。"
+      "digest": "73f50568630796e1218decf23bdca05cf99ff288d0cc4bd042d6175d3b07b29b",
+      "reason": "更新、安装、取消及恢复文件入口要求单独运行，仍走原安装事务或任务守卫。"
     },
     "internal/app/restart_pages.go:*restartTask.endTrace": {
       "kind": "execution",
@@ -11703,8 +11703,8 @@
     },
     "internal/feature/restart/feature.go:Feature": {
       "kind": "execution",
-      "digest": "41b5d7fa9d60745553cce59ee13a0e17ef72eb88f58ef35bd715374832e5a4bf",
-      "reason": "Declares the one command with its rule. Its state belongs to the contract of the updates."
+      "digest": "692fb8b87b50725de7280c3f10198d541ef5d193c48de582f30ed31304799605",
+      "reason": "重启要求独立执行，组合不得把旧执行带入新进程。重启本身仍由事务协调。"
     },
     "internal/feature/updates/engine.go:*Engine.Task": {
       "kind": "execution",
@@ -14293,8 +14293,8 @@
     },
     "internal/feature/browse/feature.go:Feature": {
       "kind": "execution",
-      "digest": "387242234a1a7e194d08984438d210f19b76ffe5732d6f630a6bb0799c4b06e0",
-      "reason": "两条仓库打开声明沿用原参数和可用条件，各自绑定具体的打开准备。"
+      "digest": "47a13cbe6e8f34c0a6188f6195b32a3a801a65148b5a303925b04eb5a3bb8ec5",
+      "reason": "打开本地或 SSH 仓库改变整个工作区，声明为单独执行。原异步打开和失败处理不变。"
     },
     "internal/feature/browse/state.go:State.Open": {
       "kind": "execution",
@@ -14768,8 +14768,8 @@
     },
     "internal/feature/theme/feature.go:Feature": {
       "kind": "execution",
-      "digest": "9b706cb3fdb3b42a88f54f108f24657a5f21fa816c384cfba3220ac778a79fc6",
-      "reason": "主题取消直接声明应用级控制，在正式启动时沿用原执行标记，不依赖分派兜底。"
+      "digest": "1fae1f9cbf8a4a97b99c4b234a9b8dd63807e3e8b47dd6aa3bd5a300338061df",
+      "reason": "主题草稿值允许空串，保存、预览及主题版本的提交仍受原命令保护。"
     },
     "internal/feature/theme/feature.go:unavailable": {
       "kind": "execution",
@@ -16823,8 +16823,8 @@
     },
     "internal/feature/settings/feature.go:Feature": {
       "kind": "execution",
-      "digest": "1e9d40334a4c2a3ce19247f9c4245f1a6d216b178d3838d2b1c8ede6856d1682",
-      "reason": "编辑、定位、分类及标题栏入口枚举分别取得独立副本，继续使用已登记的准备函数与原状态合同。"
+      "digest": "f64992e91abfb252e60a4346b7970c12f01b25800ce704331df967076c2fac61",
+      "reason": "设置字段名仍按登记的可编辑项检查，草稿值允许清空和输入法中间状态，提交时另行检查生效值。"
     },
     "internal/feature/settings/state.go:Restore": {
       "kind": "execution",
@@ -17298,8 +17298,8 @@
     },
     "internal/feature/favorites/change.go:Feature": {
       "kind": "execution",
-      "digest": "72d36f54e7a654880c006b4ed2b7143c0b4f304bc1b37282cea19a233a52336d",
-      "reason": "收藏路径接受文件绑定，移动和设置只公开真实仓库身份，保持独立偏好变更与撤销。"
+      "digest": "17992fd276f88597c43cfbd61bccb54d85d079720dfd56f25e7a00f060f32431",
+      "reason": "设置收藏明确支持按原载荷成组撤销，移动收藏仍沿原独立规则执行。"
     },
     "internal/feature/favorites/change.go:admit": {
       "kind": "execution",
@@ -18048,8 +18048,8 @@
     },
     "internal/feature/catalog/feature.go:Feature": {
       "kind": "execution",
-      "digest": "9729515d6f5e2a662afb60d5069c8912784fe68d6e52832b169c53d15c35e024",
-      "reason": "仓库条目与来源变更只公开实际发布的页面和仓库，恢复条目只可能返回仓库，不将目录当作版本文件。"
+      "digest": "159021c88035c5e561fdbfc88f3005152a385a4e7a11e6e3baff458c4c90a43f",
+      "reason": "激活仓库目录项限定单独执行。条目、别名和源配置继续使用各自的目录合同。"
     },
     "internal/feature/catalog/order.go:*Engine.Order": {
       "kind": "execution",
@@ -23853,8 +23853,8 @@
     },
     "internal/feature/history/commands.go:Feature": {
       "kind": "execution",
-      "digest": "6f3f2e6e66930d3bab56a1f30e85b612c5b4ac76b50b8986848c839c38c1efab",
-      "reason": "提交选择、查询定位与搜索导航显式区分提交、路径和行号。范围与主历史只公开已确认页，保留排序、撤销和读取合同。"
+      "digest": "828044ac78deccc7e0b4d90ac5b08327eecb9da0ce989a50960fb36645bfa01b",
+      "reason": "在历史过滤、移除、范围、清空和搜索声明上登记组撤销能力。搜索单独声明筛选条件，不把排序或身份搜索加入组。"
     },
     "internal/feature/history/commands.go:selectRows": {
       "kind": "execution",
@@ -26478,8 +26478,8 @@
     },
     "internal/feature/discussion/prepare.go:Resolve": {
       "kind": "execution",
-      "digest": "1c36cda610b11cc354ea859119c1f0469d1255e0da127be8a66f654340743f2a",
-      "reason": "统一准备协作变更，明确区分后台发布、无页修改、管理和页面操作；保留来源、草稿、输入与工作区再核对。"
+      "digest": "86c5f6e1eda366fffd75a1388f928008cdeb4be25cc97d38b79cd82b4a001909",
+      "reason": "对已核验 CLI 写入还原绑定资料前复核命令及全部公开字段，普通表单和远程写入保持各自权限。"
     },
     "internal/feature/discussion/prepare.go:publication": {
       "kind": "execution",
@@ -26903,8 +26903,8 @@
     },
     "internal/app/command_registry.go:commandDefinition.domainArguments": {
       "kind": "execution",
-      "digest": "aa688987ae15c85690be057be3937a2f80b4dfa1f7fae2ebb9edddefff5b02bb",
-      "reason": "登记对象只对外提供领域参数类型和提前检查标志，其他代码不能取得正式路由。"
+      "digest": "0daec29c671606222a7def237a7b25d5f45195e016fe88acd398490b5295c248",
+      "reason": "只读取声明的解码器、前置检查次序和查询错误文案，不暴露执行回调。"
     },
     "internal/app/fixed_file_commands.go:versionsRepository.OpenFile": {
       "kind": "execution",
@@ -27238,8 +27238,8 @@
     },
     "internal/feature/navigator/commands.go:Feature": {
       "kind": "execution",
-      "digest": "c67330464c8c0ff57af0dc935252d7623480fad5b4cdd793832868120b4074f7",
-      "reason": "最近页面重开允许实际的文件路径，跳转和候选选择仍校验原对象，不按对象数量猜测哈希。"
+      "digest": "dddbd9eadd7f38930612ba91f6026ccbe5d180f88de163e17aa20348c25d0ded",
+      "reason": "重开最近项可能跨仓库，限定单独执行，仍校验活动版本和最近项内容。"
     },
     "internal/feature/navigator/commands.go:prepareBack": {
       "kind": "execution",
@@ -28458,8 +28458,8 @@
     },
     "internal/feature/undo/commands.go:Feature": {
       "kind": "execution",
-      "digest": "fc97d5b798517621865e3f0184fe63aa0394aa50130362e0efb6086e3191602e",
-      "reason": "撤销与重做声明原前台准入、状态合同、可选版本参数和异步结果，两条可用规则分别只读对应端点。"
+      "digest": "45b788172bb8d37f8d7aee7572812026f0bc04221dc4d8f67b0b4e7dea4e6fe6",
+      "reason": "历史撤销和重做要求直接执行，组内只记录实际逆向，防止递归移动栈。"
     },
     "internal/feature/undo/commands.go:Projection": {
       "kind": "execution",
@@ -28728,8 +28728,8 @@
     },
     "internal/feature/workspace/workspace.go:Feature": {
       "kind": "execution",
-      "digest": "d10bc87ecf8c73830775db582c20435dc3cfe619ef75eedf8554a9483b839f6a",
-      "reason": "统一登记工作区状态、四个原命令、关闭规则和关闭页逆向。保留准入、表单预览、结果、撤销与候选重检合同。"
+      "digest": "b057a0628d7a16ba20d6ec13aa034a74e95c69058dd66f7faeed1f9d420b64f9",
+      "reason": "关闭页保留指定页面、恢复载荷与实际关页的成组逆向，其他工作区操作不因此可逆。"
     },
     "internal/app/activity_checkpoint.go:captureActivityWindow": {
       "kind": "execution",
@@ -30333,8 +30333,8 @@
     },
     "internal/app/cli_todo.go:*App.submitCLITodo": {
       "kind": "execution",
-      "digest": "d86f2465fe6c2c3ada3b17416c0d46f4d0e5e7fc1acae038d79820637e25d3a2",
-      "reason": "将作者和来源绑定在本次发布期间，仍经 ExecuteUICommand，以 automation 提交参数并保证退出时清除上下文。"
+      "digest": "945f7a70df925a2f48fcd03284f3bf3ef96e9e122ceadc15f9559eaf5ff2a05e",
+      "reason": "从 CLI 已核验的发布生成公开字段和本次请求的私有凭据，仍只由 ExecuteUICommand 执行，序列化失败不创建操作。"
     },
     "internal/app/cli_ui_show.go:*App.applyCLIShow": {
       "kind": "execution",
@@ -31548,13 +31548,13 @@
     },
     "internal/app/command_forms.go:commandSchemas": {
       "kind": "execution",
-      "digest": "c201d9ccdea4a7256a16df07ba321bfad3512d90c04585b8cdcdce16ed0b4576",
-      "reason": "向定义和组合校验提供查询声明与判断是否存在两个只读操作，无命令分派能力。"
+      "digest": "f55bbd28265959c90061b17c6e2411bf6437d5a7adb2e8163f32240e6f22983f",
+      "reason": "把实际撤销栈容量及内置声明交给只读校验器，编辑、保存和执行沿同一容量判断。"
     },
     "internal/app/command_forms.go:lookupCommandSchema": {
       "kind": "execution",
-      "digest": "0baa725389624457936c3c8c469c9daf8b7f70421e6edaf23d6e3a2f381506da",
-      "reason": "从隔离参数副本投影隐式目标与组合能力，附上功能声明的选择器约束，不读取窗口。"
+      "digest": "64b96553a2686153e20c04a1dfd3530afa4c700a3032415618393d2f9eb8ae9f",
+      "reason": "从已安装的业务声明获得组合能力和带条件的输入限制，不从表单重新判断撤销资格。"
     },
     "internal/app/command_library.go:*App.formDefinition": {
       "kind": "execution",
@@ -31733,8 +31733,8 @@
     },
     "internal/feature/history/sequence.go:CheckReversibleSearch": {
       "kind": "execution",
-      "digest": "d7e00ed50c8b119fe7533cab7f45353b83f5d07f639ee8180e74dc7b9537ed22",
-      "reason": "可逆搜索只允许明确指定原有四类可撤销筛选，缺省、非文字和未支持类型在启动叶命令前拒绝。"
+      "digest": "c45e00eabd3bf10f63acd2c5f0a02d436ec59f44674d79ac154b11740ef56434",
+      "reason": "筛选条件按具体业务种类判定，固定参数、输入和实时提交都使用这一判断。"
     },
     "internal/feature/palette/arguments.go:State.Arguments": {
       "kind": "execution",
@@ -31893,8 +31893,8 @@
     },
     "internal/feature/palette/book.go:validateDefinitionCatalog": {
       "kind": "execution",
-      "digest": "7747b2155d972122ae04bd72b2bcf65537d00506525df112af934bd38415c986",
-      "reason": "校验每项定义并传播无效依赖后才计算操作对象。归档和无效记录不具备选择权限。"
+      "digest": "8b7cf52a70d44385b5dc43b350cc9558d3ab25984900ca29b939562730856ade",
+      "reason": "每条已解码内容直接沿引用图核验，移除另行传播失效的循环。无效记录留在目录供修正，不投影有效操作。"
     },
     "internal/feature/palette/change.go:*Change.Apply": {
       "kind": "execution",
@@ -31938,8 +31938,8 @@
     },
     "internal/feature/palette/commands.go:Feature": {
       "kind": "execution",
-      "digest": "1302bb73593303e128ef3fa3aeb625f8a0a582f3c87fcd12fa31457c44bb6d33",
-      "reason": "命令目标、模板来源和操作记录分别按命令身份或操作身份绑定，编辑与保存仍经原命令库。"
+      "digest": "83c164b7da7c803ec959d18c800af853f3fb7b2caae814813d3e0708f0161860",
+      "reason": "命令面板和组合草稿的字段值声明为必传且可清空，参数名称、定义版本和提交路径保留。"
     },
     "internal/feature/palette/commands.go:State.OutputDisabled": {
       "kind": "execution",
@@ -32058,8 +32058,8 @@
     },
     "internal/feature/palette/drafts.go:Book.Check": {
       "kind": "execution",
-      "digest": "7a63917080646bae99ecf88d1f548992d1eab6ea5925561acb8d92e40e031a7b",
-      "reason": "检查原修订及内容键，在临时候选目录上验证依赖并去重限制问题数，不替换已发布记录。"
+      "digest": "38006115b4b7416acfbd58d40743968843513f088168fe3fd4c44792efdad57a",
+      "reason": "在替换当前草稿的候选目录核对一次依赖和修订。保留旧数据、语法定位与唯一错误，不再二次编译整份目录。"
     },
     "internal/feature/palette/drafts.go:Book.Dirty": {
       "kind": "execution",
@@ -32688,8 +32688,8 @@
     },
     "internal/feature/palette/summary.go:Window.UserSpecs": {
       "kind": "execution",
-      "digest": "667afaea9fd20697bee8eb993e3411661fdea122052c7cbfe708f4daf04bce46",
-      "reason": "由现有条目和契约生成独立用户命令清单，归档和问题按原优先级解释，分组撤销仅声明其适用条件。"
+      "digest": "07fb883c906489670d161a7c8f06247673989744a2926b79370092d773b8f662",
+      "reason": "禁用原因沿编辑器同一条本地化路径显示，查询不执行定义。"
     },
     "internal/feature/palette/summary.go:Window.Validate": {
       "kind": "execution",
@@ -32698,13 +32698,13 @@
     },
     "internal/feature/sequence/arguments.go:Arguments": {
       "kind": "execution",
-      "digest": "81d9533875ded9d0d38afc0f35d3f6cbdf0b36ba4c2555c3bd8907c21a94620d",
-      "reason": "检验前序状态和键存在性，显式缺值直接停止。字面量和真实输入仍可传递合法空串。"
+      "digest": "68e14fa754df99fc31285a49611e55d8ed343512fc87f142aef356f3fcee8a66",
+      "reason": "步骤实参使用与编辑校验相同的对象解析器，合并绑定前拒绝非法原文。"
     },
     "internal/feature/sequence/arguments.go:Inputs": {
       "kind": "execution",
-      "digest": "c01dded6ef11607f2267ebb414c95dbec51dace3810a71e267cf4dbef4f18790",
-      "reason": "输入按冻结声明检查对象、上限、重复键、必填和类型约束，未知字段在执行前拒绝。"
+      "digest": "0786648a978a1cdc60e25f72118de6b702aea1928672b001e4428fc54a572447",
+      "reason": "仅绑定定义公开的输入，类型、枚举、长度和必填与组合字面量一致。"
     },
     "internal/feature/sequence/arguments.go:JSON": {
       "kind": "execution",
@@ -32723,8 +32723,8 @@
     },
     "internal/feature/sequence/commands.go:Feature": {
       "kind": "execution",
-      "digest": "523bb2ab7bf7a58b67d23a1f818d65cb0cc7d8f180d426f12e81daa0f9c9d2c7",
-      "reason": "组合结果和取消要求执行请求 ID，已结束、未找到及只读查询仍分开处理。"
+      "digest": "4e2b294ccfdc4de42d73543cdaaf6148632a5e302efac3cec3922f1fa0479639",
+      "reason": "取消组合是一项独立操作。查询结果仍按请求标识只读，不触发取消。"
     },
     "internal/feature/sequence/commands.go:cancel": {
       "kind": "execution",
@@ -32738,38 +32738,33 @@
     },
     "internal/feature/sequence/plan.go:*Plan.Count": {
       "kind": "execution",
-      "digest": "072078d10f5b82ce34d08391d04f44662f3aa79760ecede9ab98a0eca0d7825c",
-      "reason": "返回冻结时计算的叶步骤总数，运行中不按变更后的定义重算。"
+      "digest": "9e4a2ac2d9fc49418639c158f19ae54c965b2fdc737af13162560d9b46d08529",
+      "reason": "读取编译结果已经核对的叶子总数，包括重复引用的每次展开。"
     },
     "internal/feature/sequence/plan.go:*Plan.Definition": {
       "kind": "execution",
-      "digest": "7ad6442e69f7ddfa471f3a25c6c5ebbd908097592880eca797b2145b4b6a86e6",
-      "reason": "取嵌套步骤前复制冻结的定义，调用者改动返回值不能影响后续步骤。"
+      "digest": "9ffd05e1390a17641feb1139f2ea4c8264f785ef50f328ce8149658d1ea6009e",
+      "reason": "返回冻结版本的独立定义副本，调用者不能改写运行树。"
     },
     "internal/feature/sequence/plan.go:*Plan.Leaves": {
       "kind": "execution",
-      "digest": "88d6001ef1905df07a8153a3096dceb6f33fcfe923399ce07a163a63c1328bd5",
-      "reason": "递归统计本次冻结目录的叶步骤，重复引用按实际执行次数计算，供嵌套回执汇总。"
-    },
-    "internal/feature/sequence/plan.go:*Plan.Reversible": {
-      "kind": "execution",
-      "digest": "12f240f05a930930fd78cd3fcc1a36e4d8c18a3be0e40d0ec8dc4b7b2c342de5",
-      "reason": "分组撤销受保留容量、查询属性及明确可逆声明约束，不从执行名称猜测逆向能力。"
+      "digest": "96a4446e5e1e48f81be948d5690fca7dc820e58499acf6c9de061b200ddc635c",
+      "reason": "帧的步骤统计严格沿已冻结的子树，查询仍计为完成步骤。"
     },
     "internal/feature/sequence/plan.go:*Plan.Revisions": {
       "kind": "execution",
-      "digest": "60a26ee5ab0c385ac0443193902083ecd0c27d3dd02190b84639b92586ff5545",
-      "reason": "返回独立的冻结版本映射，状态查询不能影响执行中的依赖。"
+      "digest": "8e23c437d836c12919ded7383edf33840ef7a0402e87a3301a5799bb04951e2a",
+      "reason": "从本次冻结集分离修订表给只读历史，不携带定义或授权。"
     },
     "internal/feature/sequence/plan.go:Freeze": {
       "kind": "execution",
-      "digest": "61c2f02c6cf6ada6c79790b24a98e7a037e11e49c8b908641940a46a572f7cde",
-      "reason": "先检查根定义、深度和每个有效依赖，再冻结修订并核对步骤资格及分组能力。所有前置验证成功后才交回运行计划。"
+      "digest": "4398e6b32946f4690b9f3b36ecc8c52877718474a60883835ffcfd01c6bccbf8",
+      "reason": "沿通用校验器读取已保存版本的有界执行图，只保存实际版本和展开叶子数，原任务、撤销和恢复协调不变。"
     },
     "internal/feature/sequence/plan.go:Inverse": {
       "kind": "execution",
-      "digest": "8faed5709362c087e03593f4603873035a410dc421c850a6f45d37dc6f30a5df",
-      "reason": "逆向计划仅冻结由原撤销栈构造的步骤及数量，不从用户定义再次执行动作。"
+      "digest": "ab899097fc5c379a02e695dfdc603fbf1f4a21ea01c13048437ea89f6073fa0c",
+      "reason": "仅封装已有逆向载荷对应的命令与原步骤，不经当前目录重新解释。"
     },
     "internal/feature/sequence/snapshot.go:Restore": {
       "kind": "execution",
@@ -32866,25 +32861,10 @@
       "digest": "64a725d1222cf1439d33af8aadb71e09ce3a1bdec184d8dc3a33b23ff47dc226",
       "reason": "在源文本中定位字段和一基步骤，限制嵌套并拒绝重复键及尾随内容，用于诊断与绑定校验。"
     },
-    "internal/commandschema/json.go:LiteralArguments": {
-      "kind": "execution",
-      "digest": "7226913790ed897ed6d933a574fe63606671b1714a2eacc1e1023097192eb7d1",
-      "reason": "按传入的参数集合检查必填项、未知字段和逐项字面值，仅返回错误。"
-    },
-    "internal/commandschema/json.go:LiteralValue": {
-      "kind": "execution",
-      "digest": "b9a81af459b81989e036852aedb0eccbc3f5ae52262f8d1a70e54b7fdb988a98",
-      "reason": "校验非空、原始类型和枚举，递归处理对象及数组元素，不解析仓库或页面。"
-    },
     "internal/commandschema/json.go:StrictJSON": {
       "kind": "execution",
       "digest": "d2c874e08af28de0d3b24c86fead9ad469b713495dd1ca478514b355ae0b755a",
       "reason": "在传入目标上严格解码一次，拒绝未知字段和多余 JSON，不触发运行。"
-    },
-    "internal/commandschema/validate.go:Registry.Validate": {
-      "kind": "execution",
-      "digest": "87733d1e592b4ccd1e8a3e8de32b053742ac15f90fe9a43f6f4a995e51bdd79a",
-      "reason": "按每步声明检查版本、输入、隐式页和前序结果类型，诊断指明生产者与接受参数，保留环和预算检查。"
     },
     "internal/commandschema/validate.go:Registry.schema": {
       "kind": "execution",
@@ -32900,11 +32880,6 @@
       "kind": "execution",
       "digest": "fce90f575e73131aae7c206c9c1002f2281e72be13a739589e852394d67e8b60",
       "reason": "输入名限制长度和首字符，沿用 Unicode 字母、下划线和后续数字，不改写名称。"
-    },
-    "internal/commandschema/validate.go:validateShape": {
-      "kind": "execution",
-      "digest": "495e7bfa1e1aaa034ea52eb3b87957c5ea244bfcccf4eedc2e6eeb9c8d666c05",
-      "reason": "只核对引用项的版本、种类和步骤数，由完整校验负责遍历与传播问题。"
     },
     "internal/app/command_forms.go:commandNeedsForm": {
       "kind": "execution",
@@ -33148,8 +33123,8 @@
     },
     "internal/feature/panels/commands.go:Feature": {
       "kind": "execution",
-      "digest": "1dd6dbcc93ff25de3c772fe3542b45ca5c24da8c328e9b80250480b2f8de4a4a",
-      "reason": "面板、通知与路径草稿均以独立声明登记，保留字段、可用性、状态和结果。仅打开窗口不续跑原任务。"
+      "digest": "a563a556f0e6b7b2a89b4ebc0f67a36f3e88e73c81980aee4d7b436be9c68045",
+      "reason": "仓库草稿字段接受真实清空，未出现的值不提交。连接、会话和明确目标约束保留。"
     },
     "internal/feature/panels/draft.go:DraftFact": {
       "kind": "execution",
@@ -33848,8 +33823,8 @@
     },
     "internal/feature/pages/feature.go:Feature": {
       "kind": "execution",
-      "digest": "87c75538db84bdb674b8472e7259a90432f3329272002c352327e6472605e6a1",
-      "reason": "打开文件、归因与子模块按字段区分路径和提交。其余页面仍由原生命周期开页和发布。"
+      "digest": "9adfdee1b257694f0d619abadf7869cb6d739f16d1f989ee842d6eb8162b49e8",
+      "reason": "切换工作树限定单独执行，保留原选择、工作区交接和异步加载。"
     },
     "internal/feature/pages/files.go:File": {
       "kind": "execution",
@@ -35381,20 +35356,10 @@
       "digest": "d8b8ee919f4bca7ada8e4930354b5378d44191abd04968a34823c77f5ff9f2da",
       "reason": "查询恢复中的搜索只读保存目标是否存在，不把普通后台搜索当成待恢复。"
     },
-    "internal/app/collaboration_commands.go:*App.beginTodoPublication": {
-      "kind": "execution",
-      "digest": "f617dff2e356a412792e731a284c30302fbb24c22173813297abff089a72ba29",
-      "reason": "只有 CLI 待办执行可暂存本次参与者、来源引用与组合键。"
-    },
     "internal/app/collaboration_commands.go:*App.commentSnapshotPatch": {
       "kind": "execution",
       "digest": "e9d7daf254773ea1fd0e4fd7622fb6da62b1fdefa28189ba476b388fbdaa9f0f",
       "reason": "先查线程再查待办，核对同一协作空间与有效快照后只向正文读取交付补丁。 宿主先取得讨论快照和当前草稿身份，解析时再核对目录空间。"
-    },
-    "internal/app/collaboration_commands.go:*App.endTodoPublication": {
-      "kind": "execution",
-      "digest": "5b49d0cd66edb1892cb67dbb4c5b3b297d952e78d5c3871dbaa2843d47e2ac05",
-      "reason": "CLI 发布结束清除本次身份和关联键，避免影响后续命令。"
     },
     "internal/app/collaboration_index.go:*page.invalidateDiscussionIndex": {
       "kind": "execution",
@@ -35953,8 +35918,8 @@
     },
     "internal/app/page_command_target.go:parseCommandArguments": {
       "kind": "execution",
-      "digest": "f28f824e9e382538277d0092c3b33d177d7c3b243d80eb7aa6129737edcf6a67",
-      "reason": "先按公开格式校验字段，再按声明决定是否提前严格解码，仅显式目标策略可读取三个选择字段。 从实际登记路由读取模型与提前解码选项，统一按原上限和参数校验。"
+      "digest": "0ba2cdd34978afd1dc2b8623a207ffa1b23cfc94912c76de08933e80461ab128",
+      "reason": "公共字段校验失败时沿用声明的解码错误文案，拒绝先于任何执行和目标补齐。"
     },
     "internal/commandschema/builtin.go:BuiltinID": {
       "kind": "execution",
@@ -35966,16 +35931,6 @@
       "digest": "f3553fc1370d90a6926bc480b6c349f5183f8e17c454a4a8d12fb67d75f820b8",
       "reason": "外部可改的嵌套参数与枚举递归分离，保留 nil 和非 nil 空数组差异。"
     },
-    "internal/commandschema/builtin.go:SubmittedFields": {
-      "kind": "execution",
-      "digest": "c98fa600391e5f91417b487b6997b9ae6513cdab9199b1b1ae9ac7a341963e39",
-      "reason": "入站检查依次执行大小限制、对象解析、必填和未知字段、空值及具体字段规则，保持原错误优先级。"
-    },
-    "internal/commandschema/builtin.go:submittedField": {
-      "kind": "execution",
-      "digest": "2aba6c7763510cd1873bbcede04d54787c0a3dfb6855c5ada76e1cc8b100f9a6",
-      "reason": "保留文字、枚举、对象和数组的逐项诊断，内置对象数组的嵌套类型仍由原解码时机核验。"
-    },
     "internal/feature/parameters.go:ValidateParameters": {
       "kind": "execution",
       "digest": "a02e1ebb866e0309ebef0ef1ba796597afe916c533cf5d3eb107e7da9634783f",
@@ -35983,8 +35938,8 @@
     },
     "internal/feature/parameters.go:validateParameters": {
       "kind": "execution",
-      "digest": "fa42310c3941543a9121e2f786525a580c3c4e361e0ed5dbad003fa9d70774f7",
-      "reason": "只反射公开且有 JSON 标签的声明，保持重复、层数、枚举及各类嵌套约束。"
+      "digest": "e0e669b9eff0761f1ba75d72958bb1373a88697fd897ed1efd1d0744dc8477cc",
+      "reason": "注册时只查看具体声明与嵌套解码器，记录整数大小并限制可清空标志使用范围，运行时无需再次推断。"
     },
     "internal/cmdexec/retained.go:*Executions.Remember": {
       "kind": "execution",
@@ -36203,8 +36158,8 @@
     },
     "internal/app/discussion_commands.go:*discussionHost.Lookup": {
       "kind": "execution",
-      "digest": "4c1e6a397a461f8ccd092d0ccddca16fb10d5ffde7314477d99932be020d5f6f",
-      "reason": "查询先核对仓库和页面，单个条目按目标取上下文，其余读取带编号的快照。 复核原仓库和存储后让讨论包按入口限定查询对象或编号集合。"
+      "digest": "542b84184b8800db0305bf62bf813fba084a44a89d28a6262a8df18ffff1c575",
+      "reason": "只读答复用本次认证身份决定可见范围，其他请求不承接授权。"
     },
     "internal/app/discussion_commands.go:*discussionHost.Page": {
       "kind": "execution",
@@ -36218,8 +36173,8 @@
     },
     "internal/app/discussion_commands.go:*discussionHost.Resources": {
       "kind": "execution",
-      "digest": "4237dfe88f30edd8aab4195d38f9d78d5863e90d6da4b5875acf681acc2ff380",
-      "reason": "将讨论存储、仓库目录、管理目标和当前 CLI 许可交给已登记的讨论功能，不发起写入。"
+      "digest": "2635b8074a47484ee80222f72a72fbb7603698a6782a4ce6ff045e1a293857e4",
+      "reason": "向讨论域提供当前存储、草稿及本次请求的独立调用身份，不从窗口级状态恢复调用者。"
     },
     "internal/app/discussion_commands.go:*discussionHost.bind": {
       "kind": "execution",
@@ -36308,8 +36263,8 @@
     },
     "internal/app/features.go:registeredFeatures": {
       "kind": "execution",
-      "digest": "f1e2ded151e95d54def6723ef613fd5b79c19b50406c02c1e080211905e37ed8",
-      "reason": "逐个把 38 个功能的唯一入口接到对应宿主，按需要传入原仓库、页面、来源与执行前快照，不在登记时执行动作。 在原登记表向报告清空与剪贴板宿主提供已绑定的报告版本，无额外分派表或新执行通道。 历史宿主保留原参数的字段存在表，空值和未提交字段含义不变。"
+      "digest": "4260065090cf122a1bbb39b7d3c698a194ad0c29ea6896f9b752243251c12ae2",
+      "reason": "用讨论专用宿主接收本次调用身份，其余功能仍按唯一声明安装。"
     },
     "internal/app/page_kinds.go:*page.behavior": {
       "kind": "execution",
@@ -36758,8 +36713,8 @@
     },
     "internal/feature/cli/publication.go:Todos.submit": {
       "kind": "execution",
-      "digest": "36da2de171f5d034a96ac361534e51285d269028daeb4b1859bb7ce87a58e8c5",
-      "reason": "从命令正文分离内部来源和幂等键，经既有提交端口执行。只接受完成且带协作结果的回执。"
+      "digest": "b16375a10b13814bf61709b9e3788fdaea32da697628a907b003602aba7d8758",
+      "reason": "把已核验的结构交给发布端口，在同一次正式命令中绑定来源并返回原有幂等回执。"
     },
     "internal/feature/cli/source_read.go:*SourceRead.Prepare": {
       "kind": "execution",
@@ -37673,8 +37628,8 @@
     },
     "internal/feature/palette/specification.go:Schema": {
       "kind": "execution",
-      "digest": "bce5d6c1f0a6a2fa5c1370c0f1070eeefd2435bbe0a174c4fc945f5b1ffb0271",
-      "reason": "从内置描述投影允许输出、参数、版本和组合能力，不保留实时窗口。"
+      "digest": "a5a10885362e48b207034f646f9b83971df189fb98be969d5615e7efec24b4fd",
+      "reason": "从安装后的命令声明投影单独执行、组逆向、参数和输出。只读查询可以组内观察，不因此获得撤销项。"
     },
     "internal/feature/sidebar/preferences.go:appendChoices": {
       "kind": "execution",
@@ -38518,8 +38473,8 @@
     },
     "internal/app/command_sequence_model.go:*App.sequenceAdmission": {
       "kind": "execution",
-      "digest": "e03e60d1d9cf022598112b28b1921d640cf4ede8c43987ef745995d769318373",
-      "reason": "Supplies the registered schemas and saved catalog together with original closing and live invocation counts."
+      "digest": "515462adc31b370c7a2e2d3927c88914bb5bb44e043f1ed8f0b8b417877fdcb7",
+      "reason": "每次按窗口现场取关闭与活跃数量，读取当前目录的校验问题和可执行定义，不跨版本借用执行状态。"
     },
     "internal/app/command_sequence_execution.go:sequenceBridge.Await": {
       "kind": "execution",
@@ -38578,13 +38533,13 @@
     },
     "internal/feature/sequence/admission.go:Admission.Disabled": {
       "kind": "execution",
-      "digest": "d91dff1c85f8e07638fa6b9c13a342addb80dd5270d9ba5bd99f7ba80a37a653",
-      "reason": "Uses the shared closing, capacity and definition checks, with distinct translations for eligibility and schema issues."
+      "digest": "3f1e238eb4233214ce00da6d76bbf309187e65e58b4c71e8cbe2ee85f31a18fc",
+      "reason": "列表和表单使用已校验的当前目录问题，并实时判断关闭与并发上限，显示期间不反复冻结结构。"
     },
     "internal/feature/sequence/admission.go:Admission.Prepare": {
       "kind": "execution",
-      "digest": "bfb808a4b2404e9cafd62fda5925016860043d1a3c4d6856cbcc308edab0f530",
-      "reason": "Freezes and validates the complete definition graph including reversibility before parsing typed inputs. Preserves the original rejection codes."
+      "digest": "d4b60a2b899cae95bad3544f064b0c68c43f3dbbe8fa9f0767ef158b5e182f62",
+      "reason": "失效目录在接纳前返回具体原因，成功执行仍重新冻结版本、检查绑定并验证本次输入。"
     },
     "internal/feature/sequence/admission.go:Admission.blocked": {
       "kind": "execution",
@@ -46298,8 +46253,8 @@
     },
     "internal/feature/admission.go:ParseCommandInput": {
       "kind": "execution",
-      "digest": "31e51fd510b6324af3417268fce84f534041144036aa69b27fbdae22b7d0aa0e",
-      "reason": "先查大小和字段，再按声明严格解码及校验布尔类型，区别省略和显式空值，保留传入 JSON 与错误优先级。"
+      "digest": "db8e0afb831fdf514edde94543be7df88a414fd9fb5d96ebfaff23465dfa386e",
+      "reason": "从已通过结构校验的原字段表读取地址、存在性和声明的目标选择器，保留需要提前解码的具体命令核验。"
     },
     "internal/feature/availability.go:AvailabilityID.PerRow": {
       "kind": "execution",
@@ -46933,8 +46888,8 @@
     },
     "internal/app/task_cancel_commands.go:*App.commandJobFor": {
       "kind": "execution",
-      "digest": "2d23384e9d212a0ae9f175d53693f4f85d0d1127a5ccb7c512898451ac3f15fa",
-      "reason": "只读查询与原槽相等的首个登记项，未匹配不会选中另一个正在执行的任务。"
+      "digest": "719e0a217d1469261e3293107d8624f706bc3dfa5e44c4ab6003341aea0d0a6a",
+      "reason": "按任务槽本身查询唯一登记信息，复用扫描顺序和首个匹配，未登记时不产生操作。"
     },
     "internal/app/task_cancel_commands.go:*App.scanCommandJobs": {
       "kind": "execution",
@@ -46943,8 +46898,8 @@
     },
     "internal/feature/tasks/inventory.go:*Inventory[T].Add": {
       "kind": "execution",
-      "digest": "7747239a509d02afe0f9e78b27914436445e2baa0f6e0a075e7363fdeb48d2eb",
-      "reason": "分组接收窗口已绑定的任务描述，不执行任务。全表保持原顺序，精确查找首个匹配即停止。"
+      "digest": "3794b78cdec00d5710c133b4db60e01d32744f7e3b1f643df1bea06efad84d92",
+      "reason": "点查按原顺序匹配任务槽指针并及时终止，不修改任务。谓词查询和完整快照仍分别处理。"
     },
     "internal/feature/tasks/inventory.go:*Inventory[T].Match": {
       "kind": "execution",
@@ -47128,8 +47083,8 @@
     },
     "internal/app/collaboration_query.go:cliService.executeCollaborationAutomation": {
       "kind": "execution",
-      "digest": "239336a9edc08aae0056da34ea56ed41dda920416af134cf7b0f436bbbf46fd7",
-      "reason": "核验运行号后由讨论功能按仓库与页面授权，临时作者只在原始命令执行期间生效。"
+      "digest": "c1958931abeff18b2f9861fd993af4b3729065966c50ef5dfbf24987537dd9b2",
+      "reason": "先核对应用运行号、仓库和授权，再私下传入实际调用者与状态权限。保留失败反馈，不改窗口的共享身份。"
     },
     "internal/app/object.go:cliService.queryObject": {
       "kind": "execution",
@@ -47802,9 +47757,9 @@
       "reason": "沿用页面范围判断，只有阅读命令输出的表单再绑定原输出文档，其它阅读目标依旧由读者校验。 命令输出阅读从通用选择参数识别对象，组合与直接入口共用同一条声明。"
     },
     "internal/app/command_form_reading.go:historyForms": {
-      "digest": "af9196ca12ac9ae5cb6ade76f3409c8225ccf0ffca6363eeb66187cd91ac5032",
+      "digest": "6b5b9080fa9157e050a3771fa64589a3c04bf97a2cd89be20c466a5a08b1a3c4",
       "kind": "execution",
-      "reason": "历史范围、折叠、定位和选择从原目标及版本取候选。查找与搜索分别声明字段，历史搜索仍须通过分组撤销校验。"
+      "reason": "表单保留历史条件、候选及默认值，撤销资格与限定搜索类型归属历史功能。"
     },
     "internal/app/command_form_reading.go:searchForms": {
       "digest": "f18e4e5bda0e0408ce072717288524cfcca71ceb81875b6397a695221c22018e",
@@ -47822,14 +47777,14 @@
       "reason": "日志字段仍由诊断功能独立提供默认值和候选，空结果不回退到其他字段，查询不触发刷新。"
     },
     "internal/app/command_form_tools.go:operationForms": {
-      "digest": "acddfd6a846133ad9378297d3f49e7b6d4934c67d3c921f1917b8fdfed7df257",
+      "digest": "1d8a13dfd97cb1c22c4baee0255ce726aaa5040d8b8acd6b8e1c745ceaceac4a",
       "kind": "execution",
-      "reason": "选择、查看、诊断和清空历史时使用原操作记录版本，筛选和撤销保留各自的前置条件。"
+      "reason": "操作表单只提供撤销与重做方向、显示及目标来源，不再决定能否加入组合。"
     },
     "internal/app/command_form_tools.go:panelForms": {
-      "digest": "1496c32020555c5a55ca016b7f57bd9ff9506205d097746a4bd75e1d035fbbf2",
+      "digest": "468562a8a8fef2415bec0181272a783648d434c77172af636d606d0e045e9fad",
       "kind": "execution",
-      "reason": "命令候选只取安装阶段核对过的公开 ID 顺序，每次返回隔离副本。执行仍查登记表和原目标，通知、复制与报告沿用自身会话和版本。"
+      "reason": "取消操作的表单只绑定原运行，是否可加入组合由取消命令声明。"
     },
     "internal/app/command_form_tools.go:themeForms": {
       "digest": "e0137fa3271d011679fb9d6b74f38a679bb855e98457df48fc4b5a8458b07eba",
@@ -47837,24 +47792,24 @@
       "reason": "主题草稿先填空字段和版本，再从主题功能取初值。删除及导出保留草稿选择，不直接变更主题。"
     },
     "internal/app/command_form_workspace.go:catalogForms": {
-      "digest": "1f86a276a003ecba2f4d77b8424683bdc0812a1a446203078925e20794f183cf",
+      "digest": "0f2ac41d67112f9da89b0f3ff24d3440565cbf7b48d2e68c3b7976701e3d2eb3",
       "kind": "execution",
-      "reason": "管理面板先读选中的来源，再补充同一份草稿的编辑或配置项。元数据空值和独立激活仅赋给原命令。"
+      "reason": "仓库目录表单仍提供选中条目，激活操作是否可嵌套不取决于表单。"
     },
     "internal/app/command_form_workspace.go:navigationForms": {
-      "digest": "c80e3b8c1aaa3b2b0b5bd65b4d489e951b5ab86e47d9a5cd37d6dfefa008d5ef",
+      "digest": "1f436e8a16ca0c1f3ee4c66ab82e0723bf2561e941958f570a8c0cd1d08bc64e",
       "kind": "execution",
-      "reason": "导航后退和前进无需当前页，最近项只列可用目标并借用标题。版本文件入口共享字段快照，不重放装载或导航。"
+      "reason": "最近项候选和导航版本仍在窗口提供，移除表单的单独执行声明。"
     },
     "internal/app/command_form_workspace.go:pageForms": {
-      "digest": "1e757122561e81eeb19b3f5c91bbcaba0f3e150b4162118a84c23ae2e9652a98",
+      "digest": "a38d13bb55db8cdb43e92492f0ba5e804cf39996e449fa798229a7d39ba45d92",
       "kind": "execution",
-      "reason": "页面、工作树和任务候选取自当前打开项及活跃任务。关闭、取消、直达和独立运行标志各自绑定，不操作任务槽。 取消任务显式依赖任务列表版本，普通页面操作无需继承其他页面的作业变化。"
+      "reason": "工作树、仓库和页面表单仅维护当前选择及候选，操作是否支持组撤销归原声明。"
     },
     "internal/app/command_form_workspace.go:sidebarForms": {
-      "digest": "f0de3fa7a3abd1b82aafc2f25f4c1d9be7845d07b30253ab6e431a849832e960",
+      "digest": "5d2301ff2d0ee828a58dc717503a76b81aef4bde7d98c12b3837d56ff9cfd621",
       "kind": "execution",
-      "reason": "侧栏取实际页面或偏好上下文生成候选，目录和收藏只读已显示的路径。规范化只作用于草稿，收藏设置保留可撤销约束。"
+      "reason": "收藏表单保留对象、内容和候选，收藏的组逆向由收藏功能决定。"
     },
     "internal/app/command_forms.go:addForm.share": {
       "digest": "e845000c283dfd29eed7b0f25c736d8df3cc9db379d14bee44171952192c3a32",
@@ -48353,8 +48308,8 @@
     },
     "internal/commandschema/operands.go:*Definition.Operands": {
       "kind": "execution",
-      "digest": "be2792b9a542e1adfbd81529de821504c48ad4c2cd546873dee6d03b695f5afa",
-      "reason": "遍历已校验的有界定义，保留固定字符串和最外层输入名。无效引用、循环、损坏参数和过多展开项不产生部分目标。"
+      "digest": "c8a7053477d084cc79a768119f6262c4d90711827b3565879d641b818448cd94",
+      "reason": "跨层展开保留根步骤序号和符号输入，固定选择器不读取正在运行的窗口。"
     },
     "internal/commandschema/operands.go:BindInputs": {
       "kind": "execution",
@@ -48590,6 +48545,141 @@
       "kind": "execution",
       "digest": "010ecafbfa7d92c85587dc44fa9cb31628fcaeb739297951fb7b9683c2c1a4e5",
       "reason": "在已知来源是历史或归因的前提下校验非零完整哈希，禁止把工作区标记或零行当作可导航提交。"
+    },
+    "internal/commandschema/fields.go:InputFields": {
+      "kind": "execution",
+      "digest": "281a57c92024aa23fbaadd9e5ce2f65a9b546af5bce480bfce1716280978f23b",
+      "reason": "组合调用输入独立限制大小，保留文字清空和可选输入，使用声明校验必填、枚举及数组。"
+    },
+    "internal/commandschema/fields.go:LiteralArguments": {
+      "kind": "execution",
+      "digest": "621ea6da9c44decb34cbfaafe6da48fd67c99b5c1802c34ffd3a65001e6d297b",
+      "reason": "嵌套对象只接受声明字段，每行复核缺失值与实际类型。"
+    },
+    "internal/commandschema/fields.go:LiteralValue": {
+      "kind": "execution",
+      "digest": "9b2d19dc04c38d0b7601892fcd92daced6a3f653bac5bd514ccc29b93d7677a0",
+      "reason": "组合固定值与直接传入的值共用类型和递归检查，面向定义保留字段诊断。"
+    },
+    "internal/commandschema/fields.go:SubmittedFields": {
+      "kind": "execution",
+      "digest": "9974cef0ffcd3f8e04d1144ccc4942100f3fed46c3aa19bab14291a742aecea1",
+      "reason": "内置命令先限制信封大小，按公开错误优先级进入共用结构检查，不接触目标。"
+    },
+    "internal/commandschema/fields.go:inputFormat.check": {
+      "kind": "execution",
+      "digest": "eca5c408ebe2d9809661236bfae89a07fb2f2a4ad4b85105af5f6af2d75d221d",
+      "reason": "遵循缺必填、未知字段、声明值的确定顺序，用户草稿空字符串有明确规则。"
+    },
+    "internal/commandschema/fields.go:inputFormat.fields": {
+      "kind": "execution",
+      "digest": "c81c874256c64bda3f2fc6e4f6ef3dc7a511d79edf987dc5d325b3726b8f4c55",
+      "reason": "直接调用与字面量继续保留各自大小和错误位置，使用同一个仅负责 JSON 对象的读取器。"
+    },
+    "internal/commandschema/fields.go:inputFormat.value": {
+      "kind": "execution",
+      "digest": "ed654f80531a049f2aa518da9361d4f701f2932cbbb1c7490b12cf269c024993",
+      "reason": "每个嵌套行沿用相同的保序检查和查重入口，错误行阻止整次字段提交。"
+    },
+    "internal/commandschema/fields.go:unknownField": {
+      "kind": "execution",
+      "digest": "d1ca70b42eaa7234acb9ec1ab2e29379c2154a47ee532f928225804dd9b40a3e",
+      "reason": "未知键以固定字典序报告，不依赖 Go 映射枚举顺序。"
+    },
+    "internal/commandschema/plan.go:*inspection.visit": {
+      "kind": "execution",
+      "digest": "47fe457676b3ea49485e6c9194bcb8e8786337415aa0257d4b282314ed7025a1",
+      "reason": "在同一版本的引用图内按展开次数限制总步数、深度及节点，向父组合传递受阻的步骤和撤销能力，不执行命令。"
+    },
+    "internal/commandschema/plan.go:Registry.Freeze": {
+      "kind": "execution",
+      "digest": "db1bb769781836b7a4f1ffb92226be6cbec1c84aaf494f9adc731c134964ff89",
+      "reason": "读取单次调用的根版本及每个被引用的副本。拒绝归档或不可用定义，只交付完整的校验结果。"
+    },
+    "internal/commandschema/plan.go:Registry.Validate": {
+      "kind": "execution",
+      "digest": "f4152a59a2d3492ade85fa0a6c52cac3fdb2e62d17a1201c8bf03c0abc47bbba",
+      "reason": "编辑器、目录和保存使用同一有界计划遍历，判断不依赖当前仓库和运行许可。"
+    },
+    "internal/commandschema/validate.go:Registry.validateSteps": {
+      "kind": "execution",
+      "digest": "2df411f5adff02ee4390f05c1ddf763001d99b504fd22c03ba1799efd0f3b61c",
+      "reason": "定义读取保持步骤次序、声明检查和来源绑定，改用底层的公共对象读取函数。"
+    },
+    "internal/feature/command.go:DraftValue": {
+      "kind": "execution",
+      "digest": "9d4208968da3d1ebf0faaa60240029170016c6a40c7ad8df1eb43c9b864764df",
+      "reason": "name 和 value 都必须出现，value 允许真实空串。未给、null 或类型错误不能代表清空。"
+    },
+    "internal/feature/palette/book.go:Book.Problem": {
+      "kind": "execution",
+      "digest": "a4bc7df9c1930c07d84cc2129404c7e149a2f7b35f3de341b2746498d4fe0565",
+      "reason": "只读当前已保存目录问题，不复制执行计划。定义不可用或归档时不会授予权限。"
+    },
+    "internal/feature/command.go:Definition.ValidParticipation": {
+      "kind": "execution",
+      "digest": "a5b1d29f3a27f6920a68f62302489b7642e706d19fce90ba001225c6250c2e9c",
+      "reason": "装配时核对组逆向策略、声明的枚举选择器和查询种类，拒绝不完整的组合声明。"
+    },
+    "internal/commandschema/participation.go:*inspection.checkSelectors": {
+      "kind": "execution",
+      "digest": "842281bbf459360056bb8b691406bed47d504eac506f4ffeb262436489509388",
+      "reason": "对所有组内叶子解析固定选择器及输入选项。已知不能通过即阻止定义，条件输入只为本次执行保留约束。"
+    },
+    "internal/commandschema/participation.go:Compiled.CheckInputs": {
+      "kind": "execution",
+      "digest": "9ac676d58ad5d0cd6cdf68c48776d81554e2255ae247122c3f7b95ae7787d472",
+      "reason": "在第一步开始前统一检查本次实际参数，失败时无变更前缀。"
+    },
+    "internal/commandschema/participation.go:GroupCondition.Resolved": {
+      "kind": "execution",
+      "digest": "f17d258a506ea9579714d14d7e326202376878e1dac2bfda61c811de32ed7d84",
+      "reason": "从已经解析的参数取选择器，在执行现场调用与静态校验相同的业务条件。"
+    },
+    "internal/app/collaboration_query.go:authenticatedCommand": {
+      "kind": "execution",
+      "digest": "43b92d0eea4ffc83d6b5165e4930a6d9ebd7ed3019de9abd9bb07092ebdd2bdc",
+      "reason": "认证结果只放本次请求的内存上下文，参数仍按原字节交给稳定命令，调用方不能借 source 提权。"
+    },
+    "internal/app/discussion_commands.go:discussionCommandHost": {
+      "kind": "execution",
+      "digest": "aea7bfc388fe40d120b34cfe92c08ebf1ea2902f01395af920e207acde4dd4d1",
+      "reason": "按单次调用构造宿主，未绑定身份的本机操作保留普通本机规则。"
+    },
+    "internal/feature/discussion/publication.go:*verifiedPublication.restore": {
+      "kind": "execution",
+      "digest": "fa366489caac0a5cd8bd1fb8da0d41d4a57b8ca6b4a65bee7fb25769bfa91694",
+      "reason": "命令或公开请求任意字段变化一律拒绝，原提交外的调用不能获得摘录、标记或幂等键。"
+    },
+    "internal/feature/discussion/publication.go:PublicationRequest": {
+      "kind": "execution",
+      "digest": "95f3c9739befb96f9811e5076baad9034faa8146b22065777f52fa7bd77eb647",
+      "reason": "隔离已解析的引用变更切片，私有作者、摘录、标记来源和 CLI 重试信息只与当前公开投影一同存活。"
+    },
+    "internal/commandschema/fields.go:fieldTypeError.Error": {
+      "kind": "execution",
+      "digest": "10d4de726b743aee240342307bb8f76b2b418fba516dc23ad73342da2858e53e",
+      "reason": "类型错误使用稳定公开文案，不包含请求参数，声明可选查询专用诊断。"
+    },
+    "internal/commandjson/object.go:Object": {
+      "kind": "execution",
+      "digest": "b4fd02cc680e9924231cc37c4d2eef6b75d6d2119456646b359b614264e94ace",
+      "reason": "只读取完整 JSON 对象，按解码后的字段名拒绝重复输入，保留自有字节片段。依赖限于经过检查的标准库纯函数。"
+    },
+    "internal/commandjson/object.go:memberEnd": {
+      "kind": "execution",
+      "digest": "62d954054cbc35a97ae4eb8d68846e400cda97b857c19778fe5946b68796268d",
+      "reason": "仅在标准库语法验证之后定位成员边界，跳过字符串及嵌套对象和数组，不解释业务值。"
+    },
+    "internal/commandjson/object.go:quotedEnd": {
+      "kind": "execution",
+      "digest": "df84993dad07ff6aa41881936124bc96cfdf4c621642a266368d3af7f8e30b3a",
+      "reason": "只在已验证的字符串内跳过转义字符，键名解码交给标准库。"
+    },
+    "internal/feature/tasks/inventory.go:FindSlot": {
+      "kind": "execution",
+      "digest": "f934e5a475eec9ddf8ca9149c2b4ef39accb1ae7c8fbd967db0fbfa6fa716e19",
+      "reason": "只保留查询期的槽键与取键函数，避免为每次点查分配闭包。不取得停止任务的执行权。"
     }
   },
   "commands": {

@@ -32,6 +32,10 @@
 | 窗口的命令库与定义草稿 | 初始无筛选和草稿。切页和换文件保留选择、输入和阅读。重启从工作区安装草稿和筛选，已保存的用户定义从独立存储读取。写入失败保留草稿。 | `commands.library.open`、`commands.library.filter`、`commands.library.select` 和 `commands.definition.*`。查 `commandLibrary` 和 `commandDefinitions` |
 | 组合运行 | 初始无运行，执行时冻结定义和来源。只有本次组合发布的页面去向才改变后续隐式目标，新建、复用、前进和后退共用这条规则。手动切页和内容更新不转移目标。目标消失或被替换时拒绝沿用。无独立设置，重启只安装最近至多 10 条记录，未结束的运行标为中断。 | 运行已保存的 `user.*`，以运行标识调用 `commands.sequence.result`、`commands.sequence.cancel`。查 `commandSequences` 和步骤的 `outputs.page`、`outputs.repository` |
 
+组合资格由内置命令声明。[命令合同](command-contracts.md)列出组合能力，`ui.commands` 的 `disabledReason` 报告用户命令的当前阻塞原因。命令库、快捷键与实际运行按同一条件判断。命令库加载旧定义时保留原文、版本和问题位置，无法运行的定义仍可编辑。手动修正并保存后重新核验依赖。重复键、类型错误、缺少必填键和非法空值一律拒绝。允许清空的草稿字段可显式提交空文字，目录批量更新允许显式 `false`。预览、恢复和校验均不执行步骤，不新增设置。
+
+协作作者、授权及 CLI 已核验的组合引用只属于本次请求。默认无外部身份。切换页面、完成请求或重启都不能把身份带入其他调用。`todo.create` 和 `todo.update` 的公开字段不含私有的标记来源和摘录凭据，只有原 CLI 请求可以在提交前还原。已发布内容和重试回执按原协作存储合同保留，查询仍由 `todo.get`、`thread.get` 和各自列表提供。
+
 组合可以引用前序成功步骤的 `requestId`、`commandId` 和 `status`。`actionId`、`page`、`repository`、`commit`、`path` 以[各命令声明](command-contracts.md)和实际结果为准。查询没有变更身份。关闭后台页不导出未变的前台页。Blame 同行无滚动时可确认页面和文件，只有已提交行可提供提交。标签查看仅在实际读取的对象本身是提交时提供该对象的 ID。协作空间、话题、事项和评论标识不作为提交或文件导出。
 
 `commands.definition.validate` 和保存会拒绝必定缺少的字段和类型错误，旧定义保留源码供修改。运行中缺少条件字段时，`commands.sequence.result` 的 `steps` 保留已完成前缀，消费步骤显示拒绝且不派发。省略绑定可以沿用合法的隐式目标，显式空页面不能回退前台，合法的空文本仍可清空筛选。子组合只沿末步导出业务字段。执行期的来源与页面实例随调用结束释放，页面切换和重启均不复用旧授权。

@@ -12,7 +12,7 @@ func Feature() feature.Feature[Host] {
 		Rules: []feature.Rule[Host]{{ID: available, Unavailable: func(h Host, _ feature.Question) string { return h.Restarts().Unavailable(h) }}},
 		Commands: []feature.Command[Host]{
 			feature.NewCommand(feature.Definition{
-				ID: "app.restart", Title: "重启应用", Action: "restart", Parameters: []feature.Parameter{{Name: "projectionToken", Title: "重启状态版本", Type: "string"}},
+				ID: "app.restart", Sequence: feature.Standalone, Title: "重启应用", Action: "restart", Parameters: []feature.Parameter{{Name: "projectionToken", Title: "重启状态版本", Type: "string"}},
 				Admission: feature.AdmitResolved, Availability: available, State: feature.StateUpdate, Result: feature.ResultUpdate, Async: true, ApplicationControl: true,
 			}, prepare),
 		},

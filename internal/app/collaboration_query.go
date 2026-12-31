@@ -3,6 +3,7 @@ package app
 // Cross-feature coordination. Authenticate and dispatch automation requests.
 
 import (
+	"encoding/json"
 	"xggit/internal/automation"
 	"xggit/internal/feature/cli"
 	"xggit/internal/feature/discussion"
@@ -23,14 +24,16 @@ func (port cliService) executeCollaborationAutomation(req automation.Request) au
 	if failure != "" {
 		return cli.Error(failure)
 	}
-	a.collaboration.actor = &actor
-	a.collaboration.statusAllowed = status
-	defer func() { a.collaboration.actor = nil; a.collaboration.statusAllowed = false }()
-	result := a.invokeRawCommand(req.Command, "automation", req.Arguments)
+	result := a.ExecuteUICommand(authenticatedCommand(req.Command, req.Arguments, discussion.Caller{Actor: &actor, StatusAllowed: status}))
 	if result.Error != nil {
+		a.reportError(result.Error.Message)
 		return automation.Response{Error: &automation.Error{Code: result.Error.Code, Message: result.Error.Message}}
 	}
 	return cli.Response(map[string]any{"data": result.Data, "status": result.Status, "requestId": result.RequestID, "commandId": result.CommandID}, true)
+}
+
+func authenticatedCommand(id string, raw json.RawMessage, caller discussion.Caller) UICommandRequest {
+	return UICommandRequest{Version: UICommandSchema, ID: id, Source: "automation", Arguments: raw, capture: &commandCapture{caller: &caller}}
 }
 
 func (a *App) collaborationUIState() map[string]any {

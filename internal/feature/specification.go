@@ -39,13 +39,14 @@ type CommandUndoPolicy struct {
 }
 
 type CommandSpec struct {
-	StepOutputs commandschema.Outputs `json:"-"`
-	Definition  CommandDefinitionInfo `json:"definition"`
-	ID          string                `json:"id"`
-	Title       string                `json:"title"`
-	Parameters  []Parameter           `json:"parameters,omitempty"`
-	Disabled    string                `json:"disabledReason,omitempty"`
-	Undoable    bool                  `json:"undoable"`
+	Participation Participation         `json:"-"`
+	StepOutputs   commandschema.Outputs `json:"-"`
+	Definition    CommandDefinitionInfo `json:"definition"`
+	ID            string                `json:"id"`
+	Title         string                `json:"title"`
+	Parameters    []Parameter           `json:"parameters,omitempty"`
+	Disabled      string                `json:"disabledReason,omitempty"`
+	Undoable      bool                  `json:"undoable"`
 }
 
 func (v CommandContract) Clone() CommandContract {

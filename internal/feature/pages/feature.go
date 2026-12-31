@@ -23,7 +23,7 @@ func Feature() feature.Feature[Host] {
 		},
 		Commands: []feature.Command[Host]{
 			feature.NewCommand(feature.Definition{
-				ID:           "worktree.activate",
+				ID: "worktree.activate", Sequence: feature.Standalone,
 				Title:        "切换工作区",
 				Action:       "switch-worktree",
 				Parameters:   []feature.Parameter{{Name: "path", Title: "工作区路径", Type: "string", Required: true}, {Name: "repository", Title: "仓库身份", Type: "string"}, {Name: "page", Title: "页面 ID", Type: "string"}},

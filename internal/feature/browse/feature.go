@@ -32,7 +32,7 @@ func Feature() feature.Feature[Host] {
 		},
 		Commands: []feature.Command[Host]{
 			feature.NewCommand(feature.Definition{
-				ID:               "repo.open",
+				ID: "repo.open", Sequence: feature.Standalone,
 				Title:            "打开仓库…",
 				Action:           "open-repository",
 				Parameters:       []feature.Parameter{{Name: "path", Title: "仓库路径", Type: "string"}, {Name: "projectionToken", Title: "仓库浏览窗口版本", Type: "string"}},
@@ -46,7 +46,7 @@ func Feature() feature.Feature[Host] {
 				Result:           feature.ResultRepository,
 			}, openLocal),
 			feature.NewCommand(feature.Definition{
-				ID:               "repo.ssh.open",
+				ID: "repo.ssh.open", Sequence: feature.Standalone,
 				Title:            "连接 SSH 仓库",
 				Action:           "open-repository",
 				Parameters:       []feature.Parameter{{Name: "host", Title: "SSH 主机", Type: "string", Required: true}, {Name: "path", Title: "远程仓库路径", Type: "string", Required: true}, {Name: "user", Title: "SSH 用户", Type: "string"}, {Name: "port", Title: "SSH 端口", Type: "string"}, {Name: "git", Title: "远端 Git", Type: "string"}, {Name: "python", Title: "远端 Python", Type: "string"}, {Name: "adapter", Title: "SSH 策略", Type: "string"}, {Name: "projectionToken", Title: "仓库浏览窗口版本", Type: "string"}},

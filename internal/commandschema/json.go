@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"slices"
 	"strings"
 )
 
@@ -92,86 +91,4 @@ func JSONPositions(text string) (map[string]int, error) {
 		return positions, fmt.Errorf("定义需要 JSON 对象")
 	}
 	return positions, nil
-}
-
-func LiteralValue(p Parameter, raw json.RawMessage) error {
-	if bytes.Equal(bytes.TrimSpace(raw), []byte("null")) {
-		return fmt.Errorf("参数不能为 null")
-	}
-	switch p.Type {
-	case "string":
-		var s string
-		if json.Unmarshal(raw, &s) != nil {
-			return fmt.Errorf("需要文字")
-		}
-		if p.Required && strings.TrimSpace(s) == "" {
-			return fmt.Errorf("必填文字为空")
-		}
-		if len(p.Enum) > 0 && !slices.Contains(p.Enum, s) {
-			return fmt.Errorf("不在允许的选项中")
-		}
-	case "integer":
-		var v uint64
-		if json.Unmarshal(raw, &v) != nil {
-			return fmt.Errorf("需要非负整数")
-		}
-	case "boolean":
-		var v bool
-		if json.Unmarshal(raw, &v) != nil {
-			return fmt.Errorf("需要布尔值")
-		}
-	case "string[]":
-		var v []json.RawMessage
-		if json.Unmarshal(raw, &v) != nil || v == nil {
-			return fmt.Errorf("需要文字数组")
-		}
-		for _, item := range v {
-			var value string
-			if bytes.Equal(bytes.TrimSpace(item), []byte("null")) || json.Unmarshal(item, &value) != nil {
-				return fmt.Errorf("文字数组项不能为 null 或其它类型")
-			}
-		}
-	case "object":
-		var row map[string]json.RawMessage
-		if json.Unmarshal(raw, &row) != nil || row == nil {
-			return fmt.Errorf("需要对象")
-		}
-		return LiteralArguments(p.Fields, row)
-	case "object[]":
-		var rows []map[string]json.RawMessage
-		if json.Unmarshal(raw, &rows) != nil || rows == nil {
-			return fmt.Errorf("需要对象数组")
-		}
-		for _, row := range rows {
-			if row == nil {
-				return fmt.Errorf("数组项不能为 null")
-			}
-			if e := LiteralArguments(p.Fields, row); e != nil {
-				return e
-			}
-		}
-	default:
-		return fmt.Errorf("不支持的参数类型")
-	}
-	return nil
-}
-
-func LiteralArguments(parameters []Parameter, fields map[string]json.RawMessage) error {
-	allowed := map[string]Parameter{}
-	for _, p := range parameters {
-		allowed[p.Name] = p
-		if p.Required && fields[p.Name] == nil {
-			return fmt.Errorf("缺少参数：%s", p.Name)
-		}
-	}
-	for k, v := range fields {
-		p, ok := allowed[k]
-		if !ok {
-			return fmt.Errorf("未知参数：%s", k)
-		}
-		if e := LiteralValue(p, v); e != nil {
-			return fmt.Errorf("%s：%w", k, e)
-		}
-	}
-	return nil
 }

@@ -1,10 +1,8 @@
 package app
 
-// Registration. Bind the complete form and sequence policy to each command once.
+// Registration. Bind the form policy and project the installed step contract.
 
 import (
-	"encoding/json"
-
 	"xggit/internal/commandschema"
 	"xggit/internal/feature/palette"
 	"xggit/internal/feature/sequence"
@@ -22,8 +20,7 @@ type commandForm struct {
 	keepOutput, previewState, navigatorDirect bool
 	replay                                    sequence.Replay
 	page                                      func(panel, scope, kind string) bool
-	explicitContext, standalone, reversible   bool
-	checkGroup                                func(map[string]json.RawMessage) error
+	explicitContext                           bool
 	direct, hideVersion, hideTask             bool
 	preferPage                                bool
 	initial, defaults                         formDefaults
@@ -86,15 +83,15 @@ func (r commandForms) attach(commands []commandDefinition) {
 	}
 }
 func commandSchemas() commandschema.Registry {
-	return commandschema.Registry{Lookup: lookupCommandSchema, Exists: builtinCommandExists}
+	return commandschema.Registry{Lookup: lookupCommandSchema, Exists: builtinCommandExists, GroupLimit: undoCapacity}
 }
 func lookupCommandSchema(id string) (commandschema.Spec, bool) {
 	d, ok := findCommand(id)
 	if !ok {
 		return commandschema.Spec{}, false
 	}
-	s := palette.Schema(d.UICommandSpec, commandDefinitionInfo(d), commandNeedsPage(d, commandInput{}), d.form.standalone, d.form.reversible)
-	s.Refine = d.bindingRule
+	s := palette.Schema(d.UICommandSpec, commandDefinitionInfo(d), commandNeedsPage(d, commandInput{}))
+	s.Refine, s.Group = d.bindingRule, d.group
 	return s, true
 }
 

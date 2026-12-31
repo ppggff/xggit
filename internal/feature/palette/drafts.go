@@ -164,21 +164,6 @@ func (b Book) Check(d *Draft, reg commandschema.Registry) (*commandschema.Defini
 	catalog := definitionCatalog(b.entries)
 	catalog[out.ID] = out
 	issues = append(issues, reg.Validate(out, catalog)...)
-	// Dependencies must themselves be semantically valid, not merely present.
-	candidate := []Entry{}
-	for _, e := range b.entries {
-		if e.ID != out.ID {
-			candidate = append(candidate, e)
-		}
-	}
-	candidate = append(candidate, Entry{ID: out.ID, Record: out})
-	checked := validateDefinitionCatalog(candidate, reg)
-	for _, e := range checked {
-		if e.ID == out.ID {
-			issues = append(issues, e.Issues...)
-			break
-		}
-	}
 	unique := []commandschema.Issue{}
 	for _, v := range issues {
 		if !slices.Contains(unique, v) {

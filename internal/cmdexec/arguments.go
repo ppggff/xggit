@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"reflect"
 	"sync"
+
+	"xggit/internal/commandjson"
 )
 
 type FormField struct {
@@ -16,19 +18,24 @@ type FormField struct {
 }
 
 func (f *FormField) UnmarshalJSON(raw []byte) error {
-	var fields map[string]json.RawMessage
-	if err := json.Unmarshal(raw, &fields); err != nil {
+	fields, err := commandjson.Object(raw)
+	if err != nil {
 		return err
 	}
 	if len(fields) != 2 || fields["name"] == nil || fields["value"] == nil {
 		return fmt.Errorf("参数草稿需要 name 和 value")
 	}
-	for key, out := range map[string]*string{"name": &f.Name, "value": &f.Value} {
-		v := fields[key]
-		if bytes.Equal(bytes.TrimSpace(v), []byte("null")) || json.Unmarshal(v, out) != nil {
-			return fmt.Errorf("参数草稿需要文字：%s", key)
+	var next FormField
+	for _, field := range [...]struct {
+		key string
+		out *string
+	}{{"name", &next.Name}, {"value", &next.Value}} {
+		v := fields[field.key]
+		if bytes.Equal(v, []byte("null")) || json.Unmarshal(v, field.out) != nil {
+			return fmt.Errorf("参数草稿需要文字：%s", field.key)
 		}
 	}
+	*f = next
 	return nil
 }
 

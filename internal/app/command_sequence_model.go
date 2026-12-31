@@ -72,7 +72,7 @@ type sequenceRuntime struct {
 }
 
 func (a *App) sequenceAdmission() sequence.Admission {
-	return sequence.Admission{Closing: a.closing, Live: len(a.sequences.live), Capacity: undoCapacity, Registry: commandSchemas, Lookup: a.commandBook.Ready}
+	return sequence.Admission{Closing: a.closing, Live: len(a.sequences.live), Capacity: undoCapacity, Registry: commandSchemas, Lookup: a.commandBook.Ready, Problem: a.commandBook.Problem}
 }
 func (a *App) sequenceState() UISequenceState {
 	r := &a.sequences

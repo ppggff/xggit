@@ -87,7 +87,7 @@ func (a *App) executeUICommand(req UICommandRequest) cmdexec.Result {
 	route := d.formalRoute
 	result.Status = "completed"
 	if route.query != nil {
-		value, failure := route.query(a, before, args)
+		value, failure := route.query(a, before, args, req.capture)
 		if failure != nil {
 			return reject(failure.Code, failure.Message)
 		}

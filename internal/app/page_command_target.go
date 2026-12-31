@@ -4,8 +4,10 @@ package app
 
 import (
 	"encoding/json"
+	"errors"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
+	"xggit/internal/commandschema"
 	"xggit/internal/feature"
 	"xggit/internal/feature/palette"
 	"xggit/internal/feature/sequence"
@@ -20,8 +22,12 @@ func commandNeedsPage(d commandDefinition, args commandInput) bool {
 }
 
 func parseCommandArguments(d commandDefinition, raw json.RawMessage) (commandInput, error) {
-	model, early := d.domainArguments()
-	return feature.ParseCommandInput(raw, d.Parameters, d.argumentLimit, model, early, d.form.explicitContext)
+	model, early, diagnostic := d.domainArguments()
+	args, err := feature.ParseCommandInput(raw, d.Parameters, d.argumentLimit, model, early, d.form.explicitContext)
+	if diagnostic != "" && err == commandschema.ErrFieldType {
+		return args, errors.New(diagnostic)
+	}
+	return args, err
 }
 
 func (a *App) commandDisabled(d commandDefinition) string {

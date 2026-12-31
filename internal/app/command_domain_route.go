@@ -61,7 +61,10 @@ func (c featureCommand) command() commandDefinition {
 		undo = commandUndo(c.Undo)
 	}
 	exports := c.StepExports(c.route.query != nil)
-	return commandDefinition{bindingRule: c.BindingRule, exports: exports, handler: feature.HandlerFor(c.ID), pageForm: c.PageForm, argumentLimit: c.ArgumentLimit, contract: contract(c.Availability, c.State, c.Result), admission: c.Admission, undo: undo, async: c.Async, UICommandSpec: UICommandSpec{StepOutputs: exports.Fields, ID: c.ID, Title: c.Title, Parameters: c.Parameters}, repository: c.Needs != feature.NeedsNothing, page: c.Needs == feature.NeedsPage, action: c.Action}
+	if !c.ValidParticipation(c.route.query != nil) {
+		panic("inconsistent composition declaration: " + c.ID)
+	}
+	return commandDefinition{group: c.Group, bindingRule: c.BindingRule, exports: exports, handler: feature.HandlerFor(c.ID), pageForm: c.PageForm, argumentLimit: c.ArgumentLimit, contract: contract(c.Availability, c.State, c.Result), admission: c.Admission, undo: undo, async: c.Async, UICommandSpec: UICommandSpec{Participation: c.Sequence, StepOutputs: exports.Fields, ID: c.ID, Title: c.Title, Parameters: c.Parameters}, repository: c.Needs != feature.NeedsNothing, page: c.Needs == feature.NeedsPage, action: c.Action}
 }
 
 // bindFeature gives the feature's functions their host. The host is made for the
@@ -79,12 +82,13 @@ func bindFeature[H feature.Host](f feature.Feature[H], host func(availabilityCon
 	for _, c := range f.Commands {
 		d := c.Definition()
 		if c.Query() {
-			out.commands = append(out.commands, featureCommand{Definition: d, route: commandRoute{arguments: c.Arguments(), id: d.ID, result: d.Result, query: func(a *App, before UIStateSnapshot, args commandInput) (any, *cmdkernel.Error) {
+			out.commands = append(out.commands, featureCommand{Definition: d, route: commandRoute{arguments: c.Arguments(), id: d.ID, result: d.Result, argumentError: d.QueryArgumentError, query: func(a *App, before UIStateSnapshot, args commandInput, capture *commandCapture) (any, *cmdkernel.Error) {
 				target, err := a.commandTarget(d.Needs != feature.NeedsNothing, args)
 				if err != nil {
 					return nil, &cmdkernel.Error{Code: "invalid_target", Message: err.Error()}
 				}
 				target.before = &before
+				target.capture = capture
 				return c.Answer(host(target), args.DomainRaw)
 			}}})
 			continue
@@ -101,6 +105,7 @@ func bindFeature[H feature.Host](f feature.Feature[H], host func(availabilityCon
 				return nil, err
 			}
 			target.source = req.Source
+			target.capture = req.capture
 			target.report = req.capturedReport()
 			h := host(target)
 			v, err := c.Prepare(h, req.Arguments)

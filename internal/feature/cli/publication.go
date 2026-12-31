@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"encoding/json"
 	"fmt"
 	"slices"
 	"strings"
@@ -36,7 +35,7 @@ type ReadAccess struct {
 type Todos struct {
 	ReadAccess
 	Marks  func(string) MarkPage
-	Submit func(collaboration.Actor, string, string, string, json.RawMessage) cmdexec.Result
+	Submit func(collaboration.Actor, string, collaboration.Request) cmdexec.Result
 }
 
 func (h Todos) Execute(instance string, req automation.Request) automation.Response {
@@ -177,13 +176,7 @@ func (h Todos) submit(scope TodoScope, actor collaboration.Actor, id string, com
 	if scope.Local {
 		_, scope.Replayed = h.Store.LocalReceipt(command.Repository, requestKey)
 	}
-	sourceRef, compositeKey := command.CLISourceRef, command.CLICompositeKey
-	command.CLISourceRef, command.CLICompositeKey = "", ""
-	raw, err := json.Marshal(command)
-	if err != nil {
-		return Error("invalid_arguments")
-	}
-	result := h.Submit(actor, sourceRef, compositeKey, id, raw)
+	result := h.Submit(actor, id, command)
 	if result.Error != nil {
 		return TodoFailure(TodoError(result.Error.Code, result.Error.Message))
 	}

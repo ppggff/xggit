@@ -12,7 +12,8 @@ import (
 var sharedUses = map[string]map[string][]string{
 	"historyorder": {},
 	// The palette and the sequence planner share the shape of a command, never its executor.
-	"commandschema": {"bytes": {"Equal", "NewReader", "TrimSpace"}, "encoding/json": {"Delim", "Marshal", "NewDecoder", "RawMessage", "Unmarshal"}, "fmt": {"Errorf", "Sprintf"}, "io": {"EOF"}, "slices": nil, "strings": nil, "unicode": nil, "unicode/utf8": nil},
+	"commandjson":   {"bytes": {"Clone", "IndexByte", "TrimSpace"}, "encoding/json": {"RawMessage", "Unmarshal", "Valid"}, "fmt": {"Errorf"}, "unicode/utf8": {"Valid"}},
+	"commandschema": {"xggit/internal/commandjson": {"Object"}, "bytes": {"Equal", "NewReader", "TrimSpace"}, "encoding/json": {"Delim", "Marshal", "NewDecoder", "RawMessage", "Unmarshal"}, "fmt": {"Errorf", "Sprintf"}, "io": {"EOF"}, "slices": nil, "strings": nil, "unicode": nil, "unicode/utf8": nil},
 	// It may say what would run Git for a source, but not run it.
 	"sourceaccess": {"crypto/sha256": {"Sum256"}, "encoding/json": {"Marshal"}, "fmt": {"Errorf", "Sprintf"}, "xggit/internal/gitread": {"SSHConfig", "Executor"}, "xggit/internal/repocatalog": nil},
 	"rowset":       {"cmp": nil, "iter": nil, "maps": nil, "slices": nil},

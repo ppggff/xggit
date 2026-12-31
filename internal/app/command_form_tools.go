@@ -41,7 +41,7 @@ func panelForms(add addForm) {
 		initial: func(a *App, id string, v map[string]string) { palette.LibraryDefaults(v, a.commandLibrary, true) },
 	})
 	add.share(commandForm{closesCommands: true}, "commands.definition.new", "commands.definition.edit")
-	add("commands.sequence.cancel", commandForm{standalone: true, subject: sequenceSubject.fixed})
+	add("commands.sequence.cancel", commandForm{subject: sequenceSubject.fixed})
 	add("settings.open", commandForm{navigatorDirect: true})
 	add("settings.edit", commandForm{
 		defaults: fixedFields(map[string]string{"fields": "[]", "projectionToken": ""}),
@@ -119,13 +119,13 @@ func operationForms(add addForm) {
 	},
 		"operations.diagnostics", "operations.receipts",
 	)
-	add("history.undo", commandForm{replay: sequence.Undo, standalone: true, hideVersion: true})
-	add("history.redo", commandForm{replay: sequence.Redo, standalone: true, hideVersion: true})
-	add.share(commandForm{standalone: true, hideVersion: true},
+	add("history.undo", commandForm{replay: sequence.Undo, hideVersion: true})
+	add("history.redo", commandForm{replay: sequence.Redo, hideVersion: true})
+	add.share(commandForm{hideVersion: true},
 		"app.restart", "updates.check", "updates.install",
 		"updates.recovery.reveal",
 	)
-	add("updates.cancel", commandForm{standalone: true, hideVersion: true, hideTask: true})
+	add("updates.cancel", commandForm{hideVersion: true, hideTask: true})
 }
 
 func diagnosticForms(add addForm) {

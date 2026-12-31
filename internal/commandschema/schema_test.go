@@ -68,7 +68,7 @@ func TestNestedParameterAndResultIsolation(t *testing.T) {
 	}
 }
 
-func TestDependencyBudgetUsesMembership(t *testing.T) {
+func TestDependencyBudgetAndUnknownNestedLeaves(t *testing.T) {
 	r := Registry{Lookup: func(id string) (Spec, bool) { return Spec{Version: 1}, id == "leaf" }, Exists: func(id string) bool { return id == "leaf" }}
 	d := &Definition{Version: 1, Name: "run", ID: "user.top", Kind: "composite"}
 	child := &Definition{Version: 1, Name: "child", ID: "user.child", Kind: "composite"}
@@ -90,8 +90,8 @@ func TestDependencyBudgetUsesMembership(t *testing.T) {
 	for i := range child.Steps {
 		child.Steps[i].Command = "unknown"
 	}
-	if issues := r.Validate(d, catalog); len(issues) != 0 {
-		t.Fatal(issues)
+	if issues := r.Validate(d, catalog); len(issues) == 0 || issues[0].Location != "steps[1].user.child.steps[1]" {
+		t.Fatal("missing nested command must block the parent", issues)
 	}
 }
 

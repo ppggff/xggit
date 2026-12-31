@@ -6,6 +6,7 @@ package app
 import (
 	"encoding/json"
 	"xggit/internal/feature/cli"
+	"xggit/internal/feature/discussion"
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
@@ -17,10 +18,12 @@ const UICommandSchema = 1
 
 type UICommandSpec = feature.CommandSpec
 
-// Only gestures with a local subject carry a capture. Keep the common
-// request small: the shell and every page build menus of these each frame.
+// Gestures and authenticated discussion requests may carry private context.
+// Keep the common request small. The shell and every page build menus
+// of these each frame.
 // A captured observation is immutable and cannot be supplied through JSON.
 type commandCapture struct {
+	caller    *discussion.Caller
 	candidate *navCandidate
 	report    reportTarget
 }
@@ -47,10 +50,11 @@ func (r UICommandRequest) capturedReport() reportTarget {
 
 func (r UICommandRequest) withReport(report reportTarget) UICommandRequest {
 	if report.bound {
-		capture := &commandCapture{report: report}
+		capture := &commandCapture{}
 		if r.capture != nil {
-			capture.candidate = r.capture.candidate
+			*capture = *r.capture
 		}
+		capture.report = report
 		r.capture = capture
 	}
 	return r

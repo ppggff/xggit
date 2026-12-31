@@ -28,9 +28,18 @@ func TestCommandJobPointLookupMatchesFullSnapshot(t *testing.T) {
 	if _, ok := a.commandJobFor(&cmdexec.Slot{}); ok {
 		t.Fatal("unknown slot")
 	}
+	if a.jobCancelRequest(nil) != nil || a.jobCancelRequest(&cmdexec.Slot{Busy: true}) != nil {
+		t.Fatal("missing or foreign task acquired an action")
+	}
 	old := refs[len(refs)-1]
+	old.job.Start("repo", "fixture")
+	detailed, lazy := a.taskCancelRequest(old), a.jobCancelRequest(old.job)
+	if detailed == nil || lazy == nil || detailed.ID != lazy.ID || string(detailed.Arguments) != string(lazy.Arguments) {
+		t.Fatal("point and status controls disagree")
+	}
+
 	a.sessions = workspacenav.Of(a.current())
-	if _, ok := a.commandJobFor(old.job); ok || old != refs[len(refs)-1] {
+	if _, ok := a.commandJobFor(old.job); ok || old != refs[len(refs)-1] || a.jobCancelRequest(old.job) != nil {
 		t.Fatal("retired page or mutated snapshot")
 	}
 }

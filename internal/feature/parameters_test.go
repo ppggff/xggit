@@ -99,3 +99,35 @@ func TestDeclaredParametersMatchTheFeatureDecoder(t *testing.T) {
 		}
 	}
 }
+
+func TestCompositionAndConcreteParameterRegistration(t *testing.T) {
+	d := Definition{Sequence: Grouped}
+	if d.ValidParticipation(false) || d.ValidParticipation(true) {
+		t.Fatal("group with no inverse")
+	}
+	d.Undo = "select"
+	d.Group = GroupCondition{Argument: "kind", Check: func(string) error { return nil }}
+	if d.ValidParticipation(false) {
+		t.Fatal("unknown group selector")
+	}
+	d.Parameters = []Parameter{{Name: "kind", Type: "string", Enum: []string{"a"}}}
+	if !d.ValidParticipation(false) {
+		t.Fatal("valid group selector")
+	}
+	d.Sequence = Standalone
+	if d.ValidParticipation(false) {
+		t.Fatal("standalone with a group condition")
+	}
+	fields := []Parameter{{Name: "position", Title: "offset", Type: "integer"}, {Name: "limit", Title: "limit", Type: "integer"}}
+	model := reflect.TypeFor[struct {
+		Position int    `json:"position"`
+		Limit    uint64 `json:"limit"`
+	}]()
+	if err := ValidateParameters(fields, model); err != nil || !fields[0].NativeInt || fields[1].NativeInt {
+		t.Fatal(fields, err)
+	}
+	fields[1].AllowBlank = true
+	if err := ValidateParameters(fields, model); err == nil {
+		t.Fatal("integer treated as draft text")
+	}
+}

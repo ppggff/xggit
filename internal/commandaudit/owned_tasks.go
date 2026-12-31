@@ -10,7 +10,7 @@ type hostAction struct {
 
 var taskAccess = map[string]hostAction{
 	"scanCommandJobs":     {receiver: "App", callers: []string{"app/task_cancel_commands.go:*App.commandJobRefs", "app/task_cancel_commands.go:*App.commandJobFor", "app/task_cancel_commands.go:*App.namedTask", "app/task_cancel_commands.go:*App.taskRuns"}},
-	"commandJobFor":       {receiver: "App", callers: []string{"app/task_cancel_commands.go:*App.jobCancelRequest", "app/task_cancel_commands.go:*App.taskCancelGuard", "app/read_lifecycle.go:*App.readLifecycleGuard"}},
+	"commandJobFor":       {receiver: "App", callers: []string{"app/task_cancel_commands.go:*App.taskCancelRequest", "app/task_cancel_commands.go:*App.taskCancelGuard", "app/read_lifecycle.go:*App.readLifecycleGuard"}},
 	"supersedeNavigation": {receiver: "App", callers: []string{"app/history_read_commands.go:*App.applyMainHistory", "app/navigator_recent_typed.go:*App.rebuildRecentTypedPage"}},
 	"avatarReadSlot":      {receiver: "page", callers: []string{"app/task_cancel_commands.go:*page.jobRefs"}},
 	"chooserSlot": {receiver: "App", callers: []string{

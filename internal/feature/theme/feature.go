@@ -81,7 +81,7 @@ func Feature() feature.Feature[Host] {
 			}, prepareEdit),
 			feature.NewCommand(feature.Definition{
 				ID: "theme.draft", Title: "编辑主题草稿", Action: "theme-draft", Parameters: []feature.Parameter{
-					{Name: "fields", Title: "表单草稿", Type: "object[]", Required: true, Fields: []feature.Parameter{required(text("name", "字段")), required(text("value", "草稿值"))}},
+					{Name: "fields", Title: "表单草稿", Type: "object[]", Required: true, Fields: []feature.Parameter{required(text("name", "字段")), feature.DraftValue()}},
 					text("role", "颜色角色"), text("projectionToken", "草稿版本"),
 				},
 				Admission: feature.AdmitResolved, Availability: typeable, State: stateContract, Result: feature.ResultTheme,

@@ -259,9 +259,9 @@ func TestResolveRejectsUnverifiedAndCrossSourceInputs(t *testing.T) {
 	rejected(t, h, "thread.create", r, "上下文")
 	r.Anchor = collaboration.Anchor{Kind: "commit", OID: "unseen"}
 	rejected(t, h, "thread.create", r, "内容已变化")
-	h.access.CLIPublication = true
+	h.access.publication = &verifiedPublication{"todo.create", r, r}
 	rejected(t, h, "todo.create", r, "后台协作")
-	h.access.CLIPublication = false
+	h.access.publication = nil
 	h.page.Kind, h.page.Notes = pagekind.History, State{}
 	for _, kind := range []string{"split", "select", "filter", "tag", "branch", "new", "find-mode", "find-query", "find-move", "scroll"} {
 		if _, err := Resolve(h, "collaboration.view", collaboration.Request{Kind: kind}); err == nil {
@@ -287,6 +287,10 @@ func TestManagementChangesRequireCurrentTargetAndRevision(t *testing.T) {
 	if id == "" || created.secret == "" || h.access.Store.Snapshot().Grants[id].Name != "Client" {
 		t.Fatal("incomplete creation")
 	}
+	h.access.Destination = "grants"
+	rejected(t, h, "collaboration.management", collaboration.Request{Kind: "grants", Target: "missing"}, "客户端不存在")
+	h.access.Destination = "unknown"
+	rejected(t, h, "collaboration.management", collaboration.Request{Kind: "unknown", Target: id}, "无效协作管理页面")
 	h.access.Destination = "grants"
 	v := resolve(t, h, "collaboration.management", collaboration.Request{Kind: "grants", Target: id})
 	if v.AppliedWithoutPage(Management{}, Local{}).Management.Client() != id {

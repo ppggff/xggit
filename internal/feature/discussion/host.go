@@ -24,13 +24,11 @@ type Host interface {
 }
 
 type Environment struct {
-	Store                         *collaboration.Store
-	Catalog                       *repocatalog.Store
-	Failure, Destination          string
-	Actor                         *collaboration.Actor
-	StatusAllowed, CLIPublication bool
-	CLISourceRef, CLICompositeKey string
-	Local                         Local
+	Store                *collaboration.Store
+	Catalog              *repocatalog.Store
+	Failure, Destination string
+	Caller
+	Local Local
 }
 
 // Page holds read-only inputs from the target's workspace and file viewers.

@@ -181,7 +181,7 @@ func (w Window) UserSpecs(contract func() feature.CommandContract, disabled func
 	for _, e := range r.entries {
 		spec := feature.CommandSpec{ID: e.ID, Title: e.Name, Definition: feature.CommandDefinitionInfo{Contract: contract(), Version: 1, Kind: e.Kind, Origin: "user", Undo: feature.CommandUndoPolicy{Mode: "none"}}, Disabled: disabled(e.ID)}
 		if len(e.Issues) > 0 {
-			spec.Disabled = w.Text(e.Issues[0].Message)
+			spec.Disabled = w.IssueText(e.Issues[0].Message)
 		}
 		if e.Record != nil {
 			if e.Record.Undo == "group" {

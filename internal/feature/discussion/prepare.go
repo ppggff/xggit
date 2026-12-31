@@ -49,10 +49,12 @@ func Resolve(h Host, id string, r collaboration.Request) (*Change, error) {
 			return nil, fmt.Errorf("外部客户端不可操作用户页面、草稿或授权")
 		}
 	}
-	if access.CLIPublication {
-		r.CLISourceRef = access.CLISourceRef
-		r.CLICompositeKey = access.CLICompositeKey
-		return publication(access.Store, id, r, actor)
+	if access.publication != nil {
+		resolved, err := access.publication.restore(id, r)
+		if err != nil {
+			return nil, err
+		}
+		return publication(access.Store, id, resolved, actor)
 	}
 	if r.CLICompositeKey != "" || access.Actor != nil && r.MarkNumber != 0 {
 		return nil, fmt.Errorf("组合来源缺少已核验的入口")

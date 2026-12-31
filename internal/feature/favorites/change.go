@@ -32,7 +32,7 @@ func Feature() feature.Feature[Host] {
 		Name: "favorites", Inverses: []feature.Inverse{Inverse{}}, Policies: []feature.UndoPolicy{{ID: undoFavorite, Kinds: []string{"favorite"}, Condition: "收藏成员实际变化后；移动顺序不产生此撤销项"}},
 		Commands: []feature.Command[Host]{
 			feature.NewCommand(feature.Definition{
-				ID: "favorite.set", Exports: feature.RepositoryExports(), Title: "设置对象收藏", Action: "favorite",
+				ID: "favorite.set", Sequence: feature.Grouped, Exports: feature.RepositoryExports(), Title: "设置对象收藏", Action: "favorite",
 				Parameters: []feature.Parameter{kind, target, path, text("name", "显示名称", false), {Name: "enabled", Title: "收藏", Type: "boolean", Required: true}, repository},
 				Needs:      feature.NeedsRepository, Uncovered: true, Admission: feature.AdmitResolved, Availability: feature.AvailableBase,
 				State: feature.StateRepositoryPreferences, Result: feature.ResultPreferences, Undo: undoFavorite,

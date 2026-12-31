@@ -115,7 +115,7 @@ func (a *App) commandJobRefs() []commandJobRef {
 }
 
 func (a *App) commandJobFor(slot *cmdexec.Slot) (commandJobRef, bool) {
-	query := tasks.FindJob(func(ref commandJobRef) bool { return ref.job == slot })
+	query := tasks.FindSlot(slot, func(ref commandJobRef) *cmdexec.Slot { return ref.job })
 	a.scanCommandJobs(&query)
 	return query.Match()
 }
@@ -137,6 +137,15 @@ func (a *App) taskCancelRequest(ref commandJobRef) *UICommandRequest {
 	if ref.job == nil || !ref.job.Busy {
 		return nil
 	}
+	// A control with just a slot needs a live owner only for a busy job.
+	// A full status projection already has that same owner's job reference.
+	if ref.name == "" {
+		live, known := a.commandJobFor(ref.job)
+		if !known {
+			return nil
+		}
+		ref = live
+	}
 	if ref.owner == nil && ref.page == nil {
 		if args, ok := logs.Cancellation(a.logsHost(), ref.job); ok {
 			return &UICommandRequest{Version: UICommandSchema, ID: "diagnostics.cancel", Arguments: cmdexec.EncodeArgs(args)}
@@ -146,10 +155,7 @@ func (a *App) taskCancelRequest(ref commandJobRef) *UICommandRequest {
 }
 
 func (a *App) jobCancelRequest(j *cmdexec.Slot) *UICommandRequest {
-	if ref, ok := a.commandJobFor(j); ok {
-		return a.taskCancelRequest(ref)
-	}
-	return nil
+	return a.taskCancelRequest(commandJobRef{job: j})
 }
 
 func (a *App) cancelTaskFromUI(request *UICommandRequest) {

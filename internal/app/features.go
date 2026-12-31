@@ -86,7 +86,7 @@ func registeredFeatures() []registeredFeature {
 		bindFeature(history.Feature(), func(t availabilityContext) history.Host {
 			return &historyHost{featureHost: featureHost{t.App}, owner: t.owner, page: t.page, source: t.source, present: t.present}
 		}),
-		bindFeature(discussion.Feature(), func(t availabilityContext) discussion.Host { return &discussionHost{featureHost: featureHost{t.App}} }),
+		bindFeature(discussion.Feature(), discussionCommandHost),
 		bindFeature(detail.Feature(), func(t availabilityContext) detail.Host { return &detailHost{pageHost: t.pageHost()} }),
 		bindFeature(body.Feature(), func(t availabilityContext) body.Host { return &bodyHost{pageHost: t.pageHost()} }),
 		bindFeature(files.Feature(), func(t availabilityContext) files.Host { return t.filesHost() }),

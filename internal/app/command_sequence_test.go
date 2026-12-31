@@ -382,7 +382,7 @@ func TestSequenceUserFormAndRunButtonUseSameDispatcher(t *testing.T) {
 }
 func TestSequenceRejectsUnsupportedAndInvalidInputWithoutAdmission(t *testing.T) {
 	a, _, _ := definitionFixture(t)
-	root := saveSequence(t, a, `{"name":"unsupported","steps":[{"command":"app.restart"}]}`)
+	root := loadUnsupportedSequence(t, a)
 	before := a.commands.Len()
 	result := a.ExecuteUICommand(a.pageCommandRequest(root, `{}`))
 	if result.Status != "rejected" || a.commands.Len() != before || !strings.Contains(result.Error.Message, "组合") {

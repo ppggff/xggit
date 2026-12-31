@@ -147,7 +147,7 @@ func (a *App) executeSequenceLeaf(r *commandSequenceRun, step sequence.Leaf) cmd
 	}
 
 	if err == nil {
-		err = sequence.CheckGroup(r.groupOwner, owner, values, def.form.checkGroup)
+		err = sequence.CheckGroup(r.groupOwner, owner, values, def.group.Resolved)
 	}
 	if err != nil {
 		return cmdexec.Result{RequestID: operation.Token(), CommandID: step.Command, Status: "rejected", Error: &cmdkernel.Error{Code: "context_changed", Message: a.tr(err.Error())}}

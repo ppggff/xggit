@@ -10,6 +10,7 @@ import (
 )
 
 type commandDefinition struct {
+	group           feature.GroupCondition
 	bindingRule     commandschema.BindingRule
 	exports         feature.Exports
 	navigationWords string

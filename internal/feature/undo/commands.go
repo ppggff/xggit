@@ -39,8 +39,8 @@ func Feature() feature.Feature[Host] {
 			{ID: availableRedo, Windowless: true, Unavailable: func(h Host, _ feature.Question) string { return h.Blocked(true) }},
 		},
 		Commands: []feature.Command[Host]{
-			feature.NewCommand(feature.Definition{ID: "history.undo", Title: "撤销", Action: "undo", Parameters: []feature.Parameter{token}, Needs: feature.NeedsRepository, FrontOnly: true, Admission: feature.AdmitForeground, Availability: availableUndo, State: stateUndo, Result: feature.ResultUndo, Async: true, ApplicationControl: true}, prepareUndo),
-			feature.NewCommand(feature.Definition{ID: "history.redo", Title: "重做", Action: "redo", Parameters: []feature.Parameter{token}, Needs: feature.NeedsRepository, FrontOnly: true, Admission: feature.AdmitForeground, Availability: availableRedo, State: stateUndo, Result: feature.ResultUndo, Async: true, ApplicationControl: true}, prepareRedo),
+			feature.NewCommand(feature.Definition{ID: "history.undo", Sequence: feature.Standalone, Title: "撤销", Action: "undo", Parameters: []feature.Parameter{token}, Needs: feature.NeedsRepository, FrontOnly: true, Admission: feature.AdmitForeground, Availability: availableUndo, State: stateUndo, Result: feature.ResultUndo, Async: true, ApplicationControl: true}, prepareUndo),
+			feature.NewCommand(feature.Definition{ID: "history.redo", Sequence: feature.Standalone, Title: "重做", Action: "redo", Parameters: []feature.Parameter{token}, Needs: feature.NeedsRepository, FrontOnly: true, Admission: feature.AdmitForeground, Availability: availableRedo, State: stateUndo, Result: feature.ResultUndo, Async: true, ApplicationControl: true}, prepareRedo),
 		},
 	}
 }

@@ -51,10 +51,9 @@ func historyForms(add addForm) {
 		},
 	})
 	add("history.scope", commandForm{
-		page:       palette.PageRequired,
-		reversible: true,
-		visible:    palette.When(palette.ByMode(history.ScopeField)),
-		normalize:  history.NormalizeScope,
+		page:      palette.PageRequired,
+		visible:   palette.When(palette.ByMode(history.ScopeField)),
+		normalize: history.NormalizeScope,
 		initial: func(a *App, id string, v map[string]string) {
 			s := a.current()
 			if s == nil {
@@ -69,10 +68,9 @@ func historyForms(add addForm) {
 			}
 		})),
 	})
-	add.share(commandForm{reversible: true}, "history.filter.add", "history.filters.clear")
+
 	add("history.condition.remove", commandForm{
-		reversible: true,
-		initial:    fixedFields(map[string]string{"target": "all"}),
+		initial: fixedFields(map[string]string{"target": "all"}),
 	})
 	add("history.fold", commandForm{
 		visible: palette.When(palette.ByMode(history.FoldField)),
@@ -87,10 +85,9 @@ func historyForms(add addForm) {
 		})),
 	})
 	add("history.search", commandForm{
-		reversible: true,
-		checkGroup: history.CheckReversibleSearch,
-		visible:    palette.When(history.SearchField),
-		initial:    withFormPage(func(p *page, v map[string]string) { search.InitialKind(v, p.Kind()) }),
+
+		visible: palette.When(history.SearchField),
+		initial: withFormPage(func(p *page, v map[string]string) { search.InitialKind(v, p.Kind()) }),
 	})
 	add("history.find", commandForm{rebuildOnly: true, visible: palette.When(history.FindField)})
 	add("file.history.configure", commandForm{

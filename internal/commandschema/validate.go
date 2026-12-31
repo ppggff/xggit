@@ -7,6 +7,7 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf8"
+	"xggit/internal/commandjson"
 )
 
 // Spec is an owned description of an installed command. It carries no execution
@@ -18,15 +19,17 @@ type Spec struct {
 	ImplicitPage bool
 	Standalone   bool
 	Reversible   bool
+	Group        GroupCondition
 	Outputs      Outputs
 	Refine       BindingRule `json:"-"`
 }
 
-// Registry looks up only the schemas actually referenced by a definition.
-// Walking a transitive dependency needs membership alone.
+// Registry exposes only immutable declarations and the configured group limit.
+// No dynamic target, permissions or task status become part of the plan.
 type Registry struct {
-	Lookup func(string) (Spec, bool)
-	Exists func(string) bool
+	Lookup     func(string) (Spec, bool)
+	Exists     func(string) bool
+	GroupLimit int
 }
 
 func validName(s string) bool {
@@ -71,9 +74,8 @@ func ValidateShortcut(d *Definition, catalog map[string]*Definition) []Issue {
 	return nil
 }
 
-func (r Registry) Validate(d *Definition, catalog map[string]*Definition) []Issue {
-	// Inspect only the schemas referenced by this definition. Transitive
-	// dependency checks below only need registry membership.
+func (r Registry) validateSteps(d *Definition, catalog map[string]*Definition, schemas map[string]stepSchema) []Issue {
+	// The same call-local schema cache is shared by all dependencies.
 	issues := ValidateShortcut(d, catalog)
 	if d.Undo != "" && d.Undo != "group" {
 		issues = append(issues, Issue{"undo", "撤销方式只能为空或 group"})
@@ -113,16 +115,12 @@ func (r Registry) Validate(d *Definition, catalog map[string]*Definition) []Issu
 		}
 		inputs[p.Name] = p
 	}
-	// Share a detached schema only within this validation. Each step has
-	// its own arguments, bindings, and required-field checks.
-	type stepSchema struct {
-		Spec
-		allowed map[string]Parameter
-		valid   bool
-	}
-	schemas := map[string]stepSchema{}
+	// Steps share parameter declarations but never argument values.
 	seen := map[string]Outputs{}
 	for i, s := range d.Steps {
+		if i >= Steps {
+			break
+		}
 		where := fmt.Sprintf("steps[%d]", i+1)
 		if !Identity(s.ID, 80) || seen[s.ID] != 0 {
 			add(where, "步骤身份无效或重复")
@@ -130,42 +128,52 @@ func (r Registry) Validate(d *Definition, catalog map[string]*Definition) []Issu
 		schema, known := schemas[s.Command]
 		if !known {
 			schema.Spec, schema.valid = r.schema(s.Command, catalog)
-			if len(schema.Parameters) > 0 {
-				schema.allowed = make(map[string]Parameter, len(schema.Parameters))
-				for _, p := range schema.Parameters {
-					schema.allowed[p.Name] = p
-				}
+		}
+		if len(s.Bindings) > 0 && len(schema.Parameters) > 0 && schema.allowed == nil {
+			schema.allowed = make(map[string]Parameter, len(schema.Parameters))
+			for _, p := range schema.Parameters {
+				schema.allowed[p.Name] = p
 			}
-			if len(d.Steps) > 1 && len(schemas) < Steps {
-				schemas[s.Command] = schema
-			}
+			known = false
+		}
+		if !known && schemas != nil {
+			schemas[s.Command] = schema
 		}
 		if !schema.valid {
 			add(where, "引用命令不存在、已归档或不可用")
 		} else if s.Version != schema.Version {
 			add(where, "引用命令版本不兼容")
 		}
+		if schema.Standalone {
+			add(where, "此命令暂不支持组合执行："+s.Command)
+		}
 		var literals map[string]json.RawMessage
-		if len(s.Arguments) > LiteralBytes || json.Unmarshal(s.Arguments, &literals) != nil || literals == nil {
+		if len(s.Arguments) > LiteralBytes {
 			add(where, "参数需要不超过 4096 字节的 JSON 对象")
-			literals = map[string]json.RawMessage{}
+		} else if len(s.Arguments) != 2 || s.Arguments[0] != '{' || s.Arguments[1] != '}' {
+			var err error
+			literals, err = commandjson.Object(s.Arguments)
+			if err != nil {
+				add(where, err.Error())
+			}
+		}
+		if k, ok := unknownField(schema.Parameters, literals); ok {
+			add(where, "未知参数："+k)
+		}
+		for _, p := range schema.Parameters {
+			if v := literals[p.Name]; v != nil {
+				if e := LiteralValue(p, v); e != nil {
+					add(where, p.Name+"："+e.Error())
+				}
+			}
 		}
 		supplied := map[string]bool{}
-		for k, v := range literals {
-			p, exists := schema.allowed[k]
-			if !exists {
-				add(where, "未知参数："+k)
-			} else if e := LiteralValue(p, v); e != nil {
-				add(where, k+"："+e.Error())
-			}
-			supplied[k] = true
-		}
 		if len(s.Bindings) > Bindings {
 			add(where, "每步绑定超过 16 项")
 		}
 		for _, b := range s.Bindings {
 			target, exists := schema.allowed[b.Argument]
-			if !exists || supplied[b.Argument] {
+			if !exists || literals[b.Argument] != nil || supplied[b.Argument] {
 				add(where, "绑定参数不存在或与固定值/其它绑定重复")
 			}
 			supplied[b.Argument] = true
@@ -210,64 +218,11 @@ func (r Registry) Validate(d *Definition, catalog map[string]*Definition) []Issu
 			}
 		}
 		for _, p := range schema.Parameters {
-			if p.Required && !supplied[p.Name] && !(p.Name == "page" && schema.ImplicitPage) {
+			if p.Required && literals[p.Name] == nil && !supplied[p.Name] && !(p.Name == "page" && schema.ImplicitPage) {
 				add(where, "缺少参数："+p.Name)
 			}
 		}
 		seen[s.ID] = schema.Outputs | Envelope
 	}
-	// Validate dependencies in the same immutable candidate catalog. Expanded
-	// leaves/depth are bounded even when many references point to the same item.
-	visiting := map[string]bool{}
-	leaves := 0
-	nodes := 0
-	var walk func(*Definition, int)
-	walk = func(v *Definition, depth int) {
-		nodes++
-		if nodes > 256 || leaves > expandedSteps {
-			add("dependencies", "展开后步骤超过预算")
-			return
-		}
-		if depth > Depth {
-			add("dependencies", "引用深度超过 8 层")
-			return
-		}
-		if visiting[v.ID] {
-			add("dependencies", "定义引用存在循环")
-			return
-		}
-		visiting[v.ID] = true
-		for _, s := range v.Steps {
-			if nodes > 256 || leaves > expandedSteps {
-				break
-			}
-			if child := catalog[s.Command]; child != nil && !child.Archived {
-				if !visiting[child.ID] {
-					childIssues := validateShape(child)
-					if childIssues != "" {
-						add("dependencies", childIssues)
-					}
-				}
-				walk(child, depth+1)
-			} else if r.Exists(s.Command) {
-				leaves++
-				if leaves > expandedSteps {
-					add("dependencies", "展开后步骤超过 64 项")
-					break
-				}
-			}
-		}
-		delete(visiting, v.ID)
-	}
-	walk(d, 1)
 	return issues
-}
-
-// Shape check is deliberately nonrecursive; the catalog validator below checks
-// each dependency's arguments separately and propagates invalid dependencies.
-func validateShape(d *Definition) string {
-	if d.Version != Version || d.Kind != "preset" && d.Kind != "composite" || len(d.Steps) == 0 || len(d.Steps) > Steps {
-		return "引用定义的格式无效"
-	}
-	return ""
 }

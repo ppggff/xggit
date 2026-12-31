@@ -93,6 +93,7 @@ func registerCommands(definitions []commandDefinition) (commandRegistry, error) 
 		if argumentType == nil {
 			return commandRegistry{}, fmt.Errorf("missing argument type: %s", d.ID)
 		}
+		d = cloneCommandDefinition(d)
 		if err := feature.ValidateParameters(d.Parameters, argumentType); err != nil {
 			return commandRegistry{}, fmt.Errorf("%s: %w", d.ID, err)
 		}
@@ -109,7 +110,6 @@ func registerCommands(definitions []commandDefinition) (commandRegistry, error) 
 			return commandRegistry{}, fmt.Errorf("async command lacks task capability: %s", d.ID)
 		}
 		d.formalRoute = formalCommandRoutes[d.handler]
-		d = cloneCommandDefinition(d)
 		d.Undoable = commandDefinitionInfo(d).Undo.Mode == "state"
 		r.byID[d.ID] = len(r.definitions)
 		r.definitions = append(r.definitions, d)
@@ -148,8 +148,8 @@ func findCommand(id string) (commandDefinition, bool) {
 
 // domainArguments also indicates whether nested fields must be checked
 // before resolving the target (as in a directory expansion request).
-func (d commandDefinition) domainArguments() (reflect.Type, bool) {
-	return d.formalRoute.arguments, d.formalRoute.checkTypes
+func (d commandDefinition) domainArguments() (reflect.Type, bool, string) {
+	return d.formalRoute.arguments, d.formalRoute.checkTypes, d.formalRoute.argumentError
 }
 
 // A summary has only the values needed by a list, a suggestion or an

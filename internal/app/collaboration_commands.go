@@ -21,12 +21,6 @@ type collaborationRuntime struct {
 	local  discussion.Local
 	store  *collaboration.Store
 	err    string
-
-	actor           *collaboration.Actor
-	statusAllowed   bool
-	cliPublication  bool
-	cliSourceRef    string
-	cliCompositeKey string
 }
 type collaborationIntent struct {
 	change *discussion.Change
@@ -179,14 +173,6 @@ func (r *collaborationRuntime) snapshot() collaboration.State {
 		r.cached = r.store.Snapshot()
 	}
 	return r.cached
-}
-
-// Only the admitted CLI command carries these local publication details.
-func (a *App) beginTodoPublication(actor *collaboration.Actor, sourceRef, key string) {
-	a.collaboration.actor, a.collaboration.cliPublication, a.collaboration.cliSourceRef, a.collaboration.cliCompositeKey = actor, true, sourceRef, key
-}
-func (a *App) endTodoPublication() {
-	a.collaboration.actor, a.collaboration.cliPublication, a.collaboration.cliSourceRef, a.collaboration.cliCompositeKey = nil, false, "", ""
 }
 
 // The reader receives just the patch, never the store or its cached maps.

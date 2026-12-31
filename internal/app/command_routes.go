@@ -16,13 +16,14 @@ import (
 // publication implementation. Only registration can select a route; none is a
 // catch-all executor. A preparation can start and apply its own execution once.
 type commandRoute struct {
-	arguments  reflect.Type // Concrete request type from the owning feature.
-	id         string
-	result     feature.ResultID
-	prepare    func(*App, UICommandRequest, commandInput) (*preparedCommand, error)
-	query      func(*App, UIStateSnapshot, commandInput) (any, *cmdkernel.Error)
-	candidate  bool
-	checkTypes bool
+	arguments     reflect.Type // Concrete request type from the owning feature.
+	id            string
+	result        feature.ResultID
+	prepare       func(*App, UICommandRequest, commandInput) (*preparedCommand, error)
+	argumentError string
+	query         func(*App, UIStateSnapshot, commandInput, *commandCapture) (any, *cmdkernel.Error)
+	candidate     bool
+	checkTypes    bool
 }
 type commandInvocation struct {
 	owner              *session

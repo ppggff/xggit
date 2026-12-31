@@ -15,6 +15,7 @@ type Admission struct {
 	Live, Capacity int
 	Registry       func() commandschema.Registry
 	Lookup         func(string) *commandschema.Definition
+	Problem        func(string) string
 }
 type Prepared struct {
 	plan   *Plan
@@ -39,6 +40,14 @@ func (a Admission) Disabled(id string, text, issue func(string) string) string {
 	if reason := a.blocked(); reason != "" {
 		return text(reason)
 	}
+	// Installed entries were checked together against this catalog revision.
+	// Listing a form should not copy or recompile its entire dependency tree.
+	if a.Problem != nil {
+		if problem := a.Problem(id); problem != "" {
+			return issue(problem)
+		}
+		return ""
+	}
 	if _, err := a.freeze(id); err != nil {
 		return issue(err.Error())
 	}
@@ -48,6 +57,11 @@ func (a Admission) Prepare(id string, raw json.RawMessage) (Prepared, *cmdkernel
 	if reason := a.blocked(); reason != "" {
 		return Prepared{}, &cmdkernel.Error{Code: "unavailable", Message: reason}
 	}
+	if a.Problem != nil {
+		if problem := a.Problem(id); problem != "" {
+			return Prepared{}, &cmdkernel.Error{Code: "unavailable", Message: problem}
+		}
+	}
 	plan, err := a.freeze(id)
 	if err != nil {
 		return Prepared{}, &cmdkernel.Error{Code: "unavailable", Message: err.Error()}
@@ -55,6 +69,9 @@ func (a Admission) Prepare(id string, raw json.RawMessage) (Prepared, *cmdkernel
 	// Freeze checks every leaf of a reversible plan before any input is used.
 	root := plan.Definition(id)
 	inputs, err := Inputs(root, raw)
+	if err == nil {
+		err = plan.compiled.CheckInputs(inputs)
+	}
 	if err != nil {
 		return Prepared{}, &cmdkernel.Error{Code: "invalid_arguments", Message: err.Error()}
 	}

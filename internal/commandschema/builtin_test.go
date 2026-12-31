@@ -35,7 +35,7 @@ func TestBuiltinInputsKeepThePublicValidationOrder(t *testing.T) {
 	for _, tc := range []struct{ kind, raw, reason string }{
 		{"string", `null`, "参数不能为 null：p"}, {"string", `false`, "参数需要文字：p"}, {"string", `" "`, "参数不能为空：p"}, {"string", `"b"`, "参数值无效：p"}, {"string", `"a"`, ""},
 		{"object", `[]`, "参数需要对象：p"}, {"object", `{}`, ""}, {"object[]", `[false]`, "数组项需要对象：p"}, {"object[]", `[null]`, "数组项不能为 null：p"},
-		{"object[]", `[{"unknown":true}]`, ""}, {"string[]", `true`, "参数需要 JSON 数组：p"}, {"string[]", `[false]`, "数组项需要文字：p"}, {"string[]", `[null]`, "数组项不能为 null：p"}, {"string[]", `[""]`, ""},
+		{"object[]", `[{"unknown":true}]`, "命令参数类型无效"}, {"string[]", `true`, "参数需要 JSON 数组：p"}, {"string[]", `[false]`, "数组项需要文字：p"}, {"string[]", `[null]`, "数组项不能为 null：p"}, {"string[]", `[""]`, ""},
 	} {
 		p := Parameter{Name: "p", Type: tc.kind, Required: true}
 		if p.Type == "string" {
@@ -69,7 +69,7 @@ func TestBuiltinInputsKeepThePublicValidationOrder(t *testing.T) {
 			t.Error(raw, err)
 		}
 	}
-	if v, err := SubmittedFields([]byte(`{"s":" ","s":"b"}`), p, -1); err != nil || string(v["s"]) != `"b"` {
+	if v, err := SubmittedFields([]byte(`{"s":" ","s":"b"}`), p, -1); err == nil || v != nil || err.Error() != "重复的 JSON 字段：s" {
 		t.Error(v, err)
 	}
 }

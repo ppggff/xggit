@@ -12,7 +12,16 @@ import (
 	"xggit/internal/pagekind"
 )
 
+func discussionCommandHost(t availabilityContext) discussion.Host {
+	h := &discussionHost{featureHost: featureHost{t.App}}
+	if t.capture != nil && t.capture.caller != nil {
+		h.caller = *t.capture.caller
+	}
+	return h
+}
+
 type discussionHost struct {
+	caller discussion.Caller
 	featureHost
 	owner *session
 	page  *page
@@ -21,7 +30,7 @@ type discussionHost struct {
 func (h *discussionHost) Resources() discussion.Environment {
 	a := h.a
 	c := &a.collaboration
-	return discussion.Environment{Store: c.store, Catalog: a.catalog.Store(), Failure: c.err, Destination: a.managementDestination(), Actor: c.actor, StatusAllowed: c.statusAllowed, CLIPublication: c.cliPublication, CLISourceRef: c.cliSourceRef, CLICompositeKey: c.cliCompositeKey, Local: c.local}
+	return discussion.Environment{Store: c.store, Catalog: a.catalog.Store(), Failure: c.err, Destination: a.managementDestination(), Caller: h.caller, Local: c.local}
 }
 func (h *discussionHost) Page(command string, r collaboration.Request) (discussion.Page, error) {
 	s, p, err := h.a.collaborationOwner(r.Repository, r.Page)
@@ -53,7 +62,7 @@ func (h *discussionHost) Lookup(id string, r collaboration.Request) discussion.O
 	if err != nil || a.collaboration.store == nil {
 		return discussion.Observation{}
 	}
-	return discussion.Observe(a.collaboration.store, a.collaborationSpace(owner), a.collaboration.actor != nil, id, r.Target)
+	return discussion.Observe(a.collaboration.store, a.collaborationSpace(owner), h.caller.Actor != nil, id, r.Target)
 }
 func (h *discussionHost) FindHits(v discussion.List) discussion.Matches {
 	projection, indexKey := h.a.todoFindProjection(h.owner, h.page, v)

@@ -60,7 +60,7 @@ func Feature() feature.Feature[Host] {
 				Result:           feature.ResultCatalog,
 			}, editRepository),
 			feature.NewCommand(feature.Definition{
-				ID: "catalog.activate", Exports: feature.PageExports(),
+				ID: "catalog.activate", Sequence: feature.Standalone, Exports: feature.PageExports(),
 				Title:            "打开仓库条目",
 				Action:           "catalog",
 				Parameters:       []feature.Parameter{{Name: "repository", Title: "仓库条目 ID", Type: "string", Required: true}, {Name: "projectionToken", Title: "管理面板版本", Type: "string"}},

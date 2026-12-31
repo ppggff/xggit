@@ -73,28 +73,6 @@ func validateDefinitionCatalog(entries []Entry, reg commandschema.Registry) []En
 			entries[i].Issues = reg.Validate(entries[i].Record, catalog)
 		}
 	}
-	for pass := 0; pass < len(entries); pass++ {
-		invalid := map[string]bool{}
-		for _, e := range entries {
-			invalid[e.ID] = len(e.Issues) > 0 || e.Record == nil || e.Record.Archived
-		}
-		changed := false
-		for i := range entries {
-			if entries[i].Record == nil || len(entries[i].Issues) > 0 {
-				continue
-			}
-			for _, s := range entries[i].Record.Steps {
-				if invalid[s.Command] {
-					entries[i].Issues = []commandschema.Issue{{Location: "dependencies", Message: "引用定义不可用，请先修正依赖"}}
-					changed = true
-					break
-				}
-			}
-		}
-		if !changed {
-			break
-		}
-	}
 	return withOperands(entries, catalog)
 }
 
@@ -210,6 +188,22 @@ func (b Book) Entry(id string) *Entry {
 	x := e.clone()
 	return &x
 }
+
+// Problem reads only the validation result of the current saved catalog.
+func (b Book) Problem(id string) string {
+	e := b.entry(id)
+	if e == nil {
+		return "用户定义不可运行，请先校验已保存定义"
+	}
+	if len(e.Issues) > 0 {
+		return e.Issues[0].Message
+	}
+	if e.Record == nil || e.Record.Archived {
+		return "定义已归档"
+	}
+	return ""
+}
+
 func (b Book) Ready(id string) *commandschema.Definition {
 	e := b.entry(id)
 	if e == nil || e.Record == nil || e.Record.Archived || len(e.Issues) > 0 {

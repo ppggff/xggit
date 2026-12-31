@@ -104,9 +104,11 @@ func TestDependencyRevisionsAndBudget(t *testing.T) {
 	if err != nil || count != 1 || plan.Leaves(a.ID) != 4 || plan.Count() != 4 {
 		t.Fatal(count, err, plan)
 	}
-	if e := plan.Reversible(commandschema.Registry{Lookup: func(string) (commandschema.Spec, bool) { return commandschema.Spec{Reversible: true}, false }}, 4); e == nil {
+	a.Undo = "group"
+	if _, err := Freeze(a.ID, commandschema.Registry{Lookup: func(string) (commandschema.Spec, bool) { return commandschema.Spec{Reversible: true}, false }, Exists: reg.Exists}, lookup, 4); err == nil {
 		t.Fatal("unknown command")
 	}
+	a.Undo = ""
 	a.Steps[0].Version = 9
 	if _, err := Freeze(a.ID, reg, lookup, 2); err == nil || !strings.Contains(err.Error(), "引用命令版本不兼容") {
 		t.Fatal(err)

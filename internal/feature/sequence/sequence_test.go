@@ -32,7 +32,7 @@ func TestFrozenDefinitionsAndDerivedEligibility(t *testing.T) {
 	}
 	spec.Standalone = false
 	root.Undo = "group"
-	if _, err := freeze(1); err == nil || err.Error() != "可逆组合最多 50 个步骤" {
+	if _, err := freeze(1); err == nil || err.Error() != "可逆组合最多 1 个步骤" {
 		t.Fatal(err)
 	}
 	if _, err := freeze(2); err == nil || err.Error() != "此步骤不支持组合撤销："+leaf {

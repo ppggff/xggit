@@ -37,8 +37,7 @@ func navigationForms(add addForm) {
 	})
 	add.share(commandForm{page: palette.NoPage}, "navigation.back", "navigation.forward")
 	add("navigation.recent.open", commandForm{
-		page:       palette.NoPage,
-		standalone: true,
+		page: palette.NoPage,
 		label: func(a *App, value string) string {
 			return navigator.RecentLabel(a.prefs.NavigatorRecent, value, func(k pagekind.Kind, title string) string {
 				return a.pageTitle(pageProjection(nil, pages.State{}.WithKind(k).WithTitle(title)))
@@ -128,10 +127,9 @@ func sidebarForms(add addForm) {
 		})),
 	})
 	add("favorite.set", commandForm{
-		reversible: true,
-		visible:    palette.When(favorites.Asks),
-		defaults:   favoriteFields,
-		suggest:    offer("target", ranked(favoriteTargets(true))).For("path", favoritePaths),
+		visible:  palette.When(favorites.Asks),
+		defaults: favoriteFields,
+		suggest:  offer("target", ranked(favoriteTargets(true))).For("path", favoritePaths),
 	})
 	add("favorite.move", commandForm{
 		visible:  palette.When(favorites.Asks),
@@ -153,15 +151,13 @@ func pageForms(add addForm) {
 	})
 
 	add("repo.open", commandForm{
-		standalone: true,
-		initial:    fixedFields(map[string]string{"path": ""}),
+		initial: fixedFields(map[string]string{"path": ""}),
 		suggest: offer("path", ranked(func(a *App, out *palette.Suggestions) {
 			out.Add(a.prefs.RecentRepos...)
 		})),
 	})
 	add("repo.ssh.open", commandForm{
-		standalone: true,
-		defaults:   func(a *App, id string, v map[string]string) { v["path"] = a.connections.State.Form().Path },
+		defaults: func(a *App, id string, v map[string]string) { v["path"] = a.connections.State.Form().Path },
 	})
 	add.share(commandForm{defaults: activeRepository, suggest: offer("repository", repositories)},
 		"repo.activate", "page.activate",
@@ -173,7 +169,6 @@ func pageForms(add addForm) {
 	})
 	add("page.close", commandForm{
 		navigatorDirect: true,
-		reversible:      true,
 		defaults:        activeRepository,
 		suggest:         offer("repository", repositories),
 	})
@@ -181,8 +176,7 @@ func pageForms(add addForm) {
 	add.share(commandForm{navigatorDirect: true}, "page.refresh", "page.query.retry")
 	add("page.top", commandForm{rebuildOnly: true})
 	add("worktree.activate", commandForm{
-		page:       palette.NoPage,
-		standalone: true,
+		page: palette.NoPage,
 		initial: func(a *App, id string, v map[string]string) {
 			if s := a.current(); s != nil {
 				v["path"] = s.repo.Path
@@ -239,7 +233,7 @@ func catalogForms(add addForm) {
 		"catalog.draft", "catalog.add", "catalog.close",
 		"catalog.remove", "catalog.restore", "catalog.section",
 	)
-	add("catalog.activate", commandForm{standalone: true, defaults: entryFields})
+	add("catalog.activate", commandForm{defaults: entryFields})
 	add("catalog.edit", commandForm{
 		visible:      palette.When(catalog.EditField),
 		extraChoice:  catalog.EditChoice,

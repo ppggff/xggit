@@ -54,7 +54,8 @@ func TestCommandUsabilitySavedDraftAndShortcutProjection(t *testing.T) {
 }
 func TestCommandUsabilityUnavailableReasonAndCurrentLanguage(t *testing.T) {
 	a, _, _ := definitionFixture(t)
-	id := saveSequence(t, a, `{"name":"Restart","steps":[{"command":"app.restart"}]}`)
+	id := loadUnsupportedSequence(t, a)
+	auxiliaryRun(t, a, "commands.definition.edit", formExample{Target: id, Mode: "edit"})
 	d, _ := a.formDefinition(id)
 	reason := a.commandFormDisabled(d)
 	if !strings.Contains(reason, "不支持组合执行") {
@@ -62,8 +63,15 @@ func TestCommandUsabilityUnavailableReasonAndCurrentLanguage(t *testing.T) {
 	}
 	tt := ui.NewTester(a.commandLibraryView, 1000, 700)
 	tt.Frame()
-	if _, ok := tt.Find(reason); !ok {
-		t.Fatal("editor does not expose reason")
+	draft := a.commandBook.Draft(id)
+	_, issues := a.checkDefinitionDraft(draft)
+	if len(issues) != 1 || issues[0].Location != "steps[1]" || a.commandWindow().IssueText(issues[0].Message) != reason {
+		t.Fatal(reason, issues)
+	}
+	source := palette.Source(draft)
+	line := 1 + strings.Count(source[:palette.DiagnosticOffset(source, issues[0])], "\n")
+	if _, ok := tt.Find(fmt.Sprintf(a.tr("第 %d 行：%s"), line, reason)); !ok || line <= 1 {
+		t.Fatal("editor does not identify the offending step", line, reason)
 	}
 	a.prefs.Language = "en"
 	a.refreshTheme()

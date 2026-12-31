@@ -163,3 +163,25 @@ type legacyWireSample struct {
 
 func (legacyWireSample) commandPayload()       {}
 func (v legacyWireSample) SendEmptyLine() bool { return v.Line == "" && v.Present["line"] }
+
+// Direct command admission may reject a bad row before the typed decoder.
+// Exercise the decoder too, including handoffs with a reusable destination.
+func TestFormFieldDecodeRequiresDistinctTextFieldsAndIsAtomic(t *testing.T) {
+	original := FormField{Name: "original", Value: "unsent"}
+	field := original
+	for _, tc := range []struct{ raw, why string }{
+		{`[1]`, "命令参数必须是对象"},
+		{`{"value":"draft"}`, "参数草稿需要 name 和 value"},
+		{`{"name":"a","value":"x","\u0076alue":"override"}`, "重复的 JSON 字段：value"},
+		{`{"name":false,"value":null}`, "参数草稿需要文字：name"},
+		{`{"name":"edited","value":null}`, "参数草稿需要文字：value"},
+		{`{"name":"edited","value":3}`, "参数草稿需要文字：value"},
+	} {
+		if err := json.Unmarshal([]byte(tc.raw), &field); err == nil || err.Error() != tc.why || field != original {
+			t.Fatal(tc, err, field)
+		}
+	}
+	if err := json.Unmarshal([]byte(`{"value":"","name":"clear"}`), &field); err != nil || field != (FormField{Name: "clear"}) {
+		t.Fatal(field, err)
+	}
+}

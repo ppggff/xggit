@@ -96,8 +96,12 @@ func TestSequenceUndoGroupMixedAsyncCancelAndResume(t *testing.T) {
 func TestSequenceUndoGroupRejectsNonInverseAndIncompleteSeal(t *testing.T) {
 	a, p, _ := definitionFixture(t)
 	s := a.current()
-	bad := saveSequence(t, a, `{"name":"bad","undo":"group","steps":[{"command":"editor.configure","arguments":{"scope":"defaults","columns":"1"}}]}`)
-	if r := a.ExecuteUICommand(a.pageCommandRequest(bad, `{}`)); r.Status != "rejected" {
+	bad := createDefinition(t, a, "composite")
+	setDefinitionSource(t, a, bad.ID, `{"name":"bad","undo":"group","steps":[{"command":"editor.configure","arguments":{"scope":"defaults","columns":"1"}}]}`)
+	if _, issues := a.checkDefinitionDraft(a.commandBook.Draft(bad.ID)); len(issues) == 0 {
+		t.Fatal("noninverse definition enabled")
+	}
+	if r := a.ExecuteUICommand(a.pageCommandRequest(bad.ID, `{}`)); r.Status != "rejected" {
 		t.Fatal("noninverse group ran", r)
 	}
 	// Real completed prefix remains reversible on later validation failure.

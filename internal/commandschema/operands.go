@@ -20,6 +20,7 @@ func BindInputs[T any](step Step, inputs, arguments map[string]T) {
 type Operand struct {
 	Command string
 	fields  map[string]selector
+	step    int
 }
 
 type selector struct {
@@ -44,12 +45,16 @@ func (d *Definition) Operands(catalog map[string]*Definition) []Operand {
 		inputs[p.Name] = selector{text: p.Name, input: true}
 	}
 	var out []Operand
+	rootStep := 0
 	var walk func(*Definition, map[string]selector, int) bool
 	walk = func(def *Definition, in map[string]selector, depth int) bool {
 		if depth > Depth || len(def.Steps) == 0 {
 			return false
 		}
-		for _, step := range def.Steps {
+		for i, step := range def.Steps {
+			if depth == 1 {
+				rootStep = i + 1
+			}
 			var literals map[string]json.RawMessage
 			if json.Unmarshal(step.Arguments, &literals) != nil || literals == nil {
 				return false
@@ -71,7 +76,7 @@ func (d *Definition) Operands(catalog map[string]*Definition) []Operand {
 				if len(out) >= expandedSteps || UserID(step.Command) {
 					return false
 				}
-				out = append(out, Operand{Command: step.Command, fields: fields})
+				out = append(out, Operand{Command: step.Command, fields: fields, step: rootStep})
 			}
 		}
 		return true

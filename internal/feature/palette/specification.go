@@ -42,8 +42,8 @@ func FormDefinition(b Book, id string, builtin func(string) (feature.CommandSpec
 	}}, true
 }
 
-func Schema(d feature.CommandSpec, info feature.CommandDefinitionInfo, page, standalone, reversible bool) commandschema.Spec {
-	return commandschema.Spec{Outputs: d.StepOutputs, Title: d.Title, Parameters: d.Parameters, Version: info.Version, ImplicitPage: page, Standalone: standalone, Reversible: info.Kind == "query" || reversible}
+func Schema(d feature.CommandSpec, info feature.CommandDefinitionInfo, page bool) commandschema.Spec {
+	return commandschema.Spec{Outputs: d.StepOutputs, Title: d.Title, Parameters: d.Parameters, Version: info.Version, ImplicitPage: page, Standalone: d.Participation == feature.Standalone, Reversible: info.Kind == "query" || d.Participation == feature.Grouped}
 }
 
 func NeedsForm(parameters []feature.Parameter, direct, hideVersion, hideTask bool) bool {

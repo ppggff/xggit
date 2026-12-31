@@ -1,10 +1,8 @@
 package feature
 
 import (
-	"bytes"
 	"encoding/json"
 	"fmt"
-	"io"
 	"reflect"
 
 	"xggit/internal/cmdexec"
@@ -44,19 +42,12 @@ func ParseCommandInput(raw json.RawMessage, params []Parameter, limit int, model
 	if err != nil {
 		return args, err
 	}
-	dec := json.NewDecoder(bytes.NewReader(raw))
 	if model == nil {
 		return args, fmt.Errorf("命令参数类型无效")
 	}
 	args.DomainRaw = raw
 	if early && commandschema.StrictJSON(raw, reflect.New(model).Interface()) != nil {
 		return args, fmt.Errorf("命令参数类型无效")
-	}
-	for _, p := range params {
-		var value bool
-		if v := fields[p.Name]; p.Type == "boolean" && v != nil && json.Unmarshal(v, &value) != nil {
-			return args, fmt.Errorf("命令参数类型无效")
-		}
 	}
 	// Only commands with an explicit target policy consult these selectors
 	// at admission. Other parameters belong to the registered decoder.
@@ -71,14 +62,12 @@ func ParseCommandInput(raw json.RawMessage, params []Parameter, limit int, model
 			_ = json.Unmarshal(v, &args.Panel)
 		}
 	}
-	var target cmdexec.Address
-	if err := dec.Decode(&target); err != nil {
-		return args, fmt.Errorf("命令参数类型无效")
+	if v := fields["repository"]; v != nil {
+		_ = json.Unmarshal(v, &args.Repository)
 	}
-	if dec.Decode(&struct{}{}) != io.EOF {
-		return args, fmt.Errorf("命令参数包含多余内容")
+	if v := fields["page"]; v != nil {
+		_ = json.Unmarshal(v, &args.Page)
 	}
-	args.Repository, args.Page = target.Repository, target.Page
 	args.Present = map[string]bool{}
 	for key := range fields {
 		args.Present[key] = true

@@ -11,7 +11,7 @@ func TestDeclarationControlsFormAndSchema(t *testing.T) {
 	undo := feature.CommandUndoPolicy{Mode: "none"}
 	info := BuiltinInfo(feature.CommandContract{}, requirements, undo, true)
 	spec := feature.CommandSpec{Title: "title", Parameters: []feature.Parameter{{Name: "projectionToken"}, {Name: "taskToken"}}}
-	schema := Schema(spec, info, true, false, false)
+	schema := Schema(spec, info, true)
 	if info.Kind != "query" || info.Origin != "builtin" || info.Context != requirements || schema.Version != 1 || !schema.Reversible || !schema.ImplicitPage || schema.Standalone {
 		t.Fatal(info, schema)
 	}
@@ -19,7 +19,12 @@ func TestDeclarationControlsFormAndSchema(t *testing.T) {
 		t.Fatal("hidden parameter leaked into form")
 	}
 	info = BuiltinInfo(feature.CommandContract{}, requirements, undo, false)
-	if info.Kind != "action" || Schema(spec, info, false, true, false).Reversible || !Schema(spec, info, false, true, true).Reversible {
+	spec.Participation = feature.Standalone
+	if single := Schema(spec, info, false); !single.Standalone || single.Reversible {
+		t.Fatal(single)
+	}
+	spec.Participation = feature.Grouped
+	if info.Kind != "action" || !Schema(spec, info, false).Reversible {
 		t.Fatal(info)
 	}
 	p := []feature.Parameter{{Title: "A", Enum: []string{}, Fields: []feature.Parameter{{Title: "B", Enum: []string{"x"}}}}}

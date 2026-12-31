@@ -25,12 +25,13 @@ func commandRouteSource(r *Report, rel string, file *ast.File) {
 		if imp.Name != nil && (literal(imp.Path) == kernelPackage || literal(imp.Path) == executionPackage) {
 			issue("package is reviewed by its own name")
 		}
-		// Features know the kernel and the execution. Neither knows a feature, only
-		// the binding a Git command runs with.
+		// Neither layer can import a feature or its schema. The transport
+		// shares a value-only JSON reader with the schema. Its dependencies
+		// are checked separately in sharedUses.
 		if path := literal(imp.Path); path != "xggit/internal/gitread" && (strings.HasPrefix(path, "xggit/") || strings.Contains(path, ".")) {
 			if kernelSource(rel) {
 				issue("command kernel depends on another package")
-			} else if executionSource(rel) && path != kernelPackage {
+			} else if executionSource(rel) && path != kernelPackage && path != "xggit/internal/commandjson" {
 				issue("command execution depends on another package")
 			}
 		}

@@ -92,6 +92,15 @@ func TestCollaborationExternalAuthorization(t *testing.T) {
 	}
 	collabRun(t, a, p, "collaboration.grant", collaboration.Request{Title: "Test agent"})
 	req.Grant = a.collaboration.local.Secret()
+	service := cliService{window: a}
+	for _, tc := range []struct{ run, page, want string }{{"stale", p.ID(), "stale_run"}, {req.Run, "expired", "unknown_repository"}} {
+		bad := req
+		bad.Run = tc.run
+		bad.Arguments, _ = json.Marshal(collaboration.Request{Page: tc.page, Title: "blocked", RequestID: "retry"})
+		if reply := service.executeCollaborationAutomation(bad); reply.Error == nil || reply.Error.Code != tc.want || len(a.collaboration.store.Snapshot().Todos) != 0 {
+			t.Fatal(tc, reply.Error)
+		}
+	}
 	v := (cliService{window: a}).executeCollaborationAutomation(req)
 	if v.Error != nil {
 		t.Fatal(v.Error)
@@ -108,6 +117,15 @@ func TestCollaborationExternalAuthorization(t *testing.T) {
 		if td.Actor.Kind != "agent" {
 			t.Fatal("untrusted author")
 		}
+	}
+	conflict := req
+	conflict.Arguments, _ = json.Marshal(collaboration.Request{Repository: a.repositoryCommandKey(a.current()), Page: p.ID(), Title: "different content", RequestID: "retry"})
+	if reply := service.executeCollaborationAutomation(conflict); reply.Error == nil || a.collaboration.store.Snapshot().Revision != s.Revision {
+		t.Fatal("request identity reused for different terms", reply.Error)
+	}
+	local := collabRun(t, a, p, "todo.create", collaboration.Request{Title: "local after failed external request"}).Data.(collaboration.Result)
+	if td := a.collaboration.store.Snapshot().Todos[local.ID]; td.Actor.Kind != "user" || td.Actor.ClientID != "" {
+		t.Fatal("authentication crossed request boundary", td.Actor.Kind)
 	}
 	req.Command = "repo.close"
 	if (cliService{window: a}).executeCollaborationAutomation(req).Error == nil {

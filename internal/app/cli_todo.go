@@ -4,9 +4,10 @@ package app
 // command route.
 
 import (
-	"encoding/json"
 	"xggit/internal/cmdexec"
+	"xggit/internal/cmdkernel"
 	"xggit/internal/feature/cli"
+	"xggit/internal/feature/discussion"
 
 	"xggit/internal/automation"
 	"xggit/internal/collaboration"
@@ -45,8 +46,10 @@ func (a *App) executeCLITodo(instance string, req automation.Request) automation
 	return a.cliTodos().Execute(instance, req)
 }
 
-func (a *App) submitCLITodo(actor collaboration.Actor, sourceRef, compositeKey, id string, raw json.RawMessage) cmdexec.Result {
-	a.beginTodoPublication(&actor, sourceRef, compositeKey)
-	defer a.endTodoPublication()
-	return a.ExecuteUICommand(UICommandRequest{Version: UICommandSchema, ID: id, Source: "automation", Arguments: raw})
+func (a *App) submitCLITodo(actor collaboration.Actor, id string, command collaboration.Request) cmdexec.Result {
+	caller, raw, err := discussion.PublicationRequest(actor, id, command)
+	if err != nil {
+		return cmdexec.Result{CommandID: id, Status: "rejected", Error: &cmdkernel.Error{Code: "invalid_arguments", Message: "无效的协作请求"}}
+	}
+	return a.ExecuteUICommand(authenticatedCommand(id, raw, caller))
 }

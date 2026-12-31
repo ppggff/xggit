@@ -33,7 +33,7 @@ func Feature() feature.Feature[Host] {
 			feature.NewCommand(feature.Definition{
 				ID: "settings.edit", Title: "编辑设置草稿", Action: "settings-draft",
 				Parameters: []feature.Parameter{
-					{Name: "fields", Title: "设置草稿", Type: "object[]", Fields: []feature.Parameter{choice("name", "设置字段", slices.Clone(catalog.editable)...), {Name: "value", Title: "草稿值", Type: "string", Required: true}}},
+					{Name: "fields", Title: "设置草稿", Type: "object[]", Fields: []feature.Parameter{choice("name", "设置字段", slices.Clone(catalog.editable)...), feature.DraftValue()}},
 					text("projectionToken", "设置草稿版本"),
 					{Name: "category", Title: "设置分类", Type: "string", Enum: categoryValues()},
 					text("query", "搜索设置项"),
