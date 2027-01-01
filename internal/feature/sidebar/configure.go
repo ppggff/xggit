@@ -51,7 +51,7 @@ func Feature() feature.Feature[Host] {
 		Commands: []feature.Command[Host]{
 			navigationCommand(), expansionCommand(),
 			feature.NewCommand(feature.Definition{
-				ID: "sidebar.configure", Exports: feature.PageExports(), Title: "设置侧栏表现", Action: "sidebar-settings",
+				ID: "sidebar.configure", Target: feature.TargetPolicy{Page: feature.BoundPage}, Exports: feature.PageExports(), Title: "设置侧栏表现", Action: "sidebar-settings",
 				Parameters: []feature.Parameter{
 					text("query", "侧栏过滤"), text("mode", "侧栏显示范围"), text("sort", "侧栏排序"), text("group", "侧栏分组 ID"),
 					flag("foldersFirst", "文件夹优先"), flag("starredFirst", "收藏优先"), flag("reset", "恢复分组默认"),
@@ -244,5 +244,28 @@ func CommandDefaults(v map[string]string, s State, present bool) {
 	if present {
 		v["sort"], v["mode"], v["query"] = s.BaseOrder(), s.ModeID(), s.Filter()
 		v["foldersFirst"] = strconv.FormatBool(s.FoldersFirst())
+	}
+}
+
+// TargetDefaults uses the addressed page, never the foreground sidebar.
+// A group has its own ordering and flags. Explicit inputs win as a unit,
+// independently of the order in which the fields were supplied.
+func TargetDefaults(values map[string]string, supplied map[string]bool, s State) {
+	defaults := map[string]string{}
+	CommandDefaults(defaults, s, true)
+	if group := GroupName(values["group"]); group != "" {
+		order := s.Group(group)
+		defaults["sort"] = OrderID(order.Order)
+		defaults["foldersFirst"] = strconv.FormatBool(order.FoldersFirst)
+		defaults["starredFirst"] = strconv.FormatBool(order.StarredFirst)
+	}
+	for _, key := range []string{"query", "mode", "sort", "foldersFirst", "starredFirst", "reset"} {
+		if !supplied[key] {
+			if value, ok := defaults[key]; ok {
+				values[key] = value
+			} else {
+				delete(values, key)
+			}
+		}
 	}
 }

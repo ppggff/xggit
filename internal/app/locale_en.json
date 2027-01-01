@@ -2828,5 +2828,17 @@
   "Gravatar 会收到作者邮箱的哈希；代码托管平台会收到作者邮箱。其他选项不联网": "Gravatar receives a hash of each author's email; the hosting platform receives the email. Other choices stay offline",
   "图片以作者邮箱或邮箱 @ 前的部分命名，例如 ann@example.com.png": "Name each picture after the author's email or the part before @, for example ann@example.com.png",
   "全部清除": "Clear all",
-  "清除全部过滤条件，保留历史范围": "Clear every filter and keep the history scope"
+  "清除全部过滤条件，保留历史范围": "Clear every filter and keep the history scope",
+  "事项状态": "Todo status",
+  "允许 AI 状态管理": "Allow AI status changes",
+  "分类": "Category",
+  "回执来源仓库": "Origin repository for receipt",
+  "幂等请求 ID": "Idempotency key",
+  "引用说明草稿": "Reference note draft",
+  "操作来源": "Operation source",
+  "操作类型": "Operation type",
+  "父评论 ID": "Parent comment ID",
+  "草稿 ID": "Draft ID",
+  "草稿类型或提交与目标不匹配": "The draft type or commit does not match the target.",
+  "引用说明草稿类型无效": "Invalid reference note draft type."
 }

@@ -11,6 +11,7 @@ import (
 // Caller exists only during one authenticated query or command. Neither
 // the caller nor verified source evidence is a public command argument.
 type Caller struct {
+	IntentID      string
 	Actor         *collaboration.Actor
 	StatusAllowed bool
 	publication   *verifiedPublication

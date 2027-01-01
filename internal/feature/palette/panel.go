@@ -11,6 +11,7 @@ import (
 
 type State struct {
 	pageTarget                                    uint64
+	pageChosen                                    bool
 	panelSession, readingVersion, bodyFocusSerial uint64
 	bodyReveal                                    bool
 	open                                          bool
@@ -112,7 +113,16 @@ func (p State) WithReaderAction(v stdreader.ReadingState, reveal, focus bool) St
 	}
 	return p
 }
-func (p State) WithPageTarget(id uint64) State { p.pageTarget = id; return p }
+
+// An unresolved explicit address cannot acquire a later page with the
+// same saved ID. A new selection or a fresh restore captures a new lifetime.
+func (p State) WithPageTarget(id uint64) State {
+	p.pageTarget, p.pageChosen = id, id != 0 || p.Value("page") != ""
+	return p
+}
+func (p State) MatchesPage(id uint64) bool {
+	return !p.pageChosen || p.pageTarget != 0 && id == p.pageTarget
+}
 func (p State) WithVisibility(open bool, session uint64) State {
 	if open && !p.open {
 		p.inputSession++
@@ -130,6 +140,7 @@ func (p State) Closed() State {
 func (p State) Select(id string, values map[string]string) State {
 	p.inputSession++
 	p.id = id
+	p.pageTarget, p.pageChosen = 0, false
 	p.values = maps.Clone(values)
 	p.formRevision++
 	return p

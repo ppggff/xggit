@@ -9,7 +9,6 @@ import (
 	"xggit/internal/navigationview"
 
 	"xggit/internal/cmdkernel"
-	"xggit/internal/feature"
 	"xggit/internal/feature/history"
 	"xggit/internal/historyrow"
 	"xggit/internal/historyview"
@@ -179,11 +178,9 @@ func (f *historyFrame) registerHistoryItem(label, id string, args history.MenuIn
 		args.Repository = f.ownerKey
 	}
 	if args.Page == "" {
-		if definition, ok := findCommand(id); ok {
-			_, declared := feature.AddressFields(definition.Parameters)
-			if definition.page || declared {
-				args.Page = f.page.ID()
-			}
+		_, declared := commandTargetPolicy(id).AddressFields()
+		if declared || commandSummaryFor(id).page {
+			args.Page = f.page.ID()
 		}
 	}
 	if f.plan.menuPage().Needs(id, args.Page, args.Kind, args.Panel) {

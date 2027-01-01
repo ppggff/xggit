@@ -73,7 +73,13 @@ func (a *App) executeUICommand(req UICommandRequest) cmdexec.Result {
 	if refusal != nil {
 		return reject(refusal.Code, refusal.Message)
 	}
-	if d.form.subject != nil && d.form.subject(args) == reportSubject && !req.capturedReport().bound {
+	// The public execution ID also identifies retries of the original
+	// operation. Loading a form, restoring it or validating a plan cannot
+	// create an executable write or a reusable key.
+	if key := d.target.IntentKey; key != "" && !args.Present[key] && (req.sequence != nil || req.capture != nil && req.capture.userIntent) {
+		args.IntentID = result.RequestID
+	}
+	if d.target.Subject != nil && d.target.Subject(args) == feature.UsageReport && !req.capturedReport().bound {
 		req = req.withReport(bindReport(before.Automation.ReportVersion))
 	}
 	if req.sequence == nil && d.contract.result == feature.ResultUndo {

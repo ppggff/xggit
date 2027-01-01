@@ -74,8 +74,7 @@ func (a *App) projectPageHeader(c *ui.Context, s *session) pageHeaderFrame {
 	}
 	repository, pageID := s.repo.Identity(), p.ID()
 	control := func(label, icon, id string, args pages.HeaderInput, disabled bool) pageview.Control {
-		definition, _ := findCommand(id)
-		args = args.Addressed(definition.Parameters, repository, pageID)
+		args = args.Addressed(commandTargetPolicy(id), repository, pageID)
 		data, argumentKey := cmdexec.EncodeControlArgs(args)
 		key := id + ":" + argumentKey + ":" + f.token
 		if !disabled {

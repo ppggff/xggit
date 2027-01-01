@@ -7,7 +7,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"time"
-	"xggit/internal/feature"
 	"xggit/internal/feature/cli"
 	"xggit/internal/feature/detail"
 	"xggit/internal/feature/discussion"
@@ -62,8 +61,7 @@ func (a *App) projectDetail(c *ui.Context, s *session, p *page, includeCommitInf
 		return p.timeline.Query(), p.activeHistoryFind()
 	}, Text: english.Text([]string{c.Locale()}), Font: font, Size: size, Background: background, Foreground: foreground, Muted: c.Theme().TextMuted}
 	control := func(label, icon, id string, args detailControlInput, disabled bool) detailview.Control {
-		definition, _ := findCommand(id)
-		repository, page := feature.AddressFields(definition.Parameters)
+		repository, page := commandTargetPolicy(id).AddressFields()
 		if repository && args.Repository == "" {
 			args.Repository = a.repositoryCommandKey(s)
 		}

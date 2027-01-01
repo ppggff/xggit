@@ -76,3 +76,17 @@ func TestBuiltinSpecLocalizesDetachedMetadata(t *testing.T) {
 		t.Fatal(got)
 	}
 }
+
+func TestNestedIssueTranslationKeepsParameterAndOriginalIssue(t *testing.T) {
+	w := Window{Text: func(s string) string {
+		if s == "参数类型无效" {
+			return "Invalid argument type"
+		}
+		return s
+	}}
+	raw := []commandschema.Issue{{Location: "steps[2]", Message: "line：参数类型无效"}}
+	shown := w.Issues(raw)
+	if shown[0].Message != "line: Invalid argument type" || shown[0].Location != raw[0].Location || raw[0].Message != "line：参数类型无效" {
+		t.Fatal("translation lost the parameter or overwrote the validator result", shown, raw)
+	}
+}

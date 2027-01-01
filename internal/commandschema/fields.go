@@ -17,17 +17,25 @@ func (e fieldTypeError) Error() string { return string(e) }
 // when the shared schema catches a type mismatch before decoding.
 const ErrFieldType fieldTypeError = "命令参数类型无效"
 
-type inputFormat bool
+type inputFormat uint8
 
 const (
-	literal   inputFormat = false
-	submitted inputFormat = true
+	literal inputFormat = iota
+	submitted
+	envelope
 )
 
 // SubmittedFields and InputFields have distinct size limits and public error
 // wording. They share the same value types, order and required-field checks.
 func SubmittedFields(raw json.RawMessage, parameters []Parameter, limit int) (map[string]json.RawMessage, error) {
 	return submitted.fields(raw, parameters, limit)
+}
+
+// EnvelopeFields checks supplied fields before resolving a client's
+// repository and grant. Its result cannot authorize a command. Admission
+// still requires every mandatory argument on the actual invocation.
+func EnvelopeFields(raw json.RawMessage, parameters []Parameter, limit int) (map[string]json.RawMessage, error) {
+	return envelope.fields(raw, parameters, limit)
 }
 func InputFields(raw json.RawMessage, parameters []Parameter) (map[string]json.RawMessage, error) {
 	return literal.fields(raw, parameters, 0)
@@ -70,8 +78,14 @@ func unknownField(params []Parameter, fields map[string]json.RawMessage) (string
 }
 
 func (format inputFormat) check(params []Parameter, fields map[string]json.RawMessage) error {
+	context := choices{raw: fields}
 	for _, p := range params {
-		if p.Required && fields[p.Name] == nil {
+		if p.when != nil {
+			if !p.resolve(&context) && fields[p.Name] != nil {
+				return fmt.Errorf("此选项不接受参数：%s", p.Name)
+			}
+		}
+		if format != envelope && p.Required && fields[p.Name] == nil {
 			return fmt.Errorf("缺少参数：%s", p.Name)
 		}
 	}
@@ -80,8 +94,11 @@ func (format inputFormat) check(params []Parameter, fields map[string]json.RawMe
 	}
 	for _, p := range params {
 		if v := fields[p.Name]; v != nil {
+			if p.when != nil {
+				p.resolve(&context)
+			}
 			if err := format.value(p, v); err != nil {
-				if format == submitted {
+				if format != literal {
 					return err
 				}
 				return fmt.Errorf("%s：%w", p.Name, err)
@@ -162,7 +179,7 @@ func (format inputFormat) value(p Parameter, raw json.RawMessage) error {
 			}
 			if err := LiteralArguments(p.Fields, row); err != nil {
 				// Keep the established wire error before lookup of a stale page.
-				if format == submitted {
+				if format != literal {
 					return ErrFieldType
 				}
 				return fmt.Errorf("[%d]：%w", i+1, err)

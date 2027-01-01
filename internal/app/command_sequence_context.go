@@ -28,10 +28,8 @@ func (a *App) sequenceLeafOwner(r *commandSequenceRun, def commandDefinition, va
 		RepositoryKey: a.repositoryCommandKey, PageKey: func(p *page) string { return p.ID() },
 		Current: func(s *session, p *page) (bool, bool) { return s == a.current(), s.current() == p },
 	}
-	return owners.Resolve(sequence.Scope{Repository: def.repository, Inverse: r.inverse != nil, Parameters: def.Parameters,
-		NeedsPage: func(panel, scope, kind string) bool {
-			return commandNeedsPage(def, commandInput{Panel: panel, Scope: scope, Kind: kind})
-		},
+	return owners.Resolve(sequence.Scope{Repository: def.repository, Inverse: r.inverse != nil,
+		Target: def.target,
 	}, values)
 }
 

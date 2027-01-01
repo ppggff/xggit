@@ -171,9 +171,23 @@ func commandObservationDefinition(i int) commandSummary {
 	return d.summary()
 }
 
+func commandSummaryFor(id string) commandSummary {
+	if i, ok := builtinCommandRegistry.byID[id]; ok {
+		return commandObservationDefinition(i)
+	}
+	return commandSummary{}
+}
+
 func commandFormFor(id string) commandForm {
 	if i, ok := builtinCommandRegistry.byID[id]; ok {
 		return builtinCommandRegistry.definitions[i].form
 	}
 	return commandForm{}
+}
+
+func commandTargetPolicy(id string) feature.TargetPolicy {
+	if i, ok := builtinCommandRegistry.byID[id]; ok {
+		return builtinCommandRegistry.definitions[i].target
+	}
+	return feature.TargetPolicy{}
 }

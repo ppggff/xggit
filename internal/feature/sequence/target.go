@@ -24,24 +24,7 @@ type Owners[R, P comparable, C any] struct {
 }
 type Scope struct {
 	Repository, Inverse bool
-	Parameters          []feature.Parameter
-	NeedsPage           func(panel, scope, kind string) bool
-}
-
-func (s Scope) pageScoped(values map[string]json.RawMessage) (bool, error) {
-	var target struct {
-		Panel string `json:"panel"`
-		Scope string `json:"scope"`
-		Kind  string `json:"kind"`
-	}
-	raw, err := json.Marshal(values)
-	if err != nil {
-		return false, err
-	}
-	if err := json.Unmarshal(raw, &target); err != nil {
-		return false, err
-	}
-	return s.NeedsPage(target.Panel, target.Scope, target.Kind), nil
+	Target              feature.TargetPolicy
 }
 
 // Resolve fills only the declared ownership parameters. An implicit owner
@@ -49,7 +32,14 @@ func (s Scope) pageScoped(values map[string]json.RawMessage) (bool, error) {
 func (o Owners[R, P, C]) Resolve(s Scope, values map[string]json.RawMessage) (R, P, error) {
 	var noOwner R
 	var noPage P
-	scoped, err := s.pageScoped(values)
+	var input feature.CommandInput
+	var err error
+	if s.Target.WhenPage != nil {
+		input, err = feature.Selectors(values)
+	}
+	// An optional explicit page is as specific as a required one. Never
+	// let a replacement tab inherit the original sequence's authority.
+	scoped := s.Target.UsesPage(input) || values["page"] != nil && s.Target.TracksAddress(input)
 	if err != nil {
 		return noOwner, noPage, err
 	}
@@ -95,7 +85,7 @@ func (o Owners[R, P, C]) Resolve(s Scope, values map[string]json.RawMessage) (R,
 	if !ok || !o.Available(owner, source) || !o.Present(owner, p, o.Pages[p]) {
 		return noOwner, noPage, fmt.Errorf("组合的仓库或页面上下文已变化")
 	}
-	repoField, pageField := feature.AddressFields(s.Parameters)
+	repoField, pageField := s.Target.AddressFields()
 	if repoField && repository == "" {
 		values["repository"], _ = JSON(o.RepositoryKey(owner))
 	}

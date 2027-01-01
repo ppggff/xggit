@@ -5,6 +5,7 @@ package app
 import (
 	"maps"
 
+	"xggit/internal/cmdexec"
 	"xggit/internal/connectionform"
 	"xggit/internal/feature/catalog"
 	"xggit/internal/feature/favorites"
@@ -35,9 +36,7 @@ func navigationForms(add addForm) {
 			return palette.CandidateIDs(a.navigator.Count(), func(i int) string { return a.navigator.Candidate(i).ID })
 		}),
 	})
-	add.share(commandForm{page: palette.NoPage}, "navigation.back", "navigation.forward")
 	add("navigation.recent.open", commandForm{
-		page: palette.NoPage,
 		label: func(a *App, value string) string {
 			return navigator.RecentLabel(a.prefs.NavigatorRecent, value, func(k pagekind.Kind, title string) string {
 				return a.pageTitle(pageProjection(nil, pages.State{}.WithKind(k).WithTitle(title)))
@@ -84,10 +83,27 @@ func sidebarForms(add addForm) {
 	})
 
 	add("sidebar.configure", commandForm{
-		page:       palette.PageRequired,
-		visible:    palette.When(sidebar.Asks),
-		preferPage: true,
-		normalize:  sidebar.NormalizeForm,
+		visible: palette.When(sidebar.Asks),
+		adjust: func(a *App) palette.FormAdjustment {
+			return func(before, after map[string]string, supplied map[string]bool) {
+				if !supplied["page"] && !supplied["repository"] && !supplied["group"] || after["page"] == "" {
+					return
+				}
+				address := cmdexec.Address{Repository: after["repository"], Page: after["page"]}
+				if supplied["page"] && !supplied["repository"] {
+					address.Repository = ""
+				}
+				s, p, err := a.commandOwnerPageByID(address, func(p *page) bool { return p != nil })
+				if err != nil {
+					return
+				}
+				if supplied["page"] && !supplied["repository"] {
+					after["repository"] = a.repositoryCommandKey(s)
+				}
+				sidebar.TargetDefaults(after, supplied, p.sidebar)
+			}
+		},
+		normalize: sidebar.NormalizeForm,
 		defaults: func(a *App, id string, v map[string]string) {
 			p := a.formPage()
 			if p == nil {
@@ -107,11 +123,9 @@ func sidebarForms(add addForm) {
 		})),
 	})
 	add("sidebar.navigate", commandForm{
-		page:     palette.PageRequired,
 		defaults: fixedFields(map[string]string{"direction": "next"}),
 	})
 	add("tree.expand", commandForm{
-		page: palette.PageRequired,
 		suggest: offer("target", ranked(func(a *App, out *palette.Suggestions) {
 			if s := a.panelOwnerContext(); s != nil {
 				out.Folders(a.commandPanel.Value("tree"),
@@ -152,9 +166,9 @@ func pageForms(add addForm) {
 
 	add("repo.open", commandForm{
 		initial: fixedFields(map[string]string{"path": ""}),
-		suggest: offer("path", ranked(func(a *App, out *palette.Suggestions) {
-			out.Add(a.prefs.RecentRepos...)
-		})),
+		suggest: offer("path", func(a *App, _, name string) []string {
+			return palette.RankedValues(a.commandPanel.Value(name), a.prefs.RecentRepos)
+		}),
 	})
 	add("repo.ssh.open", commandForm{
 		defaults: func(a *App, id string, v map[string]string) { v["path"] = a.connections.State.Form().Path },
@@ -176,7 +190,6 @@ func pageForms(add addForm) {
 	add.share(commandForm{navigatorDirect: true}, "page.refresh", "page.query.retry")
 	add("page.top", commandForm{rebuildOnly: true})
 	add("worktree.activate", commandForm{
-		page: palette.NoPage,
 		initial: func(a *App, id string, v map[string]string) {
 			if s := a.current(); s != nil {
 				v["path"] = s.repo.Path
@@ -188,7 +201,6 @@ func pageForms(add addForm) {
 			}
 		})),
 	})
-	add("workspace.open", commandForm{page: palette.PageRequired})
 	add("stash.open", commandForm{
 		suggest: offer("target", ranked(func(a *App, out *palette.Suggestions) {
 			if s := a.panelOwnerContext(); s != nil {
@@ -204,11 +216,10 @@ func pageForms(add addForm) {
 		})
 	}
 	add("tag.open", commandForm{
-		page: palette.PageRequired, initial: revisionInWorktree,
+		initial: revisionInWorktree,
 		suggest: offer("target", tags(false)).For("revision", tags(true)),
 	})
 	add("task.cancel", commandForm{
-		subject:  jobsSubject.fixed,
 		defaults: fixedFields(map[string]string{"repository": "", "page": "", "generation": ""}),
 		suggest: offer("job", func(a *App, _, _ string) []string {
 			refs := a.commandJobRefs()

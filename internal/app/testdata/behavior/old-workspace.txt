@@ -10027,75 +10027,14 @@ state
 +    "title": "查询仓库 Todo",
 +    "parameters": [
 +     {
-+      "fields": [
-+       {
-+        "name": "kind",
-+        "title": "类型",
-+        "type": "string"
-+       },
-+       {
-+        "name": "oid",
-+        "title": "提交",
-+        "type": "string"
-+       },
-+       {
-+        "name": "source",
-+        "title": "来源",
-+        "type": "string"
-+       },
-+       {
-+        "name": "todo",
-+        "title": "Todo",
-+        "type": "string"
-+       },
-+       {
-+        "name": "old",
-+        "title": "旧版本",
-+        "type": "string"
-+       },
-+       {
-+        "name": "new",
-+        "title": "新版本",
-+        "type": "string"
-+       },
-+       {
-+        "name": "path",
-+        "title": "文件",
-+        "type": "string"
-+       },
-+       {
-+        "name": "side",
-+        "title": "侧",
-+        "type": "string"
-+       },
-+       {
-+        "name": "worktree",
-+        "title": "工作区位置",
-+        "type": "string"
-+       },
-+       {
-+        "name": "context",
-+        "title": "原文指纹",
-+        "type": "string"
-+       },
-+       {
-+        "name": "line",
-+        "title": "起始行",
-+        "type": "integer"
-+       },
-+       {
-+        "name": "endLine",
-+        "title": "结束行",
-+        "type": "integer"
-+       }
-+      ],
-+      "name": "anchor",
-+      "title": "评论定位",
-+      "type": "object"
++      "name": "repository",
++      "title": "仓库身份",
++      "type": "string",
++      "required": true
 +     },
 +     {
-+      "name": "parent",
-+      "title": "父评论ID",
++      "name": "page",
++      "title": "页面 ID",
 +      "type": "string"
 +     },
 +     {
@@ -10109,69 +10048,31 @@ state
 +      "type": "integer"
 +     },
 +     {
-+      "name": "repository",
-+      "title": "仓库身份",
-+      "type": "string"
-+     },
-+     {
-+      "name": "page",
-+      "title": "页面ID",
-+      "type": "string"
-+     },
-+     {
-+      "name": "target",
-+      "title": "目标ID",
-+      "type": "string"
-+     },
-+     {
-+      "name": "title",
-+      "title": "标题",
-+      "type": "string"
-+     },
-+     {
-+      "name": "body",
-+      "title": "正文",
-+      "type": "string"
-+     },
-+     {
 +      "name": "status",
 +      "title": "状态",
 +      "type": "string"
 +     },
 +     {
-+      "name": "oid",
-+      "title": "完整提交ID",
-+      "type": "string"
-+     },
-+     {
-+      "name": "source",
-+      "title": "来源ID",
-+      "type": "string"
-+     },
-+     {
 +      "name": "kind",
-+      "title": "目标类型",
++      "title": "分类",
++      "type": "string",
++      "enum": [
++       "all",
++       "todo",
++       "composite",
++       "comment",
++       "commit",
++       "comparison",
++       "working",
++       "line",
++       "repo",
++       "todo-comment"
++      ]
++     },
++     {
++      "name": "title",
++      "title": "标题",
 +      "type": "string"
-+     },
-+     {
-+      "name": "draftId",
-+      "title": "草稿ID",
-+      "type": "string"
-+     },
-+     {
-+      "name": "requestId",
-+      "title": "幂等请求ID",
-+      "type": "string"
-+     },
-+     {
-+      "name": "expectedRevision",
-+      "title": "预期版本",
-+      "type": "integer"
-+     },
-+     {
-+      "name": "statusWrite",
-+      "title": "允许AI状态管理",
-+      "type": "boolean"
 +     }
 +    ],
 +    "undoable": false
@@ -10182,151 +10083,21 @@ state
 +    "title": "读取 Todo",
 +    "parameters": [
 +     {
-+      "fields": [
-+       {
-+        "name": "kind",
-+        "title": "类型",
-+        "type": "string"
-+       },
-+       {
-+        "name": "oid",
-+        "title": "提交",
-+        "type": "string"
-+       },
-+       {
-+        "name": "source",
-+        "title": "来源",
-+        "type": "string"
-+       },
-+       {
-+        "name": "todo",
-+        "title": "Todo",
-+        "type": "string"
-+       },
-+       {
-+        "name": "old",
-+        "title": "旧版本",
-+        "type": "string"
-+       },
-+       {
-+        "name": "new",
-+        "title": "新版本",
-+        "type": "string"
-+       },
-+       {
-+        "name": "path",
-+        "title": "文件",
-+        "type": "string"
-+       },
-+       {
-+        "name": "side",
-+        "title": "侧",
-+        "type": "string"
-+       },
-+       {
-+        "name": "worktree",
-+        "title": "工作区位置",
-+        "type": "string"
-+       },
-+       {
-+        "name": "context",
-+        "title": "原文指纹",
-+        "type": "string"
-+       },
-+       {
-+        "name": "line",
-+        "title": "起始行",
-+        "type": "integer"
-+       },
-+       {
-+        "name": "endLine",
-+        "title": "结束行",
-+        "type": "integer"
-+       }
-+      ],
-+      "name": "anchor",
-+      "title": "评论定位",
-+      "type": "object"
-+     },
-+     {
-+      "name": "parent",
-+      "title": "父评论ID",
-+      "type": "string"
-+     },
-+     {
-+      "name": "cursor",
-+      "title": "分页游标",
-+      "type": "string"
-+     },
-+     {
-+      "name": "limit",
-+      "title": "页大小",
-+      "type": "integer"
-+     },
-+     {
 +      "name": "repository",
 +      "title": "仓库身份",
-+      "type": "string"
++      "type": "string",
++      "required": true
 +     },
 +     {
 +      "name": "page",
-+      "title": "页面ID",
++      "title": "页面 ID",
 +      "type": "string"
 +     },
 +     {
 +      "name": "target",
-+      "title": "目标ID",
-+      "type": "string"
-+     },
-+     {
-+      "name": "title",
-+      "title": "标题",
-+      "type": "string"
-+     },
-+     {
-+      "name": "body",
-+      "title": "正文",
-+      "type": "string"
-+     },
-+     {
-+      "name": "status",
-+      "title": "状态",
-+      "type": "string"
-+     },
-+     {
-+      "name": "oid",
-+      "title": "完整提交ID",
-+      "type": "string"
-+     },
-+     {
-+      "name": "source",
-+      "title": "来源ID",
-+      "type": "string"
-+     },
-+     {
-+      "name": "kind",
-+      "title": "目标类型",
-+      "type": "string"
-+     },
-+     {
-+      "name": "draftId",
-+      "title": "草稿ID",
-+      "type": "string"
-+     },
-+     {
-+      "name": "requestId",
-+      "title": "幂等请求ID",
-+      "type": "string"
-+     },
-+     {
-+      "name": "expectedRevision",
-+      "title": "预期版本",
-+      "type": "integer"
-+     },
-+     {
-+      "name": "statusWrite",
-+      "title": "允许AI状态管理",
-+      "type": "boolean"
++      "title": "目标 ID",
++      "type": "string",
++      "required": true
 +     }
 +    ],
 +    "undoable": false
@@ -10337,75 +10108,14 @@ state
 +    "title": "查询讨论",
 +    "parameters": [
 +     {
-+      "fields": [
-+       {
-+        "name": "kind",
-+        "title": "类型",
-+        "type": "string"
-+       },
-+       {
-+        "name": "oid",
-+        "title": "提交",
-+        "type": "string"
-+       },
-+       {
-+        "name": "source",
-+        "title": "来源",
-+        "type": "string"
-+       },
-+       {
-+        "name": "todo",
-+        "title": "Todo",
-+        "type": "string"
-+       },
-+       {
-+        "name": "old",
-+        "title": "旧版本",
-+        "type": "string"
-+       },
-+       {
-+        "name": "new",
-+        "title": "新版本",
-+        "type": "string"
-+       },
-+       {
-+        "name": "path",
-+        "title": "文件",
-+        "type": "string"
-+       },
-+       {
-+        "name": "side",
-+        "title": "侧",
-+        "type": "string"
-+       },
-+       {
-+        "name": "worktree",
-+        "title": "工作区位置",
-+        "type": "string"
-+       },
-+       {
-+        "name": "context",
-+        "title": "原文指纹",
-+        "type": "string"
-+       },
-+       {
-+        "name": "line",
-+        "title": "起始行",
-+        "type": "integer"
-+       },
-+       {
-+        "name": "endLine",
-+        "title": "结束行",
-+        "type": "integer"
-+       }
-+      ],
-+      "name": "anchor",
-+      "title": "评论定位",
-+      "type": "object"
++      "name": "repository",
++      "title": "仓库身份",
++      "type": "string",
++      "required": true
 +     },
 +     {
-+      "name": "parent",
-+      "title": "父评论ID",
++      "name": "page",
++      "title": "页面 ID",
 +      "type": "string"
 +     },
 +     {
@@ -10419,69 +10129,9 @@ state
 +      "type": "integer"
 +     },
 +     {
-+      "name": "repository",
-+      "title": "仓库身份",
-+      "type": "string"
-+     },
-+     {
-+      "name": "page",
-+      "title": "页面ID",
-+      "type": "string"
-+     },
-+     {
-+      "name": "target",
-+      "title": "目标ID",
-+      "type": "string"
-+     },
-+     {
-+      "name": "title",
-+      "title": "标题",
-+      "type": "string"
-+     },
-+     {
-+      "name": "body",
-+      "title": "正文",
-+      "type": "string"
-+     },
-+     {
-+      "name": "status",
-+      "title": "状态",
-+      "type": "string"
-+     },
-+     {
 +      "name": "oid",
-+      "title": "完整提交ID",
++      "title": "完整提交 ID",
 +      "type": "string"
-+     },
-+     {
-+      "name": "source",
-+      "title": "来源ID",
-+      "type": "string"
-+     },
-+     {
-+      "name": "kind",
-+      "title": "目标类型",
-+      "type": "string"
-+     },
-+     {
-+      "name": "draftId",
-+      "title": "草稿ID",
-+      "type": "string"
-+     },
-+     {
-+      "name": "requestId",
-+      "title": "幂等请求ID",
-+      "type": "string"
-+     },
-+     {
-+      "name": "expectedRevision",
-+      "title": "预期版本",
-+      "type": "integer"
-+     },
-+     {
-+      "name": "statusWrite",
-+      "title": "允许AI状态管理",
-+      "type": "boolean"
 +     }
 +    ],
 +    "undoable": false
@@ -10492,76 +10142,21 @@ state
 +    "title": "读取讨论",
 +    "parameters": [
 +     {
-+      "fields": [
-+       {
-+        "name": "kind",
-+        "title": "类型",
-+        "type": "string"
-+       },
-+       {
-+        "name": "oid",
-+        "title": "提交",
-+        "type": "string"
-+       },
-+       {
-+        "name": "source",
-+        "title": "来源",
-+        "type": "string"
-+       },
-+       {
-+        "name": "todo",
-+        "title": "Todo",
-+        "type": "string"
-+       },
-+       {
-+        "name": "old",
-+        "title": "旧版本",
-+        "type": "string"
-+       },
-+       {
-+        "name": "new",
-+        "title": "新版本",
-+        "type": "string"
-+       },
-+       {
-+        "name": "path",
-+        "title": "文件",
-+        "type": "string"
-+       },
-+       {
-+        "name": "side",
-+        "title": "侧",
-+        "type": "string"
-+       },
-+       {
-+        "name": "worktree",
-+        "title": "工作区位置",
-+        "type": "string"
-+       },
-+       {
-+        "name": "context",
-+        "title": "原文指纹",
-+        "type": "string"
-+       },
-+       {
-+        "name": "line",
-+        "title": "起始行",
-+        "type": "integer"
-+       },
-+       {
-+        "name": "endLine",
-+        "title": "结束行",
-+        "type": "integer"
-+       }
-+      ],
-+      "name": "anchor",
-+      "title": "评论定位",
-+      "type": "object"
++      "name": "repository",
++      "title": "仓库身份",
++      "type": "string",
++      "required": true
 +     },
 +     {
-+      "name": "parent",
-+      "title": "父评论ID",
++      "name": "page",
++      "title": "页面 ID",
 +      "type": "string"
++     },
++     {
++      "name": "target",
++      "title": "目标 ID",
++      "type": "string",
++      "required": true
 +     },
 +     {
 +      "name": "cursor",
@@ -10572,71 +10167,6 @@ state
 +      "name": "limit",
 +      "title": "页大小",
 +      "type": "integer"
-+     },
-+     {
-+      "name": "repository",
-+      "title": "仓库身份",
-+      "type": "string"
-+     },
-+     {
-+      "name": "page",
-+      "title": "页面ID",
-+      "type": "string"
-+     },
-+     {
-+      "name": "target",
-+      "title": "目标ID",
-+      "type": "string"
-+     },
-+     {
-+      "name": "title",
-+      "title": "标题",
-+      "type": "string"
-+     },
-+     {
-+      "name": "body",
-+      "title": "正文",
-+      "type": "string"
-+     },
-+     {
-+      "name": "status",
-+      "title": "状态",
-+      "type": "string"
-+     },
-+     {
-+      "name": "oid",
-+      "title": "完整提交ID",
-+      "type": "string"
-+     },
-+     {
-+      "name": "source",
-+      "title": "来源ID",
-+      "type": "string"
-+     },
-+     {
-+      "name": "kind",
-+      "title": "目标类型",
-+      "type": "string"
-+     },
-+     {
-+      "name": "draftId",
-+      "title": "草稿ID",
-+      "type": "string"
-+     },
-+     {
-+      "name": "requestId",
-+      "title": "幂等请求ID",
-+      "type": "string"
-+     },
-+     {
-+      "name": "expectedRevision",
-+      "title": "预期版本",
-+      "type": "integer"
-+     },
-+     {
-+      "name": "statusWrite",
-+      "title": "允许AI状态管理",
-+      "type": "boolean"
 +     }
 +    ],
 +    "undoable": false
@@ -10647,106 +10177,21 @@ state
 +    "title": "创建待办事项",
 +    "parameters": [
 +     {
-+      "fields": [
-+       {
-+        "name": "kind",
-+        "title": "类型",
-+        "type": "string"
-+       },
-+       {
-+        "name": "oid",
-+        "title": "提交",
-+        "type": "string"
-+       },
-+       {
-+        "name": "source",
-+        "title": "来源",
-+        "type": "string"
-+       },
-+       {
-+        "name": "todo",
-+        "title": "Todo",
-+        "type": "string"
-+       },
-+       {
-+        "name": "old",
-+        "title": "旧版本",
-+        "type": "string"
-+       },
-+       {
-+        "name": "new",
-+        "title": "新版本",
-+        "type": "string"
-+       },
-+       {
-+        "name": "path",
-+        "title": "文件",
-+        "type": "string"
-+       },
-+       {
-+        "name": "side",
-+        "title": "侧",
-+        "type": "string"
-+       },
-+       {
-+        "name": "worktree",
-+        "title": "工作区位置",
-+        "type": "string"
-+       },
-+       {
-+        "name": "context",
-+        "title": "原文指纹",
-+        "type": "string"
-+       },
-+       {
-+        "name": "line",
-+        "title": "起始行",
-+        "type": "integer"
-+       },
-+       {
-+        "name": "endLine",
-+        "title": "结束行",
-+        "type": "integer"
-+       }
-+      ],
-+      "name": "anchor",
-+      "title": "评论定位",
-+      "type": "object"
-+     },
-+     {
-+      "name": "parent",
-+      "title": "父评论ID",
-+      "type": "string"
-+     },
-+     {
-+      "name": "cursor",
-+      "title": "分页游标",
-+      "type": "string"
-+     },
-+     {
-+      "name": "limit",
-+      "title": "页大小",
-+      "type": "integer"
-+     },
-+     {
 +      "name": "repository",
 +      "title": "仓库身份",
-+      "type": "string"
++      "type": "string",
++      "required": true
 +     },
 +     {
 +      "name": "page",
-+      "title": "页面ID",
-+      "type": "string"
-+     },
-+     {
-+      "name": "target",
-+      "title": "目标ID",
++      "title": "页面 ID",
 +      "type": "string"
 +     },
 +     {
 +      "name": "title",
 +      "title": "标题",
-+      "type": "string"
++      "type": "string",
++      "required": true
 +     },
 +     {
 +      "name": "body",
@@ -10754,56 +10199,41 @@ state
 +      "type": "string"
 +     },
 +     {
-+      "name": "status",
-+      "title": "状态",
-+      "type": "string"
-+     },
-+     {
 +      "name": "oid",
-+      "title": "完整提交ID",
++      "title": "完整提交 ID",
 +      "type": "string"
 +     },
 +     {
 +      "name": "source",
-+      "title": "来源ID",
-+      "type": "string"
-+     },
-+     {
-+      "name": "kind",
-+      "title": "目标类型",
-+      "type": "string"
-+     },
-+     {
-+      "name": "draftId",
-+      "title": "草稿ID",
++      "title": "来源 ID",
 +      "type": "string"
 +     },
 +     {
 +      "name": "requestId",
-+      "title": "幂等请求ID",
++      "title": "幂等请求 ID",
 +      "type": "string"
-+     },
-+     {
-+      "name": "expectedRevision",
-+      "title": "预期版本",
-+      "type": "integer"
-+     },
-+     {
-+      "name": "statusWrite",
-+      "title": "允许AI状态管理",
-+      "type": "boolean"
 +     },
 +     {
 +      "name": "todoType",
 +      "title": "事项类型",
-+      "type": "string"
++      "type": "string",
++      "enum": [
++       "composite"
++      ]
 +     },
 +     {
 +      "fields": [
 +       {
 +        "name": "action",
 +        "title": "动作",
-+        "type": "string"
++        "type": "string",
++        "required": true,
++        "enum": [
++         "add",
++         "remove",
++         "move",
++         "note"
++        ]
 +       },
 +       {
 +        "name": "id",
@@ -10825,7 +10255,8 @@ state
 +         {
 +          "name": "kind",
 +          "title": "目标类型",
-+          "type": "string"
++          "type": "string",
++          "required": true
 +         },
 +         {
 +          "name": "target",
@@ -10846,6 +10277,11 @@ state
 +      "name": "itemChanges",
 +      "title": "有序引用修改",
 +      "type": "object[]"
++     },
++     {
++      "name": "draftId",
++      "title": "草稿 ID",
++      "type": "string"
 +     }
 +    ],
 +    "undoable": false
@@ -10856,101 +10292,27 @@ state
 +    "title": "编辑待办事项",
 +    "parameters": [
 +     {
-+      "fields": [
-+       {
-+        "name": "kind",
-+        "title": "类型",
-+        "type": "string"
-+       },
-+       {
-+        "name": "oid",
-+        "title": "提交",
-+        "type": "string"
-+       },
-+       {
-+        "name": "source",
-+        "title": "来源",
-+        "type": "string"
-+       },
-+       {
-+        "name": "todo",
-+        "title": "Todo",
-+        "type": "string"
-+       },
-+       {
-+        "name": "old",
-+        "title": "旧版本",
-+        "type": "string"
-+       },
-+       {
-+        "name": "new",
-+        "title": "新版本",
-+        "type": "string"
-+       },
-+       {
-+        "name": "path",
-+        "title": "文件",
-+        "type": "string"
-+       },
-+       {
-+        "name": "side",
-+        "title": "侧",
-+        "type": "string"
-+       },
-+       {
-+        "name": "worktree",
-+        "title": "工作区位置",
-+        "type": "string"
-+       },
-+       {
-+        "name": "context",
-+        "title": "原文指纹",
-+        "type": "string"
-+       },
-+       {
-+        "name": "line",
-+        "title": "起始行",
-+        "type": "integer"
-+       },
-+       {
-+        "name": "endLine",
-+        "title": "结束行",
-+        "type": "integer"
-+       }
-+      ],
-+      "name": "anchor",
-+      "title": "评论定位",
-+      "type": "object"
-+     },
-+     {
-+      "name": "parent",
-+      "title": "父评论ID",
-+      "type": "string"
-+     },
-+     {
-+      "name": "cursor",
-+      "title": "分页游标",
-+      "type": "string"
-+     },
-+     {
-+      "name": "limit",
-+      "title": "页大小",
-+      "type": "integer"
-+     },
-+     {
 +      "name": "repository",
 +      "title": "仓库身份",
-+      "type": "string"
++      "type": "string",
++      "required": true
 +     },
 +     {
 +      "name": "page",
-+      "title": "页面ID",
++      "title": "页面 ID",
 +      "type": "string"
 +     },
 +     {
 +      "name": "target",
-+      "title": "目标ID",
-+      "type": "string"
++      "title": "目标 ID",
++      "type": "string",
++      "required": true
++     },
++     {
++      "name": "expectedRevision",
++      "title": "预期版本",
++      "type": "integer",
++      "required": true
 +     },
 +     {
 +      "name": "title",
@@ -10963,51 +10325,23 @@ state
 +      "type": "string"
 +     },
 +     {
-+      "name": "status",
-+      "title": "状态",
-+      "type": "string"
-+     },
-+     {
-+      "name": "oid",
-+      "title": "完整提交ID",
-+      "type": "string"
-+     },
-+     {
-+      "name": "source",
-+      "title": "来源ID",
-+      "type": "string"
-+     },
-+     {
-+      "name": "kind",
-+      "title": "目标类型",
-+      "type": "string"
-+     },
-+     {
-+      "name": "draftId",
-+      "title": "草稿ID",
-+      "type": "string"
-+     },
-+     {
 +      "name": "requestId",
-+      "title": "幂等请求ID",
++      "title": "幂等请求 ID",
 +      "type": "string"
-+     },
-+     {
-+      "name": "expectedRevision",
-+      "title": "预期版本",
-+      "type": "integer"
-+     },
-+     {
-+      "name": "statusWrite",
-+      "title": "允许AI状态管理",
-+      "type": "boolean"
 +     },
 +     {
 +      "fields": [
 +       {
 +        "name": "action",
 +        "title": "动作",
-+        "type": "string"
++        "type": "string",
++        "required": true,
++        "enum": [
++         "add",
++         "remove",
++         "move",
++         "note"
++        ]
 +       },
 +       {
 +        "name": "id",
@@ -11029,7 +10363,8 @@ state
 +         {
 +          "name": "kind",
 +          "title": "目标类型",
-+          "type": "string"
++          "type": "string",
++          "required": true
 +         },
 +         {
 +          "name": "target",
@@ -11060,6 +10395,16 @@ state
 +      "name": "viewToken",
 +      "title": "标记现场",
 +      "type": "string"
++     },
++     {
++      "name": "draftId",
++      "title": "草稿 ID",
++      "type": "string"
++     },
++     {
++      "name": "kind",
++      "title": "引用说明草稿",
++      "type": "string"
 +     }
 +    ],
 +    "undoable": false
@@ -11070,151 +10415,44 @@ state
 +    "title": "设置事项状态",
 +    "parameters": [
 +     {
-+      "fields": [
-+       {
-+        "name": "kind",
-+        "title": "类型",
-+        "type": "string"
-+       },
-+       {
-+        "name": "oid",
-+        "title": "提交",
-+        "type": "string"
-+       },
-+       {
-+        "name": "source",
-+        "title": "来源",
-+        "type": "string"
-+       },
-+       {
-+        "name": "todo",
-+        "title": "Todo",
-+        "type": "string"
-+       },
-+       {
-+        "name": "old",
-+        "title": "旧版本",
-+        "type": "string"
-+       },
-+       {
-+        "name": "new",
-+        "title": "新版本",
-+        "type": "string"
-+       },
-+       {
-+        "name": "path",
-+        "title": "文件",
-+        "type": "string"
-+       },
-+       {
-+        "name": "side",
-+        "title": "侧",
-+        "type": "string"
-+       },
-+       {
-+        "name": "worktree",
-+        "title": "工作区位置",
-+        "type": "string"
-+       },
-+       {
-+        "name": "context",
-+        "title": "原文指纹",
-+        "type": "string"
-+       },
-+       {
-+        "name": "line",
-+        "title": "起始行",
-+        "type": "integer"
-+       },
-+       {
-+        "name": "endLine",
-+        "title": "结束行",
-+        "type": "integer"
-+       }
-+      ],
-+      "name": "anchor",
-+      "title": "评论定位",
-+      "type": "object"
-+     },
-+     {
-+      "name": "parent",
-+      "title": "父评论ID",
-+      "type": "string"
-+     },
-+     {
-+      "name": "cursor",
-+      "title": "分页游标",
-+      "type": "string"
-+     },
-+     {
-+      "name": "limit",
-+      "title": "页大小",
-+      "type": "integer"
-+     },
-+     {
 +      "name": "repository",
 +      "title": "仓库身份",
-+      "type": "string"
++      "type": "string",
++      "required": true
 +     },
 +     {
 +      "name": "page",
-+      "title": "页面ID",
++      "title": "页面 ID",
 +      "type": "string"
 +     },
 +     {
 +      "name": "target",
-+      "title": "目标ID",
-+      "type": "string"
-+     },
-+     {
-+      "name": "title",
-+      "title": "标题",
-+      "type": "string"
-+     },
-+     {
-+      "name": "body",
-+      "title": "正文",
-+      "type": "string"
-+     },
-+     {
-+      "name": "status",
-+      "title": "状态",
-+      "type": "string"
-+     },
-+     {
-+      "name": "oid",
-+      "title": "完整提交ID",
-+      "type": "string"
-+     },
-+     {
-+      "name": "source",
-+      "title": "来源ID",
-+      "type": "string"
-+     },
-+     {
-+      "name": "kind",
-+      "title": "目标类型",
-+      "type": "string"
-+     },
-+     {
-+      "name": "draftId",
-+      "title": "草稿ID",
-+      "type": "string"
-+     },
-+     {
-+      "name": "requestId",
-+      "title": "幂等请求ID",
-+      "type": "string"
++      "title": "目标 ID",
++      "type": "string",
++      "required": true
 +     },
 +     {
 +      "name": "expectedRevision",
 +      "title": "预期版本",
-+      "type": "integer"
++      "type": "integer",
++      "required": true
 +     },
 +     {
-+      "name": "statusWrite",
-+      "title": "允许AI状态管理",
-+      "type": "boolean"
++      "name": "status",
++      "title": "事项状态",
++      "type": "string",
++      "required": true,
++      "enum": [
++       "open",
++       "doing",
++       "done",
++       "cancelled"
++      ]
++     },
++     {
++      "name": "requestId",
++      "title": "幂等请求 ID",
++      "type": "string"
 +     }
 +    ],
 +    "undoable": false
@@ -11225,151 +10463,32 @@ state
 +    "title": "归档事项",
 +    "parameters": [
 +     {
-+      "fields": [
-+       {
-+        "name": "kind",
-+        "title": "类型",
-+        "type": "string"
-+       },
-+       {
-+        "name": "oid",
-+        "title": "提交",
-+        "type": "string"
-+       },
-+       {
-+        "name": "source",
-+        "title": "来源",
-+        "type": "string"
-+       },
-+       {
-+        "name": "todo",
-+        "title": "Todo",
-+        "type": "string"
-+       },
-+       {
-+        "name": "old",
-+        "title": "旧版本",
-+        "type": "string"
-+       },
-+       {
-+        "name": "new",
-+        "title": "新版本",
-+        "type": "string"
-+       },
-+       {
-+        "name": "path",
-+        "title": "文件",
-+        "type": "string"
-+       },
-+       {
-+        "name": "side",
-+        "title": "侧",
-+        "type": "string"
-+       },
-+       {
-+        "name": "worktree",
-+        "title": "工作区位置",
-+        "type": "string"
-+       },
-+       {
-+        "name": "context",
-+        "title": "原文指纹",
-+        "type": "string"
-+       },
-+       {
-+        "name": "line",
-+        "title": "起始行",
-+        "type": "integer"
-+       },
-+       {
-+        "name": "endLine",
-+        "title": "结束行",
-+        "type": "integer"
-+       }
-+      ],
-+      "name": "anchor",
-+      "title": "评论定位",
-+      "type": "object"
-+     },
-+     {
-+      "name": "parent",
-+      "title": "父评论ID",
-+      "type": "string"
-+     },
-+     {
-+      "name": "cursor",
-+      "title": "分页游标",
-+      "type": "string"
-+     },
-+     {
-+      "name": "limit",
-+      "title": "页大小",
-+      "type": "integer"
-+     },
-+     {
 +      "name": "repository",
 +      "title": "仓库身份",
-+      "type": "string"
++      "type": "string",
++      "required": true
 +     },
 +     {
 +      "name": "page",
-+      "title": "页面ID",
++      "title": "页面 ID",
 +      "type": "string"
 +     },
 +     {
 +      "name": "target",
-+      "title": "目标ID",
-+      "type": "string"
-+     },
-+     {
-+      "name": "title",
-+      "title": "标题",
-+      "type": "string"
-+     },
-+     {
-+      "name": "body",
-+      "title": "正文",
-+      "type": "string"
-+     },
-+     {
-+      "name": "status",
-+      "title": "状态",
-+      "type": "string"
-+     },
-+     {
-+      "name": "oid",
-+      "title": "完整提交ID",
-+      "type": "string"
-+     },
-+     {
-+      "name": "source",
-+      "title": "来源ID",
-+      "type": "string"
-+     },
-+     {
-+      "name": "kind",
-+      "title": "目标类型",
-+      "type": "string"
-+     },
-+     {
-+      "name": "draftId",
-+      "title": "草稿ID",
-+      "type": "string"
-+     },
-+     {
-+      "name": "requestId",
-+      "title": "幂等请求ID",
-+      "type": "string"
++      "title": "目标 ID",
++      "type": "string",
++      "required": true
 +     },
 +     {
 +      "name": "expectedRevision",
 +      "title": "预期版本",
-+      "type": "integer"
++      "type": "integer",
++      "required": true
 +     },
 +     {
-+      "name": "statusWrite",
-+      "title": "允许AI状态管理",
-+      "type": "boolean"
++      "name": "requestId",
++      "title": "幂等请求 ID",
++      "type": "string"
 +     }
 +    ],
 +    "undoable": false
@@ -11380,151 +10499,32 @@ state
 +    "title": "恢复事项",
 +    "parameters": [
 +     {
-+      "fields": [
-+       {
-+        "name": "kind",
-+        "title": "类型",
-+        "type": "string"
-+       },
-+       {
-+        "name": "oid",
-+        "title": "提交",
-+        "type": "string"
-+       },
-+       {
-+        "name": "source",
-+        "title": "来源",
-+        "type": "string"
-+       },
-+       {
-+        "name": "todo",
-+        "title": "Todo",
-+        "type": "string"
-+       },
-+       {
-+        "name": "old",
-+        "title": "旧版本",
-+        "type": "string"
-+       },
-+       {
-+        "name": "new",
-+        "title": "新版本",
-+        "type": "string"
-+       },
-+       {
-+        "name": "path",
-+        "title": "文件",
-+        "type": "string"
-+       },
-+       {
-+        "name": "side",
-+        "title": "侧",
-+        "type": "string"
-+       },
-+       {
-+        "name": "worktree",
-+        "title": "工作区位置",
-+        "type": "string"
-+       },
-+       {
-+        "name": "context",
-+        "title": "原文指纹",
-+        "type": "string"
-+       },
-+       {
-+        "name": "line",
-+        "title": "起始行",
-+        "type": "integer"
-+       },
-+       {
-+        "name": "endLine",
-+        "title": "结束行",
-+        "type": "integer"
-+       }
-+      ],
-+      "name": "anchor",
-+      "title": "评论定位",
-+      "type": "object"
-+     },
-+     {
-+      "name": "parent",
-+      "title": "父评论ID",
-+      "type": "string"
-+     },
-+     {
-+      "name": "cursor",
-+      "title": "分页游标",
-+      "type": "string"
-+     },
-+     {
-+      "name": "limit",
-+      "title": "页大小",
-+      "type": "integer"
-+     },
-+     {
 +      "name": "repository",
 +      "title": "仓库身份",
-+      "type": "string"
++      "type": "string",
++      "required": true
 +     },
 +     {
 +      "name": "page",
-+      "title": "页面ID",
++      "title": "页面 ID",
 +      "type": "string"
 +     },
 +     {
 +      "name": "target",
-+      "title": "目标ID",
-+      "type": "string"
-+     },
-+     {
-+      "name": "title",
-+      "title": "标题",
-+      "type": "string"
-+     },
-+     {
-+      "name": "body",
-+      "title": "正文",
-+      "type": "string"
-+     },
-+     {
-+      "name": "status",
-+      "title": "状态",
-+      "type": "string"
-+     },
-+     {
-+      "name": "oid",
-+      "title": "完整提交ID",
-+      "type": "string"
-+     },
-+     {
-+      "name": "source",
-+      "title": "来源ID",
-+      "type": "string"
-+     },
-+     {
-+      "name": "kind",
-+      "title": "目标类型",
-+      "type": "string"
-+     },
-+     {
-+      "name": "draftId",
-+      "title": "草稿ID",
-+      "type": "string"
-+     },
-+     {
-+      "name": "requestId",
-+      "title": "幂等请求ID",
-+      "type": "string"
++      "title": "目标 ID",
++      "type": "string",
++      "required": true
 +     },
 +     {
 +      "name": "expectedRevision",
 +      "title": "预期版本",
-+      "type": "integer"
++      "type": "integer",
++      "required": true
 +     },
 +     {
-+      "name": "statusWrite",
-+      "title": "允许AI状态管理",
-+      "type": "boolean"
++      "name": "requestId",
++      "title": "幂等请求 ID",
++      "type": "string"
 +     }
 +    ],
 +    "undoable": false
@@ -11535,106 +10535,33 @@ state
 +    "title": "评论创建 Todo",
 +    "parameters": [
 +     {
-+      "fields": [
-+       {
-+        "name": "kind",
-+        "title": "类型",
-+        "type": "string"
-+       },
-+       {
-+        "name": "oid",
-+        "title": "提交",
-+        "type": "string"
-+       },
-+       {
-+        "name": "source",
-+        "title": "来源",
-+        "type": "string"
-+       },
-+       {
-+        "name": "todo",
-+        "title": "Todo",
-+        "type": "string"
-+       },
-+       {
-+        "name": "old",
-+        "title": "旧版本",
-+        "type": "string"
-+       },
-+       {
-+        "name": "new",
-+        "title": "新版本",
-+        "type": "string"
-+       },
-+       {
-+        "name": "path",
-+        "title": "文件",
-+        "type": "string"
-+       },
-+       {
-+        "name": "side",
-+        "title": "侧",
-+        "type": "string"
-+       },
-+       {
-+        "name": "worktree",
-+        "title": "工作区位置",
-+        "type": "string"
-+       },
-+       {
-+        "name": "context",
-+        "title": "原文指纹",
-+        "type": "string"
-+       },
-+       {
-+        "name": "line",
-+        "title": "起始行",
-+        "type": "integer"
-+       },
-+       {
-+        "name": "endLine",
-+        "title": "结束行",
-+        "type": "integer"
-+       }
-+      ],
-+      "name": "anchor",
-+      "title": "评论定位",
-+      "type": "object"
-+     },
-+     {
-+      "name": "parent",
-+      "title": "父评论ID",
-+      "type": "string"
-+     },
-+     {
-+      "name": "cursor",
-+      "title": "分页游标",
-+      "type": "string"
-+     },
-+     {
-+      "name": "limit",
-+      "title": "页大小",
-+      "type": "integer"
-+     },
-+     {
 +      "name": "repository",
 +      "title": "仓库身份",
-+      "type": "string"
++      "type": "string",
++      "required": true
 +     },
 +     {
 +      "name": "page",
-+      "title": "页面ID",
++      "title": "页面 ID",
 +      "type": "string"
 +     },
 +     {
 +      "name": "target",
-+      "title": "目标ID",
-+      "type": "string"
++      "title": "目标 ID",
++      "type": "string",
++      "required": true
++     },
++     {
++      "name": "expectedRevision",
++      "title": "预期版本",
++      "type": "integer",
++      "required": true
 +     },
 +     {
 +      "name": "title",
 +      "title": "标题",
-+      "type": "string"
++      "type": "string",
++      "required": true
 +     },
 +     {
 +      "name": "body",
@@ -11642,44 +10569,14 @@ state
 +      "type": "string"
 +     },
 +     {
-+      "name": "status",
-+      "title": "状态",
-+      "type": "string"
-+     },
-+     {
-+      "name": "oid",
-+      "title": "完整提交ID",
-+      "type": "string"
-+     },
-+     {
-+      "name": "source",
-+      "title": "来源ID",
-+      "type": "string"
-+     },
-+     {
-+      "name": "kind",
-+      "title": "目标类型",
++      "name": "requestId",
++      "title": "幂等请求 ID",
 +      "type": "string"
 +     },
 +     {
 +      "name": "draftId",
-+      "title": "草稿ID",
++      "title": "草稿 ID",
 +      "type": "string"
-+     },
-+     {
-+      "name": "requestId",
-+      "title": "幂等请求ID",
-+      "type": "string"
-+     },
-+     {
-+      "name": "expectedRevision",
-+      "title": "预期版本",
-+      "type": "integer"
-+     },
-+     {
-+      "name": "statusWrite",
-+      "title": "允许AI状态管理",
-+      "type": "boolean"
 +     }
 +    ],
 +    "undoable": false
@@ -11690,6 +10587,47 @@ state
 +    "title": "创建整体评论",
 +    "parameters": [
 +     {
++      "name": "repository",
++      "title": "仓库身份",
++      "type": "string",
++      "required": true
++     },
++     {
++      "name": "page",
++      "title": "页面 ID",
++      "type": "string"
++     },
++     {
++      "name": "kind",
++      "title": "操作类型",
++      "type": "string",
++      "required": true,
++      "enum": [
++       "repo",
++       "commit",
++       "todo",
++       "comparison",
++       "working",
++       "line"
++      ]
++     },
++     {
++      "name": "body",
++      "title": "正文",
++      "type": "string",
++      "required": true
++     },
++     {
++      "name": "oid",
++      "title": "完整提交 ID",
++      "type": "string"
++     },
++     {
++      "name": "target",
++      "title": "目标 ID",
++      "type": "string"
++     },
++     {
 +      "fields": [
 +       {
 +        "name": "kind",
@@ -11757,73 +10695,8 @@ state
 +      "type": "object"
 +     },
 +     {
-+      "name": "parent",
-+      "title": "父评论ID",
-+      "type": "string"
-+     },
-+     {
-+      "name": "cursor",
-+      "title": "分页游标",
-+      "type": "string"
-+     },
-+     {
-+      "name": "limit",
-+      "title": "页大小",
-+      "type": "integer"
-+     },
-+     {
-+      "name": "repository",
-+      "title": "仓库身份",
-+      "type": "string"
-+     },
-+     {
-+      "name": "page",
-+      "title": "页面ID",
-+      "type": "string"
-+     },
-+     {
-+      "name": "target",
-+      "title": "目标ID",
-+      "type": "string"
-+     },
-+     {
-+      "name": "title",
-+      "title": "标题",
-+      "type": "string"
-+     },
-+     {
-+      "name": "body",
-+      "title": "正文",
-+      "type": "string"
-+     },
-+     {
-+      "name": "status",
-+      "title": "状态",
-+      "type": "string"
-+     },
-+     {
-+      "name": "oid",
-+      "title": "完整提交ID",
-+      "type": "string"
-+     },
-+     {
 +      "name": "source",
-+      "title": "来源ID",
-+      "type": "string"
-+     },
-+     {
-+      "name": "kind",
-+      "title": "目标类型",
-+      "type": "string"
-+     },
-+     {
-+      "name": "draftId",
-+      "title": "草稿ID",
-+      "type": "string"
-+     },
-+     {
-+      "name": "requestId",
-+      "title": "幂等请求ID",
++      "title": "来源 ID",
 +      "type": "string"
 +     },
 +     {
@@ -11832,9 +10705,14 @@ state
 +      "type": "integer"
 +     },
 +     {
-+      "name": "statusWrite",
-+      "title": "允许AI状态管理",
-+      "type": "boolean"
++      "name": "requestId",
++      "title": "幂等请求 ID",
++      "type": "string"
++     },
++     {
++      "name": "draftId",
++      "title": "草稿 ID",
++      "type": "string"
 +     }
 +    ],
 +    "undoable": false
@@ -11845,151 +10723,32 @@ state
 +    "title": "解决讨论",
 +    "parameters": [
 +     {
-+      "fields": [
-+       {
-+        "name": "kind",
-+        "title": "类型",
-+        "type": "string"
-+       },
-+       {
-+        "name": "oid",
-+        "title": "提交",
-+        "type": "string"
-+       },
-+       {
-+        "name": "source",
-+        "title": "来源",
-+        "type": "string"
-+       },
-+       {
-+        "name": "todo",
-+        "title": "Todo",
-+        "type": "string"
-+       },
-+       {
-+        "name": "old",
-+        "title": "旧版本",
-+        "type": "string"
-+       },
-+       {
-+        "name": "new",
-+        "title": "新版本",
-+        "type": "string"
-+       },
-+       {
-+        "name": "path",
-+        "title": "文件",
-+        "type": "string"
-+       },
-+       {
-+        "name": "side",
-+        "title": "侧",
-+        "type": "string"
-+       },
-+       {
-+        "name": "worktree",
-+        "title": "工作区位置",
-+        "type": "string"
-+       },
-+       {
-+        "name": "context",
-+        "title": "原文指纹",
-+        "type": "string"
-+       },
-+       {
-+        "name": "line",
-+        "title": "起始行",
-+        "type": "integer"
-+       },
-+       {
-+        "name": "endLine",
-+        "title": "结束行",
-+        "type": "integer"
-+       }
-+      ],
-+      "name": "anchor",
-+      "title": "评论定位",
-+      "type": "object"
-+     },
-+     {
-+      "name": "parent",
-+      "title": "父评论ID",
-+      "type": "string"
-+     },
-+     {
-+      "name": "cursor",
-+      "title": "分页游标",
-+      "type": "string"
-+     },
-+     {
-+      "name": "limit",
-+      "title": "页大小",
-+      "type": "integer"
-+     },
-+     {
 +      "name": "repository",
 +      "title": "仓库身份",
-+      "type": "string"
++      "type": "string",
++      "required": true
 +     },
 +     {
 +      "name": "page",
-+      "title": "页面ID",
++      "title": "页面 ID",
 +      "type": "string"
 +     },
 +     {
 +      "name": "target",
-+      "title": "目标ID",
-+      "type": "string"
-+     },
-+     {
-+      "name": "title",
-+      "title": "标题",
-+      "type": "string"
-+     },
-+     {
-+      "name": "body",
-+      "title": "正文",
-+      "type": "string"
-+     },
-+     {
-+      "name": "status",
-+      "title": "状态",
-+      "type": "string"
-+     },
-+     {
-+      "name": "oid",
-+      "title": "完整提交ID",
-+      "type": "string"
-+     },
-+     {
-+      "name": "source",
-+      "title": "来源ID",
-+      "type": "string"
-+     },
-+     {
-+      "name": "kind",
-+      "title": "目标类型",
-+      "type": "string"
-+     },
-+     {
-+      "name": "draftId",
-+      "title": "草稿ID",
-+      "type": "string"
-+     },
-+     {
-+      "name": "requestId",
-+      "title": "幂等请求ID",
-+      "type": "string"
++      "title": "目标 ID",
++      "type": "string",
++      "required": true
 +     },
 +     {
 +      "name": "expectedRevision",
 +      "title": "预期版本",
-+      "type": "integer"
++      "type": "integer",
++      "required": true
 +     },
 +     {
-+      "name": "statusWrite",
-+      "title": "允许AI状态管理",
-+      "type": "boolean"
++      "name": "requestId",
++      "title": "幂等请求 ID",
++      "type": "string"
 +     }
 +    ],
 +    "undoable": false
@@ -12000,151 +10759,32 @@ state
 +    "title": "重新打开讨论",
 +    "parameters": [
 +     {
-+      "fields": [
-+       {
-+        "name": "kind",
-+        "title": "类型",
-+        "type": "string"
-+       },
-+       {
-+        "name": "oid",
-+        "title": "提交",
-+        "type": "string"
-+       },
-+       {
-+        "name": "source",
-+        "title": "来源",
-+        "type": "string"
-+       },
-+       {
-+        "name": "todo",
-+        "title": "Todo",
-+        "type": "string"
-+       },
-+       {
-+        "name": "old",
-+        "title": "旧版本",
-+        "type": "string"
-+       },
-+       {
-+        "name": "new",
-+        "title": "新版本",
-+        "type": "string"
-+       },
-+       {
-+        "name": "path",
-+        "title": "文件",
-+        "type": "string"
-+       },
-+       {
-+        "name": "side",
-+        "title": "侧",
-+        "type": "string"
-+       },
-+       {
-+        "name": "worktree",
-+        "title": "工作区位置",
-+        "type": "string"
-+       },
-+       {
-+        "name": "context",
-+        "title": "原文指纹",
-+        "type": "string"
-+       },
-+       {
-+        "name": "line",
-+        "title": "起始行",
-+        "type": "integer"
-+       },
-+       {
-+        "name": "endLine",
-+        "title": "结束行",
-+        "type": "integer"
-+       }
-+      ],
-+      "name": "anchor",
-+      "title": "评论定位",
-+      "type": "object"
-+     },
-+     {
-+      "name": "parent",
-+      "title": "父评论ID",
-+      "type": "string"
-+     },
-+     {
-+      "name": "cursor",
-+      "title": "分页游标",
-+      "type": "string"
-+     },
-+     {
-+      "name": "limit",
-+      "title": "页大小",
-+      "type": "integer"
-+     },
-+     {
 +      "name": "repository",
 +      "title": "仓库身份",
-+      "type": "string"
++      "type": "string",
++      "required": true
 +     },
 +     {
 +      "name": "page",
-+      "title": "页面ID",
++      "title": "页面 ID",
 +      "type": "string"
 +     },
 +     {
 +      "name": "target",
-+      "title": "目标ID",
-+      "type": "string"
-+     },
-+     {
-+      "name": "title",
-+      "title": "标题",
-+      "type": "string"
-+     },
-+     {
-+      "name": "body",
-+      "title": "正文",
-+      "type": "string"
-+     },
-+     {
-+      "name": "status",
-+      "title": "状态",
-+      "type": "string"
-+     },
-+     {
-+      "name": "oid",
-+      "title": "完整提交ID",
-+      "type": "string"
-+     },
-+     {
-+      "name": "source",
-+      "title": "来源ID",
-+      "type": "string"
-+     },
-+     {
-+      "name": "kind",
-+      "title": "目标类型",
-+      "type": "string"
-+     },
-+     {
-+      "name": "draftId",
-+      "title": "草稿ID",
-+      "type": "string"
-+     },
-+     {
-+      "name": "requestId",
-+      "title": "幂等请求ID",
-+      "type": "string"
++      "title": "目标 ID",
++      "type": "string",
++      "required": true
 +     },
 +     {
 +      "name": "expectedRevision",
 +      "title": "预期版本",
-+      "type": "integer"
++      "type": "integer",
++      "required": true
 +     },
 +     {
-+      "name": "statusWrite",
-+      "title": "允许AI状态管理",
-+      "type": "boolean"
++      "name": "requestId",
++      "title": "幂等请求 ID",
++      "type": "string"
 +     }
 +    ],
 +    "undoable": false
@@ -12155,151 +10795,32 @@ state
 +    "title": "删除历史话题",
 +    "parameters": [
 +     {
-+      "fields": [
-+       {
-+        "name": "kind",
-+        "title": "类型",
-+        "type": "string"
-+       },
-+       {
-+        "name": "oid",
-+        "title": "提交",
-+        "type": "string"
-+       },
-+       {
-+        "name": "source",
-+        "title": "来源",
-+        "type": "string"
-+       },
-+       {
-+        "name": "todo",
-+        "title": "Todo",
-+        "type": "string"
-+       },
-+       {
-+        "name": "old",
-+        "title": "旧版本",
-+        "type": "string"
-+       },
-+       {
-+        "name": "new",
-+        "title": "新版本",
-+        "type": "string"
-+       },
-+       {
-+        "name": "path",
-+        "title": "文件",
-+        "type": "string"
-+       },
-+       {
-+        "name": "side",
-+        "title": "侧",
-+        "type": "string"
-+       },
-+       {
-+        "name": "worktree",
-+        "title": "工作区位置",
-+        "type": "string"
-+       },
-+       {
-+        "name": "context",
-+        "title": "原文指纹",
-+        "type": "string"
-+       },
-+       {
-+        "name": "line",
-+        "title": "起始行",
-+        "type": "integer"
-+       },
-+       {
-+        "name": "endLine",
-+        "title": "结束行",
-+        "type": "integer"
-+       }
-+      ],
-+      "name": "anchor",
-+      "title": "评论定位",
-+      "type": "object"
-+     },
-+     {
-+      "name": "parent",
-+      "title": "父评论ID",
-+      "type": "string"
-+     },
-+     {
-+      "name": "cursor",
-+      "title": "分页游标",
-+      "type": "string"
-+     },
-+     {
-+      "name": "limit",
-+      "title": "页大小",
-+      "type": "integer"
-+     },
-+     {
 +      "name": "repository",
 +      "title": "仓库身份",
-+      "type": "string"
++      "type": "string",
++      "required": true
 +     },
 +     {
 +      "name": "page",
-+      "title": "页面ID",
++      "title": "页面 ID",
 +      "type": "string"
 +     },
 +     {
 +      "name": "target",
-+      "title": "目标ID",
-+      "type": "string"
-+     },
-+     {
-+      "name": "title",
-+      "title": "标题",
-+      "type": "string"
-+     },
-+     {
-+      "name": "body",
-+      "title": "正文",
-+      "type": "string"
-+     },
-+     {
-+      "name": "status",
-+      "title": "状态",
-+      "type": "string"
-+     },
-+     {
-+      "name": "oid",
-+      "title": "完整提交ID",
-+      "type": "string"
-+     },
-+     {
-+      "name": "source",
-+      "title": "来源ID",
-+      "type": "string"
-+     },
-+     {
-+      "name": "kind",
-+      "title": "目标类型",
-+      "type": "string"
-+     },
-+     {
-+      "name": "draftId",
-+      "title": "草稿ID",
-+      "type": "string"
-+     },
-+     {
-+      "name": "requestId",
-+      "title": "幂等请求ID",
-+      "type": "string"
++      "title": "目标 ID",
++      "type": "string",
++      "required": true
 +     },
 +     {
 +      "name": "expectedRevision",
 +      "title": "预期版本",
-+      "type": "integer"
++      "type": "integer",
++      "required": true
 +     },
 +     {
-+      "name": "statusWrite",
-+      "title": "允许AI状态管理",
-+      "type": "boolean"
++      "name": "requestId",
++      "title": "幂等请求 ID",
++      "type": "string"
 +     }
 +    ],
 +    "undoable": false
@@ -12310,141 +10831,32 @@ state
 +    "title": "回复评论",
 +    "parameters": [
 +     {
-+      "fields": [
-+       {
-+        "name": "kind",
-+        "title": "类型",
-+        "type": "string"
-+       },
-+       {
-+        "name": "oid",
-+        "title": "提交",
-+        "type": "string"
-+       },
-+       {
-+        "name": "source",
-+        "title": "来源",
-+        "type": "string"
-+       },
-+       {
-+        "name": "todo",
-+        "title": "Todo",
-+        "type": "string"
-+       },
-+       {
-+        "name": "old",
-+        "title": "旧版本",
-+        "type": "string"
-+       },
-+       {
-+        "name": "new",
-+        "title": "新版本",
-+        "type": "string"
-+       },
-+       {
-+        "name": "path",
-+        "title": "文件",
-+        "type": "string"
-+       },
-+       {
-+        "name": "side",
-+        "title": "侧",
-+        "type": "string"
-+       },
-+       {
-+        "name": "worktree",
-+        "title": "工作区位置",
-+        "type": "string"
-+       },
-+       {
-+        "name": "context",
-+        "title": "原文指纹",
-+        "type": "string"
-+       },
-+       {
-+        "name": "line",
-+        "title": "起始行",
-+        "type": "integer"
-+       },
-+       {
-+        "name": "endLine",
-+        "title": "结束行",
-+        "type": "integer"
-+       }
-+      ],
-+      "name": "anchor",
-+      "title": "评论定位",
-+      "type": "object"
-+     },
-+     {
-+      "name": "parent",
-+      "title": "父评论ID",
-+      "type": "string"
-+     },
-+     {
-+      "name": "cursor",
-+      "title": "分页游标",
-+      "type": "string"
-+     },
-+     {
-+      "name": "limit",
-+      "title": "页大小",
-+      "type": "integer"
-+     },
-+     {
 +      "name": "repository",
 +      "title": "仓库身份",
-+      "type": "string"
++      "type": "string",
++      "required": true
 +     },
 +     {
 +      "name": "page",
-+      "title": "页面ID",
++      "title": "页面 ID",
 +      "type": "string"
 +     },
 +     {
 +      "name": "target",
-+      "title": "目标ID",
-+      "type": "string"
++      "title": "目标 ID",
++      "type": "string",
++      "required": true
 +     },
 +     {
-+      "name": "title",
-+      "title": "标题",
++      "name": "parent",
++      "title": "父评论 ID",
 +      "type": "string"
 +     },
 +     {
 +      "name": "body",
 +      "title": "正文",
-+      "type": "string"
-+     },
-+     {
-+      "name": "status",
-+      "title": "状态",
-+      "type": "string"
-+     },
-+     {
-+      "name": "oid",
-+      "title": "完整提交ID",
-+      "type": "string"
-+     },
-+     {
-+      "name": "source",
-+      "title": "来源ID",
-+      "type": "string"
-+     },
-+     {
-+      "name": "kind",
-+      "title": "目标类型",
-+      "type": "string"
-+     },
-+     {
-+      "name": "draftId",
-+      "title": "草稿ID",
-+      "type": "string"
-+     },
-+     {
-+      "name": "requestId",
-+      "title": "幂等请求ID",
-+      "type": "string"
++      "type": "string",
++      "required": true
 +     },
 +     {
 +      "name": "expectedRevision",
@@ -12452,9 +10864,14 @@ state
 +      "type": "integer"
 +     },
 +     {
-+      "name": "statusWrite",
-+      "title": "允许AI状态管理",
-+      "type": "boolean"
++      "name": "requestId",
++      "title": "幂等请求 ID",
++      "type": "string"
++     },
++     {
++      "name": "draftId",
++      "title": "草稿 ID",
++      "type": "string"
 +     }
 +    ],
 +    "undoable": false
@@ -12465,151 +10882,43 @@ state
 +    "title": "编辑评论",
 +    "parameters": [
 +     {
-+      "fields": [
-+       {
-+        "name": "kind",
-+        "title": "类型",
-+        "type": "string"
-+       },
-+       {
-+        "name": "oid",
-+        "title": "提交",
-+        "type": "string"
-+       },
-+       {
-+        "name": "source",
-+        "title": "来源",
-+        "type": "string"
-+       },
-+       {
-+        "name": "todo",
-+        "title": "Todo",
-+        "type": "string"
-+       },
-+       {
-+        "name": "old",
-+        "title": "旧版本",
-+        "type": "string"
-+       },
-+       {
-+        "name": "new",
-+        "title": "新版本",
-+        "type": "string"
-+       },
-+       {
-+        "name": "path",
-+        "title": "文件",
-+        "type": "string"
-+       },
-+       {
-+        "name": "side",
-+        "title": "侧",
-+        "type": "string"
-+       },
-+       {
-+        "name": "worktree",
-+        "title": "工作区位置",
-+        "type": "string"
-+       },
-+       {
-+        "name": "context",
-+        "title": "原文指纹",
-+        "type": "string"
-+       },
-+       {
-+        "name": "line",
-+        "title": "起始行",
-+        "type": "integer"
-+       },
-+       {
-+        "name": "endLine",
-+        "title": "结束行",
-+        "type": "integer"
-+       }
-+      ],
-+      "name": "anchor",
-+      "title": "评论定位",
-+      "type": "object"
-+     },
-+     {
-+      "name": "parent",
-+      "title": "父评论ID",
-+      "type": "string"
-+     },
-+     {
-+      "name": "cursor",
-+      "title": "分页游标",
-+      "type": "string"
-+     },
-+     {
-+      "name": "limit",
-+      "title": "页大小",
-+      "type": "integer"
-+     },
-+     {
 +      "name": "repository",
 +      "title": "仓库身份",
-+      "type": "string"
++      "type": "string",
++      "required": true
 +     },
 +     {
 +      "name": "page",
-+      "title": "页面ID",
++      "title": "页面 ID",
 +      "type": "string"
 +     },
 +     {
 +      "name": "target",
-+      "title": "目标ID",
-+      "type": "string"
-+     },
-+     {
-+      "name": "title",
-+      "title": "标题",
-+      "type": "string"
-+     },
-+     {
-+      "name": "body",
-+      "title": "正文",
-+      "type": "string"
-+     },
-+     {
-+      "name": "status",
-+      "title": "状态",
-+      "type": "string"
-+     },
-+     {
-+      "name": "oid",
-+      "title": "完整提交ID",
-+      "type": "string"
-+     },
-+     {
-+      "name": "source",
-+      "title": "来源ID",
-+      "type": "string"
-+     },
-+     {
-+      "name": "kind",
-+      "title": "目标类型",
-+      "type": "string"
-+     },
-+     {
-+      "name": "draftId",
-+      "title": "草稿ID",
-+      "type": "string"
-+     },
-+     {
-+      "name": "requestId",
-+      "title": "幂等请求ID",
-+      "type": "string"
++      "title": "目标 ID",
++      "type": "string",
++      "required": true
 +     },
 +     {
 +      "name": "expectedRevision",
 +      "title": "预期版本",
-+      "type": "integer"
++      "type": "integer",
++      "required": true
 +     },
 +     {
-+      "name": "statusWrite",
-+      "title": "允许AI状态管理",
-+      "type": "boolean"
++      "name": "body",
++      "title": "正文",
++      "type": "string",
++      "required": true
++     },
++     {
++      "name": "requestId",
++      "title": "幂等请求 ID",
++      "type": "string"
++     },
++     {
++      "name": "draftId",
++      "title": "草稿 ID",
++      "type": "string"
 +     }
 +    ],
 +    "undoable": false
@@ -12620,151 +10929,32 @@ state
 +    "title": "撤回评论",
 +    "parameters": [
 +     {
-+      "fields": [
-+       {
-+        "name": "kind",
-+        "title": "类型",
-+        "type": "string"
-+       },
-+       {
-+        "name": "oid",
-+        "title": "提交",
-+        "type": "string"
-+       },
-+       {
-+        "name": "source",
-+        "title": "来源",
-+        "type": "string"
-+       },
-+       {
-+        "name": "todo",
-+        "title": "Todo",
-+        "type": "string"
-+       },
-+       {
-+        "name": "old",
-+        "title": "旧版本",
-+        "type": "string"
-+       },
-+       {
-+        "name": "new",
-+        "title": "新版本",
-+        "type": "string"
-+       },
-+       {
-+        "name": "path",
-+        "title": "文件",
-+        "type": "string"
-+       },
-+       {
-+        "name": "side",
-+        "title": "侧",
-+        "type": "string"
-+       },
-+       {
-+        "name": "worktree",
-+        "title": "工作区位置",
-+        "type": "string"
-+       },
-+       {
-+        "name": "context",
-+        "title": "原文指纹",
-+        "type": "string"
-+       },
-+       {
-+        "name": "line",
-+        "title": "起始行",
-+        "type": "integer"
-+       },
-+       {
-+        "name": "endLine",
-+        "title": "结束行",
-+        "type": "integer"
-+       }
-+      ],
-+      "name": "anchor",
-+      "title": "评论定位",
-+      "type": "object"
-+     },
-+     {
-+      "name": "parent",
-+      "title": "父评论ID",
-+      "type": "string"
-+     },
-+     {
-+      "name": "cursor",
-+      "title": "分页游标",
-+      "type": "string"
-+     },
-+     {
-+      "name": "limit",
-+      "title": "页大小",
-+      "type": "integer"
-+     },
-+     {
 +      "name": "repository",
 +      "title": "仓库身份",
-+      "type": "string"
++      "type": "string",
++      "required": true
 +     },
 +     {
 +      "name": "page",
-+      "title": "页面ID",
++      "title": "页面 ID",
 +      "type": "string"
 +     },
 +     {
 +      "name": "target",
-+      "title": "目标ID",
-+      "type": "string"
-+     },
-+     {
-+      "name": "title",
-+      "title": "标题",
-+      "type": "string"
-+     },
-+     {
-+      "name": "body",
-+      "title": "正文",
-+      "type": "string"
-+     },
-+     {
-+      "name": "status",
-+      "title": "状态",
-+      "type": "string"
-+     },
-+     {
-+      "name": "oid",
-+      "title": "完整提交ID",
-+      "type": "string"
-+     },
-+     {
-+      "name": "source",
-+      "title": "来源ID",
-+      "type": "string"
-+     },
-+     {
-+      "name": "kind",
-+      "title": "目标类型",
-+      "type": "string"
-+     },
-+     {
-+      "name": "draftId",
-+      "title": "草稿ID",
-+      "type": "string"
-+     },
-+     {
-+      "name": "requestId",
-+      "title": "幂等请求ID",
-+      "type": "string"
++      "title": "目标 ID",
++      "type": "string",
++      "required": true
 +     },
 +     {
 +      "name": "expectedRevision",
 +      "title": "预期版本",
-+      "type": "integer"
++      "type": "integer",
++      "required": true
 +     },
 +     {
-+      "name": "statusWrite",
-+      "title": "允许AI状态管理",
-+      "type": "boolean"
++      "name": "requestId",
++      "title": "幂等请求 ID",
++      "type": "string"
 +     }
 +    ],
 +    "undoable": false
@@ -12775,151 +10965,32 @@ state
 +    "title": "恢复评论",
 +    "parameters": [
 +     {
-+      "fields": [
-+       {
-+        "name": "kind",
-+        "title": "类型",
-+        "type": "string"
-+       },
-+       {
-+        "name": "oid",
-+        "title": "提交",
-+        "type": "string"
-+       },
-+       {
-+        "name": "source",
-+        "title": "来源",
-+        "type": "string"
-+       },
-+       {
-+        "name": "todo",
-+        "title": "Todo",
-+        "type": "string"
-+       },
-+       {
-+        "name": "old",
-+        "title": "旧版本",
-+        "type": "string"
-+       },
-+       {
-+        "name": "new",
-+        "title": "新版本",
-+        "type": "string"
-+       },
-+       {
-+        "name": "path",
-+        "title": "文件",
-+        "type": "string"
-+       },
-+       {
-+        "name": "side",
-+        "title": "侧",
-+        "type": "string"
-+       },
-+       {
-+        "name": "worktree",
-+        "title": "工作区位置",
-+        "type": "string"
-+       },
-+       {
-+        "name": "context",
-+        "title": "原文指纹",
-+        "type": "string"
-+       },
-+       {
-+        "name": "line",
-+        "title": "起始行",
-+        "type": "integer"
-+       },
-+       {
-+        "name": "endLine",
-+        "title": "结束行",
-+        "type": "integer"
-+       }
-+      ],
-+      "name": "anchor",
-+      "title": "评论定位",
-+      "type": "object"
-+     },
-+     {
-+      "name": "parent",
-+      "title": "父评论ID",
-+      "type": "string"
-+     },
-+     {
-+      "name": "cursor",
-+      "title": "分页游标",
-+      "type": "string"
-+     },
-+     {
-+      "name": "limit",
-+      "title": "页大小",
-+      "type": "integer"
-+     },
-+     {
 +      "name": "repository",
 +      "title": "仓库身份",
-+      "type": "string"
++      "type": "string",
++      "required": true
 +     },
 +     {
 +      "name": "page",
-+      "title": "页面ID",
++      "title": "页面 ID",
 +      "type": "string"
 +     },
 +     {
 +      "name": "target",
-+      "title": "目标ID",
-+      "type": "string"
-+     },
-+     {
-+      "name": "title",
-+      "title": "标题",
-+      "type": "string"
-+     },
-+     {
-+      "name": "body",
-+      "title": "正文",
-+      "type": "string"
-+     },
-+     {
-+      "name": "status",
-+      "title": "状态",
-+      "type": "string"
-+     },
-+     {
-+      "name": "oid",
-+      "title": "完整提交ID",
-+      "type": "string"
-+     },
-+     {
-+      "name": "source",
-+      "title": "来源ID",
-+      "type": "string"
-+     },
-+     {
-+      "name": "kind",
-+      "title": "目标类型",
-+      "type": "string"
-+     },
-+     {
-+      "name": "draftId",
-+      "title": "草稿ID",
-+      "type": "string"
-+     },
-+     {
-+      "name": "requestId",
-+      "title": "幂等请求ID",
-+      "type": "string"
++      "title": "目标 ID",
++      "type": "string",
++      "required": true
 +     },
 +     {
 +      "name": "expectedRevision",
 +      "title": "预期版本",
-+      "type": "integer"
++      "type": "integer",
++      "required": true
 +     },
 +     {
-+      "name": "statusWrite",
-+      "title": "允许AI状态管理",
-+      "type": "boolean"
++      "name": "requestId",
++      "title": "幂等请求 ID",
++      "type": "string"
 +     }
 +    ],
 +    "undoable": false
@@ -12930,6 +11001,43 @@ state
 +    "title": "保存讨论草稿",
 +    "parameters": [
 +     {
++      "name": "repository",
++      "title": "仓库身份",
++      "type": "string",
++      "required": true
++     },
++     {
++      "name": "page",
++      "title": "页面 ID",
++      "type": "string"
++     },
++     {
++      "name": "draftId",
++      "title": "草稿 ID",
++      "type": "string",
++      "required": true
++     },
++     {
++      "name": "title",
++      "title": "标题",
++      "type": "string"
++     },
++     {
++      "name": "body",
++      "title": "正文",
++      "type": "string"
++     },
++     {
++      "name": "target",
++      "title": "目标 ID",
++      "type": "string"
++     },
++     {
++      "name": "parent",
++      "title": "父评论 ID",
++      "type": "string"
++     },
++     {
 +      "fields": [
 +       {
 +        "name": "kind",
@@ -12997,88 +11105,31 @@ state
 +      "type": "object"
 +     },
 +     {
-+      "name": "parent",
-+      "title": "父评论ID",
-+      "type": "string"
-+     },
-+     {
-+      "name": "cursor",
-+      "title": "分页游标",
-+      "type": "string"
-+     },
-+     {
-+      "name": "limit",
-+      "title": "页大小",
-+      "type": "integer"
-+     },
-+     {
-+      "name": "repository",
-+      "title": "仓库身份",
-+      "type": "string"
-+     },
-+     {
-+      "name": "page",
-+      "title": "页面ID",
-+      "type": "string"
-+     },
-+     {
-+      "name": "target",
-+      "title": "目标ID",
-+      "type": "string"
-+     },
-+     {
-+      "name": "title",
-+      "title": "标题",
-+      "type": "string"
-+     },
-+     {
-+      "name": "body",
-+      "title": "正文",
-+      "type": "string"
-+     },
-+     {
-+      "name": "status",
-+      "title": "状态",
-+      "type": "string"
-+     },
-+     {
-+      "name": "oid",
-+      "title": "完整提交ID",
-+      "type": "string"
-+     },
-+     {
-+      "name": "source",
-+      "title": "来源ID",
-+      "type": "string"
-+     },
-+     {
-+      "name": "kind",
-+      "title": "目标类型",
-+      "type": "string"
-+     },
-+     {
-+      "name": "draftId",
-+      "title": "草稿ID",
-+      "type": "string"
-+     },
-+     {
-+      "name": "requestId",
-+      "title": "幂等请求ID",
-+      "type": "string"
-+     },
-+     {
 +      "name": "expectedRevision",
 +      "title": "预期版本",
 +      "type": "integer"
 +     },
 +     {
-+      "name": "statusWrite",
-+      "title": "允许AI状态管理",
-+      "type": "boolean"
-+     },
-+     {
 +      "name": "todoType",
 +      "title": "事项类型",
++      "type": "string",
++      "enum": [
++       "composite"
++      ]
++     },
++     {
++      "name": "kind",
++      "title": "草稿类型",
++      "type": "string"
++     },
++     {
++      "name": "oid",
++      "title": "完整提交 ID",
++      "type": "string"
++     },
++     {
++      "name": "requestId",
++      "title": "幂等请求 ID",
 +      "type": "string"
 +     }
 +    ],
@@ -13090,141 +11141,29 @@ state
 +    "title": "丢弃讨论草稿",
 +    "parameters": [
 +     {
-+      "fields": [
-+       {
-+        "name": "kind",
-+        "title": "类型",
-+        "type": "string"
-+       },
-+       {
-+        "name": "oid",
-+        "title": "提交",
-+        "type": "string"
-+       },
-+       {
-+        "name": "source",
-+        "title": "来源",
-+        "type": "string"
-+       },
-+       {
-+        "name": "todo",
-+        "title": "Todo",
-+        "type": "string"
-+       },
-+       {
-+        "name": "old",
-+        "title": "旧版本",
-+        "type": "string"
-+       },
-+       {
-+        "name": "new",
-+        "title": "新版本",
-+        "type": "string"
-+       },
-+       {
-+        "name": "path",
-+        "title": "文件",
-+        "type": "string"
-+       },
-+       {
-+        "name": "side",
-+        "title": "侧",
-+        "type": "string"
-+       },
-+       {
-+        "name": "worktree",
-+        "title": "工作区位置",
-+        "type": "string"
-+       },
-+       {
-+        "name": "context",
-+        "title": "原文指纹",
-+        "type": "string"
-+       },
-+       {
-+        "name": "line",
-+        "title": "起始行",
-+        "type": "integer"
-+       },
-+       {
-+        "name": "endLine",
-+        "title": "结束行",
-+        "type": "integer"
-+       }
-+      ],
-+      "name": "anchor",
-+      "title": "评论定位",
-+      "type": "object"
-+     },
-+     {
-+      "name": "parent",
-+      "title": "父评论ID",
-+      "type": "string"
-+     },
-+     {
-+      "name": "cursor",
-+      "title": "分页游标",
-+      "type": "string"
-+     },
-+     {
-+      "name": "limit",
-+      "title": "页大小",
-+      "type": "integer"
-+     },
-+     {
 +      "name": "repository",
 +      "title": "仓库身份",
-+      "type": "string"
++      "type": "string",
++      "required": true
 +     },
 +     {
 +      "name": "page",
-+      "title": "页面ID",
-+      "type": "string"
-+     },
-+     {
-+      "name": "target",
-+      "title": "目标ID",
-+      "type": "string"
-+     },
-+     {
-+      "name": "title",
-+      "title": "标题",
-+      "type": "string"
-+     },
-+     {
-+      "name": "body",
-+      "title": "正文",
-+      "type": "string"
-+     },
-+     {
-+      "name": "status",
-+      "title": "状态",
-+      "type": "string"
-+     },
-+     {
-+      "name": "oid",
-+      "title": "完整提交ID",
-+      "type": "string"
-+     },
-+     {
-+      "name": "source",
-+      "title": "来源ID",
-+      "type": "string"
-+     },
-+     {
-+      "name": "kind",
-+      "title": "目标类型",
++      "title": "页面 ID",
 +      "type": "string"
 +     },
 +     {
 +      "name": "draftId",
-+      "title": "草稿ID",
-+      "type": "string"
++      "title": "草稿 ID",
++      "type": "string",
++      "required": true
 +     },
 +     {
-+      "name": "requestId",
-+      "title": "幂等请求ID",
-+      "type": "string"
++      "name": "kind",
++      "title": "操作来源",
++      "type": "string",
++      "enum": [
++       "management"
++      ]
 +     },
 +     {
 +      "name": "expectedRevision",
@@ -13232,9 +11171,9 @@ state
 +      "type": "integer"
 +     },
 +     {
-+      "name": "statusWrite",
-+      "title": "允许AI状态管理",
-+      "type": "boolean"
++      "name": "requestId",
++      "title": "幂等请求 ID",
++      "type": "string"
 +     }
 +    ],
 +    "undoable": false
@@ -13245,100 +11184,54 @@ state
 +    "title": "设置讨论页面视图",
 +    "parameters": [
 +     {
-+      "fields": [
-+       {
-+        "name": "kind",
-+        "title": "类型",
-+        "type": "string"
-+       },
-+       {
-+        "name": "oid",
-+        "title": "提交",
-+        "type": "string"
-+       },
-+       {
-+        "name": "source",
-+        "title": "来源",
-+        "type": "string"
-+       },
-+       {
-+        "name": "todo",
-+        "title": "Todo",
-+        "type": "string"
-+       },
-+       {
-+        "name": "old",
-+        "title": "旧版本",
-+        "type": "string"
-+       },
-+       {
-+        "name": "new",
-+        "title": "新版本",
-+        "type": "string"
-+       },
-+       {
-+        "name": "path",
-+        "title": "文件",
-+        "type": "string"
-+       },
-+       {
-+        "name": "side",
-+        "title": "侧",
-+        "type": "string"
-+       },
-+       {
-+        "name": "worktree",
-+        "title": "工作区位置",
-+        "type": "string"
-+       },
-+       {
-+        "name": "context",
-+        "title": "原文指纹",
-+        "type": "string"
-+       },
-+       {
-+        "name": "line",
-+        "title": "起始行",
-+        "type": "integer"
-+       },
-+       {
-+        "name": "endLine",
-+        "title": "结束行",
-+        "type": "integer"
-+       }
-+      ],
-+      "name": "anchor",
-+      "title": "评论定位",
-+      "type": "object"
-+     },
-+     {
-+      "name": "parent",
-+      "title": "父评论ID",
-+      "type": "string"
-+     },
-+     {
-+      "name": "cursor",
-+      "title": "分页游标",
-+      "type": "string"
-+     },
-+     {
-+      "name": "limit",
-+      "title": "页大小",
-+      "type": "integer"
-+     },
-+     {
 +      "name": "repository",
 +      "title": "仓库身份",
-+      "type": "string"
++      "type": "string",
++      "required": true
 +     },
 +     {
 +      "name": "page",
-+      "title": "页面ID",
++      "title": "页面 ID",
 +      "type": "string"
 +     },
 +     {
++      "name": "kind",
++      "title": "操作类型",
++      "type": "string",
++      "required": true,
++      "enum": [
++       "toggle",
++       "expand",
++       "collapse",
++       "scroll",
++       "split",
++       "edit",
++       "close",
++       "new",
++       "select",
++       "thread",
++       "rebase",
++       "resume",
++       "filter",
++       "tag",
++       "branch",
++       "history-toggle",
++       "history-thread",
++       "history-cancel",
++       "history-confirm",
++       "find-mode",
++       "find-query",
++       "find-move"
++      ]
++     },
++     {
 +      "name": "target",
-+      "title": "目标ID",
++      "title": "目标 ID",
++      "type": "string"
++     },
++     {
++      "name": "status",
++      "title": "状态",
 +      "type": "string"
 +     },
 +     {
@@ -13352,33 +11245,8 @@ state
 +      "type": "string"
 +     },
 +     {
-+      "name": "status",
-+      "title": "状态",
-+      "type": "string"
-+     },
-+     {
-+      "name": "oid",
-+      "title": "完整提交ID",
-+      "type": "string"
-+     },
-+     {
 +      "name": "source",
-+      "title": "来源ID",
-+      "type": "string"
-+     },
-+     {
-+      "name": "kind",
-+      "title": "目标类型",
-+      "type": "string"
-+     },
-+     {
-+      "name": "draftId",
-+      "title": "草稿ID",
-+      "type": "string"
-+     },
-+     {
-+      "name": "requestId",
-+      "title": "幂等请求ID",
++      "title": "来源 ID",
 +      "type": "string"
 +     },
 +     {
@@ -13387,16 +11255,12 @@ state
 +      "type": "integer"
 +     },
 +     {
-+      "name": "statusWrite",
-+      "title": "允许AI状态管理",
-+      "type": "boolean"
-+     },
-+     {
 +      "fields": [
 +       {
 +        "name": "rowKey",
 +        "title": "可见行标识",
-+        "type": "string"
++        "type": "string",
++        "required": true
 +       },
 +       {
 +        "name": "ordinal",
@@ -13417,101 +11281,22 @@ state
 +    "title": "管理 AI 客户端",
 +    "parameters": [
 +     {
-+      "fields": [
-+       {
-+        "name": "kind",
-+        "title": "类型",
-+        "type": "string"
-+       },
-+       {
-+        "name": "oid",
-+        "title": "提交",
-+        "type": "string"
-+       },
-+       {
-+        "name": "source",
-+        "title": "来源",
-+        "type": "string"
-+       },
-+       {
-+        "name": "todo",
-+        "title": "Todo",
-+        "type": "string"
-+       },
-+       {
-+        "name": "old",
-+        "title": "旧版本",
-+        "type": "string"
-+       },
-+       {
-+        "name": "new",
-+        "title": "新版本",
-+        "type": "string"
-+       },
-+       {
-+        "name": "path",
-+        "title": "文件",
-+        "type": "string"
-+       },
-+       {
-+        "name": "side",
-+        "title": "侧",
-+        "type": "string"
-+       },
-+       {
-+        "name": "worktree",
-+        "title": "工作区位置",
-+        "type": "string"
-+       },
-+       {
-+        "name": "context",
-+        "title": "原文指纹",
-+        "type": "string"
-+       },
-+       {
-+        "name": "line",
-+        "title": "起始行",
-+        "type": "integer"
-+       },
-+       {
-+        "name": "endLine",
-+        "title": "结束行",
-+        "type": "integer"
-+       }
-+      ],
-+      "name": "anchor",
-+      "title": "评论定位",
-+      "type": "object"
-+     },
-+     {
-+      "name": "parent",
-+      "title": "父评论ID",
-+      "type": "string"
-+     },
-+     {
-+      "name": "cursor",
-+      "title": "分页游标",
-+      "type": "string"
-+     },
-+     {
-+      "name": "limit",
-+      "title": "页大小",
-+      "type": "integer"
-+     },
-+     {
 +      "name": "repository",
-+      "title": "仓库身份",
++      "title": "回执来源仓库",
 +      "type": "string"
 +     },
 +     {
-+      "name": "page",
-+      "title": "页面ID",
-+      "type": "string"
-+     },
-+     {
-+      "name": "target",
-+      "title": "目标ID",
-+      "type": "string"
++      "name": "kind",
++      "title": "操作类型",
++      "type": "string",
++      "required": true,
++      "enum": [
++       "create",
++       "scope",
++       "enable",
++       "disable",
++       "delete"
++      ]
 +     },
 +     {
 +      "name": "title",
@@ -13519,38 +11304,8 @@ state
 +      "type": "string"
 +     },
 +     {
-+      "name": "body",
-+      "title": "正文",
-+      "type": "string"
-+     },
-+     {
-+      "name": "status",
-+      "title": "状态",
-+      "type": "string"
-+     },
-+     {
-+      "name": "oid",
-+      "title": "完整提交ID",
-+      "type": "string"
-+     },
-+     {
-+      "name": "source",
-+      "title": "来源ID",
-+      "type": "string"
-+     },
-+     {
-+      "name": "kind",
-+      "title": "目标类型",
-+      "type": "string"
-+     },
-+     {
-+      "name": "draftId",
-+      "title": "草稿ID",
-+      "type": "string"
-+     },
-+     {
-+      "name": "requestId",
-+      "title": "幂等请求ID",
++      "name": "target",
++      "title": "目标 ID",
 +      "type": "string"
 +     },
 +     {
@@ -13559,9 +11314,28 @@ state
 +      "type": "integer"
 +     },
 +     {
-+      "name": "statusWrite",
-+      "title": "允许AI状态管理",
-+      "type": "boolean"
++      "name": "status",
++      "title": "仓库范围",
++      "type": "string",
++      "enum": [
++       "selected",
++       "all"
++      ]
++     },
++     {
++      "name": "body",
++      "title": "正文",
++      "type": "string"
++     },
++     {
++      "name": "source",
++      "title": "CLI 权限",
++      "type": "string",
++      "enum": [
++       "none",
++       "read",
++       "collaborate"
++      ]
 +     }
 +    ],
 +    "undoable": false
@@ -13572,151 +11346,24 @@ state
 +    "title": "选择协作管理对象",
 +    "parameters": [
 +     {
-+      "fields": [
-+       {
-+        "name": "kind",
-+        "title": "类型",
-+        "type": "string"
-+       },
-+       {
-+        "name": "oid",
-+        "title": "提交",
-+        "type": "string"
-+       },
-+       {
-+        "name": "source",
-+        "title": "来源",
-+        "type": "string"
-+       },
-+       {
-+        "name": "todo",
-+        "title": "Todo",
-+        "type": "string"
-+       },
-+       {
-+        "name": "old",
-+        "title": "旧版本",
-+        "type": "string"
-+       },
-+       {
-+        "name": "new",
-+        "title": "新版本",
-+        "type": "string"
-+       },
-+       {
-+        "name": "path",
-+        "title": "文件",
-+        "type": "string"
-+       },
-+       {
-+        "name": "side",
-+        "title": "侧",
-+        "type": "string"
-+       },
-+       {
-+        "name": "worktree",
-+        "title": "工作区位置",
-+        "type": "string"
-+       },
-+       {
-+        "name": "context",
-+        "title": "原文指纹",
-+        "type": "string"
-+       },
-+       {
-+        "name": "line",
-+        "title": "起始行",
-+        "type": "integer"
-+       },
-+       {
-+        "name": "endLine",
-+        "title": "结束行",
-+        "type": "integer"
-+       }
-+      ],
-+      "name": "anchor",
-+      "title": "评论定位",
-+      "type": "object"
-+     },
-+     {
-+      "name": "parent",
-+      "title": "父评论ID",
-+      "type": "string"
-+     },
-+     {
-+      "name": "cursor",
-+      "title": "分页游标",
-+      "type": "string"
-+     },
-+     {
-+      "name": "limit",
-+      "title": "页大小",
-+      "type": "integer"
-+     },
-+     {
 +      "name": "repository",
-+      "title": "仓库身份",
-+      "type": "string"
-+     },
-+     {
-+      "name": "page",
-+      "title": "页面ID",
-+      "type": "string"
-+     },
-+     {
-+      "name": "target",
-+      "title": "目标ID",
-+      "type": "string"
-+     },
-+     {
-+      "name": "title",
-+      "title": "标题",
-+      "type": "string"
-+     },
-+     {
-+      "name": "body",
-+      "title": "正文",
-+      "type": "string"
-+     },
-+     {
-+      "name": "status",
-+      "title": "状态",
-+      "type": "string"
-+     },
-+     {
-+      "name": "oid",
-+      "title": "完整提交ID",
-+      "type": "string"
-+     },
-+     {
-+      "name": "source",
-+      "title": "来源ID",
++      "title": "回执来源仓库",
 +      "type": "string"
 +     },
 +     {
 +      "name": "kind",
-+      "title": "目标类型",
++      "title": "操作类型",
++      "type": "string",
++      "required": true,
++      "enum": [
++       "drafts",
++       "grants"
++      ]
++     },
++     {
++      "name": "target",
++      "title": "目标 ID",
 +      "type": "string"
-+     },
-+     {
-+      "name": "draftId",
-+      "title": "草稿ID",
-+      "type": "string"
-+     },
-+     {
-+      "name": "requestId",
-+      "title": "幂等请求ID",
-+      "type": "string"
-+     },
-+     {
-+      "name": "expectedRevision",
-+      "title": "预期版本",
-+      "type": "integer"
-+     },
-+     {
-+      "name": "statusWrite",
-+      "title": "允许AI状态管理",
-+      "type": "boolean"
 +     }
 +    ],
 +    "undoable": false
@@ -13727,150 +11374,25 @@ state
 +    "title": "授权 AI 访问仓库讨论",
 +    "parameters": [
 +     {
-+      "fields": [
-+       {
-+        "name": "kind",
-+        "title": "类型",
-+        "type": "string"
-+       },
-+       {
-+        "name": "oid",
-+        "title": "提交",
-+        "type": "string"
-+       },
-+       {
-+        "name": "source",
-+        "title": "来源",
-+        "type": "string"
-+       },
-+       {
-+        "name": "todo",
-+        "title": "Todo",
-+        "type": "string"
-+       },
-+       {
-+        "name": "old",
-+        "title": "旧版本",
-+        "type": "string"
-+       },
-+       {
-+        "name": "new",
-+        "title": "新版本",
-+        "type": "string"
-+       },
-+       {
-+        "name": "path",
-+        "title": "文件",
-+        "type": "string"
-+       },
-+       {
-+        "name": "side",
-+        "title": "侧",
-+        "type": "string"
-+       },
-+       {
-+        "name": "worktree",
-+        "title": "工作区位置",
-+        "type": "string"
-+       },
-+       {
-+        "name": "context",
-+        "title": "原文指纹",
-+        "type": "string"
-+       },
-+       {
-+        "name": "line",
-+        "title": "起始行",
-+        "type": "integer"
-+       },
-+       {
-+        "name": "endLine",
-+        "title": "结束行",
-+        "type": "integer"
-+       }
-+      ],
-+      "name": "anchor",
-+      "title": "评论定位",
-+      "type": "object"
-+     },
-+     {
-+      "name": "parent",
-+      "title": "父评论ID",
-+      "type": "string"
-+     },
-+     {
-+      "name": "cursor",
-+      "title": "分页游标",
-+      "type": "string"
-+     },
-+     {
-+      "name": "limit",
-+      "title": "页大小",
-+      "type": "integer"
-+     },
-+     {
 +      "name": "repository",
 +      "title": "仓库身份",
-+      "type": "string"
++      "type": "string",
++      "required": true
 +     },
 +     {
 +      "name": "page",
-+      "title": "页面ID",
-+      "type": "string"
-+     },
-+     {
-+      "name": "target",
-+      "title": "目标ID",
++      "title": "页面 ID",
 +      "type": "string"
 +     },
 +     {
 +      "name": "title",
 +      "title": "标题",
-+      "type": "string"
-+     },
-+     {
-+      "name": "body",
-+      "title": "正文",
-+      "type": "string"
-+     },
-+     {
-+      "name": "status",
-+      "title": "状态",
-+      "type": "string"
-+     },
-+     {
-+      "name": "oid",
-+      "title": "完整提交ID",
-+      "type": "string"
-+     },
-+     {
-+      "name": "source",
-+      "title": "来源ID",
-+      "type": "string"
-+     },
-+     {
-+      "name": "kind",
-+      "title": "目标类型",
-+      "type": "string"
-+     },
-+     {
-+      "name": "draftId",
-+      "title": "草稿ID",
-+      "type": "string"
-+     },
-+     {
-+      "name": "requestId",
-+      "title": "幂等请求ID",
-+      "type": "string"
-+     },
-+     {
-+      "name": "expectedRevision",
-+      "title": "预期版本",
-+      "type": "integer"
++      "type": "string",
++      "required": true
 +     },
 +     {
 +      "name": "statusWrite",
-+      "title": "允许AI状态管理",
++      "title": "允许 AI 状态管理",
 +      "type": "boolean"
 +     }
 +    ],
@@ -13882,151 +11404,21 @@ state
 +    "title": "撤销 AI 协作授权",
 +    "parameters": [
 +     {
-+      "fields": [
-+       {
-+        "name": "kind",
-+        "title": "类型",
-+        "type": "string"
-+       },
-+       {
-+        "name": "oid",
-+        "title": "提交",
-+        "type": "string"
-+       },
-+       {
-+        "name": "source",
-+        "title": "来源",
-+        "type": "string"
-+       },
-+       {
-+        "name": "todo",
-+        "title": "Todo",
-+        "type": "string"
-+       },
-+       {
-+        "name": "old",
-+        "title": "旧版本",
-+        "type": "string"
-+       },
-+       {
-+        "name": "new",
-+        "title": "新版本",
-+        "type": "string"
-+       },
-+       {
-+        "name": "path",
-+        "title": "文件",
-+        "type": "string"
-+       },
-+       {
-+        "name": "side",
-+        "title": "侧",
-+        "type": "string"
-+       },
-+       {
-+        "name": "worktree",
-+        "title": "工作区位置",
-+        "type": "string"
-+       },
-+       {
-+        "name": "context",
-+        "title": "原文指纹",
-+        "type": "string"
-+       },
-+       {
-+        "name": "line",
-+        "title": "起始行",
-+        "type": "integer"
-+       },
-+       {
-+        "name": "endLine",
-+        "title": "结束行",
-+        "type": "integer"
-+       }
-+      ],
-+      "name": "anchor",
-+      "title": "评论定位",
-+      "type": "object"
-+     },
-+     {
-+      "name": "parent",
-+      "title": "父评论ID",
-+      "type": "string"
-+     },
-+     {
-+      "name": "cursor",
-+      "title": "分页游标",
-+      "type": "string"
-+     },
-+     {
-+      "name": "limit",
-+      "title": "页大小",
-+      "type": "integer"
-+     },
-+     {
 +      "name": "repository",
 +      "title": "仓库身份",
-+      "type": "string"
++      "type": "string",
++      "required": true
 +     },
 +     {
 +      "name": "page",
-+      "title": "页面ID",
++      "title": "页面 ID",
 +      "type": "string"
 +     },
 +     {
 +      "name": "target",
-+      "title": "目标ID",
-+      "type": "string"
-+     },
-+     {
-+      "name": "title",
-+      "title": "标题",
-+      "type": "string"
-+     },
-+     {
-+      "name": "body",
-+      "title": "正文",
-+      "type": "string"
-+     },
-+     {
-+      "name": "status",
-+      "title": "状态",
-+      "type": "string"
-+     },
-+     {
-+      "name": "oid",
-+      "title": "完整提交ID",
-+      "type": "string"
-+     },
-+     {
-+      "name": "source",
-+      "title": "来源ID",
-+      "type": "string"
-+     },
-+     {
-+      "name": "kind",
-+      "title": "目标类型",
-+      "type": "string"
-+     },
-+     {
-+      "name": "draftId",
-+      "title": "草稿ID",
-+      "type": "string"
-+     },
-+     {
-+      "name": "requestId",
-+      "title": "幂等请求ID",
-+      "type": "string"
-+     },
-+     {
-+      "name": "expectedRevision",
-+      "title": "预期版本",
-+      "type": "integer"
-+     },
-+     {
-+      "name": "statusWrite",
-+      "title": "允许AI状态管理",
-+      "type": "boolean"
++      "title": "目标 ID",
++      "type": "string",
++      "required": true
 +     }
 +    ],
 +    "undoable": false

@@ -22,7 +22,7 @@ type target struct {
 func Feature() feature.Feature[Host] {
 	param := feature.Parameter{From: feature.FromRequest, Name: "target", Title: "组合执行 ID", Type: "string", Required: true}
 	return feature.Feature[Host]{Name: "sequence", Commands: []feature.Command[Host]{
-		feature.NewCommand(feature.Definition{ID: "commands.sequence.cancel", Sequence: feature.Standalone, Title: "取消组合运行", Action: "command-sequence", PageForm: true, Admission: feature.AdmitResolved, Availability: feature.AvailableBase, State: feature.StateCommandPanel, Result: feature.ResultDefinitions, Parameters: []feature.Parameter{param}}, cancel),
+		feature.NewCommand(feature.Definition{ID: "commands.sequence.cancel", Target: feature.TargetPolicy{Subject: feature.SequenceRun.Fixed}, Sequence: feature.Standalone, Title: "取消组合运行", Action: "command-sequence", PageForm: true, Admission: feature.AdmitResolved, Availability: feature.AvailableBase, State: feature.StateCommandPanel, Result: feature.ResultDefinitions, Parameters: []feature.Parameter{param}}, cancel),
 		feature.NewQuery(feature.Definition{ID: "commands.sequence.result", Title: "查询组合运行", Action: "command-sequence", PageForm: true, Admission: feature.AdmitForeground, Availability: feature.AvailableObservation, Parameters: []feature.Parameter{param}}, result),
 	}}
 }

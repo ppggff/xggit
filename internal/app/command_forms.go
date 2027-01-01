@@ -4,6 +4,7 @@ package app
 
 import (
 	"xggit/internal/commandschema"
+	"xggit/internal/feature"
 	"xggit/internal/feature/palette"
 	"xggit/internal/feature/sequence"
 )
@@ -19,20 +20,15 @@ type commandForm struct {
 	rebuildOnly                               bool
 	keepOutput, previewState, navigatorDirect bool
 	replay                                    sequence.Replay
-	page                                      func(panel, scope, kind string) bool
-	explicitContext                           bool
 	direct, hideVersion, hideTask             bool
-	preferPage                                bool
 	initial, defaults                         formDefaults
 	visible                                   palette.Visibility
 	includeEmpty                              func(string) bool
 	extraChoice                               func(string) string
 	normalize                                 func(map[string]string)
-	adjust                                    palette.FormAdjustment
+	adjust                                    func(*App) palette.FormAdjustment
 	suggest                                   fieldOffer
 	label                                     func(*App, string) string
-	// subject adds an object version only when this form operates on it.
-	subject func(commandInput) commandSubject
 }
 
 type formDefaults func(*App, string, map[string]string)
@@ -75,7 +71,16 @@ func buildCommandForms() commandForms {
 func (r commandForms) attach(commands []commandDefinition) {
 	for i := range commands {
 		id := commands[i].ID
-		commands[i].form = r[id]
+		form := r[id]
+		target := commands[i].target
+		form.visible = form.visible.ForTarget(target)
+		if target.Page == feature.CurrentIfOmitted {
+			// Omitting the address is allowed for direct callers. A form that has
+			// shown a page selector must not follow the foreground after it is cleared.
+			prior := form.includeEmpty
+			form.includeEmpty = func(name string) bool { return name == "page" || prior != nil && prior(name) }
+		}
+		commands[i].form = form
 		delete(r, id)
 	}
 	for id := range r {

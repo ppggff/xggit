@@ -16,6 +16,7 @@ import (
 	"xggit/internal/commandaudit"
 	"xggit/internal/commandschema"
 	"xggit/internal/feature"
+	"xggit/internal/feature/discussion"
 )
 
 func main() {
@@ -107,6 +108,7 @@ func render(root string) ([]byte, error) {
 		}
 		row(&out, c.ID, c.Handler, c.Admission, c.Undo, v.Availability, v.State.ID, v.Result.ID, use, strings.Join((spec.StepOutputs&^commandschema.Envelope).Names(), ", "))
 	}
+	writeDiscussion(&out, specs)
 	out.WriteString("\n## 状态、默认与保存恢复\n\n")
 	row(&out, "合同", "归属", "查询字段", "默认", "保存", "保存失败", "恢复")
 	row(&out, "---", "---", "---", "---", "---", "---", "---")
@@ -133,4 +135,54 @@ func render(root string) ([]byte, error) {
 	}
 	out.WriteString("\n用户预设和组合命令使用 `user-sequence-plan`、`command-definitions` 与 `compiled-sequence`。组合执行协调已经编译的计划，各步骤遵循自己的合同，保留实际完成的进度。源文本、已保存定义、运行计划和原生输入状态相互独立。恢复时不继续执行组合。\n")
 	return []byte(out.String()), nil
+}
+
+func writeDiscussion(out *strings.Builder, specs []app.UICommandSpec) {
+	out.WriteString("\n## 协作操作的请求与授权\n\n字段旁的星号表示无条件必填。带 † 的字段只在本机或已核验的 CLI 发布路径可用，外部协作端点拒绝这些字段。授权列列出外部协作需要的权限，实际执行仍检查角色、归属、版本和授权。发布通道还要核对命令与完整输入。标有「意图」的键可由控件或组合步骤在执行时提供，直接写入须显式给键；同一次重试沿用原值。条件按最终选项求值，尚未解析的绑定留到执行前检查。\n\n")
+	row(out, "命令", "外部权限", "CLI 发布", "接受的参数", "条件")
+	row(out, "---", "---", "---", "---", "---")
+	for _, spec := range specs {
+		access, publication, local := discussion.RequestAccess(spec.ID)
+		if access == "" {
+			continue
+		}
+		channel := ""
+		if publication {
+			channel = "是"
+		}
+		var fields, conditions []string
+		for _, p := range spec.Parameters {
+			field := "`" + p.Name + "`"
+			if p.Required {
+				field += "\\*"
+			}
+			if slices.Contains(local, p.Name) {
+				field += "†"
+			}
+			if p.IntentKey {
+				field += "（意图）"
+			}
+			fields = append(fields, field)
+			if c, ok := p.Condition(); ok {
+				switch {
+				case len(c.Alternatives) > 0:
+					conditions = append(conditions, p.Name+" 必填，除非已提供 "+strings.Join(c.Alternatives, " 或 "))
+				case c.Present:
+					constraint := "可用"
+					if c.Mandatory {
+						constraint = "必填"
+					}
+					conditions = append(conditions, "仅 "+c.Selector+" 有值时 "+p.Name+" "+constraint)
+				default:
+					if len(c.Allowed) > 0 {
+						conditions = append(conditions, p.Name+" 仅用于 "+c.Selector+" ∈ "+strings.Join(c.Allowed, ", "))
+					}
+					if len(c.Required) > 0 {
+						conditions = append(conditions, p.Name+" 必填于 "+c.Selector+" ∈ "+strings.Join(c.Required, ", "))
+					}
+				}
+			}
+		}
+		row(out, spec.ID, access, channel, strings.Join(fields, ", "), strings.Join(conditions, "\n"))
+	}
 }

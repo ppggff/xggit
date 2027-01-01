@@ -16,9 +16,24 @@ type paletteHost struct{ featureHost }
 func (h paletteHost) Window() palette.Window { return h.a.commandWindow() }
 func (a *App) commandWindow() palette.Window {
 	w := a.commandOutputWindow(a.commandRun())
-	return palette.Window{Panel: w.Panel, Run: w.Run, OutputID: w.OutputID, Output: w.Output, Book: a.commandBook.Book, Library: a.commandLibrary, Registry: commandSchemas(), Text: a.tr, Stored: a.commandBook.store != nil, Storage: fmt.Sprintf("%p", a.commandBook.store),
-		Adjustment: func(id string) palette.FormAdjustment { return commandFormFor(id).adjust }}
+	return palette.Window{Panel: w.Panel, Run: w.Run, OutputID: w.OutputID, Output: w.Output, Book: a.commandBook.Book, Library: a.commandLibrary, Registry: commandSchemas(), Text: a.tr, Stored: a.commandBook.store != nil, Storage: fmt.Sprintf("%p", a.commandBook.store)}
 }
+
+// Only an explicit form transition can request live defaults or a page-bound
+// adjustment. Observing a window and listing definitions do neither.
+func (h paletteHost) FormInputs(q palette.FormRequest) (map[string]string, palette.FormAdjustment) {
+	var defaults map[string]string
+	if q.Defaults {
+		defaults = h.a.commandFormDefaults(q.Target)
+	}
+	if q.Adjustment {
+		if adjust := commandFormFor(q.Target).adjust; adjust != nil {
+			return defaults, adjust(h.a)
+		}
+	}
+	return defaults, nil
+}
+
 func (a *App) commandOutputWindow(run string) palette.Window {
 	if doc := a.commandPanel.output; doc != nil {
 		return palette.OutputWindow(a.commandPanel.State, run, doc.identity, doc.index)
@@ -28,7 +43,6 @@ func (a *App) commandOutputWindow(run string) palette.Window {
 func (h paletteHost) Prefill(id string) (string, []cmdexec.FormField, error) {
 	return h.a.recordedCommandForm(id)
 }
-func (h paletteHost) Defaults(id string) map[string]string { return h.a.commandFormDefaults(id) }
 func (h paletteHost) Arguments(id string) json.RawMessage {
 	spec, _ := h.a.formDefinition(id)
 	return h.a.panelCommandArguments(spec)

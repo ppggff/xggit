@@ -10,6 +10,7 @@ import (
 )
 
 type commandDefinition struct {
+	target          feature.TargetPolicy
 	group           feature.GroupCondition
 	bindingRule     commandschema.BindingRule
 	exports         feature.Exports
@@ -46,7 +47,6 @@ func buildCommandDefinitions(features []registeredFeature) []commandDefinition {
 			panic("missing or repeated feature command: " + id)
 		}
 		delete(byID, id)
-		d.Parameters = commandschema.CloneParameters(d.Parameters)
 		d.navigationWords = navigator.CommandKeywords(d.ID, d.Title, localize("en", d.Title))
 		out = append(out, d)
 	}
@@ -54,15 +54,6 @@ func buildCommandDefinitions(features []registeredFeature) []commandDefinition {
 		panic("feature command missing from public order: " + id)
 	}
 	buildCommandForms().attach(out)
-	for i := range out {
-		d := &out[i]
-		if d.form.explicitContext || !commandNeedsPage(*d, commandInput{}) {
-			continue
-		}
-		d.page = true
-		d.repository = true
-		d.Parameters = feature.PageParameters(d.Parameters)
-	}
 	return out
 }
 func commandAction(id string) string { d, _ := findCommand(id); return d.action }

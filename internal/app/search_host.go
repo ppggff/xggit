@@ -5,7 +5,6 @@ package app
 
 import (
 	"fmt"
-	"xggit/internal/feature"
 	"xggit/internal/gitread"
 
 	"xggit/internal/cmdexec"
@@ -73,8 +72,7 @@ func (a *App) projectSearch(c *ui.Context, s *session, p *page) searchFrame {
 
 // addressed names the page among the arguments of a command that takes one.
 func addressed(id string, args search.ControlInput, s *session, p *page) search.ControlInput {
-	d, _ := findCommand(id)
-	repository, page := feature.AddressFields(d.Parameters)
+	repository, page := commandTargetPolicy(id).AddressFields()
 	if repository {
 		args.Repository = s.repo.Identity()
 	}

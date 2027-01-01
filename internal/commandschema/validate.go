@@ -118,7 +118,7 @@ func (r Registry) validateSteps(d *Definition, catalog map[string]*Definition, s
 	// Steps share parameter declarations but never argument values.
 	seen := map[string]Outputs{}
 	for i, s := range d.Steps {
-		if i >= Steps {
+		if i >= Steps || len(issues) >= 24 {
 			break
 		}
 		where := fmt.Sprintf("steps[%d]", i+1)
@@ -160,7 +160,24 @@ func (r Registry) validateSteps(d *Definition, catalog map[string]*Definition, s
 		if k, ok := unknownField(schema.Parameters, literals); ok {
 			add(where, "未知参数："+k)
 		}
+		var bound map[string]bool
+		if len(s.Bindings) > 0 && slices.ContainsFunc(schema.Parameters, func(p Parameter) bool { return p.when != nil }) {
+			bound = make(map[string]bool, len(s.Bindings))
+			for _, b := range s.Bindings {
+				bound[b.Argument] = true
+			}
+		}
+		context := choices{raw: literals, bound: bound}
 		for _, p := range schema.Parameters {
+			if literals[p.Name] == nil && !bound[p.Name] {
+				continue
+			}
+			if p.when != nil {
+				if !p.resolve(&context) {
+					add(where, "此选项不接受参数："+p.Name)
+					continue
+				}
+			}
 			if v := literals[p.Name]; v != nil {
 				if e := LiteralValue(p, v); e != nil {
 					add(where, p.Name+"："+e.Error())
@@ -173,6 +190,9 @@ func (r Registry) validateSteps(d *Definition, catalog map[string]*Definition, s
 		}
 		for _, b := range s.Bindings {
 			target, exists := schema.allowed[b.Argument]
+			if target.when != nil {
+				target.resolve(&context)
+			}
 			if !exists || literals[b.Argument] != nil || supplied[b.Argument] {
 				add(where, "绑定参数不存在或与固定值/其它绑定重复")
 			}
@@ -218,6 +238,9 @@ func (r Registry) validateSteps(d *Definition, catalog map[string]*Definition, s
 			}
 		}
 		for _, p := range schema.Parameters {
+			if p.when != nil {
+				p.resolve(&context)
+			}
 			if p.Required && literals[p.Name] == nil && !supplied[p.Name] && !(p.Name == "page" && schema.ImplicitPage) {
 				add(where, "缺少参数："+p.Name)
 			}

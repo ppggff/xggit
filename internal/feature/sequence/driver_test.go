@@ -364,3 +364,23 @@ func TestChildReportIncludesOnlyItsOwnSubtree(t *testing.T) {
 		t.Fatal("history alias")
 	}
 }
+
+// Check the child summary at the reporting boundary, independently of the
+// root's later terminal explanation. The child carries the original error.
+func TestNestedFailureSummaryBeforeParentHasACause(t *testing.T) {
+	h := &probeCoordinator{waiting: true}
+	d := beginDriver(t, h, nested(t))
+	d.Drive(h)
+	if len(d.stack) != 2 || d.view.Cause != "" {
+		t.Fatal("need an active child")
+	}
+	observer := &probeCoordinator{}
+	reason := &cmdkernel.Error{Code: "invalid_target", Message: "source retired"}
+	d.finishFrame(observer, d.stack[1], "failed", reason)
+	reason.Message = "changed later"
+	view := observer.closed[0].Summary
+	if view.Status != "failed" || view.Cause != "failed" || view.Error.Message != "source retired" || view.DefinitionID != "user.child" || d.view.Cause != "" {
+		t.Fatal("lost child-only failure", view)
+	}
+	d.Stop(h, "canceled", nil)
+}

@@ -19,8 +19,8 @@ func (a *App) updatesPanel(c *ui.Context) updates.Panel {
 	return a.updates.Panel(a.updatesHost(), updates.Frame{
 		Text: func(key string) string { return localize(c.Locale(), key) },
 		Disabled: func(command string) string {
-			d, _ := findCommand(command)
-			return a.commandDisabled(d)
+			d := commandSummaryFor(command)
+			return a.summaryDisabled(d, commandInput{})
 		},
 		Restart: updates.Action{Command: "app.restart", Arguments: cmdexec.EncodeArgs(restartInput{ProjectionToken: a.restarts.Token(a.restartHost())})},
 		Style: updatesview.Values{

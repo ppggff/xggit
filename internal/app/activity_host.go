@@ -45,8 +45,8 @@ func (a *App) activityFrame(c *ui.Context, jobs []activity.Job) activityFrame {
 
 func (a *App) activityUpdate(text func(string) string) activityview.Update {
 	line := a.updates.Line(a.updatesHost(), text)
-	d, _ := findCommand("app.updates")
-	return activityview.Update{Key: d.ID, Text: line.Text, Label: text("版本与更新"), Disabled: a.commandDisabled(d), Error: line.Error, Busy: a.updates.Task().Busy, ShowProgress: line.Sized, Progress: line.Progress, RestartReady: line.Restart}
+	d := commandSummaryFor("app.updates")
+	return activityview.Update{Key: d.ID, Text: line.Text, Label: text("版本与更新"), Disabled: a.summaryDisabled(d, commandInput{}), Error: line.Error, Busy: a.updates.Task().Busy, ShowProgress: line.Sized, Progress: line.Progress, RestartReady: line.Restart}
 }
 
 func (a *App) consumeActivity(f activityFrame, actions []activityui.Action) error {

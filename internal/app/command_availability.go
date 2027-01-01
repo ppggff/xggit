@@ -11,6 +11,7 @@ import (
 // The catalog uses the foreground owner. A bound form supplies its own
 // resolved page and arguments without temporarily activating that page.
 type availabilityContext struct {
+	intentID string
 	*App
 	owner        *session
 	page         *page

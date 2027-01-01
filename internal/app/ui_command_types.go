@@ -23,9 +23,10 @@ type UICommandSpec = feature.CommandSpec
 // of these each frame.
 // A captured observation is immutable and cannot be supplied through JSON.
 type commandCapture struct {
-	caller    *discussion.Caller
-	candidate *navCandidate
-	report    reportTarget
+	userIntent bool
+	caller     *discussion.Caller
+	candidate  *navCandidate
+	report     reportTarget
 }
 
 type UICommandRequest struct {
@@ -36,6 +37,18 @@ type UICommandRequest struct {
 	Source    string                `json:"source,omitempty"`
 	capture   *commandCapture
 	sequence  *sequenceInvocation
+}
+
+// A Source string is descriptive. Only an internal submission can ask
+// for an identity, and the dispatcher creates one only upon execution.
+func (r UICommandRequest) asUserIntent() UICommandRequest {
+	capture := commandCapture{}
+	if r.capture != nil {
+		capture = *r.capture
+	}
+	capture.userIntent = true
+	r.capture = &capture
+	return r
 }
 
 func (r UICommandRequest) capturedReport() reportTarget {

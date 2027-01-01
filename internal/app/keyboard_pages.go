@@ -155,7 +155,7 @@ func (w keyboardWindow) Step() string {
 			return ""
 		}
 	}
-	if d, _ := findCommand(id); w.a.commandDisabled(d) != "" {
+	if d := commandSummaryFor(id); w.a.summaryDisabled(d, commandInput{}) != "" {
 		return ""
 	}
 	return id

@@ -43,11 +43,12 @@ func surfaceFixture() (MenuBuilder, SurfaceInput, map[string]MenuInput) {
 func TestSurfaceMenuAdmitsOnlyDeclaredAddressesAndOfferedItems(t *testing.T) {
 	f, in, entries := surfaceFixture()
 	item := MenuInput{Columns: "1"}
-	global := item.Addressed("repo.open", nil, "repo", "page")
+	global := item.Addressed("repo.open", feature.TargetPolicy{}, "repo", "page")
 	if global.Repository != "" || global.Page != "" {
 		t.Fatal(global)
 	}
-	v := item.Addressed("editor.configure", []feature.Parameter{{Name: "repository"}, {Name: "page"}}, "repo", "page")
+	policy, _, _, _ := (feature.Definition{Parameters: []feature.Parameter{{Name: "repository"}, {Name: "page"}}}).TargetParameters()
+	v := item.Addressed("editor.configure", policy, "repo", "page")
 	if v.Scope != "page" || v.Repository != "repo" || v.Page != "page" || item.Page != "" {
 		t.Fatal("page address", v)
 	}

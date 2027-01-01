@@ -17,6 +17,9 @@ func discussionCommandHost(t availabilityContext) discussion.Host {
 	if t.capture != nil && t.capture.caller != nil {
 		h.caller = *t.capture.caller
 	}
+	if h.caller.Actor == nil {
+		h.caller.IntentID = t.intentID
+	}
 	return h
 }
 

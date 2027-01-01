@@ -23,13 +23,16 @@ func (a *App) executePanelRequest(req UICommandRequest) {
 	d, ok := findCommand(req.ID)
 	if ok {
 		args, err := parseCommandArguments(d, req.Arguments)
-		if err == nil && commandNeedsPage(d, args) && a.commandPanel.PageTarget() != 0 {
+		if err == nil && args.Page != "" && d.target.TracksAddress(args) {
 			_, p, e := a.commandOwnerPage(args.Address(), func(p *page) bool { return p != nil })
-			if e != nil || p.commandInstance != a.commandPanel.PageTarget() {
+			if e != nil || !a.commandPanel.MatchesPage(p.commandInstance) {
 				a.setCommandPanelResult(cmdexec.Result{Version: UICommandSchema, CommandID: req.ID, Status: "rejected", Error: &cmdkernel.Error{Code: "invalid_target", Message: "原页面已关闭或重建，请重新选择命令目标"}})
 				return
 			}
 		}
+	}
+	if d.target.IntentKey != "" {
+		req = req.asUserIntent()
 	}
 	result := a.ExecuteUICommand(req)
 	// A successful presentation-only request retains its current document.
@@ -47,7 +50,9 @@ func (a *App) commandFormDisabled(d UICommandSpec) string {
 		Known: ok, PageForm: definition.pageForm, Foreground: definition.admission == feature.AdmitForeground,
 		Restarting: func() bool { return a.restarts.Pending() },
 		Decode:     func() (commandInput, error) { return parseCommandArguments(definition, a.panelCommandArguments(d)) },
-		NeedsPage:  func(args commandInput) bool { return commandNeedsPage(definition, args) },
+		NeedsPage: func(args commandInput) bool {
+			return definition.target.UsesPage(args) || args.Page != "" && definition.target.TracksAddress(args)
+		},
 		Page: func(args commandInput) (uint64, func() string, error) {
 			owner, p, err := a.commandOwnerPage(args.Address(), func(p *page) bool { return p != nil })
 			if err != nil {
@@ -82,10 +87,7 @@ func registeredStepTitle(id string) (string, bool) { d, ok := findCommand(id); r
 
 // Candidate projection uses the same explicit page as command execution.
 func (a *App) panelOwnerContext() *session {
-	return a.panelOwners().Context(a.commandPanel.State, func(scope string) bool {
-		d, ok := findCommand(a.commandPanel.ID())
-		return ok && commandNeedsPage(d, commandInput{Scope: scope})
-	}, func(key, id string) *session {
+	return a.panelOwners().Context(a.commandPanel.State, commandTargetPolicy(a.commandPanel.ID()), func(key, id string) *session {
 		s, p, err := a.commandOwnerPage(cmdexec.Address{Repository: key, Page: id}, func(p *page) bool { return p != nil })
 		if err != nil {
 			return nil
@@ -113,5 +115,5 @@ func (a *App) bindPanelPage() {
 
 // Form candidates follow its chosen owner, including a background repository.
 func (a *App) preferencePanelOwner() *session {
-	return a.panelOwners().Preference(a.commandPanel.State, commandFormFor(a.commandPanel.ID()).preferPage, a.current, a.panelOwnerContext)
+	return a.panelOwners().Preference(a.commandPanel.State, commandTargetPolicy(a.commandPanel.ID()).Page == feature.BoundPage, a.current, a.panelOwnerContext)
 }

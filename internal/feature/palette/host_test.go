@@ -46,7 +46,12 @@ func (h *testHost) Prefill(id string) (string, []cmdexec.FormField, error) {
 	}
 	return "custom.action", []cmdexec.FormField{{Name: "choice", Value: "two"}}, nil
 }
-func (h *testHost) Defaults(string) map[string]string { return h.defaults }
+func (h *testHost) FormInputs(q FormRequest) (map[string]string, FormAdjustment) {
+	if q.Defaults {
+		return h.defaults, nil
+	}
+	return nil, nil
+}
 func (h *testHost) Arguments(string) json.RawMessage {
 	return json.RawMessage(`{"choice":"two","state":false,"projectionToken":"p","selectionToken":"s"}`)
 }

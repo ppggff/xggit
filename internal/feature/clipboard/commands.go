@@ -53,7 +53,7 @@ func Feature() feature.Feature[Host] {
 		Name: "clipboard",
 		Commands: []feature.Command[Host]{
 			feature.NewCommand(feature.Definition{
-				ID: "clipboard.copy", BindingRule: copySources, Exports: feature.FileExports(),
+				ID: "clipboard.copy", Target: feature.TargetPolicy{WhenPage: NeedsPage, Subject: copySubject}, BindingRule: copySources, Exports: feature.FileExports(),
 				Title:            "复制查看内容",
 				Action:           "copy",
 				Parameters:       []feature.Parameter{{Name: "scope", Title: "复制来源", Type: "string", Enum: []string{"page", "message-panel"}}, {Name: "kind", Title: "复制内容", Type: "string", Required: true, Enum: kindNames()}, {Name: "target", Title: "提交/条件/结果/记录身份", Type: "string", From: feature.FromCommit | feature.FromPath | feature.FromAction | feature.FromRequest}, {Name: "revision", Title: "预期内容摘要", Type: "string"}, {Name: "repository", Title: "仓库身份", Type: "string"}, {Name: "page", Title: "页面 ID", Type: "string"}},
@@ -148,4 +148,18 @@ func Resolve(h Host, r Request) (Value, error) {
 	}
 	v.Summary = feature.ClipboardSummary{Kind: kind, Target: target, Bytes: len(v.Text), Key: key}
 	return v, nil
+}
+
+func copySubject(p feature.CommandInput) feature.Subject {
+	switch Describe(p.Kind).Source {
+	case UsageReport:
+		return feature.UsageReport
+	case Notification:
+		return feature.NoticeText
+	case CommandResult:
+		return feature.CommandOutput
+	case Operation:
+		return feature.OperationRecord
+	}
+	return feature.NoSubject
 }

@@ -63,15 +63,15 @@ func Feature() feature.Feature[Host] {
 				Admission:  feature.AdmitResolved, Availability: feature.AvailableBase, State: StateID, Result: feature.ResultAuxiliary,
 			}, prepareSelection),
 			feature.NewCommand(feature.Definition{
-				ID: "navigation.back", Title: "后退", Action: "navigate-history", Needs: feature.NeedsPage, Async: true, Candidate: true,
+				ID: "navigation.back", Target: feature.TargetPolicy{Page: feature.NoPageAddress}, Title: "后退", Action: "navigate-history", Needs: feature.NeedsPage, Async: true, Candidate: true,
 				Admission: feature.AdmitExplicitOwner, Availability: back, State: feature.StateWorkspace, Result: feature.ResultRepository,
 			}, prepareBack),
 			feature.NewCommand(feature.Definition{
-				ID: "navigation.forward", Title: "前进", Action: "navigate-history", Needs: feature.NeedsPage, Async: true, Candidate: true,
+				ID: "navigation.forward", Target: feature.TargetPolicy{Page: feature.NoPageAddress}, Title: "前进", Action: "navigate-history", Needs: feature.NeedsPage, Async: true, Candidate: true,
 				Admission: feature.AdmitExplicitOwner, Availability: forward, State: feature.StateWorkspace, Result: feature.ResultRepository,
 			}, prepareForward),
 			feature.NewCommand(feature.Definition{
-				ID: "navigation.recent.open", Sequence: feature.Standalone, Exports: feature.FileExports(), Title: "重新打开最近页面", Action: "open-file", Needs: feature.NeedsRepository, FrontOnly: true, Async: true, Candidate: true,
+				ID: "navigation.recent.open", Target: feature.TargetPolicy{Page: feature.NoPageAddress}, Sequence: feature.Standalone, Exports: feature.FileExports(), Title: "重新打开最近页面", Action: "open-file", Needs: feature.NeedsRepository, FrontOnly: true, Async: true, Candidate: true,
 				Admission: feature.AdmitExplicitOwner, Availability: feature.AvailableBase, State: feature.StateWorkspace, Result: feature.ResultRepository,
 				Parameters: []feature.Parameter{{Name: "target", Title: "最近页面 ID", Type: "string", Required: true}, text("repository", "仓库身份")},
 			}, prepareRecent),

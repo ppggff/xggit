@@ -33,11 +33,11 @@ type MenuInput struct {
 
 // Addressed sets only the parameters declared by the registered command.
 // Global requests such as repo.open do not accept a page.
-func (v MenuInput) Addressed(id string, parameters []feature.Parameter, repository, page string) MenuInput {
+func (v MenuInput) Addressed(id string, policy feature.TargetPolicy, repository, page string) MenuInput {
 	if id == "editor.configure" {
 		v.Scope = "page"
 	}
-	hasRepository, hasPage := feature.AddressFields(parameters)
+	hasRepository, hasPage := policy.AddressFields()
 	if hasRepository {
 		v.Repository = repository
 	}

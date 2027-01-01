@@ -265,6 +265,38 @@
 | workspace.open | feature:workspace.open | explicit-or-foreground | none | working-tree | workspace | repository | 普通步骤 | actionId, repository, page |
 | worktree.activate | feature:worktree.activate | explicit-or-foreground | none | base | workspace | repository | 仅单独执行 | actionId, repository, page |
 
+## 协作操作的请求与授权
+
+字段旁的星号表示无条件必填。带 † 的字段只在本机或已核验的 CLI 发布路径可用，外部协作端点拒绝这些字段。授权列列出外部协作需要的权限，实际执行仍检查角色、归属、版本和授权。发布通道还要核对命令与完整输入。标有「意图」的键可由控件或组合步骤在执行时提供，直接写入须显式给键；同一次重试沿用原值。条件按最终选项求值，尚未解析的绑定留到执行前检查。
+
+| 命令 | 外部权限 | CLI 发布 | 接受的参数 | 条件 |
+| --- | --- | --- | --- | --- |
+| todo.list | 已发布内容读取 |  | `repository`\*, `page`, `cursor`, `limit`, `status`, `kind`, `title` | 仅 kind 有值时 title 可用 |
+| todo.get | 已发布内容读取 |  | `repository`\*, `page`, `target`\* |  |
+| thread.list | 已发布内容读取 |  | `repository`\*, `page`, `cursor`, `limit`, `oid` |  |
+| thread.get | 已发布内容读取 |  | `repository`\*, `page`, `target`\*, `cursor`, `limit` |  |
+| todo.create | 发布内容 | 是 | `repository`\*, `page`, `title`\*, `body`, `oid`, `source`, `requestId`（意图）, `todoType`†, `itemChanges`†, `draftId`† | 仅 oid 有值时 source 可用 |
+| todo.update | 编辑本人内容 | 是 | `repository`\*, `page`, `target`\*, `expectedRevision`\*, `title`, `body`, `requestId`（意图）, `itemChanges`†, `markNumber`†, `viewToken`†, `draftId`†, `kind`† | title 必填，除非已提供 itemChanges 或 markNumber 或 kind<br>仅 markNumber 有值时 viewToken 必填<br>仅 draftId 有值时 kind 可用 |
+| todo.status | 状态管理 |  | `repository`\*, `page`, `target`\*, `expectedRevision`\*, `status`\*, `requestId`（意图） |  |
+| todo.archive | 状态管理 |  | `repository`\*, `page`, `target`\*, `expectedRevision`\*, `requestId`（意图） |  |
+| todo.restore | 状态管理 |  | `repository`\*, `page`, `target`\*, `expectedRevision`\*, `requestId`（意图） |  |
+| todo.create-from-thread | 发布内容 |  | `repository`\*, `page`, `target`\*, `expectedRevision`\*, `title`\*, `body`, `requestId`（意图）, `draftId`† |  |
+| thread.create | 发布内容 | 是 | `repository`\*, `page`, `kind`\*, `body`\*, `oid`, `target`, `anchor`, `source`, `expectedRevision`, `requestId`（意图）, `draftId`† | oid 仅用于 kind ∈ commit, line, working, comparison<br>oid 必填于 kind ∈ commit<br>target 仅用于 kind ∈ todo, commit, repo<br>target 必填于 kind ∈ todo<br>anchor 仅用于 kind ∈ commit, line, working, comparison, repo<br>anchor 必填于 kind ∈ line, working, comparison<br>source 仅用于 kind ∈ commit, working, line<br>expectedRevision 仅用于 kind ∈ todo |
+| thread.resolve | 状态管理 |  | `repository`\*, `page`, `target`\*, `expectedRevision`\*, `requestId`（意图） |  |
+| thread.reopen | 状态管理 |  | `repository`\*, `page`, `target`\*, `expectedRevision`\*, `requestId`（意图） |  |
+| thread.delete | 仅本机 |  | `repository`\*, `page`, `target`\*, `expectedRevision`\*, `requestId`（意图） |  |
+| comment.reply | 发布内容 | 是 | `repository`\*, `page`, `target`\*, `parent`, `body`\*, `expectedRevision`, `requestId`（意图）, `draftId`† |  |
+| comment.edit | 编辑本人内容 |  | `repository`\*, `page`, `target`\*, `expectedRevision`\*, `body`\*, `requestId`（意图）, `draftId`† |  |
+| comment.retract | 编辑本人内容 |  | `repository`\*, `page`, `target`\*, `expectedRevision`\*, `requestId`（意图） |  |
+| comment.restore | 编辑本人内容 |  | `repository`\*, `page`, `target`\*, `expectedRevision`\*, `requestId`（意图） |  |
+| collaboration.draft | 仅本机 |  | `repository`\*, `page`, `draftId`\*, `title`, `body`, `target`, `parent`, `anchor`, `expectedRevision`, `todoType`, `kind`, `oid`, `requestId`（意图） |  |
+| collaboration.draft.discard | 仅本机 |  | `repository`\*, `page`, `draftId`\*, `kind`, `expectedRevision`, `requestId`（意图） | expectedRevision 仅用于 kind ∈ management<br>expectedRevision 必填于 kind ∈ management |
+| collaboration.view | 仅本机 |  | `repository`\*, `page`, `kind`\*, `target`, `status`, `title`, `body`, `source`, `expectedRevision`, `reading` | target 仅用于 kind ∈ expand, collapse, scroll, select, edit, thread, resume, tag, branch, history-thread, history-confirm, find-mode, find-query, find-move<br>target 必填于 kind ∈ expand, collapse, select, resume, history-thread, history-confirm, find-mode, find-move<br>status 仅用于 kind ∈ filter, expand, collapse, scroll<br>status 必填于 kind ∈ expand, collapse, scroll<br>title 仅用于 kind ∈ filter, find-query<br>body 仅用于 kind ∈ scroll, split<br>body 必填于 kind ∈ scroll, split<br>source 仅用于 kind ∈ scroll<br>expectedRevision 仅用于 kind ∈ scroll<br>reading 仅用于 kind ∈ scroll |
+| collaboration.client | 仅本机 |  | `repository`, `kind`\*, `title`, `target`, `expectedRevision`, `status`, `body`, `source` | title 仅用于 kind ∈ create<br>title 必填于 kind ∈ create<br>target 仅用于 kind ∈ scope, enable, disable, delete<br>target 必填于 kind ∈ scope, enable, disable, delete<br>expectedRevision 仅用于 kind ∈ scope, enable, disable, delete<br>status 仅用于 kind ∈ scope<br>status 必填于 kind ∈ scope<br>body 仅用于 kind ∈ scope<br>source 仅用于 kind ∈ scope |
+| collaboration.management | 仅本机 |  | `repository`, `kind`\*, `target` | target 必填于 kind ∈ grants |
+| collaboration.grant | 仅本机 |  | `repository`\*, `page`, `title`\*, `statusWrite` |  |
+| collaboration.revoke | 仅本机 |  | `repository`\*, `page`, `target`\* |  |
+
 ## 状态、默认与保存恢复
 
 | 合同 | 归属 | 查询字段 | 默认 | 保存 | 保存失败 | 恢复 |

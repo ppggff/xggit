@@ -35,7 +35,15 @@ func TestQueryAnswersAndPreparesNothing(t *testing.T) {
 	if v, failure := c.Answer(h, json.RawMessage(`{"other":1}`)); v != nil || failure == nil || failure.Code != "invalid_arguments" {
 		t.Error(v, failure)
 	}
-	other := feature.NewCommand(feature.Definition{ID: "sample.do"}, func(*featuretest.Host, request) (feature.Intent[*featuretest.Host], error) { return nil, nil })
+	other := feature.NewCommand(feature.Definition{ID: "sample.do"}, func(*featuretest.Host, request) (feature.Intent[*featuretest.Host], error) {
+		t.Fatal("invalid payload reached the command")
+		return nil, nil
+	})
+	for _, raw := range []string{`{"other":1}`, `{"name":false}`, `{"name":"valid"}{}`} {
+		if prepared, err := other.Prepare(h, json.RawMessage(raw)); err == nil || feature.RejectionCode(err) != "invalid_arguments" || prepared.Intent != nil {
+			t.Error(raw, err, prepared)
+		}
+	}
 	if other.Query() {
 		t.Error("a command that changes something is a query")
 	}

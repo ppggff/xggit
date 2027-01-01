@@ -30,6 +30,9 @@ type Change struct {
 
 func Resolve(h Host, id string, r collaboration.Request) (*Change, error) {
 	access := h.Resources()
+	if r.RequestID == "" && access.Actor == nil {
+		r.RequestID = access.IntentID
+	}
 	originalRequest := r
 	if h.Closing() {
 		return nil, fmt.Errorf("应用正在关闭")
@@ -45,7 +48,7 @@ func Resolve(h Host, id string, r collaboration.Request) (*Change, error) {
 	if access.Actor != nil {
 		actor = *access.Actor
 		allowed = access.StatusAllowed
-		if strings.HasPrefix(id, "collaboration.") || id == "thread.delete" {
+		if !requests[id].remote() {
 			return nil, fmt.Errorf("外部客户端不可操作用户页面、草稿或授权")
 		}
 	}
@@ -95,6 +98,9 @@ func Resolve(h Host, id string, r collaboration.Request) (*Change, error) {
 		}
 		r.ItemChanges = []collaboration.TodoItemChange{{Action: "add", Item: *p.Mark}}
 		r.MarkNumber, r.ViewToken = 0, ""
+	}
+	if id == "todo.update" && r.Kind != "" && !strings.HasPrefix(r.Kind, "item-note:") {
+		return nil, fmt.Errorf("引用说明草稿类型无效")
 	}
 	if id == "todo.update" && strings.HasPrefix(r.Kind, "item-note:") {
 		parts := strings.SplitN(r.Kind, ":", 3)
@@ -205,6 +211,7 @@ func Resolve(h Host, id string, r collaboration.Request) (*Change, error) {
 		if !strings.HasPrefix(r.DraftID, prefix) {
 			return nil, fmt.Errorf("草稿不属于指定页面")
 		}
+		declaredKind := r.Kind
 		r.Kind = strings.TrimPrefix(r.DraftID, prefix)
 		canonical, _, err := DraftRequest(before, space, p.ID, r.Kind)
 		if err != nil {
@@ -226,6 +233,13 @@ func Resolve(h Host, id string, r collaboration.Request) (*Change, error) {
 			}
 			r.Anchor, canonical.Anchor = current, current
 		}
+		// A draft's identifier determines its editor. Typed controls supply
+		// some redundant fields for publication. Never silently substitute
+		// the canonical object for a different explicit choice.
+		if declaredKind != "" && declaredKind != r.Kind && declaredKind != canonical.Kind ||
+			r.OID != "" && r.OID != canonical.OID || r.TodoType != "" && r.TodoType != canonical.TodoType {
+			return nil, fmt.Errorf("草稿类型或提交与目标不匹配")
+		}
 		if canonical.Target != r.Target || canonical.Parent != r.Parent || canonical.Anchor != r.Anchor || canonical.ExpectedRevision != r.ExpectedRevision {
 			return nil, fmt.Errorf("草稿目标不匹配")
 		}
@@ -238,7 +252,7 @@ func Resolve(h Host, id string, r collaboration.Request) (*Change, error) {
 }
 func publication(store *collaboration.Store, id string, r collaboration.Request, actor collaboration.Actor) (*Change, error) {
 	if actor.ClientID == "" || r.Page != "" || r.DraftID != "" || r.Repository == "" ||
-		id != "todo.create" && id != "todo.update" && id != "thread.create" && id != "comment.reply" {
+		!requests[id].cli {
 		return nil, &feature.Rejection{Code: "invalid_target", Message: "无效的后台协作请求"}
 	}
 

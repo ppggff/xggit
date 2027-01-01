@@ -57,7 +57,7 @@ func (a *App) executeNavigator(v navCandidate) {
 		a.navigator = a.navigator.Failed(a.tr("未知命令"))
 		return
 	}
-	if d, ok := findCommand(id); ok && commandNeedsPage(d, commandInput{Kind: args.Kind}) && args.Page == "" {
+	if commandTargetPolicy(id).UsesPage(commandInput{Kind: args.Kind}) && args.Page == "" {
 		owner := v.PageOwner(a.navigator.Context(), a.current)
 		if owner != nil && owner.current() != nil {
 			args.Page = owner.current().ID()
@@ -92,7 +92,7 @@ func (a *App) rememberLoadedReadingPage(p *page) {
 }
 
 func navigatorCommand(v navCandidate) (string, feature.Destination) {
-	id, target := v.ResolveCommand(func(id string) bool { _, ok := findCommand(id); return ok }, (*session).current, candidateReferences)
+	id, target := v.ResolveCommand(func(id string) bool { return builtinCommandExists(id) }, (*session).current, candidateReferences)
 	args := target.Input
 	if target.Stored {
 		args.Repository = v.Common

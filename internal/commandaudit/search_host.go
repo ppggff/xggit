@@ -39,7 +39,7 @@ func searchHostSource(r *Report, rel string, file *ast.File) {
 			"bindSearchCommands":  {"searchcommand.Bind(p.selectIntent, p.describeMenu, p.chooseMenu)"},
 			"searchFrameValid":    {"!a.closing", "a.current() == f.owner", "f.owner.current() == f.page", "f.guard.Matches(a.liveOpenPageGuard(f.owner, f.page))", "f.drawn.Document == resultProjectionToken(f.page)"},
 			"runSearchAction":     {"addressed(v.Command, v.Arguments, f.owner, f.page)", "a.ExecuteUICommand"},
-			"addressed":           {"feature.AddressFields(d.Parameters)", "args.Repository = s.repo.Identity()", "args.Page = p.ID()"},
+			"addressed":           {"commandTargetPolicy(id).AddressFields()", "args.Repository = s.repo.Identity()", "args.Page = p.ID()"},
 			"consumeSearchReport": {"scene, document := f.drawn.Values.Scene, f.drawn.Document", "report.Scene != scene", "report.DocumentID != document", "reported.Scene != scene", "reported.DocumentID != document", "reported.Token != f.token", "!port.valid()", "search.Order(f.model, f.actions, reported)", "port.run(action, reported.Source)"},
 			"searchComponentPose": {"p.searchSource.owner != p", "p.searchSource.native.Read()", "report.Scene != p.searchSource.scene", "report.DocumentID != resultProjectionToken(p)", "report.Version != p.search.Version()", "viewstate.ValidCoordinate", "delivery := p.search.Delivery().Version; delivery != 0 && report.DeliveryConsumed != delivery"},
 			"readRestoredSearch":  {"!a.pageRestoreContinuationCurrent(origin)", "origin.resources", "origin.snapshot", "a.beginSearchRead"},

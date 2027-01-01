@@ -103,6 +103,12 @@ func commandRouteSource(r *Report, rel string, file *ast.File) {
 			if lit, ok := n.(*ast.CompositeLit); ok && len(lit.Elts) > 0 {
 				if id, ok := lit.Type.(*ast.Ident); ok {
 					switch id.Name {
+					case "commandCapture":
+						for _, field := range lit.Elts {
+							if _, ok := field.(*ast.KeyValueExpr); !ok {
+								issue("positional request authority")
+							}
+						}
 					case "commandForm":
 						if !slices.Contains(formGroups, rel) || fn == nil || fn.Recv != nil || !strings.HasSuffix(fn.Name.Name, "Forms") {
 							issue("declares a form outside a registration group")
@@ -122,6 +128,14 @@ func commandRouteSource(r *Report, rel string, file *ast.File) {
 					}
 				}
 			}
+			if kv, ok := n.(*ast.KeyValueExpr); ok {
+				if k, ok := kv.Key.(*ast.Ident); ok && k.Name == "caller" && (rel != "internal/app/collaboration_query.go" || fn == nil || fn.Name.Name != "authenticatedCommand") {
+					issue("constructs caller outside authenticated command")
+				}
+			}
+			if sel, ok := n.(*ast.SelectorExpr); ok && sel.Sel.Name == "caller" && (rel != "internal/app/discussion_commands.go" || fn == nil || !slices.Contains([]string{"discussionCommandHost", "Resources", "Lookup"}, fn.Name.Name)) {
+				issue("escapes authenticated caller")
+			}
 			if routes {
 				if kv, ok := n.(*ast.KeyValueExpr); ok {
 					if key, ok := kv.Key.(*ast.Ident); ok && (key.Name == "query" || key.Name == "prepare") {
@@ -138,6 +152,14 @@ func commandRouteSource(r *Report, rel string, file *ast.File) {
 				}
 				if paths, ok := globals[id.Name]; ok && !slices.Contains(paths, rel) {
 					issue("private registry authority escapes")
+				}
+				// Only actual submissions have a private intent or an authenticated
+				// caller. A restore helper must not manufacture either capability.
+				switch id.Name {
+				case "asUserIntent", "authenticatedCommand", "userIntent", "IntentID", "intentID":
+					if !commandIdentityOwner(rel, fn, id.Name) {
+						issue("request identity escapes its owner")
+					}
 				}
 				if id.Name == "validateCommandTarget" {
 					issue("retired generic target fallback returns")
@@ -315,4 +337,25 @@ func contractShape(typ *ast.TypeSpec, issue func(string)) {
 		}
 		return true
 	})
+}
+
+func commandIdentityOwner(rel string, fn *ast.FuncDecl, name string) bool {
+	if !strings.HasPrefix(rel, "internal/app/") {
+		return name == "IntentID" && (fn == nil && (rel == "internal/feature/admission.go" || rel == "internal/feature/discussion/publication.go") ||
+			fn != nil && rel == "internal/feature/discussion/prepare.go" && fn.Name.Name == "Resolve")
+	}
+	file := strings.TrimPrefix(rel, "internal/app/")
+	if fn == nil {
+		return name == "userIntent" && file == "ui_command_types.go" || name == "intentID" && file == "command_availability.go"
+	}
+	key := file + ":" + fn.Name.Name
+	switch name {
+	case "asUserIntent":
+		return key == "ui_command_types.go:asUserIntent" || key == "collaboration_commands.go:submitCollaboration" || key == "ui_command_panel.go:executePanelRequest"
+	case "authenticatedCommand":
+		return key == "collaboration_query.go:authenticatedCommand" || key == "cli_todo.go:submitCLITodo" || key == "collaboration_query.go:executeCollaborationAutomation"
+	case "userIntent":
+		return key == "ui_command_types.go:asUserIntent" || key == "ui_command_execution.go:executeUICommand"
+	}
+	return key == "command_domain_route.go:bindFeature" || key == "discussion_commands.go:discussionCommandHost" || key == "ui_command_execution.go:executeUICommand"
 }

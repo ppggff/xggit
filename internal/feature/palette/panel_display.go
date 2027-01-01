@@ -79,11 +79,12 @@ func (form FormDisplay) Fill(v *commandview.Panel, p State, d feature.CommandSpe
 
 	fields := p.Values()
 	for _, param := range d.Parameters {
-		if !form.Visible.Shows(param.Name, fields, form.List) {
+		show, _, required := fieldRole(param, fields, form.Visible.Shows(param.Name, fields, form.List))
+		if !show {
 			continue
 		}
 		field := commandview.Field{Name: param.Name, Kind: param.Type, Label: t(param.Title), Title: t(param.Title), Value: p.Value(param.Name), Lifetime: form.Lifetime("commands/argument/" + param.Name)}
-		if param.Required {
+		if required {
 			field.Title += " *"
 		}
 		if form.Extra != nil {

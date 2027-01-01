@@ -120,7 +120,8 @@ func TestMovingTheSelection(t *testing.T) {
 	}{
 		{"next", 0, 1}, {"next", 1, 2}, {"next", 4, 4}, {"previous", 1, 0}, {"previous", 0, 0}, {"first", 3, 0}, {"last", 1, 4},
 		{"next-commit", 1, 2}, {"next-commit", 4, 4}, {"previous-commit", 2, 0}, {"previous-commit", 0, 0},
-		{"previous", -1, 0}, {"last", -1, 0},
+		{"previous", -1, 0}, {"next", -1, 0}, {"first", -1, 0}, {"last", -1, 4},
+		{"previous-commit", -1, 0}, {"next-commit", -1, 0}, {"last", 4, 4}, {"first", 0, 0},
 	} {
 		h := newHost()
 		h.page.State = h.page.State.WithRow(c.row)

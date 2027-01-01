@@ -20,8 +20,7 @@ import (
 type bodyMenuInput = body.MenuInput
 
 func (f *fileBodyFrame) registerBodyItem(id string, args body.MenuInput, key string, disabled bool) string {
-	definition, _ := findCommand(id)
-	args = args.Addressed(id, definition.Parameters, f.owner.repo.Identity(), f.page.ID())
+	args = args.Addressed(id, commandTargetPolicy(id), f.owner.repo.Identity(), f.page.ID())
 	payload := cmdexec.EncodeArgs(args)
 	if key == "" {
 		key = id + ":" + cmdkernel.Key(payload)

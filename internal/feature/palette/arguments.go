@@ -10,10 +10,16 @@ func (p State) Arguments(parameters []feature.Parameter, visible func(string, ma
 	values := map[string]any{}
 	fields := p.Values()
 	for _, param := range parameters {
-		if visible != nil && !visible(param.Name, fields) {
+		_, submit, required := fieldRole(param, fields, visible == nil || visible(param.Name, fields))
+		if !submit {
 			continue
 		}
 		value := p.values[param.Name]
+		if param.Provided && value == "" {
+			// A missing host address remains missing. Only an editable text
+			// field can submit an intentional empty value.
+			continue
+		}
 		if param.Type == "string[]" || param.Type == "object[]" || param.Type == "object" {
 			if value != "" {
 				values[param.Name] = json.RawMessage(value)
@@ -35,7 +41,7 @@ func (p State) Arguments(parameters []feature.Parameter, visible func(string, ma
 		if param.Type == "boolean" {
 			v, _ := strconv.ParseBool(value)
 			values[param.Name] = v
-		} else if value != "" || includeEmpty != nil && includeEmpty(param.Name) || param.Name == "query" || param.Name == "executable" || param.Required {
+		} else if value != "" || includeEmpty != nil && includeEmpty(param.Name) || param.Name == "query" || param.Name == "executable" || required {
 			values[param.Name] = value
 		}
 	}

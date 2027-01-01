@@ -16,6 +16,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"xggit/internal/feature"
 	"xggit/internal/feature/discussion"
 
 	"xggit/internal/cmdexec"
@@ -477,11 +478,23 @@ func (r *behaviorRun) step(s recordedStep) {
 		if err := json.Unmarshal(request.Arguments, &args); err != nil {
 			r.t.Fatal(err)
 		}
-		if s.command != "todo.open" && !strings.HasSuffix(s.command, ".list") {
-			r.requests++
-			args["requestId"] = fmt.Sprintf("recorded-%d", r.requests)
+		// Replay the same recorded user input. Inject only the context the
+		// command accepts. A management action is independent of the front tab.
+		def, ok := findCommand(s.command)
+		if !ok {
+			r.t.Fatal(s.command)
 		}
-		args["repository"], args["page"] = r.a.repositoryCommandKey(r.a.current()), r.a.current().current().ID()
+		if name := def.target.IntentKey; name != "" {
+			r.requests++
+			args[name] = fmt.Sprintf("recorded-%d", r.requests)
+		}
+		repository, page := feature.AddressFields(def.Parameters)
+		if repository {
+			args["repository"] = r.a.repositoryCommandKey(r.a.current())
+		}
+		if page {
+			args["page"] = r.a.current().current().ID()
+		}
 		request.Arguments, _ = json.Marshal(args)
 	}
 	result := r.a.ExecuteUICommand(request)

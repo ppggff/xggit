@@ -1,12 +1,10 @@
 package discussion
 
 import (
-	"bytes"
 	"encoding/json"
-	"io"
-	"strings"
 
 	"xggit/internal/collaboration"
+	"xggit/internal/commandschema"
 )
 
 // Authorize checks remote command and arguments before opening the named
@@ -15,23 +13,26 @@ func Authorize(store *collaboration.Store, command string, args []byte, grant st
 	if store == nil {
 		return collaboration.Actor{}, false, "store_unavailable"
 	}
-	allowed := command == "todo.list" || command == "todo.get" || command == "thread.list" || command == "thread.get"
-	for _, id := range writeIDs {
-		if id == command && !strings.HasPrefix(id, "collaboration.") && id != "thread.delete" {
-			allowed = true
-		}
-	}
-	if !allowed {
+	rule, ok := requests[command]
+	if !ok || !rule.remote() {
 		return collaboration.Actor{}, false, "command_not_allowed"
 	}
-	var r collaboration.Request
-	dec := json.NewDecoder(bytes.NewReader(args))
-	dec.DisallowUnknownFields()
-	if dec.Decode(&r) != nil || dec.Decode(new(any)) != io.EOF || r.DraftID != "" ||
-		r.MarkNumber != 0 || len(r.ItemChanges) != 0 || r.TodoType != "" || r.CLICompositeKey != "" {
+	// The remote envelope cannot name a draft, a mark or pre-verified
+	// content. Validate the same public shape before looking up an owner.
+	limit := 0
+	if rule.access != readPublished {
+		limit = writeLimit
+	}
+	fields, err := commandschema.EnvelopeFields(args, rule.parameters, limit)
+	if err != nil {
 		return collaboration.Actor{}, false, "invalid_arguments"
 	}
-	space, ok := lookup(r.Repository, r.Page)
+	var repo, page string
+	_ = json.Unmarshal(fields["repository"], &repo)
+	if v := fields["page"]; v != nil {
+		_ = json.Unmarshal(v, &page)
+	}
+	space, ok := lookup(repo, page)
 	if !ok {
 		return collaboration.Actor{}, false, "unknown_repository"
 	}

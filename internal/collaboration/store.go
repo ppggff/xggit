@@ -144,7 +144,7 @@ type Request struct {
 	Parent           string            `json:"parent,omitempty"`
 	Cursor           string            `json:"cursor,omitempty"`
 	Limit            uint64            `json:"limit,omitempty"`
-	Repository       string            `json:"repository"`
+	Repository       string            `json:"repository,omitempty"`
 	Page             string            `json:"page,omitempty"`
 	Target           string            `json:"target,omitempty"`
 	Title            string            `json:"title,omitempty"`

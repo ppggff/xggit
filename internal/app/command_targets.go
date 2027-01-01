@@ -8,37 +8,21 @@ import (
 	"slices"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/commandschema"
+	"xggit/internal/feature"
 	"xggit/internal/feature/activity"
 	"xggit/internal/feature/palette"
 	"xggit/internal/feature/sequence"
 )
 
-type commandSubject uint8
-
-const (
-	noSubject commandSubject = iota
-	noticeSubject
-	historySubject
-	noticeTextSubject
-	exportSubject
-	reportSubject
-	outputSubject
-	operationSubject
-	sequenceSubject
-	jobsSubject
-)
-
-func (s commandSubject) fixed(commandInput) commandSubject { return s }
-
-func (a *App) subjectVersion(subject commandSubject, value func(string) string, state *UIStateSnapshot, output string) string {
+func (a *App) subjectVersion(subject feature.Subject, value func(string) string, state *UIStateSnapshot, output string) string {
 	switch subject {
-	case noSubject:
+	case feature.NoSubject:
 		return ""
-	case noticeSubject:
+	case feature.ActiveNotice:
 		return state.Notifications.ActiveID
-	case historySubject:
+	case feature.NoticeHistory:
 		return state.Notifications.HistoryToken
-	case noticeTextSubject:
+	case feature.NoticeText:
 		id := value("target")
 		for i := range a.notices.Count() {
 			if a.notices.At(i).ID == id {
@@ -46,23 +30,23 @@ func (a *App) subjectVersion(subject commandSubject, value func(string) string, 
 			}
 		}
 		return state.Notifications.ActiveID
-	case exportSubject:
+	case feature.ExportNotice:
 		if value("projectionToken") == "" {
 			return state.ExportNotice
 		}
 		return cmdkernel.Key([2]string{state.ExportNotice, state.Notifications.ActiveID})
-	case reportSubject:
+	case feature.UsageReport:
 		if state.Automation.ReportVersion.Listener == 0 {
 			return ""
 		}
 		return reportKey(state.Automation.ReportVersion)
-	case outputSubject:
+	case feature.CommandOutput:
 		return output
-	case operationSubject:
+	case feature.OperationRecord:
 		return state.Operations.Token
-	case jobsSubject:
+	case feature.ActiveTasks:
 		return cmdkernel.Key(state.Jobs)
-	case sequenceSubject:
+	case feature.SequenceRun:
 		for _, run := range state.CommandSequences.Runs {
 			if run.RequestID == value("target") {
 				return run.Status
@@ -102,17 +86,17 @@ func (a *App) operationTargets(p palette.State, state *UIStateSnapshot, output s
 	// by admission. Resolving one selector set avoids copying the panel state.
 	user := sequence.UserCommand(p.ID())
 	observe := func(id string, value func(string) string) {
-		rule := commandFormFor(id)
-		input := commandInput{Repository: value("repository"), Page: value("page"), Panel: value("panel"), Kind: value("kind"), Scope: value("scope")}
+		rule := commandTargetPolicy(id)
+		input := feature.TargetValues(value)
 		_, disabled, _ := choices.Find(id)
 		var version string
-		if rule.subject != nil {
-			subject := rule.subject(input)
+		if rule.Subject != nil {
+			subject := rule.Subject(input)
 			// All report leaves operate on the same admitted snapshot.
-			if subject != reportSubject || !targets.report.bound {
+			if subject != feature.UsageReport || !targets.report.bound {
 				version = a.subjectVersion(subject, value, state, output)
 			}
-			if subject == reportSubject {
+			if subject == feature.UsageReport {
 				targets.report = bindReport(state.Automation.ReportVersion)
 			}
 		}
@@ -124,7 +108,7 @@ func (a *App) operationTargets(p palette.State, state *UIStateSnapshot, output s
 		if input.Page == "" && input.Repository == "" {
 			return
 		}
-		if rule.page != nil && !input.NeedsPage(false, rule.page) {
+		if !rule.TracksAddress(input) {
 			return
 		}
 		s, page, err := a.commandOwnerPage(input.Address(), func(p *page) bool { return p != nil })

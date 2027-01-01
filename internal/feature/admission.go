@@ -14,6 +14,7 @@ import (
 // the registered feature. Explicit page policies can consult three selectors
 // without inheriting unrelated arguments from the transport.
 type CommandInput struct {
+	IntentID           string // assigned by the actual invocation only
 	Repository, Page   string
 	Panel, Scope, Kind string
 	Present            map[string]bool
@@ -31,6 +32,45 @@ func (v CommandInput) NeedsPage(required bool, policy func(panel, scope, kind st
 	return required
 }
 
+// Selectors reads only the fields that determine the active target. It also
+// accepts the resolved values of a sequence, before page defaults are filled.
+func Selectors(fields map[string]json.RawMessage) (v CommandInput, err error) {
+	if len(fields) == 0 {
+		return CommandInput{}, nil
+	}
+	for _, s := range []struct {
+		key  string
+		text *string
+	}{{"scope", &v.Scope}, {"kind", &v.Kind}, {"panel", &v.Panel}} {
+		if raw, found := fields[s.key]; found {
+			if err := json.Unmarshal(raw, s.text); err != nil {
+				return CommandInput{}, err
+			}
+		}
+	}
+	return v, nil
+}
+
+// TargetValues gives gesture and form projections the same vocabulary as
+// admission. They read drafts that can still be incomplete.
+func TargetValues(value func(string) string) CommandInput {
+	return CommandInput{Repository: value("repository"), Page: value("page"), Panel: value("panel"), Scope: value("scope"), Kind: value("kind")}
+}
+
+// A legacy query may have a stable public message for a decoder type
+// mismatch. Check the old carrier only after rejection, without consulting
+// any live object or decoding over-limit input a second time.
+func QueryTypeMismatch(raw json.RawMessage, model reflect.Type, limit int) bool {
+	if limit <= 0 {
+		limit = 16 << 10
+	}
+	if model == nil || len(raw) > limit {
+		return false
+	}
+	_, wrong := json.Unmarshal(raw, reflect.New(model).Interface()).(*json.UnmarshalTypeError)
+	return wrong
+}
+
 // ParseCommandInput validates the envelope. Only the owning feature can
 // decide how to interpret its domain arguments.
 func ParseCommandInput(raw json.RawMessage, params []Parameter, limit int, model reflect.Type, early, explicit bool) (CommandInput, error) {
@@ -45,23 +85,18 @@ func ParseCommandInput(raw json.RawMessage, params []Parameter, limit int, model
 	if model == nil {
 		return args, fmt.Errorf("命令参数类型无效")
 	}
-	args.DomainRaw = raw
 	if early && commandschema.StrictJSON(raw, reflect.New(model).Interface()) != nil {
 		return args, fmt.Errorf("命令参数类型无效")
 	}
 	// Only commands with an explicit target policy consult these selectors
 	// at admission. Other parameters belong to the registered decoder.
 	if explicit {
-		if v := fields["scope"]; v != nil {
-			_ = json.Unmarshal(v, &args.Scope)
-		}
-		if v := fields["kind"]; v != nil {
-			_ = json.Unmarshal(v, &args.Kind)
-		}
-		if v := fields["panel"]; v != nil {
-			_ = json.Unmarshal(v, &args.Panel)
+		args, err = Selectors(fields)
+		if err != nil {
+			return CommandInput{}, err
 		}
 	}
+	args.DomainRaw = raw
 	if v := fields["repository"]; v != nil {
 		_ = json.Unmarshal(v, &args.Repository)
 	}

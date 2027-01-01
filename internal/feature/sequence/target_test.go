@@ -22,7 +22,8 @@ func TestCapturedOwnersRejectAmbiguityReplacementAndImplicitRetargeting(t *testi
 		RepositoryKey: func(r string) string { return r }, PageKey: func(p string) string { return p },
 		Current: func(r, p string) (bool, bool) { return r == "r", p == "a" },
 	}
-	scope := Scope{Repository: true, NeedsPage: func(_, scope, _ string) bool { return scope == "page" }, Parameters: []feature.Parameter{{Name: "page"}, {Name: "repository"}}}
+	rule, _, _, _ := (feature.Definition{Target: feature.TargetPolicy{WhenPage: feature.ByPageScope}, Parameters: []feature.Parameter{{Name: "page"}, {Name: "repository"}}}).TargetParameters()
+	scope := Scope{Repository: true, Target: rule}
 	for _, tc := range []struct{ repository, page, expectedRepo, expectedPage string }{
 		{"", "", "r", "b"}, {"r", "", "r", "b"}, {"other", "", "other", "c"}, {"", "a", "r", "a"},
 		{"r", "a", "r", "a"}, {"alias", "", "", ""}, {"", "shared", "", ""}, {"missing", "", "", ""}, {"other", "a", "", ""},
@@ -47,11 +48,11 @@ func TestCapturedOwnersRejectAmbiguityReplacementAndImplicitRetargeting(t *testi
 			t.Fatal("wrong selector type", bad)
 		}
 	}
-	noScope := Scope{NeedsPage: scope.NeedsPage}
+	noScope := Scope{Target: scope.Target}
 	if r, p, err := owner.Resolve(noScope, nil); err != nil || r != "" || p != "" {
 		t.Fatal(r, p, err)
 	}
-	scope.Parameters = nil
+	scope.Target = feature.TargetPolicy{WhenPage: feature.ByPageScope}
 	if _, _, err := owner.Resolve(scope, nil); err == nil {
 		t.Fatal("implicit command followed replacement page")
 	}
@@ -149,7 +150,7 @@ func TestOnlyPublishedEffectsSupplyOutputsAndSavedAncestry(t *testing.T) {
 
 func TestEmptyExplicitOwnerIsNotAnImplicitTarget(t *testing.T) {
 	owner := Owners[int, int, int]{Owner: 1, Page: 2, Sources: map[int]int{1: 2}, Pages: map[int]uint64{2: 3}}
-	scope := Scope{Repository: true, NeedsPage: func(_, _, _ string) bool { return true }}
+	scope := Scope{Repository: true, Target: feature.TargetPolicy{Page: feature.NamedPage}}
 	for _, key := range []string{"page", "repository"} {
 		values := map[string]json.RawMessage{key: json.RawMessage(`""`)}
 		if _, _, err := owner.Resolve(scope, values); err == nil || string(values[key]) != `""` {

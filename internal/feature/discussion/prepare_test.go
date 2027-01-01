@@ -99,6 +99,18 @@ func TestResolveStoreRevisionAndDraftHandoff(t *testing.T) {
 	}
 	r.Title = "my title"
 	r.RequestID = "draft"
+	for _, field := range []string{"kind", "commit", "type"} {
+		proposal := r
+		switch field {
+		case "kind":
+			proposal.Kind = "todo:other"
+		case "commit":
+			proposal.OID = "other"
+		case "type":
+			proposal.TodoType = collaboration.TodoComposite
+		}
+		rejected(t, h, "collaboration.draft", proposal, "草稿类型或提交")
+	}
 	draft := resolve(t, h, "collaboration.draft", r)
 	pending, ok := draft.unsaved(Local{})
 	if !ok || pending.Draft(r.DraftID).Title != "my title" {
@@ -108,6 +120,12 @@ func TestResolveStoreRevisionAndDraftHandoff(t *testing.T) {
 		t.Fatal("local overlay was cached or lost")
 	}
 	commitChange(t, draft)
+	invalid := r
+	invalid.Kind = "unrelated"
+	rejected(t, h, "todo.update", invalid, "引用说明草稿类型无效")
+	if store.Snapshot().Drafts[r.DraftID].Title != "my title" {
+		t.Fatal("rejection consumed a saved draft")
+	}
 	applied := draft.Applied("p", pagekind.Todo, h.page.Notes, pending)
 	if applied.Local.Count() != 0 || applied.State.Editing() != r.Kind {
 		t.Fatal("draft save closed editor")

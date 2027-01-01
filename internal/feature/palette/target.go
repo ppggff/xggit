@@ -1,5 +1,7 @@
 package palette
 
+import "xggit/internal/feature"
+
 // FormAccess checks a registered definition against the draft's actual
 // target. The application resolves live owners and supplies command reasons.
 type FormAccess[A any] struct {
@@ -28,7 +30,7 @@ func (v FormAccess[A]) Disabled(p State, tr func(string) string) string {
 			if err != nil {
 				return tr(err.Error())
 			}
-			if target := p.PageTarget(); target != 0 && instance != target {
+			if !p.MatchesPage(instance) {
 				return tr("原页面已关闭或重建，请重新选择命令目标")
 			}
 			return reason()
@@ -52,13 +54,17 @@ type Owners[O comparable] struct {
 	Matches func(O, string) bool
 }
 
-func (h Owners[O]) Context(p State, needsPage func(scope string) bool, page func(repo, id string) O) O {
+func (h Owners[O]) Context(p State, policy feature.TargetPolicy, page func(repo, id string) O) O {
 	var zero O
-	repo := p.Value("repository")
-	if id := p.Value("page"); id != "" {
-		return page(repo, id)
+	input := feature.TargetValues(p.Value)
+	if !policy.TracksRepository(input) {
+		return zero
 	}
-	if needsPage(p.Value("scope")) {
+	repo := input.Repository
+	if input.Page != "" && policy.TracksAddress(input) {
+		return page(repo, input.Page)
+	}
+	if policy.UsesPage(input) {
 		return zero
 	}
 	for i := range h.Count {

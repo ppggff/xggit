@@ -39,6 +39,11 @@ func (c FormContext) Prefill(parameters []feature.Parameter, initial, defaults, 
 			v["query"], v["regexp"] = "", "false"
 		}
 	}
+	for _, p := range parameters {
+		if p.Independent {
+			delete(v, p.Name)
+		}
+	}
 	if initial != nil {
 		initial(v)
 	}

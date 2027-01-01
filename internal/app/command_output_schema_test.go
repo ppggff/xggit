@@ -10,8 +10,14 @@ import (
 
 func requiredSample(params []commandschema.Parameter) map[string]any {
 	fields := map[string]any{}
+	choices := map[string]string{}
 	for _, p := range params {
-		if !p.Required {
+		if p.Required && len(p.Enum) > 0 {
+			choices[p.Name] = p.Enum[0]
+		}
+	}
+	for _, p := range params {
+		if _, needed := p.DraftRole(choices); !needed {
 			continue
 		}
 		switch p.Type {

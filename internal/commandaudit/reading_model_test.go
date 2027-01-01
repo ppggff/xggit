@@ -35,7 +35,7 @@ var readingEdges = map[string][]string{
 	"catalog_closing_snapshot.go:persistCatalogClosingSnapshot":    {"WithoutLegacySessions", "checkpoint", "persistPrefs", "Save", "confirmWorkspaceSave"},
 	"pages/header.go:Addressed":                                    {"AddressFields"},
 	"body/menu.go:Addressed":                                       {"AddressFields"},
-	"detail_host.go:projectDetail":                                 {"AddressFields", "findCommand", "EncodeControlArgs"},
+	"detail_host.go:projectDetail":                                 {"AddressFields", "commandTargetPolicy", "EncodeControlArgs"},
 	"page_header_host.go:headerSnapshot":                           {"TabIdentity", "HeaderIdentity", "tabFileTarget", "activeCLIMarks", "Key"},
 	"body/surface.go:Observe":                                      {"HasPatch", "Roots", "Pose", "Compared", "Page", "DiffTokenAt", "EffectiveContext"},
 	"text_controls.go:textPage":                                    {"FieldOwner", "FieldTarget", "All", "Input", "Instance"},
@@ -177,7 +177,7 @@ var readingEdges = map[string][]string{
 	"filebody_projection.go:mountBodyReviews":                      {"ReviewLines", "retainWorkingDraftAnchor", "collaborationModel", "bindCollaborationMount", "WithReviews", "discussionContent", "Line", "DisplayedWorkingLine"},
 	"discussion/line_reviews.go:ReviewLines":                       {"LineAnchors", "Displayed", "AnchorEditor", "Fresh", "SameAnchor", "ParseAnchor", "Retain", "Strings"},
 	"body/text_frame.go:InstalledDocument":                         {"HasSource", "HasPatch", "Document", "Values"},
-	"filebody_surface_projection.go:registerBodyItem":              {"findCommand", "EncodeArgs", "Key", "Addressed"},
+	"filebody_surface_projection.go:registerBodyItem":              {"commandTargetPolicy", "EncodeArgs", "Key", "Addressed"},
 	"filebody_surface_projection.go:projectFileBodySurface":        {"projectFileBodyText", "Surface", "ArtifactSurface", "WithSurface"},
 	"filebody_surface_projection.go:bodySurfaceInput":              {"fileBodyReadingValue", "LocationFor", "Target", "ValidFile", "copyPathValues", "CopyPath", "Observe", "RootCount", "Explicit", "bodyDescription"},
 	"body/surface.go:Surface":                                      {"Views", "fileMenu", "editorMenu", "diffMenu", "notices", "largeFile", "previewControls", "moduleInfo"},
@@ -225,7 +225,7 @@ var readingEdges = map[string][]string{
 	"sidebar/menu.go:Item":                                         {"Bind", "Register"},
 	"sidebar/menu.go:Bind":                                         {"Needs"},
 	"sidebar/menu.go:Needs":                                        {"Required"},
-	"navigation_menus.go:menuRequiresPage":                         {"findCommand", "commandNeedsPage"},
+	"navigation_menus.go:menuRequiresPage":                         {"commandTargetPolicy", "UsesPage"},
 	"navigation_menus.go:sidebarMenu":                              {"referenceActions", "menuPage", "copyMetadata", "recordMenuItem", "sidebarSourceFor", "repositoryCommandKey", "ID"},
 	"sidebar/reference_menu.go:Reference":                          {"FavoriteMoves", "Copy", "Item", "HasHistory", "IsReference"},
 	"sidebar/reference_menu.go:FavoriteMoves":                      {"FavoritesSource", "Bookmarks", "VisibleStars", "Item"},
@@ -329,7 +329,7 @@ var readingEdges = map[string][]string{
 	"navigator/panel_view.go:View":                                 {"KindLabel", "Icon", "ShowsKind", "ActionHint"},
 	"navigator/panel_state.go:Identity":                            {"Key"},
 	"navigation_components.go:navigationModel":                     {"PanelLabels", "New"},
-	"navigator_actions.go:navigatorCommand":                        {"ResolveCommand", "findCommand", "Identity", "ID"},
+	"navigator_actions.go:navigatorCommand":                        {"ResolveCommand", "builtinCommandExists", "Identity", "ID"},
 	"navigation_input_commands.go:navigatorActivation":             {"navigatorCommand", "Activation", "UserCommand", "findCommand", "commandNeedsForm"},
 	"navigation_input_commands.go:navigatorUIState":                {"Observe", "navigatorToken", "navigatorActivation", "EncodeArgs"},
 	"navigation_input_commands.go:navigatorToken":                  {"navigationFocus", "commandRun", "Token"},
@@ -392,7 +392,7 @@ var readingEdges = map[string][]string{
 	"history/search_bar.go:SearchBar":                              {"TermChips", "DecodeTerms", "HasTerms", "DraftError", "Incomplete", "IsExpression", "Parse", "Control", "Item"},
 	"history/search_bar.go:SearchSummary":                          {"Incomplete", "SelectionForTerms", "Progress", "IsExpression", "Parse", "Terms"},
 	"history/search_bar.go:TermChips":                              {"SelectionForTerms", "Groups", "Control", "Item"},
-	"history_projection.go:registerHistoryItem":                    {"findCommand", "recordMenuItem", "menuPage", "Needs", "AddressFields"},
+	"history_projection.go:registerHistoryItem":                    {"commandSummaryFor", "commandTargetPolicy", "recordMenuItem", "menuPage", "Needs", "AddressFields"},
 	"history_projection.go:historyMenuStatus":                      {"hasHistory", "selectedProjection", "HasSelectedCommit", "Slot"},
 	"history/controls.go:RowMenus":                                 {"identityMenu", "ResultMenu", "MenuValues", "Item"},
 	"history/controls.go:Item":                                     {"Register"},
@@ -508,7 +508,7 @@ var readingEdges = map[string][]string{
 	"body_checkpoint.go:restoreReadingPreview":                     {"MayRestore", "RestoredReading", "RestorablePreview", "installPreview", "DropReading", "TextSurface"},
 	"reader_commands.go:fieldKey":                                  {"ReaderFieldKey"},
 	"palette/display.go:FieldKey":                                  {"ReaderFieldKey"},
-	"command_sequence_context.go:sequenceLeafOwner":                {"Resolve", "commandNeedsPage", "Contains", "Present"},
+	"command_sequence_context.go:sequenceLeafOwner":                {"Resolve", "def.target", "a.catalogSessionMatches", "Contains", "Present"},
 	"command_sequence_context.go:captureSequenceContext":           {"Capture", "PublishedPage", "navigationEffectPage", "historyOwnerGuard"},
 	"feature/exports.go:Outputs":                                   {"PublishedPage", "Content", "put"},
 	"command_sequence_execution.go:Result":                         {"Running", "executionResult", "Outputs", "navigationEffectPage"},
@@ -534,7 +534,7 @@ var readingEdges = map[string][]string{
 	"sequence/advance.go:Drive":                                    {"Closing", "Stop", "resume", "pop", "advance"},
 	"sequence/advance.go:resume":                                   {"Result", "Committed", "hasEffects", "remember", "Stop"},
 	"sequence/finish.go:Stop":                                      {"CancelChild", "hasEffects", "finishFrame", "finish"},
-	"sequence/target.go:Resolve":                                   {"pageScoped", "RepositoryMatches", "PageMatches", "Available", "Present", "RepositoryKey", "PageKey", "Current"},
+	"sequence/target.go:Resolve":                                   {"Selectors", "UsesPage", "TracksAddress", "RepositoryMatches", "PageMatches", "Available", "Present", "RepositoryKey", "PageKey", "Current"},
 	"keyboard_host.go:prepareNativeKeyboardComponents":             {"VisibleComponents", "Components", "Sidebar", "PageTargets", "registerNativeKeyboard"},
 	"keyboard_host.go:observedFocus":                               {"ObserveFocus"},
 	"keyboard_host.go:updateKeyboardFocus":                         {"prepareNativeKeyboardComponents", "Checked", "Restorable", "Waiting", "FinishFocus", "Done"},
@@ -598,9 +598,9 @@ var readingEdges = map[string][]string{
 	"command_host.go:consumeCommandReport":                         {"Plan", "InputKeys", "commandFrameValid", "acceptCommandSource", "ChangedFolds", "ExecuteUICommand", "executePanelRequest", "UICommandResult"},
 	"palette/actions.go:Plan":                                      {"ContainsFunc", "Marshal", "FormToken"},
 	"palette/native_report.go:SourceFields":                        {"Marshal"},
-	"ui_command_panel.go:commandFormDisabled":                      {"Disabled", "commandOwnerPage", "commandNeedsPage", "panelCommandArguments", "commandTarget", "summary"},
+	"ui_command_panel.go:commandFormDisabled":                      {"Disabled", "commandOwnerPage", "UsesPage", "TracksAddress", "panelCommandArguments", "commandTarget", "summary"},
 	"ui_command_panel.go:panelOwnerContext":                        {"Context", "commandOwnerPage", "sidebarContext"},
-	"palette/target.go:Disabled":                                   {"Decode", "NeedsPage", "Page", "PageTarget", "Repository", "Current"},
+	"palette/target.go:Disabled":                                   {"Decode", "NeedsPage", "Page", "MatchesPage", "Repository", "Current"},
 	"command_component_reading.go:commandBodyBinding":              {"BodyBinding", "readerMount"},
 	"command_component_reading.go:installCommandComponentReading":  {"commandBodyBinding", "PlacedReading", "WithReading", "MatchesBody"},
 	"command_component_reading.go:captureCommandLayout":            {"Readings", "CaptureScroll", "captureCommandNativeReading"},
@@ -625,7 +625,7 @@ var readingEdges = map[string][]string{
 	"palette/candidates.go:Candidates":                             {"NewSuggestions", "commits", "Values", "pathSuggestions"},
 	"command_form_fields.go:panelCommandArguments":                 {"Arguments", "Shows"},
 
-	"ui_command_persistence.go:restoreCommandPanel":      {"SavedFields", "Restore", "UIState", "RestoredState", "RestoreReading", "RebuildOutput"},
+	"ui_command_persistence.go:restoreCommandPanel":      {"SavedFields", "Restore", "bindPanelPage", "UIState", "RestoredState", "RestoreReading", "RebuildOutput"},
 	"palette/publication.go:SavedFields":                 {"FormValues", "lookup", "user", "normalizer"},
 	"palette/fields.go:FormValues":                       {"Kind"},
 	"command_metadata.go:commandDefinitionInfo":          {"BuiltinInfo", "info", "commandBinding", "CommandPolicy"},
@@ -906,6 +906,12 @@ func auditReadingFunc(name string, fn *ast.FuncDecl) []string {
 	ast.Inspect(fn.Body, func(n ast.Node) bool {
 		switch x := n.(type) {
 		case *ast.SelectorExpr:
+			if key == "command_sequence_context.go:sequenceLeafOwner" {
+				switch name := nodePublicationText(x); name {
+				case "def.target", "a.catalogSessionMatches":
+					seen[name] = true
+				}
+			}
 			if key == "reading_load.go:readingSources" && slices.Contains([]string{"detail.ResolveWorkingBase", "compare.ReadFixedEnds", "reader.Select"}, nodePublicationText(x)) {
 				seen[x.Sel.Name] = true
 			}
@@ -1324,13 +1330,13 @@ func TestReadingArchitectureRejectsBypasses(t *testing.T) {
 		{"commandschema/validate.go", `func validateSteps(){Output();Sources()}`},
 		{"sequence/arguments.go", `func Arguments(){ BindInputs();JSON();v:=result.Outputs[key]; use(v) }`},
 		{"feature/page_result.go", `func PublishedPage(){useDestinationOnly()}`},
-		{"command_sequence_context.go", `func sequenceLeafOwner(){commandNeedsPage();Contains();Present()}`},
+		{"command_sequence_context.go", `func sequenceLeafOwner(){Resolve();_ = a.catalogSessionMatches;Contains();Present()}`},
 		{"command_sequence_execution.go", `func executeSequenceLeaf(){sequenceLeafOwner();dispatchSequenceStep()}`},
 		{"command_sequence_execution.go", `func Await(){Execution();Running();Schedule()}`},
 		{"sequence/driver.go", `func Capture(){markStepEffect();Committed()}`},
 		{"sequence/advance.go", `func advance(){Arguments();Inputs();Invoke();Stop()}`},
 		{"sequence/finish.go", `func Stop(){finishFrame();finish()}`},
-		{"sequence/target.go", `func Resolve(){pageScoped();PageMatches();Current()}`},
+		{"sequence/target.go", `func Resolve(){Selectors();UsesPage();TracksAddress();PageMatches();Current()}`},
 		{"keyboard_host.go", `func prepareNativeKeyboardComponents(){Components();registerNativeKeyboard()}`},
 		{"keyboard_pages.go", `func workspaceFocusIdentity(){Identity()}`},
 		{"keyboard/observation.go", `func Identity(){Key();body()}`},

@@ -33,6 +33,12 @@ func validateParameters(params []Parameter, model reflect.Type, depth int) error
 			return fmt.Errorf("missing or duplicate parameter: %s", p.Name)
 		}
 		seen[p.Name] = true
+		if p.Provided && (p.Name != "page" || p.Type != "string" || !p.Required || p.Conditional()) {
+			return fmt.Errorf("unavailable parameter provider: %s", p.Name)
+		}
+		if err := p.CheckCondition(params); err != nil {
+			return err
+		}
 		t, found := fields[p.Name]
 		if !found {
 			return fmt.Errorf("parameter has no decoder: %s", p.Name)

@@ -143,8 +143,8 @@ func HeaderNavigation(v pageview.HeaderValues, index int, back, forward, busy bo
 	v.Task = control("刷新", "refresh", "page.refresh", HeaderInput{}, busy)
 	return v
 }
-func (args HeaderInput) Addressed(parameters []feature.Parameter, repository, page string) HeaderInput {
-	hasRepository, hasPage := feature.AddressFields(parameters)
+func (args HeaderInput) Addressed(policy feature.TargetPolicy, repository, page string) HeaderInput {
+	hasRepository, hasPage := policy.AddressFields()
 	if hasRepository && args.Repository == "" {
 		args.Repository = repository
 	}

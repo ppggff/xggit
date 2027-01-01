@@ -105,14 +105,17 @@ python3 scripts/test-release-profile.py
 #### 确定一个控件何时失效
 
 1. 在 `ui_state_wire.go` 判断新字段的用途。只供显示的进度或统计放在外层。确实会改变请求目标的输入放入相关命令字段组。按功能裁剪时只保留影响目标的值，参考 `Freshness.ForCommand` 和 `Status.CommandAccess`。大型查询和选区继续用完整内容的摘要。
-2. 如果命令操作的是一份会变化的结果，在原有 `commandForm` 中声明 `subject`。例如同一个复制命令可以指向历史通知、当前输出或 CLI 报告。只有操作报告时才绑定报告的版本。新控件从 `Panel.Gesture` 取得按下与交付所需的同一标识，新种类必须有明确分支。异步任务继续通过原任务和回执发布。
+2. 如果命令操作的是一份会变化的结果，在功能的 `feature.Definition.Target` 中声明 `Subject`。例如同一个复制命令可以指向历史通知、当前输出或 CLI 报告。只有操作报告时才绑定报告的版本。新控件从 `Panel.Gesture` 取得按下与交付所需的同一标识，新种类必须有明确分支。异步任务继续通过原任务和回执发布。
 3. 跑 `./scripts/go.sh test ./internal/app -run '^Test(CommandGestures|CommandReport|CommandSubjects|CommandPanelSession|CommandMenu|CommandExecution|CommandUI)'`。至少验证无关更新后只提交一次、换目标后零提交、原会话已关闭后零提交。即使最终状态看起来相同，也要验证中途离开过的手势。另确认外部旧版本请求仍被拒绝。
 
 #### 让参数、候选和操作指向同一对象
 
 - 新的复制格式在 `internal/feature/clipboard/kinds.go` 选用已有来源，在对应内容生成函数处理格式。需要新的对象类型时，同时确定来源、必要参数、候选和执行时的复核方式。显示名称与实际参数不同时，字段的 `palette.Candidates` 同时提供标识和标签，避免显示时逐项重新查找。切换种类时，随声明调整不兼容的旧值，显式传入的字段优先。草稿恢复只安装保存的值。
 - 在 `feature.Definition` 上决定 `Sequence` 及需要的 `GroupCondition`。对内置命令各试一次直接调用、普通步骤、嵌套引用和组撤销，核对手工校验、保存、快捷键、恢复与实际冻结。仅支持单步撤销的动作不要声明为可参与整组撤销。公开传输字段只声明用户能提供的值，宿主已核验的来源保留在本次调用。每种对象数组至少用一组合法行和一组末行错误的数据核对拒绝时零变更。
-- 对依赖版本的操作，在该命令的 `commandForm.subject` 中按准入参数声明。窗口在按下时取得目标，服务在实际修改或取样时再次核验。已保存组合在安装目录时通过 `commandschema.BindInputs` 把步骤字段映射回输入，观察时读取现场输入值。依赖上一步结果的字段等那一步真实完成后再绑定。
+- 在每帧构建的控件和候选中，仅需地址或可用性时用 `commandTargetPolicy` 和 `commandSummaryFor`。不要为每个命中区复制完整参数表。添加需要依赖页面的表单调整规则时，验证切换命令和继续编辑分别使用初值和已有草稿，观察与恢复都不执行调整。
+- 先区分环境要求 `Needs`、地址和版本主体。普通页内操作沿用 `NeedsPage`。只有环境要求时用 `NoPageAddress`，明确地址用 `NamedPage`，由宿主绑定的隐藏页用 `BoundPage`，条件地址用 `WhenPage`。只有允许直接调用省略地址的分支才采用 `CurrentIfOmitted`，要同时测试显式空值、关页、同 ID 重开和来源变化。
+- 分支参数使用 `WithCondition`，同时校验草稿展示、提交、定义保存与实际执行。协作请求在 `feature/discussion/parameters.go` 声明可接受字段和权限，底层存储单独复核动态身份与版本。需要幂等的写入给请求键标记 `IntentKey`，禁止在绘制、编辑或恢复时生成可重放的操作。新增参数后核对自动生成的请求表。
+- 对依赖版本的操作，在该命令的 `Target.Subject` 中按准入参数选择。窗口在按下时取得目标，服务在实际修改或取样时再次核验。已保存组合在安装目录时通过 `commandschema.BindInputs` 把步骤字段映射回输入，观察时读取现场输入值。依赖上一步结果的字段等那一步真实完成后再绑定。
 - 对同一份数据分别走直接执行、表单选择和已保存组合。验证无关变化不丢操作，相关变化会拒绝旧操作，长任务等待后不重新选择对象。可先跑 `./scripts/go.sh test ./internal/commandschema ./internal/feature/{palette,sequence,clipboard} ./internal/automation` 和 `./scripts/go.sh test ./internal/app -run '^Test(ReportGestures|CollaborationNumbers|CommandMenu|CommandExecution|CommandPageDependencies|CommandReport|SequenceNavigation)'`。
 
 #### 让组合继续操作打开的页面

@@ -87,15 +87,15 @@ func (a *App) projectShellHeader(c *ui.Context, width float32) shellHeaderFrame 
 		header.Position(item.ID, item.Recent)
 	}
 	for _, item := range settings.Openers() {
-		d, _ := findCommand(item.ID)
-		header.ToolbarButton(item.ID, item.Icon, item.Title, a.commandDisabled(d))
+		d := commandSummaryFor(item.ID)
+		header.ToolbarButton(item.ID, item.Icon, item.Title, a.summaryDisabled(d, commandInput{}))
 	}
 	for _, item := range themes {
 		header.Theme(item.ID, item.Name, a.prefs.Theme == item.ID)
 	}
 	for _, item := range settings.Latest(values) {
-		d, _ := findCommand(item.ID)
-		header.Recent(item.ID, item.Title, a.commandDisabled(d) != "")
+		d := commandSummaryFor(item.ID)
+		header.Recent(item.ID, item.Title, a.summaryDisabled(d, commandInput{}) != "")
 	}
 	f.model = header.Build()
 	return f

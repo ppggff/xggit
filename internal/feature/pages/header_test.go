@@ -75,9 +75,9 @@ func TestTabCaptionsDisambiguateFileHistoryWorkingScopeAndIncarnation(t *testing
 	if v.Back.Disabled || !v.Forward.Disabled || !v.Close.Disabled || v.Close.Key != "page.closea" || !v.Task.Disabled {
 		t.Fatal(v)
 	}
-	params := []feature.Parameter{{Name: "repository"}, {Name: "page"}}
+	params, _, _, _ := (feature.Definition{Parameters: []feature.Parameter{{Name: "repository"}, {Name: "page"}}}).TargetParameters()
 	args := (HeaderInput{Page: "other"}).Addressed(params, "repo", "foreground")
-	if args.Page != "other" || args.Repository != "repo" || args.Addressed(params, "new", "p") != args || (HeaderInput{}).Addressed(params, "repo", "p").Page != "p" || (HeaderInput{}).Addressed(nil, "repo", "p") != (HeaderInput{}) {
+	if args.Page != "other" || args.Repository != "repo" || args.Addressed(params, "new", "p") != args || (HeaderInput{}).Addressed(params, "repo", "p").Page != "p" || (HeaderInput{}).Addressed(feature.TargetPolicy{}, "repo", "p") != (HeaderInput{}) {
 		t.Fatal(args)
 	}
 }

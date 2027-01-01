@@ -63,6 +63,13 @@ func (s State) named(line string) (int, error) {
 
 func (s State) moved(direction string) int {
 	row, last := s.row, len(s.content.lines)-1
+	// Absolute destinations do not depend on the previous cursor.
+	switch direction {
+	case "first":
+		return 0
+	case "last":
+		return max(0, last)
+	}
 	if row < 0 {
 		return 0
 	}
@@ -71,10 +78,6 @@ func (s State) moved(direction string) int {
 		row++
 	case "previous":
 		row--
-	case "first":
-		row = 0
-	case "last":
-		row = last
 	case "previous-commit":
 		row = s.GroupRow(-1)
 	case "next-commit":

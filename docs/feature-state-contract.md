@@ -1,5 +1,11 @@
 # 功能状态与命令约定
 
+## 命令目标和协作提交
+
+- 草稿和预填值属于命令窗口，已选页面的实例属于本次运行。重启从保存地址重新绑定，缺失地址保留原输入并提示失效。切文件按命令的实际内容或文档版本重新核验。`commands.open`、`commands.form`、`ui.commands` 及 `ui.state` 沿用原字段。条件不适用的输入留在草稿中，停止提交。
+- 协作内容、版本和已提交的业务凭据属于仓库的协作存储，阅读和编辑上下文属于原页。控件和组合首次执行写请求可使用执行号作为 `requestId`。外部显式请求沿用自己的键，未给键时不能借用控件权限。同客户端、仓库和键重试已经成功的相同业务写入，返回原结果，内容冲突则拒绝。草稿保存按内容替换，不累计发布回执。失败的发布保留原稿。
+- 表单编辑、保存定义、切页、切文件与重启只安装状态，均不发起写入。没有新增设置或默认授权。`todo.list`、`todo.get`、`thread.list`、`thread.get` 和 `ui.state` 的 `collaboration` 继续查询当前内容。各条命令所需的键、选择条件和权限见[命令合同](command-contracts.md#协作操作的请求与授权)。
+
 ## 内置命令、页面交接与运行期观察
 
 一次交互只提交一条原始命令。启动时从各功能的 `Feature()` 建立命令、状态、结果、撤销与存档清单。控件、命令面板、组合步骤和 CLI 使用同一套定义与目标检查。下面列出跨功能时由谁负责，详细字段与默认值沿用各节约定。
@@ -289,7 +295,7 @@ HEAD 驱动的工作区比较仍按工作树、范围、模式、路径及侧别
 
 `history.latest` 和自动化的 `history.locate` 可以从其他标签直接读取尚未恢复的主历史。`history.select` 安装实际选中提交。失败、取消或用户切走时不接管前台。筛选、查询和所选提交属于历史页，重启按快照恢复，不重新执行定位。只读查询不激活标签。
 
-`file.blame` 的路径、版本、选中行和视口属于该标签，由 `internal/feature/blame` 保存和恢复。选中行同时存行号和位置，重新读取后按行号找回。`blame.select`、`blame.move`、`blame.open` 和 `blame.columns` 是稳定命令，结果查询 `ui state` 的 `blameNavigation` 和 `blameColumns`，恢复时不重放。重启后直接恢复注释列表，读取成功后 `ui state` 的 `readiness` 为 `ready`，无需切换标签或打开文件正文。
+`file.blame` 的路径、版本、选中行和视口属于该标签，由 `internal/feature/blame` 保存和恢复。选中行同时存行号和位置，重新读取后按行号找回。空选择时 `blame.move` 的 `first` 和 `last` 直接选首行或末行，四种相对移动首次仍选第 1 行。`blame.select`、`blame.move`、`blame.open` 和 `blame.columns` 是稳定命令，结果查询 `ui state` 的 `blameNavigation` 和 `blameColumns`，恢复时不重放。重启后直接恢复注释列表，读取成功后 `ui state` 的 `readiness` 为 `ready`，无需切换标签或打开文件正文。
 
 `search.open` 和 `ui.show` 共用已验证的文件阅读页。明确行号时定位到原文件对应行，未提供行号时保留阅读位置。切换文件或标签后，阅读选项和草稿仍属原页面，重启沿用页面快照，不重放打开请求。通过 `ui state` 的 `page`、`displayedTarget`、`readiness` 和 `read xggit://ui/tabs` 的 `items[].id`、`active` 核实结果。不新增设置或持久化字段。
 
@@ -321,7 +327,7 @@ HEAD 驱动的工作区比较仍按工作树、范围、模式、路径及侧别
 
 默认引用排序属于页面。新页面按名称排序，文件夹优先关闭。切换文件保留当前值，切页和重启直接恢复对应页面的侧栏偏好。单独配置的分组保持覆盖值，恢复跟随时重新使用该页默认值。文件栏偏好独立，不新增应用设置。
 
-菜单和命令面板共用 `sidebar.configure`。省略 `group` 时，`sort` 可取 `name` 或 `recent`，`foldersFirst` 为独立布尔值，未指定项保持原值。仍接受 `folders-name` 和 `folders-recent`，显式传入的 `foldersFirst` 优先。读取 `sidebarPreferences.order`、`sidebarPreferences.foldersFirst` 可分别获得两个值，`sidebarPreferences.sort` 继续返回原组合标识。回执中的 `order` 与 `foldersFirst` 对应此次设置的页面默认值或目标分组有效值。
+菜单和命令面板共用 `sidebar.configure`。表单由宿主提供原页 ID，组排序从目标页的对应组读取。切前台不替换显式目标，关页或同 ID 重开后需重新选择。省略 `group` 时，`sort` 可取 `name` 或 `recent`，`foldersFirst` 为独立布尔值，未指定项保持原值。仍接受 `folders-name` 和 `folders-recent`，显式传入的 `foldersFirst` 优先。读取 `sidebarPreferences.order`、`sidebarPreferences.foldersFirst` 可分别获得两个值，`sidebarPreferences.sort` 继续返回原组合标识。回执中的 `order` 与 `foldersFirst` 对应此次设置的页面默认值或目标分组有效值。
 
 `sidebar.configure` 的 `mode` 候选与侧栏共用 `all`、`references`、`selected`、`hidden`。新页默认 `all`，当前值见 `sidebarPreferences.mode`。选择候选只编辑命令草稿，执行成功才改变本页。切换文件保留，切页和重启恢复对应页，不改变应用设置。
 

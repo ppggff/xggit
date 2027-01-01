@@ -164,7 +164,7 @@ func registrySource(r *Report, rel string, file *ast.File) {
 		})
 		return
 	}
-	allowedFunctions := []string{"init", "commandBinding", "summary", "mustRegisterCommands", "registerCommands", "cloneCommandDefinition", "commandDefinitionAt", "builtinCommandExists", "commandDefinitions", "commandObservationCount", "commandObservationDefinition", "domainArguments", "findCommand", "commandFormFor"}
+	allowedFunctions := []string{"init", "commandBinding", "summary", "mustRegisterCommands", "registerCommands", "cloneCommandDefinition", "commandDefinitionAt", "builtinCommandExists", "commandDefinitions", "commandObservationCount", "commandObservationDefinition", "domainArguments", "findCommand", "commandFormFor", "commandTargetPolicy", "commandSummaryFor"}
 	allowedCalls := append(slices.Clone(allowedFunctions), "buildCommandDefinitions", "buildCommandAvailabilityProfiles", "commandDefinitionInfo", "registeredFeatures", "registerInverses", "registerWorkspace", "checkpointParts", "addStateContracts", "make", "len", "append", "panic")
 	for _, imp := range file.Imports {
 		if imp.Name != nil || !slices.Contains([]string{"fmt", "reflect", "slices", "strings", "xggit/internal/commandschema", featurePackage}, literal(imp.Path)) {
@@ -257,7 +257,7 @@ func parameterRegistration(r *Report, rel string, file *ast.File) {
 		case *ast.CallExpr:
 			switch nodePublicationText(v.Fun) {
 			case "validateParameters", "len", "fmt.Errorf", "reflect.VisibleFields", "strings.Split", "strings.TrimSpace",
-				"f.IsExported", "f.Tag.Get", "t.Kind", "t.Elem", "t.Elem().Kind":
+				"p.CheckCondition", "p.Conditional", "f.IsExported", "f.Tag.Get", "t.Kind", "t.Elem", "t.Elem().Kind":
 			default:
 				issue("calls an unreviewed helper")
 			}

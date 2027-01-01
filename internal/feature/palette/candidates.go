@@ -30,6 +30,15 @@ func (previous Offer[T]) For(field string, provider T) Offer[T] {
 		return zero, false
 	}
 }
+
+// RankedValues uses the same sorting and deduplication for a ready list.
+// The temporary buffer stays local, and only the visible results escape.
+func RankedValues(needle string, values []string) []string {
+	out := NewSuggestions(needle)
+	out.Add(values...)
+	return out.Values()
+}
+
 func Ranked(needle string, fill func(*Suggestions)) []string {
 	out := NewSuggestions(needle)
 	fill(out)
@@ -101,7 +110,7 @@ func (source Offer[T]) Candidates(name string, resolve func(T) Candidates, curre
 			out.Add(v.Selected, v.Old, v.New)
 		}
 	case "requestId":
-		out.Add(defaults.Requests()...)
+		return Candidates{IDs: RankedValues(needle, defaults.Requests())}
 	}
 	return Candidates{IDs: out.Values()}
 }

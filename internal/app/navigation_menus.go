@@ -79,8 +79,7 @@ func recordMenuItem[T cmdexec.Payload](p *navigationMenuPlan, label, id string, 
 type referenceMenuInput = sidebar.MenuInput
 
 func menuRequiresPage(id, kind, panel string) bool {
-	d, ok := findCommand(id)
-	return ok && commandNeedsPage(d, commandInput{Kind: kind, Panel: panel})
+	return commandTargetPolicy(id).UsesPage(commandInput{Kind: kind, Panel: panel})
 }
 func (p *navigationMenuPlan) menuPage() sidebar.MenuPage {
 	return sidebar.MenuPage{Present: p.page != nil, Required: menuRequiresPage}

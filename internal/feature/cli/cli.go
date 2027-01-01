@@ -38,7 +38,7 @@ func Feature() feature.Feature[Host] {
 		States: []feature.StateContract{{ID: string(stateMarks), Owners: []string{"current-run", "page"}, Fields: []string{"automation"}, Default: "每位作者在本页初始没有标记", Save: "仅保留本次运行中的页与内容版本", SaveFailure: "保留原标记版本", Restore: "重启不安装标记，切页后旧标记失效"}},
 		Commands: []feature.Command[Host]{
 			feature.NewCommand(feature.Definition{ID: "automation.configure", Title: "设置本机 CLI 连接", Action: "settings", PageForm: true, Admission: feature.AdmitResolved, Availability: feature.AvailableBase, State: feature.StateSettings, Result: feature.ResultAuxiliary, Parameters: []feature.Parameter{feature.Parameter{Name: "enabled", Title: "启用本机 CLI 连接", Type: "boolean"}}}, configure),
-			feature.NewCommand(feature.Definition{ID: "automation.report", Title: "管理 CLI 使用报告", Action: "settings", PageForm: true, Admission: feature.AdmitResolved, Availability: feature.AvailableBase, State: feature.StateSettings, Result: feature.ResultAuxiliary, Parameters: []feature.Parameter{choice("kind", "报告操作", "show", "hide", "clear")}}, report),
+			feature.NewCommand(feature.Definition{ID: "automation.report", Target: feature.TargetPolicy{Subject: reportSubject}, Title: "管理 CLI 使用报告", Action: "settings", PageForm: true, Admission: feature.AdmitResolved, Availability: feature.AvailableBase, State: feature.StateSettings, Result: feature.ResultAuxiliary, Parameters: []feature.Parameter{choice("kind", "报告操作", "show", "hide", "clear")}}, report),
 			feature.NewQuery(feature.Definition{ID: "automation.context", Title: "查询已加载阅读上下文", Action: "settings", PageForm: true, Admission: feature.AdmitForeground, Availability: feature.AvailableObservation, Parameters: []feature.Parameter{str("run", "应用运行标识", true), str("repository", "仓库身份", true), str("page", "页面 ID", true), choice("mode", "上下文类型", "summary", "commit", "file", "diff-old", "diff-new"), str("revision", "正文版本", false), str("line", "起始行", false), str("count", "读取行数", false)}}, readContext),
 			feature.NewQuery(feature.Definition{ID: "automation.status", Title: "查询本机 CLI 连接", Action: "settings", PageForm: true, Admission: feature.AdmitForeground, Availability: feature.AvailableObservation}, status),
 			feature.NewQuery(feature.Definition{ID: "ui.state", Title: "查询 UI 状态", Action: "", PageForm: true, Admission: feature.AdmitForeground, Availability: feature.AvailableObservation}, current),
@@ -104,4 +104,11 @@ func (args ContextArgs) request() (automation.Request, bool) {
 		return automation.Request{}, false
 	}
 	return req, true
+}
+
+func reportSubject(p feature.CommandInput) feature.Subject {
+	if p.Kind == "clear" {
+		return feature.UsageReport
+	}
+	return feature.NoSubject
 }

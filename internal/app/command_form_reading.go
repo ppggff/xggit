@@ -20,13 +20,11 @@ import (
 func historyForms(add addForm) {
 	commitTarget := withFormPage(func(p *page, v map[string]string) { v["target"] = history.TargetDefault(p.timeline, p.CommitID()) })
 
-	add("history.main", commandForm{page: palette.NoPage})
 	add.share(commandForm{rebuildOnly: true}, "history.columns", "history.background")
 	add("history.related.open", commandForm{initial: commitTarget})
-	add("message.open", commandForm{page: palette.PageRequired, initial: commitTarget})
+	add("message.open", commandForm{initial: commitTarget})
 	add("history.load", commandForm{initial: fixedFields(map[string]string{"mode": "next"})})
 	add("history.select", commandForm{
-		page:    palette.PageRequired,
 		visible: palette.When(palette.ByMode(history.SelectionField)),
 		defaults: func(a *App, id string, v map[string]string) {
 			p := a.formPage()
@@ -38,7 +36,6 @@ func historyForms(add addForm) {
 		},
 	})
 	add("history.locate", commandForm{
-		page:    palette.PageRequired,
 		initial: revisionInWorktree,
 	})
 	add("history.order", commandForm{
@@ -51,7 +48,6 @@ func historyForms(add addForm) {
 		},
 	})
 	add("history.scope", commandForm{
-		page:      palette.PageRequired,
 		visible:   palette.When(palette.ByMode(history.ScopeField)),
 		normalize: history.NormalizeScope,
 		initial: func(a *App, id string, v map[string]string) {
@@ -204,12 +200,6 @@ func fileForms(add addForm) {
 		}),
 	})
 	add("artifact.open", commandForm{initial: fixedFields(map[string]string{"kind": "diff"})})
-	add("reader.control", commandForm{page: palette.PageScope, subject: func(p commandInput) commandSubject {
-		if p.Scope == "command-output" {
-			return outputSubject
-		}
-		return noSubject
-	}})
 }
 
 func transferForms(add addForm) {
@@ -220,23 +210,8 @@ func transferForms(add addForm) {
 	exportFields := offer("revision", noChoices).For("projectionToken", noChoices).For("selectionToken", noChoices)
 
 	add("clipboard.copy", commandForm{
-		explicitContext: true,
-		page:            clipboard.NeedsPage,
-		visible:         palette.When(clipboard.FormField),
-		adjust:          clipboard.AdjustFields,
-		subject: func(p commandInput) commandSubject {
-			switch clipboard.Describe(p.Kind).Source {
-			case clipboard.UsageReport:
-				return reportSubject
-			case clipboard.Notification:
-				return noticeTextSubject
-			case clipboard.CommandResult:
-				return outputSubject
-			case clipboard.Operation:
-				return operationSubject
-			}
-			return noSubject
-		},
+		visible: palette.When(clipboard.FormField),
+		adjust:  func(*App) palette.FormAdjustment { return clipboard.AdjustFields },
 		initial: func(a *App, id string, v map[string]string) {
 			v["scope"], v["kind"], v["revision"] = "page", "hash", ""
 			if s := a.current(); s != nil && s.current() != nil {

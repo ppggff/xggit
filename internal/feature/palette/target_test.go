@@ -3,13 +3,14 @@ package palette
 import (
 	"errors"
 	"testing"
+	"xggit/internal/feature"
 )
 
 func TestFormTargetPreservesExplicitPagesAndRejectsAmbiguousPreferences(t *testing.T) {
 	h := Owners[int]{Count: 2, At: func(i int) int { return i + 1 }, Matches: func(i int, key string) bool { return key == "both" || key == "two" && i == 2 }}
 	p := State{}.WithForm("test", map[string]string{"repository": "both"})
-	need := func(scope string) bool { return scope == "page" }
-	if h.Context(p, need, nil) != 1 || h.Preference(p, false, nil, nil) != 0 {
+	need := feature.TargetPolicy{WhenPage: feature.ByPageScope}
+	if h.Context(p, feature.TargetPolicy{}, nil) != 1 || h.Context(p, need, nil) != 0 || h.Preference(p, false, nil, nil) != 0 {
 		t.Fatal("ambiguous alias adopted")
 	}
 	p = p.WithField("scope", "page")
@@ -17,7 +18,7 @@ func TestFormTargetPreservesExplicitPagesAndRejectsAmbiguousPreferences(t *testi
 		t.Fatal("invented page")
 	}
 	p = p.WithField("page", "tab")
-	if h.Context(p, nil, func(repo, id string) int {
+	if h.Context(p, need, func(repo, id string) int {
 		if repo != "both" || id != "tab" {
 			t.Fatal(repo, id)
 		}
@@ -26,6 +27,9 @@ func TestFormTargetPreservesExplicitPagesAndRejectsAmbiguousPreferences(t *testi
 		t.Fatal("lost explicit tab")
 	}
 	p = p.WithField("repository", "two")
+	if h.Context(p, feature.TargetPolicy{Page: feature.NoPageAddress}, func(repo, id string) int { t.Fatal("recent target used stale page"); return 0 }) != 2 {
+		t.Fatal("repository-only command lost the named candidate source")
+	}
 	if h.Preference(p, false, nil, nil) != 2 || h.Preference(p, true, nil, func() int { return 7 }) != 7 || h.Preference(State{}, false, func() int { return 9 }, nil) != 9 {
 		t.Fatal("wrong preferences owner")
 	}

@@ -101,7 +101,7 @@ func FormField(field string, values map[string]string) bool {
 	case "scope":
 		return d.messagePanel()
 	case "repository", "page":
-		return d.page() && !d.usesMessage(values["scope"])
+		return NeedsPage("", values["scope"], values["kind"])
 	case "target":
 		return d.target()
 	}

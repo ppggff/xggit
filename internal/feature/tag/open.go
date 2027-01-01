@@ -57,7 +57,7 @@ func Feature() feature.Feature[Host] {
 		Parts: []feature.Part{saved},
 		Commands: []feature.Command[Host]{
 			feature.NewCommand(feature.Definition{
-				ID: "tag.open", Exports: objectExports(), Title: "查看标签详情", Action: "open-tag",
+				ID: "tag.open", Target: feature.TargetPolicy{Page: feature.NamedPage}, Exports: objectExports(), Title: "查看标签详情", Action: "open-tag",
 				Parameters: []feature.Parameter{
 					{From: feature.FromCommit, Name: "target", Title: "标签或对象 ID", Type: "string", Required: true},
 					{Name: "repository", Title: "仓库 ID", Type: "string"},

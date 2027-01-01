@@ -30,7 +30,7 @@ func panelForms(add addForm) {
 		initial: fixedFields(map[string]string{"mode": "select", "target": "ui.state", "fields": "[]", "projectionToken": ""}),
 		suggest: offer("target", commands),
 	})
-	add("commands.output", commandForm{keepOutput: true, subject: outputSubject.fixed})
+	add("commands.output", commandForm{keepOutput: true})
 	add("commands.library.open", commandForm{
 		closesCommands:  true,
 		navigatorDirect: true,
@@ -41,7 +41,6 @@ func panelForms(add addForm) {
 		initial: func(a *App, id string, v map[string]string) { palette.LibraryDefaults(v, a.commandLibrary, true) },
 	})
 	add.share(commandForm{closesCommands: true}, "commands.definition.new", "commands.definition.edit")
-	add("commands.sequence.cancel", commandForm{subject: sequenceSubject.fixed})
 	add("settings.open", commandForm{navigatorDirect: true})
 	add("settings.edit", commandForm{
 		defaults: fixedFields(map[string]string{"fields": "[]", "projectionToken": ""}),
@@ -50,28 +49,10 @@ func panelForms(add addForm) {
 	add("ui.state", commandForm{previewState: true})
 	add("panel.close", commandForm{
 		initial: fixedFields(map[string]string{"panel": "commands"}),
-		subject: func(p commandInput) commandSubject {
-			switch p.Panel {
-			case "notification":
-				return noticeSubject
-			case "export-notice":
-				return exportSubject
-			}
-			return noSubject
-		},
 	})
-	add("notification.history", commandForm{subject: historySubject.fixed})
-	add("automation.report", commandForm{explicitContext: true, subject: func(p commandInput) commandSubject {
-		if p.Kind == "clear" {
-			return reportSubject
-		}
-		return noSubject
-	}})
 	add("editor.configure", commandForm{
-		rebuildOnly:     true,
-		explicitContext: true,
-		page:            palette.PageScope,
-		visible:         palette.When(presentation.EditorField),
+		rebuildOnly: true,
+		visible:     palette.When(presentation.EditorField),
 		defaults: func(a *App, id string, v map[string]string) {
 			presentation.EditorDefaults(v, a.prefs.Layout, a.prefs.Wrap, a.prefs.DiffContext)
 		},
@@ -79,7 +60,7 @@ func panelForms(add addForm) {
 	add("layout.detail", commandForm{
 		defaults: withFormPage(func(p *page, v map[string]string) { v["expanded"] = strconv.FormatBool(!p.info.Focused()) }),
 	})
-	add("layout.panel", commandForm{rebuildOnly: true, explicitContext: true, page: presentation.PanelNeedsPage})
+	add("layout.panel", commandForm{rebuildOnly: true})
 	add.share(commandForm{rebuildOnly: true}, "layout.resize", "layout.reset")
 }
 
@@ -109,12 +90,9 @@ func operationForms(add addForm) {
 		defaults: func(a *App, id string, v map[string]string) { operations.FilterDefaults(v, a.operations.State) },
 	})
 	add("operations.select", commandForm{
-		subject:  operationSubject.fixed,
 		defaults: func(a *App, id string, v map[string]string) { operations.TargetDefaults(v, a.operations.State, true) },
 	})
-	add("operations.clear", commandForm{subject: operationSubject.fixed})
 	add.share(commandForm{
-		subject:  operationSubject.fixed,
 		defaults: func(a *App, id string, v map[string]string) { operations.TargetDefaults(v, a.operations.State, false) },
 	},
 		"operations.diagnostics", "operations.receipts",

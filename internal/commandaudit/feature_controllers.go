@@ -57,7 +57,7 @@ var controllerRules = map[string]controllerRule{
 	featurePackage + "/panels.HistoryChange": {host: true, free: []string{"Effect", "Check"}, steps: map[string][]string{
 		"Apply": {"app/shell_notices.go:panelsHost.Mark"},
 	}},
-	featurePackage + "/palette.State": {host: true, free: []string{"Summary", "Save", "Fact", "Open", "ID", "Value", "Values", "Session", "Revision", "InputSession", "ReadingVersion", "FocusSerial", "Reveal", "PageTarget", "Expanded", "Limited", "OutputKey", "JSON", "Reading", "Scroll", "OutputDisabled", "Arguments", "Document", "OutputToken"}, steps: map[string][]string{
+	featurePackage + "/palette.State": {host: true, free: []string{"Summary", "Save", "Fact", "Open", "ID", "Value", "Values", "Session", "Revision", "InputSession", "ReadingVersion", "FocusSerial", "Reveal", "PageTarget", "MatchesPage", "Expanded", "Limited", "OutputKey", "JSON", "Reading", "Scroll", "OutputDisabled", "Arguments", "Document", "OutputToken"}, steps: map[string][]string{
 		"WithReading":      {"app/command_component_reading.go:*App.installCommandComponentReading"},
 		"WithResult":       {},
 		"WithOutput":       {"app/command_output.go:*App.setCommandPanelResult"},

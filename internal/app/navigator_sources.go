@@ -106,8 +106,7 @@ func (a *App) collectNavigatorSources(mode navigatorCommitScope) navigatorSource
 		if i < len(choices.Builtins) {
 			d = commandObservationDefinition(i)
 		} else {
-			definition, _ := findCommand(id)
-			d = definition.summary()
+			d = commandSummaryFor(id)
 		}
 		words := d.navigationWords
 		if words == "" {

@@ -180,6 +180,7 @@ var executionAnchors = map[string]bool{
 	"prepareCatalogClosingSnapshot": true, "persistCatalogClosingSnapshot": true, "installCatalogClosingSnapshot": true, "releaseCatalogClosedSessions": true,
 	"captureSessions": true, "captureSessionState": true,
 	"DescribeResponse": true, "queryObject": true, "objectUI": true, "submitObject": true, "finishObjectGit": true, "objectApp": true, "objectCollab": true, "planObjectGit": true, "cliAccess": true, "prepareLocalRequest": true, "objectResult": true, "openObjectRef": true, "checkObjectView": true, "cliActorLive": true, "reconcileAutomation": true, "queryAutomation": true,
+	"internal/app/ui_command_types.go:UICommandRequest.asUserIntent": true,
 	"ExecuteUICommand": true, "choose": true, "executeUICommand": true, "commandDefinitions": true, "buildCommandDefinitions": true, "Projection.Choose": true,
 	"commandDefinitionInfo": true,
 	"prepareHistoryInputs":  true, "historyInputFact": true, "applyHistoryInputs": true, "newSequenceFrame": true,

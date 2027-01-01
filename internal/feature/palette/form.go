@@ -13,6 +13,13 @@ import (
 // passed validation. It never sees a live draft or a restored snapshot.
 type FormAdjustment func(before, after map[string]string, submitted map[string]bool)
 
+// FormRequest asks for defaults only when selecting a command and for
+// dependent field rules only when there are values to reconcile.
+type FormRequest struct {
+	Target               string
+	Defaults, Adjustment bool
+}
+
 // Form definitions never expose an executable handler.
 func (w Window) parameters(id string) ([]feature.Parameter, bool) {
 	if spec, ok := w.Registry.Lookup(id); ok {
@@ -42,36 +49,37 @@ func (w Window) prepareForm(h Host, args FormArgs) (*Change, error) {
 	if args.ProjectionToken != "" && args.ProjectionToken != p.Summary(w.Run).Token {
 		return nil, fmt.Errorf("命令表单已变化，请重新查询")
 	}
-	target, values := p.id, maps.Clone(p.values)
-	if args.Mode == "select" {
+	selecting := args.Mode == "select"
+	target := p.id
+	if selecting {
 		target = args.Target
-		if _, ok := w.parameters(target); !ok {
-			return nil, fmt.Errorf("未知表单命令")
-		}
-		values = maps.Clone(h.Defaults(target))
-	} else if !p.open || args.Target != "" && args.Target != p.id {
+	} else if !p.open || args.Target != "" && args.Target != target {
 		return nil, fmt.Errorf("目标命令表单已关闭或变化")
 	}
 	d, ok := w.parameters(target)
 	if !ok {
+		if selecting {
+			return nil, fmt.Errorf("未知表单命令")
+		}
 		return nil, fmt.Errorf("请选择表单命令")
 	}
-	if values == nil {
-		values = map[string]string{}
-	}
-	if args.Mode == "edit" && len(args.Fields) == 0 {
+	if !selecting && len(args.Fields) == 0 {
 		return nil, fmt.Errorf("请提供参数草稿")
 	}
 	if len(args.Fields) > 128 {
 		return nil, fmt.Errorf("参数草稿过多")
 	}
-	var adjust FormAdjustment
+	base, adjust := h.FormInputs(FormRequest{Target: target, Defaults: selecting, Adjustment: len(args.Fields) > 0})
+	if !selecting {
+		base = p.values
+	}
+	values := maps.Clone(base)
+	if values == nil {
+		values = map[string]string{}
+	}
 	var prior map[string]string
-	if w.Adjustment != nil && len(args.Fields) > 0 {
-		adjust = w.Adjustment(target)
-		if adjust != nil {
-			prior = maps.Clone(values)
-		}
+	if adjust != nil {
+		prior = maps.Clone(values)
 	}
 	seen := map[string]bool{}
 	for _, field := range args.Fields {
@@ -99,10 +107,10 @@ func (w Window) prepareForm(h Host, args FormArgs) (*Change, error) {
 	}
 	feature.PanelFact.Set(&v.before, p.Fact())
 	feature.PanelFact.Set(&v.after, p.formFact(target, values))
-	v.kind, v.changed = "command.form.applied", args.Mode == "select" || p.id != target || !reflect.DeepEqual(p.values, values)
-	v.bind = args.Mode == "select" || seen["page"] || seen["repository"]
+	v.kind, v.changed = "command.form.applied", selecting || p.id != target || !reflect.DeepEqual(p.values, values)
+	v.bind = selecting || seen["page"] || seen["repository"]
 	v.panel = func(p State) State {
-		if args.Mode == "select" {
+		if selecting {
 			p.inputSession++
 		}
 		p.id, p.values = target, values

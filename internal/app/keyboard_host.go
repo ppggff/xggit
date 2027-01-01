@@ -165,14 +165,12 @@ func (a *App) consumeShortcut(f shortcutFrame, key string) bool {
 	}
 	args := shortcutInput{Target: shortcut.Target, Direction: shortcut.Direction}
 	if f.page != nil {
-		definition, _ := findCommand(shortcut.Command)
-		for _, parameter := range definition.Parameters {
-			switch parameter.Name {
-			case "repository":
-				args.Repository = a.repositoryCommandKey(f.owner)
-			case "page":
-				args.Page = f.page.ID()
-			}
+		repository, page := commandTargetPolicy(shortcut.Command).AddressFields()
+		if repository {
+			args.Repository = a.repositoryCommandKey(f.owner)
+		}
+		if page {
+			args.Page = f.page.ID()
 		}
 	}
 	raw, _ := cmdexec.EncodeControlArgs(args)

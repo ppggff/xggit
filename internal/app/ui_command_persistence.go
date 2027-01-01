@@ -16,6 +16,7 @@ func (a *App) restoreCommandPanel(v savedCommandPanel) {
 	}
 	p := &a.commandPanel
 	p.State = p.Restore(v, values)
+	a.bindPanelPage()
 	if p.Open() {
 		state := a.UIState()
 		a.setCommandPanelResult(palette.RestoredState(UICommandSchema, state.Token, commandOrigin(&state), state))

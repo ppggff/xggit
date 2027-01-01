@@ -29,8 +29,8 @@ func (a *App) settingsFrame(c *ui.Context) settingsFrame {
 	for _, theme := range a.themeList(c.Locale()) {
 		in.Themes = append(in.Themes, settings.Theme{ID: theme.ID, Name: theme.Name})
 	}
-	check, _ := findCommand("updates.check")
-	in.Updates = settings.Updates{Last: a.updates.LatestCheck(), Checking: a.updates.Task().Busy && !a.updates.State.Installing(), Unusable: a.commandDisabled(check)}
+	check := commandSummaryFor("updates.check")
+	in.Updates = settings.Updates{Last: a.updates.LatestCheck(), Checking: a.updates.Task().Busy && !a.updates.State.Installing(), Unusable: a.summaryDisabled(check, commandInput{})}
 	program, git := a.connections.Program(a.prefs.GitExecutable), &in.Program
 	task, _ := a.connections.Slots()
 	git.Active, git.Verified, git.Candidate, git.Probe = program.Active, program.Verified, program.Candidate, program.Probe

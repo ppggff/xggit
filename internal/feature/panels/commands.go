@@ -101,7 +101,7 @@ func Feature() feature.Feature[Host] {
 				Result:       feature.ResultLog,
 			}, logOperations),
 			feature.NewCommand(feature.Definition{
-				ID:           "panel.close",
+				ID: "panel.close", Target: feature.TargetPolicy{Subject: closeSubject},
 				Title:        "关闭辅助面板",
 				Action:       "close-panel",
 				Parameters:   []feature.Parameter{{Name: "panel", Title: "面板", Type: "string", Required: true, Enum: []string{"activity", "commands", "command-library", "catalog", "settings", "message", "operations", "navigator", "export-notice", "notification", "ssh", "updates", "diagnostics", "about"}}, {Name: "projectionToken", Title: "原面板或通知身份", Type: "string"}},
@@ -123,7 +123,7 @@ func Feature() feature.Feature[Host] {
 				Result:       feature.ResultAuxiliary,
 			}, editDraft),
 			feature.NewCommand(feature.Definition{
-				ID:           "notification.history",
+				ID: "notification.history", Target: feature.TargetPolicy{Subject: feature.NoticeHistory.Fixed},
 				Title:        "管理通知记录",
 				Action:       "notification",
 				Parameters:   []feature.Parameter{{Name: "mode", Title: "通知操作", Type: "string", Required: true, Enum: []string{"read", "clear-read"}}, {Name: "projectionToken", Title: "通知记录版本", Type: "string", Required: true}},
@@ -135,4 +135,14 @@ func Feature() feature.Feature[Host] {
 			}, manageHistory),
 		},
 	}
+}
+
+func closeSubject(p feature.CommandInput) feature.Subject {
+	switch p.Panel {
+	case "notification":
+		return feature.ActiveNotice
+	case "export-notice":
+		return feature.ExportNotice
+	}
+	return feature.NoSubject
 }

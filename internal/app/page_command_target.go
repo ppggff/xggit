@@ -18,13 +18,13 @@ type commandInput = feature.CommandInput
 
 // An explicit owner is captured at admission, before choosing any tab.
 func commandNeedsPage(d commandDefinition, args commandInput) bool {
-	return args.NeedsPage(d.page, d.form.page)
+	return d.target.UsesPage(args)
 }
 
 func parseCommandArguments(d commandDefinition, raw json.RawMessage) (commandInput, error) {
 	model, early, diagnostic := d.domainArguments()
-	args, err := feature.ParseCommandInput(raw, d.Parameters, d.argumentLimit, model, early, d.form.explicitContext)
-	if diagnostic != "" && err == commandschema.ErrFieldType {
+	args, err := feature.ParseCommandInput(raw, d.Parameters, d.argumentLimit, model, early, d.target.ReadSelectors())
+	if diagnostic != "" && err != nil && (err == commandschema.ErrFieldType || feature.QueryTypeMismatch(raw, model, d.argumentLimit)) {
 		return args, errors.New(diagnostic)
 	}
 	return args, err
@@ -72,7 +72,7 @@ func (a *App) admitCommandInput(d commandDefinition, raw json.RawMessage) (comma
 	if err != nil {
 		return commandInput{}, &cmdkernel.Error{Code: "invalid_arguments", Message: err.Error()}
 	}
-	if failure := args.Admit(commandNeedsPage(d, args), d.admission, func(target cmdexec.Address) error {
+	if failure := args.Admit(d.target.NeedsAddress(args), d.admission, func(target cmdexec.Address) error {
 		_, _, err := a.commandOwnerPage(target, func(p *page) bool { return p != nil })
 		return err
 	}, func() string { return a.commandDisabledWith(d, args) }); failure != nil {

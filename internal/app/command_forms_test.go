@@ -136,8 +136,22 @@ func TestDeclaredFormsUseDetachedDefaultsAndSuggestions(t *testing.T) {
 					t.Errorf("%s.%s has invalid default %q", d.ID, param.Name, value)
 				}
 				delete(fields, param.Name)
-				if !d.form.visible.Shows(param.Name, untouched, a.panelList) && submitted[param.Name] != nil {
-					t.Fatalf("%s submits hidden field %s", d.ID, param.Name)
+				active, required := param.DraftRole(untouched)
+				shown := d.form.visible.Shows(param.Name, untouched, a.panelList)
+				raw := submitted[param.Name]
+				if !active || !shown && !param.Provided && !required {
+					if raw != nil {
+						t.Fatalf("%s submits inactive field %s", d.ID, param.Name)
+					}
+				} else if param.Provided {
+					if param.Name != "page" || !required || shown {
+						t.Fatalf("%s has ambiguous provider for %s", d.ID, param.Name)
+					}
+					expected := untouched[param.Name]
+					var actual string
+					if expected == "" && raw != nil || expected != "" && (json.Unmarshal(raw, &actual) != nil || actual != expected) {
+						t.Fatalf("%s host target got %s, want %q", d.ID, raw, expected)
+					}
 				}
 				if d.form.suggest == nil {
 					continue
@@ -222,5 +236,19 @@ func TestNewCommandFormsKeepOnlyValidEnumDefaults(t *testing.T) {
 				t.Fatal("restoration changed or replayed the draft", got.Values)
 			}
 		})
+	}
+}
+
+func TestControlAddressAndAvailabilityMatchEveryFullDefinition(t *testing.T) {
+	for i := range commandObservationCount() {
+		d := commandDefinitionAt(i)
+		wantRepo, wantPage := feature.AddressFields(d.Parameters)
+		repo, page := commandTargetPolicy(d.ID).AddressFields()
+		if repo != wantRepo || page != wantPage || commandSummaryFor(d.ID) != d.summary() {
+			t.Fatal("control and submitted declaration diverged", d.ID, repo, page, wantRepo, wantPage)
+		}
+	}
+	if r, p := commandTargetPolicy("not.registered").AddressFields(); r || p || commandSummaryFor("not.registered") != (commandSummary{}) {
+		t.Fatal("unknown command obtained address fields")
 	}
 }

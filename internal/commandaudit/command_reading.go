@@ -37,7 +37,7 @@ func commandReadingSource(r *Report, rel string, file *ast.File) {
 	palette := featureName(rel) == "palette"
 	if palette {
 		types["State"] = map[string]string{
-			"pageTarget": "uint64", "panelSession": "uint64", "readingVersion": "uint64", "bodyFocusSerial": "uint64", "formRevision": "uint64", "inputSession": "uint64",
+			"pageTarget": "uint64", "pageChosen": "bool", "panelSession": "uint64", "readingVersion": "uint64", "bodyFocusSerial": "uint64", "formRevision": "uint64", "inputSession": "uint64",
 			"bodyReveal": "bool", "open": "bool", "outputLimited": "bool", "outputExpanded": "bool",
 			"id": "string", "resultJSON": "string", "resultKey": "string", "values": "map[string]string", "outputReading": "*stdreader.ReadingState", "scroll": "commandview.Reading",
 		}

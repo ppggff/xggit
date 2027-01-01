@@ -61,9 +61,7 @@ func TestFormVisibilityDoesNotConsultUnrelatedOwners(t *testing.T) {
 	if !show.Shows("name", map[string]string{"mode": "only"}, nil) || show.Shows("name", nil, nil) {
 		t.Fatal("mode not applied")
 	}
-	if NoPage("", "", "") || !PageRequired("", "", "") || !PageScope("", "page", "") || PageScope("", "panel", "") {
-		t.Fatal("context")
-	}
+
 }
 
 // New built-in forms can share field names with unrelated page or editor
@@ -96,5 +94,20 @@ func TestPrefillValidatesNormalizedChoicesWithoutReplacingCommandSeeds(t *testin
 	got = c.Prefill(params, nil, nil, func(v map[string]string) { v["context"] = "other" })
 	if _, ok := got["context"]; ok || got["tree"] != "sidebar" {
 		t.Fatal("invalid final choice or valid common fallback", got)
+	}
+}
+
+func TestFormRoleRequiresAnExplicitProvider(t *testing.T) {
+	p := feature.Parameter{Name: "page", Title: "Page", Type: "string", Required: true}
+	if show, submit, required := fieldRole(p, nil, false); !show || !submit || !required {
+		t.Fatal("display callback hid a mandatory input")
+	}
+	p.Provided = true
+	if show, submit, required := fieldRole(p, nil, false); show || !submit || !required {
+		t.Fatal("host address was lost")
+	}
+	p.Provided, p.Required = false, false
+	if show, submit, required := fieldRole(p, nil, false); show || submit || required {
+		t.Fatal("unrelated value leaked")
 	}
 }

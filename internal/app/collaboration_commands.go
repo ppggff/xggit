@@ -157,11 +157,13 @@ func (a *App) applyCollaboration(e *cmdexec.Execution) error {
 	return err
 }
 func (a *App) submitCollaboration(id string, r collaboration.Request) cmdexec.Result {
-	if r.RequestID == "" {
-		r.RequestID = collaboration.ID()
+	raw, _ := json.Marshal(discussion.ControlRequest(id, r))
+	req := UICommandRequest{Version: UICommandSchema, ID: id, Source: "button", Arguments: raw}
+	result := a.ExecuteUICommand(req.asUserIntent())
+	if result.Error != nil {
+		a.reportError(result.Error.Message)
 	}
-	raw, _ := json.Marshal(r)
-	return a.invokeRawCommand(id, "button", raw)
+	return result
 }
 
 func (r *collaborationRuntime) snapshot() collaboration.State {

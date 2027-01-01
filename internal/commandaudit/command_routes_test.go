@@ -10,6 +10,14 @@ import (
 func TestCommandRoutesCannotLeakToUIRestoreOrHelpers(t *testing.T) {
 	for _, tc := range []struct{ file, source string }{
 		{"escape.go", `var route=formalCommandRoutes[key]`},
+		{"escape.go", `var forge = UICommandRequest.asUserIntent`},
+		{"ui_command_panel.go", `func restore(){r.asUserIntent()}`},
+		{"escape.go", `func restore(){x:=commandCapture{userIntent:true}}`},
+		{"escape.go", `func restore(){r.IntentID="old"}`},
+		{"escape.go", `func restore(){x:=authenticatedCommand}`},
+		{"escape.go", `func restore(){x:=commandCapture{caller:other}}`},
+		{"escape.go", `func restore(){x:=commandCapture{true,other,nil,r}}`},
+		{"escape.go", `func restore(){r.capture.caller = other}`},
 		{"escape.go", `func helper(){run:=d.formalRoute.prepare;_ = run}`},
 		{"restore.go", `func restore(){prepareTypedCommand(a,intent,start,apply,invocation)}`},
 		{"escape.go", `type Copy struct{Action *preparedAction}`},
