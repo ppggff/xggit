@@ -153,3 +153,47 @@ func TestActivityPanelObservesPartialUndoWithoutCancelingIt(t *testing.T) {
 		t.Fatal("explicit activity stop failed", current)
 	}
 }
+
+// Finishing a run publishes one snapshot to the execution and the history.
+// Workspace decoding loses Go's monotonic clock and marks the saved run as
+// historical. Its wall time and the step results must stay exactly the same.
+func TestSequenceTerminalEventSurvivesColdInstall(t *testing.T) {
+	a, _, _ := definitionFixture(t)
+	child := saveSequence(t, a, `{"name":"child","steps":[{"command":"ui.state"}]}`)
+	root := saveSequence(t, a, fmt.Sprintf(`{"name":"parent","steps":[{"command":%q},{"command":"ui.commands"}]}`, child))
+	reply := a.ExecuteUICommand(commandRequest(root, `{}`))
+	if reply.Status != "completed" {
+		t.Fatal(reply.Status, reply.Error)
+	}
+	original := sequenceView(t, reply)
+	query := func(a *App) UISequenceRun {
+		r := a.ExecuteUICommand(commandRequest("commands.sequence.result", fmt.Sprintf(`{"target":%q}`, reply.RequestID)))
+		if r.Status != "completed" {
+			t.Fatal(r.Status, r.Error)
+		}
+		return sequenceView(t, r)
+	}
+	if original.Finished.IsZero() || !reflect.DeepEqual(original, query(a)) {
+		t.Fatal("different terminal events")
+	}
+	inner, ok := a.UICommandResult(original.Steps[0].RequestID)
+	if !ok || sequenceView(t, inner).Finished.After(original.Finished) {
+		t.Fatal("child lost its own terminal event")
+	}
+	if err := a.checkpoint(true); err != nil {
+		t.Fatal(err)
+	}
+	a.resume.store.Close()
+	b := &App{}
+	b.load()
+	b.loadWorkspace()
+	if b.resume == nil || b.resume.blocked || b.resume.store == nil {
+		t.Fatal("failed to read workspace", b.error)
+	}
+	defer b.resume.store.Close()
+	b.restoreSequences(b.resume.panels.CommandSequences)
+	cold := query(b)
+	if !cold.Historical || !original.Finished.Equal(cold.Finished) || cold.RequestID != original.RequestID || original.Status != cold.Status || !reflect.DeepEqual(original.Steps, cold.Steps) || b.commands.Len() != 0 || len(b.sequences.live) != 0 {
+		t.Fatal("cold installation changed the terminal event or ran a step", cold.Status, cold.Finished)
+	}
+}

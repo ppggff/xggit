@@ -83,12 +83,12 @@ func (r *Driver) resume(h Coordinator) bool {
 }
 
 func (r *Driver) pop(h Coordinator, frame *frame) bool {
-	r.finishFrame(h, frame, "completed", nil)
-	r.stack = r.stack[:len(r.stack)-1]
-	if len(r.stack) == 0 {
+	if len(r.stack) == 1 {
 		r.finish(h, "completed", nil)
 		return false
 	}
+	r.finishFrame(h, frame, "completed", nil)
+	r.stack = r.stack[:len(r.stack)-1]
 	parent := r.stack[len(r.stack)-1]
 	item := &r.view.Steps[frame.parentStep]
 	item.Status = "completed"

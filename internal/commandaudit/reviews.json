@@ -38593,8 +38593,8 @@
     },
     "internal/feature/sequence/advance.go:*Driver.pop": {
       "kind": "execution",
-      "digest": "1aa07d19dcf0b62fe0328f3f034d9859aad10cb08b3acf6a3872c6d70428e57d",
-      "reason": "子调用只复制末步的结果和来源，覆盖自身请求与操作身份，缺少行动号时绝不借用子操作。"
+      "digest": "9db6d859fa496586434f4d99deb19951f2b6e61314dce3cabb8635a86643ee67",
+      "reason": "根组合只交给统一结束路径。子组合仍独立结束，只向父步交还末步的输出、来源及自身身份，不借用子操作号。"
     },
     "internal/feature/sequence/advance.go:*Driver.resume": {
       "kind": "execution",
@@ -38648,18 +38648,18 @@
     },
     "internal/feature/sequence/finish.go:*Driver.Stop": {
       "kind": "execution",
-      "digest": "6318a3169a7d3122a67bcd1ec76775c2e9b15ebedca365bee610b3440fc7764b",
-      "reason": "Marks stopped before cancellation, incorporates the final child receipt and unwinds partial or interrupted frames from leaf to root once."
+      "digest": "dd24347217a3446e9c3a6cb152bb714838e3ef0f44d078d0003e336cc26877ab",
+      "reason": "先标记停止再取消，保留真实完成前缀，按栈逆序独立结束子组合。根的失败、部分完成或中断只在统一结束路径发布一次。"
     },
     "internal/feature/sequence/finish.go:*Driver.finish": {
       "kind": "execution",
-      "digest": "4c0a4245ad3bd1b2ab2a9eb250c3d53798ff2cc4ba14dfad0ccdbbb00c915a3b",
-      "reason": "Reports the terminal outcome and sealing decision and drops the transient graph, pending index and stack."
+      "digest": "5b0b8ccb281809bdc6732cde24fe0bc20fbaf7228e95c3010cfc29dcdde9fc83",
+      "reason": "根组合在通知执行和历史之前确定同一终态、错误和完成时间。没有已启动执行时不关空帧。按原中断条件决定撤销封存并释放运行引用。"
     },
     "internal/feature/sequence/finish.go:*Driver.finishFrame": {
       "kind": "execution",
-      "digest": "1399d47e8238e8b9d24e2a399a0b45996c0759f00adde0839319a0f2b131b2de",
-      "reason": "Isolates the subtree, effect and failure cause of each completed frame and submits the terminal summary only to its matching live barrier."
+      "digest": "2c1bff54e837258eb943997fe5c72c3951bdbd68f5920a832342ad61cdbbb5b5",
+      "reason": "子组合保留各自的结束时间、范围、错误和实际完成数。根执行只克隆已确定的终态，返回副本不与保留记录共享可写输出。"
     },
     "internal/cmdexec/address.go:ReaderFieldKey": {
       "kind": "execution",

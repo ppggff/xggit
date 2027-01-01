@@ -3,6 +3,7 @@ package sequence
 import (
 	"encoding/json"
 	"fmt"
+	"reflect"
 	"strings"
 	"testing"
 	"xggit/internal/cmdexec"
@@ -154,6 +155,18 @@ func TestDriverAdmissionAndRetainedScope(t *testing.T) {
 		t.Fatal("missing barrier")
 	}
 }
+func checkRootSnapshot(t *testing.T, h *probeCoordinator, d *Driver) {
+	t.Helper()
+	r := d.Snapshot()
+	if r.Finished.IsZero() || len(h.closed) == 0 {
+		t.Fatal("no terminal root", r.Status)
+	}
+	root := h.closed[len(h.closed)-1]
+	if root.RequestID != r.RequestID || root.Status != r.Status || !reflect.DeepEqual(root.Summary, r) {
+		t.Errorf("frame and history disagree for %s, %s", r.RequestID, r.Status)
+	}
+}
+
 func TestNestedDriverWaitsForPublicationAndReleasesFrames(t *testing.T) {
 	h := &probeCoordinator{waiting: true}
 	d := beginDriver(t, h, nested(t))
@@ -194,7 +207,12 @@ func TestNestedDriverWaitsForPublicationAndReleasesFrames(t *testing.T) {
 	if root := h.closed[1]; root.Status != "completed" || root.TaskStatus != "ok" || root.Summary.Completed != 2 || root.Summary.Steps[0].Outputs["requestId"] != "child-1" {
 		t.Fatal(root)
 	}
+	checkRootSnapshot(t, h, d)
 	saved := State{}.WithFinished(d)
+	h.closed[1].Summary.Steps[1].Outputs["path"] = "root mutation"
+	if d.Snapshot().Steps[1].Outputs["path"] != "file" {
+		t.Fatal("terminal root lent its own result to the caller")
+	}
 	h.closed[0].Summary.Steps[0].Outputs["path"] = "wrong"
 	if old, ok := saved.Result("root"); !ok || old.Steps[1].Outputs["path"] != "file" {
 		t.Fatal(old)
@@ -259,6 +277,7 @@ func TestCanceledBarrierAndStaleWakeCannotReplayAStep(t *testing.T) {
 	d.Capture(h, receipt, h.result)
 	d.Schedule(h)
 	d.Stop(h, "canceled", nil)
+	checkRootSnapshot(t, h, d)
 	if !d.Released() || h.canceled != 1 || d.Snapshot().Status != "partial" || len(h.closed) != 2 || h.closed[0].Summary.Cause != "canceled" || !h.closed[1].Summary.HasEffects {
 		t.Fatal(h, d.Snapshot())
 	}
@@ -286,6 +305,7 @@ func TestDriverReportsTheOriginalFailure(t *testing.T) {
 			h := &tc.host
 			d := beginDriver(t, h, nested(t))
 			d.Drive(h)
+			checkRootSnapshot(t, h, d)
 			if got := d.Snapshot(); !d.Released() || got.Status != tc.status || got.Error == nil || got.Error.Code != tc.code || len(h.done) != 1 || h.done[0].Seal == tc.host.closing {
 				t.Fatal(got, h.done)
 			}

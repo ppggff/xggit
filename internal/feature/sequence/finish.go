@@ -37,10 +37,8 @@ func (r *Driver) finishFrame(h Coordinator, f *frame, status string, reason *cmd
 		}
 		summary = Clone(view)
 	} else {
-		view := Clone(r.view)
-		view.Status, view.HasEffects, view.Error = status, f.effect, cmdkernel.CloneError(reason)
-		view.Finished = time.Now()
-		summary = view
+		// The root and the retained run describe the same terminal event.
+		summary = Clone(r.view)
 	}
 	taskStatus := "ok"
 	if status != "completed" {
@@ -79,7 +77,7 @@ func (r *Driver) Stop(h Coordinator, cause string, reason *cmdkernel.Error) {
 		}
 	}
 	effects := false
-	for i := len(r.stack) - 1; i >= 0; i-- {
+	for i := len(r.stack) - 1; i > 0; i-- {
 		f := r.stack[i]
 		effects = effects || f.effect
 		f.effect = effects
@@ -88,12 +86,10 @@ func (r *Driver) Stop(h Coordinator, cause string, reason *cmdkernel.Error) {
 			frameStatus = "partial"
 		}
 		r.finishFrame(h, f, frameStatus, reason)
-		if f.parentStep >= 0 {
-			item := &r.view.Steps[f.parentStep]
-			item.Status = frameStatus
-			item.Error = cmdkernel.CloneError(reason)
-			item.Effect = effects
-		}
+		item := &r.view.Steps[f.parentStep]
+		item.Status = frameStatus
+		item.Error = cmdkernel.CloneError(reason)
+		item.Effect = effects
 	}
 	r.finish(h, status, reason)
 }
@@ -103,6 +99,10 @@ func (r *Driver) finish(h Coordinator, status string, reason *cmdkernel.Error) {
 	r.view.Status = status
 	r.view.Error = cmdkernel.CloneError(reason)
 	r.view.Finished = time.Now()
+	// A driver can also be stopped before it obtained a root execution.
+	if len(r.stack) != 0 {
+		r.finishFrame(h, r.stack[0], status, reason)
+	}
 	h.Complete(Completion{RequestID: r.view.RequestID, DefinitionID: r.view.DefinitionID, Name: r.view.Name, Revision: r.view.Revision, Seal: status != "interrupted"})
 	r.plan, r.stack, r.waitingIndex = nil, nil, -1
 }
