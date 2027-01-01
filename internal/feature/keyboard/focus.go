@@ -62,7 +62,7 @@ func Feature() feature.Feature[Host] {
 		Name: "keyboard",
 		Commands: []feature.Command[Host]{
 			feature.NewCommand(feature.Definition{
-				ID: "ui.focus", Title: "聚焦区域", Action: "focus",
+				ID: "ui.focus", Outcomes: feature.Publishes("focus.requested").Closes("commands"), Title: "聚焦区域", Action: "focus",
 				Parameters: []feature.Parameter{
 					{Name: "target", Title: "焦点区域", Type: "string", Required: true, Enum: names()},
 					{Name: "repository", Title: "仓库身份", Type: "string"},
@@ -148,6 +148,9 @@ func (v *focusing) Apply(h Host, e *cmdexec.Execution) error {
 	}
 	if key, err := h.Place().Key(want.Target); err != nil || key != want.Key || h.Identity(want.Target, key) != want.Identity {
 		return errMoved
+	}
+	if err := e.Kernel.RequireEffects(v.effect.Kind); err != nil {
+		return err
 	}
 	return h.Show(e, v.layout, v.next, []cmdkernel.Effect{v.effect})
 }

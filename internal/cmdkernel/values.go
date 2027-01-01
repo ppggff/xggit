@@ -105,6 +105,7 @@ func (e Effect) clone() Effect {
 }
 
 type Receipt struct {
+	Source         string     `json:"-"` // issuing coordinator, empty for primary publications
 	ExecutionID    string     `json:"executionId"`
 	Sequence       uint64     `json:"sequence"`
 	CommittedToken StateToken `json:"committedToken"`

@@ -89,8 +89,17 @@ func TestAdmissionUsesOnlyTheDeclaredTargetSelectors(t *testing.T) {
 func TestCommandExecutionAndWindowPoliciesAgree(t *testing.T) {
 	for _, d := range commandDefinitions() {
 		f := d.form
-		if f.opensNavigator != (d.ID == "navigation.open") || f.closesCommands != (d.ID == "navigation.open" || d.ID == "commands.library.open" || d.ID == "commands.definition.new" || d.ID == "commands.definition.edit") {
-			t.Error("panel coordination", d.ID)
+		want := feature.KeepWindows
+		switch d.ID {
+		case "navigation.open":
+			want = feature.ShowNavigator
+		case "commands.library.open", "commands.definition.new", "commands.definition.edit", "search.open":
+			want = feature.DismissCommandPanel
+		case "message.open":
+			want = feature.DismissCommandPanelAndLibrary
+		}
+		if d.windows != want {
+			t.Error("panel coordination", d.ID, d.windows, want)
 		}
 		if (f.replay == sequence.Undo) != (d.ID == "history.undo") || (f.replay == sequence.Redo) != (d.ID == "history.redo") || f.cancelPage != (d.ID == "page.cancel") {
 			t.Error("command context", d.ID)

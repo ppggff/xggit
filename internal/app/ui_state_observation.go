@@ -19,6 +19,6 @@ func (a *App) commandObservationSpecs() commandObservation {
 	foreground := a.foregroundAvailability(commandInput{})
 	return palette.ObserveCommands(commandObservationCount(), func(i int) (string, string, string, bool) {
 		d := commandObservationDefinition(i)
-		return d.ID, a.tr(d.Title), foreground.disabled(d), commandBinding(d.handler).Query
+		return d.ID, a.tr(d.Title), foreground.disabled(d), d.query
 	}, func() []UICommandSpec { return a.commandWindow().UserSpecs(userCommandContract, a.sequenceDisabled) })
 }

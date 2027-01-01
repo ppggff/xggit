@@ -32,7 +32,6 @@ func panelForms(add addForm) {
 	})
 	add("commands.output", commandForm{keepOutput: true})
 	add("commands.library.open", commandForm{
-		closesCommands:  true,
 		navigatorDirect: true,
 		initial:         fillInOrder(selected, func(a *App, id string, v map[string]string) { palette.LibraryDefaults(v, a.commandLibrary, false) }),
 	})
@@ -40,7 +39,6 @@ func panelForms(add addForm) {
 	add("commands.library.filter", commandForm{
 		initial: func(a *App, id string, v map[string]string) { palette.LibraryDefaults(v, a.commandLibrary, true) },
 	})
-	add.share(commandForm{closesCommands: true}, "commands.definition.new", "commands.definition.edit")
 	add("settings.open", commandForm{navigatorDirect: true})
 	add("settings.edit", commandForm{
 		defaults: fixedFields(map[string]string{"fields": "[]", "projectionToken": ""}),

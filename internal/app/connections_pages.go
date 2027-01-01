@@ -8,6 +8,7 @@ import (
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
+	"xggit/internal/feature"
 	"xggit/internal/feature/connections"
 	"xggit/internal/gitread"
 )
@@ -116,6 +117,10 @@ func (a *App) findSSHPage(v *sshOpening, effect cmdkernel.Effect) {
 }
 
 func (a *App) rememberSSHServer(e *cmdexec.Execution, cfg gitread.SSHConfig) bool {
+	if err := e.Kernel.RequireEffects(feature.SSHServerSaved); err != nil {
+		e.Fail("missing_effect_contract", err.Error())
+		return false
+	}
 	failed := connections.Remember(a.connectionsHost(), cfg, func(effects []cmdkernel.Effect, install func()) error {
 		return e.Kernel.CommitGuard(cmdkernel.Guard{}, cmdkernel.Guard{}, effects, func() cmdkernel.StateToken {
 			install()

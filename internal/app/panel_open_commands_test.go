@@ -168,10 +168,11 @@ func TestPanelSettingsKeepsOpenDraftAndReopenResetsSession(t *testing.T) {
 		t.Fatal("opening settings after close did not initialize a new edit session")
 	}
 	a.commandPanel.State = a.commandPanel.WithVisibility(true, a.commandPanel.Session())
-	gitSettingQueue(t, a) // holds the result of the test that the settings wait for
+	_, wait := gitSettingQueue(t, a) // hold the verification until after checking the busy state
 	editForm(a, func(f *preferences.Form) { f.GitExecutable = appGitWrapper(t) })
-	if r := a.ExecuteUICommand(a.pageCommandRequest("settings.apply", `{}`)); r.Status != "accepted" || !a.connections.VerifiesSettings() {
-		t.Fatal("the settings do not wait for their program", r.Status, r.Error)
+	pending := a.ExecuteUICommand(a.pageCommandRequest("settings.apply", `{}`))
+	if pending.Status != "accepted" || !a.connections.VerifiesSettings() {
+		t.Fatal("the settings do not wait for their program", pending.Status, pending.Error)
 	}
 	before := a.settings.Report(a.settingsHost())
 	draft := settingsForm(a)
@@ -184,6 +185,9 @@ func TestPanelSettingsKeepsOpenDraftAndReopenResetsSession(t *testing.T) {
 	}
 	if r := a.invokeCommand("theme.editor", "test", cmdexec.Empty{}); r.Status != "rejected" || a.themes.State.Open() {
 		t.Fatal("the editor covered settings that wait for their program", r)
+	}
+	if final := wait(pending.RequestID); final.Status != "completed" || a.connections.VerifiesSettings() || a.prefs.GitExecutable != draft.GitExecutable || len(presentationFacts(final, "settings.applied")) != 1 {
+		t.Fatal("rejected intervening commands lost the original apply", final.Status, final.Error)
 	}
 }
 

@@ -13,9 +13,8 @@ import (
 // schema. All overrides for an ID are bound together. Consumers use the
 // policy on the definition, including commands with no overrides.
 type commandForm struct {
-	// Window handoff, replay direction and the activation guard travel with
+	// Replay direction and the activation guard travel with
 	// the original declaration, even when the caller presents a different ID.
-	opensNavigator, closesCommands            bool
 	cancelPage                                bool
 	rebuildOnly                               bool
 	keepOutput, previewState, navigatorDirect bool

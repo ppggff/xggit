@@ -145,6 +145,12 @@ func TestExtendedLoadOnlyWhenReady(t *testing.T) {
 	h := fileFixture()
 	h.page = Page{State: New().WithNotice(nil, true, extendedLimit, 0), Window: true, Path: "a"}
 	c := h.commands()
+	h.capture = fmt.Errorf("removed while reading")
+	c.Refuses(t, "file.load", `{}`, "removed while reading")
+	if h.loaded != 0 {
+		t.Fatal("unmounted body started a read")
+	}
+	h.capture = nil
 	c.Run(t, "file.load", `{}`)
 	if h.loaded != 32<<20 {
 		t.Fatal(h.loaded)
@@ -230,6 +236,8 @@ func TestReadingPlansAndGuards(t *testing.T) {
 	if h.page.Preview != 0 {
 		t.Fatal(h.page.Preview)
 	}
+	h.reader = Reader{}
+	c.Refuses(t, "reader.control", `{"scope":"page","target":"source","mode":"find.open"}`, "缺少必要正文")
 	h.reader = Reader{File: m, Address: ReaderRequest{Scope: "page", Target: "source"}, Identity: "one", Guard: h.file.Guard}
 	c.Run(t, "content.find", `{"target":"source","query":"line"}`)
 	if !h.installed || !h.edit.Pose.Code.FindOpen || h.edit.Pose.Code.Find != "line" {

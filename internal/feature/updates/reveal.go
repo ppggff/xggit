@@ -40,7 +40,14 @@ func (v *reveal) Start(h Host) (feature.Start, error) {
 	}}, nil
 }
 
+func revealStages() feature.EffectPlan {
+	return feature.Publishes("update.recovery.reveal.accepted", "update.recovery.reveal.started").Transaction()
+}
+
 func (v *reveal) Apply(h Host, e *cmdexec.Execution) error {
+	if err := revealStages().BeforeWrite(e); err != nil {
+		return err
+	}
 	u := h.Updates()
 	return u.reveals.ApplyReveal(revealHost{facts{h, &u.reveal}, h.CommandWork().Worker(e, &u.reveal)}, v.run)
 }

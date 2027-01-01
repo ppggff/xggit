@@ -128,8 +128,12 @@ func TestDetailModeAndVersionReplaceOnlyTheirRequest(t *testing.T) {
 	h.page.Window = false
 	c.Refuses(t, "file.side", `{"side":"base"}`, "窗口")
 	h.page.Window = true
+	h.page.Conditions.Working = true
+	c.Refuses(t, "detail.mode", `{"mode":"tree"}`, "工作区")
 	h.page.Unavailable = "offline"
 	c.Refuses(t, "detail.mode", `{"mode":"tree"}`, "offline")
+	c.Refuses(t, "file.side", `{"side":"base"}`, "offline")
+	c.Refuses(t, "layout.detail", `{"expanded":true}`, "offline")
 }
 func TestTransitionRechecksPageAndSelection(t *testing.T) {
 	for _, change := range []func(*fixture){
@@ -158,6 +162,10 @@ func TestFocusAndMessageUseTheirOwnOwner(t *testing.T) {
 	h := host()
 	c := h.commands()
 	h.page.State = State{}.WithHidden(true)
+	c.Refuses(t, "layout.detail", `{}`, "请指定")
+	if h.layouts != 0 || !h.page.State.Hidden() {
+		t.Fatal("missing flag changed detail layout")
+	}
 	c.Run(t, "layout.detail", `{"expanded":true}`)
 	c.Run(t, "layout.detail", `{"expanded":true}`)
 	if h.layouts != 1 || !h.page.State.Focused() || h.page.State.Hidden() {

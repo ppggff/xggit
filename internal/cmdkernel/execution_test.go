@@ -570,3 +570,163 @@ func TestCommandKernelReadReuseRejectsWrongIdentityCyclesAndExcessWaiters(t *tes
 		}
 	}
 }
+
+// Completion coordination can add one last real receipt. No intermediate
+// success is enough while another required task can fail.
+func TestCommandKernelCoordinatesOnlySuccessfulSettledExecutions(t *testing.T) {
+	for _, outcome := range []string{"ok", "failure", "cancel", "late error", "reentrant cancel", "close error"} {
+		t.Run(outcome, func(t *testing.T) {
+			e := kernelTestExecution(t, kernelTestStart(outcome))
+			first := kernelTestTask(t, e, "read", true)
+			second := kernelTestTask(t, e, "detail", true)
+			count := 0
+			e.BeforeSuccess = func() {
+				count++
+				if e.BeforeSuccess != nil || e.Pending != 0 || !e.Sealed || !e.Running() {
+					t.Fatal("premature coordination")
+				}
+				if outcome == "reentrant cancel" {
+					e.Cancel("interrupted", "replaced")
+					return
+				}
+				if outcome == "close error" {
+					e.MarkFailure(&Error{Code: "followup"})
+					return
+				}
+				if err := e.CommitGuard(e.Guard, e.Guard, kernelTestEffects(e, "panel.closed"), func() StateToken { return StateToken{Revision: 9} }); err != nil {
+					t.Fatal(err)
+				}
+			}
+			e.FinishBody(nil)
+			first.Finish(nil)
+			if !e.Running() || count != 0 {
+				t.Fatal("dismissed after only one read")
+			}
+			want, status := 0, "failed"
+			switch outcome {
+			case "ok":
+				want, status = 1, "completed"
+			case "failure":
+				second.Finish(errors.New("failed"))
+			case "cancel":
+				e.Cancel("canceled", "stop")
+				status = "canceled"
+			case "late error":
+				e.MarkFailure(&Error{Code: "late"})
+			case "reentrant cancel":
+				want, status = 1, "canceled"
+			case "close error":
+				want = 1
+			}
+			second.Finish(nil)
+			if e.Result.Status != status || count != want || e.BeforeSuccess != nil || second.Finish(nil) {
+				t.Fatal(e.Result.Status, count, want)
+			}
+			if outcome == "ok" {
+				if len(e.Result.Receipts) != 1 || e.Result.Receipts[0].CommittedToken.Revision != 9 {
+					t.Fatal("missing final receipt")
+				}
+			} else if len(e.Result.Receipts) != 0 {
+				t.Fatal("false dismissal")
+			}
+		})
+	}
+}
+
+func TestCommandKernelRequiresAnExactPublisherOwnerAndStage(t *testing.T) {
+	e := kernelTestExecution(t, kernelTestStart("permission"))
+	links := []Related{{Source: "toolbar", Effect: "usage.saved", AfterCommit: true}}
+	r := (ResultContract{Effects: []string{"history.selection.applied"}}).Bind(e.Result.CommandID, links)
+	e.EffectContract = &r
+	links[0].Source = "other"
+	r.Related()[0].Source = "mutated"
+	applied := 0
+	apply := func() StateToken { applied++; return StateToken{Revision: uint64(applied)} }
+	change := kernelTestEffects(e, "history.selection.applied")
+	usage := kernelTestEffects(e, "usage.saved")
+	for _, k := range []string{"", "history.selection.fake", "history.selection.*", "usage.saved", "history.selection"} {
+		if e.RequireEffects(k) == nil || e.Commit(e.Guard, kernelTestEffects(e, k), apply) == nil {
+			t.Fatal(k, "allowed")
+		}
+	}
+	foreign := r.Bind("other.command", nil)
+	e.EffectContract = &foreign
+	if e.Commit(e.Guard, change, apply) == nil {
+		t.Fatal("capability used by another command")
+	}
+	e.EffectContract = &r
+	cross := kernelTestEffects(e, "history.selection.applied")
+	cross[0].After.Owner.SourceID = "unrelated"
+	if e.Commit(e.Guard, cross, apply) == nil {
+		t.Fatal("mismatched target admitted")
+	}
+	for _, source := range []string{"", "other", "mutated", "toolbar"} {
+		if e.RequireRelated(source, "usage.saved") == nil || e.CommitRelated(source, e.Guard, e.Guard, usage, apply) == nil {
+			t.Fatal("unowned or early consequence", source)
+		}
+	}
+	if applied != 0 || len(e.Result.Receipts) != 0 {
+		t.Fatal("checked after mutation")
+	}
+	if err := e.Commit(e.Guard, change, apply); err != nil {
+		t.Fatal(err)
+	}
+	if e.RequireRelated("toolbar", "usage.saved") != nil || e.RequireEffects("usage.saved") == nil || e.RequireRelated("another", "usage.saved") == nil || e.RequireRelated("toolbar", "history.selection.applied") == nil {
+		t.Fatal("mixed sources")
+	}
+	if err := e.CommitRelated("toolbar", e.Guard, e.Guard, usage, apply); err != nil {
+		t.Fatal(err)
+	}
+	e.FinishBody(nil)
+	if e.CommitRelated("toolbar", e.Guard, e.Guard, usage, apply) == nil || applied != 2 || len(e.Result.Receipts) != 2 || e.Snapshot().Receipts[1].Source != "toolbar" || e.Result.Receipts[0].Source != "" {
+		t.Fatal("lost provenance or committed late")
+	}
+}
+
+func TestSourceDismissalCannotStandInForAPrimaryCommit(t *testing.T) {
+	e := kernelTestExecution(t, kernelTestStart("no-op"))
+	r := ResultContract{Effects: []string{"history.selection.applied"}}.Bind(e.Result.CommandID, []Related{
+		{Source: "navigator", Effect: "panel.closed"},
+		{Source: "toolbar", Effect: "usage.saved", AfterCommit: true},
+	})
+	e.EffectContract = &r
+	if r.Allows("", "", "history.selection.applied", true) || r.BoundTo("") || !r.BoundTo(e.Result.CommandID) {
+		t.Fatal("missing command identity")
+	}
+	install := func() StateToken { return StateToken{} }
+	if err := e.CommitRelated("navigator", e.Guard, e.Guard, kernelTestEffects(e, "panel.closed"), install); err != nil {
+		t.Fatal(err)
+	}
+	if e.RequireRelated("toolbar", "usage.saved") == nil || e.CommitRelated("toolbar", e.Guard, e.Guard, kernelTestEffects(e, "usage.saved"), func() StateToken {
+		t.Fatal("source dismissal authorized unrelated persistence")
+		return StateToken{}
+	}) == nil {
+		t.Fatal("wrong stage")
+	}
+	if e.Commit(e.Guard, kernelTestEffects(e, "history.selection.applied"), install) != nil || e.RequireRelated("toolbar", "usage.saved") != nil || len(e.Result.Receipts) != 2 {
+		t.Fatal("primary publication was ignored")
+	}
+}
+
+func TestWritePreflightRefusesOmittedStagesAndTaskDowngrade(t *testing.T) {
+	e := kernelTestExecution(t, kernelTestStart("preflight"))
+	kinds, tasks := []string{"save", "launch"}, []string{"transaction"}
+	contract := ResultContract{Effects: kinds, TaskPolicies: tasks}.Bind(e.Result.CommandID, nil)
+	e.EffectContract = &contract
+	if err := e.RequirePlan(kinds, tasks); err != nil {
+		t.Fatal(err)
+	}
+	contract.Effects = kinds[:1]
+	if e.RequirePlan(kinds, tasks) == nil {
+		t.Fatal("lost launch")
+	}
+	contract.Effects = kinds
+	contract.TaskPolicies = []string{"read"}
+	if e.RequirePlan(kinds, tasks) == nil {
+		t.Fatal("transaction treated as a read")
+	}
+	e.Cancel("canceled", "withdrawn")
+	if !errors.Is(e.RequirePlan(kinds, nil), ErrClosed) || len(e.Result.Receipts) != 0 || len(e.Result.Tasks) != 0 {
+		t.Fatal("preflight published work or survived cancellation")
+	}
+}

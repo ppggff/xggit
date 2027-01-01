@@ -10,39 +10,39 @@ import (
 	"xggit/internal/gitread"
 )
 
-func (r Request) fromPage(p Page, d Definition) (Value, string, error) {
-	var v Value
+// Fill the prepared value in place. A summary can require a later read
+// even when its ID already identifies the precise requested commit.
+func (v *Value) fromPage(r Request, p Page, d Definition) (string, error) {
 	var err error
 	kind, target := r.Kind, r.Target
 	switch d.Source {
 	case PublicNumber:
 		number, ok := p.Number(d.NumberKind, target)
 		if !ok {
-			return Value{}, "", fmt.Errorf("协作存储不可用")
+			return "", fmt.Errorf("协作存储不可用")
 		}
 		if number == 0 {
-			return Value{}, "", fmt.Errorf("公开编号不可用")
+			return "", fmt.Errorf("公开编号不可用")
 		}
 		v.Text = fmt.Sprintf("#%d", number)
 	case commit:
-		co, blame := p.Commit(target, kind == "hash")
-		if blame && target != "" && kind == "message" {
-			return Value{}, "", fmt.Errorf("Blame 行尚未读取完整提交信息")
+		co, blame := p.Commit(target, d.format.input == parentID)
+		if blame && target != "" && d.format.input == fullMessage {
+			return "", fmt.Errorf("Blame 行尚未读取完整提交信息")
 		}
 		if co.OID == "" {
-			return Value{}, "", fmt.Errorf("提交尚未读取或已不在该页面")
+			return "", fmt.Errorf("提交尚未读取或已不在该页面")
 		}
 		target, v.Revision = co.OID, co.OID
-		if co.SummaryOnly && kind != "hash" && kind != "short-hash" && kind != "author-name" {
-			v.Pending, v.Expected = co, r.Revision
-			v.Summary = feature.ClipboardSummary{Kind: kind, Target: co.OID}
-			return v, target, nil
+		if co.SummaryOnly && d.format.needsRead() {
+			v.Pending = co
+			return target, nil
 		}
-		v.Text = CommitText(co, kind, p.Short)
+		v.Text = d.format.text(commitValue{co, p})
 	case diagram, codeBlock:
 		raw, ok := p.Markdown()
 		if !ok {
-			return Value{}, "", fmt.Errorf("Markdown 文件尚未读取")
+			return "", fmt.Errorf("Markdown 文件尚未读取")
 		}
 		v.Text, err = block(raw, target, kind == "diagram")
 		if err == nil {
@@ -51,7 +51,7 @@ func (r Request) fromPage(p Page, d Definition) (Value, string, error) {
 	case currentPath:
 		path, _ := p.File()
 		if path == "" || target != "" && target != path {
-			return Value{}, "", fmt.Errorf("文件路径已变化")
+			return "", fmt.Errorf("文件路径已变化")
 		}
 		v.Text, target, v.Path = path, path, path
 	case condition:
@@ -60,14 +60,14 @@ func (r Request) fromPage(p Page, d Definition) (Value, string, error) {
 		var ready bool
 		target, v.Text, ready = p.Artifact()
 		if !ready {
-			return Value{}, "", fmt.Errorf("Diff/Patch 尚未读取")
+			return "", fmt.Errorf("Diff/Patch 尚未读取")
 		}
 	case tag:
 		target, v.Text, err = p.Tag(kind == "tag-object")
 	case module:
 		module := p.Module()
 		if module == nil {
-			return Value{}, "", fmt.Errorf("子模块尚未读取")
+			return "", fmt.Errorf("子模块尚未读取")
 		}
 		target, v.Text = module.Path, module.Recorded
 		if kind == "submodule-head" {
@@ -75,7 +75,7 @@ func (r Request) fromPage(p Page, d Definition) (Value, string, error) {
 		}
 	default:
 		if !d.metadata() {
-			return Value{}, "", fmt.Errorf("复制内容类型无效")
+			return "", fmt.Errorf("复制内容类型无效")
 		}
 		v.Text, err = p.Metadata(kind, target)
 		if err == nil {
@@ -89,7 +89,7 @@ func (r Request) fromPage(p Page, d Definition) (Value, string, error) {
 			}
 		}
 	}
-	return v, target, err
+	return target, err
 }
 func block(source, target string, diagram bool) (string, error) {
 	i, err := strconv.Atoi(target)
@@ -103,24 +103,19 @@ func block(source, target string, diagram bool) (string, error) {
 	}
 	return doc.Lines(i), nil
 }
-func CommitText(co gitread.Commit, kind string, short func(string) string) string {
-	switch kind {
-	case "hash":
-		return co.OID
-	case "short-hash":
-		return short(co.OID)
-	case "message":
-		return co.Message
-	case "author-name":
-		return co.Author
-	case "author-email":
-		return co.Identity().Email
-	case "committer-name":
-		return co.Identity().Committer
-	case "committer-email":
-		return co.Identity().CommitterEmail
+
+// FinishCommit uses the same projection and content checks as a copy
+// from an already materialized row. The caller still owns the read.
+func FinishCommit(pending feature.ClipboardSummary, expected string, co gitread.Commit) (Value, error) {
+	d := Describe(pending.Kind)
+	if d.format == nil || !d.format.needsRead() || co.SummaryOnly || pending.Target == "" {
+		return Value{}, fmt.Errorf("复制目标已变化，请重新选择")
 	}
-	return ""
+	v := Value{Text: d.format.text(commitValue{Commit: co}), Revision: co.OID}
+	if err := v.finish(&d, co.OID, pending.Target, expected); err != nil {
+		return Value{}, err
+	}
+	return v, nil
 }
 
 // Commit chooses a commit already shown on the page. Only a full hash

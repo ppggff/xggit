@@ -10,6 +10,7 @@ import (
 )
 
 type commandDefinition struct {
+	windows         feature.WindowHandoff
 	target          feature.TargetPolicy
 	group           feature.GroupCondition
 	bindingRule     commandschema.BindingRule
@@ -22,9 +23,9 @@ type commandDefinition struct {
 	admission       feature.Admission
 	undo            commandUndo
 	UICommandSpec
-	repository, page, async, pageForm bool
-	action                            string
-	argumentLimit                     int
+	repository, page, async, pageForm, activityVisit bool
+	action                                           string
+	argumentLimit                                    int
 }
 
 // Bind the order to one installation. Schema adjustments for the form must

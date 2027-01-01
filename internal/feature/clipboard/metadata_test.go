@@ -11,6 +11,10 @@ import (
 	"xggit/internal/gitread"
 )
 
+type firstDigit struct{}
+
+func (firstDigit) Short(id string) string { return id[:1] }
+
 func TestCopyRejectsMissingRowsAndObsoleteContent(t *testing.T) {
 	c := gitread.Commit{OID: "now", Parents: []string{"parent"}}
 	rows := []gitread.Commit{{OID: "other"}, {OID: "first"}}
@@ -34,7 +38,14 @@ func TestCopyRejectsMissingRowsAndObsoleteContent(t *testing.T) {
 	blame := []gitread.BlameLine{{OID: "x"}, {OID: "old", Author: "a", Email: "a@test", Committer: "b", CommitterEmail: "b@test"}}
 	co := Blame(slices.Values(blame), "old")
 	for k, want := range map[string]string{"hash": "old", "short-hash": "o", "message": "", "author-name": "a", "author-email": "a@test", "committer-name": "b", "committer-email": "b@test", "other": ""} {
-		if got := CommitText(co, k, func(s string) string { return s[:1] }); got != want {
+		d := Describe(k)
+		if k == "other" {
+			if d.format != nil || d.Source != unknown {
+				t.Fatal("unknown format acquired a projection")
+			}
+			continue
+		}
+		if got := d.format.text(commitValue{co, firstDigit{}}); got != want {
 			t.Fatal(k, got)
 		}
 	}
@@ -173,6 +184,9 @@ func TestCopyDeclarationOwnsTargetsAndDependentFields(t *testing.T) {
 			t.Fatal("ambiguous kind", id)
 		}
 		seen[id] = true
+		if (d.Source == commit) != (d.format != nil) || d.format != nil && (d.format.text == nil || d.format.input < parentID || d.format.input > fullMessage) {
+			t.Fatal("invalid commit projection", id)
+		}
 		v := map[string]string{"kind": id, "scope": "page"}
 		if FormField("repository", v) != NeedsPage("", "page", id) || FormField("page", v) != NeedsPage("", "page", id) {
 			t.Error("page policy", id)

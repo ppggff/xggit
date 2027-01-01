@@ -35,7 +35,7 @@ func (f *Follow) Next(receipts []cmdkernel.Receipt) ([]cmdkernel.Effect, bool) {
 }
 func (f *Follow) DismissNavigator(kind string, live Windows) bool {
 	v := &f.admitted
-	if !v.Navigator || (kind != "theme.imported" && kind != "file.exported") {
+	if !v.Navigator || (kind != "theme.imported" && kind != feature.FileExported) {
 		return false
 	}
 	v.Navigator = false
@@ -53,33 +53,23 @@ func (f *Follow) DismissSettings(utility bool, live Windows) bool {
 	return live.Settings && live.SettingsSession == f.admitted.SettingsSession
 }
 
-func navigationPanelCommand(id string) bool {
-	switch id {
-	case "repo.open", "repo.activate", "worktree.activate", "page.activate", "navigation.recent.open", "history.locate", "file.history", "file.blame", "tag.open", "sidebar.navigate":
-		return true
-	}
-	return false
+func (w Windows) SameActivity(live Windows) bool {
+	return live.Activity && live.ActivitySession == w.ActivitySession
 }
 
-func (f *Follow) DismissActivity(utility bool, id, kind string, live Windows, ready func() bool) bool {
-	if !f.admitted.Activity {
+func (f *Follow) HasActivity(live Windows) bool {
+	return f.admitted.Activity && f.admitted.SameActivity(live)
+}
+
+// DismissActivity consumes one successful arrival or utility opening.
+// Its command, page lifetime and readiness are resolved by the original
+// execution. A window opened in the interim never inherits that intent.
+func (f *Follow) DismissActivity(arrived bool, live Windows) bool {
+	if !f.admitted.Activity || !arrived {
 		return false
 	}
-	if !utility {
-		if !navigationPanelCommand(id) {
-			return false
-		}
-		switch kind {
-		case "page.activated", "repository.activated", "repository.installed", "worktree.activated", "history.location.applied", "page.body.ready", "tag.loaded":
-			if !ready() {
-				return false
-			}
-		default:
-			return false
-		}
-	}
 	f.admitted.Activity = false
-	return live.Activity && live.ActivitySession == f.admitted.ActivitySession
+	return f.admitted.SameActivity(live)
 }
 
 type Replay struct {
@@ -93,11 +83,8 @@ func BindReplay(guard cmdkernel.Guard, revision uint64, filter string) Replay {
 	return Replay{guard: guard, revision: revision, filter: filter}
 }
 func ReplayReady(effect cmdkernel.Effect) bool {
-	if effect.Kind != "page.body.ready" {
-		return false
-	}
-	body := feature.BodyFact.In(effect.After)
-	return body != nil && body.Status == "ready"
+	page := feature.PublishedPage(effect)
+	return page.Delivery == feature.BodyDelivery && page.Ready
 }
 func (r Replay) Match(open bool, revision uint64, filter string) (cmdkernel.Guard, bool) {
 	return r.guard, open && r.revision == revision && r.filter == filter
@@ -114,6 +101,15 @@ type Submission struct {
 func PlanSubmission(source string, opens, dismiss bool) Submission {
 	palette := source == "palette"
 	return Submission{fromPalette: palette, opensNavigator: opens, DismissSource: palette && dismiss}
+}
+
+// Only an actual submission via the navigator may dismiss that source.
+// Keep this privilege on the invocation, not in every public command.
+func (v Submission) Result(r cmdkernel.ResultContract) cmdkernel.ResultContract {
+	if !v.fromPalette || v.opensNavigator {
+		return r
+	}
+	return r.WithRelatedEffect(cmdkernel.Related{Source: "navigator", Effect: "panel.closed"})
 }
 func (v Submission) CloseAfterApply(success bool, pending int) bool {
 	return success && v.fromPalette && !v.opensNavigator && (!v.DismissSource || pending == 0)

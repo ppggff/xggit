@@ -35,10 +35,10 @@ func TestNavigationUIRealSSHDerivedReadFailureRetryAndModeCancellation(t *testin
 	tt := ui.NewTester(func(c *ui.Context) { a.sidebar(c, s) }, 400, 700)
 	chooseMode := func(label string) {
 		t.Helper()
-		if err := tt.Click("侧栏显示"); err != nil {
+		if err := tt.Click("侧栏选项"); err != nil {
 			t.Fatal(err)
 		}
-		if err := tt.ChooseMenuItem(label); err != nil {
+		if err := tt.ChooseMenuItem("侧栏显示", label); err != nil {
 			t.Fatal(err)
 		}
 	}

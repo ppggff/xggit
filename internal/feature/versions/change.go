@@ -19,12 +19,13 @@ type change struct {
 }
 
 // prepare makes a change out of what edit does with the state.
-func prepare(h Host, id, token string, edit func(State) (State, shift, error)) (feature.Intent[Host], error) {
+func prepare(h Host, id, token string, edit func(State, Repository) (State, shift, error)) (feature.Intent[Host], error) {
 	c := h.Versions()
-	if err := c.admit(h, id, token); err != nil {
+	admitted, err := c.admit(h, id, token)
+	if err != nil {
 		return nil, err
 	}
-	next, how, err := edit(c.State)
+	next, how, err := edit(c.State, admitted)
 	if err != nil {
 		return nil, err
 	}
@@ -74,8 +75,7 @@ type openRequest struct {
 }
 
 func open(h Host, args openRequest) (feature.Intent[Host], error) {
-	return prepare(h, openCommand, args.Token, func(s State) (State, shift, error) {
-		r, _ := h.Front()
+	return prepare(h, openCommand, args.Token, func(s State, r Repository) (State, shift, error) {
 		source := r.Source()
 		if args.Repository != "" && !r.Is(args.Repository) || args.Worktree != "" && args.Worktree != source.Worktree {
 			return s, shift{}, fmt.Errorf("仓库来源或工作区已变化，请重新打开版本文件选择")
@@ -100,7 +100,7 @@ type configureRequest struct {
 }
 
 func configure(h Host, args configureRequest) (feature.Intent[Host], error) {
-	return prepare(h, configureCommand, args.Token, func(s State) (next State, how shift, err error) {
+	return prepare(h, configureCommand, args.Token, func(s State, _ Repository) (next State, how shift, err error) {
 		if args.Revision == nil && args.Kind == nil {
 			return s, how, fmt.Errorf("请提供版本或文件跳转方式")
 		}
@@ -126,7 +126,7 @@ type filterRequest struct {
 }
 
 func filter(h Host, args filterRequest) (feature.Intent[Host], error) {
-	return prepare(h, filterCommand, args.Token, func(s State) (State, shift, error) {
+	return prepare(h, filterCommand, args.Token, func(s State, _ Repository) (State, shift, error) {
 		next, how := s.filtered(args.Query)
 		return next, how, nil
 	})
@@ -138,7 +138,7 @@ type selectRequest struct {
 }
 
 func selectFile(h Host, args selectRequest) (feature.Intent[Host], error) {
-	return prepare(h, selectCommand, args.Token, func(s State) (State, shift, error) { return s.choosing(args.Path) })
+	return prepare(h, selectCommand, args.Token, func(s State, _ Repository) (State, shift, error) { return s.choosing(args.Path) })
 }
 
 type request struct {
@@ -146,11 +146,11 @@ type request struct {
 }
 
 func cancel(h Host, args request) (feature.Intent[Host], error) {
-	return prepare(h, cancelCommand, args.Token, func(s State) (State, shift, error) { return s, shift{stop: true}, nil })
+	return prepare(h, cancelCommand, args.Token, func(s State, _ Repository) (State, shift, error) { return s, shift{stop: true}, nil })
 }
 
 func closeWindow(h Host, args request) (feature.Intent[Host], error) {
-	return prepare(h, closeCommand, args.Token, func(s State) (State, shift, error) {
+	return prepare(h, closeCommand, args.Token, func(s State, _ Repository) (State, shift, error) {
 		next, how := s.closed()
 		return next, how, nil
 	})

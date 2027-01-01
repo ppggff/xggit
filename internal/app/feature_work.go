@@ -67,7 +67,7 @@ func (v commandAnswer) Cancel(code, message string) { v.e.Kernel.Cancel(code, me
 // Background runs work that a feature starts for itself, such as reading what a
 // restored window shows. The logs show it under its name, if it has one.
 func (h featureHost) Background(name string, slot *cmdexec.Slot, work func(context.Context) (func(), error)) {
-	h.a.fileTask(slot, name, work)
+	h.a.localTask(slot, name, work)
 }
 
 func (h featureHost) CommandWork() feature.CommandWork { return h }

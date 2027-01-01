@@ -3,7 +3,10 @@ package cli
 import (
 	"bytes"
 	"encoding/json"
+	"encoding/json/jsontext"
+	jsonv2 "encoding/json/v2"
 	"fmt"
+	"io"
 	"reflect"
 	"strings"
 	"testing"
@@ -334,5 +337,71 @@ func TestSingleLineOverflowStillHasMore(t *testing.T) {
 				t.Fatal(kind, overflow, data["truncated"], data["hasMore"])
 			}
 		}
+	}
+}
+
+func TestBuiltinRowsKeepObservationWireAndRevision(t *testing.T) {
+	type reference struct {
+		State       string
+		Collections []Collections
+		Builtins    [][4]string
+	}
+	long := make([][4]string, 254)
+	for i := range long {
+		long[i] = [4]string{fmt.Sprintf("command.%d", i), "菜单 <>& \\ \" \u2028", "action", fmt.Sprint(i)}
+	}
+	long[0][2] = "query"
+	long[11][1] = "bad \xff\n\t\x00 / \u2029"
+	long[101][3] = strings.Repeat("disabled ", 5000)
+	for _, rows := range [][][4]string{nil, {}, {{"", "", "", ""}}, long} {
+		o := Observation[string]{State: "active", Collections: []Collections{{"query", "selection"}}, Builtins: rows}
+		original := reference{o.State, o.Collections, rows}
+		want, err := json.Marshal(original)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var buf bytes.Buffer
+		if err = jsonv2.MarshalWrite(&buf, &o, json.DefaultOptionsV1()); err != nil || !bytes.Equal(want, buf.Bytes()) {
+			t.Fatalf("%d command rows changed wire bytes: %v", len(rows), err)
+		}
+		if cmdkernel.StateFingerprint(&o) != cmdkernel.StateFingerprint(original) {
+			t.Fatalf("revision input omitted rows for %d commands", len(rows))
+		}
+	}
+	o := Observation[int]{Builtins: long[:2]}
+	var rev Revision
+	var report automation.ReportVersion
+	step := func(n uint64) {
+		t.Helper()
+		var token cmdkernel.StateToken
+		rev, token = rev.Observe("r", &o, report)
+		if token.Revision != n {
+			t.Fatal("revision", token.Revision, "want", n)
+		}
+		if _, same := rev.Observe("r", o, report); same != token {
+			t.Fatal("unchanged command list advanced revision")
+		}
+	}
+	step(1)
+	for i := range o.Builtins[0] {
+		o.Builtins[0][i] += "!"
+		step(uint64(i + 2))
+	}
+	o.Builtins[0], o.Builtins[1] = o.Builtins[1], o.Builtins[0]
+	step(6)
+	o.Builtins = nil
+	step(7)
+	o.Builtins = builtinRows{}
+	step(8)
+}
+
+func TestBuiltinRowsPropagateEncodingFailure(t *testing.T) {
+	enc := jsontext.NewEncoder(io.Discard)
+	if err := enc.WriteToken(jsontext.BeginObject); err != nil {
+		t.Fatal(err)
+	}
+	rows := builtinRows{{"copy", "复制", "action", ""}}
+	if err := rows.MarshalJSONTo(enc); err == nil {
+		t.Fatal("array accepted in a field name")
 	}
 }

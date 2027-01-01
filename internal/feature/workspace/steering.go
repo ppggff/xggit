@@ -10,7 +10,7 @@ import (
 type CommandScope struct{ Page, Repository, Standalone bool }
 type CommandContext struct {
 	Known, NeedsRepository, NeedsPage       bool
-	State                                   feature.StateID
+	Interrupt                               feature.Interruption
 	Admission                               feature.Admission
 	Locate, Selection, Lifecycle, Workspace bool
 }
@@ -19,8 +19,8 @@ func (c CommandContext) Scope() CommandScope {
 	if !c.Known {
 		return CommandScope{}
 	}
-	local := c.NeedsPage && c.Admission != feature.AdmitForeground && (c.State == feature.StateHistory || c.State == feature.StateTabLayout) && !c.Locate && !c.Selection && !c.Lifecycle
-	return CommandScope{Page: local, Repository: c.State == feature.StateRepositoryPreferences || local,
+	local := c.NeedsPage && c.Admission != feature.AdmitForeground && c.Interrupt == feature.WithinPage && !c.Locate && !c.Selection && !c.Lifecycle
+	return CommandScope{Page: local, Repository: c.Interrupt == feature.WithinRepository || local,
 		Standalone: !c.NeedsRepository && !c.Workspace && !c.Lifecycle && !c.Selection}
 }
 

@@ -30,6 +30,7 @@ type Execution struct {
 	OnReceipt      func(Receipt)      `json:"-"` // After an actual commit; never from snapshot/query.
 	AfterCommit    func()             `json:"-"` // Optional internal coordination, after swap/observers and outside applying.
 	OnTask         func(TaskState)    `json:"-"` // Actual task closure, including terminal cancellation.
+	BeforeSuccess  func()             `json:"-"` // After every required task succeeds, before final receipts are frozen.
 	OnTerminal     func()             `json:"-"` // Owner-thread lifecycle cleanup; never a worker callback.
 	Ctx            context.Context    `json:"-"`
 	CancelCtx      context.CancelFunc `json:"-"`
@@ -189,10 +190,19 @@ func (e *Execution) finishIfReady() {
 	if !e.Running() || !e.Sealed || e.Pending != 0 {
 		return
 	}
+	// A coordinator may still publish a guarded companion (e.g. retire
+	// the initiating window). It cannot run on an intermediate success,
+	// on cancellation or after an error in a later task.
+	if before := e.BeforeSuccess; before != nil && e.Result.Error == nil {
+		e.BeforeSuccess = nil
+		before()
+		if !e.Running() || e.Pending != 0 {
+			return
+		}
+	}
 	status := "completed"
 	if e.Result.Error != nil {
 		status = "failed"
-
 	}
 	e.Terminate(status, e.Result.Error)
 }
@@ -212,6 +222,7 @@ func (e *Execution) Terminate(status string, reason *Error) {
 	e.Result.Status, e.Result.Error = status, CloneError(reason)
 	e.OnReceipt = nil
 	e.AfterCommit = nil
+	e.BeforeSuccess = nil
 	e.Sealed = true
 	e.CancelCtx()
 	// Terminal state logically cancels remaining tasks. Late worker callbacks
@@ -313,6 +324,18 @@ func (t *Task) Commit(live Guard, effects []Effect, apply func() StateToken) err
 // happens first. It must not reenter command execution or perform blocking I/O.
 // apply returns the token captured after the swap, not a pre-write/query token.
 func (e *Execution) CommitGuard(expected, live Guard, effects []Effect, apply func() StateToken) error {
+	return e.commit("", expected, live, effects, apply)
+}
+
+// CommitRelated keeps the guard, receipt ordering and lifetime of the same
+// execution. Source is supplied by a coordinator, never by a request.
+func (e *Execution) CommitRelated(source string, expected, live Guard, effects []Effect, apply func() StateToken) error {
+	if source == "" {
+		return fmt.Errorf("missing consequence source")
+	}
+	return e.commit(source, expected, live, effects, apply)
+}
+func (e *Execution) commit(source string, expected, live Guard, effects []Effect, apply func() StateToken) error {
 	if e.Applying || !e.CheckContext() {
 		return ErrClosed
 	}
@@ -323,9 +346,9 @@ func (e *Execution) CommitGuard(expected, live Guard, effects []Effect, apply fu
 	if apply == nil || len(effects) == 0 {
 		return fmt.Errorf("a commit requires prepared state and actual effects")
 	}
-	receipt := Receipt{ExecutionID: e.Result.ExecutionID, Sequence: uint64(len(e.Result.Receipts) + 1), Effects: slices.Clone(effects)}
+	receipt := Receipt{Source: source, ExecutionID: e.Result.ExecutionID, Sequence: uint64(len(e.Result.Receipts) + 1), Effects: slices.Clone(effects)}
 	for i, effect := range receipt.Effects {
-		if err := e.RequireEffects(effect.Kind); err != nil {
+		if err := e.require(source, effect.Kind); err != nil {
 			return err
 		}
 		if effect.Kind == "" || effect.Before.Owner != expected.Owner || effect.After.Owner != expected.Owner {
@@ -393,13 +416,51 @@ func (t *Task) finishReused(status string, reason *Error) {
 	t.FinishResult(status, reason)
 }
 
+// RequirePlan validates an external operation's complete set of direct
+// stages before any checkpoint, prompt or transaction. Individual tasks
+// and publications still recheck their own policy, generation and owner.
+func (e *Execution) RequirePlan(kinds, tasks []string) error {
+	if e.Applying || !e.CheckContext() {
+		return ErrClosed
+	}
+	if r := e.EffectContract; r != nil {
+		for _, policy := range tasks {
+			if !slices.Contains(r.TaskPolicies, policy) {
+				return fmt.Errorf("command %s lacks required task policy %s", e.Result.CommandID, policy)
+			}
+		}
+	}
+	return e.RequireEffects(kinds...)
+}
+
 // Check declared effect capability before an external save as well as before a
 // model swap. It is pure: it neither publishes nor settles the original root.
 func (e *Execution) RequireEffects(kinds ...string) error {
 	for _, kind := range kinds {
-		if e.EffectContract != nil && !e.EffectContract.allowsEffect(kind) {
-			return fmt.Errorf("effect %s is absent from command %s contract %s", kind, e.Result.CommandID, e.EffectContract.ID)
+		if err := e.require("", kind); err != nil {
+			return err
 		}
+	}
+	return nil
+}
+
+func (e *Execution) RequireRelated(source, kind string) error {
+	if source == "" {
+		return fmt.Errorf("missing consequence source")
+	}
+	return e.require(source, kind)
+}
+func (e *Execution) require(source, kind string) error {
+	if e.EffectContract == nil {
+		return nil
+	}
+	// A successful no-op can dismiss its own source. That receipt cannot
+	// promote the execution to one that already changed its primary target.
+	committed := source != "" && slices.ContainsFunc(e.Result.Receipts, func(r Receipt) bool {
+		return r.Source == "" && r.ExecutionID == e.Result.ExecutionID
+	})
+	if !e.EffectContract.Allows(e.Result.CommandID, source, kind, committed) {
+		return fmt.Errorf("effect %s is absent from command %s contract %s (source %q)", kind, e.Result.CommandID, e.EffectContract.ID, source)
 	}
 	return nil
 }

@@ -87,6 +87,10 @@ func admit(h Host, command, token string) error {
 	if command != CancelCommand && !h.Environment().Window {
 		return fmt.Errorf("此命令需要应用窗口")
 	}
+	return checkProjection(h, token)
+}
+
+func checkProjection(h Host, token string) error {
 	if token != "" && token != h.Updates().Token(h.Run()) {
 		return fmt.Errorf("更新状态已变化，请重新查询")
 	}
@@ -97,21 +101,8 @@ func admit(h Host, command, token string) error {
 func (u *Engine) Unavailable(h Host, command string) string {
 	t := h.Text
 	if command == CancelCommand {
-		root, ok := u.task.Root()
-		switch {
-		case !u.task.Busy || u.task.Cancel == nil:
-			return t("当前没有可取消的更新任务")
-		case u.control.CancelRequested():
-			return t("已请求取消，请等待更新事务结算")
-		case !ok:
-			return t("缺少原更新执行及任务合同")
-		case u.completing():
-			return t("正在校验并安装，请稍候…")
-		}
-		if _, err := u.cancelable(h, root); err != nil {
-			return t(err.Error())
-		}
-		return ""
+		_, reason := u.cancellation(h)
+		return reason
 	}
 	if u.State.unavailable != "" {
 		return t(u.State.unavailable)

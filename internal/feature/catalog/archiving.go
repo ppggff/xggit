@@ -4,10 +4,13 @@ import (
 	"fmt"
 
 	"xggit/internal/cmdkernel"
+	"xggit/internal/feature"
 	"xggit/internal/repocatalog"
 )
 
 const (
+	archivedEntry  = "catalog.archived"
+	restoredEntry  = "catalog.restored"
 	CloseCommand   = "catalog.close"
 	RemoveCommand  = "catalog.remove"
 	RestoreCommand = "catalog.restore"
@@ -62,6 +65,17 @@ func (v *Archiving) Valid(h Host) error {
 	return nil
 }
 
+func (v *Archiving) WriteStages() feature.EffectPlan {
+	switch v.command {
+	case RemoveCommand:
+		return removeEntry
+	case RestoreCommand:
+		return restoreEntry
+	default:
+		return closeEntry
+	}
+}
+
 // Save writes the change to the catalog. There is none when the entry is
 // already where it should be.
 func (v *Archiving) Save() (w Written, archived bool, err error) {
@@ -71,9 +85,9 @@ func (v *Archiving) Save() (w Written, archived bool, err error) {
 	}
 	w = Written{Wrote: changed, install: func(Host) { v.saved = true }}
 	if changed {
-		kind, phase := "catalog.restored", "restored"
+		kind, phase := restoredEntry, "restored"
 		if v.command == RemoveCommand {
-			kind, phase = "catalog.archived", "archived"
+			kind, phase = archivedEntry, "archived"
 		}
 		w.Effects = []cmdkernel.Effect{{Kind: kind, Before: sourceTarget(v.before, v.ref, v.command, "registered"), After: sourceTarget(after, v.ref, v.command, phase)}}
 	}

@@ -50,7 +50,14 @@ func (v *install) valid() bool {
 	return u.control.ValidInstall(facts{v.h, &u.task}, v.run)
 }
 
+func installStages() feature.EffectPlan {
+	return feature.Publishes("update.application.restored", "update.application.verified", "update.checkpoint.saved", "update.offer.invalidated", "update.previous.verified", "update.snapshot.captured", "update.transaction.prepared", "update.transaction.settled", "update.transaction.started", "update.transaction.unsaved").Transaction()
+}
+
 func (v *install) Apply(h Host, e *cmdexec.Execution) error {
+	if err := installStages().BeforeWrite(e); err != nil {
+		return err
+	}
 	u := h.Updates()
 	admitted := admittedInstall{outlet[updatecontrol.InstallFact, updatecontrol.InstallFact]{h.CommandWork().Answer(e), installTarget}, v, &u.task}
 	return u.control.ApplyInstall(installHost{facts{h, &u.task}, h.CommandWork().Worker(e, &u.task), v.run}, admitted, v.run)

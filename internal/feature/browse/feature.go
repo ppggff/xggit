@@ -32,7 +32,7 @@ func Feature() feature.Feature[Host] {
 		},
 		Commands: []feature.Command[Host]{
 			feature.NewCommand(feature.Definition{
-				ID: "repo.open", Sequence: feature.Standalone,
+				ID: "repo.open", Outcomes: feature.Publishes("repository.activated", "repository.installed", "repository.worktree.applied", feature.SSHServerSaved, "repository.browse.opened", "repository.browse.loaded", "repository.browse.visited", "repository.browse.changed").And(feature.RestorePage()).Closes("commands", "ssh", "repository-browser").ChangesRepository(), ActivityVisit: true, Sequence: feature.Standalone,
 				Title:            "打开仓库…",
 				Action:           "open-repository",
 				Parameters:       []feature.Parameter{{Name: "path", Title: "仓库路径", Type: "string"}, {Name: "projectionToken", Title: "仓库浏览窗口版本", Type: "string"}},
@@ -46,7 +46,7 @@ func Feature() feature.Feature[Host] {
 				Result:           feature.ResultRepository,
 			}, openLocal),
 			feature.NewCommand(feature.Definition{
-				ID: "repo.ssh.open", Sequence: feature.Standalone,
+				ID: "repo.ssh.open", Outcomes: feature.Publishes("repository.activated", "repository.installed", "repository.worktree.applied", feature.SSHServerSaved).And(feature.RestorePage()).Closes("ssh", "commands", "repository-browser").ChangesRepository(), Sequence: feature.Standalone,
 				Title:            "连接 SSH 仓库",
 				Action:           "open-repository",
 				Parameters:       []feature.Parameter{{Name: "host", Title: "SSH 主机", Type: "string", Required: true}, {Name: "path", Title: "远程仓库路径", Type: "string", Required: true}, {Name: "user", Title: "SSH 用户", Type: "string"}, {Name: "port", Title: "SSH 端口", Type: "string"}, {Name: "git", Title: "远端 Git", Type: "string"}, {Name: "python", Title: "远端 Python", Type: "string"}, {Name: "adapter", Title: "SSH 策略", Type: "string"}, {Name: "projectionToken", Title: "仓库浏览窗口版本", Type: "string"}},
@@ -60,7 +60,7 @@ func Feature() feature.Feature[Host] {
 				Result:           feature.ResultRepository,
 			}, openServer),
 			feature.NewCommand(feature.Definition{
-				ID: "repo.browse", Title: "浏览仓库目录", Action: "open-repository", Parameters: []feature.Parameter{
+				ID: "repo.browse", Outcomes: feature.Publishes("repository.browse.opened", "repository.browse.changed", "repository.browse.loaded", "repository.browse.visited", "catalog.draft.applied", "panel.closed").Reads(), Title: "浏览仓库目录", Action: "open-repository", Parameters: []feature.Parameter{
 					{Name: "mode", Title: "浏览操作", Type: "string", Required: true, Enum: []string{"close", "source", "address", "go", "up", "home", "refresh", "enter", "filter", "hidden", "select", "sort", "history", "catalog", "choose"}},
 					text("repository", "仓库条目 ID 或 new"), text("target", "连接、目录或排序方式"), text("path", "仓库目录"), text("value", "输入内容"),
 					{Name: "enabled", Title: "显示隐藏文件夹", Type: "boolean"}, text("projectionToken", "仓库浏览窗口版本"),

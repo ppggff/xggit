@@ -159,7 +159,14 @@ func (v *restart) record(kind string, done Summary) error {
 	})
 }
 
+func restartStages() feature.EffectPlan {
+	return feature.Publishes("app.restart.checkpoint.saved", "app.restart.close.saved", "app.restart.process.created", "app.restart.quit.requested", "app.restart.settings.saved", "app.restart.workspace.released", "app.restart.undo.cancel.requested").Transaction()
+}
+
 func (v *restart) Apply(h Host, e *cmdexec.Execution) error {
+	if err := restartStages().BeforeWrite(e); err != nil {
+		return err
+	}
 	if v.stage != "" || !v.current() {
 		return fmt.Errorf("缺少有效的正式重启合同")
 	}

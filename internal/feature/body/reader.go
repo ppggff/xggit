@@ -118,23 +118,18 @@ func prepareReader(h Host, r ReaderRequest) (feature.Intent[Host], error) {
 	control := r.Control()
 	switch {
 	case current.File != nil:
-		before := current.Pose
-		after, err := current.File.PlanReader(r.Target, control, before, current.Options)
-		if err != nil && !(r.Mode == "goto.apply" && r.Line != nil && cmdkernel.Key(before) != cmdkernel.Key(after)) {
-			return nil, err
-		}
-		v.failure = err
-		from, err := current.File.ReaderView(r.Target, before)
+		change, err := current.File.PlanReaderChange(r.Target, control, current.Pose, current.Options)
 		if err != nil {
 			return nil, err
 		}
-		to, err := current.File.ReaderView(r.Target, after)
-		if err != nil {
-			return nil, err
+		if change.ControlError != nil && cmdkernel.Key(current.Pose) == cmdkernel.Key(change.Pose) {
+			return nil, change.ControlError
 		}
-		v.before, v.after = current.target(from.Reading, from.LineCount, r.Mode), current.target(to.Reading, to.LineCount, r.Mode)
+		v.failure = change.ControlError
+		v.before = current.target(change.Before.Reading, change.Before.LineCount, r.Mode)
+		v.after = current.target(change.After.Reading, change.After.LineCount, r.Mode)
 		v.next = r.delivery(v.failure != nil)
-		v.next.Pose = after
+		v.next.Pose = change.Pose
 	case current.Text != nil:
 		before := current.Reading
 		after, err := current.Text.Plan(before, control)

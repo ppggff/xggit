@@ -101,6 +101,9 @@ func TestDeclaredParametersMatchTheFeatureDecoder(t *testing.T) {
 }
 
 func TestCompositionAndConcreteParameterRegistration(t *testing.T) {
+	if (Definition{Windows: windowHandoffLimit}).ValidParticipation(false) || (Definition{Windows: DismissCommandPanel}).ValidParticipation(true) || (Definition{ActivityVisit: true}).ValidParticipation(true) {
+		t.Fatal("invalid window handoff")
+	}
 	d := Definition{Sequence: Grouped}
 	if d.ValidParticipation(false) || d.ValidParticipation(true) {
 		t.Fatal("group with no inverse")

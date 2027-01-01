@@ -24,6 +24,11 @@ import (
 func definitionFixture(t *testing.T) (*App, *page, string) {
 	t.Helper()
 	a, p, _ := readingFixture(t)
+	return a, p, installDefinitionStore(t, a)
+}
+
+func installDefinitionStore(t *testing.T, a *App) string {
+	t.Helper()
 	dir := t.TempDir()
 	store, err := commanddefs.Open(dir)
 	if err != nil {
@@ -33,7 +38,7 @@ func definitionFixture(t *testing.T) (*App, *page, string) {
 	a.commandBook.store = store
 	raw, key := store.Snapshot()
 	a.commandBook.Book = a.commandBook.Load(raw, key, commandSchemas())
-	return a, p, dir
+	return dir
 }
 func createDefinition(t *testing.T, a *App, kind string) *definitionDraft {
 	t.Helper()

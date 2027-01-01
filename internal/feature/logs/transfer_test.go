@@ -124,3 +124,56 @@ func TestExportWritesWhatWasPrepared(t *testing.T) {
 type brokenWriter struct{}
 
 func (brokenWriter) Write([]byte) (int, error) { return 0, io.ErrClosedPipe }
+
+func TestLogOperationsRejectLostServicesBeforeStarting(t *testing.T) {
+	h := opened(t)
+	store := h.store
+	before := h.engine.Console()
+	h.closing = true
+	if _, err := prepareCancel(h, CancelRequest{Target: "read"}); err == nil || err.Error() != "应用正在关闭" {
+		t.Fatal(err)
+	}
+	h.closing = false
+	h.engine.task.Busy = true
+	if _, err := prepareRefresh(h, Request{}); err == nil || !strings.Contains(err.Error(), "等待日志读取") {
+		t.Fatal(err)
+	}
+	if _, err := prepareCancel(h, CancelRequest{Target: "missing"}); err == nil || !strings.Contains(err.Error(), "取消范围无效") || !h.engine.task.Busy {
+		t.Fatal("invalid scope stopped a read", err)
+	}
+	h.engine.task.Busy = false
+	q := ContentRequest{Scope: "record"}
+	h.env.Window = false
+	if _, err := prepareExport(h, q); err == nil || !strings.Contains(err.Error(), "需要应用窗口") {
+		t.Fatal(err)
+	}
+	h.env.Window = true
+	h.store = nil
+	if _, err := prepareExport(h, q); err == nil || !strings.Contains(err.Error(), "存储不可用") {
+		t.Fatal(err)
+	}
+	if _, err := prepareClean(h, CleanRequest{Mode: "expired"}); err == nil || !strings.Contains(err.Error(), "存储不可用") {
+		t.Fatal(err)
+	}
+	h.store = store
+	if _, err := prepareClean(h, CleanRequest{Mode: "missing"}); err == nil || !strings.Contains(err.Error(), "maintenance mode") {
+		t.Fatal(err)
+	}
+	if len(h.work) != 0 || h.engine.Console() != before || h.exports.Busy {
+		t.Fatal("rejected inspection altered console or work")
+	}
+}
+
+func TestExportRefusesANonJSONTimestampBeforeWriting(t *testing.T) {
+	h := opened(t)
+	// A timestamp can be represented by time.Time outside the RFC 3339 range.
+	h.engine.record.entry.Started = time.Date(10000, time.January, 1, 0, 0, 0, 0, time.UTC)
+	v, err := prepareExport(h, ContentRequest{Scope: "record"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var output bytes.Buffer
+	if err := v.Write(context.Background(), &output); err == nil || output.Len() != 0 {
+		t.Fatal("partial record", err, output.Len())
+	}
+}

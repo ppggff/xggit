@@ -56,15 +56,19 @@ func TestClosureValidatesOnlyItsOriginalPanel(t *testing.T) {
 }
 func TestCompanionClosureOrderAndFailure(t *testing.T) {
 	var closed []string
-	if err := CloseAfter(false, false, nil); err != nil {
+	if err := CloseAfter(feature.KeepWindows, nil); err != nil {
 		t.Fatal(err)
 	}
-	err := CloseAfter(true, true, func(name string) error { closed = append(closed, name); return nil })
+	if err := CloseAfter(feature.DismissCommandPanel, func(name string) error { closed = append(closed, name); return nil }); err != nil || !slices.Equal(closed, []string{"commands"}) {
+		t.Fatal(closed, err)
+	}
+	closed = nil
+	err := CloseAfter(feature.ShowNavigator, func(name string) error { closed = append(closed, name); return nil })
 	if err != nil || !slices.Equal(closed, []string{"commands", "command-library"}) {
 		t.Fatal(closed, err)
 	}
 	expected := errors.New("failure")
-	if err = CloseAfter(true, true, func(name string) error {
+	if err = CloseAfter(feature.ShowNavigator, func(name string) error {
 		if name != "commands" {
 			t.Fatal(name)
 		}

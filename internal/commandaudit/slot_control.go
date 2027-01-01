@@ -14,7 +14,7 @@ var slotController = controllerRule{
 	steps: map[string][]string{
 		"LoadStatus":  {"app/automation_context.go:contextPageReady", "app/cli_ui_state.go:*App.cliViewToken", "app/cli_ui_state.go:cliViewStatus", "app/ui_summary_page.go:summarizePageLoading", "app/result_navigation.go:resultNavigationState"},
 		"Info":        {"app/ui_summary_app.go:summarizeJobs"},
-		"AlsoObserve": {"app/reading_reuse.go:*App.whenReadingReady"},
+		"AlsoObserve": {"app/reading_reuse.go:readingCompletion"},
 		"BindRead":    {"app/app.go:*App.runTask"},
 		"EndRead":     {"app/task_completion.go:*App.completeTask"},
 		"Invalidate": {

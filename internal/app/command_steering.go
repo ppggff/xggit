@@ -68,7 +68,7 @@ func (a *App) bindCommandRepository(s *session) {
 
 func commandScope(e *cmdexec.Execution) workspace.CommandScope {
 	d, ok := findCommand(e.Result.CommandID)
-	return workspace.CommandContext{Known: ok, NeedsRepository: d.repository, NeedsPage: d.page, State: d.contract.state, Admission: d.admission,
+	return workspace.CommandContext{Known: ok, NeedsRepository: d.repository, NeedsPage: d.page, Interrupt: d.target.Interrupt, Admission: d.admission,
 		Locate: locateOf(e) != nil, Selection: selectionOf(e) != nil, Lifecycle: lifecycleOf(e) != nil, Workspace: workspaceOf(e) != nil}.Scope()
 }
 

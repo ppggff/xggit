@@ -1,6 +1,7 @@
 package feature
 
 import (
+	"strings"
 	"testing"
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
@@ -8,6 +9,12 @@ import (
 )
 
 func TestExportsUseDeclaredAndConfirmedFacts(t *testing.T) {
+	for _, size := range []int{40, 64} {
+		prefix := strings.Repeat("0", size-1)
+		if !ConcreteCommit(prefix+"F") || ConcreteCommit(prefix+"0") || ConcreteCommit(prefix+"g") {
+			t.Fatal("commit identity", size)
+		}
+	}
 	repo := cmdkernel.Owner{PageID: "p", RepoIdentity: "r"}
 	receipt := cmdkernel.Receipt{Effects: []cmdkernel.Effect{{Kind: "thread.created", After: cmdkernel.Target{Owner: repo, ObjectIDs: []string{"thread"}, Path: "space"}}}}
 	r := cmdexec.Result{RequestID: "request", CommandID: "thread.create", Status: "completed", Receipts: []cmdkernel.Receipt{receipt}}

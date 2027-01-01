@@ -33,6 +33,9 @@ type Feature[H Host] struct {
 
 // Definition is how a command is listed, admitted and described.
 type Definition struct {
+	Windows           WindowHandoff
+	Outcomes          EffectPlan
+	ActivityVisit     bool // A successful foreground destination may retire the initiating activity session.
 	Target            TargetPolicy
 	Sequence          Participation
 	Group             GroupCondition

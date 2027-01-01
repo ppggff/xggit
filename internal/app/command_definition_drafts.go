@@ -41,5 +41,5 @@ func (a *App) checkDefinitionDraft(d *definitionDraft) (*userCommandDefinition, 
 func (a *App) definitionDirty(d *definitionDraft) bool  { return a.commandBook.Dirty(d) }
 func (a *App) savedDefinitionShortcut(id string) string { return a.commandWindow().ShortcutLabel(id) }
 func userCommandContract() feature.CommandContract {
-	return contract(availableUserSequence, stateDefinitions, feature.ResultSequence).info()
+	return contract(availableUserSequence, feature.StateSequence, feature.ResultSequence, "", feature.SequencePublication()).info()
 }

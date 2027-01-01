@@ -200,7 +200,7 @@ func TestSelectionChangesNothingOnceThePageHasMovedOn(t *testing.T) {
 		if err := v.Apply(h, e); err == nil || h.page.State.Row() != 1 {
 			t.Error(name, err, h.page.State.Row())
 		}
-		if name != "commit" && h.stopped != 0 {
+		if h.stopped != 0 {
 			t.Error("stopped what the page opens:", name)
 		}
 	}

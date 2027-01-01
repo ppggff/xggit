@@ -72,6 +72,9 @@ func (v *Saving) TaskGuard(uint64) cmdkernel.Guard {
 }
 
 func (v *Saving) Apply(h Host, e *cmdexec.Execution) error {
+	if err := e.Kernel.RequireEffects(feature.FileExported); err != nil {
+		return err
+	}
 	c, x := h.Exports(), v.export
 	if c.slot.Busy || c.slot.Seq+1 != v.generation {
 		return fmt.Errorf("保存任务已变化，请重试")
@@ -130,7 +133,7 @@ func (v *Saving) install(h Host, answer feature.Answer) {
 		saved.Count, saved.CountPending = x.Count(), false
 	}
 	// A failure to publish has been reported with the command.
-	_ = answer.Commit([]cmdkernel.Effect{{Kind: "file.exported", Before: v.target.Clone(), After: after}}, func() {
+	_ = answer.Commit([]cmdkernel.Effect{{Kind: feature.FileExported, Before: v.target.Clone(), After: after}}, func() {
 		c.State = c.State.Saved(file.Destination)
 		h.Tell(file.Destination)
 	})

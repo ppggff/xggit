@@ -434,10 +434,10 @@ func (a *App) taskWithOptions(j *cmdexec.Slot, path, operation string, explicit 
 	a.runTask(execution, parent, j, path, operation, a.gitTaskResources(execution, j, path, explicit), policy, work)
 }
 
-// File dialogs and local theme IO require no Git executable, source, or SSH
+// File dialogs, local IO and waiting for existing reads require no Git source or SSH
 // binding. Scheduling, task registration, cancellation and publication still
 // use the same runTask/completeTask lifecycle as repository reads.
-func (a *App) fileTask(j *cmdexec.Slot, operation string, work func(context.Context) (func(), error)) {
+func (a *App) localTask(j *cmdexec.Slot, operation string, work func(context.Context) (func(), error)) {
 	a.runTask(a.commands.active, a.commands.activeTask, j, "", operation, taskResources{}, cmdkernel.DiscardCanceledRead, work)
 }
 

@@ -58,6 +58,53 @@ func (s *source) Tag(object bool) (string, string, error) {
 }
 func (s *source) Module() *gitread.SubmoduleInfo { return s.module }
 
+func TestDeferredCommitUsesTheOriginalFieldAndVersion(t *testing.T) {
+	row := gitread.Commit{OID: "original", Author: "author", Message: "subject", SummaryOnly: true}
+	full := gitread.Commit{OID: row.OID, Author: row.Author, Message: "subject\n\nbody\n"}.WithIdentity(gitread.CommitIdentity{
+		Email: "author@example.test", Committer: "committer", CommitterEmail: "committer@example.test",
+	})
+	for _, kind := range []string{"message", "author-email", "committer-name", "committer-email"} {
+		req := Request{Kind: kind, Target: row.OID}
+		want, err := Resolve(&source{co: full}, req)
+		if err != nil || want.Text == "" {
+			t.Fatal(kind, want, err)
+		}
+		req.Revision = want.Summary.Key
+		v, err := Resolve(&source{co: row}, req)
+		if err != nil || !v.Pending.SummaryOnly || v.Expected == "" {
+			t.Fatal(kind, v, err)
+		}
+		got, err := FinishCommit(v.Summary, v.Expected, full)
+		if err != nil || got.Text != want.Text || got.Summary != want.Summary || got.Revision != want.Revision {
+			t.Fatal(kind, got, err)
+		}
+		if _, err := FinishCommit(v.Summary, "old", full); err == nil {
+			t.Fatal(kind, "stale text")
+		}
+		if _, err := FinishCommit(v.Summary, "", row); err == nil {
+			t.Fatal(kind, "still partial")
+		}
+		if _, err := FinishCommit(v.Summary, "", gitread.Commit{OID: "other"}); err == nil {
+			t.Fatal(kind, "another commit")
+		}
+	}
+	if _, err := FinishCommit(feature.ClipboardSummary{Kind: "message"}, "", full); err == nil {
+		t.Fatal("deferred copy without an original target")
+	}
+	for _, kind := range []string{"hash", "author-name", "path", "unknown"} {
+		if _, err := FinishCommit(feature.ClipboardSummary{Kind: kind, Target: row.OID}, "", full); err == nil {
+			t.Fatal("unrequested metadata", kind)
+		}
+	}
+	empty := gitread.Commit{OID: row.OID}
+	for _, kind := range []string{"message", "author-email"} {
+		got, err := FinishCommit(feature.ClipboardSummary{Kind: kind, Target: row.OID}, "", empty)
+		if (err == nil) != (kind == "message") || err == nil && (got.Summary.Key != TextKey("") || got.Summary.Bytes != 0) {
+			t.Fatal(kind, got, err)
+		}
+	}
+}
+
 func TestPrepareOnlyStagesAnAvailableMatchingValue(t *testing.T) {
 	h := &source{file: "path", co: gitread.Commit{OID: "hash", Author: "name", Message: "subject"}, text: "raw"}
 	bad := func(r Request, message string) {
@@ -180,6 +227,7 @@ func TestPrepareOnlyStagesAnAvailableMatchingValue(t *testing.T) {
 	}
 	h.blame = false
 	h.co.SummaryOnly = true
+	bad(Request{Kind: "message", Target: "other"}, "复制目标已变化，请重新选择")
 	for _, kind := range []string{"message", "author-email", "committer-name", "committer-email"} {
 		v, e := Resolve(h, Request{Kind: kind, Revision: "expected"})
 		if e != nil || !v.Pending.SummaryOnly || v.Expected != "expected" || v.Text != "" || v.Summary.Key != "" || v.Summary.Target != "hash" || v.Summary.Kind != kind || v.Revision != "hash" {

@@ -8,8 +8,17 @@ import (
 
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
+	"xggit/internal/feature"
 	"xggit/internal/feature/settings"
 )
+
+// The opener registry is also the authority for persistent toolbar usage.
+func toolbarEffects(id string, outcomes feature.EffectPlan) feature.EffectPlan {
+	if settings.OpenerOf(id) != nil {
+		return outcomes.After("toolbar", "titlebar.usage.saved")
+	}
+	return outcomes
+}
 
 func (a *App) coordinateToolbarUse(e *cmdexec.Execution, effect cmdkernel.Effect, consoleOpen bool) {
 	if e == nil || panelsOf(e) == nil || panelsOf(e).toolbarRecorded || !e.Kernel.CheckContext() || !settings.UseEffect(e.Result.CommandID, effect, consoleOpen) {
@@ -22,7 +31,7 @@ func (a *App) coordinateToolbarUse(e *cmdexec.Execution, effect cmdkernel.Effect
 	if !ok {
 		return
 	}
-	if err := e.Kernel.RequireEffects(used.Kind); err != nil {
+	if err := e.Kernel.RequireRelated("toolbar", used.Kind); err != nil {
 		e.Fail("missing_effect_contract", err.Error())
 		a.commandContentFailure(err)
 		return
@@ -33,7 +42,7 @@ func (a *App) coordinateToolbarUse(e *cmdexec.Execution, effect cmdkernel.Effect
 		a.commandContentFailure(err)
 		return
 	}
-	if err := e.Kernel.CommitGuard(cmdkernel.Guard{}, cmdkernel.Guard{}, []cmdkernel.Effect{used}, func() cmdkernel.StateToken { a.installPreferences(next); return a.uiStateToken() }); err != nil {
+	if err := e.Kernel.CommitRelated("toolbar", cmdkernel.Guard{}, cmdkernel.Guard{}, []cmdkernel.Effect{used}, func() cmdkernel.StateToken { a.installPreferences(next); return a.uiStateToken() }); err != nil {
 		a.commandContentFailure(err)
 	}
 }

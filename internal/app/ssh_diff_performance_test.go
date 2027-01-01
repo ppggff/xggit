@@ -13,6 +13,7 @@ import (
 	"xggit/internal/diagnostic"
 	"xggit/internal/filecontent"
 	"xggit/internal/gitread"
+	"xggit/internal/workspacenav"
 
 	"github.com/egoist/mygo/ui"
 )
@@ -133,7 +134,10 @@ func TestRealSSHFileDiffPerformance(t *testing.T) {
 		}
 	}()
 	a := &App{prefs: defaults()}
+	defer a.fileCache.Close()
 	p := newPage(r, "SSH diff measurement", "history")
+	// The native first frame needs the installed page and its owning session.
+	a.sessions = workspacenav.Of(&session{repo: r, pages: workspacenav.Of(p)})
 	p.installPageState(p.WithComparison(comp))
 	p.installPageState(p.WithCommit(co))
 	p.files = p.files.WithFiles(files, p.Mode() == 1)

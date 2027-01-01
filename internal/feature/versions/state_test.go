@@ -437,6 +437,7 @@ func TestACommandHoldsForWhatItsCallerHasSeen(t *testing.T) {
 		e, load := f.Start(t, configureCommand, v), f.Start(t, loadCommand, read)
 		change(f)
 		f.refuses("configure", arguments, errChanged.Error())
+		f.refuses("load", fmt.Sprintf(`{"projectionToken":%q}`, token), errChanged.Error())
 		before, waiting := f.c.State.Summary(), f.Waiting()
 		if v.Apply(f.fakeHost, e) != errChanged || read.Apply(f.fakeHost, load) != errChanged || f.c.State.Summary() != before || f.Waiting() != waiting {
 			t.Error(name, "a late command ran")
@@ -604,7 +605,10 @@ func TestChoosingAFile(t *testing.T) {
 	text := func(s string) *string { return &s }
 	choose := func(args OpenRequest) *Choice {
 		t.Helper()
-		v, err := f.c.Choose(f.fakeHost, args)
+		owner, v, err := f.c.resolveChoice(f.fakeHost, args)
+		if owner != f.front {
+			t.Fatal("different repository admitted", owner)
+		}
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -624,7 +628,7 @@ func TestChoosingAFile(t *testing.T) {
 		t.Errorf("got %+v", v)
 	}
 	for want, args := range map[string]OpenRequest{errChanged.Error(): {Token: "old"}, "文件跳转方式无效": {Kind: "diff"}, "此版本没有该文件路径": {Path: text("gone")}} {
-		if _, err := f.c.Choose(f.fakeHost, args); err == nil || err.Error() != want {
+		if _, _, err := f.c.resolveChoice(f.fakeHost, args); err == nil || err.Error() != want {
 			t.Error(want, err)
 		}
 	}
@@ -644,7 +648,7 @@ func TestChoosingAFile(t *testing.T) {
 	if f.c.State.Summary() != after || f.c.State.view.position.Row != 1 || f.window().FocusQuery || f.c.Holds(f.fakeHost, v) {
 		t.Errorf("got %+v", f.c.State)
 	}
-	if _, err := f.c.Choose(f.fakeHost, OpenRequest{}); err == nil {
+	if _, _, err := f.c.resolveChoice(f.fakeHost, OpenRequest{}); err == nil {
 		t.Error("chose from a closed window")
 	}
 	_, leave = f.c.Leave(f.fakeHost, v, owner, false)

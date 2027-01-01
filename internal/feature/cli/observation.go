@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"encoding/json/jsontext"
 	"slices"
 	"xggit/internal/automation"
 	"xggit/internal/cmdkernel"
@@ -21,7 +22,37 @@ type Collections struct{ Query, Selected string }
 type Observation[S any] struct {
 	State       S
 	Collections []Collections
-	Builtins    [][4]string
+	Builtins    builtinRows
+}
+
+// Each row is always [ID, title, kind, disabled reason]. Stream the exact
+// array through the caller's JSON encoder without retaining another copy.
+// State, command menus and gestures still share the current observation.
+type builtinRows [][4]string
+
+func (rows builtinRows) MarshalJSONTo(e *jsontext.Encoder) error {
+	if rows == nil {
+		return e.WriteToken(jsontext.Null)
+	}
+	// Stop writing at the first error, including failures inside a row.
+	var err error
+	emit := func(token jsontext.Token) {
+		if err == nil {
+			err = e.WriteToken(token)
+		}
+	}
+	emit(jsontext.BeginArray)
+	for i := range rows {
+		emit(jsontext.BeginArray)
+		for _, field := range rows[i] {
+			emit(jsontext.String(field))
+		}
+		emit(jsontext.EndArray)
+		if err != nil {
+			return err
+		}
+	}
+	return e.WriteToken(jsontext.EndArray)
 }
 
 // Revision belongs to a single run on the UI thread. Display-only additions

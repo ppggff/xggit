@@ -29,7 +29,7 @@ func (a *App) ExecuteUICommand(req UICommandRequest) cmdexec.Result {
 			if d, ok := findCommand(result.CommandID); ok && commandBinding(d.handler).Query {
 				kernel, err := cmdexec.StartKernel(result, cmdkernel.Start{})
 				if err == nil {
-					resultContract := d.contract.info().Result
+					resultContract := d.contract.effectiveResult()
 					kernel.EffectContract = &resultContract
 					e := &cmdexec.Execution{Result: result, Kernel: kernel, Observation: true}
 					a.rememberCommandExecution(e)
@@ -126,7 +126,8 @@ func (a *App) executeUICommand(req UICommandRequest) cmdexec.Result {
 	if failure := cmdexec.AdmitAction(execution, result.RequestID, req.ID); failure != nil {
 		return reject(failure.Code, failure.Message)
 	}
-	resultContract := d.contract.info().Result
+	submission := panels.PlanSubmission(req.Source, d.windows == feature.ShowNavigator, invocation.dismissNavigator)
+	resultContract := submission.Result(d.contract.effectiveResult())
 	execution.Kernel.EffectContract = &resultContract
 	if req.sequence != nil {
 		execution.Attach(&sequenceParent{req.sequence.run})
@@ -143,7 +144,6 @@ func (a *App) executeUICommand(req UICommandRequest) cmdexec.Result {
 		a.beginCommandRecord(execution, d.action, req.ID, owner, req, 0)
 	}
 	// Actual effects and their consumers do not depend on history recording.
-	submission := panels.PlanSubmission(req.Source, d.form.opensNavigator, invocation.dismissNavigator)
 	execution.DismissSource = submission.DismissSource
 	a.captureExecutionReceipts(execution)
 	if a.win == nil && a.uiPost == nil && (cmdexec.ValueOf[body.Selection](execution) != nil || selectionOf(execution) != nil) {
@@ -151,7 +151,11 @@ func (a *App) executeUICommand(req UICommandRequest) cmdexec.Result {
 	}
 	applyErr := prepared.apply(a, execution)
 	prepared = nil // Release the typed preparation capture; the original execution owns its intent.
-	if submission.CloseAfterApply(cmdexec.AppliedAction(execution, applyErr), execution.Kernel.Pending) {
+	applied := cmdexec.AppliedAction(execution, applyErr)
+	if applied && d.activityVisit && execution.Kernel.Pending == 0 {
+		a.awaitActivityArrival(execution)
+	}
+	if submission.CloseAfterApply(applied, execution.Kernel.Pending) {
 		a.coordinatePanelClose(execution, "navigator")
 	}
 	a.startPreviewResources()

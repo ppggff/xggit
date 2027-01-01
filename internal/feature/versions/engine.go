@@ -59,45 +59,58 @@ var errChanged = fmt.Errorf("版本文件选择已变化，请重新查询")
 
 // Unavailable is why a command of the window cannot run, or "".
 func (c *Engine) Unavailable(h Host, id string) string {
+	_, reason := c.resolve(h, id)
+	return reason
+}
+
+// resolve returns the exact repository that passed the window checks.
+// Closing a window remains possible after its repository has gone.
+func (c *Engine) resolve(h Host, id string) (Repository, string) {
 	if h.Closing() {
-		return "应用正在关闭"
+		return nil, "应用正在关闭"
 	}
 	switch id {
 	case closeCommand:
-		return ""
+		return nil, ""
 	case cancelCommand:
-		if r, ok := c.owner(h); !ok || !r.Slot().Busy {
-			return "当前没有版本文件查询"
+		r, ok := c.owner(h)
+		if !ok || !r.Slot().Busy {
+			return nil, "当前没有版本文件查询"
 		}
-		return ""
+		return r, ""
 	case openCommand:
 		r, ok := h.Front()
 		if !ok {
-			return "请先打开仓库"
+			return nil, "请先打开仓库"
 		}
 		if !r.Available() {
-			return "仓库暂不可用，请重试"
+			return nil, "仓库暂不可用，请重试"
 		}
-		return ""
+		return r, ""
 	}
 	if !c.State.open {
-		return "请先打开版本文件选择"
+		return nil, "请先打开版本文件选择"
 	}
-	if _, ok := c.current(h); !ok {
-		return "仓库来源或工作区已变化，请重新打开版本文件选择"
+	r, ok := c.current(h)
+	if !ok {
+		return nil, "仓库来源或工作区已变化，请重新打开版本文件选择"
 	}
 	if (id == ActivateCommand || id == selectCommand) && !c.State.loaded {
-		return "请先加载版本文件候选"
+		return nil, "请先加载版本文件候选"
 	}
-	return ""
+	return r, ""
 }
 
-// admit checks that a command can run on what its caller has seen.
-func (c *Engine) admit(h Host, id, token string) error {
-	if reason := c.Unavailable(h, id); reason != "" {
-		return fmt.Errorf("%s", reason)
+// admit checks the caller's token without selecting a different repository.
+func (c *Engine) admit(h Host, id, token string) (Repository, error) {
+	r, reason := c.resolve(h, id)
+	if reason != "" {
+		return nil, fmt.Errorf("%s", reason)
 	}
-	return c.checkToken(h, token)
+	if err := c.checkToken(h, token); err != nil {
+		return nil, err
+	}
+	return r, nil
 }
 
 // Capture takes over where the list is, before it goes or is saved.
@@ -158,7 +171,7 @@ func (c *Engine) Follow(h Host, e *cmdexec.Execution) error {
 		slot = r.Slot()
 		effects = append(effects, stopping(slot))
 	}
-	return e.Kernel.CommitGuard(cmdkernel.Guard{}, cmdkernel.Guard{}, effects, func() cmdkernel.StateToken {
+	return e.Kernel.CommitRelated("version-files", cmdkernel.Guard{}, cmdkernel.Guard{}, effects, func() cmdkernel.StateToken {
 		c.State = c.State.lost(!found)
 		if slot != nil {
 			slot.Stop()

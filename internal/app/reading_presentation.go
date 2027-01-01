@@ -28,6 +28,11 @@ func (a *App) applyReadingPresentation(e *cmdexec.Execution) error {
 	if err != nil {
 		return err
 	}
+	if publication.Effect != "" {
+		if err := e.Kernel.RequireEffects(publication.Effect); err != nil {
+			return err
+		}
+	}
 	// Clearing a reference draft also revokes the pending locate it initiated.
 	// Other pages may own the repository's newer locate and remain untouched.
 	if publication.CancelLocate {

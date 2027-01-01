@@ -312,7 +312,25 @@ func (v *profiling) TaskGuard(generation uint64) cmdkernel.Guard {
 	return live
 }
 
+func profileSaved(kind string, remove bool) string {
+	if remove {
+		return kind + ".removed"
+	}
+	return kind + ".configured"
+}
+
+// Both kinds of profile share the same editing window. Saving its draft
+// or removing the selected item can change the window in the same commit.
+func profileWrite(kind string, remove bool) feature.EffectPlan {
+	return feature.Publishes(profileSaved(kind, remove), "catalog.panel.changed")
+}
+
 func (v *profiling) Apply(h Host, e *cmdexec.Execution) error {
+	if v.saves {
+		if err := profileWrite(v.kind, v.removes).BeforeWrite(e); err != nil {
+			return err
+		}
+	}
 	v.answer = h.CommandWork().Answer(e)
 	if !v.valid() {
 		return fmt.Errorf("共享配置或草稿已变化，请重新查询")
@@ -397,16 +415,16 @@ func (v *profiling) save(answer feature.Answer) error {
 	// The catalog is now the one this command has saved.
 	v.identity = v.current()
 	now := v.store.Snapshot()
-	before, after, kind := describeProfile(v.before, v.kind, v.fact.ID), v.fact, v.kind+".configured"
+	before, after := describeProfile(v.before, v.kind, v.fact.ID), v.fact
 	after.Exists, after.AppliedKey = true, after.Key
 	settled := Settlement{Kind: v.kind, Target: v.target, Saved: after.ID}
 	if v.removes {
-		after, kind = describeProfile(v.next, v.kind, v.target), v.kind+".removed"
+		after = describeProfile(v.next, v.kind, v.target)
 		settled.Saved = ""
 	}
 	effects := []cmdkernel.Effect{}
 	if feature.DescribeCatalog(v.before) != feature.DescribeCatalog(now) {
-		effects = append(effects, cmdkernel.Effect{Kind: kind, Before: profileTarget(v.before, before), After: profileTarget(now, after)})
+		effects = append(effects, cmdkernel.Effect{Kind: profileSaved(v.kind, v.removes), Before: profileTarget(v.before, before), After: profileTarget(now, after)})
 	}
 	// A command that did not come from the draft leaves it alone.
 	settled.Owned = v.editing.Shown || v.removes

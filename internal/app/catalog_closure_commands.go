@@ -51,6 +51,9 @@ func (a *App) applyCatalogClosure(e *cmdexec.Execution, v *catalogClosureIntent)
 	if err := a.validateCatalogClosure(v); err != nil {
 		return err
 	}
+	if err := v.change.WriteStages().BeforeWrite(e); err != nil {
+		return err
+	}
 	outcome := v.change.Result()
 	e.Result.Data = outcome
 	// Preserve the open reading before any durable archive decision. Snapshot

@@ -51,15 +51,24 @@ type SectionRequest struct {
 
 // decision changes what the console shows. It reads nothing.
 type decision struct {
-	plan     logconsole.Transition
-	record   diagnostic.Entry
-	closes   bool
-	task     feature.TaskSummary // of the slots when it was prepared
-	follow   feature.TaskSummary
-	stopping [2]bool // which of them it cancels
+	plan      logconsole.Transition
+	record    diagnostic.Entry
+	closes    bool
+	companion bool
+	task      feature.TaskSummary // of the slots when it was prepared
+	follow    feature.TaskSummary
+	stopping  [2]bool // which of them it cancels
 }
 
 func (l *Engine) decide(h Host, command, token string, patch logconsole.Patch, target string) (feature.Intent[Host], error) {
+	v, err := l.prepareDecision(h, command, token, patch, target)
+	if err != nil {
+		return nil, err
+	}
+	return v, nil
+}
+
+func (l *Engine) prepareDecision(h Host, command, token string, patch logconsole.Patch, target string) (*decision, error) {
 	if h.Closing() {
 		return nil, fmt.Errorf("日志状态命令不可用")
 	}
@@ -141,10 +150,15 @@ func prepareSection(h Host, args SectionRequest) (feature.Intent[Host], error) {
 	return h.Logs().decide(h, "diagnostics.section", args.ProjectionToken, logconsole.Patch{Section: args.Section}, "")
 }
 
-// CloseConsole is diagnostics.close for a command of the application that also
-// closes the console.
-func CloseConsole(h Host, token string) (feature.Intent[Host], error) {
-	return prepareClose(h, Request{ProjectionToken: token})
+// CloseConsole keeps panel.close and an attached dismissal on the same
+// validation path. Only the latter publishes for the diagnostics source.
+func CloseConsole(h Host, token string, companion bool) (feature.Intent[Host], error) {
+	v, err := h.Logs().prepareDecision(h, closeCommand, token, logconsole.Patch{}, "")
+	if err != nil {
+		return nil, err
+	}
+	v.companion = companion
+	return v, nil
 }
 
 func (v *decision) Start(Host) (feature.Start, error) {
@@ -168,10 +182,17 @@ func (v *decision) Apply(h Host, e *cmdexec.Execution) error {
 	if len(effects) == 0 {
 		return nil
 	}
-	if err := e.Kernel.CommitGuard(cmdkernel.Guard{}, cmdkernel.Guard{}, effects, func() cmdkernel.StateToken {
+	install := func() cmdkernel.StateToken {
 		l.install(v.plan, v.record)
 		return h.StateToken()
-	}); err != nil {
+	}
+	var err error
+	if v.companion {
+		err = e.Kernel.CommitRelated("diagnostics", cmdkernel.Guard{}, cmdkernel.Guard{}, effects, install)
+	} else {
+		err = e.Kernel.CommitGuard(cmdkernel.Guard{}, cmdkernel.Guard{}, effects, install)
+	}
+	if err != nil {
 		return err
 	}
 	if v.stopping[0] && l.task.Seq == v.task.Generation {

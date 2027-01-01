@@ -6,10 +6,14 @@ import (
 )
 
 func TestSteeringKeepsLocalReadsAndUndoInTheirRepository(t *testing.T) {
-	c := CommandContext{Known: true, NeedsPage: true, NeedsRepository: true, State: feature.StateHistory, Admission: feature.AdmitResolved}
+	c := CommandContext{Known: true, NeedsPage: true, NeedsRepository: true, Interrupt: feature.WithinPage, Admission: feature.AdmitResolved}
 	local := c.Scope()
 	if !local.Page || !local.Repository || local.Standalone {
 		t.Fatal(local)
+	}
+	isolated := CommandContext{Known: true, NeedsRepository: true, Interrupt: feature.WithinRepository}
+	if scope := isolated.Scope(); !scope.Repository || scope.Page || scope.Standalone {
+		t.Fatal(scope)
 	}
 	c.Selection = true
 	if c.Scope().Page {

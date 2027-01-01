@@ -135,7 +135,7 @@ func commandObserverSource(r *Report, rel string, file *ast.File) {
 				}
 			}
 			if sel, ok := n.(*ast.SelectorExpr); ok && sel.Sel.Name == "OnReceipt" && application(rel) &&
-				!(rel == "internal/cmdkernel/execution.go" && nodePublicationText(sel.X) == "e" && (name == "Terminate" || name == "CommitGuard")) && (name != "captureExecutionReceipts" || rel != "internal/app/receipt_persistence.go") {
+				!(rel == "internal/cmdkernel/execution.go" && nodePublicationText(sel.X) == "e" && (name == "Terminate" || name == "commit")) && (name != "captureExecutionReceipts" || rel != "internal/app/receipt_persistence.go") {
 				r.Violations = append(r.Violations, "receipt observer outside execution setup: "+rel)
 			}
 			capability := ""

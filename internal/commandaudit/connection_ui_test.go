@@ -43,6 +43,7 @@ func TestConnectionBoundaryRejectsWritableAuthorityAndStaleNativeIdentity(t *tes
 		{"internal/app/connections_pages.go", `func(a *App) findSSHPage(){v.page=a.current()}`, "loses original target/persistence guard"},
 		{"internal/feature/connections/ssh.go", `func OpenedPage(){accept()}`, "loses original target/persistence guard"},
 		{"internal/app/connections_pages.go", `func(a *App) rememberSSHServer(e *Exec)bool{a.prefs.SSHProfiles=servers;return true}`, "loses original target/persistence guard"},
+		{"internal/app/connections_pages.go", `func(a *App) rememberSSHServer(e *Exec)bool{connections.Remember(c);e.Kernel.RequireEffects(feature.SSHServerSaved);e.Kernel.CommitGuard(g,g,f,install);return true}`, "SSH server saved before preflight"},
 		{"internal/app/connections_pages.go", `var openings []*sshOpening`, "retains global owner"},
 		{"internal/app/helper.go", `func(a *App) helper(){a.rememberSSHServer(nil,cfg)}`, "captures SSH opening"},
 	} {

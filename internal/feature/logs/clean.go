@@ -169,7 +169,12 @@ func (v *cleaning) TaskGuard(generation uint64) cmdkernel.Guard {
 	return cmdkernel.Guard{Requests: []cmdkernel.RequestFence{{Lane: "log-maintenance:" + v.metadata.Run, Generation: generation}, {Lane: "log-console", Generation: v.before.Epoch}}}
 }
 
+var cleanStages = feature.Publishes("log.file.removed", "log.file.rewritten", "log.memory.cleared", "log.snapshot.loaded", "log.snapshot.partial").Reads()
+
 func (v *cleaning) Apply(h Host, e *cmdexec.Execution) error {
+	if err := cleanStages.BeforeWrite(e); err != nil {
+		return err
+	}
 	if v.started || !v.valid() {
 		return fmt.Errorf("缺少有效的正式日志清理合同")
 	}

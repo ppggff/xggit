@@ -27,7 +27,7 @@ func TestNavigatorDeliveryOrdersAndLateReceiptIsolation(t *testing.T) {
 			feature.BodyFact.Set(&f.After, &feature.BodySummary{Kind: body})
 		}
 		var got []Consequence
-		d.Project(f, func(id string) bool { return id == "registered" }, func() bool { return false }, func(c Consequence) { got = append(got, c) })
+		d.Project(f, feature.PublishedPage(f), func(id string) bool { return id == "registered" }, func() bool { return false }, func(c Consequence) { got = append(got, c) })
 		if !slices.Equal(got, want) {
 			t.Fatalf("%s/%s got %v, want %v", kind, body, got, want)
 		}

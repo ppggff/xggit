@@ -25,13 +25,13 @@ type loading struct {
 
 func load(h Host, args request) (feature.Intent[Host], error) {
 	c := h.Versions()
-	if err := c.admit(h, loadCommand, args.Token); err != nil {
+	r, err := c.admit(h, loadCommand, args.Token)
+	if err != nil {
 		return nil, err
 	}
 	if !h.HasWindow() {
 		return nil, fmt.Errorf("此命令需要应用窗口")
 	}
-	r, _ := c.current(h)
 	next, err := c.State.reading()
 	if err != nil {
 		return nil, err

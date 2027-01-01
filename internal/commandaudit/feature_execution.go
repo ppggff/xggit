@@ -11,7 +11,7 @@ import (
 
 // executionUses are the only ways in which a feature works with the execution
 // of its command. Admission, tasks and settlement stay with the application.
-var executionUses = []string{"CheckContext", "RequireEffects", "CommitGuard"}
+var executionUses = []string{"CheckContext", "RequireEffects", "RequirePlan", "CommitGuard", "CommitRelated"}
 
 // checkFeatureExecutions refuses features that read or change an execution
 // other than through executionUses.

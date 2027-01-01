@@ -1,5 +1,14 @@
 # 功能状态与命令约定
 
+## 活动面板、操作结果和恢复
+
+- `message.open` 和历史上的 `search.open` 都打开指定提交的应用窗口快照。前者同时收起命令面板和命令库，后者只收起命令面板。补读后仍按原操作交接，不切换历史选中项。`ui.state.panels.commitMessage` 与 `commandLibrary`、`commands` 显示实际窗口状态。工作区恢复已保存的内容和可见性，不重开来源操作，不增加设置。
+- `clipboard.copy` 读取已绑定的页面对象或已打开的提交信息。格式声明决定需要的内容。异步补读属于原请求，切换或替换源后按原有页面守卫核对，后来的复制请求使旧回调失效。实际写入才有 `clipboard.written`。`ui.result` 保留目标、字节数和摘要。复制正文、读取授权和待执行的复制不随工作区恢复，不增加设置或更改默认值。
+- `activity.panel` 控制工作区里的面板开关，初始关闭。`activity.configure` 控制应用级动画偏好，默认启用并遵守系统减少动态效果选项。`ui.state.activity.open`、`ui.state.activity.animationEnabled` 分别返回它们的值。重启可以恢复面板开关，不恢复原窗口的会话号和旧任务。
+- 参与活动面板交接的页面访问在同一次执行中完成。新建、复用、已经在当前页、切到冷页面都需确认原目标已经到达并就绪。切到别处再回来、关闭重开面板、读取失败或取消时，旧请求不能收起新窗口。重新主动访问可以等待原来已在进行的读取。普通后台补读不激活页面。`page.activate` 和 `repo.activate` 没有需要交接的面板时仍立即完成，快照恢复独立进行。没有新增设置。
+- 侧栏视图归页面，编辑器默认值归应用，本页覆盖归页面。切页或切文件保留页面各自的选择。`sidebar.configure` 和 `editor.configure` 分别通过 `ui.state.repositories[].pages[].sidebar`、`effectiveOptions` 观察。`automation.report` 的报告可见性限当前运行，查询 `automation.reportVisible`。保存与恢复不会重放清空、配置写入、撤销或关闭。
+- `ui.commands` 提供按命令限定的结果和任务说明。`ui.result` 查询仍在保留期内的本次执行。`commands.sequence.result` 与 `ui.state.commandSequences.runs` 反映组合运行及只读历史。`commands.sequence.cancel` 仅请求取消本次运行，不撤回已发生的步骤。独立查询没有业务任务或回执，组合子查询可单独查到请求身份。未完成运行在重启后只保留中断摘要。
+
 ## 命令目标和协作提交
 
 - 草稿和预填值属于命令窗口，已选页面的实例属于本次运行。重启从保存地址重新绑定，缺失地址保留原输入并提示失效。切文件按命令的实际内容或文档版本重新核验。`commands.open`、`commands.form`、`ui.commands` 及 `ui.state` 沿用原字段。条件不适用的输入留在草稿中，停止提交。

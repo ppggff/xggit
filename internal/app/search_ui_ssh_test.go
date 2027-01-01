@@ -154,7 +154,7 @@ func TestSearchUIRealSSHFailureCancelContextAndSnapshotRetry(t *testing.T) {
 	for dest.primaryJob.Busy {
 		fileSelectionApply(t, q)
 	}
-	if dest.listTarget() == nil || dest.primaryJob.Err == "" || a.commands.Len() != roots {
+	if !dest.searchWaiting() || dest.primaryJob.Err == "" || a.commands.Len() != roots {
 		t.Fatal("snapshot failure discarded retry data", dest.primaryJob.Err, a.error)
 	}
 	f.remote(t, "printf normal > "+owned+"/mode")

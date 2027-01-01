@@ -70,7 +70,7 @@ const StateCatalog StateID = "catalog"
 const StateExecution StateID = "execution-configuration"
 
 // StateRepositoryPreferences is the contract of what is kept for one repository:
-// favorites, records of searches and the look of the sidebar.
+// favorites and records of searches. The appearance of a sidebar belongs to its page.
 const StateRepositoryPreferences StateID = "repository-preferences"
 
 // StateExternalOutput is the contract of copying and writing files.
@@ -140,7 +140,10 @@ func DraftValue() Parameter {
 	return Parameter{Name: "value", Title: "草稿值", Type: "string", Required: true, AllowBlank: true}
 }
 
-// StateCommandPanel is shared by the form, its output and sequence observations.
+// StateSequence covers a live execution and its bounded, read-only history.
+const StateSequence StateID = "sequence-history"
+
+// StateCommandPanel is shared by the form and its output.
 const StateCommandPanel StateID = "command-panel"
 
 // StateCommandDefinitions describes durable definitions and their editing drafts.
@@ -149,7 +152,7 @@ const StateCommandDefinitions StateID = "command-definitions"
 // ValidParticipation prevents an installed action from claiming a group
 // inverse without an actual undo policy, or from testing an absent selector.
 func (d Definition) ValidParticipation(query bool) bool {
-	if d.Sequence > Grouped || query && d.Sequence != commandschema.Ordinary || d.Sequence == Grouped && d.Undo == "" {
+	if d.Sequence > Grouped || d.Windows >= windowHandoffLimit || query && (d.Sequence != commandschema.Ordinary || d.Windows != KeepWindows || d.ActivityVisit) || d.Sequence == Grouped && d.Undo == "" {
 		return false
 	}
 	if d.Group.Check == nil {

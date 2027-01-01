@@ -46,10 +46,10 @@ func InstalledRepository(f cmdkernel.Effect) string {
 	return ""
 }
 
-func (d Delivery) Project(f cmdkernel.Effect, rebuild func(string) bool, content func() bool, emit func(Consequence)) {
+func (d Delivery) Project(f cmdkernel.Effect, page feature.PageResult, rebuild func(string) bool, content func() bool, emit func(Consequence)) {
 	confirmed := len(f.After.ObjectIDs) == 1 && d.Commit == f.After.ObjectIDs[0]
-	switch f.Kind {
-	case "history.selection.applied":
+	switch {
+	case f.Kind == "history.selection.applied":
 		emit(PushDestination)
 		if confirmed && d.SingleSelection {
 			emit(RememberSelection)
@@ -57,12 +57,12 @@ func (d Delivery) Project(f cmdkernel.Effect, rebuild func(string) bool, content
 				emit(RememberPage)
 			}
 		}
-	case "history.detail.ready":
+	case f.Kind == "history.detail.ready":
 		emit(ReconcileReading)
 		if d.Pair {
 			emit(RememberComparison)
 		}
-	case "page.created", "page.rebuilt", "page.activated", "tag.page.created", "tag.page.activated", "tag.page.reused":
+	case page.Change == feature.TabArrival:
 		emit(PushDestination)
 		if f.Kind == "page.rebuilt" && d.FixedFile && confirmed && d.Kind == pagekind.File {
 			emit(RememberCommit)
@@ -73,43 +73,39 @@ func (d Delivery) Project(f cmdkernel.Effect, rebuild func(string) bool, content
 		if f.Kind == "page.created" && (content() || d.Kind == pagekind.Revision && d.ScopedRead) {
 			emit(RememberPage)
 		}
-	case "repository.activated", "repository.installed", "repository.reconfigured":
+	case page.Change == feature.RepositoryArrival || f.Kind == "repository.reconfigured":
 		emit(PushDestination)
 		if f.Kind == "repository.activated" {
 			emit(RememberRepository)
 		}
-	case "repository.worktree.applied":
+	case page.Change == feature.WorktreeArrival:
 		emit(PushDestination)
 		emit(RememberWorktree)
-	case "navigation.applied":
+	case page.Change == feature.VisitReturn:
 		emit(ReconcileReading)
-	case "tag.loaded":
+	case page.Delivery == feature.ObjectDelivery:
 		emit(ReconcileReading)
 		emit(RememberPage)
-	case "page.body.ready":
+	case page.Delivery == feature.BodyDelivery:
 		if RebuildOnly(d.Command, rebuild) || d.PassiveSource {
 			emit(ReconcileWindow)
 			return
 		}
 		emit(PushDestination)
-		body := feature.BodyFact.In(f.After)
-		if body == nil {
-			return
-		}
-		if body.Kind == "history" && d.Kind.Traits().ScopedHistory || body.Kind == "blame" || body.Kind == "search" {
+		if page.BodyKind == "history" && d.Kind.Traits().ScopedHistory || page.BodyKind == "blame" || page.BodyKind == "search" {
 			emit(RememberPage)
 			if d.Kind.Traits().ByPath {
 				emit(BookmarkFile)
 			}
 		}
-		if body.Kind == "history" && historyread.FixedRevision(d.Commit) {
+		if page.BodyKind == "history" && historyread.FixedRevision(d.Commit) {
 			emit(BookmarkCommit)
 		}
-		if body.Kind == "detail" && (d.Command == "comparison.configure" || d.Command == "comparison.swap") {
+		if page.BodyKind == "detail" && (d.Command == "comparison.configure" || d.Command == "comparison.swap") {
 			emit(RememberComparison)
 		}
 	default:
-		if f.Kind != "page.restored" || !d.History {
+		if page.Delivery != feature.SnapshotDelivery || !d.History {
 			emit(ReconcileReading)
 		}
 	}

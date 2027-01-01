@@ -38,18 +38,7 @@ func (h *detailHost) MessageSource(r detail.MessageRequest) (detail.Source, erro
 }
 
 func (h *detailHost) OpenMessage(e *cmdexec.Execution, opening detail.Opening) error {
-	a := h.a
-	v := h.messagePlan(opening)
-	if v.messageRead != nil {
-		return a.loadMessageIntent(e, v)
-	}
-	if err := a.publishAuxiliary(e, v); err != nil {
-		return err
-	}
-	if err := a.coordinatePanelClose(e, "commands"); err != nil {
-		return err
-	}
-	return a.coordinatePanelClose(e, "command-library")
+	return h.a.applyWindowIntent(e, h.messagePlan(opening))
 }
 
 // Search opening a message uses the same snapshot and publication as a
@@ -88,16 +77,7 @@ func (a *App) loadMessageIntent(e *cmdexec.Execution, v *auxiliaryIntent) error 
 		if a.messagePanel.Session() != session || a.messagePanel.Summary().Key != feature.PanelFact.In(v.before).Key {
 			return fmt.Errorf("页面目标已变化，请重新选择")
 		}
-		if err := a.publishAuxiliary(e, a.messageIntent(request.owner, request.page, co)); err != nil {
-			return err
-		}
-		if err := a.coordinatePanelClose(e, "commands"); err != nil {
-			return err
-		}
-		if e.Result.CommandID == "message.open" {
-			return a.coordinatePanelClose(e, "command-library")
-		}
-		return nil
+		return a.publishWindowIntent(e, a.messageIntent(request.owner, request.page, co))
 	})
 }
 

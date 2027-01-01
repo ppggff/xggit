@@ -22,7 +22,7 @@ func ValidateState(s StateContract, snapshot reflect.Type) error {
 		}
 	}
 	for _, owner := range s.Owners {
-		if !slices.Contains([]string{"application-settings", "repository", "page", "file", "current-run"}, owner) {
+		if !slices.Contains([]string{"application-settings", "workspace", "repository", "page", "file", "current-run"}, owner) {
 			return fmt.Errorf("invalid state owner: %s", owner)
 		}
 	}
@@ -57,31 +57,35 @@ func StateFieldExists(t reflect.Type, path []string) bool {
 // ValidateResult checks the registered keys independently of the command's
 // spelling. A query cannot declare tasks or business effects.
 func ValidateResult(state StateID, result ResultID, r cmdkernel.ResultContract, query bool) error {
-	if r.Effects == nil || r.TaskPolicies == nil || !query && len(r.Effects) == 0 || r.Tasks == "" || r.Notification == "" {
+	if r.Effects == nil || r.TaskPolicies == nil || !query && len(r.Effects) == 0 && len(r.Related()) == 0 || r.Tasks == "" || r.Notification == "" {
 		return fmt.Errorf("missing actual effect/task/result contract")
 	}
 	if query && (state != StateObservation || result != ResultObservation) || !query && result == ResultObservation {
 		return fmt.Errorf("query/action contract mismatch")
 	}
-	for _, kind := range r.Effects {
-		if !validEffectRule(kind) {
+	for i, kind := range r.Effects {
+		if !commandschema.BuiltinID(kind) || slices.Contains(r.Effects[:i], kind) {
 			return fmt.Errorf("invalid actual effect contract: %s", kind)
 		}
 	}
-	for _, policy := range r.TaskPolicies {
-		if !slices.Contains([]string{"read", "transaction", "sequence-barrier"}, policy) {
+	related := r.Related()
+	for i, rule := range related {
+		if !commandschema.BuiltinID(rule.Effect) || !commandschema.BuiltinID(rule.Source) || rule.AfterCommit && len(r.Effects) == 0 {
+			return fmt.Errorf("invalid companion effect: %s", rule.Effect)
+		}
+		for _, prior := range related[:i] {
+			if prior.Source == rule.Source && prior.Effect == rule.Effect {
+				return fmt.Errorf("ambiguous companion phase: %s/%s", rule.Source, rule.Effect)
+			}
+		}
+	}
+	for i, policy := range r.TaskPolicies {
+		if !slices.Contains([]string{"read", "transaction", "sequence-barrier"}, policy) || slices.Contains(r.TaskPolicies[:i], policy) || policy == "sequence-barrier" && len(r.TaskPolicies) != 1 {
 			return fmt.Errorf("invalid task policy: %s", policy)
 		}
 	}
-	if query && (len(r.Effects) > 0 || len(r.TaskPolicies) > 0) {
+	if query && (len(r.Effects) > 0 || len(r.TaskPolicies) > 0 || len(related) > 0) {
 		return fmt.Errorf("query declares business effects or tasks")
 	}
 	return nil
-}
-
-func validEffectRule(rule string) bool {
-	if strings.HasSuffix(rule, ".*") {
-		rule = strings.TrimSuffix(rule, ".*")
-	}
-	return commandschema.BuiltinID(rule)
 }

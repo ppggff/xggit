@@ -58,7 +58,7 @@ func Feature() feature.Feature[Host] {
 		Parts: []feature.Part{savedPlace, savedQuery, savedPanel},
 		Commands: []feature.Command[Host]{
 			feature.NewCommand(feature.Definition{
-				ID: "search.record.manage", Exports: feature.RepositoryExports(), Title: "管理搜索记录", Action: "search-record",
+				ID: "search.record.manage", Target: feature.TargetPolicy{Interrupt: feature.WithinRepository}, Outcomes: feature.Publishes("search.record.applied"), Exports: feature.RepositoryExports(), Title: "管理搜索记录", Action: "search-record",
 				Parameters: []feature.Parameter{
 					{Name: "mode", Title: "记录操作", Type: "string", Required: true, Enum: []string{"star", "unstar", "delete", "clear-recent"}},
 					{Name: "target", Title: "搜索记录 ID", Type: "string"},
@@ -68,7 +68,7 @@ func Feature() feature.Feature[Host] {
 				State: feature.StateRepositoryPreferences, Result: feature.ResultPreferences,
 			}, prepareManage),
 			feature.NewCommand(feature.Definition{
-				ID: "search.select", Title: "选择代码搜索结果", Action: "search-navigation",
+				ID: "search.select", Target: feature.TargetPolicy{Interrupt: feature.WithinPage}, Outcomes: feature.Publishes("search.context.target.applied", "search.selection.applied").And(feature.PageRead()), Title: "选择代码搜索结果", Action: "search-navigation",
 				Parameters: []feature.Parameter{
 					{Name: "mode", Title: "选择方式", Type: "string", Enum: []string{"replace", "all", "clear", "toggle", "range", "ranges"}},
 					feature.From(text("path", "文件路径"), feature.FromPath), text("line", "行号"), text("repository", "仓库 ID"), text("page", "页面 ID"), text("projectionToken", "结果列表版本"), text("selectionToken", "结果选集版本"), text("cursor", "光标行序号"), text("first", "起点行序号"), text("last", "终点行序号"),
@@ -79,7 +79,7 @@ func Feature() feature.Feature[Host] {
 				Needs: feature.NeedsPage, Uncovered: true, Admission: feature.AdmitResolved, Availability: feature.AvailableResult, State: feature.StateHistory, Result: feature.ResultSelection, Async: true,
 			}, selectMatches),
 			feature.NewCommand(feature.Definition{
-				ID: "search.columns", Title: "设置搜索列布局", Action: "layout", Parameters: feature.ColumnParameters("搜索"),
+				ID: "search.columns", Target: feature.TargetPolicy{Interrupt: feature.WithinPage}, Outcomes: feature.Publishes("search.columns.saved", "reading.presentation.applied"), Title: "设置搜索列布局", Action: "layout", Parameters: feature.ColumnParameters("搜索"),
 				Needs: feature.NeedsPage, Uncovered: true, Admission: feature.AdmitExplicitOwner, Availability: feature.AvailableBase, State: feature.StateTabLayout, Result: feature.ResultReading,
 			}, arrangeColumns),
 		},

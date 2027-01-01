@@ -67,14 +67,11 @@ func ExportSummary(path string) *feature.PanelSummary {
 
 // CloseAfter applies companion dismissals in their original order and
 // stops at the first failure on the invoking execution.
-func CloseAfter(commands, navigator bool, closePanel func(string) error) error {
-	if commands {
-		if err := closePanel("commands"); err != nil {
+func CloseAfter(destination feature.WindowHandoff, closePanel func(string) error) error {
+	for _, panel := range destination.Dismissals() {
+		if err := closePanel(panel); err != nil {
 			return err
 		}
-	}
-	if navigator {
-		return closePanel("command-library")
 	}
 	return nil
 }

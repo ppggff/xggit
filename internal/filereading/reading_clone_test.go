@@ -53,6 +53,12 @@ func TestFileReadingCopiesNeverAliasSourceSidesOrInstalledState(t *testing.T) {
 		}
 	}
 	check()
+	if _, err := m.PlanReaderChange("missing", readingcontrol.Request{Mode: "goto.apply", HasLine: true}, pose, DiffOptions{}); err == nil {
+		t.Fatal("missing side became a line draft")
+	}
+	if _, err := m.PlanReaderChange("source", readingcontrol.Request{Mode: "invalid"}, pose, DiffOptions{}); err == nil {
+		t.Fatal("unsupported control created a change")
+	}
 	for _, target := range []string{"source", "old", "new"} {
 		view, err := m.ReaderView(target, pose)
 		if err != nil {
@@ -66,6 +72,16 @@ func TestFileReadingCopiesNeverAliasSourceSidesOrInstalledState(t *testing.T) {
 			if (err == nil) != (line == "4") {
 				t.Fatal(target, line, err)
 			}
+			change, prepareErr := m.PlanReaderChange(target, req, pose, DiffOptions{})
+			from, _ := m.ReaderView(target, pose)
+			to, _ := m.ReaderView(target, after)
+			if prepareErr != nil || (change.ControlError == nil) != (err == nil) || !reflect.DeepEqual(change.Pose, after) || !reflect.DeepEqual(change.Before, from) || !reflect.DeepEqual(change.After, to) {
+				t.Fatal("transition differs from separate projections", target, line, prepareErr, change.ControlError)
+			}
+			spoilDetachedReading(change.Pose)
+			spoilDetachedReading(filebodyview.Reading{Code: change.Before.Reading})
+			spoilDetachedReading(filebodyview.Reading{Code: change.After.Reading})
+			check()
 			for _, other := range []string{"source", "old", "new"} {
 				if target != other && !reflect.DeepEqual(sideReading(after, other), sideReading(want, other)) {
 					t.Fatal("other side changed", target, other)

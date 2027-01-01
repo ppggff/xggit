@@ -174,6 +174,9 @@ func (a *App) installCatalogActivation(e *cmdexec.Execution, prepared historyrea
 	if !a.publishReadLifecycle(e, "repository.discovered", beforeRead, afterRead, func() {}) {
 		return cmdkernel.ErrClosed
 	}
+	if err := v.source.WriteStages().BeforeWrite(e); err != nil {
+		return err
+	}
 	found, err := v.source.Observed(e.Result.CommandID, catalog.Discovery(prepared.Repo))
 	if err != nil {
 		return failCatalogWrite(e, err)
@@ -230,17 +233,7 @@ func (a *App) coordinateCatalogActivation(e *cmdexec.Execution) {
 		return
 	}
 	if !v.ready {
-		for _, receipt := range e.Kernel.Result.Receipts {
-			for _, effect := range receipt.Effects {
-				if feature.LifecycleFact.In(effect.After) == nil || feature.LifecycleFact.In(effect.After).PageID != v.page.ID() {
-					continue
-				}
-				body := feature.BodyFact.In(effect.After)
-				if body != nil && body.Status == "ready" || effect.Kind == "tag.loaded" || effect.Kind == "page.restored" && (v.emptySearch || v.page.Kind() == pagekind.Todo) {
-					v.ready = true
-				}
-			}
-		}
+		v.ready = catalog.ReadingDelivered(v.page.ID(), v.page.Kind(), v.emptySearch, e.Kernel.Result.Receipts)
 	}
 	if v.ready && panelNavigationReady(v.page) {
 		if err := a.finishCatalogActivation(e); err != nil {
@@ -290,17 +283,18 @@ func (a *App) finishCatalogActivation(e *cmdexec.Execution) error {
 func (a *App) observeCatalogActivationSteering(current *cmdexec.Execution, receipt cmdkernel.Receipt) {
 	steered := false
 	for _, effect := range receipt.Effects {
-		if b, z := feature.WorkspaceFact.In(effect.Before), feature.WorkspaceFact.In(effect.After); b != nil && z != nil {
-			steered = steered || b.Active() != z.Active()
+		dest := feature.PublishedPage(effect)
+		if !dest.Steers {
 			continue
 		}
-		s, p := a.navigationEffectPage(feature.PublishedPage(effect).Address)
-		if s == nil || s != a.current() || p != s.current() || !a.navigationReadVisible(current) {
-			continue
-		}
-		switch effect.Kind {
-		case "history.selection.applied", "history.location.applied", "navigation.applied", "repository.worktree.applied", "page.created", "page.rebuilt", "page.body.ready", "repository.activated", "page.activated":
+		if dest.Workspace {
 			steered = true
+			break
+		}
+		s, p := a.navigationEffectPage(dest.Address)
+		if s != nil && s == a.current() && p == s.current() && a.navigationReadVisible(current) {
+			steered = true
+			break
 		}
 	}
 	if !steered {

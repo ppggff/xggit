@@ -72,35 +72,35 @@ func Feature() feature.Feature[Host] {
 		Parts: []feature.Part{feature.NewPart("AppSavedPage", restoreKept), feature.NewPart("AppPageInputs", RestoreInput)},
 		Commands: []feature.Command[Host]{
 			feature.NewCommand(feature.Definition{
-				ID: "files.filter", Title: "过滤文件路径", Action: "filter-files",
+				ID: "files.filter", Outcomes: feature.Publishes("files.filter.applied"), Title: "过滤文件路径", Action: "filter-files",
 				Parameters: parameters(feature.Parameter{Name: "query", Title: "文件路径过滤", Type: "string"}),
 				Needs:      feature.NeedsPage, Admission: feature.AdmitResolved, Availability: Available, State: feature.StateFileReading, Result: feature.ResultReading,
 			}, filter),
 			feature.NewCommand(feature.Definition{
-				ID: "files.scope", Title: "切换文件路径范围", Action: "search-files",
+				ID: "files.scope", Outcomes: feature.Publishes("files.filter.applied", "files.view.applied").Reads(), Title: "切换文件路径范围", Action: "search-files",
 				Parameters: parameters(
 					feature.Parameter{Name: "scope", Title: "文件路径范围", Type: "string", Required: true, Enum: []string{"loaded", "all"}},
 					feature.Parameter{Name: "query", Title: "文件路径过滤", Type: "string"}),
 				Needs: feature.NeedsPage, Admission: feature.AdmitResolved, Availability: Available, State: feature.StateFileReading, Result: feature.ResultReading, Async: true,
 			}, rescope),
 			feature.NewCommand(feature.Definition{
-				ID: "files.sort", Title: "设置文件排序", Action: "layout",
+				ID: "files.sort", Outcomes: feature.Publishes("files.view.applied"), Title: "设置文件排序", Action: "layout",
 				Parameters: parameters(
 					feature.Parameter{Name: "sort", Title: "排序方式", Type: "string", Enum: filelist.SortValues()},
 					feature.Parameter{Name: "foldersFirst", Title: "文件夹优先", Type: "boolean"}),
 				Needs: feature.NeedsPage, Admission: feature.AdmitResolved, Availability: Available, State: feature.StateFileReading, Result: feature.ResultReading,
 			}, reorder),
 			feature.NewCommand(feature.Definition{
-				ID: "files.layout", Title: "切换文件列表形态", Action: "layout",
+				ID: "files.layout", Outcomes: feature.Publishes("files.view.applied").Reads(), Title: "切换文件列表形态", Action: "layout",
 				Parameters: parameters(feature.Parameter{Name: "mode", Title: "文件列表形态", Type: "string", Required: true, Enum: []string{"tree", "list"}}),
 				Needs:      feature.NeedsPage, Admission: feature.AdmitResolved, Availability: Available, State: feature.StateFileReading, Result: feature.ResultReading, Async: true,
 			}, reshape),
 			feature.NewCommand(feature.Definition{
-				ID: "files.columns", Title: "设置文件列布局", Action: "layout", Parameters: feature.ColumnParameters("文件"),
+				ID: "files.columns", Target: feature.TargetPolicy{Interrupt: feature.WithinPage}, Outcomes: feature.Publishes("files.columns.saved", "reading.presentation.applied"), Title: "设置文件列布局", Action: "layout", Parameters: feature.ColumnParameters("文件"),
 				Needs: feature.NeedsPage, Uncovered: true, Admission: feature.AdmitExplicitOwner, Availability: feature.AvailableBase, State: feature.StateTabLayout, Result: feature.ResultReading,
 			}, arrangeColumns),
 			feature.NewCommand(feature.Definition{
-				ID: "tree.retry", Exports: feature.FileExports(), Title: "重试目录", Action: "retry-directory",
+				ID: "tree.retry", Outcomes: feature.Publishes("directory.metadata.loaded", "directory.metadata.failed", "directory.retry.requested").Reads(), Exports: feature.FileExports(), Title: "重试目录", Action: "retry-directory",
 				Parameters: []feature.Parameter{
 					{From: feature.FromPath, Name: "target", Title: "目录路径（省略则重试全部失败目录）", Type: "string"},
 					{Name: "repository", Title: "仓库 ID", Type: "string"}, {Name: "page", Title: "页面 ID", Type: "string"},

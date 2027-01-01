@@ -92,6 +92,9 @@ func (a *App) publishCatalogWrite(e *cmdexec.Execution) error {
 		commit, guard = task.Kernel.Commit, a.typedTaskGuard(e, task.Slot, task.Generation)
 	}
 	h := a.catalogHost()
+	if err := v.saving.WriteStages().BeforeWrite(e); err != nil {
+		return err
+	}
 	saved, err := v.saving.Save(h)
 	if err != nil {
 		return failCatalogWrite(e, err)

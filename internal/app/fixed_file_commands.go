@@ -310,11 +310,8 @@ func (a *App) coordinateFixedFileRestore(e *cmdexec.Execution) {
 	if !v.cachedPrimaryPublished && len(e.Kernel.Result.Receipts) > 0 {
 		last := e.Kernel.Result.Receipts[len(e.Kernel.Result.Receipts)-1]
 		for _, effect := range last.Effects {
-			if feature.LifecycleFact.In(effect.After) == nil || feature.LifecycleFact.In(effect.After).PageID != p.ID() || feature.BodyFact.In(effect.After) == nil {
-				continue
-			}
-			body := feature.BodyFact.In(effect.After)
-			if body.Status == "ready" && (body.Kind == "history" || body.Kind == "blame") {
+			result := feature.PublishedPage(effect)
+			if result.ReadingFor(p.ID()) && result.Ready && (result.BodyKind == "history" || result.BodyKind == "blame") {
 				v.cachedPrimaryPublished = true
 			}
 		}

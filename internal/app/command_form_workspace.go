@@ -24,7 +24,6 @@ func navigationForms(add addForm) {
 		return a.versions.State.Paths()
 	}
 
-	add("navigation.open", commandForm{opensNavigator: true, closesCommands: true})
 	add("navigation.input", commandForm{
 		defaults: func(a *App, id string, v map[string]string) {
 			navigator.InputDefaults(v, a.navigator.Query(), a.navigator.Category())

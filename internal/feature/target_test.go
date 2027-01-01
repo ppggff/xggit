@@ -64,6 +64,7 @@ func TestTargetPolicyAddressProvidersAndLifetime(t *testing.T) {
 
 func TestTargetDeclarationRejectsContradictoryProviders(t *testing.T) {
 	for _, d := range []Definition{
+		{Target: TargetPolicy{Interrupt: WithinPage + 1}},
 		{Target: TargetPolicy{Page: CurrentIfOmitted}},
 		{Target: TargetPolicy{Page: BoundPage, WhenPage: ByPageScope}},
 		{Target: TargetPolicy{WhenPage: ByPageScope}},

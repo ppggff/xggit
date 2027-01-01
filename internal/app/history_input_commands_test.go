@@ -149,7 +149,7 @@ func TestFileDialogWorkAndContinuationHaveNoGitAuthority(t *testing.T) {
 	a.prefs.GitExecutable = missing
 	ran := make(chan struct{})
 	observed := ""
-	a.fileTask(&a.chooseJob, "choose-repository", func(context.Context) (func(), error) {
+	a.localTask(&a.chooseJob, "choose-repository", func(context.Context) (func(), error) {
 		close(ran)
 		return func() {
 			if a.taskExecutor != nil || a.taskBinding != nil || a.taskSourceID != "" {

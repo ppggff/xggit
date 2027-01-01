@@ -2,6 +2,7 @@ package app
 
 import (
 	"encoding/json"
+	"fmt"
 	"reflect"
 	"testing"
 	"xggit/internal/feature"
@@ -300,5 +301,70 @@ func TestWorkspaceFormRetainsPageSelectionAndLateRepositoryChecks(t *testing.T) 
 	check("page.close", map[string]string{"repository": "gone"}, "")
 	if r := a.ExecuteUICommand(commandRequest("repo.close", `{"repository":"gone"}`)); r.Error == nil || a.current() != s || s.current() != q {
 		t.Fatal("the form's late check must not permit a stale target", r)
+	}
+}
+
+func TestActivityArrivalFollowsIndependentRestoreWithoutTakingItOver(t *testing.T) {
+	for _, mode := range []string{"success", "repository", "reopen", "leave", "return", "failure", "cancel"} {
+		t.Run(mode, func(t *testing.T) {
+			a, p, _ := readingFixture(t)
+			s := a.current()
+			panel := func(open bool) {
+				t.Helper()
+				if r := a.ExecuteUICommand(a.pageCommandRequest("activity.panel", fmt.Sprintf(`{"visible":%t}`, open))); r.Status != "completed" || a.activity.State.Open() != open {
+					t.Fatal("panel", r)
+				}
+			}
+			saved := capturePage(p)
+			cold := newPage(p.repo, "restored", "history")
+			saved.PageID = cold.ID()
+			cold.awaitRestore(&saved)
+			s.pages.Append(cold)
+			queue := fileSelectionQueue(a)
+			if mode == "failure" {
+				a.prefs.GitExecutable = "/missing/xggit/restore/git"
+			}
+			request := a.pageExportRequest("page.activate", cmdexec.Address{Page: cold.ID()})
+			if mode == "repository" {
+				r2 := *p.repo
+				r2.Path = t.TempDir()
+				r2.Common = r2.Path + "/.git"
+				other := &session{repo: &r2, pages: workspacenav.Of(newPage(&r2, "other", "history"))}
+				s.pages.Select(cold)
+				a.sessions = workspacenav.Of(other, s)
+				request = a.pageExportRequest("repo.activate", cmdexec.Address{Repository: s.repo.Identity()})
+			}
+			panel(true)
+			start := a.ExecuteUICommand(request)
+			if start.Status != "accepted" || a.current() != s || s.current() != cold || !a.activity.State.Open() || !cold.primaryJob.Busy || cold.primaryJob.Command != nil {
+				t.Fatal("activation did not wait independently", start.Status, start.Error)
+			}
+			switch mode {
+			case "reopen":
+				panel(false)
+				panel(true)
+			case "leave", "return":
+				// Keep the original panel. Even A-B-A revokes this visit.
+				s.pages.Select(p)
+				if mode == "return" {
+					s.pages.Select(cold)
+				}
+			case "cancel":
+				a.commands.Execution(start.RequestID).Kernel.Cancel("canceled", "stop waiting")
+			}
+			roots := a.commands.Len()
+			final := waitReadLifecycle(t, a, queue, start)
+			for cold.primaryJob.Busy || cold.detailJob.Busy || cold.fileJob.Busy {
+				fileSelectionApply(t, queue)
+			}
+			wantClosed := mode == "success" || mode == "repository"
+			closed := presentationFacts(final, "panel.closed")
+			if (mode != "cancel" && final.Status != "completed") || (mode == "cancel" && final.Status != "canceled") || a.activity.State.Open() == wantClosed || (len(closed) == 1) != wantClosed || len(closed) > 1 || len(presentationFacts(final, "page.restored")) != 0 || a.commands.Len() != roots || panelNavigationReady(cold) != (mode != "failure") {
+				t.Fatal("restore reassigned, premature or lost dismissal", final.Status, final.Error, a.activity.State.Open(), len(closed), cold.primaryJob.Err, panelNavigationReady(cold))
+			}
+			if wantClosed && final.Receipts[len(final.Receipts)-1].ExecutionID != start.RequestID {
+				t.Fatal("dismissal on foreign root")
+			}
+		})
 	}
 }

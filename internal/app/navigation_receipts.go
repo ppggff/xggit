@@ -65,7 +65,8 @@ func (a *App) consumeNavigationReceipt(e *cmdexec.Execution, r cmdkernel.Receipt
 		return
 	}
 	for _, f := range r.Effects {
-		s, p := a.navigationEffectPage(feature.PublishedPage(f).Address)
+		pageResult := feature.PublishedPage(f)
+		s, p := a.navigationEffectPage(pageResult.Address)
 		switch f.Kind {
 		case "reading.applied":
 			a.updateNavigationReading(n, s, p)
@@ -86,7 +87,7 @@ func (a *App) consumeNavigationReceipt(e *cmdexec.Execution, r cmdkernel.Receipt
 			Pair:            selection != nil && len(selection.chosen) == 2, TagLoaded: p.tagContent.Loaded(), History: hasHistory(p), ScopedRead: p.timeline.Len() > 0,
 			FixedFile: life != nil && life.fixedFile != nil, PassiveSource: life != nil && life.catalogSource != nil && !life.catalogSource.navigation,
 		}
-		delivery.Project(f, func(id string) bool { d, ok := findCommand(id); return ok && d.form.rebuildOnly }, func() bool { return p.fileBody.Loaded() || p.hasDiff() }, func(step navigator.Consequence) {
+		delivery.Project(f, pageResult, func(id string) bool { d, ok := findCommand(id); return ok && d.form.rebuildOnly }, func() bool { return p.fileBody.Loaded() || p.hasDiff() }, func(step navigator.Consequence) {
 			switch step {
 			case navigator.PushDestination:
 				a.projectTrail(n, s, p)

@@ -339,3 +339,33 @@ func TestFinishedProfileCommandLetsGo(t *testing.T) {
 		t.Error("kept", p.store, p.steps, len(h.engine.running))
 	}
 }
+
+func TestConnectionPreparationKeepsTheCurrentProfileAndWork(t *testing.T) {
+	h := withProfiles(t)
+	before := h.profiles()
+	for _, cmd := range []string{"connection.probe", "connection.configure"} {
+		if _, err := h.commands().Prepare(cmd, `{"target":"alpha","projectionToken":"stale"}`); err == nil || !strings.Contains(err.Error(), "状态已变化") {
+			t.Fatal(cmd, err)
+		}
+	}
+	if _, err := h.commands().Prepare("connection.configure", `{"target":"alpha","host":"other"}`); err == nil || !strings.Contains(err.Error(), "使用中的连接目标") {
+		t.Fatal("repointed a referenced profile", err)
+	}
+	// An online edit could both save the endpoint and change the draft.
+	// Removing just the draft permission must stop even the first probe.
+	h.catalog.open, h.catalog.shown = true, true
+	v, err := h.prepare("connection.configure", `{"name":"New","host":"gamma","projectionToken":"panel:"}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	e := h.start(t, "connection.configure", v)
+	e.Kernel.EffectContract = &cmdkernel.ResultContract{Effects: []string{"connection.configured", "connection.probed"}, TaskPolicies: []string{"read"}}
+	err = v.Apply(h, e)
+	e.Kernel.FinishBody(err)
+	if err == nil || !strings.Contains(err.Error(), "catalog.panel.changed") || h.catalog.fromWindow || len(featuretest.Effects(e)) != 0 {
+		t.Fatal("partial authority admitted a connection edit", err)
+	}
+	if after := h.profiles(); before.Revision != after.Revision || after.Connections["alpha"].Host != "alpha" || h.Waiting() != 0 || len(h.catalog.settled) != 0 {
+		t.Fatal("rejected change saved or started probing")
+	}
+}

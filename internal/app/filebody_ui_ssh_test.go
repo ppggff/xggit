@@ -58,6 +58,10 @@ func TestFileBodyUIRealSSHReadingArtifactFailureCancelAndSnapshot(t *testing.T) 
 	if got := bodyReaderViewForTest(t, p, "source").Cursor; got.Line != 119 || p.fileBodyReadingValue().Code.Y <= 0 {
 		t.Fatal("remote body navigation did not reach actual native viewport", got)
 	}
+	source := p
+	if source.timeline.Len() < 3 {
+		t.Fatal("need distinct artifact targets")
+	}
 	artifact := waitReadLifecycle(t, a, queue, a.ExecuteUICommand(a.pageExportRequest("artifact.open", tabExample{Kind: "diff"})))
 	p = s.current()
 	if artifact.Status != "completed" || !p.hasSource() || len(p.fileBody.Text()) == 0 {
@@ -66,14 +70,25 @@ func TestFileBodyUIRealSSHReadingArtifactFailureCancelAndSnapshot(t *testing.T) 
 	want := bytes.Clone(p.fileBody.Raw())
 	saved := capturePage(p)
 	f.remote(t, "printf fail > "+owned+"/mode")
-	failed := waitReadLifecycle(t, a, queue, a.ExecuteUICommand(a.pageExportRequest("artifact.open", tabExample{Kind: "diff"})))
-	if failed.Status == "completed" || len(presentationFacts(failed, "page.body.failed")) != 1 || s.current().hasSource() || !bytes.Equal(want, p.fileBody.Raw()) {
+	// Reopening the loaded comparison reuses its tab even while Git is
+	// unavailable. Exercise failure and cancellation on two new comparisons.
+	reused := waitReadLifecycle(t, a, queue, a.ExecuteUICommand(a.pageExportRequest("artifact.open", tabExample{Kind: "diff"})))
+	if reused.Status != "completed" || s.current() != p || len(reused.Tasks) != 0 || !bytes.Equal(want, p.fileBody.Raw()) {
+		t.Fatal("ready artifact did not reuse its original content", reused.Status, reused.Error)
+	}
+	themeRun(t, a, "page.activate", cmdexec.Address{Page: source.ID()})
+	failed := waitReadLifecycle(t, a, queue, a.ExecuteUICommand(a.pageExportRequest("artifact.open", tabExample{Kind: "diff", Target: source.timeline.ID(1)})))
+	failedPage := s.current()
+	if failedPage == source || failedPage == p || failedPage.Comparison().New != source.timeline.ID(1) || failed.Status != "failed" || len(presentationFacts(failed, "page.body.failed")) != 1 || failedPage.hasSource() || !bytes.Equal(want, p.fileBody.Raw()) {
 		t.Fatal("remote failure lost actual effect or retained body", failed.Status, failed.Error)
 	}
 	f.remote(t, "rm -f "+owned+"/ready\nprintf slow > "+owned+"/mode")
-	themeRun(t, a, "page.activate", cmdexec.Address{Page: p.ID()})
-	started := a.ExecuteUICommand(a.pageExportRequest("artifact.open", tabExample{Kind: "diff"}))
+	themeRun(t, a, "page.activate", cmdexec.Address{Page: source.ID()})
+	started := a.ExecuteUICommand(a.pageExportRequest("artifact.open", tabExample{Kind: "diff", Target: source.timeline.ID(2)}))
 	canceledPage := s.current()
+	if started.Status != "accepted" || canceledPage == source || canceledPage == p || canceledPage == failedPage || canceledPage.Comparison().New != source.timeline.ID(2) {
+		t.Fatal("second read did not own a new comparison", started.Status, started.Error)
+	}
 	deadline := time.Now().Add(12 * time.Second)
 	var pids []string
 	for time.Now().Before(deadline) {
@@ -88,7 +103,7 @@ func TestFileBodyUIRealSSHReadingArtifactFailureCancelAndSnapshot(t *testing.T) 
 	}
 	themeRun(t, a, "page.cancel", cmdexec.Empty{})
 	done := waitReadLifecycle(t, a, queue, started)
-	if done.Status == "completed" || canceledPage.fileJob.Busy || canceledPage.hasSource() || !bytes.Equal(want, p.fileBody.Raw()) {
+	if done.Status != "canceled" || canceledPage.fileJob.Busy || canceledPage.hasSource() || !bytes.Equal(want, p.fileBody.Raw()) {
 		t.Fatal("canceled remote body published late", done.Status, done.Error)
 	}
 	for _, pid := range pids {

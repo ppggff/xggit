@@ -193,8 +193,9 @@ var executionAnchors = map[string]bool{
 
 	"coordinatePanelClose": true,
 	"readerMount":          true, "bindReader": true, "pageReader": true, "readerStates": true,
-	"CommitGuard": true, "captureExecutionReceipts": true, "preparePanelCoordination": true, "coordinateCommittedPanels": true, "closeReplayedSearchRecords": true,
-	"editorPlan": true, "panelPlan": true, "resizePlan": true, "searchInputPlan": true, "resetTabPlan": true, "applyReadingPresentation": true, "resolvePanelClose": true, "applyAuxiliary": true, "publishAuxiliary": true,
+	"CommitGuard": true, "captureExecutionReceipts": true, "preparePanelCoordination": true, "coordinateCommittedPanels": true,
+	"observeActivityArrival": true, "awaitActivityArrival": true, "finishActivityArrival": true, "*activityArrival.current": true, "closeReplayedSearchRecords": true,
+	"editorPlan": true, "panelPlan": true, "resizePlan": true, "searchInputPlan": true, "resetTabPlan": true, "applyReadingPresentation": true, "resolvePanelClose": true, "applyAuxiliary": true, "applyWindowIntent": true, "publishWindowIntent": true, "publishAuxiliary": true,
 	"browseView": true, "browseFrame": true, "browseComponent": true, "consumeBrowseReport": true, "browseHost": true, "applyRepositoryOpen": true, "closeBrowser": true,
 	"captureReading": true, "restorePageReading": true, "restoreReadingPreview": true, "setFileIdentity": true, "installPreview": true,
 	"applyInputs": true,
@@ -214,7 +215,7 @@ var executionAnchors = map[string]bool{
 	"themeEditorView": true, "themeFrame": true, "consumeThemeReport": true, "cancelThemeFile": true, "themeHost": true, "themeList": true, "paint": true, "refreshTheme": true, "windowBackground": true,
 	"commandDisabled": true, "commandDisabledWith": true, "summaryDisabled": true, "draftFormState": true, "panelsHost.EditDraft": true,
 	"availabilityContext.disabled": true,
-	"taskWithOptions":              true, "gitTaskResources": true, "runTask": true, "fileTask": true, "completeTask": true, "typedTaskGuard": true,
+	"taskWithOptions":              true, "gitTaskResources": true, "runTask": true, "localTask": true, "completeTask": true, "typedTaskGuard": true,
 	"saving": true, "exportHost": true, "install": true,
 	"commandNeedsForm": true, "panelCommandArguments": true, "navigatorHost.Panel": true, "navigatorHost.Visit": true, "navigatorHost.CanStep": true, "versionsRepository.OpenFile": true,
 	"versionsView": true, "versionsFrame": true, "consumeVersions": true, "releaseVersions": true, "restoreVersions": true, "versionsHost": true,
@@ -1138,7 +1139,7 @@ func taskSettlementCapability(name string) bool {
 	return slices.Contains([]string{"runTask", "completeTask", "applyTaskResult", "ApplyTaskResult", "RunRead", "taskWithOptions", "taskNamedCancellationCleanup", "SettleCanceledTransaction"}, name)
 }
 func taskReadScheduler(rel, name string) bool {
-	return rel == "internal/app/file_selection_execution.go" && name == "BeginFile" || rel == "internal/app/external_pages.go" && name == "maintainExternalReads" || rel == pageReadFile && name == "start" || rel == "internal/app/app.go" && name == "fileTask" ||
+	return rel == "internal/app/file_selection_execution.go" && name == "BeginFile" || rel == "internal/app/external_pages.go" && name == "maintainExternalReads" || rel == pageReadFile && name == "start" || rel == "internal/app/app.go" && name == "localTask" ||
 		rel == "internal/app/repository_snapshot_read.go" && name == "readRepositorySnapshot" ||
 		rel == "internal/app/sidebar_reference_read.go" && name == "maintainSidebarReferenceReads" ||
 		rel == "internal/app/directory_derived_read.go" && name == "maintainDirectoryReads" ||
@@ -1166,7 +1167,7 @@ func taskSettlementOwner(rel, name, key, capability string) bool {
 		return (name == "ApplyTaskResult" || name == "TaskPolicyRejection") && capability == "SettleCanceledTransaction"
 	}
 	if rel == "internal/app/app.go" {
-		return slices.Contains([]string{"runTask", "taskWithOptions", "taskWithExecutor", "fileTask", "taskRepo"}, name)
+		return slices.Contains([]string{"runTask", "taskWithOptions", "taskWithExecutor", "localTask", "taskRepo"}, name)
 	}
 	if key == "internal/app/feature_work.go:*App.runWork" {
 		return true

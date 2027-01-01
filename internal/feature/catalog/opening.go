@@ -4,11 +4,13 @@ import (
 	"fmt"
 
 	"xggit/internal/cmdkernel"
+	"xggit/internal/feature"
 	"xggit/internal/repocatalog"
 	"xggit/internal/sourceaccess"
 )
 
 const ActivateCommand = "catalog.activate"
+const observedSource = "catalog.source.observed"
 
 // Route remembers how a source is reached, for what reads it. It ends once the
 // source, its profiles or the choice of its entry change.
@@ -68,6 +70,8 @@ func (v *Opening) Expected() string { return v.expected }
 // of the same repository.
 func (v *Opening) Reopen(path string) { v.location = path }
 
+func (*Opening) WriteStages() feature.EffectPlan { return openEntry }
+
 // Observed writes down what has been found where the source is. The source can
 // become one with another that turns out to be the same repository.
 func (v *Opening) Observed(command string, r Found) (Written, error) {
@@ -93,7 +97,7 @@ func (v *Opening) Observed(command string, r Found) (Written, error) {
 	}
 	w := Written{Wrote: changed, install: func(Host) { v.ref, v.key = ref, sourceaccess.Key(after, ref) }}
 	if changed {
-		w.Effects = []cmdkernel.Effect{{Kind: "catalog.source.observed", Before: sourceTarget(c, v.ref, command, "registered"), After: sourceTarget(after, ref, command, "observed")}}
+		w.Effects = []cmdkernel.Effect{{Kind: observedSource, Before: sourceTarget(c, v.ref, command, "registered"), After: sourceTarget(after, ref, command, "observed")}}
 	}
 	return w, nil
 }

@@ -182,6 +182,10 @@ func (m *Model) ReaderView(target string, pose filebodyview.Reading) (View, erro
 	if err != nil {
 		return View{}, err
 	}
+	return m.readerView(target, buffer, pose), nil
+}
+
+func (m *Model) readerView(target string, buffer *editor.Buffer, pose filebodyview.Reading) View {
 	index := 0 // source, old and new are distinct immutable buffers.
 	switch target {
 	case "old":
@@ -191,7 +195,7 @@ func (m *Model) ReaderView(target string, pose filebodyview.Reading) (View, erro
 	}
 	r := sideReading(pose, target)
 	if view, ok := plainReaderView(buffer, r, &m.find[index]); ok {
-		return view, nil
+		return view
 	}
 	state := &stdreader.State{State: editor.State{Buffer: buffer, ReadOnly: true}}
 	state.RestoreReading(r)
@@ -201,7 +205,27 @@ func (m *Model) ReaderView(target string, pose filebodyview.Reading) (View, erro
 		result.Matches, result.Current, result.FindError = m.find[index].Summary(control)
 	}
 	result.GoTo, result.HasGoTo = control.GoToTarget()
-	return result, nil
+	return result
+}
+
+// ReaderChange binds both observations to the immutable side that handled
+// the control. A rejected Go To can still change the editable line draft.
+type ReaderChange struct {
+	Before, After View
+	Pose          filebodyview.Reading
+	ControlError  error
+}
+
+func (m *Model) PlanReaderChange(target string, request readingcontrol.Request, pose filebodyview.Reading, options DiffOptions) (ReaderChange, error) {
+	buffer, err := m.buffer(target)
+	if err != nil {
+		return ReaderChange{}, err
+	}
+	next, err := m.planReader(target, buffer, request, pose, options)
+	if err != nil && !(request.Mode == "goto.apply" && request.HasLine) {
+		return ReaderChange{}, err
+	}
+	return ReaderChange{Before: m.readerView(target, buffer, pose), After: m.readerView(target, buffer, next), Pose: next, ControlError: err}, nil
 }
 
 func (m *Model) PlanReader(target string, request readingcontrol.Request, pose filebodyview.Reading, options DiffOptions) (filebodyview.Reading, error) {
@@ -209,9 +233,13 @@ func (m *Model) PlanReader(target string, request readingcontrol.Request, pose f
 	if err != nil {
 		return filebodyview.Reading{}, err
 	}
+	return m.planReader(target, buffer, request, pose, options)
+}
+
+func (m *Model) planReader(target string, buffer *editor.Buffer, request readingcontrol.Request, pose filebodyview.Reading, options DiffOptions) (filebodyview.Reading, error) {
 	state := &stdreader.State{State: editor.State{Buffer: buffer, ReadOnly: true}}
 	state.RestoreReading(sideReading(pose, target))
-	err = readingcontrol.Apply(state.ReadingControl(), state, request)
+	err := readingcontrol.Apply(state.ReadingControl(), state, request)
 	// The new snapshot replaces the entire active side. Leave its old
 	// values out of the copy of the untouched sides.
 	putSide(&pose, target, stdreader.ReadingState{})

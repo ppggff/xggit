@@ -69,6 +69,9 @@ func (a *App) acceptCatalogSource(e *cmdexec.Execution, prepared historyread.Rep
 	}) {
 		return cmdkernel.ErrClosed
 	}
+	if err := v.change.WriteStages().BeforeWrite(e); err != nil {
+		return err
+	}
 	ref, err := v.change.Observed(catalog.Discovery(prepared.Repo))
 	if err != nil {
 		return err

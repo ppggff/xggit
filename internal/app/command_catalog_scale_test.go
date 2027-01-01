@@ -74,7 +74,12 @@ func TestCommandSummaryMatchesEveryRegisteredDefinition(t *testing.T) {
 	for i := range commandObservationCount() {
 		d := commandDefinitionAt(i)
 		s := commandObservationDefinition(i)
-		if ids[i] != d.ID || s.ID != d.ID || s.Title != d.Title || s.navigationWords != d.navigationWords || s.handler != d.handler || s.availability != d.contract.availability || s.repository != d.repository || s.page != d.page || s.async != d.async {
+		binding := commandBinding(d.handler)
+		if !binding.Valid || formalCommandRoutes[d.handler].id != s.ID || s.query != binding.Query {
+			t.Fatal("summary does not describe registered route", d.ID)
+		}
+		if ids[i] != d.ID || s.ID != d.ID || s.Title != d.Title || s.navigationWords != d.navigationWords ||
+			s.availability != d.contract.availability || s.repository != d.repository || s.page != d.page || s.async != d.async || s.activityVisit != d.activityVisit {
 			t.Fatal("incomplete command summary", d.ID)
 		}
 		if a.summaryDisabled(s, commandInput{}) != a.commandDisabled(d) {

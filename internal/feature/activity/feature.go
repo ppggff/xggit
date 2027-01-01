@@ -9,16 +9,20 @@ import (
 )
 
 const panelCommand = "activity.panel"
+const statePanel feature.StateID = "activity-panel"
 
 func Feature() feature.Feature[Host] {
 	return feature.Feature[Host]{
-		Name:  "activity",
+		Name: "activity",
+		States: []feature.StateContract{{ID: string(statePanel), Owners: []string{"workspace", "current-run"}, Fields: []string{"activity.open"},
+			Default: "面板关闭，不影响活动动画", Save: "工作区 Panels.Activity 只保存面板可见性",
+			SaveFailure: "保留原工作区快照和当前可见状态", Restore: "安装可见性。新运行不沿用面板会话、待关闭请求和任务"}},
 		Parts: []feature.Part{feature.NewPart("AppSavedPanels", Restore)},
 		Commands: []feature.Command[Host]{
 			feature.NewCommand(feature.Definition{
-				ID: "activity.panel", Title: "活动与最近浏览", Action: "open-panel",
+				ID: "activity.panel", Outcomes: feature.Publishes("panel.changed").Closes("commands"), Title: "活动与最近浏览", Action: "open-panel",
 				Parameters: []feature.Parameter{{Name: "visible", Title: "显示", Type: "boolean", Required: true}},
-				Admission:  feature.AdmitResolved, Availability: feature.AvailableBase, State: feature.StateSettings, Result: feature.ResultAuxiliary,
+				Admission:  feature.AdmitResolved, Availability: feature.AvailableBase, State: statePanel, Result: feature.ResultAuxiliary,
 			}, preparePanel),
 		},
 	}

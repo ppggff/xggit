@@ -14,6 +14,9 @@ import (
 // New adapters may authorize or reject a request, but cannot own a second
 // comparison constructor, file list reader, or published path mapping.
 var readingEdges = map[string][]string{
+	"ui_command_execution.go:executeUICommand":                        {"AppliedAction", "awaitActivityArrival", "CompleteAction"},
+	"catalog_activation_commands.go:coordinateCatalogActivation":      {"ReadingDelivered", "panelNavigationReady", "finishCatalogActivation"},
+	"fixed_file_commands.go:coordinateFixedFileRestore":               {"PublishedPage", "ReadingFor", "primaryPageReady", "publishFixedFileNavigation"},
 	"catalog_activation_commands.go:observeCatalogActivationSteering": {"PublishedPage", "navigationEffectPage", "navigationReadVisible"},
 
 	"page_read.go:newPageRead":                                     {"liveOpenPageGuard"},
@@ -105,7 +108,8 @@ var readingEdges = map[string][]string{
 	"catalog_reload_commands.go:installCatalogReload":              {"catalogReloadTargetValid", "cloneCatalogPageReading", "EmptyOnRestore", "Install", "beginCatalogReloadReading"},
 	"catalog_reload_commands.go:settleCatalogReloads":              {"WaitingForTasks", "catalogReloadTargetValid", "panelNavigationReady", "Settle"},
 	"catalog/reload.go:Settle":                                     {"WaitingForTasks", "ReloadFinished"},
-	"catalog/reload.go:Observe":                                    {"Watching", "In"},
+	"catalog/reload.go:Observe":                                    {"Watching", "ReadingDelivered"},
+	"catalog/reload.go:ReadingDelivered":                           {"PublishedPage", "ReadingFor"},
 	"search/saved.go:EmptyOnRestore":                               {"ShouldRestore"},
 	"task_cancel_commands.go:commandJobRefs":                       {"SnapshotJobs", "scanCommandJobs", "TakeSnapshot"},
 	"task_cancel_commands.go:commandJobFor":                        {"FindSlot", "scanCommandJobs", "Match"},
@@ -296,7 +300,7 @@ var readingEdges = map[string][]string{
 	"navigator/reading_stop.go:Restored":                           {"Clone", "withReading"},
 	"navigation_receipts.go:prepareNavigationProjection":           {"Stop", "Same", "navigationSnapshot"},
 	"navigation_receipts.go:navigationSnapshot":                    {"currentVisit", "restoreSnapshot", "Captured", "visitReading"},
-	"navigator/delivery.go:Project":                                {"RebuildOnly", "Traits", "FixedRevision", "In"},
+	"navigator/delivery.go:Project":                                {"RebuildOnly", "Traits", "FixedRevision"},
 	"navigator/remember.go:ReadingCandidate":                       {"FixedRevision"},
 	"navigation_receipts.go:projectComparison":                     {"ComparisonPage", "projectRecentPage"},
 	"navigation_receipts.go:projectReadingRecent":                  {"ReadingCandidate", "projectRecent"},
@@ -577,11 +581,15 @@ var readingEdges = map[string][]string{
 	"panels/draft_view.go:Read":                                    {"Theme", "Local", "SSH", "Entry", "Profile", "draftForm"},
 	"panels/draft_view.go:draftForm":                               {"DraftToken", "Key", "Clone"},
 	"panels/draft_view.go:PrepareDraft":                            {"With", "DraftFact", "Set"},
-	"panel_coordination.go:preparePanelCoordination":               {"Admit", "observedWindows", "FollowReplay", "BindReplay", "historyOwnerGuard", "Attach", "Detach", "coordinateCommittedPanels"},
-	"panel_coordination.go:coordinateCommittedPanels":              {"Next", "DismissNavigator", "OpenedUtility", "DismissSettings", "DismissActivity", "PublishedPage", "navigationEffectPage", "panelNavigationReady", "ReplayReady", "closeReplayedSearchRecords", "coordinateToolbarUse"},
-	"panel_coordination.go:closeReplayedSearchRecords":             {"Match", "liveHistoryGuard", "Matches", "CloseAfterReplay", "CommitGuard"},
-	"toolbar_use.go:coordinateToolbarUse":                          {"CheckContext", "UseEffect", "Learn", "RequireEffects", "persistPrefs", "CommitGuard"},
-	"panels/follow.go:DismissActivity":                             {"navigationPanelCommand", "ready"},
+	"panel_coordination.go:preparePanelCoordination":               {"Admit", "observedWindows", "FollowReplay", "BindReplay", "historyOwnerGuard", "Attach", "Detach", "coordinateCommittedPanels", "finishActivityArrival"},
+	"panel_coordination.go:coordinateCommittedPanels":              {"Next", "DismissNavigator", "OpenedUtility", "DismissSettings", "observeActivityArrival", "PublishedPage", "ReplayReady", "closeReplayedSearchRecords", "coordinateToolbarUse"},
+	"panel_coordination.go:observeActivityArrival":                 {"navigationEffectPage", "foregroundPage", "navigationFocus"},
+	"panel_coordination.go:current":                                {"navigationFocus", "foregroundPage"},
+	"panel_coordination.go:awaitActivityArrival":                   {"current", "HasActivity", "readingJob", "readingCompletion", "localTask", "WaitForReader", "awaitActivityArrival"},
+	"panel_coordination.go:finishActivityArrival":                  {"current", "panelNavigationReady", "DismissActivity", "observedWindows", "coordinatePanelClose"},
+	"panel_coordination.go:closeReplayedSearchRecords":             {"Match", "liveHistoryGuard", "Matches", "CloseAfterReplay", "CommitRelated"},
+	"toolbar_use.go:coordinateToolbarUse":                          {"CheckContext", "UseEffect", "Learn", "RequireRelated", "persistPrefs", "CommitRelated"},
+	"panels/follow.go:DismissActivity":                             {"SameActivity"},
 	"settings/toolbar.go:UseEffect":                                {"OpenerOf", "In"},
 	"command_projection.go:projectCommandPanel":                    {"commandPanelObservation", "Describe", "Fill", "formDefinition", "panelCommandArguments", "projectCommandBody"},
 	"command_targets.go:operationTargets":                          {"Operands", "subjectVersion", "commandOwnerPage", "bindReport", "Find"},
@@ -816,7 +824,8 @@ var readingEdges = map[string][]string{
 	"navigator_recent.go:recentPageMatch":                   {"chooseReadingPage", "matchesReading", "MatchReader"},
 	"navigator_page_identity.go:recentPageIndex":            {"ReaderIndex", "Kind", "readingKey", "savedReaderLocation", "Len"},
 	"reading_reuse.go:sameReadingTarget":                    {"readingKey", "matchesReading", "SameReader", "ReusableFile", "Explicit"},
-	"reading_reuse.go:whenReadingReady":                     {"readingStillCurrent", "InspectReader", "WaitForReader", "AlsoObserve", "Matches"},
+	"reading_reuse.go:readingCompletion":                    {"AlsoObserve"},
+	"reading_reuse.go:whenReadingReady":                     {"readingStillCurrent", "InspectReader", "WaitForReader", "readingCompletion", "Matches"},
 	"pages/load.go:Prepare":                                 {"ListRequest", "Select", "FileRequest", "ResolveWorkingBase", "CheckReadHead", "ReadFixedEnds"},
 	"reading_load.go:installReadingLoad":                    {"installTarget", "installComparisonEnds", "installReadingList"},
 	"detail_read_result.go:prepareDetailRead":               {"ForTree", "PrepareList", "ExplicitCommits", "NeedsWholeTree", "SideRequest"},
@@ -884,6 +893,12 @@ var readingEdges = map[string][]string{
 func auditReadingFunc(name string, fn *ast.FuncDecl) []string {
 	key := name + ":" + fn.Name.Name
 	var bad []string
+	if key == "navigator/delivery.go:Project" {
+		body := nodePublicationText(fn.Body)
+		if !strings.Contains(body, "page.Delivery") || !strings.Contains(body, "page.BodyKind") || strings.Contains(body, "BodyFact.In") {
+			bad = append(bad, "navigation did not consume the shared page delivery")
+		}
+	}
 	if key == "sequence/arguments.go:Arguments" && !strings.Contains(nodePublicationText(fn.Body), "value, present := result.Outputs[binding.Field]") {
 		bad = append(bad, "step binding ignores field presence")
 	}
@@ -1210,6 +1225,12 @@ func TestReadingArchitectureRejectsBypasses(t *testing.T) {
 		{"cli_marks.go", `func submitCLIMark(){ExecuteUICommand();Result()}`},
 		{"cli/view.go", `func ContextPage(){Count();ID()}`},
 		{"automation_context.go", `func readAutomationContext(){CheckContext();ProjectContext()}`},
+		{"ui_command_execution.go", `func executeUICommand(){ AppliedAction();CompleteAction() }`},
+		{"catalog_activation_commands.go", `func coordinateCatalogActivation(){ panelNavigationReady();finishCatalogActivation() }`},
+		{"fixed_file_commands.go", `func coordinateFixedFileRestore(){ PublishedPage();primaryPageReady();publishFixedFileNavigation() }`},
+		{"catalog/reload.go", `func Observe(){ Watching();In() }`},
+		{"catalog/reload.go", `func ReadingDelivered(){ PublishedPage() }`},
+		{"navigator/delivery.go", `func Project(){ RebuildOnly();Traits();FixedRevision();BodyFact.In(f.After) }`},
 		{"catalog/reload.go", `func Settle(){WaitingForTasks()}`},
 		{"catalog/closure.go", `func ClosingEffects(){Closed();Activated()}`},
 		{"catalog_reload_commands.go", `func settleCatalogReloads(){WaitingForTasks();Settle()}`},
@@ -1357,6 +1378,11 @@ func TestReadingArchitectureRejectsBypasses(t *testing.T) {
 		{"panels/draft_view.go", `func draftForm(){Key();Clone()}`},
 		{"panel_coordination.go", `func coordinateCommittedPanels(){Next();DismissNavigator();DismissSettings();DismissActivity();coordinateToolbarUse()}`},
 		{"panels/follow.go", `func DismissActivity(){navigationPanelCommand()}`},
+		{"panel_coordination.go", `func observeActivityArrival(){navigationEffectPage();foregroundPage()}`},
+		{"panel_coordination.go", `func current(){foregroundPage()}`},
+		{"panel_coordination.go", `func current(){navigationFocus()}`},
+		{"panel_coordination.go", `func awaitActivityArrival(){HasActivity();readingJob();readingCompletion();localTask();WaitForReader();awaitActivityArrival()}`},
+		{"panel_coordination.go", `func finishActivityArrival(){foregroundPage();panelNavigationReady();DismissActivity();observedWindows();coordinatePanelClose()}`},
 		{"toolbar_use.go", `func coordinateToolbarUse(){Learn();persistPrefs();CommitGuard()}`},
 		{"settings_host.go", `func consumeSettingsReport(){Check();Fits();Order();UsesReport();ReportState();ReportVersion();bindReport();ExecuteUICommand()}`},
 		{"command_targets.go", `func operationTargets(){subjectVersion();commandOwnerPage();bindReport();Find()}`},
@@ -1492,6 +1518,7 @@ func TestReadingArchitectureRejectsBypasses(t *testing.T) {
 		{"navigator/reading.go", `func KeyForReading(){return saved}`},
 		{"reading_model.go", `func configureReading(){p.installTarget(t)}`},
 		{"reading_model.go", `func installTarget(){p.withTarget(t)}`},
+		{"reading_reuse.go", `func readingCompletion(){ready()}`},
 		{"reading_reuse.go", `func whenReadingReady(){ready()}`},
 		{"navigation.go", `func sameVisit(){ _ = a.Comparison == b.Comparison }`},
 		{"navigator/trail.go", `func Push(){ if a.Same(b){n.Replaced(i,b)} }`},

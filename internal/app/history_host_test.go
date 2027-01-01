@@ -112,6 +112,9 @@ func TestHistoryFrozenMenuCannotCopyFromLaterSelectionOrReplacement(t *testing.T
 			if len(tt.Menu()) == 0 {
 				t.Fatal("no actual original menu")
 			}
+			// The right click can start a detail read. Replacing the page
+			// must also reject its delayed delivery, not just the menu.
+			selection, pending := p.detailReadSlot().Root()
 			if replace {
 				next := newPage(p.repo, "replacement", "history")
 				next.timeline = next.timeline.WithCommits(p.timeline.Commits())
@@ -126,6 +129,12 @@ func TestHistoryFrozenMenuCannotCopyFromLaterSelectionOrReplacement(t *testing.T
 			}
 			if a.commands.Len() != roots || tt.Clipboard() != "" {
 				t.Fatal("original menu retargeted later owner/selection", a.error)
+			}
+			if pending {
+				r := wait(mustUICommandResult(t, a, selection.RequestID))
+				if r.Status != "canceled" || len(presentationFacts(r, "history.detail.ready")) != 0 || a.commands.Len() != roots || tt.Clipboard() != "" {
+					t.Fatal("retired selection affected the replacement", r.Status, r.Error)
+				}
 			}
 		})
 	}

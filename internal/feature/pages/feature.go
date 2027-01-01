@@ -23,7 +23,7 @@ func Feature() feature.Feature[Host] {
 		},
 		Commands: []feature.Command[Host]{
 			feature.NewCommand(feature.Definition{
-				ID: "worktree.activate", Sequence: feature.Standalone,
+				ID: "worktree.activate", Outcomes: feature.Publishes("repository.worktree.applied").And(feature.RestorePage()).ChangesRepository(), ActivityVisit: true, Sequence: feature.Standalone,
 				Title:        "切换工作区",
 				Action:       "switch-worktree",
 				Parameters:   []feature.Parameter{{Name: "path", Title: "工作区路径", Type: "string", Required: true}, {Name: "repository", Title: "仓库身份", Type: "string"}, {Name: "page", Title: "页面 ID", Type: "string"}},
@@ -37,7 +37,7 @@ func Feature() feature.Feature[Host] {
 				Result:       feature.ResultRepository,
 			}, activateWorktree),
 			feature.NewCommand(feature.Definition{
-				ID:           "code.search",
+				ID: "code.search", Outcomes: feature.Publishes("page.created", "search.context.target.applied").And(feature.PageRead()),
 				Title:        "搜索版本代码",
 				Action:       "search",
 				Parameters:   []feature.Parameter{{Name: "query", Title: "搜索内容", Type: "string", Required: true}, {Name: "regexp", Title: "正则表达式", Type: "boolean"}, {Name: "repository", Title: "仓库身份", Type: "string"}, {Name: "page", Title: "页面 ID", Type: "string", Required: true}},
@@ -51,7 +51,7 @@ func Feature() feature.Feature[Host] {
 				Result:       feature.ResultRepository,
 			}, findCode),
 			feature.NewCommand(feature.Definition{
-				ID:           "workspace.open",
+				ID: "workspace.open", Outcomes: feature.OpenPage(),
 				Title:        "查看未提交",
 				Action:       "open-working",
 				Parameters:   []feature.Parameter{{Name: "repository", Title: "仓库身份", Type: "string"}, {Name: "page", Title: "页面 ID", Type: "string", Required: true}},
@@ -65,7 +65,7 @@ func Feature() feature.Feature[Host] {
 				Result:       feature.ResultRepository,
 			}, working),
 			feature.NewCommand(feature.Definition{
-				ID:           "page.refresh",
+				ID: "page.refresh", Outcomes: feature.Publishes("page.refresh.deferred", "repository.installed", "repository.refreshed", feature.SSHServerSaved, "tag.loaded").And(feature.RestorePage()),
 				Title:        "刷新当前页",
 				Action:       "refresh",
 				Parameters:   []feature.Parameter{{Name: "repository", Title: "仓库身份", Type: "string"}, {Name: "page", Title: "页面 ID", Type: "string", Required: true}},
@@ -79,7 +79,7 @@ func Feature() feature.Feature[Host] {
 				Result:       feature.ResultRepository,
 			}, refresh),
 			feature.NewCommand(feature.Definition{
-				ID:           "page.query.retry",
+				ID: "page.query.retry", Outcomes: feature.Publishes("search.context.target.applied").And(feature.PageRead()),
 				Title:        "重试失败查询",
 				Action:       "retry-query",
 				Parameters:   []feature.Parameter{{Name: "repository", Title: "仓库身份", Type: "string"}, {Name: "page", Title: "页面 ID", Type: "string", Required: true}},
@@ -93,7 +93,7 @@ func Feature() feature.Feature[Host] {
 				Result:       feature.ResultRepository,
 			}, retry),
 			feature.NewCommand(feature.Definition{
-				ID:           "file.history",
+				ID: "file.history", Outcomes: feature.OpenPage(), ActivityVisit: true,
 				Title:        "文件历史",
 				Action:       "open-file",
 				Parameters:   []feature.Parameter{{From: feature.FromPath, Name: "path", Title: "文件路径", Type: "string"}, {From: feature.FromCommit, Name: "revision", Title: "提交版本", Type: "string"}, {Name: "repository", Title: "仓库身份", Type: "string"}, {Name: "page", Title: "页面 ID", Type: "string", Required: true}},
@@ -107,7 +107,7 @@ func Feature() feature.Feature[Host] {
 				Result:       feature.ResultRepository,
 			}, fileHistory),
 			feature.NewCommand(feature.Definition{
-				ID:           "file.blame",
+				ID: "file.blame", Outcomes: feature.OpenPage(), ActivityVisit: true,
 				Title:        "查看 Blame",
 				Action:       "open-file",
 				Parameters:   []feature.Parameter{{From: feature.FromPath, Name: "path", Title: "文件路径", Type: "string"}, {From: feature.FromCommit, Name: "revision", Title: "提交版本", Type: "string"}, {Name: "repository", Title: "仓库身份", Type: "string"}, {Name: "page", Title: "页面 ID", Type: "string", Required: true}},
@@ -121,7 +121,7 @@ func Feature() feature.Feature[Host] {
 				Result:       feature.ResultRepository,
 			}, fileBlame),
 			feature.NewCommand(feature.Definition{
-				ID:           "search.open",
+				ID: "search.open", Windows: feature.DismissCommandPanel, Outcomes: feature.Publishes("message.opened").And(feature.OpenPage()),
 				Title:        "打开搜索结果",
 				Action:       "open-file",
 				Parameters:   []feature.Parameter{{From: feature.FromPath, Name: "path", Title: "文件路径", Type: "string"}, {Name: "line", Title: "行号", Type: "string"}, {Name: "repository", Title: "仓库身份", Type: "string"}, {Name: "page", Title: "页面 ID", Type: "string", Required: true}},
@@ -135,7 +135,7 @@ func Feature() feature.Feature[Host] {
 				Result: feature.ResultRepository,
 			}, openMatch),
 			feature.NewCommand(feature.Definition{
-				ID:           "stash.open",
+				ID: "stash.open", Outcomes: feature.OpenPage(),
 				Title:        "查看 Stash",
 				Action:       "open-stash",
 				Parameters:   []feature.Parameter{{From: feature.FromCommit, Name: "target", Title: "Stash 引用或提交", Type: "string", Required: true}, {Name: "repository", Title: "仓库身份", Type: "string"}, {Name: "page", Title: "页面 ID", Type: "string", Required: true}},
@@ -149,7 +149,7 @@ func Feature() feature.Feature[Host] {
 				Result:       feature.ResultRepository,
 			}, openStash),
 			feature.NewCommand(feature.Definition{
-				ID:           "submodule.open",
+				ID: "submodule.open", Outcomes: feature.OpenPage(),
 				Title:        "查看子模块详情",
 				Action:       "open-submodule",
 				Parameters:   []feature.Parameter{{From: feature.FromPath, Name: "path", Title: "子模块路径", Type: "string", Required: true}, {From: feature.FromCommit, Name: "revision", Title: "提交版本", Type: "string"}, {Name: "repository", Title: "仓库身份", Type: "string"}, {Name: "page", Title: "页面 ID", Type: "string", Required: true}},
@@ -163,7 +163,7 @@ func Feature() feature.Feature[Host] {
 				Result:       feature.ResultRepository,
 			}, openSubmodule),
 			feature.NewCommand(feature.Definition{
-				ID:           "comparison.pin",
+				ID: "comparison.pin", Outcomes: feature.OpenPage(),
 				Title:        "固定比较",
 				Action:       "compare-commits",
 				Parameters:   []feature.Parameter{{Name: "repository", Title: "仓库身份", Type: "string"}, {Name: "page", Title: "页面 ID", Type: "string", Required: true}},
@@ -177,7 +177,7 @@ func Feature() feature.Feature[Host] {
 				Result:       feature.ResultRepository,
 			}, pinComparison),
 			feature.NewCommand(feature.Definition{
-				ID:           "artifact.open",
+				ID: "artifact.open", Outcomes: feature.OpenPage(),
 				Title:        "生成 Diff 或 Patch",
 				Action:       "open-file",
 				Parameters:   []feature.Parameter{{Name: "kind", Title: "产物类型", Type: "string", Required: true, Enum: []string{"diff", "patch"}}, {From: feature.FromCommit, Name: "target", Title: "已加载的提交 ID", Type: "string"}, {Name: "repository", Title: "仓库身份", Type: "string"}, {Name: "page", Title: "页面 ID", Type: "string", Required: true}},
@@ -191,7 +191,7 @@ func Feature() feature.Feature[Host] {
 				Result:       feature.ResultRepository,
 			}, openArtifact),
 			feature.NewCommand(feature.Definition{
-				ID:           "results.open",
+				ID: "results.open", Outcomes: feature.Publishes("page.created", "search.context.target.applied").And(feature.PageRead()),
 				Title:        "所选结果在新标签页打开",
 				Action:       "new-search-tab",
 				Parameters:   []feature.Parameter{{Name: "repository", Title: "仓库身份", Type: "string"}, {Name: "page", Title: "页面 ID", Type: "string", Required: true}},
@@ -205,7 +205,7 @@ func Feature() feature.Feature[Host] {
 				Result:       feature.ResultRepository,
 			}, openResults),
 			feature.NewCommand(feature.Definition{
-				ID:           "search.replay",
+				ID: "search.replay", Outcomes: feature.Publishes("page.created", "search.context.target.applied").And(feature.PageRead()).After("search-records", "panel.closed"),
 				Title:        "执行已保存搜索",
 				Action:       "replay-search",
 				Parameters:   []feature.Parameter{{Name: "target", Title: "搜索记录 ID", Type: "string", Required: true}, {Name: "repository", Title: "仓库身份", Type: "string"}, {Name: "page", Title: "页面 ID", Type: "string", Required: true}},

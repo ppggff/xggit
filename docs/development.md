@@ -118,9 +118,35 @@ python3 scripts/test-release-profile.py
 - 对依赖版本的操作，在该命令的 `Target.Subject` 中按准入参数选择。窗口在按下时取得目标，服务在实际修改或取样时再次核验。已保存组合在安装目录时通过 `commandschema.BindInputs` 把步骤字段映射回输入，观察时读取现场输入值。依赖上一步结果的字段等那一步真实完成后再绑定。
 - 对同一份数据分别走直接执行、表单选择和已保存组合。验证无关变化不丢操作，相关变化会拒绝旧操作，长任务等待后不重新选择对象。可先跑 `./scripts/go.sh test ./internal/commandschema ./internal/feature/{palette,sequence,clipboard} ./internal/automation` 和 `./scripts/go.sh test ./internal/app -run '^Test(ReportGestures|CollaborationNumbers|CommandMenu|CommandExecution|CommandPageDependencies|CommandReport|SequenceNavigation)'`。
 
+#### 增加跨功能命令
+
+先写一条真实调用，选中的对象要与前台对象不同。再让两个对象具有相同的显示名称，确认依靠的是原始身份。沿下面的顺序确定改动位置。
+
+| 需求 | 生产代码落点 | 要保留的对照 |
+| --- | --- | --- |
+| 用现有步骤组成操作 | 在命令库保存定义，引用明确步骤和字段 | 新建与复用、字段缺失、前台切换、未选对象的内容 |
+| 新增已有来源的复制格式 | 在 `feature/clipboard/kinds.go` 的 `declareKinds` 中声明来源。提交格式用 `commitKind` 同时指定所需数据和取值方法。菜单入口留在各自的展示位置 | 未载入目标、只含摘要、指定目标和默认目标的复制字节。读取摘要中已有的字段时任务数应为零 |
+| 增加消费已有结果的操作 | 在消费功能中定义参数、来源类型、准备和 `Outcomes`，将新 ID 放入 `feature.PublicOrder`。沿用已有宿主接口时无需增加宿主分支 | 错类型在编辑时指出，失效或跨仓来源在派发前拒绝。核对单步、组合、再次执行、撤销及重启 |
+| 需要新展示或持久状态 | 页面或窗口功能声明状态与结果，分别实现视图、查询和存档适配 | 新窗口会话不能继承旧点击。冷恢复只安装值，不重放原操作 |
+
+新增 ID 时优先追加到 `feature.PublicOrder` 末尾，保持已有 ID 的公开序位。菜单顺序在展示位置决定。若必须插入，逐项审查受影响的旧命令位置。补齐英文文案和受影响入口的人工审查，用 `./scripts/go.sh run ./scripts/command-contracts -write` 生成合同。录制差异还要检查目录计数、选项、禁用原因和被引用的实际 ID，不能只看差异行数。
+
+打开辅助窗口时，用 `Definition.Windows` 指定成功后可收起哪些命令窗口。声明会同时用于授权和执行。若同一命令既能打开页面又能显示窗口，应分开验证页面、窗口已就绪、窗口需补读、读取失败四种路径。
+
+`feature.Publishes` 声明本操作的直接结果。需要复用其他能力时按步骤组合已有计划。仅在真实需要时添加 `Reads` 或 `Transaction`。`Async` 说明调用条件是否需要窗口，两者分别检查。能替换文件、清空内容、启动进程或写配置的路径，应在外部动作前用同一计划的 `BeforeWrite` 或精确的 `RequireEffects` 检查承诺的所有阶段。正式提交继续核验实时对象。测试时删去最后一步的声明，断言未写盘、未提交、未启动外部动作。另用真实失败验证已经确认的前缀。
+
+同一动作能触发另一个窗口时，把显示与退场放在 `Windows` 或 `ActivityVisit`。跨功能发布使用具名来源。`After` 要求已有主提交，`Companion` 只能用于主操作无变化也允许发生的交接。核验错来源、提前交接、重复完成、晚到和同一面板重开。生成清单可在[实际效果、任务与通知](command-contracts.md#实际效果任务与通知)逐条核对。
+
+先跑所改功能的包测试，再选择相关的应用测试。跨功能合同或任务边界变化后按本文的完整回归和命令审查流程复查。
+
+```sh
+./scripts/go.sh test ./internal/feature ./internal/cmdkernel ./internal/feature/catalog ./internal/feature/panels
+./scripts/go.sh test ./internal/app -run '^Test(EveryCommandUsesExactResults|ActivityArrival|ExternalStagesRequire|RegisteredQueriesRemain|StepBinding|SequenceTerminalEvent)'
+```
+
 #### 让组合继续操作打开的页面
 
-打开与复用优先沿用已有的页面到达回执。新类型要在 `feature.PublishedPage` 说明结果是否交接后续目标。更新内容只报告归属，保留原有的交接。无需让各个调用方重新解释目标或读取事后的前台。验证同一份定义连续打开两次，核对步骤的页面输出、真正变化的页面和未选中页面。再加入后台更新、切页、关闭重开对照。
+打开与复用优先沿用已有的页面到达回执。新增一种结果时在 `feature.PublishedPage` 说明主体、交接、交付与就绪。新页面复用已有结果时沿用当前规则。恢复身份和交付内容可能分两次发生。若复用另一个执行的在途读，观察它登记的原任务，不再启动相同读取。无需让各个调用方重新解释目标或读取事后的前台。验证同一份定义连续打开两次，核对步骤的页面输出、真正变化的页面和未选中页面。再加入后台更新、切页、关闭重开对照。
 
 ```sh
 ./scripts/go.sh test ./internal/feature ./internal/feature/sequence ./internal/feature/navigator

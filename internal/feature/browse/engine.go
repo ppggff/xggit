@@ -234,7 +234,12 @@ func (c *Engine) HandOver(h Host, e *cmdexec.Execution, v Opening) error {
 	if err := c.Validate(h, v); err != nil {
 		return err
 	}
-	return c.commit(h.CommandWork().Answer(e), "panel.closed", c.State.closed(), listing{})
+	next := c.State.closed()
+	effect := cmdkernel.Effect{Kind: "panel.closed", Before: describe(c.State, c.listing), After: describe(next, listing{})}
+	return e.Kernel.CommitRelated("repository-browser", cmdkernel.Guard{}, cmdkernel.Guard{}, []cmdkernel.Effect{effect}, func() cmdkernel.StateToken {
+		c.State, c.listing = next, listing{}
+		return h.StateToken()
+	})
 }
 
 func port(cfg gitread.SSHConfig) string {

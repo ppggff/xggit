@@ -51,13 +51,21 @@ func commandRouteSource(r *Report, rel string, file *ast.File) {
 		for _, decl := range file.Decls {
 			if gen, ok := decl.(*ast.GenDecl); ok {
 				for _, spec := range gen.Specs {
-					if typ, ok := spec.(*ast.TypeSpec); ok && (typ.Name.Name == "ResultContract" || typ.Name.Name == "StateContract") {
+					if typ, ok := spec.(*ast.TypeSpec); ok && (typ.Name.Name == "ResultContract" || typ.Name.Name == "StateContract" || kernelSource(rel) && (typ.Name.Name == "Related" || typ.Name.Name == "ResultSpec")) {
 						contractShape(typ, issue)
 						// A named type could carry the same shape from another file.
 						ast.Inspect(typ.Type, func(n ast.Node) bool {
 							if field, ok := n.(*ast.Field); ok {
 								switch strings.TrimPrefix(nodePublicationText(field.Type), "[]") {
 								case "string", "bool", "int":
+								case "ResultContract":
+									if !kernelSource(rel) || typ.Name.Name != "ResultSpec" || nodePublicationText(field.Type) != "ResultContract" {
+										issue("unsafe result declaration")
+									}
+								case "Related":
+									if !kernelSource(rel) || typ.Name.Name != "ResultContract" || nodePublicationText(field.Type) != "[]Related" {
+										issue("nonlocal result authority")
+									}
 								default:
 									issue("state/result contract leaks mutable or callable shape")
 								}
@@ -80,7 +88,6 @@ func commandRouteSource(r *Report, rel string, file *ast.File) {
 		"commandAvailabilityProfiles": {"internal/app/command_availability.go", "internal/app/command_registry.go", "internal/app/command_contracts.go"},
 		"commandStateContracts":       {"internal/app/command_contracts.go"},
 		"commandResultContracts":      {"internal/app/command_contracts.go"},
-		"commandAncillaryEffects":     {"internal/app/command_contracts.go"},
 	}
 	constructors := []string{"newFileSelectionExecution", "beginUndoReplay", "beginTaskCancel", "beginAuxiliary", "newThemeImportExecution", "newHistorySelectionExecution", "newReaderExecution", "newSidebarInteractionExecution", "newHistoryLocationExecution", "newRepositoryPreferenceExecution", "newDirectoryExecution", "newClipboardExecution", "beginWorkspace", "newFilesViewExecution", "newReadLifecycleExecution"}
 	for _, decl := range file.Decls {
@@ -178,6 +185,11 @@ func commandRouteSource(r *Report, rel string, file *ast.File) {
 				if sel.Sel.Name == "formalRoute" && !registry && !execution {
 					issue("formal route escapes admitted invocation")
 				}
+				if sel.Sel.Name == "CommitRelated" || sel.Sel.Name == "RequireRelated" || sel.Sel.Name == "WithRelatedEffect" || sel.Sel.Name == "BeforeSuccess" {
+					if !relatedPublisher(rel, fn, sel.Sel.Name) {
+						issue("coordinator authority outside the registered publisher")
+					}
+				}
 				if sel.Sel.Name == "EffectContract" && !(execution && fn != nil && slices.Contains([]string{"ExecuteUICommand", "executeUICommand"}, fn.Name.Name)) && rel != "internal/cmdkernel/execution.go" && !(rel == "internal/app/app.go" && fn != nil && fn.Name.Name == "runTask") && !(rel == "internal/app/command_sequence_execution.go" && fn != nil && fn.Name.Name == "newSequenceFrame") {
 					issue("helper captures result contract authority")
 				}
@@ -214,7 +226,7 @@ func commandRouteSource(r *Report, rel string, file *ast.File) {
 				for _, spec := range gen.Specs {
 					v := spec.(*ast.ValueSpec)
 					for _, name := range v.Names {
-						expected := routes && name.Name == "formalCommandRoutes" || availability && name.Name == "commandAvailabilityProfiles" || hostContracts && slices.Contains([]string{"commandStateContracts", "commandResultContracts", "commandAncillaryEffects"}, name.Name)
+						expected := routes && name.Name == "formalCommandRoutes" || availability && name.Name == "commandAvailabilityProfiles" || hostContracts && slices.Contains([]string{"commandStateContracts", "commandResultContracts"}, name.Name)
 						if !expected {
 							issue("binding retains extra global authority")
 						}
@@ -248,8 +260,8 @@ func commandRouteSource(r *Report, rel string, file *ast.File) {
 						name = s.Sel.Name
 					}
 				}
-				pure := slices.Contains([]string{"commandschema.BuiltinID", "feature.ValidateState", "feature.ValidateResult", "commandResultContracts[c.result].AllowsAsync", "commandAvailabilityProfiles[c.availability].Validate"}, nodePublicationText(call.Fun))
-				if !pure && !slices.Contains([]string{"Errorf", "Kind", "Elem", "NumField", "Field", "Get", "Split", "Clone", "Contains", "HasSuffix", "HasPrefix", "TrimSuffix", "validEffectRule", "clone", "StateFieldExists", "string", "len", "append", "panic", "StateID", "TypeFor"}, name) {
+				pure := slices.Contains([]string{"commandschema.BuiltinID", "feature.ValidateState", "feature.ValidateResult", "declared.Result", "declared.Result(id, commandResultContracts[result]).Freeze", "c.publications.Snapshot", "c.effectiveResult", "r.Related", "commandAvailabilityProfiles[c.availability].Validate"}, nodePublicationText(call.Fun))
+				if !pure && !slices.Contains([]string{"Errorf", "Kind", "Elem", "NumField", "Field", "Get", "Split", "Clone", "Contains", "HasSuffix", "HasPrefix", "TrimSuffix", "bool", "clone", "StateFieldExists", "string", "len", "append", "panic", "StateID", "TypeFor"}, name) {
 					issue("metadata invokes non-observation helper")
 				}
 			}
@@ -330,7 +342,7 @@ func contractShape(typ *ast.TypeSpec, issue func(string)) {
 			if typ.Name.Name == "UICommandContract" && typ.Assign.IsValid() && v == typ.Type && nodePublicationText(v) == "feature.CommandContract" {
 				return true
 			}
-			leaks = !slices.Contains([]string{"feature.AvailabilityID", "feature.StateID", "feature.ResultID", "feature.StateContract", "cmdkernel.ResultContract"}, nodePublicationText(v))
+			leaks = !slices.Contains([]string{"feature.AvailabilityID", "feature.StateID", "feature.ResultID", "feature.StateContract", "cmdkernel.ResultContract", "cmdkernel.ResultSpec", "feature.EffectPlan"}, nodePublicationText(v))
 		}
 		if leaks {
 			issue("state/result contract leaks mutable or callable shape")
@@ -358,4 +370,24 @@ func commandIdentityOwner(rel string, fn *ast.FuncDecl, name string) bool {
 		return key == "ui_command_types.go:asUserIntent" || key == "ui_command_execution.go:executeUICommand"
 	}
 	return key == "command_domain_route.go:bindFeature" || key == "discussion_commands.go:discussionCommandHost" || key == "ui_command_execution.go:executeUICommand"
+}
+
+// Closures may run after the initiating action returned. They must still
+// publish on that execution, through the reviewed coordinator for the phase.
+func relatedPublisher(rel string, fn *ast.FuncDecl, member string) bool {
+	if fn == nil {
+		return false
+	}
+	owner := strings.TrimPrefix(rel, "internal/") + ":" + fn.Name.Name
+	switch member {
+	case "BeforeSuccess":
+		return owner == "app/panel_coordination.go:preparePanelCoordination" || owner == "cmdkernel/execution.go:finishIfReady" || owner == "cmdkernel/execution.go:Terminate"
+	case "WithRelatedEffect":
+		return owner == "feature/panels/follow.go:Result"
+	case "RequireRelated":
+		return owner == "app/toolbar_use.go:coordinateToolbarUse"
+	case "CommitRelated":
+		return slices.Contains([]string{"app/toolbar_use.go:coordinateToolbarUse", "app/auxiliary_commands.go:publishAuxiliary", "app/panel_coordination.go:closeReplayedSearchRecords", "feature/versions/engine.go:Follow", "feature/catalog/window.go:Apply", "feature/browse/engine.go:HandOver", "feature/logs/console.go:Apply"}, owner)
+	}
+	return false
 }

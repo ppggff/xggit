@@ -227,3 +227,31 @@ func TestSharedProfileExternalSavePreservesHiddenExecutionDraft(t *testing.T) {
 		})
 	}
 }
+
+// Saving an offline name does not contact an endpoint, but it can also
+// retire the draft the user just submitted from the management window.
+func TestSharedProfileConnectionDraftAndSelectionSettleWithWrite(t *testing.T) {
+	a, _, _ := sharedProfileFixture(t)
+	if err := a.catalog.Store().Update(a.catalog.Store().Revision(), nil, func(c *repocatalog.Catalog) error {
+		return c.PutConnection(repocatalog.ConnectionProfile{ID: "offline", Host: "must-not-connect", Name: "before"})
+	}); err != nil {
+		t.Fatal(err)
+	}
+	catalogRun(t, a, "catalog.open", map[string]any{})
+	catalogRun(t, a, "catalog.section", map[string]any{"mode": "connections"})
+	who := map[string]any{"kind": "connection", "target": "offline"}
+	catalogRun(t, a, "catalog.profile.select", who)
+	catalogRun(t, a, "catalog.profile.draft", map[string]any{"kind": "connection", "target": "offline", "name": "renamed"})
+	for _, tc := range []struct{ id, args, effect string }{
+		{"connection.configure", `{"target":"offline","name":"renamed"}`, "connection.configured"},
+		{"connection.remove", `{"target":"offline"}`, "connection.removed"},
+	} {
+		r := a.ExecuteUICommand(a.pageCommandRequest(tc.id, tc.args))
+		if r.Status != "completed" || len(r.Tasks) != 0 || len(presentationFacts(r, tc.effect)) != 1 || len(presentationFacts(r, "catalog.panel.changed")) != 1 {
+			t.Errorf("write lost a settlement %s %s %v tasks=%d receipts=%d", tc.id, r.Status, r.Error, len(r.Tasks), len(r.Receipts))
+		}
+	}
+	if _, ok := a.catalog.Store().Snapshot().Connections["offline"]; ok || shownCatalog(a).ProfileSelected == "connection/offline" {
+		t.Fatal("selection kept a removed target")
+	}
+}

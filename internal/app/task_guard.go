@@ -17,6 +17,9 @@ type guardedIntent interface {
 }
 
 func (a *App) typedTaskGuard(e *cmdexec.Execution, j *cmdexec.Slot, generation uint64) cmdkernel.Guard {
+	if v := workspaceOf(e); v != nil {
+		return a.liveHistoryGuard(v.owner, v.page)
+	}
 	if v := collaborationOf(e); v != nil {
 		return tasks.DiscussionGuard(j == v.page.sourceReadSlot(), generation, func() cmdkernel.Guard { return a.liveOpenPageGuard(v.owner, v.page) })
 	}

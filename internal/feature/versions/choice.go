@@ -24,10 +24,11 @@ type Choice struct {
 	Window         Summary
 }
 
-// Choose gives the file that is asked for, or the selected one.
-func (c *Engine) Choose(h Host, args OpenRequest) (*Choice, error) {
-	if err := c.admit(h, ActivateCommand, args.Token); err != nil {
-		return nil, err
+// resolveChoice returns the admitted owner with its requested or selected file.
+func (c *Engine) resolveChoice(h Host, args OpenRequest) (Repository, *Choice, error) {
+	owner, err := c.admit(h, ActivateCommand, args.Token)
+	if err != nil {
+		return nil, nil, err
 	}
 	name := c.State.selected
 	if args.Path != nil {
@@ -35,16 +36,16 @@ func (c *Engine) Choose(h Host, args OpenRequest) (*Choice, error) {
 	}
 	file, err := c.State.candidate(name, false)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	kind := c.State.kind
 	if args.Kind != "" {
 		kind = args.Kind
 	}
 	if !slices.Contains(kinds, kind) {
-		return nil, fmt.Errorf("文件跳转方式无效")
+		return nil, nil, fmt.Errorf("文件跳转方式无效")
 	}
-	return &Choice{c.State.source, c.State.revision, file.path, kind == asBlame, c.State.Summary()}, nil
+	return owner, &Choice{c.State.source, c.State.revision, file.path, kind == asBlame, c.State.Summary()}, nil
 }
 
 // Holds reports whether the window still shows what the file was chosen from.
@@ -73,13 +74,9 @@ func (c *Engine) Leave(h Host, v *Choice, owner cmdkernel.Owner, blame bool) (cm
 
 func activate(h Host, args OpenRequest) (feature.Intent[Host], error) {
 	engine := h.Versions()
-	choice, err := engine.Choose(h, args)
+	owner, choice, err := engine.resolveChoice(h, args)
 	if err != nil {
 		return nil, err
-	}
-	owner, ok := engine.current(h)
-	if !ok {
-		return nil, errChanged
 	}
 	return owner.OpenFile(args, choice)
 }

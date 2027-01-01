@@ -126,8 +126,14 @@ func (h *fakeHost) restart(token string) error {
 	if err != nil {
 		return err
 	}
-	h.task = &task{release: s.Release}
-	return v.Apply(h, nil)
+	k, err := cmdkernel.New(context.Background(), cmdkernel.Start{ExecutionID: "request", CommandID: "app.restart", Target: s.Target, Guard: s.Guard})
+	if err != nil {
+		return err
+	}
+	c := Feature().Commands[0].Definition().Outcomes.Result("app.restart", cmdkernel.ResultContract{})
+	k.EffectContract = &c
+	h.task = &task{release: func() { k.CancelCtx(); s.Release() }}
+	return v.Apply(h, cmdexec.New(cmdexec.Result{CommandID: "app.restart", RequestID: "request"}, k, v))
 }
 
 // quit closes the application as the event loop does.
@@ -330,5 +336,36 @@ func TestClosingWithoutARestart(t *testing.T) {
 	h.control.HandedOver()
 	if h.control.Pending() || h.service.launches != 0 {
 		t.Fatal("an ordinary quit restarted")
+	}
+}
+
+type unavailablePlanner struct{ *service }
+
+func (unavailablePlanner) Prepare(string) (appexec.Plan, error) {
+	return appexec.Plan{}, appexec.ErrRestartOwnerChanged
+}
+
+func TestRestartPreflightKeepsWindowAndCheckpoint(t *testing.T) {
+	h := fixture(t)
+	h.control.Allow(NewAuthority(unavailablePlanner{h.service}, h.loop))
+	if err := h.restart(""); !errors.Is(err, appexec.ErrRestartOwnerChanged) {
+		t.Fatal(err)
+	}
+	h.control.Allow(NewAuthority(h.service, h.loop))
+	target := filepath.Join(t.TempDir(), "owned.app")
+	if err := os.Mkdir(target, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	m, err := selfupdate.Open(target, h.env.StateDir, "test.xggit", "1.0.0", "darwin-test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	h.env.Update = Update{Manager: m}
+	m.Close()
+	if err := h.restart(""); err == nil || err.Error() != "原更新目标已变化，拒绝重启" {
+		t.Fatal("closed manager admitted", err)
+	}
+	if h.task != nil || h.control.Pending() || h.env.ResumeToken != "" || h.loop.quits != 0 || h.service.launches != 0 {
+		t.Fatal("unsuccessful preparation started restart work")
 	}
 }

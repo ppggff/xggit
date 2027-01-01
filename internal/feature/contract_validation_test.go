@@ -14,7 +14,7 @@ func TestCommandContractsValidateFieldsAndOwners(t *testing.T) {
 		Rows map[string][]*[1]row `json:"rows"`
 	}
 	model := reflect.TypeFor[snapshot]()
-	state := StateContract{Owners: []string{"application-settings", "repository", "page", "file", "current-run"}, Fields: []string{"rows.id"}, Default: "empty", Save: "no", SaveFailure: "keep", Restore: "install"}
+	state := StateContract{Owners: []string{"application-settings", "workspace", "repository", "page", "file", "current-run"}, Fields: []string{"rows.id"}, Default: "empty", Save: "no", SaveFailure: "keep", Restore: "install"}
 	if err := ValidateState(state, model); err != nil {
 		t.Fatal(err)
 	}
@@ -49,14 +49,29 @@ func TestStateContractFollowsFlatValueGroupsOnly(t *testing.T) {
 
 func TestResultContractsUseTheRegisteredRoute(t *testing.T) {
 	query := cmdkernel.ResultContract{Effects: []string{}, TaskPolicies: []string{}, Tasks: "none", Notification: "no"}
-	action := cmdkernel.ResultContract{Effects: []string{"layout.saved", "panel.*"}, TaskPolicies: []string{"sequence-barrier", "read", "transaction"}, Tasks: "read", Notification: "yes"}
+	action := cmdkernel.ResultContract{Effects: []string{"layout.saved", "panel.opened"}, TaskPolicies: []string{"read", "transaction"}, Tasks: "read", Notification: "yes"}
 	if ValidateResult(StateObservation, ResultObservation, query, true) != nil || ValidateResult(StateWorkspace, ResultAuxiliary, action, false) != nil {
 		t.Fatal("rejected registered route")
 	}
 	if ValidateResult(StateWorkspace, ResultObservation, query, true) == nil || ValidateResult(StateObservation, ResultObservation, action, false) == nil || ValidateResult(StateObservation, ResultObservation, action, true) == nil || ValidateResult(StateWorkspace, ResultAuxiliary, query, false) == nil {
 		t.Fatal("accepted query/action mismatch")
 	}
+	barrier := action
+	barrier.TaskPolicies = []string{"sequence-barrier"}
+	if ValidateResult(StateWorkspace, ResultSequence, barrier, false) != nil {
+		t.Fatal("separate barrier rejected")
+	}
+	for _, policies := range [][]string{{"sequence-barrier", "read"}, {"transaction", "transaction"}} {
+		barrier.TaskPolicies = policies
+		if ValidateResult(StateWorkspace, ResultSequence, barrier, false) == nil {
+			t.Fatal("ambiguous task policy", policies)
+		}
+	}
 	invalid := action
+	invalid.Effects = []string{"panel.*"}
+	if ValidateResult(StateWorkspace, ResultAuxiliary, invalid, false) == nil {
+		t.Fatal("wildcard restored")
+	}
 	invalid.Effects = []string{"panel..*"}
 	if ValidateResult(StateWorkspace, ResultAuxiliary, invalid, false) == nil {
 		t.Fatal(invalid)

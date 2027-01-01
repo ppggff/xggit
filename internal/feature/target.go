@@ -34,7 +34,18 @@ const (
 
 func (s Subject) Fixed(CommandInput) Subject { return s }
 
+// Interruption defines which in-flight operations a new command may
+// displace. Where a value is persisted never conveys that authority.
+type Interruption uint8
+
+const (
+	NormalInterruption Interruption = iota
+	WithinRepository
+	WithinPage
+)
+
 type TargetPolicy struct {
+	Interrupt                  Interruption
 	repositoryField, pageField bool // schema values, independent of contextual requirements
 	IntentKey                  string
 	Page                       PageUse
@@ -73,6 +84,9 @@ func (p TargetPolicy) ReadSelectors() bool {
 // Admission, gestures, forms and sequences then consult the same value.
 func (d Definition) TargetParameters() (TargetPolicy, []Parameter, bool, bool) {
 	t := d.Target
+	if t.Interrupt > WithinPage {
+		panic("invalid interruption scope: " + d.ID)
+	}
 	if t.Page == DefaultPage && t.WhenPage == nil && d.Needs == NeedsPage {
 		t.Page = NamedPage
 	}

@@ -213,7 +213,7 @@ func prepareServer(h Host, cfg gitread.SSHConfig) ([]cmdkernel.Effect, func(), e
 	target := func(v ServerSummary) cmdkernel.Target {
 		return cmdkernel.Target{Facts: cmdkernel.Facts{ServerFact.Of(&v)}}
 	}
-	return []cmdkernel.Effect{{Kind: "ssh.connection.saved", Before: target(before), After: target(after)}}, install, nil
+	return []cmdkernel.Effect{{Kind: feature.SSHServerSaved, Before: target(before), After: target(after)}}, install, nil
 }
 
 // Known lists remembered servers in a fixed order.

@@ -28,18 +28,39 @@ type cancel struct {
 	guard   cmdkernel.Guard
 }
 
-func prepareCancel(h Host, args CancelRequest) (feature.Intent[Host], error) {
-	if err := admit(h, CancelCommand, args.ProjectionToken); err != nil {
-		return nil, err
+// The availability check and preparation use the same cancellation target.
+// Only preparation keeps it. Apply checks the captured task again.
+func (u *Engine) cancellation(h Host) (*cancel, string) {
+	t := h.Text
+	root, ok := u.task.Root()
+	switch {
+	case !u.task.Busy || u.task.Cancel == nil:
+		return nil, t("当前没有可取消的更新任务")
+	case u.control.CancelRequested():
+		return nil, t("已请求取消，请等待更新事务结算")
+	case !ok:
+		return nil, t("缺少原更新执行及任务合同")
+	case u.completing():
+		return nil, t("正在校验并安装，请稍候…")
 	}
-	u := h.Updates()
-	if args.TaskToken != "" && args.TaskToken != u.TaskToken(h.Run()) {
-		return nil, fmt.Errorf("更新任务已变化，请重新查询")
-	}
-	root, _ := u.task.Root()
 	v, err := u.cancelable(h, root)
 	if err != nil {
+		return nil, t(err.Error())
+	}
+	return v, ""
+}
+
+func prepareCancel(h Host, args CancelRequest) (feature.Intent[Host], error) {
+	u := h.Updates()
+	v, reason := u.cancellation(h)
+	if reason != "" {
+		return nil, fmt.Errorf("%s", reason)
+	}
+	if err := checkProjection(h, args.ProjectionToken); err != nil {
 		return nil, err
+	}
+	if args.TaskToken != "" && args.TaskToken != u.TaskToken(h.Run()) {
+		return nil, fmt.Errorf("更新任务已变化，请重新查询")
 	}
 	return v, nil
 }

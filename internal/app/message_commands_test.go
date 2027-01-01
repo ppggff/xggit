@@ -109,6 +109,37 @@ func TestMessageOpenHistoryMenuAndCurrentRowSharePublication(t *testing.T) {
 	s.undoRun.cancel = nil
 }
 
+func TestMessageHandoffUsesTheInitiatingWindowPolicy(t *testing.T) {
+	a, _, p := selectionFixture(t, 2, 40)
+	p.timeline, p.State = p.timeline.WithRow(0), p.WithCommit(p.timeline.Commits()[0])
+	for _, tc := range []struct {
+		id             string
+		library, close bool
+	}{
+		{"search.open", true, false}, {"search.open", false, true},
+		{"message.open", true, true}, {"message.open", false, true},
+	} {
+		a.commandLibrary = a.commandLibrary.WithVisibility(tc.library, a.commandLibrary.Session())
+		a.commandPanel.State = a.commandPanel.WithVisibility(!tc.library, a.commandPanel.Session())
+		var input cmdexec.Payload = cmdexec.Empty{}
+		if tc.id == "message.open" {
+			input = tabExample{Target: p.timeline.ID(0)}
+		}
+		r := auxiliaryRun(t, a, tc.id, input)
+		wantClosed := 0
+		if tc.close {
+			wantClosed = 1
+		}
+		if r.Status != "completed" || a.messagePanel.Commit().OID != p.timeline.ID(0) || len(presentationFacts(r, "message.opened")) != 1 {
+			t.Fatal(tc, "message", r.Status, r.Error)
+		}
+		if a.commandPanel.Open() || a.commandLibrary.Open() != (tc.library && !tc.close) || len(presentationFacts(r, "panel.closed")) != wantClosed {
+			t.Fatal(tc, "source", a.commandPanel.Open(), a.commandLibrary.Open(), r.Receipts)
+		}
+		auxiliaryRun(t, a, "panel.close", panelExample{Panel: "message"})
+	}
+}
+
 func TestMessageOpenRecoveryKeepsSnapshotAndUnsubmittedCommand(t *testing.T) {
 	a, _, p := selectionFixture(t, 2, 40)
 	auxiliaryRun(t, a, "message.open", tabExample{Target: p.timeline.ID(1)})

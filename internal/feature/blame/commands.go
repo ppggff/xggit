@@ -160,9 +160,6 @@ func (v *selecting) Apply(h Host, e *cmdexec.Execution) error {
 	if !v.guard.Matches(guard) || now.Lines != v.page.Lines || now.Selection != v.page.Selection {
 		return errSelection
 	}
-	if v.row != now.State.Row() {
-		h.StopOpening()
-	}
 	kind := "blame.selection.applied"
 	if v.before == v.after {
 		if !v.reveal {
@@ -179,6 +176,9 @@ func (v *selecting) Apply(h Host, e *cmdexec.Execution) error {
 	}
 	if h.Commit(e, []cmdkernel.Effect{{Kind: kind, Before: target(&v.before), After: target(&v.after)}}, func() { h.SetState(next) }) != nil {
 		return fmt.Errorf("结果选择已失效")
+	}
+	if v.row != now.State.Row() {
+		h.StopOpening()
 	}
 	return nil
 }

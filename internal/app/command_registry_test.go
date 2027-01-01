@@ -10,7 +10,7 @@ import (
 )
 
 func registryTestDefinition() commandDefinition {
-	return commandDefinition{contract: contract(availableBase, stateSettingsDraft, feature.ResultAuxiliary), handler: feature.HandlerFor("repo.draft"), admission: feature.AdmitResolved, undo: undoNone, UICommandSpec: UICommandSpec{ID: "repo.draft", Title: "Registered", Parameters: []feature.Parameter{{Name: "fields", Title: "Fields", Type: "object[]", Fields: []feature.Parameter{{Name: "name", Title: "Name", Type: "string", Enum: []string{"one", "two"}}, {Name: "value", Title: "Value", Type: "string"}}}}}, action: "settings-draft"}
+	return commandDefinition{contract: contract(availableBase, stateSettingsDraft, feature.ResultAuxiliary, "repo.draft", feature.Publishes("repository.draft.applied")), handler: feature.HandlerFor("repo.draft"), admission: feature.AdmitResolved, undo: undoNone, UICommandSpec: UICommandSpec{ID: "repo.draft", Title: "Registered", Parameters: []feature.Parameter{{Name: "fields", Title: "Fields", Type: "object[]", Fields: []feature.Parameter{{Name: "name", Title: "Name", Type: "string", Enum: []string{"one", "two"}}, {Name: "value", Title: "Value", Type: "string"}}}}}, action: "settings-draft"}
 }
 func TestCommandRegistryRejectsMissingHandlerAndMalformedContracts(t *testing.T) {
 	for _, tc := range []struct {
@@ -21,6 +21,9 @@ func TestCommandRegistryRejectsMissingHandlerAndMalformedContracts(t *testing.T)
 		{"unknown-handler", func(d *commandDefinition) { d.handler = "unimplemented" }},
 		{"foreign-command", func(d *commandDefinition) { d.ID = "other.valid" }},
 		{"foreign-result", func(d *commandDefinition) { d.contract.result = feature.ResultReading }},
+		{"valid-result-of-another-handler", func(d *commandDefinition) {
+			d.contract = contract(availableBase, stateSettingsDraft, feature.ResultReading, d.ID, feature.PageRead())
+		}},
 		{"missing-target-contract", func(d *commandDefinition) { d.admission = "" }},
 		{"unknown-target-contract", func(d *commandDefinition) { d.admission = "unchecked" }},
 		{"missing-undo-contract", func(d *commandDefinition) { d.undo = "" }},

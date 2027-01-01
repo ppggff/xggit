@@ -21,6 +21,7 @@ type auxiliaryIntent struct {
 	panelOpen      *panelOpenIntent
 	before, after  cmdkernel.Target
 	kind           string
+	source         string
 	changed        bool
 	swap           func()
 	validate       func() error
@@ -71,17 +72,21 @@ func (a *App) panelAux(panel string) (*feature.PanelSummary, error) {
 	}
 	return v, nil
 }
-func (a *App) resolvePanelClose(args panels.CloseRequest) (*auxiliaryIntent, error) {
+func (a *App) resolvePanelClose(args panels.CloseRequest, companion bool) (*auxiliaryIntent, error) {
 	if a.closing {
 		return nil, fmt.Errorf("应用正在关闭")
 	}
 	switch args.Panel {
 	case "diagnostics":
 		h := a.logsHost()
-		change, err := logs.CloseConsole(h, args.ProjectionToken)
+		change, err := logs.CloseConsole(h, args.ProjectionToken, companion)
 		return panelStep[logs.Host](h, change, err)
 	case "catalog":
 		h := a.catalogHost()
+		if companion {
+			change, err := catalog.CloseAfterActivation(h)
+			return panelStep[catalog.Host](h, change, err)
+		}
 		change, err := catalog.Close(h, args.ProjectionToken)
 		return panelStep[catalog.Host](h, change, err)
 	}
@@ -101,6 +106,9 @@ func (a *App) resolvePanelClose(args panels.CloseRequest) (*auxiliaryIntent, err
 	}
 	after := plan.Next
 	v := &auxiliaryIntent{before: plan.Before, after: plan.After, kind: "panel.closed", changed: plan.Modified}
+	if companion {
+		v.source = args.Panel
+	}
 	v.swap = func() {
 		switch args.Panel {
 		case "activity":
@@ -162,14 +170,24 @@ func (a *App) applyAuxiliary(e *cmdexec.Execution) error {
 		return a.applyCatalogClosure(e, v.catalogClosure)
 	case v.panelOpen != nil:
 		return a.applyPanelOpen(e, v.panelOpen)
-	case v.messageRead != nil:
+	}
+	return a.applyWindowIntent(e, v)
+}
+
+// Both a direct opening and a search result may need the full commit.
+// The window policy belongs to their original command, even after a read.
+func (a *App) applyWindowIntent(e *cmdexec.Execution, v *auxiliaryIntent) error {
+	if v.messageRead != nil {
 		return a.loadMessageIntent(e, v)
 	}
+	return a.publishWindowIntent(e, v)
+}
+
+func (a *App) publishWindowIntent(e *cmdexec.Execution, v *auxiliaryIntent) error {
 	if err := a.publishAuxiliary(e, v); err != nil {
 		return err
 	}
-	form := commandFormFor(e.Result.CommandID)
-	return panels.CloseAfter(form.closesCommands, form.opensNavigator, func(panel string) error { return a.coordinatePanelClose(e, panel) })
+	return panels.CloseAfter(commandWindows(e.Result.CommandID), func(panel string) error { return a.coordinatePanelClose(e, panel) })
 }
 
 // Internal coordination contributes application effects to the existing
@@ -192,6 +210,15 @@ func (a *App) publishAuxiliary(e *cmdexec.Execution, v *auxiliaryIntent) error {
 	if !v.changed {
 		return nil
 	}
+	if v.source != "" {
+		if v.persist != nil {
+			return fmt.Errorf("窗口交接不能代替持久化命令")
+		}
+		return e.Kernel.CommitRelated(v.source, cmdkernel.Guard{}, cmdkernel.Guard{}, []cmdkernel.Effect{{Kind: v.kind, Before: v.before, After: v.after}}, func() cmdkernel.StateToken { v.swap(); return a.uiStateToken() })
+	}
+	if err := e.Kernel.RequireEffects(v.kind); err != nil {
+		return err
+	}
 	if v.persist != nil {
 		if err := v.persist(); err != nil {
 			return err
@@ -209,7 +236,7 @@ func applyStep(e *cmdexec.Execution, v *auxiliaryIntent) error {
 }
 
 func (a *App) coordinatePanelClose(e *cmdexec.Execution, panel string) error {
-	v, err := a.resolvePanelClose(panels.CloseRequest{Panel: panel})
+	v, err := a.resolvePanelClose(panels.CloseRequest{Panel: panel}, true)
 	if err == nil {
 		err = a.publishAuxiliary(e, v)
 	}

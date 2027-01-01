@@ -46,7 +46,7 @@ func checkCommandConsumers(r *Report, root string, packages []*appsource.Package
 				}
 				// Shared admission, handoff and activation read policy from a
 				// registered command even outside palette and sequence packages.
-				if !consumer && !slices.Contains([]string{"applyPanelOpen", "navigatorActivation", "executeUICommand", "applyAuxiliary", "navigatorCandidateIdentity", "lifecycleInvocation", "buildCommandAvailabilityProfiles"}, fn.Name.Name) {
+				if !consumer && !slices.Contains([]string{"applyPanelOpen", "navigatorActivation", "executeUICommand", "applyAuxiliary", "applyWindowIntent", "publishWindowIntent", "loadMessageIntent", "OpenMessage", "navigatorCandidateIdentity", "lifecycleInvocation", "buildCommandAvailabilityProfiles"}, fn.Name.Name) {
 					continue
 				}
 				if comparesCommand(pkg.Info, fn, ids) {

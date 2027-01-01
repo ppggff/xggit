@@ -149,17 +149,12 @@ func (a *App) applyClipboard(e *cmdexec.Execution) error {
 				e.Kernel.Cancel("superseded", "已有新的复制操作")
 				return nil
 			}
-			kind := feature.ClipboardFact.In(v.target).Kind
-			text := clipboard.CommitText(co, kind, a.short)
-			key := clipboard.TextKey(text)
-			if text == "" && kind != "message" {
-				return fmt.Errorf("复制内容为空")
+			done, err := clipboard.FinishCommit(*feature.ClipboardFact.In(v.target), v.expected, co)
+			if err != nil {
+				return err
 			}
-			if v.expected != "" && key != v.expected {
-				return fmt.Errorf("复制内容已变化，请重新查询")
-			}
-			v.text = text
-			feature.ClipboardFact.Set(&v.target, &feature.ClipboardSummary{Kind: kind, Target: co.OID, Bytes: len(text), Key: key})
+			v.text = done.Text
+			feature.ClipboardFact.Set(&v.target, &done.Summary)
 			return a.writeClipboardIntent(e)
 		})
 	}

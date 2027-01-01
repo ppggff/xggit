@@ -51,15 +51,28 @@ func auxiliaryPublicationSource(r *Report, rel string, file *ast.File) {
 		}
 		allowed := []string{"a.resolvePanelClose", "a.publishAuxiliary", "e.Fail", "err.Error"}
 		if fn.Name.Name == "publishAuxiliary" {
-			allowed = []string{"fmt.Errorf", "e.Kernel.Running", "applyStep", "v.validate", "v.persist", "e.Kernel.CommitGuard", "v.swap", "a.uiStateToken"}
+			allowed = []string{"fmt.Errorf", "e.Kernel.Running", "applyStep", "v.validate", "v.persist", "e.Kernel.RequireEffects", "e.Kernel.CommitGuard", "e.Kernel.CommitRelated", "v.swap", "a.uiStateToken"}
 		}
 		guardedSwap := map[*ast.CallExpr]bool{}
 		ast.Inspect(fn.Body, func(n ast.Node) bool {
 			call, ok := n.(*ast.CallExpr)
-			if !ok || nodePublicationText(call.Fun) != "e.Kernel.CommitGuard" || len(call.Args) != 4 {
+			if !ok {
 				return true
 			}
-			if body, ok := call.Args[3].(*ast.FuncLit); ok {
+			switch nodePublicationText(call.Fun) {
+			case "e.Kernel.CommitGuard":
+				if len(call.Args) != 4 {
+					return true
+				}
+			case "e.Kernel.CommitRelated":
+				if len(call.Args) != 5 || nodePublicationText(call.Args[0]) != "v.source" {
+					r.Violations = append(r.Violations, "auxiliary publication lacks the prepared source: "+rel)
+					return true
+				}
+			default:
+				return true
+			}
+			if body, ok := call.Args[len(call.Args)-1].(*ast.FuncLit); ok {
 				ast.Inspect(body, func(x ast.Node) bool {
 					if c, ok := x.(*ast.CallExpr); ok && nodePublicationText(c.Fun) == "v.swap" {
 						guardedSwap[c] = true
@@ -77,6 +90,9 @@ func auxiliaryPublicationSource(r *Report, rel string, file *ast.File) {
 				}
 			case *ast.CallExpr:
 				name := nodePublicationText(x.Fun)
+				if name == "a.resolvePanelClose" && (len(x.Args) != 2 || nodePublicationText(x.Args[1]) != "true" || nodePublicationText(x.Args[0]) != "panels.CloseRequest{Panel: panel}") {
+					r.Violations = append(r.Violations, "auxiliary publication loses the admitted panel source: "+rel)
+				}
 				if !slices.Contains(allowed, name) {
 					r.Violations = append(r.Violations, "auxiliary publication calls unbounded helper: "+rel+":"+name)
 				}

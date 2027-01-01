@@ -42,38 +42,38 @@ func Feature() feature.Feature[Host] {
 		Parts: []feature.Part{feature.NewPart("AppSavedVersionFiles", Restore)},
 		Commands: []feature.Command[Host]{
 			feature.NewCommand(feature.Definition{
-				ID: "navigation.files.open", Title: "选择版本文件…", Action: "version-files",
+				ID: "navigation.files.open", Outcomes: feature.Publishes("version-files.changed", "task.cancel.requested").Closes("navigator", "commands"), Title: "选择版本文件…", Action: "version-files",
 				Parameters: []feature.Parameter{text("revision", "版本草稿"), text("repository", "仓库"), text("worktree", "工作区"), token},
 				Needs:      feature.NeedsRepository, FrontOnly: true, Admission: feature.AdmitResolved, Availability: Available, State: StateID, Result: feature.ResultReading,
 			}, open),
 			feature.NewCommand(feature.Definition{
-				ID: "navigation.files.configure", Title: "编辑版本文件选项", Action: "version-files",
+				ID: "navigation.files.configure", Outcomes: feature.Publishes("task.cancel.requested", "version-files.changed"), Title: "编辑版本文件选项", Action: "version-files",
 				Parameters: []feature.Parameter{text("revision", "版本草稿"), {Name: "kind", Title: "文件跳转方式", Type: "string", Enum: kinds}, token},
 				Needs:      feature.NeedsRepository, FrontOnly: true, Admission: feature.AdmitResolved, Availability: Available, State: StateID, Result: feature.ResultReading,
 			}, configure),
 			feature.NewCommand(feature.Definition{
-				ID: "navigation.files.load", Exports: feature.PageExports(), Title: "加载版本文件候选", Action: "version-files", Parameters: []feature.Parameter{token},
+				ID: "navigation.files.load", Outcomes: feature.Publishes("version-files.loaded", "version-files.read.requested").Reads(), Exports: feature.PageExports(), Title: "加载版本文件候选", Action: "version-files", Parameters: []feature.Parameter{token},
 				Needs: feature.NeedsRepository, ApplicationControl: true, Admission: feature.AdmitExplicitOwner, Availability: Available, State: StateID, Result: feature.ResultReading, Async: true,
 			}, load),
 			feature.NewCommand(feature.Definition{
-				ID: "navigation.files.filter", Title: "筛选版本文件路径", Action: "version-files", Parameters: []feature.Parameter{text("query", "路径 fuzzy 查询"), token},
+				ID: "navigation.files.filter", Outcomes: feature.Publishes("version-files.changed"), Title: "筛选版本文件路径", Action: "version-files", Parameters: []feature.Parameter{text("query", "路径 fuzzy 查询"), token},
 				Needs: feature.NeedsRepository, FrontOnly: true, Admission: feature.AdmitResolved, Availability: Available, State: StateID, Result: feature.ResultReading,
 			}, filter),
 			feature.NewCommand(feature.Definition{
-				ID: "navigation.files.select", Title: "选择版本文件路径", Action: "version-files", Parameters: []feature.Parameter{path, token},
+				ID: "navigation.files.select", Outcomes: feature.Publishes("version-files.changed"), Title: "选择版本文件路径", Action: "version-files", Parameters: []feature.Parameter{path, token},
 				Needs: feature.NeedsRepository, FrontOnly: true, Admission: feature.AdmitResolved, Availability: Available, State: StateID, Result: feature.ResultReading,
 			}, selectFile),
 			feature.NewCommand(feature.Definition{
-				ID: "navigation.files.activate", Exports: feature.FileExports(), Title: "打开选中的版本文件", Action: "version-files",
+				ID: "navigation.files.activate", Outcomes: feature.Publishes("page.activated", "page.rebuilt", "version-files.activated").And(feature.RestorePage()).Closes("commands"), Exports: feature.FileExports(), Title: "打开选中的版本文件", Action: "version-files",
 				Parameters: []feature.Parameter{feature.From(text("path", "版本内完整文件路径"), feature.FromPath), {Name: "kind", Title: "文件跳转方式", Type: "string", Enum: kinds}, token},
 				Needs:      feature.NeedsRepository, Async: true, Candidate: true, Admission: feature.AdmitExplicitOwner, Availability: Available, State: StateID, Result: feature.ResultReading,
 			}, activate),
 			feature.NewCommand(feature.Definition{
-				ID: "navigation.files.cancel", Title: "取消版本文件查询", Action: "version-files", Parameters: []feature.Parameter{token},
+				ID: "navigation.files.cancel", Outcomes: feature.Publishes("task.cancel.requested", "version-files.changed"), Title: "取消版本文件查询", Action: "version-files", Parameters: []feature.Parameter{token},
 				Admission: feature.AdmitResolved, Availability: Available, State: StateID, Result: feature.ResultReading,
 			}, cancel),
 			feature.NewCommand(feature.Definition{
-				ID: "navigation.files.close", Title: "关闭版本文件选择", Action: "version-files", Parameters: []feature.Parameter{token},
+				ID: "navigation.files.close", Outcomes: feature.Publishes("task.cancel.requested", "version-files.changed"), Title: "关闭版本文件选择", Action: "version-files", Parameters: []feature.Parameter{token},
 				Admission: feature.AdmitResolved, Availability: Available, State: StateID, Result: feature.ResultReading,
 			}, closeWindow),
 		},

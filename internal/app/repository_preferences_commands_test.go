@@ -302,9 +302,10 @@ func TestRepositoryPreferenceBackgroundOwnerCandidatesAndGuards(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer e.Kernel.CancelCtx()
 	s.commandEpoch++
-	if prepared.apply(a, e) == nil || len(a.prefs.Stars[s.repo.Identity()]) != 2 {
+	failure := prepared.apply(a, e)
+	e.Kernel.FinishBody(failure)
+	if failure == nil || e.Kernel.Running() || len(e.Kernel.Result.Receipts) != 0 || len(a.prefs.Stars[s.repo.Identity()]) != 2 {
 		t.Fatal("stale source accepted")
 	}
 }

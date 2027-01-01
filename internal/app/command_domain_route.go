@@ -17,6 +17,9 @@ func readsInBackground(e *cmdexec.Execution) bool {
 	if v := undoOf(e); v != nil {
 		return v.reads
 	}
+	if v := workspaceOf(e); v != nil {
+		return v.change.Activates()
+	}
 	if v := collaborationOf(e); v != nil {
 		return v.page != nil && v.change.CanRead()
 	}
@@ -65,7 +68,12 @@ func (c featureCommand) command() commandDefinition {
 		panic("inconsistent composition declaration: " + c.ID)
 	}
 	target, params, repo, page := c.TargetParameters()
-	return commandDefinition{target: target, group: c.Group, bindingRule: c.BindingRule, exports: exports, handler: feature.HandlerFor(c.ID), pageForm: c.PageForm, argumentLimit: c.ArgumentLimit, contract: contract(c.Availability, c.State, c.Result), admission: c.Admission, undo: undo, async: c.Async, UICommandSpec: UICommandSpec{Participation: c.Sequence, StepOutputs: exports.Fields, ID: c.ID, Title: c.Title, Parameters: params}, repository: repo, page: page, action: c.Action}
+	outcomes := c.Outcomes.Closes(c.Windows.Dismissals()...)
+	if c.ActivityVisit {
+		outcomes = outcomes.After("activity", "panel.closed")
+	}
+	outcomes = toolbarEffects(c.ID, outcomes)
+	return commandDefinition{windows: c.Windows, activityVisit: c.ActivityVisit, target: target, group: c.Group, bindingRule: c.BindingRule, exports: exports, handler: feature.HandlerFor(c.ID), pageForm: c.PageForm, argumentLimit: c.ArgumentLimit, contract: contract(c.Availability, c.State, c.Result, c.ID, outcomes), admission: c.Admission, undo: undo, async: c.Async, UICommandSpec: UICommandSpec{Participation: c.Sequence, StepOutputs: exports.Fields, ID: c.ID, Title: c.Title, Parameters: params}, repository: repo, page: page, action: c.Action}
 }
 
 // bindFeature gives the feature's functions their host. The host is made for the

@@ -85,6 +85,9 @@ func TestClosingStopsOnlyItsOwnReading(t *testing.T) {
 	l.task = cmdexec.Slot{Busy: true, Seq: 4, OnResult: func(error) {
 		l.follow = cmdexec.Slot{Busy: true, Seq: 11, Cancel: func() { stopped++ }}
 	}}
+	if intent, err := CloseConsole(h, "stale", true); err == nil || intent != nil || !l.State.Shown() || !l.task.Busy || !l.follow.Busy || w.ctx.Err() != nil {
+		t.Fatal("stale dismissal disturbed active readers", err)
+	}
 	e := h.run(t, closeCommand, `{}`)
 	if l.State.Shown() || l.task.Busy || w.ctx.Err() == nil || l.watch != nil || len(h.kinds(e)) != 3 {
 		t.Fatal("the console was not closed", h.kinds(e))

@@ -30,7 +30,7 @@ type Window interface {
 type Page interface {
 	Number(kind, id string) (uint64, bool)
 	Commit(target string, allowParent bool) (gitread.Commit, bool)
-	Short(oid string) string
+	abbreviator
 	Markdown() (string, bool)
 	File() (path, revision string)
 	Metadata(kind, target string) (string, error)
@@ -53,7 +53,7 @@ func Feature() feature.Feature[Host] {
 		Name: "clipboard",
 		Commands: []feature.Command[Host]{
 			feature.NewCommand(feature.Definition{
-				ID: "clipboard.copy", Target: feature.TargetPolicy{WhenPage: NeedsPage, Subject: copySubject}, BindingRule: copySources, Exports: feature.FileExports(),
+				ID: "clipboard.copy", Outcomes: feature.Publishes("clipboard.written").Reads(), Target: feature.TargetPolicy{WhenPage: NeedsPage, Subject: copySubject}, BindingRule: copySources, Exports: feature.FileExports(),
 				Title:            "复制查看内容",
 				Action:           "copy",
 				Parameters:       []feature.Parameter{{Name: "scope", Title: "复制来源", Type: "string", Enum: []string{"page", "message-panel"}}, {Name: "kind", Title: "复制内容", Type: "string", Required: true, Enum: kindNames()}, {Name: "target", Title: "提交/条件/结果/记录身份", Type: "string", From: feature.FromCommit | feature.FromPath | feature.FromAction | feature.FromRequest}, {Name: "revision", Title: "预期内容摘要", Type: "string"}, {Name: "repository", Title: "仓库身份", Type: "string"}, {Name: "page", Title: "页面 ID", Type: "string"}},
@@ -84,23 +84,17 @@ func prepare(h Host, r Request) (feature.Intent[Host], error) {
 	}
 	return h.Stage(v)
 }
-func Resolve(h Host, r Request) (Value, error) {
+func Resolve(h Host, r Request) (v Value, err error) {
 	if h.Closing() || !h.Ready() {
 		return Value{}, fmt.Errorf("剪贴板窗口不可用")
 	}
-	var v Value
-	var err error
-	kind, target := r.Kind, r.Target
-	d := Describe(kind)
+	d, target := Describe(r.Kind), r.Target
 	if r.Scope == "message-panel" {
 		co, open := h.Window().Message()
 		if !open || co.OID == "" || target != "" && target != co.OID || !d.messagePanel() {
 			return Value{}, fmt.Errorf("提交信息面板已变化")
 		}
-		target, v.Text, v.Revision = co.OID, co.Message, co.OID
-		if kind == "hash" {
-			v.Text = target
-		}
+		target, v.Text, v.Revision = co.OID, d.format.text(commitValue{Commit: co}), co.OID
 	} else {
 		switch d.Source {
 		case UsageReport:
@@ -127,27 +121,38 @@ func Resolve(h Host, r Request) (Value, error) {
 			if e != nil {
 				return Value{}, e
 			}
-			v, target, err = r.fromPage(p, d)
-			if v.Pending.SummaryOnly {
-				return v, err
-			}
+			target, err = v.fromPage(r, p, d)
 		}
 	}
 	if err != nil {
 		return Value{}, err
 	}
-	if v.Text == "" && kind != "artifact" && kind != "message" && kind != "markdown-code" {
-		return Value{}, fmt.Errorf("复制内容为空")
+	if err := v.finish(&d, target, r.Target, r.Revision); err != nil {
+		return Value{}, err
 	}
-	if r.Target != "" && r.Target != target {
-		return Value{}, fmt.Errorf("复制目标已变化，请重新选择")
+	return v, nil
+}
+
+// Check the selected object and the expected contents before producing
+// the same receipt for an immediate read or a completed metadata request.
+func (v *Value) finish(d *Definition, target, requested, expected string) error {
+	if v.Text == "" && !v.Pending.SummaryOnly && !d.allowsEmpty() {
+		return fmt.Errorf("复制内容为空")
+	}
+	if requested != "" && requested != target {
+		return fmt.Errorf("复制目标已变化，请重新选择")
+	}
+	v.Summary = feature.ClipboardSummary{Kind: d.Kind, Target: target}
+	if v.Pending.SummaryOnly {
+		v.Expected = expected
+		return nil
 	}
 	key := TextKey(v.Text)
-	if r.Revision != "" && r.Revision != key {
-		return Value{}, fmt.Errorf("复制内容已变化，请重新查询")
+	if expected != "" && expected != key {
+		return fmt.Errorf("复制内容已变化，请重新查询")
 	}
-	v.Summary = feature.ClipboardSummary{Kind: kind, Target: target, Bytes: len(v.Text), Key: key}
-	return v, nil
+	v.Summary.Bytes, v.Summary.Key = len(v.Text), key
+	return nil
 }
 
 func copySubject(p feature.CommandInput) feature.Subject {

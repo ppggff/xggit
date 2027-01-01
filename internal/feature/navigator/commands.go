@@ -49,29 +49,29 @@ func Feature() feature.Feature[Host] {
 		},
 		Commands: []feature.Command[Host]{
 			feature.NewCommand(feature.Definition{
-				ID: "navigation.open", Title: "快速跳转", Action: "open-panel",
+				ID: "navigation.open", Windows: feature.ShowNavigator, Outcomes: feature.Publishes("panel.opened", "navigator.focus.requested"), Title: "快速跳转", Action: "open-panel",
 				Admission: feature.AdmitResolved, Availability: feature.AvailableBase, State: StateID, Result: feature.ResultAuxiliary,
 			}, prepareOpen),
 			feature.NewCommand(feature.Definition{
-				ID: "navigation.input", Title: "编辑快速跳转", Action: "navigator-input",
+				ID: "navigation.input", Outcomes: feature.Publishes("navigator.input.applied"), Title: "编辑快速跳转", Action: "navigator-input",
 				Parameters: []feature.Parameter{text("query", "跳转输入"), {Name: "category", Title: "跳转类型", Type: "string", Enum: CategoryIDs()}, token},
 				Admission:  feature.AdmitResolved, Availability: feature.AvailableBase, State: StateID, Result: feature.ResultAuxiliary,
 			}, prepareInput),
 			feature.NewCommand(feature.Definition{
-				ID: "navigation.select", Title: "选择跳转候选", Action: "navigator-select",
+				ID: "navigation.select", Outcomes: feature.Publishes("navigator.selection.applied"), Title: "选择跳转候选", Action: "navigator-select",
 				Parameters: []feature.Parameter{text("target", "跳转候选 ID"), {Name: "direction", Title: "移动方向", Type: "string", Enum: []string{"next", "previous"}}, token},
 				Admission:  feature.AdmitResolved, Availability: feature.AvailableBase, State: StateID, Result: feature.ResultAuxiliary,
 			}, prepareSelection),
 			feature.NewCommand(feature.Definition{
-				ID: "navigation.back", Target: feature.TargetPolicy{Page: feature.NoPageAddress}, Title: "后退", Action: "navigate-history", Needs: feature.NeedsPage, Async: true, Candidate: true,
+				ID: "navigation.back", Outcomes: feature.Publishes("navigation.applied").And(feature.RestorePage()), Target: feature.TargetPolicy{Page: feature.NoPageAddress}, Title: "后退", Action: "navigate-history", Needs: feature.NeedsPage, Async: true, Candidate: true,
 				Admission: feature.AdmitExplicitOwner, Availability: back, State: feature.StateWorkspace, Result: feature.ResultRepository,
 			}, prepareBack),
 			feature.NewCommand(feature.Definition{
-				ID: "navigation.forward", Target: feature.TargetPolicy{Page: feature.NoPageAddress}, Title: "前进", Action: "navigate-history", Needs: feature.NeedsPage, Async: true, Candidate: true,
+				ID: "navigation.forward", Outcomes: feature.Publishes("navigation.applied").And(feature.RestorePage()), Target: feature.TargetPolicy{Page: feature.NoPageAddress}, Title: "前进", Action: "navigate-history", Needs: feature.NeedsPage, Async: true, Candidate: true,
 				Admission: feature.AdmitExplicitOwner, Availability: forward, State: feature.StateWorkspace, Result: feature.ResultRepository,
 			}, prepareForward),
 			feature.NewCommand(feature.Definition{
-				ID: "navigation.recent.open", Target: feature.TargetPolicy{Page: feature.NoPageAddress}, Sequence: feature.Standalone, Exports: feature.FileExports(), Title: "重新打开最近页面", Action: "open-file", Needs: feature.NeedsRepository, FrontOnly: true, Async: true, Candidate: true,
+				ID: "navigation.recent.open", Outcomes: feature.Publishes("page.activated", "page.rebuilt").And(feature.RestorePage()), ActivityVisit: true, Target: feature.TargetPolicy{Page: feature.NoPageAddress}, Sequence: feature.Standalone, Exports: feature.FileExports(), Title: "重新打开最近页面", Action: "open-file", Needs: feature.NeedsRepository, FrontOnly: true, Async: true, Candidate: true,
 				Admission: feature.AdmitExplicitOwner, Availability: feature.AvailableBase, State: feature.StateWorkspace, Result: feature.ResultRepository,
 				Parameters: []feature.Parameter{{Name: "target", Title: "最近页面 ID", Type: "string", Required: true}, text("repository", "仓库身份")},
 			}, prepareRecent),

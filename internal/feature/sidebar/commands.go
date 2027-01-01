@@ -30,7 +30,7 @@ type Expand struct {
 
 func navigationCommand() feature.Command[Host] {
 	return feature.NewCommand(feature.Definition{
-		ID: "sidebar.navigate", Target: feature.TargetPolicy{Page: feature.NamedPage}, Exports: feature.HistoryExports(), Title: "侧栏键盘导航", Action: "focus",
+		ID: "sidebar.navigate", Outcomes: feature.Publishes("sidebar.cursor.applied", "sidebar.expansion.applied").And(feature.OpenPage(), feature.OpenTag(), feature.LocateCommit()), ActivityVisit: true, Target: feature.TargetPolicy{Page: feature.NamedPage}, Exports: feature.HistoryExports(), Title: "侧栏键盘导航", Action: "focus",
 		Parameters: []feature.Parameter{
 			{Name: "direction", Title: "导航方式", Type: "string", Required: true, Enum: []string{"next", "previous", "open", "close", "activate"}},
 			{Name: "target", Title: "侧栏条目 ID", Type: "string"},
@@ -45,7 +45,7 @@ func navigationCommand() feature.Command[Host] {
 
 func expansionCommand() feature.Command[Host] {
 	return feature.NewCommand(feature.Definition{
-		ID: "tree.expand", Target: feature.TargetPolicy{Page: feature.NamedPage}, Exports: feature.FileExports(), Title: "展开或折叠目录", Action: "layout",
+		ID: "tree.expand", Outcomes: feature.Publishes("directory.expansion.applied", "directory.metadata.failed", "directory.metadata.loaded", "sidebar.cursor.applied", "sidebar.expansion.applied").Reads(), Target: feature.TargetPolicy{Page: feature.NamedPage}, Exports: feature.FileExports(), Title: "展开或折叠目录", Action: "layout",
 		Parameters: []feature.Parameter{
 			{Name: "tree", Title: "目录区域", Type: "string", Required: true, Enum: []string{"sidebar", "files"}},
 			{Name: "expanded", Title: "展开", Type: "boolean"},

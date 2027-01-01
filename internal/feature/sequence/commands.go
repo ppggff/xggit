@@ -21,10 +21,14 @@ type target struct {
 
 func Feature() feature.Feature[Host] {
 	param := feature.Parameter{From: feature.FromRequest, Name: "target", Title: "组合执行 ID", Type: "string", Required: true}
-	return feature.Feature[Host]{Name: "sequence", Commands: []feature.Command[Host]{
-		feature.NewCommand(feature.Definition{ID: "commands.sequence.cancel", Target: feature.TargetPolicy{Subject: feature.SequenceRun.Fixed}, Sequence: feature.Standalone, Title: "取消组合运行", Action: "command-sequence", PageForm: true, Admission: feature.AdmitResolved, Availability: feature.AvailableBase, State: feature.StateCommandPanel, Result: feature.ResultDefinitions, Parameters: []feature.Parameter{param}}, cancel),
-		feature.NewQuery(feature.Definition{ID: "commands.sequence.result", Title: "查询组合运行", Action: "command-sequence", PageForm: true, Admission: feature.AdmitForeground, Availability: feature.AvailableObservation, Parameters: []feature.Parameter{param}}, result),
-	}}
+	return feature.Feature[Host]{Name: "sequence",
+		States: []feature.StateContract{{ID: string(feature.StateSequence), Owners: []string{"current-run", "workspace"}, Fields: []string{"commandSequences.live", "commandSequences.runs"},
+			Default: "没有运行或历史", Save: "工作区只保存最近十条有界摘要，运行句柄和取消权限不落盘",
+			SaveFailure: "保留旧快照和真实完成的步骤", Restore: "只读安装历史。未结束的运行与步骤标为中断，不续跑或重放"}},
+		Commands: []feature.Command[Host]{
+			feature.NewCommand(feature.Definition{ID: "commands.sequence.cancel", Outcomes: feature.Publishes("sequence.cancel.requested"), Target: feature.TargetPolicy{Subject: feature.SequenceRun.Fixed}, Sequence: feature.Standalone, Title: "取消组合运行", Action: "command-sequence", PageForm: true, Admission: feature.AdmitResolved, Availability: feature.AvailableBase, State: feature.StateSequence, Result: feature.ResultDefinitions, Parameters: []feature.Parameter{param}}, cancel),
+			feature.NewQuery(feature.Definition{ID: "commands.sequence.result", Title: "查询组合运行", Action: "command-sequence", PageForm: true, Admission: feature.AdmitForeground, Availability: feature.AvailableObservation, Parameters: []feature.Parameter{param}}, result),
+		}}
 }
 
 func result(h Host, v target) (any, *cmdkernel.Error) {

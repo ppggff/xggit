@@ -72,6 +72,10 @@ func TestUpdateRecoveryPublishesOriginalRetainedToolAndRequest(t *testing.T) {
 	if called.Load() != 0 {
 		t.Fatal("query launched reveal")
 	}
+	denied := withoutCommandEffect(t, a, "updates.recovery.reveal", `{}`, "update.recovery.reveal.accepted")
+	if denied.Status != "failed" || called.Load() != 0 || len(denied.Tasks) != 0 || len(denied.Receipts) != 0 || a.updates.RevealTask().Busy {
+		t.Fatal("reveal started without its acknowledgement", denied.Status, denied.Error)
+	}
 	r := a.ExecuteUICommand(UICommandRequest{Version: 1, ID: "updates.recovery.reveal", Arguments: cmdexec.EncodeArgs(actionExample{ProjectionToken: before.Token})})
 	if r.Status != "accepted" || !a.updates.Summary(a.updatesHost()).RecoveryRevealing || a.updates.RevealTask().Binding != nil || a.updates.Task().Busy {
 		t.Fatal("reveal did not use independent app task", r)

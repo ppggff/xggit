@@ -130,6 +130,12 @@ func managedUpdateCommandFixture(t *testing.T) (*App, *selfupdate.Manager, chan 
 
 func TestUpdateInstallManagedFixtureHasRealSignedOwnedTarget(t *testing.T) {
 	a, m, _, _ := managedUpdateCommandFixture(t)
+	// Losing the ability to settle a transaction must stop even its
+	// checkpoint and installer start. Never touch a daily bundle.
+	denied := withoutCommandEffect(t, a, "updates.install", `{}`, "update.transaction.settled")
+	if denied.Status != "failed" || len(denied.Receipts) != 0 || len(denied.Tasks) != 0 || a.updates.Task().Busy || a.updates.State.Installing() {
+		t.Fatal("installer started before all required stages were admitted", denied.Status, denied.Error)
+	}
 	if err := selfupdate.VerifyBundle(t.Context(), m.Metadata().Target, m.Metadata().Identity, "1.0.0", m.Metadata().Architecture); err != nil {
 		t.Fatal(err)
 	}
@@ -704,7 +710,9 @@ func TestUpdateInstallFencesItsSlotAndDownload(t *testing.T) {
 	other := transaction
 	other.ID = "other"
 	setUpdateTransaction(a, other)
-	if err := p.apply(a, cancel); err == nil || updateControl(a).CancelRequested() {
+	failed := p.apply(a, cancel)
+	cancel.Kernel.FinishBody(failed)
+	if failed == nil || cancel.Kernel.Running() || len(cancel.Kernel.Result.Receipts) != 0 || updateControl(a).CancelRequested() {
 		t.Fatal("cancellation outlived its installation's target")
 	}
 	setUpdateTransaction(a, transaction)
@@ -729,7 +737,9 @@ func TestUpdateInstallAdmissionNeedsItsTargetAndNoTask(t *testing.T) {
 		} else {
 			setUpdateTransaction(a, selfupdate.Transaction{ID: "other"})
 		}
-		if err := p.apply(a, e); err == nil || len(e.Kernel.Result.Receipts) != 0 || a.updates.Task().Busy || a.updates.State.Installing() {
+		err = p.apply(a, e)
+		e.Kernel.FinishBody(err)
+		if err == nil || e.Kernel.Running() || len(e.Kernel.Result.Receipts) != 0 || a.updates.Task().Busy || a.updates.State.Installing() {
 			t.Fatal("installation was admitted", mode, err)
 		}
 	}

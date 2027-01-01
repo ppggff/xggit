@@ -125,13 +125,7 @@ func (a *App) applyPageRequest(e *cmdexec.Execution) error {
 		if v.route != "search.open" || v.origin == nil || v.origin.Kind() == pagekind.Search {
 			return fmt.Errorf("消息准备目标无效")
 		}
-		if v.message.messageRead != nil {
-			return a.loadMessageIntent(e, v.message)
-		}
-		if err := a.publishAuxiliary(e, v.message); err != nil {
-			return err
-		}
-		return a.coordinatePanelClose(e, "commands")
+		return a.applyWindowIntent(e, v.message)
 	}
 
 	return v.pageAction.Apply(pageDestination{a, e, v})

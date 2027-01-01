@@ -1,6 +1,7 @@
 package app
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -127,6 +128,7 @@ func TestPageOpenRepeatAfterTagFailureOrCancel(t *testing.T) {
 			open := func() cmdexec.Result {
 				return a.ExecuteUICommand(a.pageExportRequest("tag.open", tabExample{Target: name}))
 			}
+			showActivity(a, true)
 			r := open()
 			dest := s.current()
 			if r.Status != "accepted" || dest == origin || len(presentationFacts(r, "tag.page.created")) != 1 {
@@ -135,6 +137,9 @@ func TestPageOpenRepeatAfterTagFailureOrCancel(t *testing.T) {
 			assertReuse := func() {
 				t.Helper()
 				again := open()
+				if !a.activity.State.Open() || len(presentationFacts(again, "panel.closed")) != 0 {
+					t.Fatal("a pending, canceled or failed tag cannot dismiss its source")
+				}
 				if again.Status != "completed" || s.current() != dest || s.pages.Len() != 2 || len(again.Tasks) != 0 ||
 					len(presentationFacts(again, "tag.page.activated")) != 1 || again.Target.DestinationPageID != dest.ID() {
 					t.Fatal("reopen duplicated the page or started another read", again)
@@ -255,5 +260,138 @@ func TestPageOpenMenuCannotReviveAfterPageRoundTrip(t *testing.T) {
 	}
 	if s.current() != origin || s.pages.Len() != 2 || a.commands.Len() != before {
 		t.Fatal("previous menu reopened Todo after the original page lost focus")
+	}
+}
+
+func TestActivityArrivalRetiresOnlyTheSuccessfulVisit(t *testing.T) {
+	a, home, _ := readingFixture(t)
+	s := a.current()
+	name, _ := typedTagFixture(t, a, "blob")
+	queue := fileSelectionQueue(a)
+	wait := func(r cmdexec.Result) cmdexec.Result { return waitReadLifecycle(t, a, queue, r) }
+	panel := func(visible bool) {
+		t.Helper()
+		if got := a.ExecuteUICommand(a.pageCommandRequest("activity.panel", fmt.Sprintf(`{"visible":%t}`, visible))); got.Status != "completed" || a.activity.State.Open() != visible {
+			t.Fatal(got)
+		}
+	}
+	open := func() cmdexec.Result {
+		return a.ExecuteUICommand(a.pageExportRequest("tag.open", tabExample{Target: name}))
+	}
+	panel(true)
+	first := open()
+	target := s.current()
+	if !a.activity.State.Open() || first.Status != "accepted" || panelNavigationReady(target) {
+		t.Fatal("early dismissal", first.Status)
+	}
+	panel(false)
+	panel(true)
+	session := a.activity.State.Session()
+	got := wait(first)
+	if got.Status != "completed" || !panelNavigationReady(target) || !a.activity.State.Open() || a.activity.State.Session() != session || len(presentationFacts(got, "panel.closed")) != 0 {
+		t.Fatal("a completed read closed a replacement", got)
+	}
+	// A subsequent deliberate visit can reuse this ready tab. Its single,
+	// guarded dismissal must appear at the end of that same execution.
+	verify := func(r cmdexec.Result, want *page) {
+		t.Helper()
+		closed := presentationFacts(r, "panel.closed")
+		if r.Status != "completed" || len(closed) != 1 || a.activity.State.Open() || s.current() != want || !panelNavigationReady(want) {
+			t.Fatal(r.Status, r.Error, len(closed), s.current() == want)
+		}
+		e := r.Receipts[len(r.Receipts)-1]
+		if e.ExecutionID != r.RequestID || e.Effects[0].Kind != "panel.closed" || feature.PanelFact.In(closed[0].After).Panel != "activity" || !feature.PanelFact.In(closed[0].Before).Visible {
+			t.Fatal("unattributed or premature dismissal", e)
+		}
+	}
+	verify(wait(open()), target)
+	readRun(t, a, wait, "page.activate", cmdexec.Address{Page: home.ID()})
+	panel(true)
+	verify(wait(open()), target)
+	// One linked worktree, three visits. Includes the first read and reuse
+	// of each endpoint, with no synthetic ready flags.
+	readRun(t, a, wait, "page.activate", cmdexec.Address{Page: home.ID()})
+	s.workPages = map[string]*page{home.repo.Path: home}
+	dir := filepath.Join(t.TempDir(), "other")
+	creationGit(t, home.repo.Path, "worktree", "add", "--detach", dir, home.repo.Head)
+	dir, err := filepath.EvalSymlinks(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.worktrees, err = s.repo.Worktrees(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var other *page
+	for i, path := range []string{dir, home.repo.Path, dir} {
+		panel(true)
+		r := readRun(t, a, wait, "worktree.activate", tabExample{Path: path})
+		if i == 0 {
+			other = s.current()
+			if other == home {
+				t.Fatal("missing second tree")
+			}
+		}
+		want := other
+		if i == 1 {
+			want = home
+		}
+		verify(r, want)
+		if want.repo.Path != path {
+			t.Fatal("different worktree")
+		}
+	}
+}
+
+// A visit made while another execution is reading this page can have
+// its own activity session. Keep the read with its producer, including
+// any late completion after the observing visit has been canceled.
+func TestActivityArrivalJoiningAnExistingRead(t *testing.T) {
+	for _, mode := range []string{"visit", "reopen", "canceled"} {
+		t.Run(mode, func(t *testing.T) {
+			a, _, _ := readingFixture(t)
+			name, _ := typedTagFixture(t, a, "blob")
+			queue := fileSelectionQueue(a)
+			open := func() cmdexec.Result {
+				return a.ExecuteUICommand(a.pageExportRequest("tag.open", tabExample{Target: name}))
+			}
+			panel := func(open bool) {
+				t.Helper()
+				if got := a.ExecuteUICommand(a.pageCommandRequest("activity.panel", fmt.Sprintf(`{"visible":%t}`, open))); got.Status != "completed" || a.activity.State.Open() != open {
+					t.Fatal(got.Status, got.Error)
+				}
+			}
+			first := open()
+			dest := a.current().current()
+			seq := dest.primaryJob.Seq
+			if first.Status != "accepted" || !dest.primaryJob.Busy || a.activity.State.Open() {
+				t.Fatal("fixture did not start an independent visit")
+			}
+			panel(true)
+			visit := open()
+			if !a.activity.State.Open() || dest.primaryJob.Seq != seq || dest.primaryJob.Command == nil || dest.primaryJob.Command.Execution.Result.RequestID != first.RequestID {
+				t.Fatal("observer took over the pending read")
+			}
+			switch mode {
+			case "reopen":
+				panel(false)
+				panel(true)
+			case "canceled":
+				a.commands.Execution(visit.RequestID).Kernel.Cancel("canceled", "leave the reader alone")
+			}
+			done := waitReadLifecycle(t, a, queue, first)
+			end := waitReadLifecycle(t, a, queue, mustUICommandResult(t, a, visit.RequestID))
+			if done.Status != "completed" || !panelNavigationReady(dest) || len(presentationFacts(done, "tag.loaded")) != 1 || len(presentationFacts(done, "panel.closed")) != 0 || len(presentationFacts(end, "tag.loaded")) != 0 {
+				t.Fatal("content did not stay with its reader", done.Status, end.Status)
+			}
+			closeCount := len(presentationFacts(end, "panel.closed"))
+			if mode == "visit" {
+				if end.Status != "completed" || closeCount != 1 || a.activity.State.Open() {
+					t.Fatal("revisit lost ready notification", end.Status, end.Error, closeCount)
+				}
+			} else if !a.activity.State.Open() || closeCount != 0 || mode == "canceled" && end.Status != "canceled" {
+				t.Fatal("late delivery reached a new window or canceled reader", end.Status, closeCount)
+			}
+		})
 	}
 }

@@ -42,7 +42,7 @@ func (a *App) summaryDisabled(d commandSummary, args commandInput) string {
 	return a.foregroundAvailability(args).disabled(d)
 }
 func (a availabilityContext) disabled(d commandSummary) string {
-	if a.restarts.Pending() && !commandBinding(d.handler).Query {
+	if a.restarts.Pending() && !d.query {
 		return a.tr("重启请求正在处理")
 	}
 	if sequence.UserCommand(d.ID) {

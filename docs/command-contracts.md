@@ -11,8 +11,8 @@
 | ID | 正式处理器 | 目标准入 | 逆向 | 可用策略 | 主要状态 | 实际结果 | 组合执行 | 组合条件输出 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | about.link | feature:about.link | resolved-target | none | about-link | about | external-output | 普通步骤 | actionId |
-| activity.configure | feature:activity.configure | resolved-target | none | base | settings | auxiliary | 普通步骤 | actionId |
-| activity.panel | feature:activity.panel | resolved-target | none | base | settings | auxiliary | 普通步骤 | actionId |
+| activity.configure | feature:activity.configure | resolved-target | none | base | activity-animation | auxiliary | 普通步骤 | actionId |
+| activity.panel | feature:activity.panel | resolved-target | none | base | activity-panel | auxiliary | 普通步骤 | actionId |
 | app.about | feature:app.about | resolved-target | none | base | about | auxiliary | 普通步骤 | actionId |
 | app.restart | feature:app.restart | resolved-target | none | restart | update-restart | update-restart | 仅单独执行 | actionId |
 | app.updates | feature:app.updates | resolved-target | none | base | update-restart | update-restart | 普通步骤 | actionId |
@@ -20,7 +20,7 @@
 | artifact.open | feature:artifact.open | explicit-or-foreground | none | page-creation | workspace | repository | 普通步骤 | actionId, repository, page |
 | automation.configure | feature:automation.configure | resolved-target | none | base | settings | auxiliary | 普通步骤 | actionId |
 | automation.context | feature:automation.context | foreground | none | observation | observation | observation | 只读，可入组 |  |
-| automation.report | feature:automation.report | resolved-target | none | base | settings | auxiliary | 普通步骤 | actionId |
+| automation.report | feature:automation.report | resolved-target | none | base | cli-report | auxiliary | 普通步骤 | actionId |
 | automation.status | feature:automation.status | foreground | none | observation | observation | observation | 只读，可入组 |  |
 | blame.columns | feature:blame.columns | explicit-or-foreground | none | base | tab-layout | reading | 普通步骤 | actionId, repository, page |
 | blame.move | feature:blame.move | resolved-target | none | result-selection | history | selection | 普通步骤 | actionId, repository, page, commit, path |
@@ -65,7 +65,7 @@
 | commands.library.select | feature:commands.library.select | resolved-target | none | base | command-panel | auxiliary | 普通步骤 | actionId |
 | commands.open | feature:commands.open | resolved-target | none | base | command-panel | auxiliary | 普通步骤 | actionId |
 | commands.output | feature:commands.output | resolved-target | none | command-output | command-panel | auxiliary | 普通步骤 | actionId |
-| commands.sequence.cancel | feature:commands.sequence.cancel | resolved-target | none | base | command-panel | command-definitions | 仅单独执行 | actionId |
+| commands.sequence.cancel | feature:commands.sequence.cancel | resolved-target | none | base | sequence-history | command-definitions | 仅单独执行 | actionId |
 | commands.sequence.result | feature:commands.sequence.result | foreground | none | observation | observation | observation | 只读，可入组 |  |
 | comment.edit | feature:comment.edit | resolved-target | none | base | collaboration | collaboration | 普通步骤 | actionId, repository, page |
 | comment.locate | feature:comment.locate | explicit-or-foreground | none | base | workspace | repository | 普通步骤 | actionId, repository, page |
@@ -109,7 +109,7 @@
 | diff.context | feature:diff.context | resolved-target | none | diff-context | file-reading | reading | 普通步骤 | actionId, repository, page |
 | diff.expand | feature:diff.expand | resolved-target | none | diff-context | file-reading | reading | 普通步骤 | actionId, repository, page |
 | diff.navigate | feature:diff.navigate | resolved-target | none | base | file-reading | reading | 普通步骤 | actionId, repository, page |
-| editor.configure | feature:editor.configure | resolved-target | none | base | settings | reading | 普通步骤 | actionId, repository, page |
+| editor.configure | feature:editor.configure | resolved-target | none | base | editor-options | reading | 普通步骤 | actionId, repository, page |
 | execution.configure | feature:execution.configure | foreground | none | shared-profile | catalog | catalog | 普通步骤 | actionId |
 | execution.remove | feature:execution.remove | foreground | none | shared-profile | catalog | catalog | 普通步骤 | actionId |
 | favorite.move | feature:favorite.move | resolved-target | none | base | repository-preferences | preferences | 普通步骤 | actionId, repository |
@@ -209,7 +209,7 @@
 | settings.apply | feature:settings.apply | foreground | none | execution-configuration | execution-configuration | execution-configuration | 普通步骤 | actionId |
 | settings.edit | feature:settings.edit | resolved-target | none | base | settings-draft | auxiliary | 普通步骤 | actionId |
 | settings.open | feature:settings.open | resolved-target | none | settings-open | settings-draft | auxiliary | 普通步骤 | actionId |
-| sidebar.configure | feature:sidebar.configure | resolved-target | none | base | repository-preferences | preferences | 普通步骤 | actionId, repository, page |
+| sidebar.configure | feature:sidebar.configure | resolved-target | none | base | sidebar-view | preferences | 普通步骤 | actionId, repository, page |
 | sidebar.navigate | feature:sidebar.navigate | foreground | none | workspace-modal | workspace | repository | 普通步骤 | actionId, repository, page, commit, path |
 | stash.open | feature:stash.open | explicit-or-foreground | none | base | workspace | repository | 普通步骤 | actionId, repository, page |
 | submodule.open | feature:submodule.open | explicit-or-foreground | none | base | workspace | repository | 普通步骤 | actionId, repository, page |
@@ -302,11 +302,15 @@
 | 合同 | 归属 | 查询字段 | 默认 | 保存 | 保存失败 | 恢复 |
 | --- | --- | --- | --- | --- | --- | --- |
 | about | current-run | panels.about, about, appVersion, build, channel | 面板关闭；版本、构建、渠道和发布说明来自运行中的应用包 | 面板与滚动位置不保存；浏览器交接只记录真实收据 | 无法读取发布说明时仍显示版本与链接；浏览器交接失败报告实际错误 | 每次启动读取当前包内说明；重新打开从顶部阅读，不重放链接 |
+| activity-animation | application-settings | activity.animationEnabled | 活动动画默认启用，绘制仍遵守系统减弱动态效果偏好 | 明确提交后保存到应用设置。设置表单中的待提交值独立保存 | 保留原动画偏好、有效文件和未提交输入 | 安装偏好，不打开面板，不重启任何任务 |
+| activity-panel | workspace, current-run | activity.open | 面板关闭，不影响活动动画 | 工作区 Panels.Activity 只保存面板可见性 | 保留原工作区快照和当前可见状态 | 安装可见性。新运行不沿用面板会话、待关闭请求和任务 |
 | catalog | application-settings, repository, current-run | catalog, repositories, draftForms, sshConnections | 原repocatalog默认/来源身份及空独立草稿；活动Binding只当前运行 | 原catalog存储及workspace面板草稿；验证成功后正式提交 | 原条目/有效文件保持，保实际前缀/草稿；原执行失败 | 直接安装catalog与草稿；不探测/连接/提交来源，不借旧Binding续任务 |
 | cli-marks | current-run, page | automation | 每位作者在本页初始没有标记 | 仅保留本次运行中的页与内容版本 | 保留原标记版本 | 重启不安装标记，切页后旧标记失效 |
+| cli-report | current-run | automation.reportVisible, automation.usageCount, automation.feedbackCount, automation.usageActive, automation.feedbackActive | 预览关闭，本次连接的计数初始为空 | 预览只属于本次设置会话。清空先核对报告版本与收集开关，再发布本机连接的新周期 | 保留原报告、去重记录和版本 | 不恢复预览、计数或清空授权。是否收集仍由应用设置决定 |
 | collaboration | repository, page | collaboration | empty; AI grants disabled | atomic collaboration shard index and page view workspace | previous data and draft retained | install saved data; never replay commands |
-| command-definitions | application-settings, current-run | commandDefinitions, userShortcuts, readers, commandLibrary | 原定义目录/空新建草稿；Source与Reading唯一Core归属 | 原定义存储与workspace草稿/阅读；明确save才保存定义和绑定 | 保原已保存定义/绑定、未提交Source和实际前缀 | 直接安装定义/草稿/阅读；不保存草稿、不执行组合/步骤 |
-| command-panel | current-run | commandForm, commandOutput, commandLibrary, commandSequences, panels, notifications | 原表单/空结果和面板默认；通知历史为空并收起 | 原workspace表单/阅读及最近50条通知历史；执行、当前弹出和通知展开不保存 | 保未提交参数和真实执行前缀、旧有效快照 | 直接安装只读历史及原表单/阅读，不重弹通知、执行选中命令或继续组合 |
+| command-definitions | application-settings, workspace, current-run | commandDefinitions, userShortcuts, readers, commandLibrary | 原定义目录/空新建草稿；Source与Reading唯一Core归属 | 原定义存储与workspace草稿/阅读；明确save才保存定义和绑定 | 保原已保存定义/绑定、未提交Source和实际前缀 | 直接安装定义/草稿/阅读；不保存草稿、不执行组合/步骤 |
+| command-panel | workspace, current-run | commandForm, commandOutput, commandLibrary, panels, notifications | 原表单/空结果和面板默认；通知历史为空并收起 | 原workspace表单/阅读及最近50条通知历史；执行、当前弹出和通知展开不保存 | 保未提交参数和真实执行前缀、旧有效快照 | 直接安装只读历史及原表单/阅读，不重弹通知、执行选中命令或继续组合 |
+| editor-options | application-settings, page | repositories.pages.effectiveOptions, settingsForm | 新页从应用偏好取得阅读选项，已有页沿用原值 | defaults 进入应用设置，page 只保存到该页的工作区阅读选项 | 保存偏好失败不安装新默认值，工作区写失败保留上一快照 | 分别安装默认值和页内值，保留显式关闭的选项，不重放编辑 |
 | execution-configuration | application-settings, repository, current-run | settingsForm, git, sshProbe, catalog | preferences.Defaults()原Git/SSH默认；已应用、草稿与运行探测分离 | 原settings与catalog默认执行配置分步真实保存；探测/Binding不保存为动作 | 已保存settings前缀保留；catalog失败独立报告，旧有效目录不丢，明确重试补齐 | 直接装已应用配置/草稿/目录，独立启动读取；不重放probe/configure或借旧Binding续任务 |
 | external-output | current-run | exportNotice, commandOutput, panels | 无待执行复制/导出；显式冻结原目标/载荷 | 只显式外部目标/实际收据；原面板关闭/Reading沿原workspace | 真实外部完成前缀保留；失败不得伪造输出或删除用户数据 | 不重放复制/导出/对话框，不保存资源任务 |
 | file-reading | page, file, current-run | repositories.pages.reading, repositories.pages.comparison, repositories.pages.filesView, repositories.pages.selectedTarget, repositories.pages.displayedTarget | newPage原比较/changes/右侧/原文件阅读默认；省略保当前应用值 | 原workspace v2的模式、侧、预览/阅读/文件选中；pending与正文资源不保存 | 保最后已应用目标/正文及旧有效快照，原执行报告真实前缀 | 按保存目标独立读取/安装，再恢复阅读；不提交pending、不请求焦点 |
@@ -320,8 +324,10 @@
 | reader | page, file, current-run | readers, repositories.pages.reading, diagnostics, commandOutput, commandDefinitions | 各所属文档唯一Reading默认；原生组件私有IME/光标/Undo | 原页面/文件或所属面板的Reading；原生姿态仅受限回收 | 保旧有效快照和实际Reading前缀；失败不改变其它文档 | 直接安装原文档Reading，不执行查找/跳行/折叠命令 |
 | repository-browser | application-settings, current-run | repositoryBrowser, catalog | 关闭；直接打开时从本地开始，管理选择沿原草稿来源；名称升序、无过滤、隐藏点目录，默认无历史 | 成功读取的目录按来源保存；确认管理选择只填写原草稿，草稿沿管理面板保存 | 读取失败保留同一来源上次目录；历史保存失败保留当前目录与原历史；过期草稿不提交 | 重启加载历史及原管理草稿，浏览面板默认关闭，不重放目录读取或选择 |
 | repository-preferences | repository, application-settings | repositories, layout | defaults()/新仓库空收藏、原排序与侧栏偏好 | 原settings按仓库身份键及workspace v2；收藏增删/排序与真实逆向以既有Version1配对快照保存，实际发布后同步checkpoint | 准备/设置失败保原模型与栈；发布后会话失败保真实前缀/配对候选并明确失败 | 按实际settings hash直接安装偏好/排序/真实栈，未发布origin/latest不虚构；不重放收藏、移动、筛选或组合 |
-| settings | application-settings, current-run | settingsForm, activity, layout, git, automation, updates.automaticChecks | defaults()的已应用设置；自动检查默认开启；参数省略保现值 | 应用settings；规范化候选保存成功后发布，探测仅当前运行 | 旧有效磁盘及已应用设置保持，保原草稿/实际前缀，原执行失败 | 直接安装settings与独立草稿；不提交、不探测、不续任务 |
+| sequence-history | current-run, workspace | commandSequences.live, commandSequences.runs | 没有运行或历史 | 工作区只保存最近十条有界摘要，运行句柄和取消权限不落盘 | 保留旧快照和真实完成的步骤 | 只读安装历史。未结束的运行与步骤标为中断，不续跑或重放 |
+| settings | application-settings, current-run | settingsForm, layout, git, automation, updates.automaticChecks | defaults()的已应用设置；自动检查默认开启；参数省略保现值 | 应用settings；规范化候选保存成功后发布，探测仅当前运行 | 旧有效磁盘及已应用设置保持，保原草稿/实际前缀，原执行失败 | 直接安装settings与独立草稿；不提交、不探测、不续任务 |
 | settings-draft | application-settings, current-run | settingsForm, settingsNumbers, inputDrafts, panels, sshProbe | 从已应用设置派生，没有时用程序默认值；打开时从已应用值准备独立草稿；category缺省general，切分类保留整份草稿 | 原workspace inputs/面板姿态及SettingsCategory；分类仅保存会话，不写settings；仅明确apply/configure保存应用settings | 草稿保留，旧已应用设置和有效文件保持 | 直接装草稿/原生阅读，不提交/探测/焦点或连接 |
+| sidebar-view | page | repositories.sidebarPreferences, repositories.pages.sidebar | 新页无筛选，显示全部。分组沿用各自默认排序 | 工作区保存原页的侧栏筛选、模式、顺序和分组设置 | 保留旧快照和当前页的有效值 | 恢复该页的输入与顺序，切页不覆盖其他页，不重新发起导航 |
 | tab-layout | application-settings | repositories.pages.historyColumns, repositories.pages.filesColumns, repositories.pages.searchColumns, repositories.pages.blameColumns, repositories.pages.diffSplitPercent, repositories.pages.commitInfoHeight, repositories.pages.searchSplitPercent, repositories.pages.collaboration | 使用各标签类型的默认列布局和分隔尺寸 | 松手或恢复默认时写入工作区顶层，同类型跨仓库共用 | 保留上一份有效快照，报告已应用的布局，可重试保存 | 直接安装共享布局，旧工作区优先继承活动标签的自定义值 |
 | task-lifetime | current-run | jobs, updates, diagnostics, commandSequences | 当前运行无旧任务；原execution/target/job代次/Binding限定寿命 | 不保存任务/取消意图为待执行动作；实际记录按原operation存储 | 保实际事实与原事务取消结算，不伪造业务成功 | 不恢复旧执行/PID/取消请求；独立读取按保存目标重新取得资源 |
 | theme | application-settings, current-run | themes, themePreview, panels, settingsForm | defaults()原主题/主题编辑初值；草稿/预览/已应用调色板分离 | 原settings、主题目录文件及workspace编辑草稿/阅读；导出仅显式目标 | 保旧有效主题/设置与未提交草稿；已完成外部前缀如实报告 | 直接安装主题/草稿，Context只拿值副本；不apply/preview/save/import/export |
@@ -332,26 +338,285 @@
 
 ## 实际效果、任务与通知
 
-`.*` 允许指定命名空间内的效果。内核在替换模型前校验合同，保存前的预检不产生回执。`read` 按读取任务的取消规则处理，`transaction` 等待验证或回滚完成后再结算。附带效果由原操作发布，不产生新的用户命令。
+按命令和完整名称核对发布权限。附带效果标出来源，带“提交后”的仅在主操作已有提交时允许。来自快速跳转的执行还可收起本次来源面板。只读查询没有业务回执或任务。`read` 可以丢弃取消后的读取结果，`transaction` 要等到验证或回滚完成。空的任务栏允许同步完成，不表示命令不需要窗口。
 
-| 合同 | 实际效果 | 允许任务策略 | 任务归属与取消 | 结果通知 |
-| --- | --- | --- | --- | --- |
-| auxiliary | panel.*, command.*, commands.*, operations.*, settings.*, activity.*, toolbar.*, titlebar.*, automation.*, repository.draft.*, repository.inputs.*, repository.browse.*, catalog.draft.applied, repo.draft.*, ssh.draft.*, message.*, navigation.*, navigator.*, version-files.*, log.*, panel.closed, panel.focus.deferred, settings.closed, titlebar.usage.saved, task.cancel.requested, panel.task.cancel.requested | read | 原执行的明确文件/领域读取；快照与派生读取另属所属生命周期 | 实际receipt和原根终态；失败/取消/已完成前缀分开 |
-| cancel | task.*, panel.task.*, update.*, log.*, panel.closed, panel.focus.deferred, settings.closed, titlebar.usage.saved, task.cancel.requested, panel.task.cancel.requested |  | 只取消原任务/代次；读取封闭，事务等待实际结果；不创建无关任务 | 取消请求与被取消原根终态分开，保真实已完成前缀 |
-| catalog | panel.opened, panel.refreshed, catalog.*, profile.*, connection.*, execution.*, repository.*, worktree.*, page.*, history.*, file.*, reading.*, directory.*, sidebar.*, version-files.*, ssh.*, search.context.target.applied, panel.closed, panel.focus.deferred, settings.closed, titlebar.usage.saved, task.cancel.requested, panel.task.cancel.requested | read | 原Store/来源/目标与冻结Binding；只原必需任务或明确事务结算 | 实际保存、读取、取消/部分完成与终态逐步归原根 |
-| collaboration | collaboration.*, panel.closed, panel.focus.deferred, settings.closed, titlebar.usage.saved, task.cancel.requested, panel.task.cancel.requested | read | atomic local store; cancellable anchor navigation and derived Git branch reads | durable revision and explicit target |
-| command-definitions | definition.*, command.*, commands.*, sequence.*, panel.closed, panel.focus.deferred, settings.closed, titlebar.usage.saved, task.cancel.requested, panel.task.cancel.requested |  | Source编辑同步；执行仅原编译计划/子根/任务，恢复不执行 | 实际Source接受/保存/组合前缀及终态；原生InputVersion只组件确认 |
-| execution-configuration | git.*, ssh.*, settings.*, catalog.execution.synced, panel.closed, panel.focus.deferred, settings.closed, titlebar.usage.saved, task.cancel.requested, panel.task.cancel.requested | read | 原执行配置意图/设置scene与冻结探测资源；成功后同步真实catalog默认项 | git/ssh实际探测、settings已保存和catalog同步分步事实；失败保真实前缀 |
-| external-output | clipboard.*, file.exported, export.*, artifact.export.*, about.link.opened, ssh.help.opened, panel.closed, panel.focus.deferred, settings.closed, titlebar.usage.saved, task.cancel.requested, panel.task.cancel.requested | read | 原冻结载荷/目标/Binding及受限handoff；取消/失败结算原资源 | 以实际外部交接完成为准；部分/失败不冒充成功，不要求Undo |
-| log-console | panel.opened, panel.refreshed, log.*, task.*, reader.*, panel.closed, panel.focus.deferred, settings.closed, titlebar.usage.saved, task.cancel.requested, panel.task.cancel.requested | read | 原store/run/console intent与任务；恢复独立，迟到拒绝 | 只实际console结果与外部交接；失败/取消/PID释放归原任务 |
-| observation |  |  | none:observation | 独立只读Data/查询错误；不生成业务成功收据 |
-| preferences | favorite.*, sidebar.*, search.records.*, search.record.*, search-records.*, panel.closed, panel.focus.deferred, settings.closed, titlebar.usage.saved, task.cancel.requested, panel.task.cancel.requested |  | 同步准备/保存/实际发布；不自动启动Git读取 | 保存失败与实际应用前缀按原根通知；无变化不伪造变化 |
-| reader | reader.*, panel.closed, panel.focus.deferred, settings.closed, titlebar.usage.saved, task.cancel.requested, panel.task.cancel.requested |  | 只操作已加载原文档；派生渲染归文件/页面生命周期，不建资源命令根 | 原文档/参数/内容版本核对后实际发布，拒绝旧候选/原生确认 |
-| reading | page.*, history.*, reading.*, file.*, files.*, directory.*, sidebar.*, version-files.*, search.*, blame.*, diff.*, layout.*, focus.*, editor.*, markdown.*, image.*, panel.closed, panel.focus.deferred, settings.closed, titlebar.usage.saved, task.cancel.requested, panel.task.cancel.requested | read | 原execution+原parent+原target/version/job.seq+冻结Binding；必需读取取消封闭原根 | 具体结果沿原任务发布；失败/迟到不改替换目标，快照安装无根 |
-| repository | tag.*, message.opened, repository.*, worktree.*, page.*, history.*, file.*, reading.*, directory.*, sidebar.*, search.*, blame.*, version-files.*, navigation.*, settings.*, git.*, ssh.*, execution.*, panel.closed, panel.focus.deferred, settings.closed, titlebar.usage.saved, task.cancel.requested, panel.task.cancel.requested | read | 原执行/页面/来源/版本和冻结Binding；独立恢复另有端口 | 原根收据及实际终态；已重建/已关闭前缀如实保留 |
-| selection | history.*, file.*, page.*, reading.*, search.*, blame.*, directory.*, panel.closed, panel.focus.deferred, settings.closed, titlebar.usage.saved, task.cancel.requested, panel.task.cancel.requested | read | 原执行/目标的明确读取或精确同根复用；晚到及取消失效 | 选择实际前缀与后续读取成功/失败分别通知，不把调用或UI摘要当成功 |
-| theme | theme.*, settings.*, panel.closed, panel.focus.deferred, settings.closed, titlebar.usage.saved, task.cancel.requested, panel.task.cancel.requested | read | 文件对话框/IO明确原执行归属；取消不apply草稿 | 真实保存/导入/预览事实及原根终态；附带关闭同根 |
-| undo | history.*, favorite.*, sidebar.*, search.*, undo.*, redo.*, page.*, repository.*, reading.*, file.*, directory.*, navigation.*, workspace.*, panel.closed, panel.focus.deferred, settings.closed, titlebar.usage.saved, task.cancel.requested, panel.task.cancel.requested | read | 固定原Store/栈端点/载荷/Binding；读取成功后移栈，事务取消守原屏障 | 原逆向根/子步骤的实际效果，失败/取消/保存前缀与终态明确 |
-| update-restart | panel.opened, panel.refreshed, update.*, app.restart.*, panel.closed, panel.focus.deferred, settings.closed, titlebar.usage.saved, task.cancel.requested, panel.task.cancel.requested | read, transaction | 原update/restart意图/代次；事务取消等待实际验证/回滚/退出释放 | 退出换包以 staged 记录交接，以新版实际校验和会话恢复确认健康。框架重启只记录请求，普通重启记录实际创建的进程 |
+| 命令 | 直接效果 | 附带效果与来源 | 允许任务策略 |
+| --- | --- | --- | --- |
+| about.link | about.link.opened |  |  |
+| activity.configure | titlebar.settings.saved |  |  |
+| activity.panel | panel.changed | panel.closed（commands） |  |
+| app.about | panel.opened, panel.refreshed |  |  |
+| app.restart | app.restart.checkpoint.saved, app.restart.close.saved, app.restart.process.created, app.restart.quit.requested, app.restart.settings.saved, app.restart.workspace.released, app.restart.undo.cancel.requested |  | transaction |
+| app.updates | panel.opened, panel.refreshed, panel.closed | panel.closed（settings，提交后）, panel.closed（activity，提交后）, titlebar.usage.saved（toolbar，提交后） |  |
+| artifact.export | file.exported |  | read |
+| artifact.open | page.activated, page.created, page.body.ready, page.body.failed, page.body.content-failed |  | read |
+| automation.configure | automation.configured |  |  |
+| automation.context |  |  |  |
+| automation.report | automation.report.show, automation.report.hide, automation.report.clear |  |  |
+| automation.status |  |  |  |
+| blame.columns | blame.columns.saved, reading.presentation.applied |  |  |
+| blame.move | blame.selection.applied, reading.navigation.requested |  |  |
+| blame.open | blame.line.selected, history.location.requested, history.location.applied, history.selection.applied, history.detail.ready, history.detail.failed, history.detail.content-failed, history.detail.paths.ready, history.detail.paths.failed, history.detail.paths.content-failed, history.detail.statistics.ready, history.detail.statistics.failed, history.detail.statistics.content-failed |  | read |
+| blame.select | blame.selection.applied, reading.navigation.requested |  |  |
+| catalog.activate | catalog.source.observed, repository.discovered, repository.activated, repository.installed, repository.worktree.applied, page.restored, search.context.target.applied, page.body.ready, page.body.failed, page.body.content-failed | panel.closed（catalog）, task.cancel.requested（catalog）, version-files.context.invalidated（version-files，提交后）, task.cancel.requested（version-files，提交后） | read |
+| catalog.add | catalog.entry.registered, catalog.panel.changed, repository.validated, catalog.source.observed, repository.discovered, repository.activated, repository.installed, repository.worktree.applied, page.restored, search.context.target.applied, page.body.ready, page.body.failed, page.body.content-failed | panel.closed（catalog）, task.cancel.requested（catalog）, version-files.context.invalidated（version-files，提交后）, task.cancel.requested（version-files，提交后） | read |
+| catalog.close | repository.closed, repository.activated | version-files.context.invalidated（version-files，提交后）, task.cancel.requested（version-files，提交后） |  |
+| catalog.draft | catalog.draft.applied |  |  |
+| catalog.edit | catalog.entry.configured, catalog.order.applied, catalog.panel.changed, repository.validated, repository.reloaded, page.restored, search.context.target.applied, page.body.ready, page.body.failed, page.body.content-failed | version-files.context.invalidated（version-files，提交后）, task.cancel.requested（version-files，提交后） | read |
+| catalog.filter | catalog.panel.changed, catalog.sorted |  |  |
+| catalog.open | panel.opened, panel.closed, catalog.panel.changed, task.cancel.requested | panel.closed（commands）, panel.closed（ssh）, panel.closed（navigator）, titlebar.usage.saved（toolbar，提交后） |  |
+| catalog.profile.draft | profile.draft.applied |  |  |
+| catalog.profile.select | catalog.panel.changed |  |  |
+| catalog.remove | catalog.archived, repository.closed, repository.activated | version-files.context.invalidated（version-files，提交后）, task.cancel.requested（version-files，提交后） |  |
+| catalog.restore | catalog.restored |  |  |
+| catalog.section | catalog.panel.changed |  |  |
+| catalog.select | catalog.panel.changed |  |  |
+| clipboard.copy | clipboard.written |  | read |
+| code.search | page.created, search.context.target.applied, page.body.ready, page.body.failed, page.body.content-failed |  | read |
+| collaboration.client | collaboration.applied |  |  |
+| collaboration.draft | collaboration.applied, collaboration.draft.unsaved |  |  |
+| collaboration.draft.discard | collaboration.applied |  |  |
+| collaboration.grant | collaboration.applied |  |  |
+| collaboration.management | collaboration.applied |  |  |
+| collaboration.revoke | collaboration.applied |  |  |
+| collaboration.view | collaboration.applied |  | read |
+| commands.definition.archive | definition.archived |  |  |
+| commands.definition.binding | definition.draft.applied |  |  |
+| commands.definition.discard | definition.draft.discarded |  |  |
+| commands.definition.draft | definition.draft.applied |  |  |
+| commands.definition.edit | definition.draft.opened | panel.closed（commands） |  |
+| commands.definition.editor | definition.editor.applied |  |  |
+| commands.definition.input | definition.draft.applied |  |  |
+| commands.definition.new | definition.draft.opened | panel.closed（commands） |  |
+| commands.definition.save | definition.saved |  |  |
+| commands.definition.step | definition.draft.applied |  |  |
+| commands.definition.validate |  |  |  |
+| commands.form | command.form.applied |  |  |
+| commands.library.filter | command.library.filtered |  |  |
+| commands.library.open | panel.opened | panel.closed（commands） |  |
+| commands.library.select | command.library.selected |  |  |
+| commands.open | command.form.applied, panel.focus.deferred, panel.task.cancel.requested, panel.opened, panel.refreshed, panel.closed | titlebar.usage.saved（toolbar，提交后） |  |
+| commands.output | command.output.applied |  |  |
+| commands.sequence.cancel | sequence.cancel.requested |  |  |
+| commands.sequence.result |  |  |  |
+| comment.edit | collaboration.applied |  |  |
+| comment.locate | page.activated, page.created, page.body.ready, page.body.failed, page.body.content-failed |  | read |
+| comment.reply | collaboration.applied |  |  |
+| comment.restore | collaboration.applied |  |  |
+| comment.retract | collaboration.applied |  |  |
+| comparison.configure | reading.configuration.applied, page.body.ready, page.body.failed, page.body.content-failed |  | read |
+| comparison.inspect | reading.configuration.applied, page.body.ready, page.body.failed, page.body.content-failed |  | read |
+| comparison.pin | page.activated, page.created, page.body.ready, page.body.failed, page.body.content-failed |  | read |
+| comparison.swap | reading.configuration.applied, page.body.ready, page.body.failed, page.body.content-failed |  | read |
+| connection.configure | connection.configured, catalog.panel.changed, connection.probed |  | read |
+| connection.probe | connection.probed |  | read |
+| connection.remove | connection.removed, catalog.panel.changed |  |  |
+| content.find | reader.changed |  |  |
+| content.find.close | reader.changed |  |  |
+| content.find.move | reader.changed |  |  |
+| content.goto | reader.changed |  |  |
+| content.goto.apply | reader.changed |  |  |
+| content.goto.close | reader.changed |  |  |
+| detail.mode | reading.applied, reading.failed, reading.requested |  | read |
+| diagnostics.cancel | task.cancel.requested |  |  |
+| diagnostics.clean | log.file.removed, log.file.rewritten, log.memory.cleared, log.snapshot.loaded, log.snapshot.partial |  | read |
+| diagnostics.close | log.console.closed, task.cancel.requested |  |  |
+| diagnostics.copy | clipboard.written |  |  |
+| diagnostics.detail.close | log.detail.closed |  |  |
+| diagnostics.export | file.exported |  | read |
+| diagnostics.filter | log.filters.applied |  |  |
+| diagnostics.filters.clear | log.filters.applied |  |  |
+| diagnostics.find | reader.changed |  |  |
+| diagnostics.find.close | reader.changed |  |  |
+| diagnostics.find.move | reader.changed |  |  |
+| diagnostics.follow | log.follow.applied |  |  |
+| diagnostics.open | log.console.opened, log.console.refreshed, log.snapshot.loaded, log.snapshot.partial | panel.closed（commands）, panel.closed（activity）, panel.closed（operations）, panel.closed（settings）, titlebar.usage.saved（toolbar，提交后） | read |
+| diagnostics.operations | panel.task.cancel.requested, panel.opened, panel.refreshed, panel.closed |  |  |
+| diagnostics.refresh | log.snapshot.loaded, log.snapshot.partial |  | read |
+| diagnostics.section | log.section.applied |  |  |
+| diagnostics.select | log.record.selected |  |  |
+| diagnostics.settings | panel.task.cancel.requested, panel.opened, panel.refreshed, panel.closed |  |  |
+| diagnostics.task | log.task.applied |  |  |
+| diagnostics.wrap | log.wrap.applied |  |  |
+| diff.context | reading.diff.applied |  |  |
+| diff.expand | reading.diff.applied |  |  |
+| diff.navigate | reading.navigation.requested |  |  |
+| editor.configure | reading.presentation.applied |  |  |
+| execution.configure | execution.configured, catalog.panel.changed, execution.probed |  | read |
+| execution.remove | execution.removed, catalog.panel.changed |  |  |
+| favorite.move | favorite.applied |  |  |
+| favorite.set | favorite.applied |  |  |
+| file.blame | page.activated, page.created, page.body.ready, page.body.failed, page.body.content-failed | panel.closed（activity，提交后） | read |
+| file.history | page.activated, page.created, page.body.ready, page.body.failed, page.body.content-failed | panel.closed（activity，提交后） | read |
+| file.history.configure | reading.options.applied, page.body.ready, page.body.failed, page.body.content-failed |  | read |
+| file.load | page.body.ready, page.body.failed, page.body.content-failed |  | read |
+| file.select | file.selected |  | read |
+| file.side | reading.applied, reading.failed, reading.requested |  | read |
+| file.view | reading.presentation.applied |  |  |
+| files.columns | files.columns.saved, reading.presentation.applied |  |  |
+| files.filter | files.filter.applied |  |  |
+| files.layout | files.view.applied |  | read |
+| files.scope | files.filter.applied, files.view.applied |  | read |
+| files.sort | files.view.applied |  |  |
+| git.configure | catalog.execution.synced, git.configured, git.probed |  | read |
+| git.probe | git.probed |  | read |
+| history.background | reading.presentation.applied |  |  |
+| history.columns | history.columns.saved, reading.presentation.applied |  |  |
+| history.condition.remove | history.scope.applied, reading.configuration.applied, page.body.ready, page.body.failed, page.body.content-failed |  | read |
+| history.filter.add | history.inputs.applied, page.body.ready, page.body.failed, page.body.content-failed |  | read |
+| history.filters.clear | history.inputs.applied, page.body.ready, page.body.failed, page.body.content-failed |  | read |
+| history.find | reading.presentation.applied |  |  |
+| history.fold | history.graph.applied |  |  |
+| history.graph.spacing | settings.graph.spacing.saved |  |  |
+| history.latest | history.location.requested, history.location.applied, history.selection.applied, history.detail.ready, history.detail.failed, history.detail.content-failed, history.detail.paths.ready, history.detail.paths.failed, history.detail.paths.content-failed, history.detail.statistics.ready, history.detail.statistics.failed, history.detail.statistics.content-failed |  | read |
+| history.load | page.body.ready, page.body.failed, page.body.content-failed |  | read |
+| history.locate | history.location.requested, history.location.applied, history.selection.applied, history.detail.ready, history.detail.failed, history.detail.content-failed, history.detail.paths.ready, history.detail.paths.failed, history.detail.paths.content-failed, history.detail.statistics.ready, history.detail.statistics.failed, history.detail.statistics.content-failed | panel.closed（activity，提交后） | read |
+| history.main | page.activated |  |  |
+| history.order | reading.configuration.applied, page.body.ready, page.body.failed, page.body.content-failed |  | read |
+| history.redo | redo.applied, page.restored, search.context.target.applied, page.body.ready, page.body.failed, page.body.content-failed |  | read |
+| history.related.open | history.references.empty, page.created, page.body.ready, page.body.failed, page.body.content-failed |  | read |
+| history.scope | history.scope.applied, page.body.ready, page.body.failed, page.body.content-failed |  | read |
+| history.search | history.inputs.applied, page.created, search.context.target.applied, page.body.ready, page.body.failed, page.body.content-failed, history.location.requested, history.location.applied, history.selection.applied, history.detail.ready, history.detail.failed, history.detail.content-failed, history.detail.paths.ready, history.detail.paths.failed, history.detail.paths.content-failed, history.detail.statistics.ready, history.detail.statistics.failed, history.detail.statistics.content-failed |  | read |
+| history.select | history.selection.applied, history.detail.ready, history.detail.failed, history.detail.content-failed, history.detail.paths.ready, history.detail.paths.failed, history.detail.paths.content-failed, history.detail.statistics.ready, history.detail.statistics.failed, history.detail.statistics.content-failed |  | read |
+| history.undo | undo.applied, page.restored, search.context.target.applied, page.body.ready, page.body.failed, page.body.content-failed |  | read |
+| identity.search | history.inputs.applied, page.created, page.body.ready, page.body.failed, page.body.content-failed |  | read |
+| image.zoom | reading.presentation.applied |  |  |
+| interface.zoom | settings.interface.zoom.saved |  |  |
+| layout.detail | reading.presentation.applied |  |  |
+| layout.panel | reading.presentation.applied |  |  |
+| layout.reset | reading.presentation.applied |  |  |
+| layout.resize | reading.presentation.applied |  |  |
+| markdown.diagram | reading.presentation.applied |  |  |
+| markdown.toc | reading.presentation.applied, reading.navigation.requested |  |  |
+| message.open | message.opened | panel.closed（commands）, panel.closed（command-library） | read |
+| navigation.back | navigation.applied, page.restored, search.context.target.applied, page.body.ready, page.body.failed, page.body.content-failed |  | read |
+| navigation.files.activate | page.activated, page.rebuilt, version-files.activated, page.restored, search.context.target.applied, page.body.ready, page.body.failed, page.body.content-failed | panel.closed（commands） | read |
+| navigation.files.cancel | task.cancel.requested, version-files.changed |  |  |
+| navigation.files.close | task.cancel.requested, version-files.changed |  |  |
+| navigation.files.configure | task.cancel.requested, version-files.changed |  |  |
+| navigation.files.filter | version-files.changed |  |  |
+| navigation.files.load | version-files.loaded, version-files.read.requested |  | read |
+| navigation.files.open | version-files.changed, task.cancel.requested | panel.closed（navigator）, panel.closed（commands） |  |
+| navigation.files.select | version-files.changed |  |  |
+| navigation.forward | navigation.applied, page.restored, search.context.target.applied, page.body.ready, page.body.failed, page.body.content-failed |  | read |
+| navigation.input | navigator.input.applied |  |  |
+| navigation.open | panel.opened, navigator.focus.requested | panel.closed（commands）, panel.closed（command-library） |  |
+| navigation.recent.open | page.activated, page.rebuilt, page.restored, search.context.target.applied, page.body.ready, page.body.failed, page.body.content-failed | panel.closed（activity，提交后） | read |
+| navigation.select | navigator.selection.applied |  |  |
+| notification.history | panel.notification.read, panel.notification.cleared |  |  |
+| operations.clear | operations.history.cleared |  |  |
+| operations.diagnostics | operations.diagnostics.opened, log.snapshot.loaded, log.snapshot.partial | panel.closed（commands）, panel.closed（activity）, panel.closed（operations） | read |
+| operations.filter | operations.view.applied |  |  |
+| operations.open | panel.opened, panel.refreshed, panel.closed | titlebar.usage.saved（toolbar，提交后） |  |
+| operations.receipts |  |  |  |
+| operations.select | operations.view.applied |  |  |
+| page.activate | page.activated | panel.closed（activity，提交后） | read |
+| page.cancel | task.cancel.requested |  |  |
+| page.close | page.closed |  |  |
+| page.query.retry | search.context.target.applied, page.body.ready, page.body.failed, page.body.content-failed |  | read |
+| page.refresh | page.refresh.deferred, repository.installed, repository.refreshed, ssh.connection.saved, tag.loaded, page.restored, search.context.target.applied, page.body.ready, page.body.failed, page.body.content-failed |  | read |
+| page.top | reading.presentation.applied |  |  |
+| panel.close | panel.closed, log.console.closed, task.cancel.requested |  |  |
+| reader.control | reader.changed |  |  |
+| repo.activate | repository.activated | version-files.context.invalidated（version-files，提交后）, task.cancel.requested（version-files，提交后）, panel.closed（activity，提交后） | read |
+| repo.browse | repository.browse.opened, repository.browse.changed, repository.browse.loaded, repository.browse.visited, catalog.draft.applied, panel.closed |  | read |
+| repo.close | repository.closed | version-files.context.invalidated（version-files，提交后）, task.cancel.requested（version-files，提交后） |  |
+| repo.draft | repository.draft.applied |  |  |
+| repo.open | repository.activated, repository.installed, repository.worktree.applied, ssh.connection.saved, repository.browse.opened, repository.browse.loaded, repository.browse.visited, repository.browse.changed, page.restored, search.context.target.applied, page.body.ready, page.body.failed, page.body.content-failed | panel.closed（commands）, panel.closed（ssh）, panel.closed（repository-browser）, version-files.context.invalidated（version-files，提交后）, task.cancel.requested（version-files，提交后）, panel.closed（activity，提交后） | read |
+| repo.source.configure | catalog.panel.changed, catalog.source.bound, repository.closed, repository.reconfigured, repository.reloaded, repository.validated, repository.worktree.applied, page.restored, search.context.target.applied, page.body.ready, page.body.failed, page.body.content-failed | version-files.context.invalidated（version-files，提交后）, task.cancel.requested（version-files，提交后） | read |
+| repo.source.select | catalog.panel.changed, catalog.source.bound, repository.closed, repository.reconfigured, repository.reloaded, repository.validated, repository.worktree.applied, page.restored, search.context.target.applied, page.body.ready, page.body.failed, page.body.content-failed | version-files.context.invalidated（version-files，提交后）, task.cancel.requested（version-files，提交后） | read |
+| repo.ssh.dialog | panel.opened, panel.refreshed, panel.closed | titlebar.usage.saved（toolbar，提交后） |  |
+| repo.ssh.help | ssh.help.opened |  |  |
+| repo.ssh.open | repository.activated, repository.installed, repository.worktree.applied, ssh.connection.saved, page.restored, search.context.target.applied, page.body.ready, page.body.failed, page.body.content-failed | panel.closed（ssh）, panel.closed（commands）, panel.closed（repository-browser）, version-files.context.invalidated（version-files，提交后）, task.cancel.requested（version-files，提交后） | read |
+| repo.ssh.probe | ssh.probed |  | read |
+| results.export | file.exported |  | read |
+| results.open | page.created, search.context.target.applied, page.body.ready, page.body.failed, page.body.content-failed |  | read |
+| search.columns | search.columns.saved, reading.presentation.applied |  |  |
+| search.input | reading.presentation.applied, reading.navigation.requested |  |  |
+| search.navigate | search.context.target.applied, search.selection.applied, page.body.ready, page.body.failed, page.body.content-failed, history.selection.applied, history.detail.ready, history.detail.failed, history.detail.content-failed, history.detail.paths.ready, history.detail.paths.failed, history.detail.paths.content-failed, history.detail.statistics.ready, history.detail.statistics.failed, history.detail.statistics.content-failed |  | read |
+| search.open | message.opened, page.activated, page.created, page.body.ready, page.body.failed, page.body.content-failed | panel.closed（commands） | read |
+| search.record.manage | search.record.applied |  |  |
+| search.replay | page.created, search.context.target.applied, page.body.ready, page.body.failed, page.body.content-failed | panel.closed（search-records，提交后） | read |
+| search.select | search.context.target.applied, search.selection.applied, page.body.ready, page.body.failed, page.body.content-failed |  | read |
+| settings.apply | settings.applied, settings.closed, git.probed, catalog.execution.synced |  | read |
+| settings.edit | settings.category.applied, settings.draft.applied, settings.reveal.applied, settings.search.applied |  |  |
+| settings.open | panel.opened, panel.refreshed, panel.closed | titlebar.usage.saved（toolbar，提交后） |  |
+| sidebar.configure | sidebar.preferences.applied |  |  |
+| sidebar.navigate | sidebar.cursor.applied, sidebar.expansion.applied, page.activated, page.created, page.body.ready, page.body.failed, page.body.content-failed, tag.page.created, tag.page.activated, tag.page.reused, tag.loaded, history.location.requested, history.location.applied, history.selection.applied, history.detail.ready, history.detail.failed, history.detail.content-failed, history.detail.paths.ready, history.detail.paths.failed, history.detail.paths.content-failed, history.detail.statistics.ready, history.detail.statistics.failed, history.detail.statistics.content-failed | panel.closed（activity，提交后） | read |
+| stash.open | page.activated, page.created, page.body.ready, page.body.failed, page.body.content-failed |  | read |
+| submodule.open | page.activated, page.created, page.body.ready, page.body.failed, page.body.content-failed |  | read |
+| tag.open | tag.page.created, tag.page.activated, tag.page.reused, tag.loaded, page.body.failed | panel.closed（activity，提交后） | read |
+| task.cancel | task.cancel.requested |  |  |
+| theme.apply | theme.state.applied |  |  |
+| theme.cancel | theme.state.applied |  |  |
+| theme.delete | theme.state.applied |  |  |
+| theme.draft | theme.draft.applied |  |  |
+| theme.duplicate | theme.state.applied |  |  |
+| theme.edit | theme.state.applied |  |  |
+| theme.editor | theme.state.applied |  |  |
+| theme.export | file.exported |  | read |
+| theme.filter | theme.state.applied |  |  |
+| theme.group | theme.state.applied |  |  |
+| theme.import | theme.imported |  | read |
+| theme.preview | theme.state.applied |  |  |
+| theme.reset | theme.state.applied |  |  |
+| theme.role.move | theme.state.applied |  |  |
+| theme.role.select | theme.state.applied |  |  |
+| theme.save | theme.state.applied |  |  |
+| theme.select | theme.state.applied |  |  |
+| thread.create | collaboration.applied |  | read |
+| thread.delete | collaboration.applied |  | read |
+| thread.get |  |  |  |
+| thread.list |  |  |  |
+| thread.reopen | collaboration.applied |  |  |
+| thread.resolve | collaboration.applied |  |  |
+| todo.archive | collaboration.applied |  |  |
+| todo.create | collaboration.applied |  |  |
+| todo.create-from-thread | collaboration.applied |  |  |
+| todo.get |  |  |  |
+| todo.item.open | page.created, page.activated |  | read |
+| todo.list |  |  |  |
+| todo.open | page.created, page.activated |  |  |
+| todo.restore | collaboration.applied |  |  |
+| todo.status | collaboration.applied |  |  |
+| todo.update | collaboration.applied |  |  |
+| toolbar.configure | titlebar.settings.saved |  |  |
+| tree.expand | directory.expansion.applied, directory.metadata.failed, directory.metadata.loaded, sidebar.cursor.applied, sidebar.expansion.applied |  | read |
+| tree.retry | directory.metadata.loaded, directory.metadata.failed, directory.retry.requested |  | read |
+| ui.commands |  |  |  |
+| ui.focus | focus.requested | panel.closed（commands） |  |
+| ui.mark.clear | automation.marks.changed |  |  |
+| ui.mark.set | automation.marks.changed |  |  |
+| ui.result |  |  |  |
+| ui.show | page.activated, page.created, page.body.ready, page.body.failed, page.body.content-failed | panel.closed（commands） | read |
+| ui.state |  |  |  |
+| updates.cancel | task.cancel.requested |  |  |
+| updates.check | update.checked, update.offer.invalidated |  | read |
+| updates.install | update.application.restored, update.application.verified, update.checkpoint.saved, update.offer.invalidated, update.previous.verified, update.snapshot.captured, update.transaction.prepared, update.transaction.settled, update.transaction.started, update.transaction.unsaved |  | transaction |
+| updates.recovery.reveal | update.recovery.reveal.accepted, update.recovery.reveal.started |  | transaction |
+| workspace.open | page.activated, page.created, page.body.ready, page.body.failed, page.body.content-failed |  | read |
+| worktree.activate | repository.worktree.applied, page.restored, search.context.target.applied, page.body.ready, page.body.failed, page.body.content-failed | version-files.context.invalidated（version-files，提交后）, task.cancel.requested（version-files，提交后）, panel.closed（activity，提交后） | read |
+
+### 结果类型与生命周期
+
+| 结果类型 | 任务归属与取消 | 结果通知 |
+| --- | --- | --- |
+| auxiliary | 原执行的明确文件/领域读取；快照与派生读取另属所属生命周期 | 实际receipt和原根终态；失败/取消/已完成前缀分开 |
+| cancel | 只取消原任务/代次；读取封闭，事务等待实际结果；不创建无关任务 | 取消请求与被取消原根终态分开，保真实已完成前缀 |
+| catalog | 原Store/来源/目标与冻结Binding；只原必需任务或明确事务结算 | 实际保存、读取、取消/部分完成与终态逐步归原根 |
+| collaboration | atomic local store; cancellable anchor navigation and derived Git branch reads | durable revision and explicit target |
+| command-definitions | Source编辑同步；执行仅原编译计划/子根/任务，恢复不执行 | 实际Source接受/保存/组合前缀及终态；原生InputVersion只组件确认 |
+| execution-configuration | 原执行配置意图/设置scene与冻结探测资源；成功后同步真实catalog默认项 | git/ssh实际探测、settings已保存和catalog同步分步事实；失败保真实前缀 |
+| external-output | 原冻结载荷/目标/Binding及受限handoff；取消/失败结算原资源 | 以实际外部交接完成为准；部分/失败不冒充成功，不要求Undo |
+| log-console | 原store/run/console intent与任务；恢复独立，迟到拒绝 | 只实际console结果与外部交接；失败/取消/PID释放归原任务 |
+| observation | none:observation | 独立只读Data/查询错误；不生成业务成功收据 |
+| preferences | 同步准备/保存/实际发布；不自动启动Git读取 | 保存失败与实际应用前缀按原根通知；无变化不伪造变化 |
+| reader | 只操作已加载原文档；派生渲染归文件/页面生命周期，不建资源命令根 | 原文档/参数/内容版本核对后实际发布，拒绝旧候选/原生确认 |
+| reading | 原execution+原parent+原target/version/job.seq+冻结Binding；必需读取取消封闭原根 | 具体结果沿原任务发布；失败/迟到不改替换目标，快照安装无根 |
+| repository | 原执行/页面/来源/版本和冻结Binding；独立恢复另有端口 | 原根收据及实际终态；已重建/已关闭前缀如实保留 |
+| selection | 原执行/目标的明确读取或精确同根复用；晚到及取消失效 | 选择实际前缀与后续读取成功/失败分别通知，不把调用或UI摘要当成功 |
+| theme | 文件对话框/IO明确原执行归属；取消不apply草稿 | 真实保存/导入/预览事实及原根终态；附带关闭同根 |
+| undo | 固定原Store/栈端点/载荷/Binding；读取成功后移栈，事务取消守原屏障 | 原逆向根/子步骤的实际效果，失败/取消/保存前缀与终态明确 |
+| update-restart | 原update/restart意图/代次；事务取消等待实际验证/回滚/退出释放 | 退出换包以 staged 记录交接，以新版实际校验和会话恢复确认健康。框架重启只记录请求，普通重启记录实际创建的进程 |
 
 用户预设和组合命令使用 `user-sequence-plan`、`command-definitions` 与 `compiled-sequence`。组合执行协调已经编译的计划，各步骤遵循自己的合同，保留实际完成的进度。源文本、已保存定义、运行计划和原生输入状态相互独立。恢复时不继续执行组合。

@@ -31,9 +31,9 @@ func Feature() feature.Feature[Host] {
 		States: []feature.StateContract{{ID: string(lifetime), Owners: []string{"current-run"}, Fields: []string{"jobs", "updates", "diagnostics", "commandSequences"}, Default: "当前运行无旧任务；原execution/target/job代次/Binding限定寿命", Save: "不保存任务/取消意图为待执行动作；实际记录按原operation存储", SaveFailure: "保实际事实与原事务取消结算，不伪造业务成功", Restore: "不恢复旧执行/PID/取消请求；独立读取按保存目标重新取得资源"}},
 		Rules:  []feature.Rule[Host]{{ID: anyTask, Unavailable: taskUnavailable}, {ID: pageTask, Unavailable: pageUnavailable}},
 		Commands: []feature.Command[Host]{
-			feature.NewCommand(feature.Definition{ID: "task.cancel", Target: feature.TargetPolicy{Subject: feature.ActiveTasks.Fixed}, Exports: feature.PageExports(), Title: "取消任务", Action: "cancel-read", Admission: feature.AdmitResolved, Availability: anyTask, State: lifetime, Result: feature.ResultCancel, CheckTypes: true,
+			feature.NewCommand(feature.Definition{ID: "task.cancel", Outcomes: feature.Publishes("task.cancel.requested"), Target: feature.TargetPolicy{Subject: feature.ActiveTasks.Fixed}, Exports: feature.PageExports(), Title: "取消任务", Action: "cancel-read", Admission: feature.AdmitResolved, Availability: anyTask, State: lifetime, Result: feature.ResultCancel, CheckTypes: true,
 				Parameters: []feature.Parameter{text("job", "任务名称", true), text("repository", "仓库身份", false), text("page", "页面 ID", false), text("generation", "任务代次", false)}}, cancelTask),
-			feature.NewCommand(feature.Definition{ID: "page.cancel", Title: "取消读取", Action: "cancel-read", Needs: feature.NeedsPage, Admission: feature.AdmitResolved, Availability: pageTask, State: lifetime, Result: feature.ResultCancel, CheckTypes: true, CheckTargetFirst: true,
+			feature.NewCommand(feature.Definition{ID: "page.cancel", Outcomes: feature.Publishes("task.cancel.requested"), Title: "取消读取", Action: "cancel-read", Needs: feature.NeedsPage, Admission: feature.AdmitResolved, Availability: pageTask, State: lifetime, Result: feature.ResultCancel, CheckTypes: true, CheckTargetFirst: true,
 				Parameters: []feature.Parameter{{Name: "target", Title: "取消目标", Type: "string", Enum: []string{"tree", "tag"}}, text("repository", "仓库身份", false), text("page", "页面 ID", false)}}, cancelPage),
 		},
 	}

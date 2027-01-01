@@ -80,8 +80,14 @@ func TestDetailUIRealSSHModeFailureRetryCancelAndOriginalMetadata(t *testing.T) 
 	if !bound {
 		t.Fatal("original mode task Binding lost")
 	}
-	if err := tt.Click("复制完整 message"); err != nil || tt.Clipboard() != p.Commit().Message {
+	if err := tt.Click("提交"); err != nil {
+		t.Fatal(err)
+	}
+	if err := tt.ChooseMenuItem("复制完整 message"); err != nil || tt.Clipboard() != p.Commit().Message {
 		t.Fatal("original remote metadata copy", err, a.error)
+	}
+	if result := mustUICommandResult(t, a, a.commands.LatestID()); result.CommandID != "clipboard.copy" || result.Status != "completed" || len(presentationFacts(result, "clipboard.written")) != 1 {
+		t.Fatal("missing actual clipboard publication", result.CommandID, result.Status, result.Error)
 	}
 	waitReadLifecycle(t, a, q, start("变更"))
 	tt.Frame()

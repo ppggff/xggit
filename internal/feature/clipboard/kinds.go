@@ -1,5 +1,7 @@
 package clipboard
 
+import "xggit/internal/gitread"
+
 // Source describes the object a copy reads. Commands that differ only in
 // how they format one object share the same selection and suggestions.
 type Source uint8
@@ -27,24 +29,84 @@ const (
 	UsageReport
 )
 
+// A row already holds its ID, author and subject. A hash can also
+// identify a parent that has no materialized row. Blame has identity
+// information but no full commit message.
+type commitInput uint8
+
+const (
+	parentID commitInput = iota + 1
+	historyRow
+	commitIdentity
+	fullMessage
+)
+
+type abbreviator interface {
+	Short(string) string
+}
+
+type commitValue struct {
+	gitread.Commit
+	abbreviator
+}
+
+type commitFormat struct {
+	input commitInput
+	text  func(commitValue) string
+}
+
+func commitKind(kind string, input commitInput, text func(commitValue) string) Definition {
+	return Definition{Kind: kind, Source: commit, format: &commitFormat{input, text}}
+}
+
 type Definition struct {
 	Kind       string
 	Source     Source
 	NumberKind string
+	format     *commitFormat
 }
 
-// Declaration order is part of the published command schema.
-var kinds = [...]Definition{
-	{"hash", commit, ""}, {"short-hash", commit, ""}, {"message", commit, ""},
-	{"author-name", commit, ""}, {"author-email", commit, ""}, {"committer-name", commit, ""}, {"committer-email", commit, ""},
-	{"path", currentPath, ""}, {"file-name", fileMetadata, ""}, {"file-path", fileMetadata, ""}, {"file-absolute", fileMetadata, ""}, {"file-old-path", fileMetadata, ""},
-	{"ref-name", reference, ""}, {"ref-full", reference, ""}, {"worktree-path", worktree, ""},
-	{"hunk-header", header, ""}, {"hunk-section", header, ""}, {"condition", condition, ""}, {"artifact", artifact, ""},
-	{"tag-object", tag, ""}, {"tag-target", tag, ""}, {"submodule-recorded", module, ""}, {"submodule-head", module, ""},
-	{"command-result", CommandResult, ""}, {"operation", Operation, ""}, {"notification", Notification, ""},
-	{"diagram", diagram, ""}, {"markdown-code", codeBlock, ""},
-	{"todo-number", PublicNumber, "todo"}, {"thread-number", PublicNumber, "thread"}, {"comment-number", PublicNumber, "comment"},
-	{"cli-connection", connection, ""}, {"cli-ai", assistant, ""}, {"cli-usage", UsageReport, ""},
+var kinds = declareKinds()
+
+// Keep the projections and their input requirements in the reviewed
+// declaration. The order is part of the published command schema.
+func declareKinds() []Definition {
+	return []Definition{
+		commitKind("hash", parentID, func(v commitValue) string { return v.OID }),
+		commitKind("short-hash", historyRow, func(v commitValue) string { return v.Short(v.OID) }),
+		commitKind("message", fullMessage, func(v commitValue) string { return v.Message }),
+		commitKind("author-name", historyRow, func(v commitValue) string { return v.Author }),
+		commitKind("author-email", commitIdentity, func(v commitValue) string { return v.Identity().Email }),
+		commitKind("committer-name", commitIdentity, func(v commitValue) string { return v.Identity().Committer }),
+		commitKind("committer-email", commitIdentity, func(v commitValue) string { return v.Identity().CommitterEmail }),
+		{Kind: "path", Source: currentPath},
+		{Kind: "file-name", Source: fileMetadata},
+		{Kind: "file-path", Source: fileMetadata},
+		{Kind: "file-absolute", Source: fileMetadata},
+		{Kind: "file-old-path", Source: fileMetadata},
+		{Kind: "ref-name", Source: reference},
+		{Kind: "ref-full", Source: reference},
+		{Kind: "worktree-path", Source: worktree},
+		{Kind: "hunk-header", Source: header},
+		{Kind: "hunk-section", Source: header},
+		{Kind: "condition", Source: condition},
+		{Kind: "artifact", Source: artifact},
+		{Kind: "tag-object", Source: tag},
+		{Kind: "tag-target", Source: tag},
+		{Kind: "submodule-recorded", Source: module},
+		{Kind: "submodule-head", Source: module},
+		{Kind: "command-result", Source: CommandResult},
+		{Kind: "operation", Source: Operation},
+		{Kind: "notification", Source: Notification},
+		{Kind: "diagram", Source: diagram},
+		{Kind: "markdown-code", Source: codeBlock},
+		{Kind: "todo-number", Source: PublicNumber, NumberKind: "todo"},
+		{Kind: "thread-number", Source: PublicNumber, NumberKind: "thread"},
+		{Kind: "comment-number", Source: PublicNumber, NumberKind: "comment"},
+		{Kind: "cli-connection", Source: connection},
+		{Kind: "cli-ai", Source: assistant},
+		{Kind: "cli-usage", Source: UsageReport},
+	}
 }
 
 func kindNames() []string {
@@ -64,7 +126,17 @@ func Describe(kind string) Definition {
 	return Definition{}
 }
 
-func (d Definition) messagePanel() bool { return d.Kind == "hash" || d.Kind == "message" }
+func (d Definition) messagePanel() bool {
+	return d.format != nil && (d.format.input == parentID || d.format.input == fullMessage)
+}
+
+func (d Definition) allowsEmpty() bool {
+	return d.Source == artifact || d.Source == codeBlock || d.format != nil && d.format.input == fullMessage
+}
+
+func (f *commitFormat) needsRead() bool {
+	return f.input == commitIdentity || f.input == fullMessage
+}
 
 // A restored draft may still carry a hidden scope from another kind. Its
 // submitted arguments omit that field, so neither suggestions nor gesture

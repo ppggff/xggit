@@ -180,6 +180,15 @@ func TestDiagnosticMaintenancePartialCommitKeepsActualPrefix(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	denied := withoutCommandEffect(t, a, "diagnostics.clean", `{"mode":"all"}`, "log.memory.cleared")
+	if denied.Status != "failed" || len(denied.Tasks) != 0 || len(denied.Receipts) != 0 {
+		t.Fatal("incomplete maintenance contract started", denied.Status, denied.Error)
+	}
+	for _, path := range []string{first, blocked} {
+		if b, err := os.ReadFile(path); err != nil || string(b) != "owned-fixture\n" {
+			t.Fatal("denied maintenance touched file", err)
+		}
+	}
 	r := a.ExecuteUICommand(a.pageCommandRequest("diagnostics.clean", `{"mode":"all"}`))
 	commit := awaitDiagnosticOwner(t, q)
 	if err := os.Remove(blocked); err != nil {

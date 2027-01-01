@@ -13,21 +13,23 @@ func TestDomainRequestExtendsRegistrationWithoutSharedArgumentFields(t *testing.
 		FutureOption string `json:"futureOption"`
 		Count        bool   `json:"count"`
 	}
-	const handler commandHandler = "test-domain"
 	called := false
-	sample := feature.NewCommand(feature.Definition{ID: "domain.example", Result: feature.ResultAuxiliary}, func(h featureHost, v request) (feature.Intent[featureHost], error) {
+	sample := feature.NewCommand(feature.Definition{
+		ID: "domain.example", Title: "Domain example", Action: "sample", Admission: feature.AdmitResolved,
+		Availability: availableBase, State: stateSettingsDraft, Result: feature.ResultAuxiliary,
+		Outcomes:   feature.Publishes("domain.accepted"),
+		Parameters: []feature.Parameter{{Name: "futureOption", Title: "Option", Type: "string", Required: true}, {Name: "count", Title: "Domain boolean", Type: "boolean", Required: true}},
+	}, func(h featureHost, v request) (feature.Intent[featureHost], error) {
 		called = true
 		if v.FutureOption != "independent" || !v.Count {
 			t.Fatal("domain request was decoded through shared union", v)
 		}
 		return testDomainIntent{}, nil
 	})
-	route := bindFeature(feature.Feature[featureHost]{Name: "sample", Commands: []feature.Command[featureHost]{sample}}, func(t availabilityContext) featureHost { return featureHost{t.App} }).commands[0].route
-	formalCommandRoutes[handler] = route
-	t.Cleanup(func() { delete(formalCommandRoutes, handler) })
-	d := registryTestDefinition()
-	d.ID, d.handler = "domain.example", handler
-	d.Parameters = []feature.Parameter{{Name: "futureOption", Title: "Option", Type: "string", Required: true}, {Name: "count", Title: "Domain boolean", Type: "boolean", Required: true}}
+	bound := bindFeature(feature.Feature[featureHost]{Name: "sample", Commands: []feature.Command[featureHost]{sample}}, func(t availabilityContext) featureHost { return featureHost{t.App} }).commands[0]
+	d, route := bound.command(), bound.route
+	formalCommandRoutes[d.handler] = route
+	t.Cleanup(func() { delete(formalCommandRoutes, d.handler) })
 	registry, err := registerCommands([]commandDefinition{d})
 	if err != nil {
 		t.Fatal(err)

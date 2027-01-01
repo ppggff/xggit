@@ -80,6 +80,9 @@ func (a *App) applyCollaboration(e *cmdexec.Execution) error {
 	if v == nil || a.closing || !v.change.SameStore(a.collaboration.store) {
 		return fmt.Errorf("协作执行目标已失效")
 	}
+	if err := e.Kernel.RequireEffects(discussion.AppliedEffect); err != nil {
+		return err
+	}
 	if v.page == nil {
 		return a.applyPagelessCollaboration(e, v)
 	}

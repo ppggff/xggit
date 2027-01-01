@@ -249,6 +249,8 @@ func TestKernelKeepsReviewedNamesAndPlainValues(t *testing.T) {
 		{"internal/copy/run.go", "package cmdexec\ntype Args struct{}\n", "package takes the reviewed name cmdexec"},
 		{"internal/app/other.go", "package app\nimport k \"xggit/internal/cmdkernel\"\nvar _ k.Policy\n", "package is reviewed by its own name"},
 		{"internal/cmdkernel/facts.go", "package cmdkernel\ntype ResultContract struct{ Effects []string }\n", ""},
+		{"internal/cmdkernel/facts.go", "package cmdkernel\ntype ResultContract struct{}\ntype ResultSpec struct{ Extra []ResultContract }\n", "unsafe result declaration"},
+		{"internal/cmdkernel/facts.go", "package cmdkernel\ntype Related struct{}\ntype StateContract struct{ Rules []Related }\n", "nonlocal result authority"},
 		{"internal/cmdkernel/facts.go", "package cmdkernel\ntype ResultContract struct{ Allow func(string) bool }\n", "leaks mutable or callable shape"},
 		{"internal/cmdkernel/facts.go", "package cmdkernel\ntype ResultContract struct{ Extra Extra }\ntype Extra struct{ Allow func(string) bool }\n", "leaks mutable or callable shape"},
 		{"internal/app/ui_command_types.go", "package app\ntype Execution struct{ OnTask func() }\n", "command observer authority escapes owner"},

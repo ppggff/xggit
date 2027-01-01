@@ -164,7 +164,7 @@ func registrySource(r *Report, rel string, file *ast.File) {
 		})
 		return
 	}
-	allowedFunctions := []string{"init", "commandBinding", "summary", "mustRegisterCommands", "registerCommands", "cloneCommandDefinition", "commandDefinitionAt", "builtinCommandExists", "commandDefinitions", "commandObservationCount", "commandObservationDefinition", "domainArguments", "findCommand", "commandFormFor", "commandTargetPolicy", "commandSummaryFor"}
+	allowedFunctions := []string{"init", "commandBinding", "summary", "mustRegisterCommands", "registerCommands", "cloneCommandDefinition", "commandDefinitionAt", "builtinCommandExists", "commandDefinitions", "commandObservationCount", "commandObservationDefinition", "domainArguments", "findCommand", "commandFormFor", "commandWindows", "commandTargetPolicy", "commandSummaryFor"}
 	allowedCalls := append(slices.Clone(allowedFunctions), "buildCommandDefinitions", "buildCommandAvailabilityProfiles", "commandDefinitionInfo", "registeredFeatures", "registerInverses", "registerWorkspace", "checkpointParts", "addStateContracts", "make", "len", "append", "panic")
 	for _, imp := range file.Imports {
 		if imp.Name != nil || !slices.Contains([]string{"fmt", "reflect", "slices", "strings", "xggit/internal/commandschema", featurePackage}, literal(imp.Path)) {
@@ -195,7 +195,7 @@ func registrySource(r *Report, rel string, file *ast.File) {
 				r.Violations = append(r.Violations, "registered catalog hides command summary: "+rel)
 			} else {
 				for _, field := range st.Fields.List {
-					if len(field.Names) == 0 || !slices.Contains([]string{"string", "bool", "commandHandler", "feature.AvailabilityID"}, nodePublicationText(field.Type)) {
+					if len(field.Names) == 0 || !slices.Contains([]string{"string", "bool", "feature.AvailabilityID"}, nodePublicationText(field.Type)) {
 						r.Violations = append(r.Violations, "registered catalog exposes non-scalar summary: "+rel)
 					}
 				}
@@ -218,7 +218,7 @@ func registrySource(r *Report, rel string, file *ast.File) {
 				allowed = pkg.Name == "commandschema" && (sel.Sel.Name == "BuiltinID" || sel.Sel.Name == "CloneParameters") ||
 					pkg.Name == "feature" && slices.Contains([]string{"DescribeRoute", "HandlerFor", "ValidateParameters"}, sel.Sel.Name) || pkg.Name == "inverseRegistry" && sel.Sel.Name == "AcceptsCommand" || pkg.Name == "fmt" && sel.Sel.Name == "Errorf" || pkg.Name == "strings" && sel.Sel.Name == "TrimSpace" || pkg.Name == "slices" && sel.Sel.Name == "Clone"
 			}
-			allowed = allowed || nodePublicationText(call.Fun) == "d.summary" && len(call.Args) == 0 || nodePublicationText(call.Fun) == "d.Definition.Contract.Clone" && len(call.Args) == 0 || slices.Contains([]string{"Valid", "validate", "allowsAsync"}, sel.Sel.Name)
+			allowed = allowed || nodePublicationText(call.Fun) == "d.summary" && len(call.Args) == 0 || nodePublicationText(call.Fun) == "d.Definition.Contract.Clone" && len(call.Args) == 0 || nodePublicationText(call) == "d.contract.publications.BoundTo(d.ID)" || slices.Contains([]string{"Valid", "validate"}, sel.Sel.Name)
 		}
 		if !allowed {
 			r.Violations = append(r.Violations, "registered catalog calls execution or unbounded helper: "+rel)

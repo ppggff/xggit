@@ -81,17 +81,17 @@ func Feature() feature.Feature[Host] {
 		Parts: []feature.Part{savedChoices, savedInputs},
 		Commands: []feature.Command[Host]{
 			feature.NewCommand(feature.Definition{
-				ID: "comparison.inspect", Exports: feature.PageExports(), Title: "查看比较中的提交", Action: "select-commit",
+				ID: "comparison.inspect", Outcomes: feature.Publishes("reading.configuration.applied").And(feature.PageRead()), Exports: feature.PageExports(), Title: "查看比较中的提交", Action: "select-commit",
 				Parameters: []feature.Parameter{{From: feature.FromCommit, Name: "target", Title: "提交 ID", Type: "string"}, repository, page},
 				Admission:  feature.AdmitForeground, Availability: feature.AvailableBase, State: feature.StateFileReading, Result: feature.ResultReading,
 			}, inspect),
 			feature.NewCommand(feature.Definition{
-				ID: "comparison.swap", Title: "交换比较方向", Action: "compare-commits",
+				ID: "comparison.swap", Outcomes: feature.Publishes("reading.configuration.applied").And(feature.PageRead()), Title: "交换比较方向", Action: "compare-commits",
 				Parameters: []feature.Parameter{repository, page},
 				Needs:      feature.NeedsPage, Admission: feature.AdmitExplicitOwner, Availability: AvailableSwap, State: feature.StateFileReading, Result: feature.ResultReading, Async: true,
 			}, swap),
 			feature.NewCommand(feature.Definition{
-				ID: "comparison.configure", Title: "设置比较范围", Action: "compare-commits",
+				ID: "comparison.configure", Outcomes: feature.Publishes("reading.configuration.applied").And(feature.PageRead()), Title: "设置比较范围", Action: "compare-commits",
 				Parameters: []feature.Parameter{
 					{Name: "scope", Title: "工作区范围", Type: "string", Enum: []string{"staged", "unstaged", "untracked", "conflicts", "all"}},
 					{Name: "part", Title: "Stash 分段", Type: "string", Enum: Parts},

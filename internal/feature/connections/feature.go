@@ -75,43 +75,43 @@ func Feature() feature.Feature[Host] {
 		Parts: []feature.Part{saved},
 		Commands: []feature.Command[Host]{
 			feature.NewCommand(feature.Definition{
-				ID: "repo.ssh.help", Title: "SSH 配置说明", Action: "open-link",
+				ID: "repo.ssh.help", Outcomes: feature.Publishes("ssh.help.opened"), Title: "SSH 配置说明", Action: "open-link",
 				Admission: feature.AdmitResolved, Availability: withWindow, State: feature.StateExternalOutput, Result: feature.ResultExternal,
 			}, prepareGuide),
 			feature.NewCommand(feature.Definition{
-				ID: "repo.ssh.probe", Title: "测试 SSH 连接", Action: "open-panel", Parameters: []feature.Parameter{required(text("host", "SSH 主机")), text("user", "SSH 用户"), text("port", "SSH 端口"), text("git", "远端 Git"), text("python", "远端 Python"), text("adapter", "SSH 策略")},
+				ID: "repo.ssh.probe", Outcomes: feature.Publishes("ssh.probed").Reads(), Title: "测试 SSH 连接", Action: "open-panel", Parameters: []feature.Parameter{required(text("host", "SSH 主机")), text("user", "SSH 用户"), text("port", "SSH 端口"), text("git", "远端 Git"), text("python", "远端 Python"), text("adapter", "SSH 策略")},
 				Admission: feature.AdmitForeground, Availability: Available, State: feature.StateExecution, Result: feature.ResultExecution, Async: true, ApplicationControl: true,
 			}, prepareConnect),
 			feature.NewCommand(feature.Definition{
-				ID: "git.probe", Title: "探测本地 Git", Action: "settings", Parameters: program,
+				ID: "git.probe", Outcomes: feature.Publishes("git.probed").Reads(), Title: "探测本地 Git", Action: "settings", Parameters: program,
 				Admission: feature.AdmitForeground, Availability: Available, State: feature.StateExecution, Result: feature.ResultExecution, Async: true, ApplicationControl: true,
 			}, prepareProbe),
 			feature.NewCommand(feature.Definition{
-				ID: "git.configure", Title: "配置本地 Git", Action: "settings", Parameters: program,
+				ID: "git.configure", Outcomes: feature.Publishes("catalog.execution.synced", "git.configured", "git.probed").Reads(), Title: "配置本地 Git", Action: "settings", Parameters: program,
 				Admission: feature.AdmitForeground, Availability: Available, State: feature.StateExecution, Result: feature.ResultExecution, Async: true, ApplicationControl: true,
 			}, prepareConfigure),
 			feature.NewCommand(feature.Definition{
-				ID: "connection.probe", Title: "测试连接配置", Action: "catalog", Parameters: connection,
+				ID: "connection.probe", Outcomes: feature.Publishes("connection.probed").Reads(), Title: "测试连接配置", Action: "catalog", Parameters: connection,
 				Admission: feature.AdmitForeground, Availability: feature.AvailableCatalog, State: feature.StateCatalog, Result: feature.ResultCatalog, Async: true, ApplicationControl: true,
 			}, prepareProbeConnection),
 			feature.NewCommand(feature.Definition{
-				ID: "connection.configure", Title: "保存连接配置", Action: "catalog", Parameters: connection,
+				ID: "connection.configure", Outcomes: profileWrite(Connection, false).And(feature.Publishes("connection.probed")).Reads(), Title: "保存连接配置", Action: "catalog", Parameters: connection,
 				Admission: feature.AdmitForeground, Availability: feature.AvailableCatalog, State: feature.StateCatalog, Result: feature.ResultCatalog, Async: true, ApplicationControl: true,
 			}, prepareConfigureConnection),
 			feature.NewCommand(feature.Definition{
-				ID: "connection.remove", Title: "删除连接配置", Action: "catalog", Parameters: []feature.Parameter{required(profile), token},
+				ID: "connection.remove", Outcomes: profileWrite(Connection, true), Title: "删除连接配置", Action: "catalog", Parameters: []feature.Parameter{required(profile), token},
 				Admission: feature.AdmitForeground, Availability: feature.AvailableCatalog, State: feature.StateCatalog, Result: feature.ResultCatalog, ApplicationControl: true,
 			}, prepareRemoveConnection),
 			feature.NewCommand(feature.Definition{
-				ID: "execution.configure", Title: "保存执行配置", Action: "catalog", Parameters: []feature.Parameter{profile, text("name", "显示名称"), text("kind", "执行后端"), text("git", "Git 程序"), text("python", "远端 Python"), text("adapter", "SSH 策略"), text("connection", "验证连接"), token},
+				ID: "execution.configure", Outcomes: profileWrite(Execution, false).And(feature.Publishes("execution.probed")).Reads(), Title: "保存执行配置", Action: "catalog", Parameters: []feature.Parameter{profile, text("name", "显示名称"), text("kind", "执行后端"), text("git", "Git 程序"), text("python", "远端 Python"), text("adapter", "SSH 策略"), text("connection", "验证连接"), token},
 				Admission: feature.AdmitForeground, Availability: feature.AvailableCatalog, State: feature.StateCatalog, Result: feature.ResultCatalog, Async: true, ApplicationControl: true,
 			}, prepareConfigureExecution),
 			feature.NewCommand(feature.Definition{
-				ID: "execution.remove", Title: "删除执行配置", Action: "catalog", Parameters: []feature.Parameter{required(profile), token},
+				ID: "execution.remove", Outcomes: profileWrite(Execution, true), Title: "删除执行配置", Action: "catalog", Parameters: []feature.Parameter{required(profile), token},
 				Admission: feature.AdmitForeground, Availability: feature.AvailableCatalog, State: feature.StateCatalog, Result: feature.ResultCatalog, ApplicationControl: true,
 			}, prepareRemoveExecution),
 			feature.NewCommand(feature.Definition{
-				ID:                 "settings.apply",
+				ID: "settings.apply", Outcomes: feature.Publishes("settings.applied", "settings.closed", "git.probed", "catalog.execution.synced").Reads(),
 				Title:              "保存设置",
 				Action:             "settings",
 				Async:              true,

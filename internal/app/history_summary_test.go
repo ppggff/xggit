@@ -256,7 +256,21 @@ func TestLocalSummaryOnFirstOpen(t *testing.T) {
 				return
 			}
 			target := p.timeline.Commits()[tc.count-23]
-			run("message.open", tabExample{Target: target.OID})
+			if tc.count == 2000 {
+				a.commandLibrary = a.commandLibrary.WithVisibility(true, a.commandLibrary.Session())
+				row := p.timeline.Row()
+				p.timeline = p.timeline.WithRow(tc.count - 23)
+				got := run("search.open", cmdexec.Empty{})
+				if len(got.Tasks) != 1 || !a.commandLibrary.Open() || a.messagePanel.Commit().OID != target.OID || len(presentationFacts(got, "panel.closed")) != 0 {
+					t.Fatal("search metadata changed its source", got)
+				}
+				run("panel.close", panelExample{Panel: "message"})
+				p.timeline = p.timeline.WithRow(row)
+			}
+			opened := run("message.open", tabExample{Target: target.OID})
+			if tc.count == 2000 && (len(opened.Tasks) != 1 || a.commandLibrary.Open() || len(presentationFacts(opened, "panel.closed")) != 1) {
+				t.Fatal("direct metadata missed its source", opened)
+			}
 			const message = "Summary 23\n\nonly-in-body-0023"
 			if a.messagePanel.Commit().Message != message || a.messagePanel.Commit().Identity().Email != "person@example.test" || p.CommitID() == target.OID {
 				t.Fatal("incorrect detail for unselected summary", a.messagePanel.Commit())

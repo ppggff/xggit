@@ -53,6 +53,9 @@ func TestActivitySettingsAndPanelRestoreWithoutReplay(t *testing.T) {
 	enabled := true
 	editForm(a, func(f *preferences.Form) { f.ActivityMotion = &enabled })
 	v := a.UIState()
+	if !v.Activity.Open || v.Activity.AnimationEnabled {
+		t.Fatal("persisted preference followed the unsubmitted form")
+	}
 	*v.Drafts.Settings.ActivityMotion = false
 	if !*settingsForm(a).ActivityMotion {
 		t.Fatal("query aliases settings draft")
@@ -72,6 +75,9 @@ func TestActivitySettingsAndPanelRestoreWithoutReplay(t *testing.T) {
 	b.load()
 	b.resume = &workspaceRuntime{panels: &saved.Panels}
 	b.restorePanels()
+	if b.activity.State.Session() != 0 || a.activity.State.Session() == 0 || !b.UIState().Activity.Open || b.UIState().Activity.AnimationEnabled {
+		t.Fatal("activity restore retained authority or changed settings")
+	}
 	if !b.activity.State.Open() || !b.prefs.ActivityMotionDisabled || !*settingsForm(b).ActivityMotion || b.commands.Len() != 0 || b.activityUI.Metrics().HasClock || b.updates.Task().Busy {
 		t.Fatal("restore replayed an action or applied a draft")
 	}

@@ -88,22 +88,25 @@ func (v *ReloadProgress) Track(slot *cmdexec.Slot) {
 }
 func (v *ReloadProgress) Release()       { v.tasks = nil }
 func (v *ReloadProgress) Watching() bool { return v.prepared && !v.completed && !v.ready }
-func (v *ReloadProgress) Observe(page string, kind pagekind.Kind, receipts []cmdkernel.Receipt) {
-	if !v.Watching() {
-		return
-	}
+
+// ReadingDelivered is shared by activation and reloading. A local Todo
+// or an empty search has no content task after its snapshot. All other
+// pages must actually deliver content, including a restored Blame body.
+func ReadingDelivered(page string, kind pagekind.Kind, emptySearch bool, receipts []cmdkernel.Receipt) bool {
 	for _, receipt := range receipts {
 		for _, effect := range receipt.Effects {
-			owner := feature.LifecycleFact.In(effect.After)
-			if owner == nil || owner.PageID != page {
-				continue
-			}
-			body := feature.BodyFact.In(effect.After)
-			if body != nil && body.Status == "ready" || effect.Kind == "page.restored" && (v.emptySearch || kind == pagekind.Todo) {
-				v.ready = true
-				return
+			r := feature.PublishedPage(effect)
+			if r.ReadingFor(page) && (r.Ready || r.Delivery == feature.SnapshotDelivery && (emptySearch || kind == pagekind.Todo)) {
+				return true
 			}
 		}
+	}
+	return false
+}
+
+func (v *ReloadProgress) Observe(page string, kind pagekind.Kind, receipts []cmdkernel.Receipt) {
+	if v.Watching() {
+		v.ready = ReadingDelivered(page, kind, v.emptySearch, receipts)
 	}
 }
 func (v *ReloadProgress) WaitingForTasks() bool { return v.ready && !v.completed }

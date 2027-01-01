@@ -39,7 +39,7 @@ func taskOwnershipSource(r *Report, rel string, file *ast.File) {
 		return
 	}
 	calls := map[*ast.SelectorExpr]*ast.CallExpr{}
-	fileTaskCalls := map[*ast.CallExpr]bool{}
+	localTaskCalls := map[*ast.CallExpr]bool{}
 	independentDirectoryCalls := map[*ast.CallExpr]bool{}
 	independentComparisonCalls := map[*ast.CallExpr]bool{}
 	independentReferenceCalls := map[*ast.CallExpr]bool{}
@@ -94,10 +94,10 @@ func taskOwnershipSource(r *Report, rel string, file *ast.File) {
 				return true
 			})
 		}
-		if fn, ok := decl.(*ast.FuncDecl); ok && rel == "internal/app/app.go" && fn.Name.Name == "fileTask" {
+		if fn, ok := decl.(*ast.FuncDecl); ok && rel == "internal/app/app.go" && fn.Name.Name == "localTask" {
 			ast.Inspect(fn.Body, func(n ast.Node) bool {
 				if call, ok := n.(*ast.CallExpr); ok {
-					fileTaskCalls[call] = true
+					localTaskCalls[call] = true
 				}
 				return true
 			})
@@ -125,7 +125,7 @@ func taskOwnershipSource(r *Report, rel string, file *ast.File) {
 		if valid {
 			id, ok := call.Args[0].(*ast.Ident)
 			valid = ok && id.Name != "nil"
-			if fileTaskCalls[call] && nodePublicationText(call.Args[0]) == "a.commands.active" && s.Sel.Name == "runTask" {
+			if localTaskCalls[call] && nodePublicationText(call.Args[0]) == "a.commands.active" && s.Sel.Name == "runTask" {
 				valid = true
 			}
 		}

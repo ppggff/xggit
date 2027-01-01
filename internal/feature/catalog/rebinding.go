@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	"xggit/internal/cmdkernel"
+	"xggit/internal/feature"
 	"xggit/internal/gitread"
 	"xggit/internal/repocatalog"
 )
@@ -94,6 +95,7 @@ func (v *Rebinding) Reach(application gitread.Executor) error {
 	return nil
 }
 
+func (*Rebinding) WriteStages() feature.EffectPlan    { return bindEntry }
 func (v *Rebinding) Command() string                  { return v.command }
 func (v *Rebinding) Base() repocatalog.Reference      { return v.base }
 func (v *Rebinding) Reference() repocatalog.Reference { return v.target }

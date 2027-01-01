@@ -116,7 +116,7 @@ type App struct{notes panels.State; section panels.Management; change panels.His
 // A new command cannot add a parallel dispatch decision to the shared
 // adapters. Include a typed string constant, not only direct literals.
 func TestAdmissionAndActivationUseTheRegisteredPolicy(t *testing.T) {
-	names := []string{"executeUICommand", "applyAuxiliary", "navigatorCandidateIdentity", "lifecycleInvocation", "buildCommandAvailabilityProfiles"}
+	names := []string{"executeUICommand", "applyAuxiliary", "applyWindowIntent", "publishWindowIntent", "loadMessageIntent", "OpenMessage", "navigatorCandidateIdentity", "lifecycleInvocation", "buildCommandAvailabilityProfiles"}
 	var code strings.Builder
 	code.WriteString("package app\nconst newID = \"extension.open\"\n")
 	for _, name := range names {

@@ -1592,6 +1592,7 @@ func TestRegistryMetadataCannotAcquireBusinessAuthorityOrEscape(t *testing.T) {
 		`func builtinCommandExists(id string) bool { return a.ExecuteUICommand(id) }`,
 		`func newHelper(){execute()}`,
 		`type commandSummary struct{parameters []string}`,
+		`type commandSummary struct{handler commandHandler}`,
 		`type commandSummary struct{execute func()}`,
 		`type commandSummary = commandDefinition`,
 		`var root=*owner`,
@@ -1931,9 +1932,32 @@ func TestNumericReadingInstallerCannotPublishBusinessState(t *testing.T) {
 }
 
 func TestAuxiliaryPublisherCannotRegainAmbientOrFallbackExecution(t *testing.T) {
+	for _, test := range []struct{ body, want string }{
+		{`return e.Kernel.CommitRelated(other,g,g,f,func(){v.swap()})`, "lacks the prepared source"},
+		{`return e.Kernel.CommitGuard(g,f,func(){v.swap()})`, "swaps outside formal commit"},
+		{`a.visible = false; return nil`, "writes state outside formal commit"},
+		{`a.session++; return nil`, "writes state outside formal commit"},
+	} {
+		src := `package app
+func(a *App) publishAuxiliary(e *cmdexec.Execution,v *auxiliaryIntent)error{
+	` + test.body + `
+}`
+		root := t.TempDir()
+		writeSource(t, root, "auxiliary_commands.go", src)
+		report, err := Scan(root)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := strings.Join(report.Violations, "\n")
+		if !strings.Contains(got, test.want) {
+			t.Error(test.body, got)
+		}
+	}
 	for _, source := range []string{
 		`func helper(){a.publishAuxiliary(v)}`,
 		`func helper(){a.coordinatePanelClose(a.commands.active,"message")}`,
+		`func(a *App) coordinatePanelClose(e *cmdexec.Execution,panel string)error{v,_:=a.resolvePanelClose(panels.CloseRequest{Panel: panel},false);return a.publishAuxiliary(e,v)}`,
+		`func(a *App) coordinatePanelClose(e *cmdexec.Execution,panel string)error{v,_:=a.resolvePanelClose(panels.CloseRequest{Panel:"other"},true);return a.publishAuxiliary(e,v)}`,
 		`var publish=(*App).publishAuxiliary`,
 		`func helper(){_ = a.openCommitMessage}`,
 		`func(a *App) publishAuxiliary(v *auxiliaryIntent)error{v.swap();return nil}`,

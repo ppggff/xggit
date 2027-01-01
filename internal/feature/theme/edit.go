@@ -179,6 +179,8 @@ func (v *change) Start(Host) (feature.Start, error) {
 	return feature.Start{Target: cmdkernel.Target{Facts: facts(v.after)}, Release: func() { v.next = outcome{} }}, nil
 }
 
+const themeApplied = "theme.state.applied"
+
 func (v *change) Apply(h Host, e *cmdexec.Execution) error {
 	c := h.Themes()
 	if h.Closing() || !e.Kernel.CheckContext() || c.basis(h) != v.identity {
@@ -186,6 +188,9 @@ func (v *change) Apply(h Host, e *cmdexec.Execution) error {
 	}
 	saved := func() {}
 	if v.saves {
+		if err := e.Kernel.RequireEffects(themeApplied); err != nil {
+			return err
+		}
 		install, err := h.Settings().Save(v.next.chosen, v.next.own)
 		if err != nil {
 			return fmt.Errorf("保存主题失败：%w", err)
@@ -193,7 +198,7 @@ func (v *change) Apply(h Host, e *cmdexec.Execution) error {
 		saved = install
 	}
 	if v.before != v.after {
-		if err := h.CommandWork().Answer(e).Commit(applied("theme.state.applied", v.before, v.after), func() {
+		if err := h.CommandWork().Answer(e).Commit(applied(themeApplied, v.before, v.after), func() {
 			saved()
 			c.install(h, v.next)
 		}); err != nil {

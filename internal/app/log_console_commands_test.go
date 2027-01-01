@@ -6,6 +6,7 @@ import (
 	"xggit/internal/cmdexec"
 	"xggit/internal/cmdkernel"
 	"xggit/internal/diagnostic"
+	"xggit/internal/feature"
 	"xggit/internal/feature/logs"
 )
 
@@ -88,6 +89,10 @@ func TestLogConsoleAttachedClosePublishesUnderOriginalPageExecution(t *testing.T
 	if err != nil {
 		t.Fatal(err)
 	}
+	// Exercise an explicitly delegated close. The actual page.refresh route
+	// does not receive a permanent right to close unrelated windows.
+	permitted := feature.EffectPlan{}.Companion("diagnostics", "log.console.closed", "task.cancel.requested").Result(k.Result.CommandID, cmdkernel.ResultContract{})
+	k.EffectContract = &permitted
 	e := &cmdexec.Execution{Kernel: k, Result: cmdexec.Result{RequestID: "original-page-execution", CommandID: "page.refresh"}}
 	otherKernel, err := cmdkernel.New(context.Background(), cmdkernel.Start{ExecutionID: "unrelated", CommandID: "other"})
 	if err != nil {
@@ -106,7 +111,7 @@ func TestLogConsoleAttachedClosePublishesUnderOriginalPageExecution(t *testing.T
 	if len(otherKernel.Result.Receipts) != 0 {
 		t.Fatal("attached close borrowed another active root")
 	}
-	if a.logs.State.Open() || len(k.Result.Receipts) != 1 || k.Result.Receipts[0].ExecutionID != "original-page-execution" || k.Result.Receipts[0].Effects[0].Kind != "log.console.closed" || a.commands.Count() != count {
+	if a.logs.State.Open() || len(k.Result.Receipts) != 1 || k.Result.Receipts[0].Source != "diagnostics" || k.Result.Receipts[0].ExecutionID != "original-page-execution" || k.Result.Receipts[0].Effects[0].Kind != "log.console.closed" || a.commands.Count() != count {
 		t.Fatal("attached close lost original scope or invented another root", a.error)
 	}
 }

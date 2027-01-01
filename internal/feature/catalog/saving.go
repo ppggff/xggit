@@ -11,8 +11,11 @@ import (
 )
 
 const (
-	AddCommand  = "catalog.add"
-	EditCommand = "catalog.edit"
+	registeredEntry = "catalog.entry.registered"
+	configuredEntry = "catalog.entry.configured"
+	orderedEntry    = "catalog.order.applied"
+	AddCommand      = "catalog.add"
+	EditCommand     = "catalog.edit"
 )
 
 // Properties change an entry. Fields that are not its own, such as the path,
@@ -214,6 +217,13 @@ func (v *Saving) describe(c repocatalog.Catalog, ref repocatalog.Reference, phas
 // Target describes the source before it is saved.
 func (v *Saving) Target() cmdkernel.Target { return v.describe(v.before, v.ref, "prepared") }
 
+func (v *Saving) WriteStages() feature.EffectPlan {
+	if v.command == AddCommand {
+		return addEntry
+	}
+	return editEntry
+}
+
 // Save writes the change to the catalog. The draft that the command saves is
 // used up.
 func (v *Saving) Save(h Host) (Written, error) {
@@ -226,12 +236,12 @@ func (v *Saving) Save(h Host) (Written, error) {
 	}
 	w := Written{Wrote: changed}
 	if changed {
-		kind := "catalog.entry.configured"
+		kind := configuredEntry
 		switch {
 		case v.command == AddCommand:
-			kind = "catalog.entry.registered"
+			kind = registeredEntry
 		case v.direction != "":
-			kind = "catalog.order.applied"
+			kind = orderedEntry
 		}
 		w.Effects = []cmdkernel.Effect{{Kind: kind, Before: v.describe(v.before, v.ref, "registered"), After: v.describe(after, v.target, "saved")}}
 	}

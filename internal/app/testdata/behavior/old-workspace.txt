@@ -5240,7 +5240,7 @@ state
 +  ],
 +  "commands": [
 +   {
-+    "definition": 0244a5046282,
++    "definition": 8412f59400d0,
 +    "id": "markdown.diagram",
 +    "title": "设置图表显示模式",
 +    "parameters": [
@@ -5280,7 +5280,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": 90a3702e7c2a,
++    "definition": 994caee35e6d,
 +    "id": "layout.resize",
 +    "title": "设置分隔区域尺寸",
 +    "parameters": [
@@ -5318,7 +5318,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": 6f4ee183db77,
++    "definition": 835bcebf6a6b,
 +    "id": "layout.reset",
 +    "title": "恢复此类标签的默认布局",
 +    "parameters": [
@@ -5338,7 +5338,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": f5f7e57b35c7,
++    "definition": 329779c8626a,
 +    "id": "reader.control",
 +    "title": "操作已加载的阅读区域",
 +    "parameters": [
@@ -5447,7 +5447,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": 911fa0c7c1cd,
++    "definition": 5abbbdeae16b,
 +    "id": "automation.configure",
 +    "title": "设置本机 CLI 连接",
 +    "parameters": [
@@ -5460,7 +5460,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": 911fa0c7c1cd,
++    "definition": a61dbf76b295,
 +    "id": "automation.report",
 +    "title": "管理 CLI 使用报告",
 +    "parameters": [
@@ -5539,7 +5539,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": acf3b96a78ea,
++    "definition": 307215acd421,
 +    "id": "commands.sequence.cancel",
 +    "title": "取消组合运行",
 +    "parameters": [
@@ -5567,7 +5567,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": a08b52ba56df,
++    "definition": a8d0e71a01f0,
 +    "id": "history.select",
 +    "title": "选择历史提交",
 +    "parameters": [
@@ -5672,7 +5672,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": 911fa0c7c1cd,
++    "definition": 59cc11aee6c7,
 +    "id": "history.graph.spacing",
 +    "title": "设置分支图间距",
 +    "parameters": [
@@ -5686,7 +5686,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": 911fa0c7c1cd,
++    "definition": afba17c47cde,
 +    "id": "interface.zoom",
 +    "title": "界面缩放",
 +    "parameters": [
@@ -5705,7 +5705,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": 6f4ee183db77,
++    "definition": ebe822548d8c,
 +    "id": "history.columns",
 +    "title": "设置历史列布局",
 +    "parameters": [
@@ -5758,7 +5758,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": 6f4ee183db77,
++    "definition": 55a775bc3a32,
 +    "id": "files.columns",
 +    "title": "设置文件列布局",
 +    "parameters": [
@@ -5811,7 +5811,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": 6f4ee183db77,
++    "definition": 24e6dde6473d,
 +    "id": "blame.columns",
 +    "title": "设置Blame列布局",
 +    "parameters": [
@@ -5864,7 +5864,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": 6f4ee183db77,
++    "definition": de35f0414e55,
 +    "id": "search.columns",
 +    "title": "设置搜索列布局",
 +    "parameters": [
@@ -5917,7 +5917,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": 7cf24eb00fc2,
++    "definition": 7a8e3a1d2e9c,
 +    "id": "commands.library.open",
 +    "title": "命令库",
 +    "parameters": [
@@ -5963,7 +5963,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": 7cf24eb00fc2,
++    "definition": 4390ab154f58,
 +    "id": "commands.library.filter",
 +    "title": "筛选命令库",
 +    "parameters": [
@@ -6004,7 +6004,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": 7cf24eb00fc2,
++    "definition": 10a43e75dc46,
 +    "id": "commands.library.select",
 +    "title": "选择库中命令",
 +    "parameters": [
@@ -6023,7 +6023,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": 39683cecb43c,
++    "definition": 20bb3774a19b,
 +    "id": "settings.edit",
 +    "title": "编辑设置草稿",
 +    "parameters": [
@@ -6227,13 +6227,13 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": 8f37291d1b6e,
++    "definition": 20cc85ac1c3c,
 +    "id": "navigation.open",
 +    "title": "快速跳转",
 +    "undoable": false
 +   },
 +   {
-+    "definition": 8f37291d1b6e,
++    "definition": 6f4de7db80b4,
 +    "id": "navigation.input",
 +    "title": "编辑快速跳转",
 +    "parameters": [
@@ -6269,7 +6269,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": 8f37291d1b6e,
++    "definition": 0e544dd704db,
 +    "id": "navigation.select",
 +    "title": "选择跳转候选",
 +    "parameters": [
@@ -6296,7 +6296,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": 7cf24eb00fc2,
++    "definition": ecf73cb49b1a,
 +    "id": "commands.form",
 +    "title": "编辑命令表单",
 +    "parameters": [
@@ -6343,7 +6343,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": 7cf24eb00fc2,
++    "definition": 37b14d098d3e,
 +    "id": "panel.close",
 +    "title": "关闭辅助面板",
 +    "parameters": [
@@ -6378,7 +6378,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": 7cf24eb00fc2,
++    "definition": fbd3957eac19,
 +    "id": "notification.history",
 +    "title": "管理通知记录",
 +    "parameters": [
@@ -6402,7 +6402,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": ca12e1533f20,
++    "definition": ba114db76f26,
 +    "id": "message.open",
 +    "title": "完整提交信息",
 +    "parameters": [
@@ -6427,7 +6427,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": b5174ef47b76,
++    "definition": d97712aedbd1,
 +    "id": "results.export",
 +    "title": "保存历史或搜索结果",
 +    "parameters": [
@@ -6476,7 +6476,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": b5174ef47b76,
++    "definition": d97712aedbd1,
 +    "id": "artifact.export",
 +    "title": "保存 Diff 或 Patch",
 +    "parameters": [
@@ -6500,7 +6500,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": 92505820c1af,
++    "definition": f5aafc6005f9,
 +    "id": "clipboard.copy",
 +    "title": "复制查看内容",
 +    "parameters": [
@@ -6579,7 +6579,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": 802172e31be0,
++    "definition": 97a736109edf,
 +    "id": "favorite.set",
 +    "title": "设置对象收藏",
 +    "parameters": [
@@ -6629,7 +6629,7 @@ state
 +    "undoable": true
 +   },
 +   {
-+    "definition": 4e098f291ecb,
++    "definition": 6251c61cdc13,
 +    "id": "favorite.move",
 +    "title": "调整收藏顺序",
 +    "parameters": [
@@ -6680,7 +6680,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": 4e098f291ecb,
++    "definition": 3a2e94475850,
 +    "id": "search.record.manage",
 +    "title": "管理搜索记录",
 +    "parameters": [
@@ -6710,7 +6710,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": a74076638cc4,
++    "definition": ad4747197e9d,
 +    "id": "sidebar.configure",
 +    "title": "设置侧栏表现",
 +    "parameters": [
@@ -6764,7 +6764,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": f9183ae4ae3a,
++    "definition": f624cfebdadd,
 +    "id": "history.fold",
 +    "title": "折叠或展开历史图",
 +    "parameters": [
@@ -6806,7 +6806,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": 911fa0c7c1cd,
++    "definition": 246dce6bcd32,
 +    "id": "activity.panel",
 +    "title": "活动与最近浏览",
 +    "parameters": [
@@ -6820,7 +6820,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": 911fa0c7c1cd,
++    "definition": f3b40c524245,
 +    "id": "activity.configure",
 +    "title": "设置活动动画",
 +    "parameters": [
@@ -6865,7 +6865,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": 5da089d52b5d,
++    "definition": 2b9b9f8a2eaa,
 +    "id": "sidebar.navigate",
 +    "title": "侧栏键盘导航",
 +    "parameters": [
@@ -6907,7 +6907,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": 242aa741a8bf,
++    "definition": c76a0d716055,
 +    "id": "ui.show",
 +    "title": "显示已验证的代码或讨论",
 +    "parameters": [
@@ -6932,7 +6932,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": 242aa741a8bf,
++    "definition": c8bd7c193ad7,
 +    "id": "todo.item.open",
 +    "title": "打开 Todo 引用",
 +    "parameters": [
@@ -6969,7 +6969,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": 7d421474b36b,
++    "definition": aa31504847a2,
 +    "id": "ui.mark.set",
 +    "title": "显示 AI 标记",
 +    "parameters": [
@@ -6989,7 +6989,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": 7d421474b36b,
++    "definition": aa31504847a2,
 +    "id": "ui.mark.clear",
 +    "title": "清除 AI 标记",
 +    "parameters": [
@@ -7024,7 +7024,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": 627e0cb4b94e,
++    "definition": 184214efaf08,
 +    "id": "ui.focus",
 +    "title": "聚焦区域",
 +    "parameters": [
@@ -7062,7 +7062,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": 247a07ec63ce,
++    "definition": 14c2e5197bba,
 +    "id": "commands.output",
 +    "title": "展开或收起命令结果",
 +    "parameters": [
@@ -7082,7 +7082,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": 911fa0c7c1cd,
++    "definition": c73480e20f91,
 +    "id": "toolbar.configure",
 +    "title": "设置标题栏快捷入口数",
 +    "parameters": [
@@ -7109,7 +7109,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": 7cf24eb00fc2,
++    "definition": 4819c4cbca96,
 +    "id": "commands.open",
 +    "title": "命令与状态",
 +    "parameters": [
@@ -7146,20 +7146,20 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": 39683cecb43c,
++    "definition": 5d975aabbaf4,
 +    "id": "repo.ssh.dialog",
 +    "title": "打开 SSH 仓库…",
 +    "undoable": false
 +   },
 +   {
-+    "definition": 8afad7c6fef9,
++    "definition": 0b101bfcc8c6,
 +    "id": "repo.ssh.help",
 +    "title": "SSH 配置说明",
 +    "disabledReason": "请先打开 SSH 仓库窗口",
 +    "undoable": false
 +   },
 +   {
-+    "definition": b675baa3befe,
++    "definition": a2833892ccb1,
 +    "id": "repo.ssh.probe",
 +    "title": "测试 SSH 连接",
 +    "parameters": [
@@ -7198,7 +7198,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": 07d1e7d6335c,
++    "definition": 4d576add287d,
 +    "id": "repo.ssh.open",
 +    "title": "连接 SSH 仓库",
 +    "parameters": [
@@ -7248,7 +7248,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": 2a8a178cc483,
++    "definition": f2246efe1cca,
 +    "id": "repo.open",
 +    "title": "打开仓库…",
 +    "parameters": [
@@ -7266,7 +7266,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": f89709f98505,
++    "definition": f4f51fbeeeab,
 +    "id": "repo.browse",
 +    "title": "浏览仓库目录",
 +    "parameters": [
@@ -7328,7 +7328,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": 39683cecb43c,
++    "definition": 5b839f56e442,
 +    "id": "repo.draft",
 +    "title": "编辑打开仓库草稿",
 +    "parameters": [
@@ -7371,7 +7371,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": 96bac72f11d1,
++    "definition": d921e06d7587,
 +    "id": "repo.close",
 +    "title": "关闭当前仓库",
 +    "parameters": [
@@ -7384,7 +7384,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": 7184e38808f4,
++    "definition": 70eae64354d1,
 +    "id": "repo.activate",
 +    "title": "切换仓库",
 +    "parameters": [
@@ -7398,7 +7398,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": 7184e38808f4,
++    "definition": be153027fc67,
 +    "id": "page.activate",
 +    "title": "切换页面",
 +    "parameters": [
@@ -7412,7 +7412,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": 8ec55f28bccb,
++    "definition": cb43efed68fe,
 +    "id": "page.close",
 +    "title": "关闭页面",
 +    "parameters": [
@@ -7442,7 +7442,7 @@ state
 +    "undoable": true
 +   },
 +   {
-+    "definition": 0e4de440b1ef,
++    "definition": dfad7ac9e011,
 +    "id": "task.cancel",
 +    "title": "取消任务",
 +    "parameters": [
@@ -7472,7 +7472,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": 1ff998e8fbe6,
++    "definition": d43863b6abcb,
 +    "id": "worktree.activate",
 +    "title": "切换工作区",
 +    "parameters": [
@@ -7496,7 +7496,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": 9169f3e6898e,
++    "definition": 4b7b712eac51,
 +    "id": "history.latest",
 +    "title": "定位主历史首条提交",
 +    "parameters": [
@@ -7514,7 +7514,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": 8e2638996ac4,
++    "definition": 827cff7f7233,
 +    "id": "history.locate",
 +    "title": "定位引用或提交",
 +    "parameters": [
@@ -7549,7 +7549,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": 6002957597f3,
++    "definition": 3e4596e0dab8,
 +    "id": "history.search",
 +    "title": "执行搜索",
 +    "parameters": [
@@ -7637,7 +7637,7 @@ state
 +    "undoable": true
 +   },
 +   {
-+    "definition": 2ada4074bbf7,
++    "definition": 4df09a26545f,
 +    "id": "history.background",
 +    "title": "历史后台补全",
 +    "parameters": [
@@ -7673,7 +7673,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": 2ada4074bbf7,
++    "definition": 4df09a26545f,
 +    "id": "history.find",
 +    "title": "定位历史列表中的匹配项",
 +    "parameters": [
@@ -7776,7 +7776,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": f65a5aa530ad,
++    "definition": 9ed5586ae9d0,
 +    "id": "code.search",
 +    "title": "搜索版本代码",
 +    "parameters": [
@@ -7806,7 +7806,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": 2701a6528c5e,
++    "definition": ade8a7fe3360,
 +    "id": "page.top",
 +    "title": "滚动到页面列表顶部",
 +    "parameters": [
@@ -7825,7 +7825,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": 0687caebcd79,
++    "definition": fb939c99bbc0,
 +    "id": "history.filter.add",
 +    "title": "添加路径与时间条件",
 +    "parameters": [
@@ -7859,7 +7859,7 @@ state
 +    "undoable": true
 +   },
 +   {
-+    "definition": 0687caebcd79,
++    "definition": fb939c99bbc0,
 +    "id": "history.filters.clear",
 +    "title": "清除历史条件",
 +    "parameters": [
@@ -7878,7 +7878,7 @@ state
 +    "undoable": true
 +   },
 +   {
-+    "definition": ba21a42ce2f1,
++    "definition": 398bbf4bff03,
 +    "id": "history.scope",
 +    "title": "设置历史引用范围",
 +    "parameters": [
@@ -7920,7 +7920,7 @@ state
 +    "undoable": true
 +   },
 +   {
-+    "definition": 59db14dcc7fa,
++    "definition": 7e55d987f300,
 +    "id": "history.order",
 +    "title": "设置历史排序",
 +    "parameters": [
@@ -7949,7 +7949,7 @@ state
 +    "undoable": true
 +   },
 +   {
-+    "definition": 8c83d85f83bc,
++    "definition": 8a265b4afa8c,
 +    "id": "history.load",
 +    "title": "加载历史",
 +    "parameters": [
@@ -7979,7 +7979,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": f7e97553e172,
++    "definition": ccad167096cc,
 +    "id": "comparison.inspect",
 +    "title": "查看比较中的提交",
 +    "parameters": [
@@ -8002,7 +8002,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": 07f42b36757c,
++    "definition": b886717bb4ff,
 +    "id": "comparison.swap",
 +    "title": "交换比较方向",
 +    "parameters": [
@@ -8021,7 +8021,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": 1618fab6db01,
++    "definition": dd4355a47f0e,
 +    "id": "history.condition.remove",
 +    "title": "移除历史条件",
 +    "parameters": [
@@ -8046,7 +8046,7 @@ state
 +    "undoable": true
 +   },
 +   {
-+    "definition": b415a283a26c,
++    "definition": dff17aad4d84,
 +    "id": "comparison.configure",
 +    "title": "设置比较范围",
 +    "parameters": [
@@ -8098,13 +8098,13 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": 9c5c93aaad46,
++    "definition": 8e89682fc3ac,
 +    "id": "history.main",
 +    "title": "回到主历史",
 +    "undoable": false
 +   },
 +   {
-+    "definition": 80d637ea209e,
++    "definition": 26a1d84710bd,
 +    "id": "workspace.open",
 +    "title": "查看未提交",
 +    "parameters": [
@@ -8123,7 +8123,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": dc01180ddcff,
++    "definition": e6aacf9f82f9,
 +    "id": "page.refresh",
 +    "title": "刷新当前页",
 +    "parameters": [
@@ -8142,7 +8142,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": de8dc3125c2f,
++    "definition": 89bd4fba7dcb,
 +    "id": "page.query.retry",
 +    "title": "重试失败查询",
 +    "parameters": [
@@ -8162,7 +8162,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": 0674423ace7d,
++    "definition": 82c24d7ed81d,
 +    "id": "page.cancel",
 +    "title": "取消读取",
 +    "parameters": [
@@ -8191,20 +8191,20 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": 3db547e169bc,
++    "definition": e515a4c2a70e,
 +    "id": "navigation.back",
 +    "title": "后退",
 +    "undoable": false
 +   },
 +   {
-+    "definition": f17b8a880fa5,
++    "definition": 5b1ea43adcf3,
 +    "id": "navigation.forward",
 +    "title": "前进",
 +    "disabledReason": "没有可前进的位置",
 +    "undoable": false
 +   },
 +   {
-+    "definition": 1ff998e8fbe6,
++    "definition": 5b7b3fd7d2b6,
 +    "id": "navigation.recent.open",
 +    "title": "重新打开最近页面",
 +    "parameters": [
@@ -8223,7 +8223,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": f65a5aa530ad,
++    "definition": aad859b02f4a,
 +    "id": "file.history",
 +    "title": "文件历史",
 +    "parameters": [
@@ -8252,7 +8252,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": f65a5aa530ad,
++    "definition": aad859b02f4a,
 +    "id": "file.blame",
 +    "title": "查看 Blame",
 +    "parameters": [
@@ -8281,7 +8281,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": 6b08127d787f,
++    "definition": ad0728c9028a,
 +    "id": "blame.select",
 +    "title": "选择 Blame 行",
 +    "parameters": [
@@ -8327,7 +8327,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": 6b08127d787f,
++    "definition": ad0728c9028a,
 +    "id": "blame.move",
 +    "title": "移动 Blame 选择",
 +    "parameters": [
@@ -8376,7 +8376,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": 6b08127d787f,
++    "definition": fba2ed4e689e,
 +    "id": "blame.open",
 +    "title": "打开归因提交",
 +    "parameters": [
@@ -8406,7 +8406,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": 6b08127d787f,
++    "definition": cc34c0a340c8,
 +    "id": "search.select",
 +    "title": "选择代码搜索结果",
 +    "parameters": [
@@ -8516,7 +8516,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": 6b08127d787f,
++    "definition": 0a580740b6d5,
 +    "id": "search.navigate",
 +    "title": "上一个或下一个结果",
 +    "parameters": [
@@ -8555,7 +8555,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": 24be7851a8ee,
++    "definition": 8cc09022b67f,
 +    "id": "search.open",
 +    "title": "打开搜索结果",
 +    "parameters": [
@@ -8584,7 +8584,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": 63e8f9aa642e,
++    "definition": 3ea6493ad7e3,
 +    "id": "layout.detail",
 +    "title": "详情放大或返回",
 +    "parameters": [
@@ -8609,7 +8609,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": f138fd0fd8ad,
++    "definition": 0c692e9ec4e9,
 +    "id": "detail.mode",
 +    "title": "切换详情模式",
 +    "parameters": [
@@ -8638,7 +8638,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": f138fd0fd8ad,
++    "definition": 0c692e9ec4e9,
 +    "id": "file.side",
 +    "title": "切换文件版本",
 +    "parameters": [
@@ -8671,7 +8671,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": 63e8f9aa642e,
++    "definition": 3ea6493ad7e3,
 +    "id": "file.view",
 +    "title": "切换文件视图",
 +    "parameters": [
@@ -8701,7 +8701,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": 8056bebf49f8,
++    "definition": fc87c9307184,
 +    "id": "file.select",
 +    "title": "选择文件",
 +    "parameters": [
@@ -8726,7 +8726,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": da639150edf5,
++    "definition": 7dd224146aed,
 +    "id": "files.filter",
 +    "title": "过滤文件路径",
 +    "parameters": [
@@ -8755,7 +8755,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": da639150edf5,
++    "definition": ffde32ea9dc1,
 +    "id": "files.scope",
 +    "title": "切换文件路径范围",
 +    "parameters": [
@@ -8794,7 +8794,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": da639150edf5,
++    "definition": 2090be4a11ed,
 +    "id": "files.sort",
 +    "title": "设置文件排序",
 +    "parameters": [
@@ -8833,7 +8833,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": da639150edf5,
++    "definition": f2ceaa0a22d6,
 +    "id": "files.layout",
 +    "title": "切换文件列表形态",
 +    "parameters": [
@@ -8867,7 +8867,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": 242aa741a8bf,
++    "definition": cab1f48340f0,
 +    "id": "tag.open",
 +    "title": "查看标签详情",
 +    "parameters": [
@@ -8902,7 +8902,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": b6a3f11bbf6c,
++    "definition": 22a978c4d164,
 +    "id": "diff.context",
 +    "title": "Diff 上下文",
 +    "parameters": [
@@ -8943,7 +8943,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": b6a3f11bbf6c,
++    "definition": 22a978c4d164,
 +    "id": "diff.expand",
 +    "title": "展开或折叠 Diff",
 +    "parameters": [
@@ -8994,7 +8994,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": b4a8deaccde2,
++    "definition": f04e236c5b28,
 +    "id": "editor.configure",
 +    "title": "代码显示设置",
 +    "parameters": [
@@ -9088,7 +9088,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": 90a3702e7c2a,
++    "definition": 994caee35e6d,
 +    "id": "layout.panel",
 +    "title": "面板显隐",
 +    "parameters": [
@@ -9133,7 +9133,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": 2ada4074bbf7,
++    "definition": 41fcd57b5fd2,
 +    "id": "search.input",
 +    "title": "编辑搜索输入",
 +    "parameters": [
@@ -9185,7 +9185,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": 7efe04035be3,
++    "definition": 9629033dbb4b,
 +    "id": "image.zoom",
 +    "title": "图片缩放",
 +    "parameters": [
@@ -9223,7 +9223,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": 7efe04035be3,
++    "definition": 2084c80c4fef,
 +    "id": "markdown.toc",
 +    "title": "Markdown 目录",
 +    "parameters": [
@@ -9258,7 +9258,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": 0244a5046282,
++    "definition": 915756a2138d,
 +    "id": "diff.navigate",
 +    "title": "跳转 Diff 改动",
 +    "parameters": [
@@ -9287,7 +9287,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": 7fec50483b4d,
++    "definition": 1b6464e51b38,
 +    "id": "file.history.configure",
 +    "title": "文件历史选项",
 +    "parameters": [
@@ -9317,7 +9317,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": 7fec50483b4d,
++    "definition": 764413eccd97,
 +    "id": "file.load",
 +    "title": "加载大文件",
 +    "parameters": [
@@ -9337,7 +9337,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": 266d41d79acd,
++    "definition": 3afcd458291b,
 +    "id": "tree.retry",
 +    "title": "重试目录",
 +    "parameters": [
@@ -9366,7 +9366,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": 5d240c6134eb,
++    "definition": 333db1e1e854,
 +    "id": "tree.expand",
 +    "title": "展开或折叠目录",
 +    "parameters": [
@@ -9448,7 +9448,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": 6e8da4acb154,
++    "definition": 16e8be758091,
 +    "id": "diagnostics.open",
 +    "title": "诊断控制台",
 +    "parameters": [
@@ -9461,13 +9461,13 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": 1b2c3ee3a948,
++    "definition": bf4e7e1c55a4,
 +    "id": "operations.open",
 +    "title": "操作历史",
 +    "undoable": false
 +   },
 +   {
-+    "definition": b675baa3befe,
++    "definition": e935bd9f9f1f,
 +    "id": "git.probe",
 +    "title": "探测本地 Git",
 +    "parameters": [
@@ -9480,7 +9480,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": b675baa3befe,
++    "definition": 52e21ac2d0f0,
 +    "id": "git.configure",
 +    "title": "配置本地 Git",
 +    "parameters": [
@@ -9493,7 +9493,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": fe705e127267,
++    "definition": 60e85725ea25,
 +    "id": "theme.filter",
 +    "title": "筛选主题颜色",
 +    "parameters": [
@@ -9517,7 +9517,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": fe705e127267,
++    "definition": 60e85725ea25,
 +    "id": "theme.role.select",
 +    "title": "选择主题颜色",
 +    "parameters": [
@@ -9537,7 +9537,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": fe705e127267,
++    "definition": 60e85725ea25,
 +    "id": "theme.role.move",
 +    "title": "移动颜色选择",
 +    "parameters": [
@@ -9561,7 +9561,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": fe705e127267,
++    "definition": 60e85725ea25,
 +    "id": "theme.group",
 +    "title": "选择颜色分组",
 +    "parameters": [
@@ -9593,7 +9593,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": fe705e127267,
++    "definition": 60e85725ea25,
 +    "id": "theme.editor",
 +    "title": "编辑主题",
 +    "parameters": [
@@ -9611,7 +9611,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": fe705e127267,
++    "definition": 60e85725ea25,
 +    "id": "theme.duplicate",
 +    "title": "复制主题",
 +    "parameters": [
@@ -9629,7 +9629,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": fe705e127267,
++    "definition": 60e85725ea25,
 +    "id": "theme.edit",
 +    "title": "编辑主题颜色",
 +    "parameters": [
@@ -9658,7 +9658,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": 8ae024ca717f,
++    "definition": 540dfae9e018,
 +    "id": "theme.draft",
 +    "title": "编辑主题草稿",
 +    "parameters": [
@@ -9697,7 +9697,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": fe705e127267,
++    "definition": 60e85725ea25,
 +    "id": "theme.preview",
 +    "title": "主题预览",
 +    "parameters": [
@@ -9717,7 +9717,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": fe705e127267,
++    "definition": 60e85725ea25,
 +    "id": "theme.save",
 +    "title": "保存并应用主题",
 +    "parameters": [
@@ -9731,7 +9731,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": fe705e127267,
++    "definition": 60e85725ea25,
 +    "id": "theme.cancel",
 +    "title": "取消主题编辑",
 +    "parameters": [
@@ -9745,7 +9745,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": fe705e127267,
++    "definition": 60e85725ea25,
 +    "id": "theme.reset",
 +    "title": "还原主题颜色",
 +    "parameters": [
@@ -9764,7 +9764,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": fe705e127267,
++    "definition": 60e85725ea25,
 +    "id": "theme.select",
 +    "title": "快捷切换主题",
 +    "parameters": [
@@ -9782,7 +9782,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": fe705e127267,
++    "definition": 60e85725ea25,
 +    "id": "theme.apply",
 +    "title": "应用主题",
 +    "parameters": [
@@ -9800,7 +9800,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": fe705e127267,
++    "definition": 60e85725ea25,
 +    "id": "theme.delete",
 +    "title": "删除自定义主题",
 +    "parameters": [
@@ -9819,7 +9819,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": 9e75d4b697e3,
++    "definition": e0027f6ec1cc,
 +    "id": "theme.import",
 +    "title": "导入主题",
 +    "parameters": [
@@ -9837,7 +9837,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": 081214f18160,
++    "definition": 005d4e553d22,
 +    "id": "theme.export",
 +    "title": "导出主题",
 +    "parameters": [
@@ -9860,14 +9860,14 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": b675baa3befe,
++    "definition": 2f1fea33954b,
 +    "id": "settings.apply",
 +    "title": "保存设置",
 +    "disabledReason": "请先打开设置",
 +    "undoable": false
 +   },
 +   {
-+    "definition": 8eb57a390e46,
++    "definition": e21a5977dae7,
 +    "id": "settings.open",
 +    "title": "设置",
 +    "parameters": [
@@ -9884,13 +9884,13 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": ab95a3cca7e9,
++    "definition": 89fd147afc7e,
 +    "id": "app.updates",
 +    "title": "版本与更新",
 +    "undoable": false
 +   },
 +   {
-+    "definition": f153b9711ad1,
++    "definition": d9d1e0da212b,
 +    "id": "updates.check",
 +    "title": "检查更新",
 +    "parameters": [
@@ -9904,13 +9904,13 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": 7fda8e97903b,
++    "definition": a9af3ee1f28d,
 +    "id": "app.about",
 +    "title": "关于 xggit",
 +    "undoable": false
 +   },
 +   {
-+    "definition": 0e1fcb1a45b0,
++    "definition": a34f56ae6d0e,
 +    "id": "about.link",
 +    "title": "打开关于面板链接",
 +    "parameters": [
@@ -9934,7 +9934,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": f153b9711ad1,
++    "definition": 18fe3c3831b6,
 +    "id": "updates.install",
 +    "title": "下载并安装",
 +    "parameters": [
@@ -9948,7 +9948,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": 81798c286d77,
++    "definition": 97224ea3d0ee,
 +    "id": "updates.cancel",
 +    "title": "取消更新任务",
 +    "parameters": [
@@ -9967,7 +9967,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": f153b9711ad1,
++    "definition": afa860728116,
 +    "id": "updates.recovery.reveal",
 +    "title": "打开恢复工具位置",
 +    "parameters": [
@@ -9981,7 +9981,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": 42591ad8ea92,
++    "definition": f34fed058dfa,
 +    "id": "app.restart",
 +    "title": "重启应用",
 +    "parameters": [
@@ -9995,7 +9995,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": b4934bb0b8a5,
++    "definition": 467ad162f29b,
 +    "id": "history.undo",
 +    "title": "撤销",
 +    "parameters": [
@@ -10008,7 +10008,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": 9673c32eb371,
++    "definition": 41ea3bb1799f,
 +    "id": "history.redo",
 +    "title": "重做",
 +    "parameters": [
@@ -10172,7 +10172,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": 2c332739e4ed,
++    "definition": 64aa25266f8a,
 +    "id": "todo.create",
 +    "title": "创建待办事项",
 +    "parameters": [
@@ -10287,7 +10287,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": 2c332739e4ed,
++    "definition": 64aa25266f8a,
 +    "id": "todo.update",
 +    "title": "编辑待办事项",
 +    "parameters": [
@@ -10410,7 +10410,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": 2c332739e4ed,
++    "definition": 64aa25266f8a,
 +    "id": "todo.status",
 +    "title": "设置事项状态",
 +    "parameters": [
@@ -10458,7 +10458,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": 2c332739e4ed,
++    "definition": 64aa25266f8a,
 +    "id": "todo.archive",
 +    "title": "归档事项",
 +    "parameters": [
@@ -10494,7 +10494,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": 2c332739e4ed,
++    "definition": 64aa25266f8a,
 +    "id": "todo.restore",
 +    "title": "恢复事项",
 +    "parameters": [
@@ -10530,7 +10530,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": 2c332739e4ed,
++    "definition": 64aa25266f8a,
 +    "id": "todo.create-from-thread",
 +    "title": "评论创建 Todo",
 +    "parameters": [
@@ -10582,7 +10582,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": 2c332739e4ed,
++    "definition": 988cf577f702,
 +    "id": "thread.create",
 +    "title": "创建整体评论",
 +    "parameters": [
@@ -10718,7 +10718,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": 2c332739e4ed,
++    "definition": 64aa25266f8a,
 +    "id": "thread.resolve",
 +    "title": "解决讨论",
 +    "parameters": [
@@ -10754,7 +10754,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": 2c332739e4ed,
++    "definition": 64aa25266f8a,
 +    "id": "thread.reopen",
 +    "title": "重新打开讨论",
 +    "parameters": [
@@ -10790,7 +10790,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": 2c332739e4ed,
++    "definition": 988cf577f702,
 +    "id": "thread.delete",
 +    "title": "删除历史话题",
 +    "parameters": [
@@ -10826,7 +10826,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": 2c332739e4ed,
++    "definition": 64aa25266f8a,
 +    "id": "comment.reply",
 +    "title": "回复评论",
 +    "parameters": [
@@ -10877,7 +10877,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": 2c332739e4ed,
++    "definition": 64aa25266f8a,
 +    "id": "comment.edit",
 +    "title": "编辑评论",
 +    "parameters": [
@@ -10924,7 +10924,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": 2c332739e4ed,
++    "definition": 64aa25266f8a,
 +    "id": "comment.retract",
 +    "title": "撤回评论",
 +    "parameters": [
@@ -10960,7 +10960,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": 2c332739e4ed,
++    "definition": 64aa25266f8a,
 +    "id": "comment.restore",
 +    "title": "恢复评论",
 +    "parameters": [
@@ -10996,7 +10996,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": 2c332739e4ed,
++    "definition": 708a53aa1761,
 +    "id": "collaboration.draft",
 +    "title": "保存讨论草稿",
 +    "parameters": [
@@ -11136,7 +11136,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": 2c332739e4ed,
++    "definition": 64aa25266f8a,
 +    "id": "collaboration.draft.discard",
 +    "title": "丢弃讨论草稿",
 +    "parameters": [
@@ -11179,7 +11179,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": 2c332739e4ed,
++    "definition": 988cf577f702,
 +    "id": "collaboration.view",
 +    "title": "设置讨论页面视图",
 +    "parameters": [
@@ -11276,7 +11276,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": 2c332739e4ed,
++    "definition": 64aa25266f8a,
 +    "id": "collaboration.client",
 +    "title": "管理 AI 客户端",
 +    "parameters": [
@@ -11341,7 +11341,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": 2c332739e4ed,
++    "definition": 64aa25266f8a,
 +    "id": "collaboration.management",
 +    "title": "选择协作管理对象",
 +    "parameters": [
@@ -11369,7 +11369,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": 2c332739e4ed,
++    "definition": 64aa25266f8a,
 +    "id": "collaboration.grant",
 +    "title": "授权 AI 访问仓库讨论",
 +    "parameters": [
@@ -11399,7 +11399,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": 2c332739e4ed,
++    "definition": 64aa25266f8a,
 +    "id": "collaboration.revoke",
 +    "title": "撤销 AI 协作授权",
 +    "parameters": [
@@ -11424,7 +11424,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": e2a20f5c490f,
++    "definition": 8f654e97a1ae,
 +    "id": "catalog.open",
 +    "title": "仓库管理",
 +    "parameters": [
@@ -11442,7 +11442,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": e2a20f5c490f,
++    "definition": a8f4cbb886aa,
 +    "id": "catalog.filter",
 +    "title": "筛选仓库目录",
 +    "parameters": [
@@ -11481,7 +11481,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": e2a20f5c490f,
++    "definition": c4c0d9baa572,
 +    "id": "catalog.select",
 +    "title": "选择仓库条目",
 +    "parameters": [
@@ -11508,7 +11508,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": 451cd61ca407,
++    "definition": e711d7ed9d85,
 +    "id": "catalog.draft",
 +    "title": "编辑仓库草稿",
 +    "parameters": [
@@ -11600,7 +11600,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": 28cecf55e4c7,
++    "definition": a661e75e027d,
 +    "id": "catalog.add",
 +    "title": "登记已有仓库",
 +    "parameters": [
@@ -11694,7 +11694,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": c784c3ad005a,
++    "definition": fcb1bf97d719,
 +    "id": "catalog.edit",
 +    "title": "编辑仓库属性与 Git",
 +    "parameters": [
@@ -11752,7 +11752,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": 28cecf55e4c7,
++    "definition": defc26807308,
 +    "id": "catalog.activate",
 +    "title": "打开仓库条目",
 +    "parameters": [
@@ -11771,7 +11771,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": dbfe565acd64,
++    "definition": 9159b2c3a87d,
 +    "id": "catalog.close",
 +    "title": "关闭仓库条目",
 +    "parameters": [
@@ -11790,7 +11790,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": dbfe565acd64,
++    "definition": 8d75598c3a60,
 +    "id": "catalog.remove",
 +    "title": "归档仓库条目",
 +    "parameters": [
@@ -11809,7 +11809,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": dbfe565acd64,
++    "definition": cf5eaa94a571,
 +    "id": "catalog.restore",
 +    "title": "恢复仓库条目",
 +    "parameters": [
@@ -11828,7 +11828,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": e2a20f5c490f,
++    "definition": c4c0d9baa572,
 +    "id": "catalog.section",
 +    "title": "管理内容",
 +    "parameters": [
@@ -11847,7 +11847,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": e2a20f5c490f,
++    "definition": c4c0d9baa572,
 +    "id": "catalog.profile.select",
 +    "title": "选择共享配置",
 +    "parameters": [
@@ -11872,7 +11872,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": 451cd61ca407,
++    "definition": f58dfc3d9d51,
 +    "id": "catalog.profile.draft",
 +    "title": "编辑共享配置草稿",
 +    "parameters": [
@@ -11941,7 +11941,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": 10fcb7464b03,
++    "definition": 3de49450fc8d,
 +    "id": "repo.source.configure",
 +    "title": "保存仓库来源",
 +    "parameters": [
@@ -12025,7 +12025,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": 10fcb7464b03,
++    "definition": 3de49450fc8d,
 +    "id": "repo.source.select",
 +    "title": "切换仓库来源",
 +    "parameters": [
@@ -12050,7 +12050,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": d87a49ad5924,
++    "definition": 0601b1ab4868,
 +    "id": "connection.probe",
 +    "title": "测试连接配置",
 +    "parameters": [
@@ -12088,7 +12088,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": d87a49ad5924,
++    "definition": e8c1ec84e1de,
 +    "id": "connection.configure",
 +    "title": "保存连接配置",
 +    "parameters": [
@@ -12126,7 +12126,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": d87a49ad5924,
++    "definition": cfc6e86e6b8e,
 +    "id": "connection.remove",
 +    "title": "删除连接配置",
 +    "parameters": [
@@ -12145,7 +12145,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": d87a49ad5924,
++    "definition": 24240be22d28,
 +    "id": "execution.configure",
 +    "title": "保存执行配置",
 +    "parameters": [
@@ -12193,7 +12193,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": d87a49ad5924,
++    "definition": 4ee569a3ac59,
 +    "id": "execution.remove",
 +    "title": "删除执行配置",
 +    "parameters": [
@@ -12212,7 +12212,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": 6ebf2c1f80e8,
++    "definition": 38751cdcb547,
 +    "id": "diagnostics.close",
 +    "title": "关闭日志控制台",
 +    "parameters": [
@@ -12226,7 +12226,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": 759204933a19,
++    "definition": d21ff57d7007,
 +    "id": "diagnostics.refresh",
 +    "title": "刷新日志",
 +    "parameters": [
@@ -12240,7 +12240,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": 2d43c5294961,
++    "definition": bef616ed6ac4,
 +    "id": "diagnostics.cancel",
 +    "title": "取消日志任务",
 +    "parameters": [
@@ -12269,7 +12269,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": 6ebf2c1f80e8,
++    "definition": 0d36db710311,
 +    "id": "diagnostics.filter",
 +    "title": "筛选日志",
 +    "parameters": [
@@ -12349,7 +12349,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": 6ebf2c1f80e8,
++    "definition": 0d36db710311,
 +    "id": "diagnostics.filters.clear",
 +    "title": "清除全部日志条件",
 +    "parameters": [
@@ -12363,7 +12363,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": 6ebf2c1f80e8,
++    "definition": d95a6c797ad6,
 +    "id": "diagnostics.follow",
 +    "title": "跟随最新日志",
 +    "parameters": [
@@ -12383,7 +12383,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": 6ebf2c1f80e8,
++    "definition": de434ceabc6d,
 +    "id": "diagnostics.select",
 +    "title": "打开日志记录",
 +    "parameters": [
@@ -12403,7 +12403,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": 6ebf2c1f80e8,
++    "definition": 72e1f679bd48,
 +    "id": "diagnostics.task",
 +    "title": "查看任务及关联 Git 日志",
 +    "parameters": [
@@ -12423,7 +12423,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": 6ebf2c1f80e8,
++    "definition": ba4d81deb3bd,
 +    "id": "diagnostics.detail.close",
 +    "title": "关闭日志详情",
 +    "parameters": [
@@ -12437,7 +12437,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": 6ebf2c1f80e8,
++    "definition": 6040f0ed7048,
 +    "id": "diagnostics.section",
 +    "title": "选择日志输出分区",
 +    "parameters": [
@@ -12463,7 +12463,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": 6ebf2c1f80e8,
++    "definition": b5396a49fa8a,
 +    "id": "diagnostics.wrap",
 +    "title": "日志输出自动换行",
 +    "parameters": [
@@ -12483,7 +12483,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": dd9217237665,
++    "definition": fcf62c8074fe,
 +    "id": "diagnostics.find",
 +    "title": "查找日志输出",
 +    "parameters": [
@@ -12517,7 +12517,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": dd9217237665,
++    "definition": fcf62c8074fe,
 +    "id": "diagnostics.find.move",
 +    "title": "上一个或下一个日志匹配",
 +    "parameters": [
@@ -12536,14 +12536,14 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": dd9217237665,
++    "definition": fcf62c8074fe,
 +    "id": "diagnostics.find.close",
 +    "title": "关闭日志输出查找",
 +    "disabledReason": "请先打开诊断控制台",
 +    "undoable": false
 +   },
 +   {
-+    "definition": ec8a11bdf9f4,
++    "definition": 3caa199286a2,
 +    "id": "diagnostics.copy",
 +    "title": "复制日志",
 +    "parameters": [
@@ -12568,7 +12568,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": ec8a11bdf9f4,
++    "definition": ca3386492e9c,
 +    "id": "diagnostics.export",
 +    "title": "导出日志…",
 +    "parameters": [
@@ -12594,7 +12594,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": 6ebf2c1f80e8,
++    "definition": cdb8a9814b19,
 +    "id": "diagnostics.clean",
 +    "title": "清理日志",
 +    "parameters": [
@@ -12618,21 +12618,21 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": 6ebf2c1f80e8,
++    "definition": 38875bfd0079,
 +    "id": "diagnostics.settings",
 +    "title": "打开日志设置",
 +    "disabledReason": "请先打开诊断控制台",
 +    "undoable": false
 +   },
 +   {
-+    "definition": 6ebf2c1f80e8,
++    "definition": 38875bfd0079,
 +    "id": "diagnostics.operations",
 +    "title": "返回关联操作历史",
 +    "disabledReason": "请先打开诊断控制台",
 +    "undoable": false
 +   },
 +   {
-+    "definition": 80eecc4459a1,
++    "definition": a099aea74fa2,
 +    "id": "content.find",
 +    "title": "查找当前文件",
 +    "parameters": [
@@ -12688,7 +12688,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": 80eecc4459a1,
++    "definition": a099aea74fa2,
 +    "id": "content.find.move",
 +    "title": "移动文件内匹配",
 +    "parameters": [
@@ -12729,7 +12729,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": 80eecc4459a1,
++    "definition": a099aea74fa2,
 +    "id": "content.find.close",
 +    "title": "关闭文件内查找",
 +    "parameters": [
@@ -12760,7 +12760,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": 80eecc4459a1,
++    "definition": a099aea74fa2,
 +    "id": "content.goto",
 +    "title": "编辑跳行草稿",
 +    "parameters": [
@@ -12796,7 +12796,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": 80eecc4459a1,
++    "definition": a099aea74fa2,
 +    "id": "content.goto.apply",
 +    "title": "执行文件跳行",
 +    "parameters": [
@@ -12827,7 +12827,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": 80eecc4459a1,
++    "definition": a099aea74fa2,
 +    "id": "content.goto.close",
 +    "title": "关闭文件跳行",
 +    "parameters": [
@@ -12858,7 +12858,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": 085b48a18145,
++    "definition": 9032f807ed80,
 +    "id": "navigation.files.open",
 +    "title": "选择版本文件…",
 +    "parameters": [
@@ -12886,7 +12886,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": 085b48a18145,
++    "definition": 8fc203b3d2b7,
 +    "id": "navigation.files.configure",
 +    "title": "编辑版本文件选项",
 +    "parameters": [
@@ -12914,7 +12914,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": f1318779b6be,
++    "definition": f0725964a12e,
 +    "id": "navigation.files.load",
 +    "title": "加载版本文件候选",
 +    "parameters": [
@@ -12928,7 +12928,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": 085b48a18145,
++    "definition": a43d5774f402,
 +    "id": "navigation.files.filter",
 +    "title": "筛选版本文件路径",
 +    "parameters": [
@@ -12947,7 +12947,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": 085b48a18145,
++    "definition": a43d5774f402,
 +    "id": "navigation.files.select",
 +    "title": "选择版本文件路径",
 +    "parameters": [
@@ -12967,7 +12967,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": f1318779b6be,
++    "definition": 11201619e127,
 +    "id": "navigation.files.activate",
 +    "title": "打开选中的版本文件",
 +    "parameters": [
@@ -12995,7 +12995,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": b77771e0ca51,
++    "definition": c153213ffe87,
 +    "id": "navigation.files.cancel",
 +    "title": "取消版本文件查询",
 +    "parameters": [
@@ -13009,7 +13009,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": b77771e0ca51,
++    "definition": c153213ffe87,
 +    "id": "navigation.files.close",
 +    "title": "关闭版本文件选择",
 +    "parameters": [
@@ -13022,7 +13022,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": f65a5aa530ad,
++    "definition": aad859b02f4a,
 +    "id": "comment.locate",
 +    "title": "跳转评论原位置",
 +    "parameters": [
@@ -13047,7 +13047,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": f65a5aa530ad,
++    "definition": 60cbdd9eafcf,
 +    "id": "todo.open",
 +    "title": "仓库 Todo 与讨论",
 +    "parameters": [
@@ -13076,7 +13076,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": f65a5aa530ad,
++    "definition": 2852028f361e,
 +    "id": "history.related.open",
 +    "title": "在新标签页查看相关分支 / tag",
 +    "parameters": [
@@ -13101,7 +13101,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": f65a5aa530ad,
++    "definition": aad859b02f4a,
 +    "id": "stash.open",
 +    "title": "查看 Stash",
 +    "parameters": [
@@ -13126,7 +13126,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": f65a5aa530ad,
++    "definition": aad859b02f4a,
 +    "id": "submodule.open",
 +    "title": "查看子模块详情",
 +    "parameters": [
@@ -13156,7 +13156,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": dc0a27f37198,
++    "definition": 350b21f9f698,
 +    "id": "comparison.pin",
 +    "title": "固定比较",
 +    "parameters": [
@@ -13175,7 +13175,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": dc0a27f37198,
++    "definition": 350b21f9f698,
 +    "id": "artifact.open",
 +    "title": "生成 Diff 或 Patch",
 +    "parameters": [
@@ -13209,7 +13209,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": dc0a27f37198,
++    "definition": 1d0ab81eadd8,
 +    "id": "results.open",
 +    "title": "所选结果在新标签页打开",
 +    "parameters": [
@@ -13228,7 +13228,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": c2124534e63b,
++    "definition": 2e66acd859ab,
 +    "id": "identity.search",
 +    "title": "搜索提交身份",
 +    "parameters": [
@@ -13281,7 +13281,7 @@ state
 +    "undoable": true
 +   },
 +   {
-+    "definition": f65a5aa530ad,
++    "definition": 9ed5586ae9d0,
 +    "id": "search.replay",
 +    "title": "执行已保存搜索",
 +    "parameters": [
@@ -13320,7 +13320,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": 1b2c3ee3a948,
++    "definition": e0bc9b5defd9,
 +    "id": "operations.filter",
 +    "title": "筛选操作历史",
 +    "parameters": [
@@ -13358,7 +13358,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": 1b2c3ee3a948,
++    "definition": e0bc9b5defd9,
 +    "id": "operations.select",
 +    "title": "展开操作记录",
 +    "parameters": [
@@ -13381,7 +13381,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": 1b2c3ee3a948,
++    "definition": 9e30d5e92a28,
 +    "id": "operations.clear",
 +    "title": "清空操作记录",
 +    "parameters": [
@@ -13394,7 +13394,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": 1b2c3ee3a948,
++    "definition": 9ce098968526,
 +    "id": "operations.diagnostics",
 +    "title": "查看操作关联诊断",
 +    "parameters": [
@@ -13418,7 +13418,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": 1f5959f934ce,
++    "definition": c780ed92db4e,
 +    "id": "commands.definition.new",
 +    "title": "新建用户命令",
 +    "parameters": [
@@ -13436,7 +13436,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": 1f5959f934ce,
++    "definition": c780ed92db4e,
 +    "id": "commands.definition.edit",
 +    "title": "编辑或复制命令",
 +    "parameters": [
@@ -13460,7 +13460,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": 1f5959f934ce,
++    "definition": c23bdd36203f,
 +    "id": "commands.definition.draft",
 +    "title": "编辑定义草稿",
 +    "parameters": [
@@ -13498,7 +13498,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": 1f5959f934ce,
++    "definition": d890087316af,
 +    "id": "commands.definition.editor",
 +    "title": "操作定义编辑器",
 +    "parameters": [
@@ -13548,7 +13548,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": 1f5959f934ce,
++    "definition": c23bdd36203f,
 +    "id": "commands.definition.input",
 +    "title": "编辑命令输入",
 +    "parameters": [
@@ -13602,7 +13602,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": 1f5959f934ce,
++    "definition": c23bdd36203f,
 +    "id": "commands.definition.step",
 +    "title": "编辑命令步骤",
 +    "parameters": [
@@ -13663,7 +13663,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": 1f5959f934ce,
++    "definition": c23bdd36203f,
 +    "id": "commands.definition.binding",
 +    "title": "编辑参数绑定",
 +    "parameters": [
@@ -13736,7 +13736,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": 1f5959f934ce,
++    "definition": e687f7b398f9,
 +    "id": "commands.definition.save",
 +    "title": "保存用户命令",
 +    "parameters": [
@@ -13755,7 +13755,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": 1f5959f934ce,
++    "definition": 8c4f110a2475,
 +    "id": "commands.definition.discard",
 +    "title": "丢弃定义草稿",
 +    "parameters": [
@@ -13774,7 +13774,7 @@ state
 +    "undoable": false
 +   },
 +   {
-+    "definition": 1f5959f934ce,
++    "definition": a6be0e9b7185,
 +    "id": "commands.definition.archive",
 +    "title": "归档或恢复定义",
 +    "parameters": [

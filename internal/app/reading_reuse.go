@@ -57,6 +57,14 @@ func readingPending(p *page) bool {
 	return p.detail.ReadingPending(p.restorePending(), p.listWaiting(), readingJob(p) != nil, p.loadingSnapshot)
 }
 
+// The channel may outlive the consumer on cancellation. Buffer the one
+// notification so an abandoned wait can never block the owner thread.
+func readingCompletion(j *cmdexec.Slot) <-chan error {
+	done := make(chan error, 1)
+	j.AlsoObserve(func(err error) { done <- err })
+	return done
+}
+
 // A snapshot read can serve multiple consumers. Only the original command
 // owns activation. Its child waits for each stage without taking ownership
 // of the reader, canceling it, or replaying a command on completion.
@@ -77,8 +85,7 @@ func (a *App) whenReadingReady(v *readLifecycleIntent, dest *page, ready func())
 	guard := a.historyOwnerGuard(v.owner, dest)
 	// Completion callbacks run on the UI thread before the next stage is
 	// installed. The waiting worker only signals the UI queue, never reads a page.
-	done := make(chan error, 1)
-	j.AlsoObserve(func(err error) { done <- err })
+	done := readingCompletion(j)
 	a.taskRepo(&v.origin.sourceJob, v.origin.repo, "wait-reading-page", func(ctx context.Context) (func(), error) {
 		if err := pages.WaitForReader(ctx, done); err != nil {
 			return nil, err

@@ -86,7 +86,7 @@ func TestThemeRefusalGoesAwayWithTheNextControl(t *testing.T) {
 }
 
 func TestThemeWindowCancelsOnlyTheDialogThatItShowed(t *testing.T) {
-	a, _, path, _ := themeFileFixture(t)
+	a, queue, path, _ := themeFileFixture(t)
 	themeRun(t, a, "theme.editor", cmdexec.Empty{})
 	if r := a.ExecuteUICommand(a.pageExportRequest("theme.import", themeExample{Path: path})); r.Status != "accepted" {
 		t.Fatal(r)
@@ -102,11 +102,15 @@ func TestThemeWindowCancelsOnlyTheDialogThatItShowed(t *testing.T) {
 	if err := a.cancelThemeFile(f, identity); err != nil || a.chooseJob.Busy {
 		t.Fatal(err)
 	}
-	if r := a.ExecuteUICommand(a.pageExportRequest("theme.import", themeExample{Path: path})); r.Status != "accepted" {
-		t.Fatal(r)
+	replacement := a.ExecuteUICommand(a.pageExportRequest("theme.import", themeExample{Path: path}))
+	if replacement.Status != "accepted" {
+		t.Fatal(replacement)
 	}
 	if err := a.cancelThemeFile(f, identity); err == nil || !strings.Contains(err.Error(), "已变化") || !a.chooseJob.Busy {
 		t.Error("the dialog of an earlier drawing was canceled", err)
+	}
+	if r := waitExport(t, a, queue, replacement); r.Status != "completed" || len(presentationFacts(r, "theme.imported")) != 1 || a.chooseJob.Busy {
+		t.Fatal("replacement lost its import", r.Status, r.Error)
 	}
 }
 

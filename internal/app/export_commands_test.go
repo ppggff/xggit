@@ -216,6 +216,15 @@ func TestResultsExportAllUsesImmutableIndexAndAppliedQuery(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "history.json")
 	entered, release := make(chan struct{}), make(chan struct{})
 	a.exportSave = func(mygo.SaveDialogOptions) (string, error) { close(entered); <-release; return path, nil }
+	denied := withoutCommandEffect(t, a, "results.export", `{"mode":"all","format":"json"}`, "file.exported")
+	if denied.Status != "failed" || len(denied.Receipts) != 0 || len(denied.Tasks) != 0 || a.exports.Slot().Busy {
+		t.Fatal("missing file grant reached the dialog", denied.Status, denied.Error)
+	}
+	select {
+	case <-entered:
+		t.Fatal("denied dialog opened")
+	default:
+	}
 	r := a.ExecuteUICommand(a.pageExportRequest("results.export", searchExample{Mode: "all", Format: "json"}))
 	if r.Status != "accepted" {
 		t.Fatal(r)

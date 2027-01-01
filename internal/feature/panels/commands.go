@@ -30,7 +30,7 @@ func Feature() feature.Feature[Host] {
 		Rules: []feature.Rule[Host]{{ID: availableSettingsOpen, Unavailable: settingsUnavailable}},
 		Commands: []feature.Command[Host]{
 			feature.NewCommand(feature.Definition{
-				ID:           "operations.open",
+				ID: "operations.open", Outcomes: feature.PanelOpening(),
 				Title:        "操作历史",
 				Action:       "open-panel",
 				CheckTypes:   true,
@@ -40,7 +40,7 @@ func Feature() feature.Feature[Host] {
 				Result:       feature.ResultAuxiliary,
 			}, operations),
 			feature.NewCommand(feature.Definition{
-				ID:           "settings.open",
+				ID: "settings.open", Outcomes: feature.PanelOpening(),
 				Title:        "设置",
 				Action:       "open-panel",
 				Parameters:   []feature.Parameter{{Name: "target", Title: "管理分类", Type: "string", Enum: []string{"settings", "drafts"}}},
@@ -51,7 +51,7 @@ func Feature() feature.Feature[Host] {
 				Result:       feature.ResultAuxiliary,
 			}, settings),
 			feature.NewCommand(feature.Definition{
-				ID:           "repo.ssh.dialog",
+				ID: "repo.ssh.dialog", Outcomes: feature.PanelOpening(),
 				Title:        "打开 SSH 仓库…",
 				Action:       "open-panel",
 				CheckTypes:   true,
@@ -61,7 +61,7 @@ func Feature() feature.Feature[Host] {
 				Result:       feature.ResultAuxiliary,
 			}, ssh),
 			feature.NewCommand(feature.Definition{
-				ID:           "app.updates",
+				ID: "app.updates", Outcomes: feature.PanelOpening().After("settings", "panel.closed").After("activity", "panel.closed"),
 				Title:        "版本与更新",
 				Action:       "open-panel",
 				CheckTypes:   true,
@@ -71,7 +71,7 @@ func Feature() feature.Feature[Host] {
 				Result:       feature.ResultUpdate,
 			}, updates),
 			feature.NewCommand(feature.Definition{
-				ID:           "app.about",
+				ID: "app.about", Outcomes: feature.Publishes("panel.opened", "panel.refreshed"),
 				Title:        "关于 xggit",
 				Action:       "open-panel",
 				CheckTypes:   true,
@@ -81,7 +81,7 @@ func Feature() feature.Feature[Host] {
 				Result:       feature.ResultAuxiliary,
 			}, about),
 			feature.NewCommand(feature.Definition{
-				ID:           "diagnostics.settings",
+				ID: "diagnostics.settings", Outcomes: feature.Publishes("panel.task.cancel.requested").And(feature.PanelOpening()),
 				Title:        "打开日志设置",
 				Action:       "diagnostics",
 				CheckTypes:   true,
@@ -91,7 +91,7 @@ func Feature() feature.Feature[Host] {
 				Result:       feature.ResultLog,
 			}, logSettings),
 			feature.NewCommand(feature.Definition{
-				ID:           "diagnostics.operations",
+				ID: "diagnostics.operations", Outcomes: feature.Publishes("panel.task.cancel.requested").And(feature.PanelOpening()),
 				Title:        "返回关联操作历史",
 				Action:       "diagnostics",
 				CheckTypes:   true,
@@ -101,7 +101,7 @@ func Feature() feature.Feature[Host] {
 				Result:       feature.ResultLog,
 			}, logOperations),
 			feature.NewCommand(feature.Definition{
-				ID: "panel.close", Target: feature.TargetPolicy{Subject: closeSubject},
+				ID: "panel.close", Outcomes: feature.Publishes("panel.closed", "log.console.closed", "task.cancel.requested"), Target: feature.TargetPolicy{Subject: closeSubject},
 				Title:        "关闭辅助面板",
 				Action:       "close-panel",
 				Parameters:   []feature.Parameter{{Name: "panel", Title: "面板", Type: "string", Required: true, Enum: []string{"activity", "commands", "command-library", "catalog", "settings", "message", "operations", "navigator", "export-notice", "notification", "ssh", "updates", "diagnostics", "about"}}, {Name: "projectionToken", Title: "原面板或通知身份", Type: "string"}},
@@ -112,7 +112,7 @@ func Feature() feature.Feature[Host] {
 				Result:       feature.ResultAuxiliary,
 			}, closePanel),
 			feature.NewCommand(feature.Definition{
-				ID:           "repo.draft",
+				ID: "repo.draft", Outcomes: feature.Publishes("repository.draft.applied"),
 				Title:        "编辑打开仓库草稿",
 				Action:       "repository-draft",
 				Parameters:   []feature.Parameter{{Name: "target", Title: "草稿类型", Type: "string", Required: true, Enum: []string{"local", "ssh"}}, {Name: "fields", Title: "表单草稿", Type: "object[]", Required: true, Fields: []feature.Parameter{{Name: "name", Title: "字段", Type: "string", Required: true}, feature.DraftValue()}}, {Name: "projectionToken", Title: "草稿版本", Type: "string"}},
@@ -123,7 +123,7 @@ func Feature() feature.Feature[Host] {
 				Result:       feature.ResultAuxiliary,
 			}, editDraft),
 			feature.NewCommand(feature.Definition{
-				ID: "notification.history", Target: feature.TargetPolicy{Subject: feature.NoticeHistory.Fixed},
+				ID: "notification.history", Outcomes: feature.Publishes("panel.notification.read", "panel.notification.cleared"), Target: feature.TargetPolicy{Subject: feature.NoticeHistory.Fixed},
 				Title:        "管理通知记录",
 				Action:       "notification",
 				Parameters:   []feature.Parameter{{Name: "mode", Title: "通知操作", Type: "string", Required: true, Enum: []string{"read", "clear-read"}}, {Name: "projectionToken", Title: "通知记录版本", Type: "string", Required: true}},

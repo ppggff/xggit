@@ -33,7 +33,7 @@ func Feature() feature.Feature[Host] {
 				Admission:  feature.AdmitForeground, Availability: feature.AvailableBase,
 			}, receiptsOf),
 			feature.NewCommand(feature.Definition{
-				ID: "operations.filter", Title: "筛选操作历史", Action: "operations-control",
+				ID: "operations.filter", Outcomes: feature.Publishes("operations.view.applied"), Title: "筛选操作历史", Action: "operations-control",
 				Parameters: []feature.Parameter{
 					{Name: "query", Title: "搜索操作历史", Type: "string"},
 					{Name: "scope", Title: "仓库范围", Type: "string", Enum: []string{"all", "repository"}},
@@ -43,17 +43,17 @@ func Feature() feature.Feature[Host] {
 				Admission: feature.AdmitResolved, Availability: feature.AvailableBase, State: StateID, Result: feature.ResultAuxiliary,
 			}, prepareFilter),
 			feature.NewCommand(feature.Definition{
-				ID: "operations.select", Target: feature.TargetPolicy{Subject: feature.OperationRecord.Fixed}, Title: "展开操作记录", Action: "operations-control",
+				ID: "operations.select", Outcomes: feature.Publishes("operations.view.applied"), Target: feature.TargetPolicy{Subject: feature.OperationRecord.Fixed}, Title: "展开操作记录", Action: "operations-control",
 				Parameters: []feature.Parameter{{From: feature.FromAction, Name: "target", Title: "操作记录 ID，空值收起", Type: "string"}, {Name: "visible", Title: "展开记录", Type: "boolean"}, token},
 				Admission:  feature.AdmitResolved, Availability: feature.AvailableBase, State: StateID, Result: feature.ResultAuxiliary,
 			}, prepareSelect),
 			feature.NewCommand(feature.Definition{
-				ID: "operations.clear", Target: feature.TargetPolicy{Subject: feature.OperationRecord.Fixed}, Title: "清空操作记录", Action: "operations-control",
+				ID: "operations.clear", Outcomes: feature.Publishes("operations.history.cleared"), Target: feature.TargetPolicy{Subject: feature.OperationRecord.Fixed}, Title: "清空操作记录", Action: "operations-control",
 				Parameters: []feature.Parameter{token},
 				Admission:  feature.AdmitResolved, Availability: feature.AvailableBase, State: StateID, Result: feature.ResultAuxiliary,
 			}, prepareClear),
 			feature.NewCommand(feature.Definition{
-				ID: "operations.diagnostics", Target: feature.TargetPolicy{Subject: feature.OperationRecord.Fixed}, Title: "查看操作关联诊断", Action: "operations-control",
+				ID: "operations.diagnostics", Outcomes: feature.Publishes("operations.diagnostics.opened", "log.snapshot.loaded", "log.snapshot.partial").Reads().Closes("commands", "activity", "operations"), Target: feature.TargetPolicy{Subject: feature.OperationRecord.Fixed}, Title: "查看操作关联诊断", Action: "operations-control",
 				Parameters: []feature.Parameter{{From: feature.FromAction, Name: "target", Title: "操作记录 ID", Type: "string", Required: true}, {Name: "task", Title: "操作任务键", Type: "string"}, token},
 				Admission:  feature.AdmitResolved, Availability: feature.AvailableBase, State: StateID, Result: feature.ResultAuxiliary,
 				Async: true, ApplicationControl: true,

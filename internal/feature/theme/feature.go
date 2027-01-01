@@ -47,80 +47,80 @@ func Feature() feature.Feature[Host] {
 		Rules: []feature.Rule[Host]{{ID: editable, Unavailable: unavailable}, {ID: typeable, Unavailable: unavailable}, {ID: transferring, Unavailable: unavailable, Windowless: true}},
 		Commands: []feature.Command[Host]{
 			feature.NewCommand(feature.Definition{
-				ID: "theme.filter", Title: "筛选主题颜色", Action: "theme",
+				ID: "theme.filter", Outcomes: feature.Publishes(themeApplied), Title: "筛选主题颜色", Action: "theme",
 				Parameters: []feature.Parameter{text("query", "搜索颜色"), {Name: "modifiedOnly", Title: "仅已修改", Type: "boolean"}, token},
 				Admission:  feature.AdmitResolved, Availability: editable, State: stateContract, Result: feature.ResultTheme,
 			}, prepareFilter),
 			feature.NewCommand(feature.Definition{
-				ID: "theme.role.select", Title: "选择主题颜色", Action: "theme",
+				ID: "theme.role.select", Outcomes: feature.Publishes(themeApplied), Title: "选择主题颜色", Action: "theme",
 				Parameters: []feature.Parameter{required(text("role", "颜色角色")), token},
 				Admission:  feature.AdmitResolved, Availability: editable, State: stateContract, Result: feature.ResultTheme,
 			}, prepareSelect),
 			feature.NewCommand(feature.Definition{
-				ID: "theme.role.move", Title: "移动颜色选择", Action: "theme",
+				ID: "theme.role.move", Outcomes: feature.Publishes(themeApplied), Title: "移动颜色选择", Action: "theme",
 				Parameters: []feature.Parameter{choice("direction", "选择方向", "next", "previous"), token},
 				Admission:  feature.AdmitResolved, Availability: editable, State: stateContract, Result: feature.ResultTheme,
 			}, prepareMove),
 			feature.NewCommand(feature.Definition{
-				ID: "theme.group", Title: "选择颜色分组", Action: "theme",
+				ID: "theme.group", Outcomes: feature.Publishes(themeApplied), Title: "选择颜色分组", Action: "theme",
 				Parameters: []feature.Parameter{choice("group", "颜色分组", "interface", "regions", "code", "syntax", "graph", "refs", "status", "search", "icons", "widgets"), token},
 				Admission:  feature.AdmitResolved, Availability: editable, State: stateContract, Result: feature.ResultTheme,
 			}, prepareGroup),
 			feature.NewCommand(feature.Definition{
-				ID: "theme.editor", Title: "编辑主题", Action: "theme", Parameters: []feature.Parameter{text("target", "主题 ID"), token},
+				ID: "theme.editor", Outcomes: feature.Publishes(themeApplied), Title: "编辑主题", Action: "theme", Parameters: []feature.Parameter{text("target", "主题 ID"), token},
 				Admission: feature.AdmitResolved, Availability: editable, State: stateContract, Result: feature.ResultTheme,
 			}, prepareEditor),
 			feature.NewCommand(feature.Definition{
-				ID: "theme.duplicate", Title: "复制主题", Action: "theme", Parameters: []feature.Parameter{text("target", "主题 ID"), token},
+				ID: "theme.duplicate", Outcomes: feature.Publishes(themeApplied), Title: "复制主题", Action: "theme", Parameters: []feature.Parameter{text("target", "主题 ID"), token},
 				Admission: feature.AdmitResolved, Availability: editable, State: stateContract, Result: feature.ResultTheme,
 			}, prepareDuplicate),
 			feature.NewCommand(feature.Definition{
-				ID: "theme.edit", Title: "编辑主题颜色", Action: "theme",
+				ID: "theme.edit", Outcomes: feature.Publishes(themeApplied), Title: "编辑主题颜色", Action: "theme",
 				Parameters: []feature.Parameter{text("name", "主题名称"), text("role", "颜色角色"), text("color", "颜色值"), token},
 				Admission:  feature.AdmitResolved, Availability: editable, State: stateContract, Result: feature.ResultTheme,
 			}, prepareEdit),
 			feature.NewCommand(feature.Definition{
-				ID: "theme.draft", Title: "编辑主题草稿", Action: "theme-draft", Parameters: []feature.Parameter{
+				ID: "theme.draft", Outcomes: feature.Publishes("theme.draft.applied"), Title: "编辑主题草稿", Action: "theme-draft", Parameters: []feature.Parameter{
 					{Name: "fields", Title: "表单草稿", Type: "object[]", Required: true, Fields: []feature.Parameter{required(text("name", "字段")), feature.DraftValue()}},
 					text("role", "颜色角色"), text("projectionToken", "草稿版本"),
 				},
 				Admission: feature.AdmitResolved, Availability: typeable, State: stateContract, Result: feature.ResultTheme,
 			}, prepareTyping),
 			feature.NewCommand(feature.Definition{
-				ID: "theme.preview", Title: "主题预览", Action: "theme",
+				ID: "theme.preview", Outcomes: feature.Publishes(themeApplied), Title: "主题预览", Action: "theme",
 				Parameters: []feature.Parameter{{Name: "visible", Title: "预览", Type: "boolean", Required: true}, token},
 				Admission:  feature.AdmitResolved, Availability: editable, State: stateContract, Result: feature.ResultTheme,
 			}, preparePreview),
 			feature.NewCommand(feature.Definition{
-				ID: "theme.save", Title: "保存并应用主题", Action: "theme", Parameters: []feature.Parameter{token},
+				ID: "theme.save", Outcomes: feature.Publishes(themeApplied), Title: "保存并应用主题", Action: "theme", Parameters: []feature.Parameter{token},
 				Admission: feature.AdmitResolved, Availability: editable, State: stateContract, Result: feature.ResultTheme,
 			}, prepareSave),
 			feature.NewCommand(feature.Definition{
-				ID: "theme.cancel", ApplicationControl: true, Title: "取消主题编辑", Action: "theme", Parameters: []feature.Parameter{token},
+				ID: "theme.cancel", Outcomes: feature.Publishes(themeApplied), ApplicationControl: true, Title: "取消主题编辑", Action: "theme", Parameters: []feature.Parameter{token},
 				Admission: feature.AdmitResolved, Availability: editable, State: stateContract, Result: feature.ResultTheme,
 			}, prepareCancel),
 			feature.NewCommand(feature.Definition{
-				ID: "theme.reset", Title: "还原主题颜色", Action: "theme", Parameters: []feature.Parameter{text("role", "颜色角色"), token},
+				ID: "theme.reset", Outcomes: feature.Publishes(themeApplied), Title: "还原主题颜色", Action: "theme", Parameters: []feature.Parameter{text("role", "颜色角色"), token},
 				Admission: feature.AdmitResolved, Availability: editable, State: stateContract, Result: feature.ResultTheme,
 			}, prepareReset),
 			feature.NewCommand(feature.Definition{
-				ID: "theme.select", Title: "快捷切换主题", Action: "theme", Parameters: []feature.Parameter{text("target", "主题 ID"), token},
+				ID: "theme.select", Outcomes: feature.Publishes(themeApplied), Title: "快捷切换主题", Action: "theme", Parameters: []feature.Parameter{text("target", "主题 ID"), token},
 				Admission: feature.AdmitResolved, Availability: editable, State: stateContract, Result: feature.ResultTheme,
 			}, prepareChoose),
 			feature.NewCommand(feature.Definition{
-				ID: "theme.apply", Title: "应用主题", Action: "theme", Parameters: []feature.Parameter{text("target", "主题 ID"), token},
+				ID: "theme.apply", Outcomes: feature.Publishes(themeApplied), Title: "应用主题", Action: "theme", Parameters: []feature.Parameter{text("target", "主题 ID"), token},
 				Admission: feature.AdmitResolved, Availability: editable, State: stateContract, Result: feature.ResultTheme,
 			}, prepareApply),
 			feature.NewCommand(feature.Definition{
-				ID: "theme.delete", Title: "删除自定义主题", Action: "theme", Parameters: []feature.Parameter{required(text("target", "主题 ID")), token},
+				ID: "theme.delete", Outcomes: feature.Publishes(themeApplied), Title: "删除自定义主题", Action: "theme", Parameters: []feature.Parameter{required(text("target", "主题 ID")), token},
 				Admission: feature.AdmitResolved, Availability: editable, State: stateContract, Result: feature.ResultTheme,
 			}, prepareDelete),
 			feature.NewCommand(feature.Definition{
-				ID: "theme.import", Title: "导入主题", Action: "theme", Parameters: []feature.Parameter{text("path", "JSON 文件路径"), token},
+				ID: "theme.import", Outcomes: feature.Publishes("theme.imported").Reads(), Title: "导入主题", Action: "theme", Parameters: []feature.Parameter{text("path", "JSON 文件路径"), token},
 				Admission: feature.AdmitForeground, Availability: transferring, State: stateContract, Result: feature.ResultTheme, Async: true, ApplicationControl: true, KeepsPalette: true,
 			}, prepareImport),
 			feature.NewExport(feature.Definition{
-				ID: "theme.export", Title: "导出主题", Action: "theme", Parameters: []feature.Parameter{text("target", "主题 ID"), text("path", "JSON 文件路径"), token},
+				ID: "theme.export", Outcomes: feature.ExportFile(), Title: "导出主题", Action: "theme", Parameters: []feature.Parameter{text("target", "主题 ID"), text("path", "JSON 文件路径"), token},
 				Admission: feature.AdmitResolved, Availability: transferring, State: feature.StateExternalOutput, Result: feature.ResultExternal, Async: true,
 			}, prepareExport),
 		},

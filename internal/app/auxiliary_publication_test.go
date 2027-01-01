@@ -14,7 +14,7 @@ func TestAuxiliaryPublicationRejectsMissingTerminalAndForeignExecutionBeforeCall
 	for _, scenario := range []string{"missing", "missing-kernel", "terminal", "canceled", "wrong-request", "wrong-command", "missing-intent", "missing-kind", "missing-swap", "closing"} {
 		t.Run(scenario, func(t *testing.T) {
 			a, _, _ := operationFixture(t)
-			v, err := a.resolvePanelClose(panels.CloseRequest{Panel: "message"})
+			v, err := a.resolvePanelClose(panels.CloseRequest{Panel: "message"}, false)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -59,10 +59,10 @@ func TestAuxiliaryPublicationRejectsMissingTerminalAndForeignExecutionBeforeCall
 }
 
 func TestAuxiliaryPublicationKeepsPreparationAndSaveFailureBeforeStateSwap(t *testing.T) {
-	for _, stage := range []string{"validation", "save"} {
+	for _, stage := range []string{"validation", "save", "undeclared", "companion-save"} {
 		t.Run(stage, func(t *testing.T) {
 			a, _, _ := operationFixture(t)
-			v, err := a.resolvePanelClose(panels.CloseRequest{Panel: "message"})
+			v, err := a.resolvePanelClose(panels.CloseRequest{Panel: "message"}, false)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -73,6 +73,13 @@ func TestAuxiliaryPublicationKeepsPreparationAndSaveFailureBeforeStateSwap(t *te
 			defer e.Kernel.Cancel("fixture_done", "done")
 			v.changed = true
 			persisted, swapped := false, false
+			if stage == "companion-save" {
+				v.source = "message"
+			}
+			if stage == "undeclared" {
+				c := cmdkernel.ResultContract{Effects: []string{"panel.opened"}}.Bind("panel.close", nil)
+				e.Kernel.EffectContract = &c
+			}
 			v.validate = func() error {
 				if stage == "validation" {
 					return errors.New("stale prepared owner")

@@ -25,7 +25,7 @@ func Feature() feature.Feature[Host] {
 		Rules:  []feature.Rule[Host]{{ID: linkRules, Unavailable: linkUnavailable}},
 		Commands: []feature.Command[Host]{
 			feature.NewCommand(feature.Definition{
-				ID: "about.link", Title: "打开关于面板链接", Action: "open-link",
+				ID: "about.link", Outcomes: feature.Publishes("about.link.opened"), Title: "打开关于面板链接", Action: "open-link",
 				Parameters: []feature.Parameter{
 					{Name: "target", Title: "链接目标", Type: "string", Required: true, Enum: []string{"repository", "releases"}},
 					{Name: "projectionToken", Title: "关于面板版本", Type: "string"},

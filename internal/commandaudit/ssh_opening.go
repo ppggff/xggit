@@ -19,7 +19,7 @@ func sshOpeningSource(r *Report, rel string, file *ast.File) {
 			"Matches":       {"repo.Identity() == v.repository", "repo.Location() == v.location"},
 			"Page":          {"id == v.page"},
 			"Remember":      {"prepareServer(h, cfg)", "settings_save_failed", "commit(effects, install)", "publication_failed"},
-			"prepareServer": {"settings.SaveServers(servers)", "ssh.connection.saved"},
+			"prepareServer": {"settings.SaveServers(servers)", "Kind: feature.SSHServerSaved"},
 		}
 		for _, d := range file.Decls {
 			if fn, ok := d.(*ast.FuncDecl); ok {
@@ -92,11 +92,14 @@ func sshOpeningSource(r *Report, rel string, file *ast.File) {
 			"noteSSHOpening":       {"a.connections.State = a.connections.State.WithOpening(a.openJob.Seq)"},
 			"coordinateSSHOpening": {"a.openJob.Seq != v.generation", "a.openJob.Location != v.requested", "v.guard.Matches", "a.rememberSSHServer(e, v.config)", "s.Session() == v.session", "a.coordinatePanelClose(e, \"ssh\")"},
 			"findSSHPage":          {"connections.OpenedPage(effect, v.repository, v.location)", "connections.OpenedTargets(target, a.sessions.All(),", "return s.repo", "return s.pages.All()", "(*page).ID", "v.owner, v.page = s, p", "v.guard = a.historyOwnerGuard(s, p)"},
-			"rememberSSHServer":    {"connections.Remember(", "e.Kernel.CommitGuard("},
+			"rememberSSHServer":    {"e.Kernel.RequireEffects(feature.SSHServerSaved)", "connections.Remember(", "e.Kernel.CommitGuard("},
 		}[fn.Name.Name] {
 			if !strings.Contains(body, required) {
 				r.Violations = append(r.Violations, "SSH opening loses original target/persistence guard: "+key)
 			}
+		}
+		if fn.Name.Name == "rememberSSHServer" && strings.Index(body, "e.Kernel.RequireEffects(") > strings.Index(body, "connections.Remember(") {
+			r.Violations = append(r.Violations, "SSH server saved before preflight: "+key)
 		}
 		if fn.Name.Name == "coordinateSSHOpening" && strings.Index(body, "a.rememberSSHServer(") > strings.Index(body, "a.coordinatePanelClose(") {
 			r.Violations = append(r.Violations, "SSH opening closes before durable save: "+key)

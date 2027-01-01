@@ -350,11 +350,15 @@ func TestWorktreeActivationExplicitPageAndLaterTabKeepsForeground(t *testing.T) 
 				s.pages.SelectAt(1)
 			}
 			queue := fileSelectionQueue(a)
+			showActivity(a, true)
 			r := a.ExecuteUICommand(a.pageCommandRequest("worktree.activate", string(cmdexec.EncodeArgs(historyMenuInput{Path: dir, Page: p.ID(), Repository: s.repo.Identity()}))))
 			if !background {
 				a.ExecuteUICommand(a.pageCommandRequest("page.activate", string(cmdexec.EncodeArgs(cmdexec.Address{Page: front.ID()}))))
 			}
 			r = waitReadLifecycle(t, a, queue, r)
+			if !a.activity.State.Open() || len(presentationFacts(r, "panel.closed")) != 0 {
+				t.Fatal("background work claimed the activity panel")
+			}
 			if s.current() != front || background && (r.Status != "completed" || s.repo.Path != dir) || !background && (r.Status != "canceled" || s.repo.Path != p.repo.Path) {
 				t.Fatal("worktree stole focus", r.Status, r.Error, s.repo.Path)
 			}

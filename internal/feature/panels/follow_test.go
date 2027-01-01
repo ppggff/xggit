@@ -10,7 +10,7 @@ import (
 func TestDismissalNeedsTheAdmittedWindowAndCommittedTrigger(t *testing.T) {
 	v := Windows{Navigator: true, Activity: true, Settings: true, Query: "q", Category: "files", NavigatorRevision: 3, SettingsSession: 6, ActivitySession: 9}
 	f := Admit(v, false)
-	if f.DismissNavigator("theme.imported", v) || f.DismissSettings(false, v) || f.DismissActivity(false, "ui.state", "page.activated", v, nil) {
+	if f.DismissNavigator("theme.imported", v) || f.DismissSettings(false, v) || f.DismissActivity(false, v) {
 		t.Fatal("unexpected dismissal")
 	}
 	stale := v
@@ -18,14 +18,14 @@ func TestDismissalNeedsTheAdmittedWindowAndCommittedTrigger(t *testing.T) {
 	stale.SettingsSession++
 	stale.ActivitySession++
 	f = Admit(v, true)
-	if f.DismissNavigator("file.exported", stale) || f.DismissNavigator("file.exported", v) || f.DismissSettings(true, stale) || f.DismissSettings(true, v) || f.DismissActivity(true, "ui.state", "", stale, nil) || f.DismissActivity(true, "ui.state", "", v, nil) {
+	if f.DismissNavigator("file.exported", stale) || f.DismissNavigator("file.exported", v) || f.DismissSettings(true, stale) || f.DismissSettings(true, v) || f.DismissActivity(true, stale) || f.DismissActivity(true, v) {
 		t.Fatal("consumed intent followed a replacement")
 	}
 	f = Admit(v, true)
 	if f.DismissNavigator("page.activated", v) || !f.DismissNavigator("theme.imported", v) || f.DismissNavigator("file.exported", v) {
 		t.Fatal("navigator claimed twice")
 	}
-	if f.DismissActivity(false, "page.activate", "pending", v, nil) || f.DismissActivity(false, "history.locate", "page.body.ready", v, func() bool { return false }) || !f.DismissActivity(false, "history.locate", "page.body.ready", v, func() bool { return true }) || f.DismissActivity(true, "", "", v, nil) {
+	if f.DismissActivity(false, v) || !f.DismissActivity(true, v) || f.DismissActivity(true, v) {
 		t.Fatal("navigation did not settle exactly once")
 	}
 	shown := cmdkernel.Target{Facts: cmdkernel.Facts{feature.PanelFact.Of(&feature.PanelSummary{Panel: "updates", Visible: true})}}

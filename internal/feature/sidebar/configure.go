@@ -32,6 +32,8 @@ type Host interface {
 }
 
 // Feature is the sidebar's state contract, availability and commands.
+const stateView feature.StateID = "sidebar-view"
+
 func Feature() feature.Feature[Host] {
 	text := func(name, title string) feature.Parameter {
 		return feature.Parameter{Name: name, Title: title, Type: "string"}
@@ -40,7 +42,11 @@ func Feature() feature.Feature[Host] {
 		return feature.Parameter{Name: name, Title: title, Type: "boolean"}
 	}
 	return feature.Feature[Host]{
-		Name:  "sidebar",
+		Name: "sidebar",
+		States: []feature.StateContract{{ID: string(stateView), Owners: []string{"page"}, Fields: []string{"repositories.sidebarPreferences", "repositories.pages.sidebar"},
+			Default: "新页无筛选，显示全部。分组沿用各自默认排序", Save: "工作区保存原页的侧栏筛选、模式、顺序和分组设置",
+			SaveFailure: "保留旧快照和当前页的有效值", Restore: "恢复该页的输入与顺序，切页不覆盖其他页，不重新发起导航"}},
+
 		Parts: []feature.Part{feature.NewPart("AppPageSidebar", restoreCheckpoint)},
 		Rules: []feature.Rule[Host]{{ID: availableModal, Unavailable: func(h Host, _ feature.Question) string {
 			if h.Covered() {
@@ -51,14 +57,14 @@ func Feature() feature.Feature[Host] {
 		Commands: []feature.Command[Host]{
 			navigationCommand(), expansionCommand(),
 			feature.NewCommand(feature.Definition{
-				ID: "sidebar.configure", Target: feature.TargetPolicy{Page: feature.BoundPage}, Exports: feature.PageExports(), Title: "设置侧栏表现", Action: "sidebar-settings",
+				ID: "sidebar.configure", Outcomes: feature.Publishes("sidebar.preferences.applied"), Target: feature.TargetPolicy{Interrupt: feature.WithinRepository, Page: feature.BoundPage}, Exports: feature.PageExports(), Title: "设置侧栏表现", Action: "sidebar-settings",
 				Parameters: []feature.Parameter{
 					text("query", "侧栏过滤"), text("mode", "侧栏显示范围"), text("sort", "侧栏排序"), text("group", "侧栏分组 ID"),
 					flag("foldersFirst", "文件夹优先"), flag("starredFirst", "收藏优先"), flag("reset", "恢复分组默认"),
 					text("repository", "仓库身份"), {Name: "page", Title: "页面 ID", Type: "string", Required: true},
 				},
 				Needs: feature.NeedsRepository, Uncovered: true, Admission: feature.AdmitResolved, Availability: feature.AvailableBase,
-				State: feature.StateRepositoryPreferences, Result: feature.ResultPreferences,
+				State: stateView, Result: feature.ResultPreferences,
 			}, prepareConfigure),
 		},
 	}

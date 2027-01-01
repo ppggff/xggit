@@ -117,7 +117,7 @@ func TestFeatureRulesAndPreparationSeeTheNamedPage(t *testing.T) {
 		return h.page.ID()
 	}
 	command := func(id string, admission feature.Admission, needs feature.Needs) feature.Command[sampleHost] {
-		return feature.NewCommand(feature.Definition{ID: id, Title: id, Action: "sample", Needs: needs, Admission: admission, Availability: "sample", State: stateWorkspace, Result: feature.ResultExternal,
+		return feature.NewCommand(feature.Definition{ID: id, Title: id, Action: "sample", Outcomes: feature.Publishes("about.link.opened"), Needs: needs, Admission: admission, Availability: "sample", State: stateWorkspace, Result: feature.ResultExternal,
 			Parameters: []feature.Parameter{{Name: "repository", Title: "r", Type: "string"}, {Name: "page", Title: "p", Type: "string", Required: needs == feature.NeedsPage}, {Name: "path", Title: "f", Type: "string"}},
 		}, func(h sampleHost, args sampleRequest) (feature.Intent[sampleHost], error) {
 			prepared = see(h) + " " + args.Path
@@ -464,7 +464,7 @@ func TestFeatureWorkThatCannotPublishFailsItsCommand(t *testing.T) {
 		a, _, _ := readingFixture(t)
 		installSample(t, feature.Feature[sampleHost]{Name: "sample",
 			Rules: []feature.Rule[sampleHost]{{ID: "sample", Unavailable: func(sampleHost, feature.Question) string { return "" }}},
-			Commands: []feature.Command[sampleHost]{feature.NewCommand(feature.Definition{ID: "sample.work", Title: "work", Action: "sample", Admission: feature.AdmitForeground, Availability: "sample", State: stateWorkspace, Result: feature.ResultExternal},
+			Commands: []feature.Command[sampleHost]{feature.NewCommand(feature.Definition{ID: "sample.work", Title: "work", Outcomes: feature.Publishes("about.link.opened").Reads(), Action: "sample", Admission: feature.AdmitForeground, Availability: "sample", State: stateWorkspace, Result: feature.ResultExternal},
 				func(sampleHost, sampleRequest) (feature.Intent[sampleHost], error) { return workIntent{effect}, nil })},
 		})
 		q := fileSelectionQueue(a)

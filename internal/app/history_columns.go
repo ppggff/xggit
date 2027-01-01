@@ -20,6 +20,11 @@ func (a *App) historyColumnsState(p *page) *feature.ColumnsState {
 
 // saveColumns writes the workspace file and reports whether there is one.
 func (a *App) saveColumns(e *cmdexec.Execution) (bool, error) {
+	if a.resume != nil {
+		if err := e.Kernel.RequireEffects(e.Result.CommandID + ".saved"); err != nil {
+			return false, err
+		}
+	}
 	if err := a.checkpoint(true); err != nil {
 		e.Fail("columns_save_failed", err.Error())
 		return false, err

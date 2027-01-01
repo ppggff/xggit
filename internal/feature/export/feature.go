@@ -23,14 +23,14 @@ func Feature() feature.Feature[Host] {
 		Name: "export",
 		Commands: []feature.Command[Host]{
 			feature.NewExport(feature.Definition{
-				ID: "results.export", Title: "保存历史或搜索结果", Action: "export", Parameters: []feature.Parameter{
+				ID: "results.export", Outcomes: feature.ExportFile(), Title: "保存历史或搜索结果", Action: "export", Parameters: []feature.Parameter{
 					choice("mode", "导出范围", "all", "selected"), choice("format", "导出格式", "csv", "json"),
 					text("repository", "仓库身份"), text("page", "页面 ID"), text("projectionToken", "结果版本"), text("selectionToken", "选集版本"),
 				},
 				Needs: feature.NeedsPage, Admission: feature.AdmitResolved, Availability: feature.AvailableBase, State: feature.StateExternalOutput, Result: feature.ResultExternal, Async: true,
 			}, results),
 			feature.NewExport(feature.Definition{
-				ID: "artifact.export", Title: "保存 Diff 或 Patch", Action: "export", Parameters: []feature.Parameter{
+				ID: "artifact.export", Outcomes: feature.ExportFile(), Title: "保存 Diff 或 Patch", Action: "export", Parameters: []feature.Parameter{
 					text("repository", "仓库身份"), text("page", "页面 ID"), text("revision", "预期内容摘要"),
 				},
 				Needs: feature.NeedsPage, Admission: feature.AdmitResolved, Availability: feature.AvailableBase, State: feature.StateExternalOutput, Result: feature.ResultExternal, Async: true,

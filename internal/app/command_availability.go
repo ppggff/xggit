@@ -54,7 +54,7 @@ func availableClosing(a availabilityContext, _ commandSummary) string {
 func availableOwner(a availabilityContext, d commandSummary) string {
 	s := a.owner
 	owner := feature.OwnerStatus{Repository: s != nil && s.repo != nil, Offline: s != nil && s.unavailable.Present(), Page: a.page != nil}
-	return owner.Reason(d.repository, d.page, commandAvailabilityProfiles[d.availability].AllowsOffline())
+	return owner.Reason(d.repository, d.page, owner.Offline && commandAvailabilityProfiles[d.availability].AllowsOffline())
 }
 func availableWindow(a availabilityContext, d commandSummary) string {
 	if d.async && a.win == nil && a.uiPost == nil {

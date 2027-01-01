@@ -51,22 +51,22 @@ func Feature() feature.Feature[Host] {
 		Parts: []feature.Part{savedPosition, savedSelection},
 		Commands: []feature.Command[Host]{
 			feature.NewCommand(feature.Definition{
-				ID: "blame.select", Exports: lineExports(), Title: "选择 Blame 行", Action: "layout",
+				ID: "blame.select", Target: feature.TargetPolicy{Interrupt: feature.WithinPage}, Outcomes: feature.Publishes("blame.selection.applied", "reading.navigation.requested"), Exports: lineExports(), Title: "选择 Blame 行", Action: "layout",
 				Parameters: []feature.Parameter{line, text("repository", "仓库 ID"), text("page", "页面 ID"), text("projectionToken", "结果列表版本"), text("selectionToken", "结果选集版本"), feature.From(text("target", "提交 ID"), feature.FromCommit), reveal},
 				Needs:      feature.NeedsPage, Uncovered: true, Admission: feature.AdmitResolved, Availability: feature.AvailableResult, State: feature.StateHistory, Result: feature.ResultSelection,
 			}, selectLine),
 			feature.NewCommand(feature.Definition{
-				ID: "blame.move", Exports: lineExports(), Title: "移动 Blame 选择", Action: "layout",
+				ID: "blame.move", Target: feature.TargetPolicy{Interrupt: feature.WithinPage}, Outcomes: feature.Publishes("blame.selection.applied", "reading.navigation.requested"), Exports: lineExports(), Title: "移动 Blame 选择", Action: "layout",
 				Parameters: []feature.Parameter{{Name: "direction", Title: "移动方向", Type: "string", Required: true, Enum: []string{"previous", "next", "previous-commit", "next-commit", "first", "last"}}, text("repository", "仓库 ID"), text("page", "页面 ID"), text("projectionToken", "结果列表版本"), text("selectionToken", "结果选集版本"), reveal},
 				Needs:      feature.NeedsPage, Uncovered: true, Admission: feature.AdmitResolved, Availability: feature.AvailableResult, State: feature.StateHistory, Result: feature.ResultSelection,
 			}, moveSelection),
 			feature.NewLocate(feature.Definition{
-				ID: "blame.open", Exports: feature.HistoryExports(), Title: "打开归因提交", Action: "locate",
+				ID: "blame.open", Target: feature.TargetPolicy{Interrupt: feature.WithinPage}, Outcomes: feature.Publishes("blame.line.selected").And(feature.LocateCommit()), Exports: feature.HistoryExports(), Title: "打开归因提交", Action: "locate",
 				Parameters: []feature.Parameter{text("line", "行号"), text("page", "页面 ID"), text("repository", "仓库 ID"), feature.From(text("target", "提交 ID"), feature.FromCommit)},
 				Needs:      feature.NeedsPage, Uncovered: true, Admission: feature.AdmitResolved, Availability: feature.AvailableResult, State: feature.StateHistory, Result: feature.ResultSelection, Async: true,
 			}, openOrigin),
 			feature.NewCommand(feature.Definition{
-				ID: "blame.columns", Title: "设置Blame列布局", Action: "layout", Parameters: feature.ColumnParameters("Blame"),
+				ID: "blame.columns", Target: feature.TargetPolicy{Interrupt: feature.WithinPage}, Outcomes: feature.Publishes("blame.columns.saved", "reading.presentation.applied"), Title: "设置Blame列布局", Action: "layout", Parameters: feature.ColumnParameters("Blame"),
 				Needs: feature.NeedsPage, Uncovered: true, Admission: feature.AdmitExplicitOwner, Availability: feature.AvailableBase, State: feature.StateTabLayout, Result: feature.ResultReading,
 			}, arrangeColumns),
 		},

@@ -38,6 +38,8 @@ func TitlebarToken(h Host) string {
 	return "titlebar:" + h.Run() + ":" + cmdkernel.Key(h.Store().Values().Titlebar())
 }
 
+const barSaved = "titlebar.settings.saved"
+
 // bar changes how the title bar is set up.
 type bar struct {
 	key           string
@@ -95,12 +97,15 @@ func (v *bar) Apply(h Host, e *cmdexec.Execution) error {
 	if v.before == v.after {
 		return nil
 	}
+	if err := e.Kernel.RequireEffects(barSaved); err != nil {
+		return err
+	}
 	install, err := h.Store().Save(h.Store().Values().WithTitlebar(v.after))
 	if err != nil {
 		answer.Fail("settings_save_failed", fmt.Sprintf("保存设置失败：%s", err))
 		return err
 	}
-	return answer.Commit([]cmdkernel.Effect{{Kind: "titlebar.settings.saved", Before: v.target(v.before), After: v.target(v.after)}}, func() {
+	return answer.Commit([]cmdkernel.Effect{{Kind: barSaved, Before: v.target(v.before), After: v.target(v.after)}}, func() {
 		install()
 		answer.Report(v.after)
 	})

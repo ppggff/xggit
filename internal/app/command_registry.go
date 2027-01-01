@@ -28,6 +28,7 @@ func commandBinding(h commandHandler) feature.RouteInfo {
 }
 
 type commandRegistry struct {
+	summaries   []commandSummary
 	definitions []commandDefinition
 	byID        map[string]int
 }
@@ -62,7 +63,7 @@ func registerCommands(definitions []commandDefinition) (commandRegistry, error) 
 	if len(definitions) == 0 {
 		return commandRegistry{}, fmt.Errorf("empty command registry")
 	}
-	r := commandRegistry{byID: make(map[string]int, len(definitions))}
+	r := commandRegistry{byID: make(map[string]int, len(definitions)), summaries: make([]commandSummary, 0, len(definitions))}
 	for _, d := range definitions {
 		if !commandschema.BuiltinID(d.ID) || strings.TrimSpace(d.Title) == "" {
 			return commandRegistry{}, fmt.Errorf("invalid command identity/title: %q", d.ID)
@@ -103,16 +104,17 @@ func registerCommands(definitions []commandDefinition) (commandRegistry, error) 
 		if formalCommandRoutes[d.handler].id != d.ID {
 			return commandRegistry{}, fmt.Errorf("formal handler does not implement ID: %s", d.ID)
 		}
+		if !d.contract.publications.BoundTo(d.ID) {
+			return commandRegistry{}, fmt.Errorf("result contract is not bound to command: %s", d.ID)
+		}
 		if formalCommandRoutes[d.handler].result != d.contract.result {
 			return commandRegistry{}, fmt.Errorf("result contract does not belong to formal handler: %s", d.ID)
-		}
-		if d.async && !d.contract.allowsAsync() {
-			return commandRegistry{}, fmt.Errorf("async command lacks task capability: %s", d.ID)
 		}
 		d.formalRoute = formalCommandRoutes[d.handler]
 		d.Undoable = commandDefinitionInfo(d).Undo.Mode == "state"
 		r.byID[d.ID] = len(r.definitions)
 		r.definitions = append(r.definitions, d)
+		r.summaries = append(r.summaries, d.summary())
 	}
 	return r, nil
 }
@@ -152,23 +154,25 @@ func (d commandDefinition) domainArguments() (reflect.Type, bool, string) {
 	return d.formalRoute.arguments, d.formalRoute.checkTypes, d.formalRoute.argumentError
 }
 
-// A summary has only the values needed by a list, a suggestion or an
-// availability check. Do not pass forms, parameters or execution routes
-// through the hundreds of checks performed on each observation.
+// A built-in's summary is derived once after its route has been verified.
+// Lists and suggestions need the route kind, never its handler. Language,
+// availability and the selected target are resolved for each observation.
 type commandSummary struct {
-	ID, Title, navigationWords string
-	handler                    commandHandler
-	availability               feature.AvailabilityID
-	repository, page, async    bool
+	ID, Title, navigationWords                    string
+	availability                                  feature.AvailabilityID
+	repository, page, async, activityVisit, query bool
 }
 
 func (d *commandDefinition) summary() commandSummary {
-	return commandSummary{ID: d.ID, Title: d.Title, navigationWords: d.navigationWords, handler: d.handler, availability: d.contract.availability, repository: d.repository, page: d.page, async: d.async}
+	return commandSummary{
+		ID: d.ID, Title: d.Title, navigationWords: d.navigationWords,
+		availability: d.contract.availability, repository: d.repository, page: d.page,
+		async: d.async, activityVisit: d.activityVisit, query: commandBinding(d.handler).Query,
+	}
 }
-func commandObservationCount() int { return len(builtinCommandRegistry.definitions) }
+func commandObservationCount() int { return len(builtinCommandRegistry.summaries) }
 func commandObservationDefinition(i int) commandSummary {
-	d := &builtinCommandRegistry.definitions[i]
-	return d.summary()
+	return builtinCommandRegistry.summaries[i]
 }
 
 func commandSummaryFor(id string) commandSummary {
@@ -178,6 +182,12 @@ func commandSummaryFor(id string) commandSummary {
 	return commandSummary{}
 }
 
+func commandWindows(id string) feature.WindowHandoff {
+	if i, ok := builtinCommandRegistry.byID[id]; ok {
+		return builtinCommandRegistry.definitions[i].windows
+	}
+	return feature.KeepWindows
+}
 func commandFormFor(id string) commandForm {
 	if i, ok := builtinCommandRegistry.byID[id]; ok {
 		return builtinCommandRegistry.definitions[i].form

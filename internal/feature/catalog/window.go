@@ -79,6 +79,7 @@ func admitted(h Host, id, token string) error {
 
 // Change is one change of the window, before it is made.
 type Change struct {
+	companion     bool   // dismissing the window on a successful activation
 	key           string // of the state it was prepared for
 	before, after content
 	was, now      feature.PanelSummary
@@ -116,6 +117,21 @@ func prepareOpen(h Host, args Open) (feature.Intent[Host], error) {
 	next, renames := c.selecting(next, next.window.Selected)
 	v := c.prepared(h, c.showingProfile(next), renames...)
 	v.opens = true
+	return v, nil
+}
+
+// Activation can arrive at a page that was already selected. Closing an
+// untouched window also retires its own pending work in the same commit.
+func activationClose() feature.EffectPlan {
+	return feature.EffectPlan{}.Companion("catalog", "panel.closed", "task.cancel.requested")
+}
+
+func CloseAfterActivation(h Host) (*Change, error) {
+	v, err := Close(h, "")
+	if err != nil {
+		return nil, err
+	}
+	v.companion = true
 	return v, nil
 }
 
@@ -284,9 +300,18 @@ func (v *Change) Settle(h Host) {
 	}
 }
 
+// A sort and the filter shown with it are one write. A close or a
+// selection change never goes through this persistence path.
+var filterChanges = feature.Publishes("catalog.panel.changed", "catalog.sorted")
+
 func (v *Change) Apply(h Host, e *cmdexec.Execution) error {
 	if !v.Valid(h) {
 		return errChanged
+	}
+	if v.order != "" {
+		if err := filterChanges.BeforeWrite(e); err != nil {
+			return err
+		}
 	}
 	effects, err := v.saveOrder(h)
 	if err != nil {
@@ -312,13 +337,19 @@ func (v *Change) Apply(h Host, e *cmdexec.Execution) error {
 		effects = append(effects, cmdkernel.Effect{Kind: "task.cancel.requested", Before: taskTarget(task), After: taskTarget(stopped)})
 	}
 	if len(effects) > 0 {
-		if err := e.Kernel.CommitGuard(cmdkernel.Guard{}, cmdkernel.Guard{}, effects, func() cmdkernel.StateToken {
+		install := func() cmdkernel.StateToken {
 			v.Install(h)
 			if front {
 				h.ShowFront()
 			}
 			return h.StateToken()
-		}); err != nil {
+		}
+		if v.companion {
+			err = e.Kernel.CommitRelated("catalog", cmdkernel.Guard{}, cmdkernel.Guard{}, effects, install)
+		} else {
+			err = e.Kernel.CommitGuard(cmdkernel.Guard{}, cmdkernel.Guard{}, effects, install)
+		}
+		if err != nil {
 			return err
 		}
 	}

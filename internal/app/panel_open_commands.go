@@ -96,7 +96,7 @@ func (h panelsHost) Open(plan panels.Opening) (feature.Intent[panels.Host], erro
 	return coordinateAuxiliary[panels.Host](a, change), nil
 }
 func (h panelsHost) Close(args panels.CloseRequest) (feature.Intent[panels.Host], error) {
-	v, err := h.a.resolvePanelClose(args)
+	v, err := h.a.resolvePanelClose(args, false)
 	if err != nil {
 		return nil, err
 	}

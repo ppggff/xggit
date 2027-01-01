@@ -59,7 +59,7 @@ func (h *testHost) Coordinate(c Change) (feature.Intent[Host], error) {
 
 func TestRegisteredQueriesUseCurrentObservation(t *testing.T) {
 	f := Feature()
-	if f.Name != "cli" || len(f.States) != 1 || f.States[0].ID != "cli-marks" || len(f.Commands) != 10 {
+	if f.Name != "cli" || len(f.States) != 2 || f.States[0].ID != "cli-report" || f.States[1].ID != "cli-marks" || len(f.Commands) != 10 {
 		t.Fatal("incomplete CLI registration")
 	}
 	want := []string{"automation.configure", "automation.report", "automation.context", "automation.status", "ui.state", "ui.commands", "ui.result", "ui.show", "ui.mark.set", "ui.mark.clear"}

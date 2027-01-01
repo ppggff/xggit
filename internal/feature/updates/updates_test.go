@@ -298,6 +298,9 @@ func TestCancelEndsOnlyTheTaskItNames(t *testing.T) {
 		t.Fatal(err)
 	}
 	canceled := h.running.ctx
+	if _, err := h.run(CancelCommand, `{"projectionToken":"previous"}`); err == nil || !strings.Contains(err.Error(), "更新状态已变化") || canceled.Err() != nil {
+		t.Fatal("an outdated view canceled the current check", err)
+	}
 	if h.running.work.Settles {
 		t.Fatal("a canceled check would still install its result")
 	}
@@ -633,6 +636,12 @@ func TestAnInstallationStopsWhenTheApplicationClosesWhileSaving(t *testing.T) {
 func TestARefusedInstallationSaysWhy(t *testing.T) {
 	h := fixture(t)
 	h.offer(t, "1.1.0", nil)
+	dir := h.env.StateDir
+	h.env.StateDir = t.TempDir()
+	if _, err := h.run(InstallCommand, `{}`); err == nil || !strings.Contains(err.Error(), "不属于原应用状态目录") || h.running != nil || h.engine.State.Installing() {
+		t.Fatal("another state directory was accepted", err)
+	}
+	h.env.StateDir = dir
 	h.saveErr = errors.New("disk full")
 	_, _ = h.run(InstallCommand, `{}`)
 	if u := &h.engine; h.running != nil || u.State.Installing() || !strings.Contains(u.task.Err, "disk full") || !strings.Contains(h.failed, "disk full") {

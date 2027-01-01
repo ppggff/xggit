@@ -12,7 +12,6 @@ import (
 	"strings"
 
 	"xggit/internal/app"
-	"xggit/internal/cmdkernel"
 	"xggit/internal/commandaudit"
 	"xggit/internal/commandschema"
 	"xggit/internal/feature"
@@ -70,12 +69,17 @@ func render(root string) ([]byte, error) {
 	specs := (&app.App{}).UICommands()
 	byID := map[string]app.UICommandSpec{}
 	states := map[string]feature.StateContract{}
-	results := map[string]cmdkernel.ResultContract{}
+	type lifecycle struct{ Tasks, Notification string }
+	results := map[string]lifecycle{}
 	for _, spec := range specs {
 		byID[spec.ID] = spec
 		c := spec.Definition.Contract
 		states[c.State.ID] = c.State
-		results[c.Result.ID] = c.Result
+		description := lifecycle{c.Result.Tasks, c.Result.Notification}
+		if prev, ok := results[c.Result.ID]; ok && prev != description {
+			return nil, fmt.Errorf("conflicting result lifecycle: %s", c.Result.ID)
+		}
+		results[c.Result.ID] = description
 		for _, s := range c.Ancillary {
 			states[s.ID] = s
 		}
@@ -121,9 +125,24 @@ func render(root string) ([]byte, error) {
 		s := states[id]
 		row(&out, id, strings.Join(s.Owners, ", "), strings.Join(s.Fields, ", "), s.Default, s.Save, s.SaveFailure, s.Restore)
 	}
-	out.WriteString("\n## 实际效果、任务与通知\n\n`.*` 允许指定命名空间内的效果。内核在替换模型前校验合同，保存前的预检不产生回执。`read` 按读取任务的取消规则处理，`transaction` 等待验证或回滚完成后再结算。附带效果由原操作发布，不产生新的用户命令。\n\n")
-	row(&out, "合同", "实际效果", "允许任务策略", "任务归属与取消", "结果通知")
-	row(&out, "---", "---", "---", "---", "---")
+	out.WriteString("\n## 实际效果、任务与通知\n\n按命令和完整名称核对发布权限。附带效果标出来源，带“提交后”的仅在主操作已有提交时允许。来自快速跳转的执行还可收起本次来源面板。只读查询没有业务回执或任务。`read` 可以丢弃取消后的读取结果，`transaction` 要等到验证或回滚完成。空的任务栏允许同步完成，不表示命令不需要窗口。\n\n")
+	row(&out, "命令", "直接效果", "附带效果与来源", "允许任务策略")
+	row(&out, "---", "---", "---", "---")
+	for _, c := range report.Commands {
+		r := byID[c.ID].Definition.Contract.Result
+		var related []string
+		for _, item := range r.Related() {
+			timing := ""
+			if item.AfterCommit {
+				timing = "，提交后"
+			}
+			related = append(related, item.Effect+"（"+item.Source+timing+"）")
+		}
+		row(&out, c.ID, strings.Join(r.Effects, ", "), strings.Join(related, ", "), strings.Join(r.TaskPolicies, ", "))
+	}
+	out.WriteString("\n### 结果类型与生命周期\n\n")
+	row(&out, "结果类型", "任务归属与取消", "结果通知")
+	row(&out, "---", "---", "---")
 	ids = ids[:0]
 	for id := range results {
 		ids = append(ids, id)
@@ -131,7 +150,7 @@ func render(root string) ([]byte, error) {
 	slices.Sort(ids)
 	for _, id := range ids {
 		r := results[id]
-		row(&out, id, strings.Join(r.Effects, ", "), strings.Join(r.TaskPolicies, ", "), r.Tasks, r.Notification)
+		row(&out, id, r.Tasks, r.Notification)
 	}
 	out.WriteString("\n用户预设和组合命令使用 `user-sequence-plan`、`command-definitions` 与 `compiled-sequence`。组合执行协调已经编译的计划，各步骤遵循自己的合同，保留实际完成的进度。源文本、已保存定义、运行计划和原生输入状态相互独立。恢复时不继续执行组合。\n")
 	return []byte(out.String()), nil

@@ -11,6 +11,10 @@ func TestCommandRoutesCannotLeakToUIRestoreOrHelpers(t *testing.T) {
 	for _, tc := range []struct{ file, source string }{
 		{"escape.go", `var route=formalCommandRoutes[key]`},
 		{"escape.go", `var forge = UICommandRequest.asUserIntent`},
+		{"escape.go", `func helper(){e.CommitRelated("activity",old,now,changes,install)}`},
+		{"escape.go", `func helper(){_=r.WithRelatedEffect(x)}`},
+		{"escape.go", `func helper(){e.BeforeSuccess=apply}`},
+		{"escape.go", `func helper(){e.RequireRelated("toolbar",effect)}`},
 		{"ui_command_panel.go", `func restore(){r.asUserIntent()}`},
 		{"escape.go", `func restore(){x:=commandCapture{userIntent:true}}`},
 		{"escape.go", `func restore(){r.IntentID="old"}`},

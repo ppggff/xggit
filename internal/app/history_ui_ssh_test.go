@@ -38,6 +38,15 @@ func TestHistoryUIRealSSHFailureRetryCancelAndFrozenRowArtifact(t *testing.T) {
 	tt := ui.NewTester(func(c *ui.Context) { a.historyView(c, s, p) }, 1100, 700)
 	start := func(label, id string) cmdexec.Result {
 		t.Helper()
+		if id == "history.search" {
+			// Submitting a blank filter is a no-op. Match both fixture rows so
+			// the failed query can be retried and canceled through its own UI.
+			draft := a.ExecuteUICommand(a.pageExportRequest("search.input", historyMenuInput{Kind: "message", Query: cmdexec.Text("."), Regexp: cmdexec.Bool(true)}))
+			if draft.Status != "completed" {
+				t.Fatal("search draft", draft.Status, draft.Error)
+			}
+			tt.Frame()
+		}
 		if err := tt.Click(label); err != nil {
 			t.Fatal(err)
 		}
@@ -74,7 +83,14 @@ func TestHistoryUIRealSSHFailureRetryCancelAndFrozenRowArtifact(t *testing.T) {
 	if len(pids) == 0 {
 		t.Fatal("owned history process did not start")
 	}
-	clickShellProgressCancel(t, a, "history")
+	tt.Frame()
+	if err := tt.Click("取消筛选"); err != nil {
+		t.Fatal(err, tt.Texts())
+	}
+	cancellation := mustUICommandResult(t, a, a.commands.LatestID())
+	if cancellation.CommandID != "task.cancel" || cancellation.Status != "completed" || len(presentationFacts(cancellation, "task.cancel.requested")) != 1 {
+		t.Fatal("wrong filter cancellation", cancellation.CommandID, cancellation.Status, cancellation.Error)
+	}
 	canceled := waitReadLifecycle(t, a, q, pending)
 	if canceled.Status != "canceled" || p.primaryJob.Busy || p.timeline.Visible() < 2 || historyProjectionToken(p) == before {
 		t.Fatal("cancel installed late rows or lost retained history", canceled.Status)
@@ -90,7 +106,7 @@ func TestHistoryUIRealSSHFailureRetryCancelAndFrozenRowArtifact(t *testing.T) {
 	f.remote(t, "printf normal > "+owned+"/mode")
 	tt.Frame()
 	target := p.timeline.Graph().Rows[p.timeline.Visible()-1].Commit
-	if err := tt.RightClick(target.Subject()); err != nil {
+	if err := clickCommitTitle(tt, target.Subject(), 0, true); err != nil {
 		t.Fatal(err)
 	}
 	selection := mustUICommandResult(t, a, a.commands.LatestID())
@@ -115,7 +131,7 @@ func TestHistoryUIRealSSHFailureRetryCancelAndFrozenRowArtifact(t *testing.T) {
 		t.Fatal("selection lost original binding")
 	}
 	tt.Frame()
-	if err := tt.RightClick(target.Subject()); err != nil {
+	if err := clickCommitTitle(tt, target.Subject(), 0, true); err != nil {
 		t.Fatal(err)
 	}
 	if err := tt.ChooseMenuItem("生成 Patch…"); err != nil {

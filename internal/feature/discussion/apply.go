@@ -8,6 +8,11 @@ import (
 	"xggit/internal/pagekind"
 )
 
+const (
+	AppliedEffect = "collaboration.applied"
+	unsavedEffect = "collaboration.draft.unsaved"
+)
+
 func (v *Change) Release() {
 	v.before, v.next, v.secret = collaboration.State{}, collaboration.State{}, ""
 }
@@ -81,7 +86,7 @@ func (v *Change) CheckView() error {
 // Commit writes only a candidate prepared against the recorded revision.
 // The live page guard has already been checked on the UI thread.
 func (v *Change) Commit(before cmdkernel.Target) (cmdkernel.Effect, error) {
-	effect := cmdkernel.Effect{Kind: "collaboration.applied", Before: before, After: before}
+	effect := cmdkernel.Effect{Kind: AppliedEffect, Before: before, After: before}
 	if v.changed {
 		if err := v.store.Commit(v.before.Revision, v.next); err != nil {
 			return cmdkernel.Effect{}, err
@@ -205,5 +210,5 @@ func (v *Change) PendingDraft(local Local, before cmdkernel.Target) (Local, cmdk
 	if !pending {
 		return local, cmdkernel.Effect{}, false
 	}
-	return next, cmdkernel.Effect{Kind: "collaboration.draft.unsaved", Before: before, After: before}, true
+	return next, cmdkernel.Effect{Kind: unsavedEffect, Before: before, After: before}, true
 }
