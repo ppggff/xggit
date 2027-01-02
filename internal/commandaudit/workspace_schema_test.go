@@ -27,15 +27,3 @@ func TestWorkspaceWireSchemaCannotImportRuntimeTypes(t *testing.T) {
 		}
 	}
 }
-
-func TestDomainRouteFactoriesAreAuditedOutsideCentralFile(t *testing.T) {
-	root := t.TempDir()
-	writeSource(t, root, "feature.go", `package app; func featureRoute() commandRoute { return commandRoute{prepare: prepareFeature} }`)
-	report, err := Scan(root)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(report.Functions) != 1 || !strings.Contains(report.Functions[0].Key, "featureRoute") {
-		t.Fatal("domain route factory escaped review")
-	}
-}

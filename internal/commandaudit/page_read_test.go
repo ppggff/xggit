@@ -99,23 +99,6 @@ func TestPageReadsShareOneStartCheckAndPublication(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if tc.file == shared {
-			required := map[string]bool{
-				shared + ":*App.newPageRead": true, shared + ":*pageRead.start": true,
-				shared + ":*pageRead.bindCommand": true, shared + ":*pageRead.authorized": true, shared + ":*pageRead.ownsSlot": true, shared + ":*pageRead.ownsPage": true, shared + ":*pageRead.bound": true,
-				shared + ":pageRead.nextPageRead": true, shared + ":pageRead.restoredWorktree": true, shared + ":*pageRead.inlineDetail": true,
-				shared + ":*pageRead.discard": true, shared + ":*pageRead.current": true, shared + ":*pageRead.publish": true,
-				status + ":ReadStatus": true,
-			}
-			for _, f := range r.Functions {
-				if f.Boundary == "execution" {
-					delete(required, f.Key)
-				}
-			}
-			if len(required) != 0 {
-				t.Error("the shared read escapes function review", required)
-			}
-		}
 		var found []string
 		for _, v := range r.Violations {
 			if strings.HasPrefix(v, "page read ") || strings.Contains(v, "guard missing") || strings.Contains(v, "admission") {

@@ -342,22 +342,6 @@ func checkWorkspaceAuthority(r *Report, pkg *appsource.Package, owned ...*appsou
 	}
 }
 
-// Review every live adapter together with its exact bootstrap order and the
-// caller which can publish it. The wire-only functions get field-level tests.
-func workspaceBoundary(rel, name string) bool {
-	if !strings.HasPrefix(rel, "internal/app/") {
-		return false
-	}
-	if strings.HasSuffix(rel, "_checkpoint.go") && !strings.HasPrefix(name, "encode") && !strings.HasPrefix(name, "decode") {
-		return true
-	}
-	switch filepath.Base(rel) {
-	case "workspace_registry.go", "workspace_startup.go", "workspace_recovery.go", "workspace_commands.go", "workspace_tab_transition.go", "unavailable.go", "session.go":
-		return true
-	}
-	return false
-}
-
 func validSessionWriter(call *ast.CallExpr) bool {
 	if len(call.Args) != 6 || nodePublicationText(call.Args[0]) != "tables.session" || nodePublicationText(call.Args[1]) != "tables.page" {
 		return false

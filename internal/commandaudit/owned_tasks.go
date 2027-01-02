@@ -277,24 +277,3 @@ var taskAccess = map[string]hostAction{
 		"app/task_cancel_commands.go:*App.scanCommandJobs",
 	}},
 }
-
-// Keep the caller in the inventory when the actual write moves to the owner.
-var hostBoundaries = func() map[string]bool {
-	names := map[string]bool{}
-	for _, action := range publicationAccess {
-		for _, caller := range action.callers {
-			names["internal/"+caller] = true
-		}
-	}
-	for _, action := range taskAccess {
-		for _, caller := range action.callers {
-			names["internal/"+caller] = true
-		}
-	}
-	for _, callers := range slotController.steps {
-		for _, caller := range callers {
-			names["internal/"+caller] = true
-		}
-	}
-	return names
-}()

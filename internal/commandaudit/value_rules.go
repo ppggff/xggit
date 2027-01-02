@@ -49,8 +49,7 @@ func sharedPackage(rel string) string {
 }
 
 // valueRules reports the packages and files that hold saved values and the
-// rules for them, which features and the application share. Each function in
-// them is reviewed, as it was while the application had it.
+// rules for them, which features and the application share.
 func valueRules(rel string) bool {
 	return strings.HasPrefix(rel, "internal/preferences/") || strings.HasPrefix(rel, "internal/bookmark/") ||
 		sharedPackage(rel) != "" || rel == "internal/avatar/settings.go" || rel == "internal/preferencefile/file.go"

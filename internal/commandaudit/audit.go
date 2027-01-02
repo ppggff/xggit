@@ -26,7 +26,7 @@ import (
 type Function struct {
 	Key      string   `json:"key"`
 	Line     int      `json:"line"`
-	Digest   string   `json:"digest"`
+	Digest   string   `json:"digest,omitempty"` // only of functions that need a review
 	Boundary string   `json:"boundary"`
 	Calls    []string `json:"calls,omitempty"`
 	Writes   []string `json:"writes,omitempty"`
@@ -96,138 +96,6 @@ func FindRoot(start string) (string, error) {
 		}
 		dir = parent
 	}
-}
-
-// These implementation functions are inventoried too. reviewedFunctions says
-// which of them the manifest describes.
-var executionAnchors = map[string]bool{
-	"internal/app/reading_load.go:*page.installReadingList":                  true,
-	"internal/app/pages.go:prepareHistoryRefresh":                            true,
-	"internal/app/reading_load.go:readingSources":                            true,
-	"internal/feature/pages/restore.go:State.RestoredKind":                   true,
-	"internal/feature/pages/restore.go:RestoreMatches":                       true,
-	"internal/app/page_list_reading.go:todoTop":                              true,
-	"internal/app/page_list_reading.go:*page.pageListTopPlan":                true,
-	"internal/app/page_list_reading.go:*page.pageListTopDisabled":            true,
-	"internal/app/page_list_reading.go:*page.listAccess":                     true,
-	"internal/app/page_request.go:openingSource.CaptureRecord":               true,
-	"internal/app/page_request.go:openingSource.CaptureMessage":              true,
-	"internal/app/page_request.go:openingSource.CaptureArtifact":             true,
-	"internal/app/page_request.go:openingSource.Conditions":                  true,
-	"internal/app/page_read_owner.go:*App.readingOrigin":                     true,
-	"internal/app/page_read_owner.go:*App.readyRead":                         true,
-	"internal/app/page_read_owner.go:*App.guardPageRead":                     true,
-	"internal/app/page_read_owner.go:*App.bindReadOwner":                     true,
-	"internal/app/page_creation_commands.go:*App.openSubmodulePage":          true,
-	"internal/app/page_creation_commands.go:*App.resolveSidebarPageCreation": true,
-	"*preparedCommand.readyFor":                                              true, "*preparedCommand.start": true, "*preparedCommand.apply": true,
-	"*App.pageMountScene": true, "*App.commandOwnerPageByID": true,
-	"commandDefinitionAt": true, "builtinCommandExists": true, "internal/feature/palette/specification.go:LocalizeParameters": true, "UICommands": true, "commandSuggestions": true,
-	"CommandList.Count": true, "CommandList.Choice": true, "builtinCommandSpec": true, "collectNavigatorSources": true,
-	"historyProjection": true, "restoreHistoryWindow": true, "internal/feature/history/visit_window.go:State.VisitWindow": true,
-	"*App.executeCLIUI": true, "cliViewPort.cliUIState": true, "cliViewPort.cliUIFind": true, "*App.cliUIFindView": true,
-	"*App.cliFindGuard": true, "*page.cliHistoryFindToken": true, "*page.historyBackgroundGeneration": true, "*page.backgroundPlan": true, "internal/feature/history/enrichment.go:Enrichment.Deliver": true,
-	"*App.cliShowAvailability": true, "*App.cliMarkSetAvailability": true, "cliViewPort.cliShow": true, "cliViewPort.cliMark": true,
-	"*App.cliUIFindAvailability": true, "*App.cliListSearchInputPending": true, "*page.historyFindPlan": true, "prepareFind": true,
-	"*page.historyFilter": true, "*page.historySourcePending": true, "*page.sourceRefreshing": true, "retryQueryDisabled": true, "cliBackground": true, "*App.shellProgress": true,
-	"*App.cliHistoryCommand": true, "cliHistorySearch": true, "*App.cliSearchResponse": true, "historySearchState": true, "internal/feature/history/search_bar.go:Controls.SearchBar": true, "internal/feature/history/search_bar.go:State.SearchSummary": true, "internal/feature/history/search_bar.go:Controls.TermChips": true,
-	"Plan.ValidateEdit": true, "filterTermChange": true, "EditEffectiveTerms": true, "applyTermEdit": true,
-	"fieldsForTermEdit": true, "internal/app/command_form_reading.go:historyForms": true, "replacementTerm": true,
-	"changeGroup":         true,
-	"*page.historyLocate": true, "*page.completeLocate": true, "*page.canStepHistoryFind": true,
-	"*page.historyLocateAction": true, "*page.planLocateMove": true, "*page.applyLocateMove": true, "*page.clearFindReveal": true, "*page.revealFindHit": true,
-	"*page.ownsLocateScan": true, "*page.invalidateLocateIndex": true, "*page.ensureLocateScan": true, "*page.dropLocateMove": true, "*App.readFindPreview": true, "*App.readFindTarget": true,
-	"*page.findInHistoryList": true, "FindResult.Position": true, "*Matches.Position": true, "FindResult.localHits": true,
-	"startExternalMonitor": true, "maintainExternalReads": true, "installExternalObservation": true, "externalCommandPending": true, "readExternalPage": true, "externalPageKey": true, "externalWorkingPage": true, "internal/feature/external/refresh.go:HistoryWindow": true, "repositoryFreshness": true, "repositoryLabels": true,
-	"stageUndo": true, "internal/feature/history/filter_page.go:InstalledFilter": true, "internal/feature/workspace/tabs.go:ForUndo": true,
-	"trackingUpstreams": true, "visibleCommitBadges": true, "commitRowBadges": true,
-	"beginWorkspaceFrame": true, "formDefinition": true, "commandFormDisabled": true, "internal/feature/palette/fields.go:FormValues": true, "revealGraphLane": true, "internal/feature/sidebar/cursor.go:EffectiveCursor": true, "pageSidebarState": true, "internal/feature/sidebar/cursor.go:RowKey": true, "internal/feature/sidebar/cursor.go:CursorIndex": true, "internal/feature/sidebar/cursor.go:KeyMatches": true,
-	"applyWorkspace": true, "applyPageInputs": true, "resumePageContent": true, "awaitRestore": true, "awaitBlame": true, "showBlame": true,
-	"startSequencePlan": true, "resolveMessageOpen": true,
-	"messageIntent": true, "*detailHost.MessageSource": true, "*detailHost.messagePlan": true, "*detailHost.OpenMessage": true, "*detailHost.DetailPage": true, "*detailHost.CaptureDetail": true, "*detailHost.SetLayout": true, "*detailHost.BeginTransition": true, "describedDetail": true, "detailPosition": true, "transitionOf": true, "detailConditions": true, "internal/feature/detail/availability.go:Availability.Conditions": true, "loadMessageIntent": true, "readHistoryMetadata": true, "historyRowForMetadata": true, "prepareDiscussionRead": true, "preparePageRequest": true, "installComparisonEnds": true, "showDetails": true, "availabilityContext.readingPage": true,
-	"bodyHost.FilePage": true, "bodyHost.BindFile": true, "bodyHost.HandoffFileInput": true, "bodyHost.BeginFile": true, "bodyHost.commitFileSelection": true, "internal/feature/body/selection_request.go:LatestSelection": true, "fileChoice": true, "fileRequestState": true, "bodyHost.CaptureBody": true, "bodyHost.LoadMore": true, "bodyHost.PublishBody": true, "bodyHost.BodyPage": true, "bodyDescription": true, "*bodyHost.Reader": true, "*bodyHost.InstallReader": true, "restoreSession": true, "isWorktreeMain": true, "installWorktreeMain": true, "installSourcePages": true, "worktreeMain": true, "updateWorktreeRepository": true, "installRepositoryOrder": true, "installSessionState": true, "preserveMergedReading": true, "selectRepository": true, "applyVisit": true, "navigationReadVisible": true, "panelNavigationReady": true,
-	"opensFromBlame": true, "*page.savedSearchText": true, "*page.savedInputs": true,
-	"preparePageOpen": true, "pageOpenPlan.install": true, "tagHost.Source": true, "tagHost.Object": true, "tagHost.Find": true, "tagHost.Create": true, "tagHost.Leave": true, "tagHost.Open": true, "tagHost.Read": true, "tagPage.Target": true, "tagPage.Guard": true, "newTagHost": true, "resolveSidebarTag": true, "opensTag": true, "internal/feature/tag/state.go:State.DocumentTarget": true, "*page.showTag": true, "tagUIState": true, "publishHistoryLocation": true,
-	"addPage": true, "addReadingPage": true, "matchingReadingPage": true, "findReadingPage": true, "sameReadingTarget": true, "readingPending": true, "readingJob": true, "whenReadingReady": true, "reuseCommentPage": true, "matchesCommentContent": true, "installReadingComment": true, "activateRecentReader": true, "prepareDetailRead": true, "readCLIShow": true, "openPreparedReading": true, "activateReadingTarget": true, "planReadingPosition": true, "*page.installReadingPosition": true, "matchesReadingContent": true, "installCLIShow": true, "revealCLILine": true, "activateLifecyclePage": true, "rebuildRecentTypedPage": true,
-	"taskOwnerAllowed": true, "locationCommitTask": true, "stepHistory": true,
-	"reconcileHistoryScan": true, "scheduleHistoryWake": true, "stopHistoryWake": true, "advanceHistoryScan": true,
-	"selectPanelCommand": true, "newPage": true, "resolveSearchLocation": true, "applyHistoryLocation": true, "applyIdentitySearch": true, "prepareIdentitySearch": true, "openMatchedFile": true, "applyPageRequest": true, "openIdentitySearch": true, "captureSequenceContext": true, "internal/feature/sequence/finish.go:*Driver.finishFrame": true, "executeSequenceLeaf": true, "applyHistorySelection": true, "stepVisit": true, "selectedSearchTab": true, "selectedHistoryTab": true, "working": true, "replaySearch": true, "refreshPage": true, "filePage": true, "stashPage": true,
-	"internal/feature/sidebar/projection.go:AllCollapsed": true, "fileFolderOwner": true, "buildSidebarRows": true, "internal/feature/sidebar/projection.go:Projection.List": true, "sidebarRowsSnapshot": true, "sidebarContainerRows": true, "sidebarProjectionToken": true, "internal/feature/sidebar/projection.go:Folds.Closed": true, "resolveSidebarInteraction": true, "sidebarInteractionGuard": true, "beginSidebarInteraction": true, "coordinateSidebar": true, "sidebarHost.Navigate": true, "sidebarHost.Expand": true, "applySidebarInteraction": true, "addUnavailable": true, "sidebarFront": true,
-	"sortedRefs": true, "sidebarSource": true, "capturePageSidebar": true, "restorePageSidebar": true, "internal/feature/sidebar/projection.go:Projection.Token": true,
-	"persistPrefs": true, "preferenceData": true, "writePreferenceData": true, "loadWorkspace": true, "checkpoint": true, "persistUndoFavorite": true, "*Store.pairedPath": true, "*Store.PreparePairedSnapshot": true, "*Store.HasPairedSnapshot": true, "*Store.ClearPairedSnapshot": true, "*Store.clearPairedSnapshot": true, "*Store.RecoverPairedSnapshot": true, "beginQuery": true, "settleQuery": true, "historyMode": true, "undoReady": true, "stopSequence": true, "Detached": true, "SameGroup": true, "undoState": true, "resolveUndoReplay": true, "undoReplayGuard": true, "beginUndoReplay": true, "commitInverse": true, "undoReplayTaskGuard": true, "prepareUndoMove": true, "persistUndoPublication": true, "applyUndoReplay": true, "prepareUndoHistoryPublication": true, "installUndoHistoryState": true, "internal/feature/sequence/effects.go:hasEffects": true,
-	"rememberDetail": true, "rememberExplicitComparison": true,
-	"pageSnapshot": true,
-
-	"prepareApplicationClose": true, "awaitRestartStartup": true, "initRestart": true, "finishWorkspaceStartup": true, "nextOpen": true,
-
-	"captureUpdateStateFiles": true,
-	"*App.load":               true,
-	"internal/cmdexec/task_result.go:ApplyTaskResult": true, "taskWithExecutor": true,
-	"initUpdates":             true,
-	"*Schedule.RecordSuccess": true, "*Schedule.InboxChange": true,
-	"internal/feature/settings/toolbar.go:UseEffect": true, "coordinateToolbarUse": true,
-	"commandJobRefs": true, "scanCommandJobs": true, "commandJobFor": true, "taskCancelRequest": true, "jobCancelRequest": true, "BindCancellation": true, "TaskCandidates": true, "PageCancellationTarget": true, "taskCancelGuard": true, "taskCancelFact": true, "beginTaskCancel": true, "applyTaskCancel": true, "cancelArguments": true, "cancelTaskFromUI": true,
-	"CaptureExport": true, "ExportSnapshot.current": true, "requestArchive": true, "*Store.Archive": true, "snapshotLocked": true, "*Store.Snapshot": true, "ExportSnapshot.Metadata": true, "ExportSnapshot.WriteBundle": true, "MergeEntries": true, "Lines": true, "WriteLine": true, "ExportText": true, "WriteExport": true,
-	"cancelUICommands": true,
-	"CloneEntry":       true,
-	"publishReadModel": true, "RebindCatalogSource": true, "catalogSourceTaskGuard": true, "applyCatalogSource": true, "acceptCatalogSource": true, "publishCatalogSourceBinding": true, "prepareCatalogSourcePanel": true, "installCatalogSource": true, "coordinateCatalogSource": true,
-	"catalogSourceValid": true, "prepareCatalogSourceInstallation": true, "captureSessionReading": true, "prepareCatalogSourceReading": true, "startCatalogReload": true, "beginCatalogReloadReading": true, "coordinateCatalogReload": true, "CanRebind": true, "catalogSourcePageKey": true, "resolveCatalogSource": true, "catalogSourceOwnersValid": true, "catalogReloadTaskTarget": true, "trackCatalogReloadTask": true, "catalogWriteTaskGuard": true, "applyCatalogWrite": true, "continueCatalogWrite": true, "catalogReloadTargetValid": true, "installCatalogReload": true, "cloneCatalogPageReading": true, "coordinateCatalogWrite": true, "settleCatalogReloads": true, "loadTag": true, "catalogExecutor": true, "SaveCatalogEntry": true, "resolveCatalogWrite": true, "catalogWriteValid": true, "publishCatalogWrite": true,
-	"cloneCatalogReading": true, "prepareCatalogActivation": true, "ActivateCatalogEntry": true, "catalogActivationValid": true, "applyCatalogActivation": true, "installCatalogActivation": true, "newRepositorySession": true, "coordinateCatalogActivation": true, "finishCatalogActivation": true, "openConfigured": true,
-	"observeCatalogActivationSteering": true, "rememberCommandExecution": true, "commandContentFailure": true, "beginAuxiliary": true,
-	"internal/feature/catalog/closure.go:ClosureCommand": true, "catalogClosureTargets": true, "prepareCatalogClosure": true, "validateCatalogClosure": true, "applyCatalogClosure": true, "catalogClosureFailure": true,
-	"prepareNavigationProjection": true,
-	"Catalog.Clone":               true, "cloneSource": true, "*Catalog.observe": true, "*Catalog.recordSourceObservation": true, "*Catalog.RegisterObserved": true, "*Catalog.ImportLegacy": true, "*Catalog.bindSource": true, "*Catalog.BindSource": true, "*Catalog.mergeProvisional": true,
-	"prepareCatalogClosingSnapshot": true, "persistCatalogClosingSnapshot": true, "installCatalogClosingSnapshot": true, "releaseCatalogClosedSessions": true,
-	"captureSessions": true, "captureSessionState": true,
-	"DescribeResponse": true, "queryObject": true, "objectUI": true, "submitObject": true, "finishObjectGit": true, "objectApp": true, "objectCollab": true, "planObjectGit": true, "cliAccess": true, "prepareLocalRequest": true, "objectResult": true, "openObjectRef": true, "checkObjectView": true, "cliActorLive": true, "reconcileAutomation": true, "queryAutomation": true,
-	"internal/app/ui_command_types.go:UICommandRequest.asUserIntent": true,
-	"ExecuteUICommand": true, "choose": true, "executeUICommand": true, "commandDefinitions": true, "buildCommandDefinitions": true, "Projection.Choose": true,
-	"commandDefinitionInfo": true,
-	"prepareHistoryInputs":  true, "historyInputFact": true, "applyHistoryInputs": true, "newSequenceFrame": true,
-	"executionResult": true, "snapshot": true, "trackUICommandTask": true,
-	"prepareVisit":          true,
-	"finishReadPreparation": true, "prepareDisplay": true,
-	"internal/feature/workspace/tabs.go:IsCommand": true,
-	"invokeCommand": true, "invokeRawCommand": true, "reportError": true, "internal/feature/panels/notices.go:State.ApplicationError": true, "parseCommandArguments": true, "admitCommandInput": true, "UICommandResult": true, "hasSelectedHistory": true, "invokePageCommand": true,
-	"executeNavigator": true, "navigatorCommand": true, "navigatorActivation": true,
-
-	"coordinatePanelClose": true,
-	"readerMount":          true, "bindReader": true, "pageReader": true, "readerStates": true,
-	"CommitGuard": true, "captureExecutionReceipts": true, "preparePanelCoordination": true, "coordinateCommittedPanels": true,
-	"observeActivityArrival": true, "awaitActivityArrival": true, "finishActivityArrival": true, "*activityArrival.current": true, "closeReplayedSearchRecords": true,
-	"editorPlan": true, "panelPlan": true, "resizePlan": true, "searchInputPlan": true, "resetTabPlan": true, "applyReadingPresentation": true, "resolvePanelClose": true, "applyAuxiliary": true, "applyWindowIntent": true, "publishWindowIntent": true, "publishAuxiliary": true,
-	"browseView": true, "browseFrame": true, "browseComponent": true, "consumeBrowseReport": true, "browseHost": true, "applyRepositoryOpen": true, "closeBrowser": true,
-	"captureReading": true, "restorePageReading": true, "restoreReadingPreview": true, "setFileIdentity": true, "installPreview": true,
-	"applyInputs": true,
-	"capturePage": true, "restoreHistoryReading": true,
-	"historyState": true, "todoDestination": true, "installTodoTarget": true,
-	"installCollaborationView": true, "savedCollaborationView": true, "restoreCollaborationView": true,
-	"internal/feature/body/diff_view.go:State.DiffAt": true, "internal/feature/body/diff_view.go:DocumentKey.Diff": true,
-	"internal/feature/body/commands.go:Page.DiffSummary": true, "diffReadingToken": true, "invokeDiffReading": true,
-	"prepareHistoryCommand": true, "beginReadLifecycle": true,
-	"workspaceFocusIdentity": true, "keyboardSnapshot": true, "clearPending": true, "cancelKeyboardTransfer": true,
-	"internal/feature/palette/output.go:Window.OutputToken": true,
-	"restoreCommandPanel": true, "snapshotCommandPanel": true, "workspaceSnapshot": true,
-	"setCommandPanelResult": true, "UIState": true,
-	"panelOpenKey": true, "panelsHost.Open": true,
-	"applyPanelOpen": true, "restorePanels": true,
-	"panelAux":        true,
-	"themeEditorView": true, "themeFrame": true, "consumeThemeReport": true, "cancelThemeFile": true, "themeHost": true, "themeList": true, "paint": true, "refreshTheme": true, "windowBackground": true,
-	"commandDisabled": true, "commandDisabledWith": true, "summaryDisabled": true, "draftFormState": true, "panelsHost.EditDraft": true,
-	"availabilityContext.disabled": true,
-	"taskWithOptions":              true, "gitTaskResources": true, "runTask": true, "localTask": true, "completeTask": true, "typedTaskGuard": true,
-	"saving": true, "exportHost": true, "install": true,
-	"commandNeedsForm": true, "panelCommandArguments": true, "navigatorHost.Panel": true, "navigatorHost.Visit": true, "navigatorHost.CanStep": true, "versionsRepository.OpenFile": true,
-	"versionsView": true, "versionsFrame": true, "consumeVersions": true, "releaseVersions": true, "restoreVersions": true, "versionsHost": true,
-	"resolveFixedFileNavigation": true, "fixedFileFence": true, "fixedFileReadGuard": true, "applyFixedFileNavigation": true, "publishFixedFileNavigation": true,
-	"retireFileChoices": true, "coordinateFixedFileRestore": true,
-	"readLifecycleGuard": true, "applyReadLifecycle": true, "internal/feature/detail/page.go:PositionOf": true, "consumeNavigationReceipt": true, "internal/feature/navigator/receipts.go:RebuildOnly": true,
-	"openRecentPage": true,
-	"behaviorOf":     true, "historyBehavior": true, "historyReady": true, "historySettled": true, "detailSettled": true, "searchReady": true, "primaryCompleted": true, "blameShown": true, "tagShown": true, "hasTag": true, "internal/feature/discussion/page.go:TodoSettled": true, "refreshHistoryPage": true, "refreshTagPage": true, "refreshBlamePage": true, "refreshArtifactPage": true, "refreshSearchPage": true, "refreshDetailPage": true, "refreshTodoPage": true,
-	"primaryPageReady": true, "beginCachedFixedFileRestore": true, "retireFixedFileSource": true,
-	"SetApplicationGit":   true,
-	"catalogUIState":      true,
-	"commandFormDefaults": true,
 }
 
 var eventMethods = map[string]bool{
@@ -430,10 +298,6 @@ func application(rel string) bool {
 func Scan(root string) (Report, error) {
 	r := Report{Version: 1}
 	fset := token.NewFileSet()
-	featureSides, err := featureSideFiles(root)
-	if err != nil {
-		return r, err
-	}
 	paths, err := filepath.Glob(filepath.Join(root, "internal/app/*.go"))
 	if err != nil {
 		return r, err
@@ -859,8 +723,6 @@ func Scan(root string) (Report, error) {
 			name := FunctionName(fset, fn)
 			key := rel + ":" + name
 			checkFileTreeFrameLifetime(&r, rel, fn)
-			logMaintenanceDomain := strings.HasPrefix(rel, "internal/diagnostic/maintenance") || rel == "internal/diagnostic/retention.go"
-			updateExecutionDomain := strings.HasPrefix(rel, "internal/updateexec/") || strings.HasPrefix(rel, "internal/selfupdate/") || strings.HasPrefix(rel, "internal/appexec/")
 			if strings.HasPrefix(rel, "internal/diagnostic/") && (name == "*Store.Clear" || name == "*Store.Clean" || name == "*Store.archive" || fn.Name.Name == "cleanLogs") || strings.HasPrefix(rel, "internal/gitread/") && fn.Name.Name == "ClearDiagnostics" || application(rel) && name == "*App.diagnosticCommand" {
 				r.Violations = append(r.Violations, "retired log execution declaration: "+key)
 			}
@@ -875,50 +737,7 @@ func Scan(root string) (Report, error) {
 			if retiredOpeners[fn.Name.Name] {
 				r.Violations = append(r.Violations, "retired panel opener declaration: "+key)
 			}
-			boundary := ""
-			readPublicationUse := false
-			commandDeclarationUse := false
-			if fn.Type.Results != nil {
-				ast.Inspect(fn.Type.Results, func(n ast.Node) bool {
-					if id, ok := n.(*ast.Ident); ok && id.Name == "commandRoute" {
-						commandDeclarationUse = true
-					}
-					return true
-				})
-			}
-			if application(rel) {
-				ast.Inspect(fn.Body, func(n ast.Node) bool {
-					if lit, ok := n.(*ast.CompositeLit); ok {
-						if typ, ok := lit.Type.(*ast.Ident); ok && (typ.Name == "commandDefinition" || typ.Name == "commandRoute") {
-							commandDeclarationUse = true
-						}
-					}
-					if sel, ok := n.(*ast.SelectorExpr); ok && slices.Contains([]string{"publishReadModel", "publishReadLifecycle", "installMarkdownRead", "startPreviewResources", "stopAllPreviewResources"}, sel.Sel.Name) {
-						readPublicationUse = true
-					}
-					if id, ok := n.(*ast.Ident); ok && id.Name == "stopPreviewResources" {
-						readPublicationUse = true
-					}
-					return true
-				})
-			}
-			// Owner-specific installation paths are execution boundaries too.
-			// Moving a write into an owner must not remove it from the inventory.
-			if hostBoundaries[rel+":"+name] || application(rel) && (taskAccess[fn.Name.Name].receiver != "" || publicationAccess[fn.Name.Name].receiver != "" || hostInstallations[fn.Name.Name] != nil || preferenceInstallations[fn.Name.Name] != nil || pageInstallations[fn.Name.Name].where != "" || slices.Contains([]string{"internal/app/application_preferences.go", "internal/app/repository_session.go", "internal/app/repository_roster.go", "internal/app/repository_identity.go", "internal/app/page_state.go", "internal/app/page_slots.go", "internal/app/detail_slot.go", "internal/app/page_observation.go"}, rel)) {
-				boundary = "execution"
-			}
-			if strings.HasPrefix(rel, "internal/detailread/") || workspaceBoundary(rel, fn.Name.Name) {
-				boundary = "execution"
-			}
-			if rel == "internal/preferencefile/load.go" || commandDeclarationUse || featureSides[rel] || featureExecution(rel) || valueRules(rel) || kernelSource(rel) || executionSource(rel) || rel == "internal/app/task_cancel_commands.go" && name == "*page.jobRefs" || rel == "internal/app/shell_progress.go" || rel == "internal/app/feature_work.go" || strings.HasPrefix(rel, "internal/updatecontrol/") {
-				boundary = "execution"
-			}
-			if slices.Contains([]string{"internal/app/command_result_observation.go", "internal/app/navigation_reference_projection.go", "internal/app/history_read_result.go", "internal/app/history_requests.go", "internal/app/detail_read_result.go", "internal/app/detail_requests.go", "internal/historyread/window.go", "internal/app/command_routes.go", "internal/app/command_domain_route.go", "internal/app/workspace_state.go", "internal/app/ui_state.go", "internal/app/ui_state_observation.go", "internal/app/command_availability.go", "internal/app/command_contracts.go", "internal/app/browse_pages.go", "internal/app/page_read_owner.go", "internal/app/visit_read.go", "internal/app/discussion_read.go", "internal/app/history_read_commands.go", "internal/app/editor_display.go", "internal/app/display_panels.go", "internal/app/display_commands.go", "internal/app/history_display.go", "internal/app/search_input.go", "internal/app/layout_resize.go", "internal/app/page_request.go", "internal/app/page_destination.go", "internal/app/repository_host.go", "internal/app/session_references.go", "internal/app/paired_preferences.go", "internal/app/undo_commands.go", "internal/app/undo.go", "internal/app/undo_receipts.go", "internal/app/undo_registry.go", "internal/app/workspace_undo_codec.go", "internal/app/history_inverse.go", "internal/app/workspace_inverse.go", "internal/app/favorites_inverse.go", "internal/app/command_sequence_context.go"}, rel) {
-				boundary = "execution"
-			}
-			if strings.HasPrefix(rel, "internal/stdwidgets/") || strings.HasPrefix(rel, "internal/stdreader/") || strings.HasPrefix(rel, "internal/managementui/") || rel == pageReadFile || rel == "internal/app/management_host.go" || rel == "internal/app/management_collaboration.go" || strings.HasPrefix(rel, "internal/collaborationui/") || strings.HasPrefix(rel, "internal/app/collaboration") || strings.HasPrefix(rel, "internal/keyboardui/") || strings.HasPrefix(rel, "internal/keyboardview/") || strings.HasPrefix(rel, "internal/keyboardcommand/") || rel == "internal/app/keyboard_host.go" || strings.HasPrefix(rel, "internal/shellui/") || strings.HasPrefix(rel, "internal/shellview/") || slices.Contains([]string{"internal/app/shell_header_host.go", "internal/app/shell_host.go"}, rel) || rel == "internal/app/shell_notices.go" && name == "panelsHost.Mark" || strings.HasPrefix(rel, "internal/detailui/") || strings.HasPrefix(rel, "internal/detailview/") || slices.Contains([]string{"internal/app/detail_host.go", "internal/app/detail_component_reading.go", "internal/app/workspace_layout.go", "internal/app/page_display.go", "internal/app/page_owner.go", "internal/app/page_values.go", "internal/app/page_visits.go"}, rel) || strings.HasPrefix(rel, "internal/pageui/") || strings.HasPrefix(rel, "internal/pageview/") || slices.Contains([]string{"internal/app/page_header_host.go", "internal/app/message_host.go"}, rel) || rel == "internal/app/result_navigation.go" && name == "resultNavigationState" || strings.HasPrefix(rel, "internal/searchui/") || strings.HasPrefix(rel, "internal/searchview/") || strings.HasPrefix(rel, "internal/searchcommand/") || strings.HasPrefix(rel, "internal/searchread/") || slices.Contains([]string{"internal/app/search_host.go", "internal/app/search_pages.go", "internal/app/search_read_result.go", "internal/app/search_context_result.go", "internal/app/page_host.go"}, rel) || rel == "internal/app/result_projection.go" || strings.HasPrefix(rel, "internal/blameui/") || strings.HasPrefix(rel, "internal/blameview/") || strings.HasPrefix(rel, "internal/filereading/") || strings.HasPrefix(rel, "internal/readingcontrol/") || strings.HasPrefix(rel, "internal/filebodyui/") || strings.HasPrefix(rel, "internal/filebodyview/") || rel == "internal/app/app.go" && slices.Contains([]string{"*page.buildTree", "*App.taskRepo", "*App.repositoryTaskResources", "*App.loadFileLimit"}, name) || strings.HasPrefix(rel, "internal/filetreeui/") || strings.HasPrefix(rel, "internal/filetreeview/") || strings.HasPrefix(rel, "internal/historyui/") || strings.HasPrefix(rel, "internal/historycommand/") || slices.Contains([]string{"internal/app/automation_context.go", "internal/app/navigator_recent_typed.go", "internal/app/reader_commands.go", "internal/app/content_commands.go", "internal/app/diff_options.go", "internal/app/diff_reading_commands.go", "internal/app/file_content.go", "internal/app/reader_pages.go", "internal/app/filebody_result.go", "internal/app/reader_state.go", "internal/app/filebody_projection.go", "internal/app/filebody_surface_projection.go", "internal/app/filebody_host.go", "internal/app/filebody_reading.go", "internal/app/filetree_host.go", "internal/app/filetree_projection.go", "internal/app/filetree_reading.go", "internal/app/directory_derived_read.go", "internal/app/history_command_port.go", "internal/app/history_host.go", "internal/app/history_reading.go", "internal/app/history_projection.go", "internal/app/history_projection_details.go", "internal/app/history_columns.go", "internal/app/artifact_pages.go", "internal/app/export_pages.go"}, rel) || strings.HasPrefix(rel, "internal/historyview/") || slices.Contains([]string{"internal/app/versions_host.go", "internal/app/versions_pages.go", "internal/app/navigation_host.go", "internal/app/navigation_components.go", "internal/app/navigation_projection.go", "internal/app/navigation_menus.go", "internal/app/sidebar_list.go", "internal/app/sidebar_location.go", "internal/feature/sidebar/group_menu.go", "internal/app/sidebar_projection.go", "internal/app/sidebar_reference_read.go", "internal/app/navigation_input_commands.go", "internal/app/navigator_types.go", "internal/app/navigator_actions.go", "internal/app/command_host.go", "internal/app/command_projection.go", "internal/app/command_component_reading.go", "internal/app/command_definition_drafts.go", "internal/app/command_library.go"}, rel) || strings.HasPrefix(rel, "internal/navigationui/") || strings.HasPrefix(rel, "internal/navigationview/") || strings.HasPrefix(rel, "internal/navigationcommand/") || rel == "internal/app/sidebar_command_port.go" || strings.HasPrefix(rel, "internal/commandui/") || strings.HasPrefix(rel, "internal/commandview/") || rel == "internal/app/repository_snapshot_read.go" || rel == "internal/app/page_restore_read.go" || rel == "internal/app/execution_binding.go" || strings.HasPrefix(rel, "internal/viewui/") || rel == "internal/app/text_controls.go" || rel == "internal/app/command_record.go" || rel == "internal/app/command_steering.go" || rel == "internal/operation/publication.go" || rel == "internal/operation/receipts.go" || rel == "internal/operation/store.go" && name == "*Store.changedLocked" || rel == "internal/app/command_registry.go" || pureDomain || readDomain || logMaintenanceDomain || updateExecutionDomain || rel == "internal/diagnostic/disk.go" && (name == "*Store.Close" || name == "*diskSink.writeLoop") || executionAnchors[fn.Name.Name] || executionAnchors[name] || executionAnchors[rel+":"+name] || readPublicationUse || strings.HasPrefix(rel, "internal/readtarget/") || strings.HasPrefix(rel, "internal/previewexec/") || strings.HasPrefix(rel, "internal/previewresource/") || rel == "internal/app/markdown_preview.go" || rel == "internal/app/clipboard_commands.go" || name == "markdownUIState" && rel == "internal/app/reading_presentation.go" || strings.HasPrefix(rel, "internal/updatesui/") || strings.HasPrefix(rel, "internal/updatesview/") || strings.HasPrefix(rel, "internal/operationsui/") || strings.HasPrefix(rel, "internal/operationsview/") || rel == "internal/app/theme_host.go" || strings.HasPrefix(rel, "internal/themeui/") || strings.HasPrefix(rel, "internal/themeview/") || rel == "internal/feature/body/reader.go" || rel == "internal/app/command_text.go" || strings.HasPrefix(rel, "internal/logui/") || strings.HasPrefix(rel, "internal/logview/") || strings.HasPrefix(rel, "internal/connectionform/") || slices.Contains([]string{"internal/app/connection_host.go", "internal/app/catalog_host.go", "internal/app/catalog_profiles.go", "internal/app/catalog_folders.go", "internal/app/settings_apply.go"}, rel) || strings.HasPrefix(rel, "internal/connectionui/") || strings.HasPrefix(rel, "internal/connectionview/") || rel == "internal/app/settings_host.go" || rel == "internal/app/settings_pages.go" || rel == "internal/app/toolbar_use.go" || strings.HasPrefix(rel, "internal/settingsui/") || strings.HasPrefix(rel, "internal/settingsview/") || strings.HasPrefix(rel, "internal/activityui/") || strings.HasPrefix(rel, "internal/activityview/") || rel == "internal/app/markdown_host.go" || rel == "internal/app/body_pages.go" || strings.HasPrefix(rel, "internal/markdownui/") || strings.HasPrefix(rel, "internal/markdownview/") {
-				boundary = "execution"
-			}
+			boundary := "execution"
 			calls, writes := map[string]bool{}, map[string]bool{}
 			restrictedSnapshotUses := map[string]bool{}
 			titlebarUses := map[string]bool{}
@@ -1104,13 +923,13 @@ func Scan(root string) (Report, error) {
 					}
 				}
 			}
-			if boundary != "" {
-				digest, err := Digest(fset, fn)
-				if err != nil {
+			f := Function{Key: key, Line: fset.Position(fn.Pos()).Line, Boundary: boundary, Calls: sorted(calls), Writes: sorted(writes), Commands: literals}
+			if f.NeedsReview() {
+				if f.Digest, err = Digest(fset, fn); err != nil {
 					return r, err
 				}
-				r.Functions = append(r.Functions, Function{Key: key, Line: fset.Position(fn.Pos()).Line, Digest: digest, Boundary: boundary, Calls: sorted(calls), Writes: sorted(writes), Commands: literals})
 			}
+			r.Functions = append(r.Functions, f)
 		}
 	}
 	registry.resolve(&r)

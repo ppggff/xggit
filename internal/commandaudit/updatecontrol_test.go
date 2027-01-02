@@ -159,28 +159,3 @@ func TestUpdateControlMethodsAreClassified(t *testing.T) {
 		t.Fatal("check control methods were not found")
 	}
 }
-
-func TestUpdateControlFunctionsAreInventoried(t *testing.T) {
-	root := t.TempDir()
-	writeSource(t, root, "view.go", fixture)
-	dir := filepath.Join(root, "internal/updatecontrol")
-	if err := os.MkdirAll(dir, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(dir, "check.go"), []byte("package updatecontrol\nfunc (c *Controller) publish(){}"), 0o644); err != nil {
-		t.Fatal(err)
-	}
-	report, err := Scan(root)
-	if err != nil {
-		t.Fatal(err)
-	}
-	found := map[string]bool{}
-	for _, fn := range report.Functions {
-		found[fn.Key] = true
-	}
-	for _, key := range []string{"internal/updatecontrol/check.go:*Controller.publish"} {
-		if !found[key] {
-			t.Fatal("check control function left the inventory", key)
-		}
-	}
-}

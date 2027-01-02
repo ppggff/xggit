@@ -1,7 +1,6 @@
 package commandaudit
 
 import (
-	"fmt"
 	"strings"
 	"testing"
 )
@@ -57,7 +56,7 @@ var start = exec.Command`, "value rules import authority: internal/historyorder/
 	}
 }
 
-func TestValueRulesAreReviewed(t *testing.T) {
+func TestValueRulesNameTheSharedFiles(t *testing.T) {
 	cases := []struct {
 		file string
 		want bool
@@ -75,18 +74,9 @@ func TestValueRulesAreReviewed(t *testing.T) {
 		{"internal/filecontent/x.go", true},
 		{"internal/commandschema/x.go", true}, {"internal/commandjson/x.go", true},
 	}
-	files := map[string]string{}
-	for i, tc := range cases {
-		files[tc.file] = fmt.Sprintf("package x\nfunc Rule%d() int { return 1 }\n", i)
-	}
-	r := scanned(t, files)
 	for _, tc := range cases {
-		found := false
-		for _, f := range r.Functions {
-			found = found || strings.HasPrefix(f.Key, tc.file+":") && f.Boundary != ""
-		}
-		if found != tc.want {
-			t.Error(tc.file, found)
+		if valueRules(tc.file) != tc.want {
+			t.Error(tc.file, !tc.want)
 		}
 	}
 }

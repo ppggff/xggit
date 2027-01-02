@@ -1,13 +1,9 @@
 package commandaudit
 
 import (
-	"errors"
 	"go/ast"
 	"go/token"
-	"io/fs"
-	"os"
 	"path"
-	"path/filepath"
 	"slices"
 	"strings"
 )
@@ -67,32 +63,8 @@ func declaredValue(values map[string]string, rel, name string) string {
 // sameAs marks a constant declared as another one, which follows by name.
 const sameAs = "="
 
-// featureExecution reports the code of features and what they build on. All of
-// it is reviewed, wherever a feature puts its commands and state.
+// featureExecution reports the code of features and what they build on.
 func featureExecution(rel string) bool { return featureSupport(rel) || featureName(rel) != "" }
-
-// All registration files and all host files owned by a feature are reviewed.
-// A different role in the roster cannot exempt code that acts for a feature.
-func featureSideFiles(root string) (map[string]bool, error) {
-	raw, err := os.ReadFile(filepath.Join(root, "internal/structure/files.txt"))
-	if errors.Is(err, fs.ErrNotExist) {
-		return nil, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	files := map[string]bool{}
-	for line := range strings.Lines(string(raw)) {
-		fields := strings.Fields(line)
-		if len(fields) != 3 || strings.HasPrefix(line, "#") {
-			continue
-		}
-		if info, err := os.Stat(filepath.Join(root, "internal/feature", fields[1])); fields[2] == "registry" || err == nil && info.IsDir() {
-			files["internal/app/"+fields[0]] = true
-		}
-	}
-	return files, nil
-}
 
 // commandConstructors declare a command, by what it does: a change of its own,
 // a text to copy, a file to write, a commit to show or an answer. All but the

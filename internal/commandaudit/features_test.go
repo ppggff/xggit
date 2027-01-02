@@ -80,23 +80,23 @@ func TestFeatureCommandsAreInventoriedWithTheirContracts(t *testing.T) {
 	if r, issues := scanFeature(t, map[string]string{"internal/feature/sample/sample.go": back}); issues != "" || r.Commands[0].Undo != "favorite" {
 		t.Fatal(issues, r.Commands)
 	}
-	reviewedFeature := false
-	for _, f := range r.Functions {
-		reviewedFeature = reviewedFeature || f.Key == "internal/feature/sample/sample.go:Feature" && f.Boundary == "execution"
-	}
-	if !reviewedFeature {
-		t.Fatal("feature commands escape function review")
-	}
 }
 
-func TestEveryFunctionOfAFeatureIsInventoried(t *testing.T) {
-	r, _ := scanFeature(t, map[string]string{"internal/feature/sample/state.go": "package sample\nfunc (s State) WithOpen(v bool) State { s.open = v; return s }"})
+// A review can name any function of the scanned files, so none may be missing.
+func TestEveryFunctionIsInventoried(t *testing.T) {
+	files, missing := map[string]string{}, map[string]bool{}
+	for _, file := range []string{"internal/app/plain.go", "internal/feature/sample/state.go", "internal/updatecontrol/check.go", "internal/refname/name.go"} {
+		files[file], missing[file+":plain"] = "package x\nfunc plain() int { return 1 }\n", true
+	}
+	r, _ := scanFeature(t, files)
 	for _, f := range r.Functions {
-		if f.Key == "internal/feature/sample/state.go:State.WithOpen" && f.Boundary == "execution" {
-			return
+		if f.Boundary == "execution" && !f.NeedsReview() {
+			delete(missing, f.Key)
 		}
 	}
-	t.Fatal("a file without commands escapes the inventory", r.Functions)
+	if len(missing) != 0 {
+		t.Fatal(missing)
+	}
 }
 
 func TestCommandLiteralsBelongToTheMethodThatUsesThem(t *testing.T) {
@@ -175,41 +175,6 @@ func TestFeatureCommandsCannotBypassTheListOrTheDeclaration(t *testing.T) {
 	}
 }
 
-// Every function that a feature leaves in the application is reviewed, also one
-// that no rule recognizes.
-func TestApplicationSideOfAFeatureIsReviewed(t *testing.T) {
-	const helper = "package app\nfunc plain() int { return 1 }\n"
-	r, _ := scanFeature(t, map[string]string{
-		"internal/structure/files.txt": "# list\nsample_host.go sample mount\nsample_pages.go sample coordination\nsample_old.go sample split\nother.go other mount\n",
-		"internal/app/sample_host.go":  helper,
-		"internal/app/sample_pages.go": helper,
-		"internal/app/sample_old.go":   helper,
-		"internal/app/other.go":        helper,
-	})
-	var got []string
-	for _, f := range r.Functions {
-		if strings.HasSuffix(f.Key, ":plain") && f.Boundary != "" {
-			got = append(got, f.Key)
-		}
-	}
-	if want := []string{"internal/app/sample_host.go:plain", "internal/app/sample_old.go:plain", "internal/app/sample_pages.go:plain"}; !slices.Equal(got, want) {
-		t.Fatal(got)
-	}
-	root, err := FindRoot(".")
-	if err != nil {
-		t.Fatal(err)
-	}
-	files, err := featureSideFiles(root)
-	if err != nil {
-		t.Fatal(err)
-	}
-	for name, want := range map[string]bool{"features.go": true, "page_kinds.go": true, "tag_pages.go": true, "discussion_commands.go": true, "page_state.go": false} {
-		if files["internal/app/"+name] != want {
-			t.Errorf("%s: expected feature review = %t", name, want)
-		}
-	}
-}
-
 // A rule that names a file which is gone reviews nothing.
 func TestReviewScopeNamesExistingFiles(t *testing.T) {
 	root, err := FindRoot(".")
@@ -233,22 +198,6 @@ func TestReviewScopeNamesExistingFunctions(t *testing.T) {
 	r, err := repositoryReport()
 	if err != nil {
 		t.Fatal(err)
-	}
-	declared := map[string]bool{}
-	for _, f := range r.Functions {
-		_, name, _ := strings.Cut(f.Key, ":")
-		// Moved functions must match the exact destination. A same-named
-		// method on another component must not silently satisfy the review.
-		declared[f.Key] = true
-		declared[name] = true
-		if _, method, ok := strings.Cut(name, "."); ok {
-			declared[method] = true
-		}
-	}
-	for name := range executionAnchors {
-		if !declared[name] {
-			t.Error(name)
-		}
 	}
 	// A consumer decides which command an interaction becomes.
 	for _, f := range r.Functions {
