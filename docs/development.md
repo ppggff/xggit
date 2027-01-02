@@ -64,6 +64,19 @@ python3 scripts/test-release-profile.py
 
 搬走的字段改名后，JSON 里的键必须不变：原来不导出的字段导出时带 `json:"-"`，原来导出的字段改名时写明旧键。一个声明在新旧两处都存在时直接报错。
 
+### macOS 原生验收
+
+从源码构建普通包后，可以生成独立标识的 QA 应用。它使用项目目录下的专用工作区。
+
+```sh
+./scripts/build-macos.sh
+cmp LICENSE build/xggit.app/Contents/Resources/LICENSE.txt
+python3 scripts/build-qa-macos.py
+open -n "$PWD/build/xggit-qa.app"
+```
+
+用临时 Git 仓库验证打开、查看提交与 Diff、切换页面、退出后恢复阅读位置。使用 `build/xggit.app/Contents/MacOS/xggitctl --help` 检查随包 CLI。运行真实 Git、原生窗口、远端 SSH 和物理键盘输入的结果应分别记录。界面改动另按[验收清单](ui-acceptance.md)核对。
+
 ### 拆分后的维护
 
 - 新增页面属性先区分完整重启、同页回访、跨查询新页和后台结果到达。页面偏好只进页面功能及其存档。确实随访问变化的值才进入功能的访问类型和 `visitPosition`。验证一次离开前和一次重启后修改，分别后退、前进并再次保存。以 `TestVisitsKeepPageChoicesAcrossRestart` 和 `TestFirstNavigationFreezesOriginBeforeSelection` 为参考。

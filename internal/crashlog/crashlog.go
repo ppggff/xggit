@@ -12,12 +12,16 @@ import (
 	"path/filepath"
 	"runtime/debug"
 	"slices"
+	"strings"
 	"time"
 
 	"xggit/internal/filelock"
 )
 
-const kept = 5
+const (
+	kept     = 5
+	lockWait = 2 * time.Second
+)
 
 // Log receives the report of one run. Its lock tells other runs that the file
 // is in use.
@@ -29,6 +33,11 @@ func Open(dir, build string, now time.Time) (*Log, []string, error) {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return nil, nil, err
 	}
+	starting, err := lock(filepath.Join(dir, "lock"))
+	if err != nil {
+		return nil, nil, err
+	}
+	defer starting.Close()
 	reports, err := collect(dir)
 	if err != nil {
 		return nil, reports, err
@@ -52,6 +61,39 @@ func Open(dir, build string, now time.Time) (*Log, []string, error) {
 	return l, reports, nil
 }
 
+// lock lets one run at a time sort out the directory. Without it a run could
+// remove the file that another has created but not locked yet.
+func lock(path string) (*os.File, error) {
+	f, err := os.OpenFile(path, os.O_RDWR|os.O_CREATE, 0o600)
+	if err != nil {
+		return nil, err
+	}
+	for end := time.Now().Add(lockWait); ; time.Sleep(5 * time.Millisecond) {
+		if err = filelock.TryLock(f); err == nil {
+			return f, nil
+		}
+		if time.Now().After(end) {
+			f.Close()
+			return nil, err
+		}
+	}
+}
+
+// files lists the logs in dir whose names start with prefix, in name order.
+func files(dir, prefix string) ([]string, error) {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return nil, err
+	}
+	var paths []string
+	for _, e := range entries {
+		if strings.HasPrefix(e.Name(), prefix) && strings.HasSuffix(e.Name(), ".log") {
+			paths = append(paths, filepath.Join(dir, e.Name()))
+		}
+	}
+	return paths, nil
+}
+
 // Arm directs the report here again after something else has redirected it.
 func (l *Log) Arm() error {
 	if l == nil {
@@ -63,7 +105,7 @@ func (l *Log) Arm() error {
 // collect names the reports of ended runs and removes the files of those that
 // ended without one.
 func collect(dir string) ([]string, error) {
-	ended, err := filepath.Glob(filepath.Join(dir, "run-*.log"))
+	ended, err := files(dir, "run-")
 	if err != nil {
 		return nil, err
 	}
@@ -84,11 +126,10 @@ func collect(dir string) ([]string, error) {
 			return reports, err
 		}
 	}
-	all, err := filepath.Glob(filepath.Join(dir, "crash-*.log"))
+	all, err := files(dir, "crash-")
 	if err != nil {
 		return reports, err
 	}
-	slices.Sort(all)
 	for _, old := range all[:max(0, len(all)-kept)] {
 		_ = os.Remove(old)
 		reports = slices.DeleteFunc(reports, func(path string) bool { return path == old })

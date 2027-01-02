@@ -12,7 +12,7 @@
 
 同步维护文档：结构变化改写 docs/architecture.md 或它的分页，改动说明与取舍记入 docs/development-log.md，验证结果记入 docs/validation.md。区分隔离测试、真实 Git 集成和 macOS 原生验收证据。详见 docs/feature-state-contract.md。
 
-常规 macOS 原生验收使用 `python3 scripts/build-qa-macos.py`。固定包路径 `build/xggit-qa.app`、标识 `dev.xggit.qa`，只递增构建号。验收状态固定在 `.cache/xggit-qa-state`，不得用日常状态目录启动。专项升级、签名或故障注入需要独立包时使用对应专项流程。见 docs/validation.md。
+常规 macOS 原生验收使用 `python3 scripts/build-qa-macos.py`。固定包路径 `build/xggit-qa.app`、标识 `dev.xggit.qa`，只递增构建号。验收状态固定在 `.cache/xggit-qa-state`，不得用日常状态目录启动。专项升级、签名或故障注入需要独立包时使用对应专项流程。步骤见 docs/development.md 的「macOS 原生验收」。
 
 ## 命令边界与防回退
 

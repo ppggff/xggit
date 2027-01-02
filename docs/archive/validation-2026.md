@@ -1526,16 +1526,7 @@ macOS arm64 使用独立测试渠道完成签名打包和准备结果复用。�
 
 ## 本地验收
 
-从源码构建普通包后，可以生成独立标识的 QA 应用。它使用项目目录下的专用工作区。
-
-```sh
-./scripts/build-macos.sh
-cmp LICENSE build/xggit.app/Contents/Resources/LICENSE.txt
-python3 scripts/build-qa-macos.py
-open -n "$PWD/build/xggit-qa.app"
-```
-
-用临时 Git 仓库验证打开、查看提交与 Diff、切换页面、退出后恢复阅读位置。使用 `build/xggit.app/Contents/MacOS/xggitctl --help` 检查随包 CLI。运行真实 Git、原生窗口、远端 SSH 和物理键盘输入的结果应分别记录。[测试命令](../development.md)
+构建和核对步骤见[开发文档](../development.md#macos-原生验收)。
 
 升级验收覆盖本地候选包和回环签名下载。macOS arm64 已在独立安装中通过本机 HTTPS 完成首装、原生面板签名更新、退出后换包、新进程健康确认和回退。故障夹具覆盖取消、截断下载、签名不符、不可写目录和新版启动失败。正式发布地址和签名的端到端验收待完成。[升级验收记录与发布条件](../upgrades.md#验收记录与发布条件)
 

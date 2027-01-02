@@ -1,6 +1,7 @@
 package crashlog
 
 import (
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -59,7 +60,7 @@ func reports(t *testing.T, dir string) []string {
 
 func TestReportSurvivesUntilTheNextRun(t *testing.T) {
 	for mode, message := range map[string]string{"panic": "background failure", "redirected": "after another redirect"} {
-		dir := filepath.Join(t.TempDir(), "crash")
+		dir := filepath.Join(t.TempDir(), "a[b]*", "crash")
 		if run(t, dir, mode).Run() == nil {
 			t.Fatal("did not crash")
 		}
@@ -87,6 +88,41 @@ func TestOrdinaryExitLeavesNoReport(t *testing.T) {
 	}
 	if found := reports(t, dir); len(found) != 0 {
 		t.Fatal(found)
+	}
+	left, err := files(dir, "run-")
+	if own := filepath.Join(dir, fmt.Sprintf("run-%d.log", os.Getpid())); err != nil || len(left) != 1 || left[0] != own {
+		t.Fatal("kept the file of a run that ended normally", left, err)
+	}
+}
+
+func TestStartsTakeTurns(t *testing.T) {
+	dir := t.TempDir()
+	other, err := lock(filepath.Join(dir, "lock"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Another start has created its file and not locked it yet.
+	path := filepath.Join(dir, "run-other.log")
+	if err := os.WriteFile(path, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cmd := run(t, dir, "exit")
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	ended := make(chan error, 1)
+	go func() { ended <- cmd.Wait() }()
+	select {
+	case err := <-ended:
+		t.Fatal("did not wait for the other start", err)
+	case <-time.After(300 * time.Millisecond):
+	}
+	if _, err := os.Stat(path); err != nil {
+		t.Error("removed the file of a run that is starting", err)
+	}
+	other.Close()
+	if err := <-ended; err != nil {
+		t.Fatal(err)
 	}
 }
 

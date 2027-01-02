@@ -217,7 +217,7 @@ flowchart LR
 | `commands/definitions.json` | 自定义命令 | `commanddefs` |
 | `operations/` | 操作历史 | `operation` |
 | `logs/` | 诊断日志 | `diagnostic` |
-| `crash/` | 本次运行的崩溃输出 `run-<pid>.log`，以及最近五份崩溃记录 `crash-<时间>-<pid>.log` | `crashlog` |
+| `crash/` | 本次运行的崩溃输出 `run-<pid>.log`，最近五份崩溃记录 `crash-<时间>-<pid>.log`，以及启动时依次整理用的 `lock` | `crashlog` |
 | `updates/` | 检查计划、安装事务和回退材料 | `updatecheck`、`selfupdate` |
 | `automation/endpoint.json` | 本次运行的 CLI 连接信息 | `automation` |
 
