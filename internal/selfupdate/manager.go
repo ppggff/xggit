@@ -149,20 +149,35 @@ func (m *Manager) Load() (Transaction, error) {
 	if err = json.Unmarshal(data, &t); err != nil {
 		return t, err
 	}
-	if err = m.validate(t); err != nil {
+	if err = t.validate(); err != nil {
 		return Transaction{}, err
+	}
+	if !m.owns(t) {
+		return Transaction{}, m.unfinishedElsewhere(t)
 	}
 	return t, nil
 }
 func (m *Manager) validate(t Transaction) error {
+	if err := t.validate(); err != nil {
+		return err
+	}
+	if !m.owns(t) {
+		return fmt.Errorf("update transaction does not belong to this application")
+	}
+	return nil
+}
+func (t Transaction) validate() error {
 	if t.Build != "" || t.FromBuild != "" {
 		if err := CheckBuildUpgrade(t.FromBuild, t.Build); err != nil {
 			return err
 		}
 	}
 	id, err := hex.DecodeString(t.ID)
-	if err != nil || len(id) != 16 || t.Schema != 1 || t.Target != m.Target || t.Identity != m.Identity || filepath.Ext(t.Target) != ".app" {
-		return fmt.Errorf("update transaction does not belong to this application")
+	if err != nil || len(id) != 16 || t.Schema != 1 || t.Identity == "" || filepath.Ext(t.Target) != ".app" {
+		return fmt.Errorf("invalid update transaction")
+	}
+	if !finished(t.Phase) && !Pending(t.Phase) {
+		return fmt.Errorf("unknown update phase %q", t.Phase)
 	}
 	return nil
 }

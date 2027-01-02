@@ -19,6 +19,7 @@ type State struct {
 	actionError   string
 
 	unavailable string
+	other       selfupdate.OtherInstallationError // the installation that unavailable is about, if any
 	transaction selfupdate.Transaction
 	staged      string // transaction handed to the runtime by this process
 	installing  bool
@@ -58,8 +59,21 @@ func (s State) WithActionError(session uint64, message string) State {
 }
 
 func (s State) WithUnavailable(reason string) State {
-	s.unavailable = reason
+	s.unavailable, s.other = reason, selfupdate.OtherInstallationError{}
 	return s
+}
+
+func (s State) withOther(other selfupdate.OtherInstallationError) State {
+	s.other = other
+	return s
+}
+
+// unavailableText is the reason with the installation it is about.
+func (s State) unavailableText(text func(string) string) string {
+	if s.other.Target == "" {
+		return text(s.unavailable)
+	}
+	return text(s.unavailable) + " · " + s.other.Target
 }
 
 func (s State) WithTransaction(t selfupdate.Transaction) State {

@@ -1,6 +1,7 @@
 package updates
 
 import (
+	"errors"
 	"fmt"
 
 	"xggit/internal/buildinfo"
@@ -51,6 +52,11 @@ func (u *Engine) Start(manager *selfupdate.Manager, backend *Backend) {
 // Load reads the journal of the last installation and the last checks.
 func (u *Engine) Load() {
 	t, err := u.manager.Load()
+	var other *selfupdate.OtherInstallationError
+	if errors.As(err, &other) {
+		u.State = u.State.WithUnavailable("另一份 xggit 的更新尚未完成。请先退出本应用，再打开那一份完成更新。如果仍未完成，退出后运行它的恢复工具。").withOther(*other)
+		return
+	}
 	if err != nil {
 		u.State = u.State.WithUnavailable("更新恢复记录无法读取")
 		return
@@ -155,6 +161,11 @@ func (v WindowRead) ReadTransaction(key string) (selfupdate.Transaction, string,
 		return v.current, key, nil
 	}
 	t, err := v.manager.Load()
+	// The window opens to say which installation is in the way.
+	var other *selfupdate.OtherInstallationError
+	if errors.As(err, &other) {
+		return v.current, key, nil
+	}
 	if err != nil {
 		return selfupdate.Transaction{}, key, fmt.Errorf("更新恢复记录无法读取：%w", err)
 	}

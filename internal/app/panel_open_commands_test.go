@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 	"xggit/internal/operation"
 
@@ -288,6 +289,34 @@ func TestPanelUpdateTransactionReadFailureAndLiveOwnership(t *testing.T) {
 	r = openTestPanel(t, a, "app.updates", cmdexec.Empty{})
 	if a.updates.State.Transaction() != stored || len(presentationFacts(r, "panel.refreshed")) != 1 || a.updates.Task().Busy {
 		t.Fatal("transaction observation missing actual effect", r)
+	}
+}
+
+func TestPanelUpdateOpensBesideAnotherInstallation(t *testing.T) {
+	a, _, _ := operationFixture(t)
+	root := t.TempDir()
+	m, err := selfupdate.Open(filepath.Join(root, "fixture.app"), root, "test.panel", "1", "darwin-arm64")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(m.Close)
+	setUpdateManager(a, m)
+	for _, phase := range []string{"healthy", "installed"} {
+		a.updates.State = a.updates.State.WithOpen(false, a.updates.State.Session()).WithUnavailable("")
+		data, _ := json.Marshal(selfupdate.Transaction{Schema: 1, ID: "00112233445566778899aabbccddeeff", Target: "/other/xggit.app", Identity: m.Identity, Phase: phase})
+		path := filepath.Join(root, "updates", "transaction.json")
+		if err := os.WriteFile(path, data, 0600); err != nil {
+			t.Fatal(err)
+		}
+		a.updates.Load()
+		openTestPanel(t, a, "app.updates", cmdexec.Empty{})
+		reason := a.UIState().Updates.Unavailable
+		if !a.updates.State.Open() || a.updates.State.Transaction().ID != "" || strings.Contains(reason, "/other/xggit.app") != (phase == "installed") || phase == "healthy" && reason != "" {
+			t.Fatal(phase, reason)
+		}
+		if after, err := os.ReadFile(path); err != nil || string(after) != string(data) {
+			t.Fatal("opening changed the other journal", err)
+		}
 	}
 }
 

@@ -105,7 +105,7 @@ func (u *Engine) Unavailable(h Host, command string) string {
 		return reason
 	}
 	if u.State.unavailable != "" {
-		return t(u.State.unavailable)
+		return u.State.unavailableText(t)
 	}
 	if u.manager == nil {
 		return t("更新存储暂不可用")

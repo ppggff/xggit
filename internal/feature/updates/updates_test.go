@@ -2,6 +2,7 @@ package updates
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
@@ -48,19 +49,20 @@ func (x *executor) RevealRecovery(context.Context, string, string) (updateexec.R
 }
 
 type fakeHost struct {
-	engine    Engine
-	env       Environment
-	closing   bool
-	x         *executor
-	announced []string
-	checks    int
-	refuse    bool // to begin a check that nobody asked for
-	effects   []string
-	failed    string
-	onRequest func()
-	onSave    func()
-	saveErr   error
-	running   *running
+	translated string // put before every text
+	engine     Engine
+	env        Environment
+	closing    bool
+	x          *executor
+	announced  []string
+	checks     int
+	refuse     bool // to begin a check that nobody asked for
+	effects    []string
+	failed     string
+	onRequest  func()
+	onSave     func()
+	saveErr    error
+	running    *running
 }
 
 // running is the work that a command has started.
@@ -73,7 +75,7 @@ type running struct {
 
 func (h *fakeHost) Closing() bool                    { return h.closing }
 func (h *fakeHost) Run() string                      { return "run" }
-func (h *fakeHost) Text(key string) string           { return key }
+func (h *fakeHost) Text(key string) string           { return h.translated + key }
 func (h *fakeHost) StateToken() cmdkernel.StateToken { return cmdkernel.StateToken{} }
 func (h *fakeHost) Updates() *Engine                 { return &h.engine }
 func (h *fakeHost) Environment() Environment         { return h.env }
@@ -734,5 +736,44 @@ func TestPanelOpeningReadsOnlyTheCapturedIdleJournal(t *testing.T) {
 	}
 	if tr, key, err := frozen.ReadTransaction("old"); err != nil || tr.ID != "active" || key != "old" {
 		t.Fatal("read busy journal")
+	}
+}
+
+func TestAnotherInstallationOnlyBlocksWhileItsUpdateIsUnfinished(t *testing.T) {
+	h := fixture(t)
+	u := &h.engine
+	id := "738dfc65ebd6c372da9d15a788f9e4b9"
+	load := func(phase string) string {
+		t.Helper()
+		record, _ := json.Marshal(selfupdate.Transaction{Schema: 1, ID: id, Target: "/other/xggit.app", Identity: "test.xggit", From: "0.9.0", Version: "1.0.0", Phase: phase})
+		if err := os.WriteFile(filepath.Join(h.env.StateDir, "updates", "transaction.json"), record, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		u.State = State{}
+		u.Load()
+		// Opening the window is how the user learns what is in the way.
+		if tr, _, err := u.Opening().ReadTransaction("key"); err != nil || tr.ID != "" {
+			t.Fatal(tr, err)
+		}
+		shown := ""
+		for _, line := range u.Panel(h, Frame{Text: h.Text, Disabled: func(string) string { return "" }}).Model.Lines() {
+			shown += line.Text + "\n"
+		}
+		return shown
+	}
+	if shown := load("healthy"); strings.Contains(shown, "/other/xggit.app") || u.Unavailable(h, CheckCommand) != "" || u.Summary(h).Unavailable != "" || u.Summary(h).RecoveryAvailable {
+		t.Fatal("a finished update of another installation is in the way", shown, u.Summary(h))
+	}
+	h.translated = "EN "
+	shown := load("installed")
+	reason := u.Unavailable(h, CheckCommand)
+	if !strings.HasPrefix(reason, "EN ") || !strings.HasSuffix(reason, " · /other/xggit.app") || u.Unavailable(h, InstallCommand) != reason || u.Summary(h).Unavailable != reason || u.Summary(h).Pending {
+		t.Fatal(reason, u.Summary(h))
+	}
+	if !strings.Contains(shown, reason+"\n") || !strings.Contains(shown, "EN 恢复工具会把工作区和设置还原") || !strings.Contains(shown, filepath.Join(h.env.StateDir, "updates", "transactions", id, "Recover.command")) {
+		t.Fatal(shown)
+	}
+	if u.State = u.State.WithUnavailable("why"); u.Unavailable(h, CheckCommand) != "EN why" {
+		t.Fatal("a later reason names the installation")
 	}
 }

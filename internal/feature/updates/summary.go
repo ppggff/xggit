@@ -51,7 +51,7 @@ func (u *Engine) Summary(h Host) Summary {
 	v := Summary{
 		LocalRejected: u.control.LocalRejected(), SwapOnExit: u.State.SwapArmed(), HealthChecking: u.Confirming(), HealthError: u.State.healthError,
 		RecoveryError: u.reveal.Err, RecoveryRevealing: u.reveal.Busy, Token: u.Token(run), CancelToken: u.TaskToken(run), CancelRequested: u.control.CancelRequested(),
-		Configured: configured(), Unavailable: u.State.unavailable, Phase: t.Phase, TransactionID: t.ID, From: t.From, Version: t.Version, FromBuild: t.FromBuild, Build: t.Build,
+		Configured: configured(), Unavailable: u.State.unavailableText(h.Text), Phase: t.Phase, TransactionID: t.ID, From: t.From, Version: t.Version, FromBuild: t.FromBuild, Build: t.Build,
 		Pending: u.State.Pending(), RecoveryAvailable: u.manager != nil && selfupdate.RecoveryAvailable(t),
 		Checking: u.task.Busy && !u.State.installing, Installing: u.InstallRunning(), Downloaded: done, Total: total, Error: u.task.Err,
 		AutomaticChecks: now.Automatic, CheckIntervalHours: updatecheck.Hours(now.Hours), AvailableVersion: u.AvailableVersion(),

@@ -99,7 +99,11 @@ func (u *Engine) Panel(h Host, f Frame) Panel {
 
 	switch {
 	case u.State.unavailable != "":
-		p.add(updatesview.Line{Section: updatesview.Status, Text: t(u.State.unavailable), Danger: true})
+		p.add(updatesview.Line{Section: updatesview.Status, Text: u.State.unavailableText(t), Danger: true})
+		if tool := u.State.other.Recovery; tool != "" {
+			p.add(updatesview.Line{Section: updatesview.Recovery, Text: t("恢复工具") + " · " + tool, Muted: true})
+			p.add(updatesview.Line{Section: updatesview.Recovery, Text: t("恢复工具会把工作区和设置还原到那次更新之前，当前会话会另行保留。"), Muted: true})
+		}
 	case !state.Configured:
 		p.add(updatesview.Line{Section: updatesview.Status, Text: t("此构建尚未配置更新源"), Muted: true})
 	default:
