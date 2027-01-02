@@ -72,6 +72,12 @@ func TestReportRevocationRetriesUnpublishedPeriods(t *testing.T) {
 	}
 }
 
+// recordTestUsage puts a call into the report as its listener does.
+func recordTestUsage(s *Server, epoch string) Response {
+	b, _ := json.Marshal(usageMessage{epoch, UsageEvent{Command: "status", Result: "ok"}})
+	return s.recordUsage(b)
+}
+
 func TestReportClearCannotReenableOrReplaceAnotherListener(t *testing.T) {
 	dir := t.TempDir()
 	const instance = "aaaa0000-0000-4000-8000-000000000001"
@@ -88,7 +94,9 @@ func TestReportClearCannotReenableOrReplaceAnotherListener(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ReportUsage(t.Context(), d, UsageEvent{Command: "status", Result: "ok"})
+	if r := recordTestUsage(s, d.UsageEpoch); !r.Ready {
+		t.Fatal(r.Error)
+	}
 	observed, before := s.ReportPreview()
 	if len(before.Entries) != 1 || s.ClearReport(observed.Version, true, true) == nil || s.ReportState() != observed {
 		t.Fatal("stale clear changed the collection settings")
@@ -163,7 +171,9 @@ func TestFeedbackRetentionAndEpochs(t *testing.T) {
 	if r := s.recordFeedback(json.RawMessage(`{"extra":"bad"}`)); r.Error == nil {
 		t.Fatal("accepted unknown field")
 	}
-	ReportUsage(t.Context(), d, UsageEvent{Command: "status", Result: "ok"})
+	if r := recordTestUsage(s, d.UsageEpoch); !r.Ready {
+		t.Fatal(r.Error)
+	}
 	if next := discovery(s.ConfigureReports(true, false)); next.UsageEpoch != d.UsageEpoch || next.FeedbackEpoch != "" {
 		t.Fatal("coupled settings")
 	}
@@ -179,7 +189,9 @@ func TestFeedbackRetentionAndEpochs(t *testing.T) {
 		t.Fatal("disabled period retained deduplication state")
 	}
 	next := discovery(s.ClearReport(s.ReportState().Version, true, true))
-	ReportUsage(t.Context(), d, UsageEvent{Command: "status", Result: "ok"})
+	if r := recordTestUsage(s, d.UsageEpoch); r.Error == nil || r.Error.Code != "recording_disabled" {
+		t.Fatal("accepted usage of a cleared period", r)
+	}
 	if r := s.UsageReport(); len(r.Entries) != 0 || len(r.Feedback) != 0 || next.UsageEpoch == d.UsageEpoch {
 		t.Fatal("late report")
 	}

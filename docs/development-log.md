@@ -2,6 +2,16 @@
 
 已完成改动的实现说明、取舍和测量，新条目加在最前面。各条反映写下时的情况，可能已被后来的改动取代。当前结构见[架构](architecture.md)，日常命令和约定见[开发文档](development.md)。
 
+## 使用记录的等待时限归 CLI，用例不再依赖它
+
+2027-01-02。CLI 结束时最多花 150 毫秒发送使用记录，超时就丢弃，以免拖慢结果。这个时限原来写在 `automation.ReportUsage` 里，所有调用者都受它限制。八个用例假定每条记录都送到，机器负载高时会偶发失败。
+
+- **时限归使用它的一方。** 只有 `cmd/xggitctl` 需要不被拖慢，时限移到它的 `usageWait`，仍是 150 毫秒。`ReportUsage` 按传入的 `ctx` 等待，`internal/app` 的两个用例和 `TestUsageRetentionIsolationAndLateReports` 因此不用改。
+- **CLI 用例。** 核对送达条数的两个用例放宽 `usageWait`。`TestCLISeparatesOptionsFromLiteralOperands` 核对 `beginUsage` 生成的事件，不等它送达。新增 `TestUsageNeverHoldsUpTheResult`，对方一直不应答时 CLI 仍按时返回。
+- **服务端用例。** `TestReportClearCannotReenableOrReplaceAnotherListener` 和 `TestFeedbackRetentionAndEpochs` 直接调用 `recordUsage`。后者另外核对清空后的旧记录因 `recording_disabled` 被拒绝，以前记录丢在路上也会通过。
+
+[验证记录](validation.md#使用记录的等待时限归-cli用例不再依赖它)
+
 ## 缩小逐函数审查清单，副作用改由调用者名单限定
 
 2027-01-02。`reviews.json` 原来给 9,848 个函数登记摘要，其中 9,167 个归类为执行函数。文字一变就要更新条目，却不判断改得对不对。按过去 311 个提交回放，共更新了 23,379 条。现在只登记事件入口和 98 个点名的函数，共 506 条。点名的是命令入口、把组件报告转成命令的 `consume*` 函数、生命周期及混合函数，留下的条目原文不变。扫描范围和原有规则不变。

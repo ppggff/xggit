@@ -9,6 +9,10 @@ import (
 	"xggit/internal/automation"
 )
 
+// usageWait bounds how long recording a call may hold up its result. An event
+// that takes longer is lost.
+var usageWait = 150 * time.Millisecond
+
 // Forward diagnostics untouched. reportError supplies the structured error
 // code directly, so no output bytes ever need to be parsed or retained.
 type usageDiagnostic struct {
@@ -83,5 +87,7 @@ func (u *usageDiagnostic) finish(ctx context.Context, exit int) {
 	} else if u.event.Result == "" {
 		u.event.Result = "other_error"
 	}
+	ctx, cancel := context.WithTimeout(ctx, usageWait)
+	defer cancel()
 	automation.ReportUsage(ctx, u.endpoint, u.event)
 }

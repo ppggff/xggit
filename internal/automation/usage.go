@@ -7,7 +7,6 @@ import (
 	"slices"
 	"sync"
 	"sync/atomic"
-	"time"
 )
 
 const UsageLimit = 200
@@ -77,13 +76,12 @@ type usageMessage struct {
 
 // ReportUsage only targets the endpoint and recording period seen before
 // the invocation. A missing acknowledgement cannot change the CLI outcome.
+// The caller decides with ctx how long it may take.
 func ReportUsage(ctx context.Context, d Discovery, v UsageEvent) {
 	if d.Version != CLIProtocol || !validHex(d.UsageEpoch, 32) {
 		return
 	}
 	b, _ := json.Marshal(usageMessage{d.UsageEpoch, v.sanitized()})
-	ctx, cancel := context.WithTimeout(ctx, 150*time.Millisecond)
-	defer cancel()
 	_, _ = call(ctx, d, Request{Method: "cli.usage", Local: true, Protocol: d.Version, Instance: d.Instance, Run: d.Run, Arguments: b})
 }
 

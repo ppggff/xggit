@@ -4,14 +4,50 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"io"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"xggit/internal/automation"
 )
 
+// deliverUsage keeps a loaded machine from losing the events a test counts.
+func deliverUsage(t *testing.T) {
+	wait := usageWait
+	usageWait = time.Minute
+	t.Cleanup(func() { usageWait = wait })
+}
+
+func TestUsageNeverHoldsUpTheResult(t *testing.T) {
+	received := make(chan struct{}, 1)
+	silent := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		_, _ = io.Copy(io.Discard, r.Body)
+		received <- struct{}{}
+		<-r.Context().Done()
+	}))
+	defer silent.Close()
+	// The wait is longer than in use, so that a loaded machine still connects.
+	wait := usageWait
+	usageWait = 2 * time.Second
+	defer func() { usageWait = wait }()
+	u := usageDiagnostic{endpoint: automation.Discovery{Version: automation.CLIProtocol, URL: silent.URL, UsageEpoch: strings.Repeat("a", 32)}, start: time.Now()}
+	u.finish(t.Context(), 0)
+	if took := time.Since(u.start); took > 10*time.Second {
+		t.Fatal("waited for an answer that never came", took)
+	}
+	select {
+	case <-received:
+	default:
+		t.Fatal("event was not sent")
+	}
+}
+
 func TestUsageRecordsOneSafeEventPerCLIInvocation(t *testing.T) {
+	deliverUsage(t)
 	dir := t.TempDir()
 	const id = "aaaa0000-0000-4000-8000-000000000001"
 	var queries atomic.Int32

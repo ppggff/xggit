@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"io"
 	"reflect"
 	"strings"
 	"testing"
@@ -34,8 +35,18 @@ func TestCLISeparatesOptionsFromLiteralOperands(t *testing.T) {
 		}
 		return out.String(), diag.String()
 	}
-	for i, literal := range []string{"", "--help", "-h", "--context", "--json", "--all", "--if-view", "--"} {
-		out, _ := run(0, "ui", "find", "set", "--query", literal)
+	// The event is judged before it is sent, because delivery may drop it.
+	recorded := func(args ...string) automation.UsageEvent {
+		t.Helper()
+		u := beginUsage(parseInvocation(append([]string{"--state-dir", dir}, args...)), io.Discard)
+		if u == nil || u.endpoint.UsageEpoch == "" {
+			t.Fatal("call is not recorded", args)
+		}
+		return u.event
+	}
+	for _, literal := range []string{"", "--help", "-h", "--context", "--json", "--all", "--if-view", "--"} {
+		args := []string{"ui", "find", "set", "--query", literal}
+		out, _ := run(0, args...)
 		if len(requests) != 1 || !strings.Contains(out, "matchCount") {
 			t.Fatalf("literal %q did not reach the search: %s", literal, out)
 		}
@@ -44,12 +55,12 @@ func TestCLISeparatesOptionsFromLiteralOperands(t *testing.T) {
 		if err != nil || req.Method != "cli.ui.find" || v.Find == nil || v.Find.Query == nil || *v.Find.Query != literal {
 			t.Fatalf("wrong request for %q: %+v %v", literal, v, err)
 		}
-		events := server.UsageReport().Entries
-		if len(events) != i+1 || events[i].JSON || events[i].All || events[i].Guarded {
-			t.Fatalf("literal %q was recorded as an option: %+v", literal, events)
+		if event := recorded(args...); event.JSON || event.All || event.Guarded {
+			t.Fatalf("literal %q was recorded as an option: %+v", literal, event)
 		}
 	}
-	out, _ := run(0, "file", "--json", "read", "--", "--context", "--json", "-h")
+	args := []string{"file", "--json", "read", "--", "--context", "--json", "-h"}
+	out, _ := run(0, args...)
 	if !json.Valid([]byte(out)) || len(requests) != 1 {
 		t.Fatalf("file operands did not reach the reader: %s", out)
 	}
@@ -58,8 +69,8 @@ func TestCLISeparatesOptionsFromLiteralOperands(t *testing.T) {
 	if e != nil || !reflect.DeepEqual(obj.Paths, []string{"--context", "--json", "-h"}) {
 		t.Fatalf("wrong file operands: %+v %v", obj, e)
 	}
-	if events := server.UsageReport().Entries; len(events) != 9 || !events[8].JSON {
-		t.Fatal("actual JSON option was not recorded", events)
+	if event := recorded(args...); !event.JSON {
+		t.Fatal("actual JSON option was not recorded", event)
 	}
 	_, diag := run(2, "--context", "old", "status", "--json")
 	if !json.Valid([]byte(diag)) || !strings.Contains(diag, "context_removed") || len(requests) != 0 {

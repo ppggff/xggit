@@ -10,6 +10,7 @@ import (
 )
 
 func TestFeedbackDiscoveryAndSubmission(t *testing.T) {
+	deliverUsage(t)
 	dir := t.TempDir()
 	const id = "aaaa0000-0000-4000-8000-000000000001"
 	s, err := automation.StartCLI(dir, id, "run", func(_ context.Context, r automation.Request) automation.Response {
