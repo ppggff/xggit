@@ -29,6 +29,11 @@ class AppRunner(unittest.TestCase):
         self.assertEqual((env["GOCACHE"], env["XGGIT_GO"]), ("system", "go"))
         self.assertFalse({"XGGIT_RECORD","XGGIT_TEST_SSH_HOST","GOCOVERDIR"}.intersection(env))
 
+    def test_default_jobs(self):
+        for cores, load, want in ((10, 0, 6), (10, 9.9, 6), (10, 10, 3), (10, 60, 3),
+                                  (64, 2, 6), (8, 1, 4), (4, 0, 3), (1, 0, 3)):
+            self.assertEqual(runner["default_jobs"](cores, load), want, (cores, load))
+
     def test_exactly_once(self):
         parent = [("run", "TestOne", ""), ("pass", "TestOne", "")]
         child = [("run", "TestOne/a", ""), ("pass", "TestOne/a", "")]

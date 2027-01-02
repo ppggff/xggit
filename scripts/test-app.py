@@ -82,6 +82,12 @@ def compare(old, new):
     print("Serial comparison passed", flush=True)
 
 
+def default_jobs(cores, load):
+    # A shard keeps about one core busy, mostly through the Git processes it
+    # starts. Stay at three when other work already fills the machine.
+    return 3 if load >= cores else min(6, max(3, cores * 3 // 5))
+
+
 def test_environment():
     # Do not inherit recording, native QA, real SSH or benchmark opt-ins.
     env = {k: v for k, v in os.environ.items() if not k.startswith("XGGIT_") or k == "XGGIT_GO"}
@@ -115,7 +121,7 @@ def run(args, tmp):
     check(REPLAYS.issubset(names), "missing a recorded behavior test")
     check(1 <= args.jobs <= len(names), "invalid number of shards")
     print(f"Built and listed {len(names)} tests in {time.monotonic()-start:.1f}s, "
-          f"GOCACHE={tool['GOCACHE']}", flush=True)
+          f"{args.jobs} app processes, GOCACHE={tool['GOCACHE']}", flush=True)
 
     def worker(task):
         label, group, filtered = task
@@ -209,7 +215,8 @@ def run(args, tmp):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("-j", "--jobs", type=int, default=3, help="parallel app processes (default 3)")
+    parser.add_argument("-j", "--jobs", type=int,
+                        help="parallel app processes (default 3 to 6, by cores and current load)")
     parser.add_argument("--all", action="store_true", help="also test all other Go packages once")
     parser.add_argument("--compare", action="store_true", help="run the serial control and check for losses")
     parser.add_argument("--cover", action="store_true", help="measure the comparison packages or --all in set mode")
@@ -218,6 +225,8 @@ def main():
     if args.coverprofile:
         check(not args.coverprofile.exists(), "choose a new coverage output path")
         args.cover = True
+    if args.jobs is None:
+        args.jobs = default_jobs(os.cpu_count() or 1, os.getloadavg()[0])
     check(args.jobs > 0, "jobs must be positive")
     with tempfile.TemporaryDirectory(prefix="xggit-tests-") as folder:
         run(args, Path(folder).resolve())
