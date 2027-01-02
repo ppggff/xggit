@@ -1,10 +1,16 @@
 # 开发约定
 
-继续工作前阅读 PRD.md、docs/architecture.md、docs/development.md 和 docs/feature-state-contract.md。以往改动的说明在 docs/development-log.md，需要时再查。
+继续工作前阅读 docs/architecture.md、docs/development.md 和 docs/feature-state-contract.md，三页只写现状和规则。其余按改动的部分查：
 
-每个新增或变更的交互功能，都必须同时决定并记录：状态属于应用设置、仓库、页面还是当前文件；重启及切换页面/文件时如何恢复；是否保存到设置及默认值；可执行的稳定命令与 UI 状态查询字段。控件与命令共用实现，恢复状态不得重放操作。必要验证覆盖状态恢复和命令路径。
+- 某个功能的状态、命令和恢复方式：docs/state/ 下对应的一页，入口在 docs/feature-state-contract.md。
+- 某个功能包或页面状态怎样实现：docs/architecture/ 下的两页。
+- 增加设置、表单、命令或页面读取的步骤：docs/extending.md。
+- 产品行为：PRD.md 的对应小节。
+- 以往的改动和验证：docs/development-log.md 与 docs/validation.md，较早的在 docs/archive/。
 
-同步维护文档：结构变化改写 docs/architecture.md，改动说明与取舍记入 docs/development-log.md，验证结果记入 docs/validation.md。区分隔离测试、真实 Git 集成和 macOS 原生验收证据。详见 docs/feature-state-contract.md。
+每个新增或变更的交互功能，都必须同时决定并记录：状态属于应用设置、仓库、页面还是当前文件；重启及切换页面/文件时如何恢复；是否保存到设置及默认值；可执行的稳定命令与 UI 状态查询字段。控件与命令共用实现，恢复状态不得重放操作。必要验证覆盖状态恢复和命令路径。写进 docs/state/ 的对应分页。
+
+同步维护文档：结构变化改写 docs/architecture.md 或它的分页，改动说明与取舍记入 docs/development-log.md，验证结果记入 docs/validation.md。区分隔离测试、真实 Git 集成和 macOS 原生验收证据。详见 docs/feature-state-contract.md。
 
 常规 macOS 原生验收使用 `python3 scripts/build-qa-macos.py`。固定包路径 `build/xggit-qa.app`、标识 `dev.xggit.qa`，只递增构建号。验收状态固定在 `.cache/xggit-qa-state`，不得用日常状态目录启动。专项升级、签名或故障注入需要独立包时使用对应专项流程。见 docs/validation.md。
 

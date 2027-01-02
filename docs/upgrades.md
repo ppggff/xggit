@@ -92,9 +92,9 @@ python3 scripts/release-macos.py --profile /path/to/stable-arm64.json \
 
 ### 退出换包与恢复
 
-在“版本与更新”中选择“下载并安装”。xggit 备份旧包和现场，写入 `staging` 后调用标准 MyGo 下载并验证更新归档。MyGo 接收更新后，xggit 记为 `staged`，面板显示“更新已准备，退出后安装”。旧进程此时仍可使用。选择“重启并使用新版本”会保存当前工作区，等待应用正常关闭，由 MyGo 替换原安装路径的包并打开新版。直接退出也会换包，下次手动打开时继续确认。[安装事务](../internal/selfupdate/manager.go) · [重启命令](../internal/app/restart_commands.go)
+在“版本与更新”中选择“下载并安装”。xggit 备份旧包和现场，写入 `staging` 后调用标准 MyGo 下载并验证更新归档。MyGo 接收更新后，xggit 记为 `staged`，面板显示“更新已准备，退出后安装”。旧进程此时仍可使用。选择“重启并使用新版本”会保存当前工作区，等待应用正常关闭，由 MyGo 替换原安装路径的包并打开新版。直接退出也会换包，下次手动打开时继续确认。[安装事务](../internal/selfupdate/manager.go) · [重启命令](../internal/feature/restart/controller.go)
 
-新版在工作区与面板恢复后，核对原事务、实际包标识、版本、声明的架构和 macOS 签名，然后将事务记为 `healthy`。换包后提前退出或启动失败，会保留原事务和恢复工具。旧客户端曾在换包前误报版本不匹配，修复版也能在实际包通过校验后确认这类旧事务。[健康确认](../internal/app/update_health_lifetime.go)
+新版在工作区与面板恢复后，核对原事务、实际包标识、版本、声明的架构和 macOS 签名，然后将事务记为 `healthy`。换包后提前退出或启动失败，会保留原事务和恢复工具。旧客户端曾在换包前误报版本不匹配，修复版也能在实际包通过校验后确认这类旧事务。[健康确认](../internal/feature/updates/confirm.go)
 
 如果换包后没有窗口，可先手动打开原安装位置的应用。若打开的仍是旧版，或健康确认失败，可在“版本与更新”中定位恢复工具。退出应用后运行该事务的 `Recover.command`，即可恢复旧包和升级前的工作区，并另存回退前的现场。应用无法启动时，恢复工具位于状态目录的 `updates/transactions/<事务 ID>/Recover.command`。
 
