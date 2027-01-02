@@ -1352,6 +1352,8 @@
   "会话状态无法保存：": "Cannot save session: ",
   "重启前保存失败：": "Cannot save before restart: ",
   "保存会话失败：": "Cannot save session: ",
+  "上次运行意外退出，崩溃记录保存在：": "xggit quit unexpectedly last time. The crash report is at: ",
+  "无法准备崩溃记录：": "Cannot prepare the crash report: ",
   "关闭前保存失败：": "Cannot save before closing: ",
   "会话状态版本不支持或文件损坏，原文件已保留": "Session version is unsupported or the file is damaged; the original was preserved",
   "会话状态存储不可用，当前窗口已保留": "Session storage is unavailable; the current window was kept open",

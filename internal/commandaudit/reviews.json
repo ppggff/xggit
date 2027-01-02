@@ -227,9 +227,9 @@
       "reason": "原管理交互按同一目标校验结果清理失效草稿，未增加恢复动作。 Passes only semantic report fields to Decide. Executes a single close, draft restore, collaboration request or stable section command."
     },
     "internal/app/app.go:Run": {
-      "digest": "c244d71acd59450e140dad060e3049ad0945ef007f42bf3445a219fe3e891fe0",
+      "digest": "4f14878920c0928b42d9dbc044c623a628db6a960c8ec0e659575fe04b1a4d67",
       "kind": "lifecycle",
-      "reason": "启动与关闭保持操作记录、比较任务和执行连接的原生命周期顺序。 启动仅在存储可用时把窗口值类型接到同一目录的窗口存储，未更改交互入口。"
+      "reason": "启动与关闭保持操作记录、比较任务和执行连接的原生命周期顺序。 启动仅在存储可用时把窗口值类型接到同一目录的窗口存储，未更改交互入口。 等旧进程退出后才打开崩溃记录，就绪时重新指回，恢复通知历史后只追加一条提示，不提交命令。"
     },
     "internal/app/localization.go:tr": {
       "digest": "faa7cf3ca436f39471fb2ec5e1a003f60752f3b9192bec66e7fc1143ad70c54b",

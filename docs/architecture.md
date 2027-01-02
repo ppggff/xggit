@@ -77,6 +77,7 @@ flowchart TD
 | 预览 | `previewresource`、`previewexec`、`previewrender` | 组件侧的请求协议、执行归属和离屏渲染 |
 | 本机连接 | `automation`、`address`、`agentguide` | 连接与请求校验、对象地址、离线指南 |
 | 存储 | `sessionstate`、`collaboration`、`repocatalog`、`commanddefs`、`operation`、`diagnostic` | 各自管理一类持久数据，见[存储位置](#存储位置) |
+| 崩溃记录 | `crashlog` | 把 Go 运行时的崩溃输出写进状态目录。每次运行独占一个加锁的文件，下次启动时归档有内容的文件，删除空的 |
 | 文件原语 | `durablefile`、`filelock`、`exportfile` | 可靠写入和文件锁。`exportfile` 先在目标旁边写完整个文件再放到位，中途失败或取消不留文件 |
 | 更新与进程 | `updatecheck`、`updatecontrol`、`selfupdate`、`updateexec`、`appexec`、`buildinfo` | 检查计划、更新的检查、安装过程与恢复工具定位、更新事务与恢复、更新执行能力、应用进程、构建信息 |
 | 测试宿主 | `featuretest` | 功能包的直接测试用它执行命令，不创建 `App`。结构检查禁止产品代码导入 |
@@ -586,6 +587,7 @@ Blame 页的状态和内容是一个值 `page.blame`（`blame.State`），分「
 | `commands/definitions.json` | 自定义命令 | `commanddefs` |
 | `operations/` | 操作历史 | `operation` |
 | `logs/` | 诊断日志 | `diagnostic` |
+| `crash/` | 本次运行的崩溃输出 `run-<pid>.log`，以及最近五份崩溃记录 `crash-<时间>-<pid>.log` | `crashlog` |
 | `updates/` | 检查计划、安装事务和回退材料 | `updatecheck`、`selfupdate` |
 | `automation/endpoint.json` | 本次运行的 CLI 连接信息 | `automation` |
 

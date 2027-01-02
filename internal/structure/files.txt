@@ -109,6 +109,7 @@ connections_pages.go connections coordination
 content.go body coordination
 content_commands.go body coordination
 copy_targets.go clipboard coordination
+crash_report.go app coordination
 desktop_heap.go app coordination
 detail_checkpoint.go detail coordination
 detail_component_reading.go detail mount

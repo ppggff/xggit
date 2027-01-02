@@ -504,6 +504,7 @@ func Run(paths []string) error {
 	if err := awaitRestartStartup(); err != nil {
 		return err
 	}
+	crashes := openCrashReports(prefPath())
 	a := &App{}
 	a.commandRun()
 	a.loadAbout(buildinfo.BundledReleaseNotes())
@@ -553,6 +554,8 @@ func Run(paths []string) error {
 	mygo.App.SetName("xggit")
 	mygo.App.SetVersion(buildinfo.Version)
 	mygo.App.WhenReady(func() {
+		// App.Run directs the report to a log that every build shares.
+		_ = crashes.log.Arm()
 		a.systemDark = mygo.Theme.IsDark()
 		a.refreshTheme()
 		a.queueWorkspaceStartup(paths)
@@ -591,6 +594,7 @@ func Run(paths []string) error {
 		a.win.OnClosed(offAppearance)
 		a.renderer = previewrender.New(a.win)
 		a.restorePanels() // Install application state before exposing automation or accepting input.
+		a.announceCrashReports(crashes)
 		a.reconcileAutomation()
 		a.updates.StartChecking(a.updatesHost())
 		a.win.OnClose(func(e *mygo.CloseEvent) {
