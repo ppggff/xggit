@@ -49,7 +49,7 @@ python3 scripts/test-release-profile.py
 ./scripts/go.sh test ./internal/app -run 'Test(ReviewedCommandRoutes|NavigatorKindsHaveStableCommandMappings)$'
 ```
 
-命令合同变更后运行 `./scripts/go.sh run ./scripts/command-contracts -write` 生成清单并审查差异。受检查的事件入口和执行路径还需逐项更新 `internal/commandaudit/reviews.json`。代码搬到新包时，先用 `review-carry` 核对，再审查其余函数：
+命令合同变更后运行 `./scripts/go.sh run ./scripts/command-contracts -write` 生成清单并审查差异。事件入口和 `reviewed_functions.go` 点名的函数改动后，还需逐项更新 `internal/commandaudit/reviews.json`。新增命令入口、`consume*` 函数或恢复、关闭这类生命周期函数时，在 `reviewed_functions.go` 里点名，漏掉 `consume*` 会使用例失败。代码搬到新包时，先用 `review-carry` 核对，再审查其余函数：
 
 ```sh
 ./scripts/go.sh run ./scripts/review-carry -move names.json          # 列出需要重新审查的函数
@@ -77,7 +77,8 @@ python3 scripts/test-release-profile.py
 在 `internal/feature/<名称>` 编写功能，用唯一的 `Feature()` 接到 `internal/app/features.go` 的 `registeredFeatures`。声明和准备函数可以分文件，准备函数必须是同一个包内有实现的具名函数。用 `feature.NewQuery` 登记查询，其他命令按需要选用 `NewCommand`、`NewCopy`、`NewExport` 或 `NewLocate`。新增声明同时核对 `internal/feature/order.go` 中的 `PublicOrder`、参数、可用策略和状态合同。查询只读，不登记撤销。
 
 - 功能不能导入 `app` 或其他功能。把共用的计算移到中立包，需要协调多个功能的动作留给窗口。
-- 在 [files.txt](../internal/structure/files.txt) 登记每个宿主生产文件，文件头说明原生挂载、跨功能协调或登记的具体职责。归属使用功能包名或共享的 `app`、`kernel`、`page`、`text`。功能留在窗口的代码以及所有登记文件都逐函数审查。
+- 在 [files.txt](../internal/structure/files.txt) 登记每个宿主生产文件，文件头说明原生挂载、跨功能协调或登记的具体职责。归属使用功能包名或共享的 `app`、`kernel`、`page`、`text`。其中的事件入口逐项审查。
+- 保存设置、启动任务、提交命令，以及功能让宿主直接做事，都只能由登记的函数调用，名单在 `owned_publication.go` 的 `publicationAccess` 和 `feature_effects.go` 的 `featureEffects`。被拒绝时先看这个函数是不是命令的一步，只读的投影、查询和绘制不能加进去。名单只看直接调用，经过已登记的函数间接做事要靠审查。功能接口的新方法如果既做事又返回结果，规则认不出来，声明时就要加进 `featureEffects`。执行函数里的条件改动不再触发门禁，要有用例覆盖。
 - 在 [fields.txt](../internal/structure/fields.txt) 为共享字段登记唯一的归属、类别与存档位置。只有状态能写存档。没有存档位置时填 `-`。外部代码不得赋值、取可写地址或调用修改方法。
 - 运行 `./scripts/go.sh test ./internal/structure` 检查依赖与归属。新增功能时把包名加入 `owners`，同时在包内写直接测试。登记表、字段归属或命令合同改变时，先用反例证明检查能发现违规。
 

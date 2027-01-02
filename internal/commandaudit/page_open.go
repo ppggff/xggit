@@ -275,6 +275,7 @@ func checkAppRosters(r *Report, root string) error {
 		return err
 	}
 	checkFeatureQueries(r, packages)
+	checkFeatureEffects(r, packages)
 	checkFeatureControllers(r, packages)
 	checkFeatureState(r, packages)
 	checkPageReads(r, packages)
@@ -304,6 +305,7 @@ func checkAppRosters(r *Report, root string) error {
 			return err
 		}
 		checkFeatureQueries(r, packages)
+		checkFeatureEffects(r, packages)
 		checkFeatureControllers(r, packages)
 		checkFeatureState(r, packages)
 		checkPageReads(r, packages)

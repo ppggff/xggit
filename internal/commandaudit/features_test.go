@@ -89,14 +89,14 @@ func TestFeatureCommandsAreInventoriedWithTheirContracts(t *testing.T) {
 	}
 }
 
-func TestEveryFunctionOfAFeatureIsReviewed(t *testing.T) {
+func TestEveryFunctionOfAFeatureIsInventoried(t *testing.T) {
 	r, _ := scanFeature(t, map[string]string{"internal/feature/sample/state.go": "package sample\nfunc (s State) WithOpen(v bool) State { s.open = v; return s }"})
 	for _, f := range r.Functions {
 		if f.Key == "internal/feature/sample/state.go:State.WithOpen" && f.Boundary == "execution" {
 			return
 		}
 	}
-	t.Fatal("a file without commands escapes function review", r.Functions)
+	t.Fatal("a file without commands escapes the inventory", r.Functions)
 }
 
 func TestCommandLiteralsBelongToTheMethodThatUsesThem(t *testing.T) {
@@ -248,6 +248,17 @@ func TestReviewScopeNamesExistingFunctions(t *testing.T) {
 	for name := range executionAnchors {
 		if !declared[name] {
 			t.Error(name)
+		}
+	}
+	// A consumer decides which command an interaction becomes.
+	for _, f := range r.Functions {
+		if strings.HasPrefix(f.Key, "internal/app/") && strings.HasPrefix(f.Key[strings.LastIndexAny(f.Key, ":.")+1:], "consume") && !f.NeedsReview() {
+			t.Error("consumer without a review", f.Key)
+		}
+	}
+	for key := range reviewedFunctions {
+		if !slices.ContainsFunc(r.Functions, func(f Function) bool { return f.Key == key }) {
+			t.Error(key)
 		}
 	}
 }

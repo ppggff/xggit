@@ -109,8 +109,8 @@ func fail(err error) {
 // Carried is one review that stays valid under a new key or digest.
 type Carried struct{ OldKey, NewKey, OldDigest, NewDigest string }
 
-// Carry sorts every scanned function without a matching review into those that
-// only the moves changed and those that need a review. base holds the sources
+// Carry sorts every function that needs a review and has no matching one into
+// those that only the moves changed and those to review. base holds the sources
 // the reviews were made for. A moved or shared declaration that no longer says
 // the same is listed with the functions to review. The last result lists
 // reviews left without a function: it was deleted, or a rule bound to its old
@@ -123,6 +123,9 @@ func Carry(base, root string, report commandaudit.Report, policy commandaudit.Po
 	}
 	scanned, pending, paths := map[string]bool{}, map[string]commandaudit.Function{}, []string{}
 	for _, f := range report.Functions {
+		if !f.NeedsReview() {
+			continue
+		}
 		scanned[f.Key] = true
 		if policy.Functions[f.Key].Digest != f.Digest {
 			pending[f.Key] = f
@@ -466,7 +469,8 @@ func (c *comparison) declarations(checked map[string]bool) []string {
 		}
 		for id, f := range c.now.byID {
 			old := c.was.byID[id]
-			if differ[id] || !moved[id] || checked[f.key] || old != nil && c.equal(old.decl, f.decl) {
+			// A method goes with its type and is recorded only when renamed.
+			if differ[id] || !moved[id] && (f.decl.Recv == nil || !moved[id[:strings.LastIndex(id, ".")]]) || checked[f.key] || old != nil && c.equal(old.decl, f.decl) {
 				continue
 			}
 			differ[id], c.changed[id] = true, true

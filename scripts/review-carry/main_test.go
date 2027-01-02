@@ -58,7 +58,7 @@ func functions(t *testing.T, sources map[string]string) []commandaudit.Function 
 				if err != nil {
 					t.Fatal(err)
 				}
-				out = append(out, commandaudit.Function{Key: path + ":" + commandaudit.FunctionName(fset, fn), Digest: digest})
+				out = append(out, commandaudit.Function{Key: path + ":" + commandaudit.FunctionName(fset, fn), Digest: digest, Boundary: "interaction"})
 			}
 		}
 	}
@@ -356,6 +356,39 @@ func TestEmbeddedFieldKeysFollowJSONVisibility(t *testing.T) {
 	for i, want := range []string{"embedded ", "Label,", ""} {
 		if keys := s.jsonKeys(fields[i]); !slices.Equal(keys, []string{want}) {
 			t.Fatalf("field %d: got %q, want %q", i, keys, want)
+		}
+	}
+}
+
+func TestCarryAsksOnlyForFunctionsTheManifestCovers(t *testing.T) {
+	was := map[string]string{"internal/app/caller.go": "package app\nfunc event() int { return 1 }\nfunc step() int { return 1 }\n"}
+	now := map[string]string{"internal/app/caller.go": "package app\nfunc event() int { return 2 }\nfunc step() int { return 2 }\n"}
+	report := commandaudit.Report{Functions: functions(t, now)}
+	policy := commandaudit.Policy{Functions: map[string]commandaudit.Review{}}
+	for i, f := range report.Functions {
+		if strings.HasSuffix(f.Key, ":step") {
+			report.Functions[i].Boundary = "execution"
+		} else {
+			policy.Functions[f.Key] = commandaudit.Review{Digest: "before", Kind: "component", Reason: "reviewed"}
+		}
+	}
+	carried, open, lost, err := Carry(writeTree(t, was), writeTree(t, now), report, policy, nil)
+	if err != nil || len(carried) != 0 || len(lost) != 0 || !slices.Equal(open, []string{"internal/app/caller.go:event"}) {
+		t.Error(carried, open, lost, err)
+	}
+}
+
+func TestCarryListsChangedMethodsOfMovedTypes(t *testing.T) {
+	was := map[string]string{"internal/app/kernel.go": "package app\ntype execution struct{}\nfunc (execution) Finish(ok bool) bool { return ok }\nfunc (execution) Same() int { return 1 }\n"}
+	for body, want := range map[string][]string{"return ok": nil, "return !ok": {"declaration xggit/internal/app.execution.Finish"}} {
+		now := map[string]string{
+			"internal/app/kernel.go":    "package app\n",
+			"internal/kernel/kernel.go": "package kernel\ntype Execution struct{}\nfunc (Execution) Finish(ok bool) bool { " + body + " }\nfunc (Execution) Same() int { return 1 }\n",
+		}
+		move := Move{From: "xggit/internal/app", To: "xggit/internal/kernel", Names: map[string]string{"Execution": "execution"}}
+		_, open, _, err := Carry(writeTree(t, was), writeTree(t, now), commandaudit.Report{}, commandaudit.Policy{}, []Move{move})
+		if err != nil || !slices.Equal(open, want) {
+			t.Errorf("%s: open %q, want %q, %v", body, open, want, err)
 		}
 	}
 }

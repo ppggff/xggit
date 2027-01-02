@@ -160,7 +160,7 @@ func TestUpdateControlMethodsAreClassified(t *testing.T) {
 	}
 }
 
-func TestUpdateControlFunctionsNeedReview(t *testing.T) {
+func TestUpdateControlFunctionsAreInventoried(t *testing.T) {
 	root := t.TempDir()
 	writeSource(t, root, "view.go", fixture)
 	dir := filepath.Join(root, "internal/updatecontrol")
@@ -180,7 +180,7 @@ func TestUpdateControlFunctionsNeedReview(t *testing.T) {
 	}
 	for _, key := range []string{"internal/updatecontrol/check.go:*Controller.publish"} {
 		if !found[key] {
-			t.Fatal("check control function left review", key)
+			t.Fatal("check control function left the inventory", key)
 		}
 	}
 }

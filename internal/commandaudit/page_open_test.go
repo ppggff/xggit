@@ -153,6 +153,10 @@ func clearSession(s *session) {
 func taggedChoice(s *buildChoice,p *page) { s.Select(p) }
 `)
 	writeSource(t, root, "unregistered_page.go", contents.String())
+	feature := filepath.Join(root, "internal/feature/acting")
+	writeFile(t, filepath.Join(feature, "acting.go"), "package acting\ntype Port interface { Act() }\n")
+	writeFile(t, filepath.Join(feature, "port.go"), "//go:build !xggit_log_soak\n\npackage acting\nfunc usual(p Port) { p.Act() }\n")
+	writeFile(t, filepath.Join(feature, "soak.go"), "//go:build xggit_log_soak\n\npackage acting\nfunc special(p Port) { p.Act() }\n")
 	writeSource(t, root, "new_soak.go", "//go:build xggit_log_soak\n\npackage app\nfunc soakSwitch(s *session,p *page){s.pages.Select(p)}")
 	writeSource(t, root, "default_choice.go", "//go:build !xggit_log_soak\n\npackage app\ntype buildChoice = otherTabs")
 	writeSource(t, root, "soak_choice.go", "//go:build xggit_log_soak\n\npackage app\ntype buildChoice = pageList")
@@ -184,6 +188,11 @@ func(a *App) activateLifecyclePage(p pageOpenPlan){attach(p.install)}
 	}
 	for _, tc := range tests {
 		wantIssue("unregistered_page.go", tc.name, tc.want)
+	}
+	for _, caller := range []string{"port.go:usual", "soak.go:special"} {
+		if !slices.Contains(issues, "feature has its host act outside a listed step: internal/feature/acting/"+caller+":acting.Port.Act") {
+			t.Error("accepted", caller)
+		}
 	}
 	wantIssue("unregistered_page.go", "borrowAndClose", "Tabs.CloseAt")
 	wantIssue("unregistered_page.go", "<package>", "Tabs.Select")

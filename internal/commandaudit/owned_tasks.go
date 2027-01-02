@@ -278,7 +278,7 @@ var taskAccess = map[string]hostAction{
 	}},
 }
 
-// Keep the caller under review when the actual write moves to the owner.
+// Keep the caller in the inventory when the actual write moves to the owner.
 var hostBoundaries = func() map[string]bool {
 	names := map[string]bool{}
 	for _, action := range publicationAccess {

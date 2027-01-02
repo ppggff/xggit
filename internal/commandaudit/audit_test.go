@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"go/parser"
 	"go/token"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -87,7 +88,9 @@ func writeFile(t *testing.T, path, source string) {
 func reviewed(r Report) Policy {
 	p := Policy{Version: 1, Functions: map[string]Review{}, Commands: map[string]CommandReview{}}
 	for _, f := range r.Functions {
-		p.Functions[f.Key] = Review{f.Digest, "command-entry", "fixture dispatch was explicitly reviewed"}
+		if f.NeedsReview() {
+			p.Functions[f.Key] = Review{f.Digest, "command-entry", "fixture dispatch was explicitly reviewed"}
+		}
 	}
 	for _, c := range r.Commands {
 		p.Commands[c.ID] = CommandReview{Route: "dedicated", Reason: "fixture explicit command", Handler: c.Handler, Admission: c.Admission, Undo: c.Undo, Availability: c.Availability, State: c.State, Result: c.Result}
@@ -179,7 +182,7 @@ func TestCommentsAndLineMovementDoNotInvalidateReview(t *testing.T) {
 }
 
 func TestReviewNeedsClassificationAndReason(t *testing.T) {
-	r := Report{Version: 1, Functions: []Function{{Key: "function", Digest: "digest"}}, Commands: []Command{{ID: "demo"}}}
+	r := Report{Version: 1, Functions: []Function{{Key: "function", Digest: "digest", Boundary: "interaction"}}, Commands: []Command{{ID: "demo"}}}
 	p := reviewed(r)
 	p.Functions["function"] = Review{Digest: "digest", Kind: "unreviewed", Reason: "pending"}
 	p.Commands["demo"] = CommandReview{Route: "compatibility"}
@@ -191,6 +194,32 @@ func TestReviewNeedsClassificationAndReason(t *testing.T) {
 	p.Commands["removed"] = CommandReview{Route: "query", Reason: "obsolete"}
 	if issues := Check(r, p); len(issues) != 2 {
 		t.Fatal(issues)
+	}
+}
+
+// The manifest describes event entries and the listed steps only. An entry for
+// anything else is refused, so that it cannot grow back unnoticed.
+func TestManifestCoversOnlyEntriesAndListedSteps(t *testing.T) {
+	step := slices.Sorted(maps.Keys(reviewedFunctions))[0]
+	r := Report{Version: 1, Functions: []Function{
+		{Key: "event", Digest: "old", Boundary: "interaction"},
+		{Key: step, Digest: "old", Boundary: "execution"},
+		{Key: "other", Digest: "old", Boundary: "execution"},
+	}}
+	p := reviewed(r)
+	if len(p.Functions) != 2 || len(Check(r, p)) != 0 {
+		t.Fatal(p.Functions, Check(r, p))
+	}
+	for i := range r.Functions {
+		r.Functions[i].Digest = "new"
+	}
+	if issues := Check(r, p); !slices.Equal(issues, []string{"unreviewed/changed boundary: event", "unreviewed/changed boundary: " + step}) {
+		t.Error(issues)
+	}
+	p = reviewed(r)
+	p.Functions["other"] = Review{"new", "execution", "reviewed"}
+	if issues := Check(r, p); !slices.Equal(issues, []string{"stale boundary review: other"}) {
+		t.Error(issues)
 	}
 }
 
@@ -242,7 +271,7 @@ func TestSnapshotAndRecoveryAreClassifiedNotExecuted(t *testing.T) {
 	}
 	p := reviewed(r)
 	for _, f := range r.Functions {
-		if f.Boundary == "execution" {
+		if f.Boundary == "execution" && f.NeedsReview() {
 			p.Functions[f.Key] = Review{f.Digest, "execution", "dispatcher; not an interaction callback"}
 		}
 	}

@@ -1,6 +1,7 @@
 package commandaudit
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 )
@@ -68,4 +69,15 @@ func TestPageControllerRejectsPromotedStateAndPointerWrites(t *testing.T) {
 	if strings.Contains(got, "helper.go:clean") || strings.Contains(got, "page_state.go:") {
 		t.Fatal(got)
 	}
+}
+
+func TestActingForTheUserNeedsAListedCaller(t *testing.T) {
+	source := &strings.Builder{}
+	source.WriteString("package app\ntype App struct{}\n")
+	refused := []string{`c := a; c.save()`, `defer a.save()`, `later := a.save; later()`, `(*App).save(a)`}
+	for _, method := range actingMethods {
+		fmt.Fprintf(source, "func (*App) %s() {}\n", method)
+		refused = append(refused, "a."+method+"()")
+	}
+	judgeControllers(t, "internal/app/helper.go", source.String(), refused, nil)
 }

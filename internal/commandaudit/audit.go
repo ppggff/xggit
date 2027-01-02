@@ -98,8 +98,8 @@ func FindRoot(start string) (string, error) {
 	}
 }
 
-// These implementation functions are part of the review surface too. A change
-// to dispatch/registration must not silently invalidate a reviewed route list.
+// These implementation functions are inventoried too. reviewedFunctions says
+// which of them the manifest describes.
 var executionAnchors = map[string]bool{
 	"internal/app/reading_load.go:*page.installReadingList":                  true,
 	"internal/app/pages.go:prepareHistoryRefresh":                            true,
@@ -903,7 +903,7 @@ func Scan(root string) (Report, error) {
 				})
 			}
 			// Owner-specific installation paths are execution boundaries too.
-			// Moving a write into an owner must not remove it from review.
+			// Moving a write into an owner must not remove it from the inventory.
 			if hostBoundaries[rel+":"+name] || application(rel) && (taskAccess[fn.Name.Name].receiver != "" || publicationAccess[fn.Name.Name].receiver != "" || hostInstallations[fn.Name.Name] != nil || preferenceInstallations[fn.Name.Name] != nil || pageInstallations[fn.Name.Name].where != "" || slices.Contains([]string{"internal/app/application_preferences.go", "internal/app/repository_session.go", "internal/app/repository_roster.go", "internal/app/repository_identity.go", "internal/app/page_state.go", "internal/app/page_slots.go", "internal/app/detail_slot.go", "internal/app/page_observation.go"}, rel)) {
 				boundary = "execution"
 			}
@@ -1211,6 +1211,9 @@ func Check(r Report, p Policy) []string {
 	seen := map[string]bool{}
 	kinds := map[string]bool{"command-entry": true, "component": true, "lifecycle": true, "mixed": true, "execution": true}
 	for _, f := range r.Functions {
+		if !f.NeedsReview() {
+			continue
+		}
 		seen[f.Key] = true
 		v, ok := p.Functions[f.Key]
 		if !ok || v.Digest != f.Digest || !kinds[v.Kind] || strings.TrimSpace(v.Reason) == "" {
